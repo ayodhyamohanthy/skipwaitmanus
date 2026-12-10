@@ -143,7 +143,7 @@ describe("OPEN-schema exact 0131 metadata (not production migration proof)", () 
   });
 });
 
-afterEach(() => { vi.restoreAllMocks(); vi.doUnmock("./db"); vi.doUnmock("./bandedSchemaValidation"); });
+afterEach(() => { vi.restoreAllMocks(); vi.doUnmock("./db"); vi.doUnmock("./bandedSchemaValidation"); vi.doUnmock("./groupPlanSchema"); });
 
 const presenceRows = () => [
   ...DESIRED_COLUMNS.map(item => ({ TABLE_NAME: item.table, COLUMN_NAME: item.column, INDEX_NAME: null, NON_UNIQUE: null })),
@@ -157,6 +157,7 @@ async function readiness(rows = presenceRows, foreignKeys = foreignKeyRows) {
   const calls: string[] = [];
   // Isolate OPEN presence/uniqueness checks from the separately tested banded validator.
   vi.doMock("./bandedSchemaValidation", () => ({ validateBandedSchema: async () => [] }));
+  vi.doMock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql;
     calls.push(text);

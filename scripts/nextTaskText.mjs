@@ -13,6 +13,18 @@ export function renderReleaseLights(release) {
   ].join("\n");
 }
 
+export function renderReadAllowanceStatus(stats) {
+  const rest = Number(stats?.restCounted ?? 0);
+  const hits = Number(stats?.cacheHits304 ?? 0);
+  const gql = Number(stats?.graphqlFallbacks ?? 0);
+  const rem = stats?.remaining != null && Number.isFinite(stats.remaining) ? String(stats.remaining) : "unknown";
+  const reset = stats?.resetEpochSec && Number.isFinite(stats.resetEpochSec)
+    ? new Date(stats.resetEpochSec * 1000).toISOString().replace(/\.\d{3}Z$/, " UTC").replace("T", " ")
+    : "unknown";
+  const gqlPart = gql > 0 ? `, ${gql} via GraphQL fallback` : "";
+  return `GitHub reads: ${rest} counted REST, ${hits} from cache (304)${gqlPart} · allowance remaining: ${rem} (resets ${reset})`;
+}
+
 const CMD = "node scripts/next-task.mjs";
 const land = [
   "Run `node scripts/scope-check.mjs <id>` before you push: it reads the task's declared `owns` from origin/main and fails on any change outside them (PICKER-owns-scope).",

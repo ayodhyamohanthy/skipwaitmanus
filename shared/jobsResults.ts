@@ -6,7 +6,7 @@ import { jobFunctionSchema } from "./jobFunctions";
 import { SEARCH_QUERY_MAX, searchJobHitSchema } from "./search";
 
 /** Both route and UI read this source switch; off means 404 and the existing /jobs UI. */
-export const JOBS_RESULTS_V2 = false;
+export const JOBS_RESULTS_V2 = true;
 export const JOBS_RESULTS_PAGE_SIZE = JOB_CATALOG_PAGE_SIZE;
 /** Bounds a requested SQL offset, NOT the catalog, total or facet aggregation. */
 export const JOBS_RESULTS_MAX_OFFSET = 1_000_000;

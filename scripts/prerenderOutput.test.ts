@@ -4,9 +4,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
-import { PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
-import { GOAL_LANDING_H1 } from "../shared/landingContent";
+import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
+import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -64,8 +66,26 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("writes one <route>.html per public route and nothing extra", () => {
     // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
     // company-page function fills; it is not a route and is checked on its own below.
-    const written = readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE).sort();
+    const written = [
+      ...readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE),
+      ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
+    ].sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
+  });
+
+  it("writes hreflang pairs and html lang for the Hindi guides and their English twins", () => {
+    for (const pair of HI_TWINS) {
+      const hi = readFileSync(path.join(dist, fileFor(pair.hi)), "utf8");
+      const en = readFileSync(path.join(dist, fileFor(pair.en)), "utf8");
+      expect(hi).toContain('<html lang="hi"');
+      expect(en).toContain('<html lang="en"');
+      for (const html of [hi, en]) {
+        expect(html).toContain(`<link rel="alternate" hreflang="hi" href="https://skipwait.me${pair.hi}" />`);
+        expect(html).toContain(`<link rel="alternate" hreflang="en" href="https://skipwait.me${pair.en}" />`);
+        expect(html).toContain(`<link rel="alternate" hreflang="x-default" href="https://skipwait.me${pair.en}" />`);
+      }
+      expect(hi).toContain(`<link rel="canonical" href="https://skipwait.me${pair.hi}" />`);
+    }
   });
 
   it("keeps the untouched shell as app-shell.html for functions/explore/[slug].ts (D-443)", () => {
@@ -78,6 +98,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       writeFileSync(path.join(scratch, "index.html"), SHELL);
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
         "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
         shared: { file: "assets/shared-123.js" },
         admin: { file: "assets/Admin-123.js" },
@@ -95,6 +116,83 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
+    try {
+      const shell = SHELL.replace("</head>", [
+        '<script type="module" crossorigin src="/assets/index-123.js"></script>',
+        '<link rel="modulepreload" crossorigin href="/assets/shell-shared-123.js" />',
+        '<link rel="stylesheet" href="/assets/index-123.css" />',
+        "</head>",
+      ].join(""));
+      writeFileSync(path.join(scratch, "index.html"), shell);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "index.html": {
+          file: "assets/index-123.js", src: "index.html", isEntry: true,
+          imports: ["_shell-shared.js"], css: ["assets/index-123.css"],
+          dynamicImports: ["src/pages/Explore.tsx", "src/pages/ExploreCompany.tsx", "src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/Explore.tsx": {
+          file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_explore-search.js", "_directory-shared.js"], css: ["assets/explore-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/ExploreCompany.tsx": {
+          file: "assets/ExploreCompany-123.js", src: "src/pages/ExploreCompany.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_company-data.js", "_directory-shared.js"], css: ["assets/company-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx"],
+        },
+        "_shell-shared.js": { file: "assets/shell-shared-123.js" },
+        "_explore-search.js": {
+          file: "assets/explore-search-123.js", imports: ["_directory-shared.js"], css: ["assets/explore-search-123.css"],
+        },
+        "_company-data.js": { file: "assets/company-data-123.js", imports: ["_directory-shared.js"] },
+        "_directory-shared.js": {
+          file: "assets/directory-shared-123.js", imports: ["_shell-shared.js"], css: ["assets/directory-shared-123.css"],
+        },
+        "src/pages/Admin.tsx": {
+          file: "assets/Admin-123.js", src: "src/pages/Admin.tsx", isDynamicEntry: true, css: ["assets/admin-123.css"],
+        },
+        "src/pages/JobExplorer.tsx": {
+          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true, css: ["assets/jobs-123.css"],
+        },
+      }));
+      await main(scratch);
+      const expectedGraphs = [
+        {
+          file: "explore.html",
+          modules: ["/assets/Explore-123.js", "/assets/explore-search-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/explore-123.css", "/assets/explore-search-123.css", "/assets/directory-shared-123.css"],
+        },
+        {
+          file: APP_SHELL_FILE,
+          modules: ["/assets/ExploreCompany-123.js", "/assets/company-data-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/company-123.css", "/assets/directory-shared-123.css"],
+        },
+        ...PUBLIC_ROUTES.filter(route => route.route !== "/explore").map(route => ({
+          file: fileFor(route.route), modules: [], styles: [],
+        })),
+      ];
+      for (const expected of expectedGraphs) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, expected.file), "utf8"));
+        try {
+          const document = dom.window.document;
+          const modules = [...document.querySelectorAll('link[rel="modulepreload"]')].map(link => link.getAttribute("href")).sort();
+          const styles = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute("href")).sort();
+          const scripts = [...document.querySelectorAll('script[type="module"][src]')].map(script => script.getAttribute("src"));
+          expect(modules, `${expected.file} preloads only its static route graph, without shell duplicates`).toEqual([
+            "/assets/shell-shared-123.js", ...expected.modules,
+          ].sort());
+          expect(styles, `${expected.file} styles belong only to its static route graph`).toEqual([
+            "/assets/index-123.css", ...expected.styles,
+          ].sort());
+          expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
+        } finally { dom.window.close(); }
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it.each(["{", "{}", '{"src/pages/ExploreCompany.tsx":{"file":"https://other.example/x.js"}}'])("fails loudly for a malformed manifest (%#)", async contents => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-bad-manifest-"));
     try {
@@ -106,6 +204,28 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   });
 
+  it.each([
+    undefined,
+    { file: "assets/Explore-123.js", isDynamicEntry: false },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, src: "src/pages/Wrong.tsx" },
+    { file: "assets/Explore-123.css", isDynamicEntry: true },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, imports: ["missing"] },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, css: ["assets/../outside.css"] },
+  ])("rejects a broken Explore graph before writing even a valid company shell (%#)", async explore => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-bad-manifest-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": explore,
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js" },
+      }));
+      await expect(main(scratch)).rejects.toThrow();
+      expect(readdirSync(scratch).filter(file => file.endsWith(".html"))).toEqual(["index.html"]);
+      expect(readFileSync(path.join(scratch, "index.html"), "utf8")).toBe(SHELL);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  });
+
   it("replaces the empty shell placeholder in every route file", () => {
     for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html") && entry !== APP_SHELL_FILE)) {
       const html = readFileSync(path.join(dist, name), "utf8");
@@ -113,14 +233,24 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("gives each responsive home view one headline and no unprinted FAQ markup", () => {
+  it("gives the home page one h1 across its responsive views and FAQPage markup that matches its printed questions", () => {
     const home = readFileSync(path.join(dist, "index.html"), "utf8");
-    expect(home).toContain(GOAL_LANDING_H1);
-    expect(home).not.toContain('"@type":"FAQPage"');
+    expect(home).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(home).toContain(GLOBAL_LANDING.h1Sr);
+    expect(home).toContain('"@type":"FAQPage"');
+    expect(HOME_FAQ.length).toBeGreaterThanOrEqual(3);
+    for (const entry of HOME_FAQ) {
+      expect(home, `printed question: ${entry.question}`).toContain(`>${entry.question}</h3>`);
+    }
     const dom = new JSDOM(home);
     const views = dom.window.document.querySelectorAll('[data-skipwait-snapshot="landing"], [data-skipwait-snapshot="landing-mobile"]');
     expect(views.length).toBeGreaterThan(0);
-    for (const view of views) expect(view.querySelectorAll("h1").length).toBe(1);
+    // The page holds both views, so only the desktop headline is an h1: one h1 for the whole document.
+    expect(dom.window.document.querySelectorAll("h1").length).toBe(1);
+    for (const view of views) {
+      expect(view.querySelectorAll("h1").length).toBe(view.getAttribute("data-skipwait-snapshot") === "landing" ? 1 : 0);
+    }
+    expect(dom.window.document.querySelector('[data-skipwait-snapshot="landing-mobile"]')?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     dom.window.close();
   });
 
@@ -132,10 +262,24 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       expect(html, `${route.route} has no description`).toContain(`<meta name="description" content="${route.description.replace(/&/g, "&amp;").replace(/"/g, "&quot;")}" />`);
       expect(html, `${route.route} has the wrong canonical`).toContain(`<link rel="canonical" href="https://skipwait.me${route.route}" />`);
       expect(html, `${route.route} has no WebPage markup`).toContain('"@type":"WebPage"');
-      // The home page has nothing above it in the trail, and "Home" on its own
-      // is not a breadcrumb, so it is the one page that must not carry one.
-      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${route.route === "/" ? "not " : ""}have a breadcrumb`).toBe(route.route !== "/");
+      // A home page (the English one or a locale twin) has nothing above it in
+      // the trail, and "Home" on its own is not a breadcrumb, so only pages
+      // with a real trail carry one.
+      const expectsTrail = breadcrumbsFor(route).length > 0;
+      expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${expectsTrail ? "" : "not "}have a breadcrumb`).toBe(expectsTrail);
     }
+  });
+});
+
+describe("the organization is named for search engines", () => {
+  it("names the organization with its alternate names and profile links, and says what skipwait is", () => {
+    const home = readFileSync(path.join(dist, "index.html"), "utf8");
+    const shell = readFileSync(path.join(__dirname, "../client/index.html"), "utf8");
+    const blocks = [...shell.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)].map(match => JSON.parse(match[1]));
+    const org = blocks.flatMap(block => (block["@graph"] ?? [block]) as Record<string, unknown>[]).find(node => node["@type"] === "Organization");
+    expect(org?.alternateName).toEqual(["Skipwait", "SkipWait", "Skip Wait", "skipwait.me"]);
+    expect(org?.sameAs).toEqual(["https://www.linkedin.com/company/skipwaitme", "https://x.com/skipwaitme", "https://dev.to/skipwaitme", "https://www.reddit.com/user/skipwaitme", "https://hashnode.com/@skipwaitme", "https://medium.com/@skipwaitme", "https://platform.tracxn.com/a/d/company/69ea2b6b53d81c1b0d68d998/skipwait.me"]);
+    expect(home).toContain("skipwait.me is a job referral platform where verified employees refer candidates.");
   });
 });
 

@@ -5,8 +5,7 @@
 // company"), one blue (#1D4ED8, the trust-strip verified check), no kit
 // yellow/blue, no pills, no invented numbers. Every claim traces to a
 // moneyCopy constant or doctrine line. Beta badge/line from betaNotice.ts
-// (owner, verified). Logo slot = ONE asset (/brand/lockup-horizontal-mono.svg)
-// pending the owner's final model pick - swap = one file.
+// (owner, verified).
 // Motion: one-time arc draw + section fade-up; prefers-reduced-motion renders
 // everything fully with no animation.
 import { ArrowRight, Check } from "lucide-react";
@@ -212,7 +211,7 @@ export default function GoalLanding() {
       </section>
 
       <footer>
-        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
           <div>
             <GoalBrandMark iconClassName="h-5 w-auto" />
             <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] text-g-ink-2">A warmer way in. Private job referrals from verified employees.</p>

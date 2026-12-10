@@ -1,5 +1,7 @@
-import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { type SQL } from "drizzle-orm";
+import { MySqlDialect, type MySqlTransactionConfig } from "drizzle-orm/mysql-core";
+import { MySql2Session } from "drizzle-orm/mysql2";
+import { createPool } from "mysql2/promise";
+import { sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema } from "../shared/jobsResults";
@@ -30,8 +32,9 @@ const row = (id = 1) => ({
   publishedAt: new Date("2026-12-01T12:00:00.000Z"),
 });
 
-function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[] } = {}) {
+function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; vocabulary?: object[] } = {}) {
   const replies: object[] = [
+    ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
     ...(options.facets ?? [
       [{ value: "London", count: "1200" }], [{ value: "hybrid", count: 1300 }],
@@ -78,13 +81,14 @@ describe("job explorer SQL plan", () => {
   });
 
   it("makes each of the five facets disjunctive while preserving q and the other four filters", () => {
-    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now);
+    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
     const own = { locations: "London", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
+    const qParams = ["%engineer%", "%engineer%", "%engineer%", "%engineer%", "%engineer%", "%developer%", "%dev%"];
     for (const key of ["locations", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
       const statement = render(plan.facets[key]);
       const start = key === "posted" ? 1 : 0;
-      expect(statement.params.slice(start, start + 4)).toEqual(Array(4).fill("%engineer%"));
+      expect(statement.params.slice(start, start + qParams.length)).toEqual(qParams);
       if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
       for (const [other, active] of Object.entries(own)) {
         if (other !== key) expect(statement.params).toContainEqual(active);
@@ -92,19 +96,27 @@ describe("job explorer SQL plan", () => {
       if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
       expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
     }
-    expect(render(plan.total).params).toEqual(["%engineer%", "%engineer%", "%engineer%", "%engineer%", "London", "hybrid", 7, jobFunction, own.posted, now]);
+    expect(render(plan.total).params).toEqual([...qParams, "London", "hybrid", 7, jobFunction, own.posted, now]);
   });
 
-  it("uses exact JSON string location membership and counts each job once per location", () => {
-    const plan = buildJobExplorerQueries(query({ location: 'Paris" OR true' }), now);
-    expect(render(plan.total).sql).toContain("JSON_CONTAINS(j.locations, JSON_QUOTE(?), '$')");
-    expect(render(plan.total).params).toContain('Paris" OR true');
-    const locations = render(plan.facets.locations).sql;
-    expect(locations).toContain("JSON_TABLE(j.locations, '$[*]'");
-    expect(locations).toContain("COUNT(DISTINCT j.id)");
-    expect(locations).toContain("GROUP BY");
-    expect(locations).not.toContain("JSON_CONTAINS");
+  it("P0-title-search (D-500): expands multi-word, hyphenated and synonym title queries into bounded AND-of-OR title LIKE predicates", () => {
+    const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).total);
+    expect(fe.sql).toContain("AND");
+    expect(fe.params).toContain("%frontend%");
+    expect(fe.params).toContain("%front-end%");
+    expect(fe.params).toContain("%engineer%");
+    expect(fe.params).toContain("%developer%");
+
+    const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).total);
+    expect(sde.params).toContain("%software engineer%");
+    expect(sde.params).toContain("%software development engineer%");
+    expect(sde.params).toContain("%ii%");
+
+    const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).total);
+    expect(srPm.params).toContain("%senior%");
+    expect(srPm.params).toContain("%pm%");
   });
+
 
   it.each([["day", "2026-12-01"], ["week", "2026-11-25"], ["month", "2026-11-02"]])("uses app-clock rolling %s dates, excluding null and future dates", (posted, day) => {
     const plan = buildJobExplorerQueries(query({ posted }), now);
@@ -146,9 +158,27 @@ describe("job explorer store", () => {
     expect(empty.presentCompanyIds).not.toHaveBeenCalled();
   });
 
+  it("resolves hierarchy inside the snapshot before totals, facets and the bounded page", async () => {
+    const test = fixture({ vocabulary: [{ locations: '["Bengaluru"]', workMode: "hybrid" }], rows: [{ ...row(), locations: '["Bengaluru"]' }] });
+    const result = await test.store.results(query({ location: "Karnataka" }));
+    expect(result.jobs[0]?.locations).toEqual(["Bengaluru"]);
+    expect(result.total).toBe(1);
+    const statements = test.execute.mock.calls.map(([statement]) => render(statement));
+    expect(statements[0]?.sql).toContain("SELECT DISTINCT j.locations");
+    expect(statements[0]?.sql).not.toContain("LIMIT");
+    expect(statements[1]?.params).toEqual(["hybrid", '["Bengaluru"]']);
+    expect(statements.at(-1)?.params).toEqual(["hybrid", '["Bengaluru"]', 50, 0]);
+    expect(test.readSnapshot).toHaveBeenCalledTimes(1);
+  });
+
   it.each(pages)("computes nextOffset at offset %i without a 200-candidate cap", async (offset, total, expected) => {
     const test = fixture({ total, rows: Array.from({ length: 50 }, (_, index) => row(index + 1)) });
     expect((await test.store.results(query({ offset }))).nextOffset).toBe(expected);
+  });
+
+  it.each(["2026-12-01 12:00:00", "2026-12-01 12:00:00.123456"])("parses raw MySQL UTC timestamps from the installed driver's string output: %s", async publishedAt => {
+    const result = await fixture({ rows: [{ ...row(), publishedAt }] }).store.results(query());
+    expect(result.jobs[0]?.publishedAt).toBe(publishedAt.includes(".") ? "2026-12-01T12:00:00.123456Z" : "2026-12-01T12:00:00Z");
   });
 
   it("throws an explicit unavailable error instead of returning an empty catalog without a database", async () => {
@@ -160,6 +190,9 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), applyUrl: "javascript:alert(1)" }] },
     { rows: [{ ...row(), applyUrl: "https://user:secret@acme.example/job" }] },
     { rows: [{ ...row(), locations: "broken-json" }] },
+    { rows: [{ ...row(), publishedAt: "2026-02-30 12:00:00" }] },
+    { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
+    { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
     { facets: [[{ value: "London", count: "NaN" }], [], [], [], []] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
@@ -175,8 +208,25 @@ describe("job explorer store", () => {
     expect(database).not.toHaveBeenCalled();
   });
 
-  it("declares one repeatable-read, read-only consistent snapshot", () => {
-    expect(JOB_EXPLORER_SNAPSHOT_CONFIG).toEqual({ isolationLevel: "repeatable read", accessMode: "read only", withConsistentSnapshot: true });
+  it("declares one repeatable-read, read-only snapshot established by its first SELECT", () => {
+    expect(JOB_EXPLORER_SNAPSHOT_CONFIG).toEqual({ isolationLevel: "repeatable read", accessMode: "read only" });
+  });
+
+  it("the installed driver emits valid read-only transaction SQL rather than incompatible combined options", async () => {
+    const pool = createPool({ host: "127.0.0.1", user: "unused", connectionLimit: 1 });
+    class TransactionStatements extends MySql2Session {
+      statements(config: MySqlTransactionConfig) {
+        return { isolation: this.getSetTransactionSQL(config), start: this.getStartTransactionSQL(config) };
+      }
+    }
+    try {
+      const statements = new TransactionStatements(pool, new MySqlDialect(), undefined, { mode: "default" })
+        .statements(JOB_EXPLORER_SNAPSHOT_CONFIG);
+      expect(statements.isolation && render(statements.isolation)).toMatchObject({ sql: "set transaction isolation level repeatable read", params: [] });
+      expect(statements.start && render(statements.start)).toMatchObject({ sql: "start transaction read only", params: [] });
+    } finally {
+      await pool.end();
+    }
   });
 
   it("passes the snapshot configuration to the existing DB connection and executes all seven reads there", async () => {

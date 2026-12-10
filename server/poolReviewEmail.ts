@@ -35,7 +35,7 @@ export const POOL_REVIEW_EMAIL_BATCH = 100;
 
 export type PoolReviewCandidate = { requestId: number; referrerId: number; visibleAtMs: number };
 type ReviewLink = { referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string };
-type CompleteResult = { status: "sent" | "failed" | "unknown"; providerMessageId?: string; error?: string };
+type CompleteResult = { status: "sent" | "failed" | "unknown" | "suppressed"; providerMessageId?: string; error?: string };
 
 export type PoolReviewEmailDeps = {
   enabled: () => boolean;
@@ -134,7 +134,7 @@ export function createPoolReviewEmail(overrides: Partial<PoolReviewEmailDeps> = 
       let result: CompleteResult;
       try {
         const sent = await deps.send({ to: link.email, companyDomain: link.companyDomain, reviewUrl: `${origin}/email-review/${encodeURIComponent(link.linkToken)}`, ...(link.roleTitle === undefined ? {} : { roleTitle: link.roleTitle }) });
-        result = sent.sent ? { status: "sent" } : { status: "failed", error: deliveryError(sent) };
+        result = sent.sent ? { status: "sent" } : sent.reason === "suppressed" ? { status: "suppressed", error: "suppressed" } : { status: "failed", error: deliveryError(sent) };
       } catch (error) {
         result = { status: "unknown", error: error instanceof Error ? error.message : "delivery interrupted" };
       }
@@ -142,6 +142,7 @@ export function createPoolReviewEmail(overrides: Partial<PoolReviewEmailDeps> = 
         const recorded = await deps.complete(claim.id, leaseOwner, result);
         if (!recorded.recorded) { fail(new Error("Pool review email could not record its delivery outcome")); continue; }
         if (result.status === "sent") { output.processed += 1; continue; }
+        if (result.status === "suppressed") continue;
         fail(new Error(`pool review email ${result.status}: ${result.error ?? "unknown"}`));
       } catch (error) { fail(error); }
     }

@@ -10,12 +10,17 @@ import { jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go } = vi.hoisted(() => ({ go: vi.fn() }));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
-// Test only: production's shared source constant remains false.
-vi.mock("@shared/jobsResults", async importOriginal => ({ ...await importOriginal<typeof import("@shared/jobsResults")>(), JOBS_RESULTS_V2: true }));
+vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: false, openSignIn: vi.fn() }) }));
 
 let client: QueryClient;
 let online = true;
 function mount(wrapper = false) { return render(<QueryClientProvider client={client}>{wrapper ? <JobExplorer /> : <JobsResultsPage />}</QueryClientProvider>); }
+// The detail panel also reads the selected job's public full description (SEARCH-full-description-release).
+// These tests are about the results list, so that read answers 404 and stays out of the counts.
+function routed(results: (url: string) => Promise<Response> | Response) {
+  return vi.fn(async (input: RequestInfo | URL) => (String(input).includes("/description") ? jsonResponse({ error: "Job not found" }, 404) : results(String(input))));
+}
+const resultReads = (mock: ReturnType<typeof routed>) => mock.mock.calls.map(([input]) => String(input)).filter(url => !url.includes("/description"));
 function offline() { online = false; act(() => { onlineManager.setOnline(false); window.dispatchEvent(new Event("offline")); }); }
 
 beforeEach(() => {
@@ -30,10 +35,10 @@ afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(
 
 describe("jobs-results loading and recovery", () => {
   it("routes through the lazy flag wrapper only when the source flag is enabled", async () => {
-    const fetchMock = vi.fn(async (url: RequestInfo | URL) => { expect(String(url)).toMatch(/^\/api\/jobs\/results\?/); return jsonResponse(resultPage()); });
+    const fetchMock = routed(url => { expect(url).toMatch(/^\/api\/jobs\/results\?/); return jsonResponse(resultPage()); });
     vi.stubGlobal("fetch", fetchMock); mount(true);
     await screen.findByRole("heading", { name: "Summary" });
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(resultReads(fetchMock)).toHaveLength(1);
   });
 
   it("shows a static loading skeleton, not zero results or an endless spinner", () => {
@@ -57,7 +62,8 @@ describe("jobs-results loading and recovery", () => {
 
   it("keeps search/filter intent and retries a gateway error without ever calling it zero matches", async () => {
     window.history.replaceState(null, "", "/jobs?q=工程師&location=London");
-    const fetchMock = vi.fn().mockResolvedValueOnce(new Response("<html>Gateway</html>", { status: 503 })).mockResolvedValue(jsonResponse(resultPage()));
+    let reads = 0;
+    const fetchMock = routed(() => (reads++ === 0 ? new Response("<html>Gateway</html>", { status: 503 }) : jsonResponse(resultPage())));
     vi.stubGlobal("fetch", fetchMock); mount();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("could not load the job results");
@@ -65,7 +71,7 @@ describe("jobs-results loading and recovery", () => {
     expect((screen.getByRole("searchbox", { name: "Search jobs" }) as HTMLInputElement).value).toBe("工程師");
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("heading", { name: "Summary" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(resultReads(fetchMock)).toHaveLength(2);
     expect(new URLSearchParams(window.location.search).get("location")).toBe("London");
   });
 
@@ -117,13 +123,14 @@ describe("jobs-results loading and recovery", () => {
   it("retains already loaded jobs after a next-page failure and retries that same offset", async () => {
     const page = resultPage({ jobs: Array.from({ length: 50 }, (_, i) => resultJob(i + 1)), total: 51, nextOffset: 50 });
     client.setQueryData(["jobs-results", { q: "" }], { pages: [page], pageParams: [0] });
-    const fetchMock = vi.fn().mockResolvedValueOnce(jsonResponse({}, 503)).mockResolvedValue(jsonResponse(resultPage({ jobs: [resultJob(51)], total: 51 })));
+    let reads = 0;
+    const fetchMock = routed(() => (reads++ === 0 ? jsonResponse({}, 503) : jsonResponse(resultPage({ jobs: [resultJob(51)], total: 51 }))));
     vi.stubGlobal("fetch", fetchMock); mount();
     fireEvent.click(screen.getByRole("button", { name: "Load more roles" }));
     await screen.findByRole("alert");
     expect(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
-    expect(fetchMock.mock.calls.every(([url]) => String(url).endsWith("offset=50"))).toBe(true);
+    expect(resultReads(fetchMock).every(url => url.endsWith("offset=50"))).toBe(true);
   });
 });

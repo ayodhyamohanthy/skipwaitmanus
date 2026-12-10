@@ -1,36 +1,36 @@
 // @vitest-environment node
-// PICKER-single-flight (D-324, D-321 (11)): measured on the owner's Mac, 114 concurrent picker
-// processes (oldest 2 h 56 min) drove load average to 624-1006 and two of my own --claim runs took
-// 75 and 17 minutes without finishing. `sample` showed the runs inside uv__run_timers -> Function::Call,
-// so they were running, not deadlocked: one clone was starved by its own concurrent runs.
-//
-// Every case below is written so it FAILS without the lock. A first draft passed 4 of 5 without the
-// fix because those cases only asserted that a run *eventually* reached NEXT:, which is true either
-// way; the fixture now holds a run inside its GitHub reads (`delayMs`) so overlap is deterministic.
-import { execFileSync } from "node:child_process";
+// PICKER-single-flight (D-324, D-321 (11)), amended by PICKER-run-queue (D-470 (3)(b), (3)(c)):
+// one picker run at a time per clone, and a second run queues inside the command instead of
+// answering NEXT: WAIT (exit 4); a live holder older than 15 minutes is taken over as hung.
 import { existsSync, readFileSync, utimesSync, writeFileSync } from "node:fs";
-import path from "node:path";
 import { afterAll, describe, expect, it } from "vitest";
+import { releaseRunLock } from "./next-task.mjs";
 import { alivePid, cleanupFixtures, deadPid, fixture, lockDuringRun, running } from "./nextTaskSingleFlight.testkit";
 
 afterAll(cleanupFixtures);
 
-describe("one picker run per clone", () => {
-  it("refuses a live lock: exit 4, WAIT copy, no marker pushed", () => {
+describe("one picker run per clone (queued under D-470)", () => {
+  it("queues behind a live lock until released, then reaches NEXT: without exiting 4", async () => {
     const f = fixture();
     f.writeLock({ pid: alivePid(), startedAt: new Date().toISOString() });
-    const res = f.picker(["--as", "Fixture · refs"]);
-    const out = `${res.stdout}\n${res.stderr}`;
-    expect(res.status).toBe(4);
-    expect(out).toContain("another picker run is in progress");
-    expect(out).toContain("NEXT: WAIT");
-    expect(out).not.toMatch(/^NEXT: (BUILD|REVIEW|LAND|CONTINUE|FIX|MAKE GREEN|RESYNC|UNBLOCK|CEO)/m);
-    const refs = execFileSync("git", ["--git-dir", path.join(f.dir, "origin.git"), "for-each-ref", "--format=%(refname)"], { encoding: "utf8" });
-    expect(refs).not.toContain("agent/queue/a");
+    const child = f.pickerAsync(["--as", "Fixture · refs"]);
+    const done = running(child);
+    await new Promise(r => setTimeout(r, 800));
+    // Still waiting, and the live owner's lock is untouched.
+    expect(JSON.parse(readFileSync(f.lock, "utf8")).pid).toBe(alivePid());
+    expect(f.fetches()).toHaveLength(0);
+
+    releaseRunLock(f.lock, alivePid());
+    const res = await done;
+    expect(res.code).toBe(0);
+    expect(res.out).toContain("another picker run is in progress");
+    expect(res.out).toContain("waiting for my turn");
+    expect(res.out).toContain("NEXT:");
+    expect(res.out).not.toContain("NEXT: WAIT");
   }, 120_000);
 
   it("holds the lock for its own run and removes it on exit", async () => {
-    const f = fixture({ delayMs: 8000 });
+    const f = fixture({ delayMs: 4000 });
     const child = f.pickerAsync(["--as", "Fixture · holder"]);
     let alive = true;
     const seenPromise = lockDuringRun(f.lock, () => alive);
@@ -44,45 +44,47 @@ describe("one picker run per clone", () => {
   }, 120_000);
 
   it("takes over a dead process's lock and records its own ownership", async () => {
-    const f = fixture({ delayMs: 8000 });
+    const f = fixture({ delayMs: 4000 });
     const dead = deadPid();
     f.writeLock({ pid: dead, startedAt: new Date().toISOString() });
     const child = f.pickerAsync(["--as", "Fixture · taker"]);
     let alive = true;
-    // Wait for the taker's own record, skipping the dead owner's stale one.
     const seenPromise = lockDuringRun(f.lock, () => alive, body => Number(body?.pid) !== dead);
     const res = await running(child);
     alive = false;
     const seen = await seenPromise;
     expect(res.out).not.toContain("another picker run is in progress");
     expect(seen).not.toBeNull();
-    // The taker replaced the dead owner's record with its own pid.
     expect(Number(seen?.pid)).not.toBe(dead);
     expect(Number(seen?.pid)).toBeGreaterThan(0);
   }, 120_000);
 
-  // Found live after #1557: its takeover rule treated a lock as stale once it passed 30 minutes
-  // even while its owner was alive, so a 40-minute run was seized and two runs overlapped on one
-  // clone -- the livelock the lock exists to prevent. Age must never override a live pid.
-  it("never takes over a lock whose owner is still alive, however old the lock is", () => {
+  // D-470 (3)(c) amends PICKER-single-flight: a live holder older than 15 minutes is treated as hung
+  // and taken over immediately so one stalled network read cannot block the clone forever.
+  it("takes over a live lock older than 15 minutes at once (D-470 (3)(c))", () => {
     const f = fixture();
-    f.writeLock({ pid: alivePid(), startedAt: new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString() });
+    f.writeLock({ pid: alivePid(), startedAt: new Date(Date.now() - 16 * 60 * 1000).toISOString() });
     const res = f.picker(["--as", "Fixture · refs"]);
     const out = `${res.stdout}\n${res.stderr}`;
-    expect(res.status).toBe(4);
-    expect(out).toContain("another picker run is in progress");
-    // The live owner's record is untouched: the refusing run wrote nothing over it.
-    expect(JSON.parse(readFileSync(f.lock, "utf8")).pid).toBe(alivePid());
+    expect(res.status).toBe(0);
+    expect(out).not.toContain("waiting for my turn");
+    expect(out).toContain("NEXT:");
+    expect(existsSync(f.lock)).toBe(false);
   }, 120_000);
 
-  it("never lets a missing timestamp make a live owner stale", () => {
+  it("never lets a missing timestamp make a live owner look hung: queues until released", async () => {
     const f = fixture();
     f.writeLock({ pid: alivePid() });
-    const res = f.picker(["--as", "Fixture · refs"]);
-    const out = `${res.stdout}\n${res.stderr}`;
-    expect(res.status).toBe(4);
-    expect(out).toContain("another picker run is in progress");
+    const child = f.pickerAsync(["--as", "Fixture · refs"]);
+    const done = running(child);
+    await new Promise(r => setTimeout(r, 800));
     expect(JSON.parse(readFileSync(f.lock, "utf8")).pid).toBe(alivePid());
+
+    releaseRunLock(f.lock, alivePid());
+    const res = await done;
+    expect(res.code).toBe(0);
+    expect(res.out).toContain("waiting for my turn");
+    expect(res.out).toContain("NEXT:");
   }, 120_000);
 
   it("takes a dead owner's lock at once, so a killed run never blocks the clone", () => {
@@ -103,15 +105,22 @@ describe("one picker run per clone", () => {
     expect(out).not.toContain("another picker run is in progress");
   }, 120_000);
 
-  it("respects a fresh unreadable lock and takes it over after the takeover age", () => {
+  it("queues behind a fresh unreadable partial lock and takes over an old unreadable lock", async () => {
     const f = fixture();
     writeFileSync(f.lock, "{");
-    const fresh = f.picker(["--as", "Fixture · refs"]);
-    expect(fresh.status).toBe(4);
-    expect(`${fresh.stdout}\n${fresh.stderr}`).toContain("another picker run is in progress");
+    const freshChild = f.pickerAsync(["--as", "Fixture · refs"]);
+    const freshDone = running(freshChild);
+    await new Promise(r => setTimeout(r, 700));
     expect(readFileSync(f.lock, "utf8")).toBe("{");
-
+    // Age the partial lock past takeover age while the waiter polls: it takes over and finishes.
     const old = new Date(Date.now() - 3 * 60 * 60 * 1000);
+    utimesSync(f.lock, old, old);
+    const freshRes = await freshDone;
+    expect(freshRes.code).toBe(0);
+    expect(freshRes.out).toContain("waiting for my turn");
+    expect(freshRes.out).toContain("NEXT:");
+
+    writeFileSync(f.lock, "{");
     utimesSync(f.lock, old, old);
     const stale = f.picker(["--as", "Fixture · refs"]);
     const out = `${stale.stdout}\n${stale.stderr}`;
@@ -119,18 +128,17 @@ describe("one picker run per clone", () => {
     expect(out).not.toContain("another picker run is in progress");
   }, 120_000);
 
-  it("lets exactly one of two overlapping runs proceed and makes the other wait", async () => {
-    const f = fixture({ delayMs: 8000 });
+  it("queues the second of two overlapping runs so both reach NEXT: sequentially", async () => {
+    const f = fixture({ delayMs: 3000 });
     const results = await Promise.all([
       running(f.pickerAsync(["--as", "Fixture · one"])),
-      // Start the second only once the first certainly holds the lock.
       new Promise<{ code: number | null; out: string }>(resolve => setTimeout(() => {
         running(f.pickerAsync(["--as", "Fixture · two"])).then(resolve);
-      }, 1500)),
+      }, 800)),
     ]);
-    const waited = results.filter(r => r.code === 4 && r.out.includes("another picker run is in progress"));
-    const proceeded = results.filter(r => r.code !== 4 && /^NEXT: (BUILD|REVIEW|LAND|CONTINUE)/m.test(r.out));
+    const waited = results.filter(r => r.out.includes("waiting for my turn"));
+    const proceeded = results.filter(r => r.code === 0 && /^NEXT: (BUILD|REVIEW|LAND|CONTINUE)/m.test(r.out));
     expect(waited).toHaveLength(1);
-    expect(proceeded).toHaveLength(1);
+    expect(proceeded).toHaveLength(2);
   }, 180_000);
 });

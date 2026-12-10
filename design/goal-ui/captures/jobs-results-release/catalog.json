@@ -1,0 +1,880 @@
+{
+  "source": {
+    "url": "https://skipwait.me/api/companies/stripe/jobs?q=software%20engineer",
+    "capturedAt": "2026-12-04T10:22:01.209445+00:00",
+    "scope": "First public 50-row company catalog page, replayed locally; not a full-catalog production results proof"
+  },
+  "jobs": [
+    {
+      "id": 1693,
+      "title": "Software Engineer",
+      "locations": [
+        "Taiwan"
+      ],
+      "workMode": "onsite",
+      "department": "8512 Terminal - Eng",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8318509",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpr",
+      "publishedAt": "2026-12-03T08:23:39.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1904,
+      "title": "Staff Software Engineer, Mobile Development Productivity",
+      "locations": [
+        "US"
+      ],
+      "workMode": "unknown",
+      "department": "8126 Developer Infrastructure",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8404115",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-12-02T14:54:20.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13957,
+      "title": "Software Engineer",
+      "locations": [
+        "South San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421452",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T22:00:54.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13956,
+      "title": "Software Engineer",
+      "locations": [
+        "South San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421434",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T20:33:03.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13960,
+      "title": "Software Engineer, Backend ",
+      "locations": [
+        "South San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421387",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T20:24:56.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13990,
+      "title": "Software Engineer, Reporting Platform",
+      "locations": [
+        "New York"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421367",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T19:44:36.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13959,
+      "title": "Software Engineer, Backend",
+      "locations": [
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421091",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T17:11:31.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 13968,
+      "title": "Software Engineer, Full Stack Atlas",
+      "locations": [
+        "South San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8421000",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-27T16:39:02.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1755,
+      "title": "Software Engineer, Secure Devices",
+      "locations": [
+        "New York"
+      ],
+      "workMode": "onsite",
+      "department": "8612 Security Infrastructure",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=7982720",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-25T19:18:42.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 6800,
+      "title": "Staff Software Engineer, Batch Compute",
+      "locations": [
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "8134 Operations Platform",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8417797",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-25T18:51:00.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1897,
+      "title": "Staff Software Engineer, Code Forge",
+      "locations": [
+        "San Francisco",
+        "Seattle",
+        "US"
+      ],
+      "workMode": "remote",
+      "department": "8126 Developer Infrastructure",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8293644",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-24T22:16:29.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1723,
+      "title": "Software Engineer, Intern (Summer or Winter)",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8097801",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-23T18:31:53.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1746,
+      "title": "Software Engineer, Payments and Risk",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "8511 PayIntel - Eng",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8261012",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world's largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-20T18:41:40.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1764,
+      "title": "Software Engineer, Vulnerability Management",
+      "locations": [
+        "US"
+      ],
+      "workMode": "unknown",
+      "department": "8611 Security Analytics",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8384567",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpr",
+      "publishedAt": "2026-11-19T17:12:32.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1908,
+      "title": "Staff Software Engineer, Radar",
+      "locations": [
+        "San Francisco",
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "8525 Radar - Eng",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8287912",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:29.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1899,
+      "title": "Staff Software Engineer, High Availability and Disaster Recovery",
+      "locations": [
+        "Seattle",
+        "San Francisco",
+        "New York",
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "8129 Global Networking",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8209967",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:26.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1711,
+      "title": "Software Engineer, High Availability and Disaster Recovery",
+      "locations": [
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "Global Operations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8197135",
+      "snippet": "Who we are About Stripe Stripe, LLC. is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have a",
+      "publishedAt": "2026-11-19T17:12:26.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1900,
+      "title": "Staff Software Engineer, IAM Control Plane",
+      "locations": [
+        "San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "8551 OAP - Eng",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8163540",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:24.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1845,
+      "title": "Staff Full Stack Software Engineer, Link - Consumer Preference",
+      "locations": [
+        "San Francisco",
+        "New York",
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "8560 Bank Connections - Eng",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8257354",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:23.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1752,
+      "title": "Software Engineer, Revenue and Financial Automation",
+      "locations": [
+        "San Francisco",
+        "New York",
+        "Seattle",
+        "Chicago",
+        "US"
+      ],
+      "workMode": "remote",
+      "department": "8421 RevSuite Foundations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8127182",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world's largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:23.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1736,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "San Francisco",
+        "Seattle",
+        "New York"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8128744",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:12:23.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1720,
+      "title": "Software Engineer, Intern (Summer)",
+      "locations": [
+        "San Francisco",
+        "Seattle",
+        "New York"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8128745",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:12:23.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1766,
+      "title": "Software Engineer, Vulnerability Management",
+      "locations": [
+        "US"
+      ],
+      "workMode": "remote",
+      "department": "8611 Security Analytics",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8089353",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:22.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1107,
+      "title": "High School Internship, Software Engineering (Summer 2027)",
+      "locations": [
+        "Seattle",
+        "San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8241260",
+      "snippet": "This role is intended for current high school students graduating in 2027 or later. Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More ",
+      "publishedAt": "2026-11-19T17:12:22.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1909,
+      "title": "Staff Software Engineer, Risk Data Engineering",
+      "locations": [
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "8122 Data Foundations",
+      "jobFunction": "Data",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8112043",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:21.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1906,
+      "title": "Staff Software Engineer, Money Movement Platform",
+      "locations": [
+        "Seattle",
+        "San Francisco"
+      ],
+      "workMode": "onsite",
+      "department": "8514 Connect - Eng",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8177513",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world's largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:19.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1753,
+      "title": "Software Engineer, Secrets Infrastructure",
+      "locations": [
+        "US"
+      ],
+      "workMode": "unknown",
+      "department": "8612 Security Infrastructure",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=7396679",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:12:19.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1750,
+      "title": "Software Engineer, Privy",
+      "locations": [
+        "NYC-Privy"
+      ],
+      "workMode": "onsite",
+      "department": "9001 Privy - R&D",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=7235875",
+      "snippet": "Who we are About Privy Our mission is to make privacy and user ownership the default online. To do so, we build simple, flexible APIs and tools for developers that make it easy to build new products on crypto rails. Privy owns the abstractions and infrastructure layer above wallets, integrating across chains, third-party providers, and Stripe products like Treasury and Link. We get to solve hard t",
+      "publishedAt": "2026-11-19T17:12:19.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1695,
+      "title": "Software Engineer, Bridge",
+      "locations": [
+        "San Francisco, NY",
+        "Seattle"
+      ],
+      "workMode": "onsite",
+      "department": "8504 Bridge - Engineering",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=7277110",
+      "snippet": "Who we are About Bridge We're creating an entirely new payments platform, built with stablecoins, to simplify global money movement. Bridge enables faster, cheaper payments and borderless access to dollars via stablecoins. Through our APIs, businesses can send and receive funds across borders faster and cheaper vs. SWIFT and other fiat-only rails. Our virtual accounts enable international consumer",
+      "publishedAt": "2026-11-19T17:12:19.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 989,
+      "title": "Full-Stack Software Engineer, Communication Tools",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "7313 CorpTech Corporate Engineering",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8315954",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:18.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1915,
+      "title": "Staff Software Engineer - Stripe Tax",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "8596 Tax Products",
+      "jobFunction": "Finance",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8274582",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpr",
+      "publishedAt": "2026-11-19T17:10:15.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1745,
+      "title": "Software Engineer, Payments",
+      "locations": [
+        "Brazil Locations"
+      ],
+      "workMode": "unknown",
+      "department": "8516 Payments Global",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8260982",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:13.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1759,
+      "title": "Software Engineer, Storage Integrations",
+      "locations": [
+        "Bucharest"
+      ],
+      "workMode": "onsite",
+      "department": "8546 Treasury for Platforms - Eng",
+      "jobFunction": "Finance",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8231178",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:08.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1725,
+      "title": "Software Engineer, Metronome Infrastructure",
+      "locations": [
+        "Toronto",
+        "Vancouver",
+        "Canada"
+      ],
+      "workMode": "remote",
+      "department": "8421 RevSuite Foundations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8231439",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world's largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:08.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1760,
+      "title": "Software Engineer, Stripe Data Pipeline",
+      "locations": [
+        "Bengaluru"
+      ],
+      "workMode": "onsite",
+      "department": "8122 Data Foundations",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8209970",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world's largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:06.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1734,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "Taiwan"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8202299",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:10:06.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1743,
+      "title": "Software Engineer, Payin",
+      "locations": [
+        "Bengaluru"
+      ],
+      "workMode": "onsite",
+      "department": "8516 Payments Global",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8185012",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue and accelerate new business opportunities. Our mission is to increase the GDP of the internet and we have a staggering amount of work ahead. That means you have an unprec",
+      "publishedAt": "2026-11-19T17:10:04.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1757,
+      "title": "Software Engineer, Security Business Enablement",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "8614 Office of the CISO & Partnership",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8175656",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies—from the world’s largest enterprises to the most ambitious startups—use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpreced",
+      "publishedAt": "2026-11-19T17:10:03.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1737,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8157838",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:10:01.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1706,
+      "title": "Software Engineer, Early Career — Immediate Start",
+      "locations": [
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8212517",
+      "snippet": "This role is for applicants actively looking to start before December 1, 2026. Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than ",
+      "publishedAt": "2026-11-19T17:10:01.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1741,
+      "title": "Software Engineer, New Grad - Frontend",
+      "locations": [
+        "Barcelona"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130927",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:10:00.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1911,
+      "title": "Staff Software Engineer, Risk Engineering",
+      "locations": [
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "8217 Risk Engineering",
+      "jobFunction": "Engineering",
+      "level": 7,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8120494",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpr",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1732,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "Bucharest"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130922",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1730,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "London"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130930",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1729,
+      "title": "Software Engineer, New Grad",
+      "locations": [
+        "Dublin"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130881",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1722,
+      "title": "Software Engineer, Intern (Summer)",
+      "locations": [
+        "Toronto"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130805",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1718,
+      "title": "Software Engineer, Intern ",
+      "locations": [
+        "Bucharest"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130807",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1715,
+      "title": "Software Engineer, Intern",
+      "locations": [
+        "London"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130867",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1713,
+      "title": "Software Engineer, Intern",
+      "locations": [
+        "Singapore"
+      ],
+      "workMode": "onsite",
+      "department": "5112 General University",
+      "jobFunction": "Engineering",
+      "level": 1,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8130883",
+      "snippet": "Who we are About Stripe Stripe is a technology company focused on improving the conditions for economic growth and prosperity. We build programmable financial infrastructure, rethinking from first principles how financial services should work, to make it easier and cheaper for any business to start and scale. More than 10 million businesses build on Stripe, spanning the economic frontier—from solo",
+      "publishedAt": "2026-11-19T17:09:59.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    },
+    {
+      "id": 1762,
+      "title": "Software Engineer, Stripe Tax ",
+      "locations": [
+        "Dublin, Ireland"
+      ],
+      "workMode": "onsite",
+      "department": "8596 Tax Products",
+      "jobFunction": "Finance",
+      "level": 2,
+      "applyUrl": "https://stripe.com/jobs/search?gh_jid=8076626",
+      "snippet": "Who we are About Stripe Stripe is a financial infrastructure platform for businesses. Millions of companies - from the world’s largest enterprises to the most ambitious startups - use Stripe to accept payments, grow their revenue, and accelerate new business opportunities. Our mission is to increase the GDP of the internet, and we have a staggering amount of work ahead. That means you have an unpr",
+      "publishedAt": "2026-11-19T17:09:58.000Z",
+      "companySlug": "stripe",
+      "companyName": "Stripe",
+      "referrerPresence": "none"
+    }
+  ]
+}
