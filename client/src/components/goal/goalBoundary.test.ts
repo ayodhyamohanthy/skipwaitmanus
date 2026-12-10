@@ -32,6 +32,9 @@ MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
 // composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT off.
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
+// SEEKER-wait-ui (D-438): the answer-time context paragraph, new and goal-native, mounted only by the moved AskDrawer,
+// Ask and MyRequests pages; switch COMPANY_RESPONSE_TIME_ENABLED off.
+MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // D-089.ui (D-414 (2)): the referral-link panel, new and goal-native, mounted only by the goal /referrer-home aside
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
@@ -49,6 +52,8 @@ MOVED_SURFACES.add("pages/explore/MeanwhileCompanies.tsx");
 // SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
 MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsDetail.tsx");
+// SEARCH-full-description (D-465 (6)): the description block, new and goal-native, mounted only by JobsResultsDetail; switch off.
+MOVED_SURFACES.add("pages/jobs/JobDescription.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFacts.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsFilters.tsx");
 MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
@@ -56,6 +61,8 @@ MOVED_SURFACES.add("pages/jobs/JobsResultsList.tsx");
 MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 // D-456 REFER-packet: new goal-styled component mounted only by the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer/ReferralPacket.tsx");
+// LOC-typeahead (D-464): new Goal-native combobox shared by moved Explore and jobs views.
+MOVED_SURFACES.add("components/location/LocationPicker.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

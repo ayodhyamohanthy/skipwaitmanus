@@ -160,3 +160,38 @@ describe("email link + code sign-in for seekers (D-406)", () => {
     expect(wrong.headers["set-cookie"]).toBeUndefined();
   });
 });
+
+// P0-email-code-server (D-491): seeker codes count the visitor's own address, and a limit is never a wrong code.
+describe("seeker codes per real visitor (P0-email-code-server)", () => {
+  const checkCode = vi.fn();
+  const proxied = (service?: Parameters<typeof registerSeekerEmailCodeRoutes>[1]["service"]) => {
+    const a = express(); a.set("trust proxy", true); a.use(express.json());
+    registerSeekerEmailCodeRoutes(a, { now: () => SEEKER_CODE_VERIFY_UNTIL.getTime() + 86_400_000, enabled: true, standing: async () => "unknown" as const, ...(service ? { service } : {}) });
+    return a;
+  };
+  beforeEach(() => checkCode.mockReset());
+
+  it("sends with the visitor's own address on the seeker plane", async () => {
+    const res = await request(proxied()).post("/api/auth/workos/email-code/send").set("Sec-Fetch-Site", "same-origin").set("X-Forwarded-For", "198.51.100.9").send({ email: "asha@gmail.com" });
+    expect(res.status).toBe(200);
+    expect(m.sendCode).toHaveBeenCalledWith("asha@gmail.com", { ip: "198.51.100.9", seeker: true, plane: "s" });
+  });
+
+  it("checks with the visitor's own address and answers a limit with its wait, never 'wrong code'", async () => {
+    checkCode.mockResolvedValue({ status: "rate_limited", retryAfterSeconds: 31 });
+    const res = await request(proxied({ sendCode: m.sendCode, verifyCode: m.verifyCode, checkCode })).post("/api/auth/workos/email-code/verify").set("Sec-Fetch-Site", "same-origin").set("X-Forwarded-For", "198.51.100.9").send({ email: "asha@gmail.com", code: "123456" });
+    expect(checkCode).toHaveBeenCalledWith("asha@gmail.com", "123456", { ip: "198.51.100.9", seeker: true });
+    expect(res.status).toBe(429);
+    expect(res.headers["retry-after"]).toBe("31");
+    expect(res.body).toEqual({ error: "Too many tries. Wait 31 seconds, then enter the code again.", retryAfterSeconds: 31 });
+    expect(m.resolve).not.toHaveBeenCalled();
+    expect(m.verifyCode).not.toHaveBeenCalled();
+  });
+
+  it("signs in from any live code the typed check accepts", async () => {
+    checkCode.mockResolvedValue({ status: "ok" });
+    const res = await request(proxied({ sendCode: m.sendCode, verifyCode: m.verifyCode, checkCode })).post("/api/auth/workos/email-code/verify").set("Sec-Fetch-Site", "same-origin").send({ email: "asha@gmail.com", code: "123456" });
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual({ signedIn: true });
+  });
+});

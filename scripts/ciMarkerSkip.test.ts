@@ -242,7 +242,8 @@ describe("CI-architect-real-checks: what must not move", () => {
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
     expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n");
-    expect(ci.match(/runs-on: ubuntu-latest/g)?.length).toBe(CI_JOBS.length);
+    // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
+    expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
 
   it("keeps the blocking steps that already lived in the typecheck job", () => {
@@ -389,5 +390,36 @@ describe("GATE-release-captures: non-required release captures", () => {
     expect(upload).toContain("uses: actions/upload-artifact@v4");
     expect(upload).toContain("name: release-captures-${{ matrix.id }}");
     expect(upload).toContain("path: e2e/.results/release-captures/${{ matrix.id }}");
+  });
+});
+
+// OPS-ci-runner-pin: ubuntu-latest is moving to 26.04, where `playwright install --with-deps` (1.62)
+// asks apt for fonts 26.04 does not ship and fails before a test runs (CI run 48483314419). Every job
+// that installs Playwright's system dependencies stays on 24.04; every other job keeps ubuntu-latest.
+describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
+  const WORKFLOWS = ["ci.yml", "live-qa.yml", "release-verify.yml", "banded-test-card-qa.yml"] as const;
+  const jobsOf = (file: string) => {
+    const text = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", file), "utf8");
+    const body = text.slice(text.indexOf("\njobs:\n") + 7);
+    // A job starts at a two-space key and runs until the next one.
+    return body.split(/\n(?=  [A-Za-z0-9_-]+:\n)/).map(block => ({ id: /^\s*([A-Za-z0-9_-]+):/.exec(block)?.[1] ?? "", block }));
+  };
+
+  it("pins every job that installs Playwright's dependencies, and only those", () => {
+    let playwrightJobs = 0;
+    for (const file of WORKFLOWS) {
+      for (const { id, block } of jobsOf(file)) {
+        const runner = /\n    runs-on: (\S+)\n/.exec(block)?.[1];
+        if (!runner) continue;
+        if (block.includes("playwright install --with-deps")) {
+          playwrightJobs += 1;
+          expect(runner, `${file} ${id}`).toBe("ubuntu-24.04");
+        } else {
+          expect(runner, `${file} ${id}`).toBe("ubuntu-latest");
+        }
+      }
+    }
+    // ci.yml e2e + capture, six Live QA jobs, Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(10);
   });
 });
