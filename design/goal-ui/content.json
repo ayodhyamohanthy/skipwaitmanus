@@ -1069,7 +1069,7 @@
     "medianReplyValue": "{hours}h",
     "medianReplyLabel": "median first reply, all time",
     "acceptRateValue": "{pct}%",
-    "acceptRateLabel": "asks accepted, all time",
+    "acceptRateLabel": "requests accepted, all time",
     "copyText": "Copy card as text",
     "copyLinkedIn": "Copy for LinkedIn",
     "copied": "Copied.",
@@ -1144,5 +1144,14 @@
     "loading": "Loading company aggregates…",
     "open": "Open to requests",
     "closed": "Not open to requests right now"
+  },
+  "answerTime": {
+    "shown": "Over the last {windowDays} days, the median first answer at {company} was {duration} after a request reached verified employees. An answer may be an acceptance or a decline; this is not a deadline.",
+    "insufficient": "There is not enough answer-time data for this company yet. A request may wait until a verified employee can review it.",
+    "unavailable": "Answer-time information is unavailable. Your request details are still here.",
+    "startsAfterDelivery": "An answer-time estimate starts only after a request reaches verified employees.",
+    "loading": "Checking answer-time information…",
+    "retry": "Try again",
+    "retrying": "Trying again…"
   }
 }

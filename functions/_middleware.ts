@@ -115,6 +115,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/skipwait-vs-job-boards",
   "/what-is-skipwait",
   "/wallet",
+  "/warm-paths",
   "/work",
   "/admin",
   "/admin/activity",
