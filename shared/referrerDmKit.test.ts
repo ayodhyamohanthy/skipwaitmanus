@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
+import { encodeQrMatrix } from "./qrCode";
 import {
   REFERRER_DM_KIT_ENABLED,
-  buildLocalQrMatrix,
+  buildReferralLinkQr,
   buildReferrerDmSnippets,
 } from "./referrerDmKit";
 
@@ -51,13 +52,24 @@ describe("referrerDmKit contracts (D-476)", () => {
       expect(() => buildReferrerDmSnippets({ companyName: "Wipro", personalUrl })).toThrow();
     }
   });
-  it("produces deterministic 13x13 local SVG matrices without network calls", () => {
-    const a = buildLocalQrMatrix("https://skipwait.me/refer/wipro/quietfalcon");
-    const b = buildLocalQrMatrix("https://skipwait.me/refer/wipro/quietfalcon");
-    const c = buildLocalQrMatrix("https://skipwait.me/refer/wipro/other");
-    expect(a).toHaveLength(13);
-    expect(a[0]).toHaveLength(13);
-    expect(a).toEqual(b);
-    expect(a).not.toEqual(c);
+  it("builds a real QR code for the validated referral link, encoded on the device", () => {
+    const url = "https://skipwait.me/refer/wipro/quietfalcon";
+    const qr = buildReferralLinkQr(url);
+    expect(qr).toEqual(encodeQrMatrix(url));
+    expect(qr).toHaveLength(33);
+    expect(buildReferralLinkQr(` ${url} `)).toEqual(qr);
+    expect(buildReferralLinkQr("https://skipwait.me/refer/wipro/other")).not.toEqual(qr);
+  });
+
+  it("refuses a QR code for every link the snippets refuse, and for a link too long to scan", () => {
+    for (const personalUrl of [
+      "http://evil.example/refer/wipro/a",
+      "https://skipwait.me/login",
+      "https://skipwait.me.evil.example/refer/wipro/a",
+      "https://skipwait.me/refer/wipro/a#fragment",
+    ]) {
+      expect(() => buildReferralLinkQr(personalUrl)).toThrow();
+    }
+    expect(() => buildReferralLinkQr(`https://skipwait.me/refer/${"a".repeat(200)}`)).toThrow(RangeError);
   });
 });

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { encodeQrMatrix, type QrMatrix } from "./qrCode";
 
 /** D-476: contracts + UI switch starts off until DM-KIT-release captures and verifies it. */
 export const REFERRER_DM_KIT_ENABLED = false;
@@ -66,35 +67,10 @@ export function buildReferrerDmSnippets(input: DmKitInput): readonly DmKitSnippe
 }
 
 /**
- * Pure deterministic local 13x13 visual matrix for SVG badge cards (zero network/external QR API calls).
+ * A real, scannable QR code (ISO/IEC 18004, level M) for the referrer's validated
+ * SkipWait link, encoded on the device: no QR service ever sees the link. Throws
+ * when the link is not a canonical referral link or is too long to encode.
  */
-export function buildLocalQrMatrix(seed: string): readonly (readonly boolean[])[] {
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const size = 13;
-  const grid: boolean[][] = Array.from({ length: size }, () => Array<boolean>(size).fill(false));
-  const drawFinder = (r0: number, c0: number) => {
-    for (let r = 0; r < 4; r++) {
-      for (let c = 0; c < 4; c++) {
-        grid[r0 + r][c0 + c] =
-          r === 0 || r === 3 || c === 0 || c === 3 || (r >= 1 && r <= 2 && c >= 1 && c <= 2);
-      }
-    }
-  };
-  drawFinder(0, 0);
-  drawFinder(0, size - 4);
-  drawFinder(size - 4, 0);
-
-  let state = hash >>> 0;
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      if ((r < 5 && c < 5) || (r < 5 && c >= size - 5) || (r >= size - 5 && c < 5)) continue;
-      state = (state * 1664525 + 1013904223) >>> 0;
-      grid[r][c] = (state & 1) === 1;
-    }
-  }
-  return grid;
+export function buildReferralLinkQr(personalUrl: string): QrMatrix {
+  return encodeQrMatrix(dmKitInputSchema.shape.personalUrl.parse(personalUrl));
 }

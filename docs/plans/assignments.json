@@ -19350,13 +19350,15 @@
       "tier": 2,
       "lane": "dm-kit-contracts-ui",
       "branch": "agent/queue/dm-kit-contracts-ui",
-      "status": "todo",
-      "syncedTo": "D-480",
+      "status": "done",
+      "syncedTo": "D-506",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "shared/qrCode.ts",
+        "shared/qrCode.test.ts",
         "client/src/components/referrer-home/ReferrerDmKit.tsx",
         "client/src/components/referrer-home/referrerDmKit.test.tsx",
         "client/src/test/goalPagesBoundary.test.ts",
@@ -19365,7 +19367,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land."
+      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land. Done (Claude Code · db76, Dec 10): the fake matrix is replaced by a real ISO/IEC 18004 QR code encoded on the device (shared/qrCode.ts, added to owns), scanned by zxing-cpp across versions 1-10."
     },
     {
       "id": "DM-KIT-release",

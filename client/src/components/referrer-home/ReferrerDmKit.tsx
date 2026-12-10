@@ -1,15 +1,63 @@
-import { Check, Copy, MessageSquareReply, QrCode } from "lucide-react";
+import { Check, Copy, Download, MessageSquareReply, QrCode } from "lucide-react";
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "@/_core/auth";
 import { fetchReferralLink } from "@/components/referrer-home/referralLinkApi";
 import { referralLinkKey } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import type { QrMatrix } from "@shared/qrCode";
 import {
   REFERRER_DM_KIT_ENABLED,
-  buildLocalQrMatrix,
+  buildReferralLinkQr,
   buildReferrerDmSnippets,
 } from "@shared/referrerDmKit";
+
+/** The standard's light border around a QR code, in modules; scanners need it. */
+const QR_QUIET_ZONE = 4;
+const QR_PNG_MODULE_PX = 12;
+const QR_PNG_FILE = "skipwait-referral-qr.png";
+
+/** One SVG path for every dark module, a horizontal run at a time. */
+function qrPath(matrix: QrMatrix): string {
+  const parts: string[] = [];
+  matrix.forEach((row, y) => {
+    for (let x = 0; x < row.length; x++) {
+      if (!row[x]) continue;
+      let end = x;
+      while (end + 1 < row.length && row[end + 1]) end++;
+      parts.push(`M${x} ${y}h${end - x + 1}v1h-${end - x + 1}z`);
+      x = end;
+    }
+  });
+  return parts.join("");
+}
+
+/** Draws the code black on white with its quiet zone and saves it as a PNG; resolves false when the browser cannot. */
+function saveQrPng(matrix: QrMatrix): Promise<boolean> {
+  const modules = matrix.length + QR_QUIET_ZONE * 2;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = modules * QR_PNG_MODULE_PX;
+  const context = canvas.getContext("2d");
+  if (!context) return Promise.resolve(false);
+  context.fillStyle = "#ffffff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#0a0a0a";
+  matrix.forEach((row, y) => row.forEach((dark, x) => {
+    if (dark) context.fillRect((x + QR_QUIET_ZONE) * QR_PNG_MODULE_PX, (y + QR_QUIET_ZONE) * QR_PNG_MODULE_PX, QR_PNG_MODULE_PX, QR_PNG_MODULE_PX);
+  }));
+  return new Promise(resolve => {
+    canvas.toBlob(blob => {
+      if (!blob) return resolve(false);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = QR_PNG_FILE;
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      resolve(true);
+    }, "image/png");
+  });
+}
 
 export interface ReferrerDmKitProps {
   companyName: string;
@@ -19,8 +67,9 @@ export interface ReferrerDmKitProps {
 }
 
 /**
- * Goal-token referrer DM auto-reply, LinkedIn bio, signature snippets, and local SVG
- * card rendered on `/referrer-home` behind `REFERRER_DM_KIT_ENABLED`.
+ * Goal-token referrer DM auto-reply, LinkedIn bio, signature snippets, and a real
+ * scannable QR code (encoded on the device) rendered on `/referrer-home` behind
+ * `REFERRER_DM_KIT_ENABLED`.
  */
 export function ReferrerDmKit({
   companyName,
@@ -30,6 +79,7 @@ export function ReferrerDmKit({
   const { userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [saveState, setSaveState] = useState<"idle" | "saved" | "failed">("idle");
 
   const linkQuery = useQuery({
     queryKey: referralLinkKey(userId ?? null),
@@ -57,7 +107,21 @@ export function ReferrerDmKit({
     return null;
   }
 
-  const matrix = buildLocalQrMatrix(resolvedUrl);
+  // A link too long to encode keeps its snippets and simply shows no code.
+  const qr = ((): QrMatrix | null => {
+    try {
+      return buildReferralLinkQr(resolvedUrl);
+    } catch {
+      return null;
+    }
+  })();
+
+  const handleSaveQr = (matrix: QrMatrix) => {
+    void saveQrPng(matrix).then(
+      saved => setSaveState(saved ? "saved" : "failed"),
+      () => setSaveState("failed"),
+    );
+  };
 
   const handleCopy = (id: string, text: string) => {
     void navigator.clipboard?.writeText(text).then(
@@ -108,26 +172,37 @@ export function ReferrerDmKit({
         })}
       </div>
 
-      <div className="mt-3 flex flex-col items-center rounded-g-tile border border-g-hairline bg-g-surface p-3 text-center">
-        <p className="flex items-center gap-1.5 text-g-badge font-semibold text-g-ink">
-          <QrCode aria-hidden="true" className="size-3.5 text-g-ink-2" strokeWidth={1.75} />
-          <span>Meetup &amp; profile card</span>
-        </p>
-        <svg
-          viewBox="0 0 13 13"
-          className="mt-2 size-24 rounded border border-g-hairline bg-g-surface p-1.5 text-g-ink"
-          aria-label={`Visual matrix for ${resolvedUrl}`}
-        >
-          {matrix.map((row, r) =>
-            row.map((cell, c) =>
-              cell ? (
-                <rect key={`${r}-${c}`} x={c} y={r} width={0.92} height={0.92} fill="currentColor" />
-              ) : null,
-            ),
-          )}
-        </svg>
-        <p className="mt-2 break-all font-g-mono text-[11px] text-g-ink-3">{resolvedUrl}</p>
-      </div>
+      {qr ? (
+        <div className="mt-3 flex flex-col items-center rounded-g-tile border border-g-hairline bg-g-surface p-3 text-center">
+          <p className="flex items-center gap-1.5 text-g-badge font-semibold text-g-ink">
+            <QrCode aria-hidden="true" className="size-3.5 text-g-ink-2" strokeWidth={1.75} />
+            <span>QR code for meetups and slides</span>
+          </p>
+          <p className="mt-1 text-g-badge text-g-ink-3">A phone camera opens your referral link.</p>
+          <svg
+            role="img"
+            data-testid="referrer-dm-kit-qr"
+            viewBox={`${-QR_QUIET_ZONE} ${-QR_QUIET_ZONE} ${qr.length + QR_QUIET_ZONE * 2} ${qr.length + QR_QUIET_ZONE * 2}`}
+            shapeRendering="crispEdges"
+            className="mt-2 size-40 rounded border border-g-hairline bg-g-surface text-g-ink"
+            aria-label={`QR code for ${resolvedUrl}`}
+          >
+            <path d={qrPath(qr)} fill="currentColor" />
+          </svg>
+          <p className="mt-2 break-all font-g-mono text-[11px] text-g-ink-3">{resolvedUrl}</p>
+          <button
+            type="button"
+            onClick={() => handleSaveQr(qr)}
+            className="g-hit mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-badge font-medium text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover max-gdesk:min-h-11"
+          >
+            {saveState === "saved" ? <Check aria-hidden="true" className="size-3.5" strokeWidth={1.75} /> : <Download aria-hidden="true" className="size-3.5" strokeWidth={1.75} />}
+            <span>{saveState === "saved" ? "Saved" : "Save QR image"}</span>
+          </button>
+          {saveState === "failed" ? (
+            <p role="status" className="mt-1.5 text-g-badge text-g-ink-2">This browser couldn&apos;t save the image. Take a screenshot of the code instead.</p>
+          ) : null}
+        </div>
+      ) : null}
     </section>
   );
 }
