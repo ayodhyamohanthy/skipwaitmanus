@@ -21,6 +21,9 @@ import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "./otpPolicy";
 import { isPassReasonCode, passReasonSeekerLabel } from "../shared/passReasons";
 import { randomUUID } from "node:crypto";
 import { resolveTrustedClientIp } from "./_core/trustedClientIp";
+import { requestIp } from "./_core/passwordLimits";
+import { answerCodeLimit } from "./_core/otpCheckAnswer";
+import type { OtpVerifyResult } from "./workEmailOtp";
 import { createDecipheriv } from "node:crypto";
 import express, { type Express, type Request, type Response as ExpressResponse } from "express";
 import { validatePrivateDocument } from "./documentValidation";
@@ -174,7 +177,8 @@ export type PrivateReferralRouteDeps = {
   getActiveReferrerSlackWebhooks?: (referrerIds: number[]) => Promise<Array<{ referrerId: number; webhookUrl: string }>>;
   sendReferrerSlackDelivery?: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<{ sent: boolean; reason: string }>;
   sendWorkEmailOtp?: (input: { email: string; ip?: string }) => Promise<{ sent: boolean; reason: string; retryAfterSeconds?: number }>;
-  verifyWorkEmailOtp?: (input: { email: string; code: string; ip?: string }) => Promise<boolean>;
+  /** The typed check (P0-email-code-server, D-491 (3)); a yes/no answer still works and maps to ok or wrong. */
+  verifyWorkEmailOtp?: (input: { email: string; code: string; ip?: string }) => Promise<boolean | OtpVerifyResult>;
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
@@ -712,7 +716,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!identity) return res.status(401).json({ error: "Sign in before verifying a work email" });
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       if (!deps.sendWorkEmailOtp) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
-      const result = await deps.sendWorkEmailOtp({ email, ip: resolveTrustedClientIp(req) });
+      // P0-email-code-server (D-491 (2)): the visitor's own address, never the container's.
+      const result = await deps.sendWorkEmailOtp({ email, ip: requestIp(req) });
       if (result.sent) { record({ actorUserId: identity.account.id, action: "work_email.otp_sent", outcome: "success", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "" } }); return res.json({ sent: true }); }
       if (result.reason === "rate_limited") { const retryAfterSeconds = result.retryAfterSeconds ?? 600; res.set("Retry-After", String(retryAfterSeconds)); return res.status(429).json({ error: retryAfterSeconds <= OTP_RESEND_COOLDOWN_SECONDS ? "Wait a moment before requesting another code." : "Too many code requests. Wait before trying again.", retryAfterSeconds }); }
       if (result.reason === "invalid_email") return res.status(400).json({ error: "Enter a valid work email address" });
@@ -728,8 +733,14 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
       if (!deps.verifyWorkEmailOtp) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
-      const verified = await deps.verifyWorkEmailOtp({ email, code, ip: resolveTrustedClientIp(req) });
-      if (verified) {
+      const answer = await deps.verifyWorkEmailOtp({ email, code, ip: requestIp(req) });
+      const checked: OtpVerifyResult = typeof answer === "boolean" ? (answer ? { status: "ok" } : { status: "wrong" }) : answer;
+      if (checked.status === "rate_limited" || checked.status === "locked") {
+        record({ actorUserId: identity.account.id, action: "work_email.otp_verified", outcome: "denied", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "", reason: checked.status } });
+        answerCodeLimit(res, checked);
+        return;
+      }
+      if (checked.status === "ok") {
         const issued = await deps.issueWorkEmailEnrollmentReceipt?.({ email, userId: identity.account.id });
         if (!issued) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
         record({ actorUserId: identity.account.id, action: "work_email.otp_verified", outcome: "success", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "" } });

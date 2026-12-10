@@ -46,8 +46,6 @@ export type WorkEmailOtpDependencies = {
 
 const CODE_TTL_MS = 10 * 60 * 1000;
 const MAX_ATTEMPTS = 5;
-/** Codes from the last three emails stay usable, so a slow first email still works after a resend. */
-const LIVE_CODES = 3;
 const VERIFICATION_RECEIPT_MS = 10 * 60 * 1000;
 const receiptHash = (value: string) => createHash("sha256").update(value).digest("hex");
 const domainCache = new Map<string, { valid: boolean; until: number }>();
@@ -188,9 +186,10 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
     }
     const storage = workEmailStorageKeys(email).read;
     const accepted = await db.transaction(async tx => {
-      // The last three live codes are checked, each with its own attempts. Locking serializes correct and
+      // The last three live codes (three emails) are checked, each with its own attempts, so a slow first email still
+      // works after a resend. Locking serializes correct and
       // wrong guesses, so one request signs in and counters never lose increments.
-      const selected = await tx.execute(sql`SELECT id, codeHash, attempts, createdAt FROM workEmailOtpCodes WHERE email IN (${sql.join(storage.map(value => sql`${value}`), sql`, `)}) AND consumedAt IS NULL AND expiresAt > ${new Date(timestamp)} ORDER BY createdAt DESC, id DESC LIMIT ${sql.raw(String(LIVE_CODES))} FOR UPDATE`);
+      const selected = await tx.execute(sql`SELECT id, codeHash, attempts, createdAt FROM workEmailOtpCodes WHERE email IN (${sql.join(storage.map(value => sql`${value}`), sql`, `)}) AND consumedAt IS NULL AND expiresAt > ${new Date(timestamp)} ORDER BY createdAt DESC, id DESC LIMIT 3 FOR UPDATE`);
       const first = (selected as unknown as Array<unknown>)[0];
       const rows = Array.isArray(first) ? (first as Array<{ id: number; codeHash: string; attempts: number; createdAt: Date | string | null }>) : [];
       const usable = rows.filter(row => Number(row.attempts) < MAX_ATTEMPTS);
