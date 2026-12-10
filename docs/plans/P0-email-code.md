@@ -63,7 +63,14 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server`: built, in review — Claude Code · db76 — 2026-12-10 — branch agent/queue/p0-email-code-server. Steps 1-6 are on the branch with focused tests (the six-visitor reproduction, rate-limited check, older live code then dead, refund on a failed send, the send line); each new route test fails without the change. Still to do after release: one real `otp_send` sample line below and the sandbox sign-in by both demo accounts with send-to-inbox time (step 7).
+- `P0-email-code-server`: done — Claude Code · db76 — 2026-12-10 — PR #2459, merged as 359da08 at 12:09 UTC; the API served 359da08 at 12:28 UTC with `/api/health/ready` 200. Decisions checked through D-506; none changes this row.
+  - **Live proof (12:30 UTC, no email sent):** `POST /api/auth/otp/verify` with a wrong code for 25 fresh `qa-p0-pin-*@skipwait.me` test addresses, over one connection from one visitor IP (Cloudflare `cdn-cgi/trace` showed the same address before and after).
+    - Checks 1-20 answered 400 "That code could not be verified."
+    - Checks 21-25 answered 429 with `Retry-After` and "Too many tries. Wait 4 seconds, then enter the code again." (the 10-minute window was ending).
+  - **Per visitor, not site-wide:** an earlier run of 21 checks from the same session over five rotating egress IPs was never limited. One shared address would have hit 429 at the 21st.
+  - **Still open:**
+    - The production `otp_send` sample needs read access to the API Worker's logs. No session has that; the owner can copy one line from Cloudflare Workers Logs.
+    - The sandbox sign-in with send-to-inbox time needs a mailbox. The demo reviewer addresses never receive mail, and their sends now log as `suppressed`.
 
 ### The send line (D-491 (6))
 

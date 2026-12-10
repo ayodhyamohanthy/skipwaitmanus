@@ -719,8 +719,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-server",
-      "status": "todo",
-      "syncedTo": "D-491",
+      "status": "done",
+      "syncedTo": "D-506",
       "dependsOn": [],
       "owns": [
         "server/workEmailOtp.ts",
