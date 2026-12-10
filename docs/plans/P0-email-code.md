@@ -63,4 +63,14 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server`: in progress — Claude Code · db76 — 2026-12-10 — branch agent/queue/p0-email-code-server
+- `P0-email-code-server`: built, in review — Claude Code · db76 — 2026-12-10 — branch agent/queue/p0-email-code-server. Steps 1-6 are on the branch with focused tests (the six-visitor reproduction, rate-limited check, older live code then dead, refund on a failed send, the send line); each new route test fails without the change. Still to do after release: one real `otp_send` sample line below and the sandbox sign-in by both demo accounts with send-to-inbox time (step 7).
+
+### The send line (D-491 (6))
+
+One line per code email, written with `console.info` as JSON; no email address, code or link:
+
+```json
+{"event":"otp_send","plane":"s","latencyMs":1234,"outcome":"sent","requestId":"<ZeptoMail request_id>"}
+```
+
+`plane` is `s` (seeker code), `r` (referrer work-email login) or `w` (in-portal work-email code and step-up). A send over 5 s, or one that is not sent, also goes to Sentry with the same fields. Production sample: pending release.
