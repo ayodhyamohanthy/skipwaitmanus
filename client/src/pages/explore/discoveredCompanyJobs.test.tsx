@@ -175,6 +175,26 @@ describe("DiscoveredCompanyJobs", () => {
     expect(screen.queryByLabelText("Location")).toBeNull();
   });
 
+  it("while the boards could not be checked, the company's site and the referral request stay beside the retry (D-500)", async () => {
+    stub(() => json(200, empty("degraded")));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    expect(await screen.findByText(/couldn’t reach Zalando’s careers board just now/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Visit zalando.de/ }).getAttribute("href")).toBe("https://zalando.de");
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral at Zalando" }));
+    // The picked company travels with the seeker to the request page.
+    expect(JSON.parse(window.localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "{}")).toMatchObject(zalando);
+    expect(go).toHaveBeenCalledWith("/ask");
+  });
+
+  it("a board with jobs shows its jobs, never the no-jobs next steps", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText("Software Engineer 1");
+    expect(screen.queryByRole("button", { name: "Request a referral at Zalando" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Visit zalando.de/ })).toBeNull();
+  });
+
   it("never reads a failed board as none: degraded and errors offer a retry", async () => {
     let answer: Response = json(200, empty("degraded"));
     const fetchMock = stub(() => answer);
