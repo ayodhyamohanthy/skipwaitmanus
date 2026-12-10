@@ -27,8 +27,12 @@ import {
 } from "../shared/jobsIndex";
 import { isDuplicateKeyError } from "./dbErrors";
 import { admittedCompanyRecord, insertAdmittedCompany } from "./discoveredCompanyAdd";
-import { boardBelongsTo, boardTargets, registrableDomain } from "./discoveredCompanyJobs";
-import { guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo } from "./discoveredJobBoards";
+import { boardBelongsTo, boardTargets, boardTokens, registrableDomain } from "./discoveredCompanyJobs";
+import { guardedBoardIo, type BoardEvidence, type BoardIo } from "./discoveredJobBoards";
+import { careerTargets } from "./jobSources/careerBoards";
+import { discoveryBoardTargetSchema, readDiscoveryBoard, type DiscoveryBoardTarget } from "./boardDiscoveryProviders";
+import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
+import { pacedCareerIo } from "./jobSources/careerRead";
 import { getDb } from "./db";
 
 /** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
@@ -53,22 +57,53 @@ export function boardProof(evidence: BoardEvidence, token: string, candidate: Jo
 }
 
 /**
- * The production lookup: boards in the D-424 order (slug, then Greenhouse, Ashby, Lever, Lever EU), one
- * request at a time, stopping at the first proven board. A board that failed, or a deadline hit before an
- * answer, makes the result "degraded" (tried again later), never "none".
+ * Existing three-provider order first. The four permitted readers and both Personio regions follow only
+ * while board discovery is on (D-504): the live sweep keeps the Greenhouse, Ashby and Lever proof.
  */
-export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number } = {}): JobsIndexLookup {
+function indexBoardTargets(candidate: JobsIndexCandidate, discoveryProviders: boolean): DiscoveryBoardTarget[] {
+  const existing = boardTargets(candidate).flatMap(target => {
+    const host = target.provider === "greenhouse" ? "job-boards.greenhouse.io" : target.provider === "ashby" ? "jobs.ashbyhq.com"
+      : target.region === "eu" ? "jobs.eu.lever.co" : "jobs.lever.co";
+    const parsed = discoveryBoardTargetSchema.safeParse({ provider: target.provider, token: target.token, boardUrl: `https://${host}/${target.token}` });
+    return parsed.success ? [parsed.data] : [];
+  });
+  if (!discoveryProviders) return existing;
+  const additional = boardTokens(candidate).slice(0, 1).flatMap(token => careerTargets(token).flatMap(target => {
+    const parsed = discoveryBoardTargetSchema.safeParse(target);
+    if (!parsed.success) return [];
+    return parsed.data.provider === "personio" ? [parsed.data, { ...parsed.data, boardUrl: `https://${token}.jobs.personio.com` }] : [parsed.data];
+  }));
+  return [...existing, ...additional];
+}
+
+/**
+ * A candidate's own canonical target can be supplied by discovery; no archive URL is fetched directly.
+ * `discoveryProviders` defaults to BOARD_DISCOVERY_ENABLED (D-504); an explicit target is always read.
+ */
+export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number; target?: DiscoveryBoardTarget; discoveryProviders?: boolean } = {}): JobsIndexLookup {
   const io = deps.io ?? guardedBoardIo;
+  const discoveryProviders = deps.discoveryProviders ?? BOARD_DISCOVERY_ENABLED;
+  // The index sweep supplies robots/backoff-aware I/O; retain it beneath the career reader's one-second pace.
+  const careerIo = io.careerIo ?? pacedCareerIo(io);
   return async (candidate, { nameTrusted }) => {
+    const exact = deps.target === undefined ? null : discoveryBoardTargetSchema.safeParse(deps.target);
+    if (exact && !exact.success) return { state: "degraded", source: null };
+    const targets = exact?.success ? [exact.data] : indexBoardTargets(candidate, discoveryProviders);
     let timedOut = false;
     let unsure = false;
+    const boundedIo = (transport: BoardIo): BoardIo => ({
+      json: (url, host) => timedOut ? Promise.resolve({ ok: false, reason: "network_error" }) : transport.json(url, host),
+      text: (url, host) => timedOut ? Promise.resolve({ ok: false, reason: "network_error" }) : transport.text(url, host),
+      leverPace: () => timedOut ? Promise.resolve() : transport.leverPace(),
+    });
+    const activeIo: BoardIo = { ...boundedIo(io), careerIo: boundedIo(careerIo) };
     const read = async (): Promise<JobsIndexLookupResult> => {
-      for (const target of boardTargets(candidate)) {
+      for (const target of targets) {
         if (timedOut) break;
-        const probe = await probeBoard(io, target);
+        const probe = await readDiscoveryBoard(target, { io: activeIo });
+        if (timedOut) break;
         if (probe.status === "failed") { unsure = true; continue; }
         if (probe.status !== "found") continue;
-        // Only the three public boards this index registers; never another reader (D-452 (5)).
         const provider = jobsIndexProviderSchema.safeParse(probe.provider);
         if (!provider.success) continue;
         const proof = boardProof(probe.evidence, target.token, candidate);

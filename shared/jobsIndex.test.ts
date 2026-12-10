@@ -14,6 +14,8 @@ import {
   jobsIndexBoardSourceSchema,
   jobsIndexCandidateSchema,
   jobsIndexSweepResultSchema,
+  jobsIndexEvidenceUrl,
+  JOBS_INDEX_PROVIDERS,
   type JobsIndexRunRecord,
 } from "./jobsIndex";
 
@@ -40,15 +42,45 @@ describe("worldwide jobs-index contract", () => {
     ]) expect(jobsIndexCandidateSchema.safeParse(input).success).toBe(false);
   });
 
-  it("accepts a bounded supported board reference and rejects arbitrary URLs or providers", () => {
-    expect(jobsIndexBoardSourceSchema.parse({
-      provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://job-boards.greenhouse.io/acme#skipwait-jobs-index-proof-v1",
-    })).toMatchObject({ provider: "greenhouse", boardToken: "acme" });
+  it("accepts the seven canonical board roots and retains regional roots", () => {
+    const roots = [
+      ["greenhouse", "https://job-boards.greenhouse.io/acme", "acme"],
+      ["ashby", "https://jobs.ashbyhq.com/acme", "acme"],
+      ["lever", "https://jobs.lever.co/acme", "acme"],
+      ["lever", "https://jobs.eu.lever.co/acme", "acme"],
+      ["workable", "https://apply.workable.com/acme/", "acme"],
+      ["personio", "https://acme.jobs.personio.de", "acme"],
+      ["personio", "https://acme.jobs.personio.com", "acme"],
+      ["teamtailor", "https://acme.teamtailor.com", "acme"],
+      ["recruitee", "https://acme.recruitee.com", "acme"],
+    ] as const;
+    expect(JOBS_INDEX_PROVIDERS).toEqual(["greenhouse", "ashby", "lever", "workable", "personio", "teamtailor", "recruitee"]);
+    for (const [provider, root, boardToken] of roots) {
+      const source = { provider, boardToken, evidenceUrl: jobsIndexEvidenceUrl(root) };
+      expect(jobsIndexBoardSourceSchema.parse(source)).toEqual(source);
+      expect(boardSourceFromUrl(provider, root)).toEqual(source);
+    }
+    expect(jobsIndexEvidenceUrl("https://job-boards.greenhouse.io/acme")).toBe("https://job-boards.greenhouse.io/acme#skipwait-jobs-index-proof-v1");
+  });
+
+  it("rejects arbitrary URLs, forbidden providers, unknown fields and noncanonical roots", () => {
+    const marked = (url: string) => jobsIndexEvidenceUrl(url);
     for (const input of [
       { provider: "smartrecruiters", boardToken: "acme", evidenceUrl: "https://jobs.smartrecruiters.com/acme" },
       { provider: "greenhouse", boardToken: "../acme", evidenceUrl: "https://job-boards.greenhouse.io/acme" },
       { provider: "greenhouse", boardToken: "acme", evidenceUrl: "javascript:alert(1)" },
       { provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://job-boards.greenhouse.io/acme", companyId: 7 },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: marked("https://job-boards.greenhouse.io:443/acme") },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: marked("https://user@job-boards.greenhouse.io/acme") },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://job-boards.greenhouse.io/acme?x=1#skipwait-jobs-index-proof-v1" },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://job-boards.greenhouse.io/acme#skipwait-jobs-index-proof-v1#extra" },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: marked("https://job-boards.greenhouse.io/other/../acme") },
+      { provider: "greenhouse", boardToken: "acme", evidenceUrl: marked("https://job-boards.greenhouse.io/acme%2Fjobs") },
+      { provider: "workable", boardToken: "acme", evidenceUrl: marked("https://apply.workable.com.evil.example/acme/") },
+      { provider: "personio", boardToken: "acme", evidenceUrl: marked("https://acme.jobs.personio.co/acme") },
+      { provider: "teamtailor", boardToken: "api", evidenceUrl: marked("https://api.teamtailor.com") },
+      { provider: "recruitee", boardToken: "-acme", evidenceUrl: marked("https://-acme.recruitee.com") },
+      { provider: "personio", boardToken: "acme-", evidenceUrl: marked("https://acme-.jobs.personio.de") },
     ]) expect(jobsIndexBoardSourceSchema.safeParse(input).success).toBe(false);
   });
 
@@ -63,7 +95,7 @@ describe("worldwide jobs-index contract", () => {
     ]) expect(jobsIndexSweepResultSchema.safeParse(output).success).toBe(false);
   });
 
-  it("binds the evidence URL to the provider's own board page for that slug, with the marker", () => {
+  it("binds evidence to exact canonical root and refuses aliases", () => {
     const marked = (url: string) => `${url}#skipwait-jobs-index-proof-v1`;
     expect(jobsIndexBoardSourceSchema.safeParse({ provider: "lever", boardToken: "acme", evidenceUrl: marked("https://jobs.eu.lever.co/acme") }).success).toBe(true);
     for (const [provider, boardToken, evidenceUrl] of [
@@ -73,6 +105,11 @@ describe("worldwide jobs-index contract", () => {
       ["greenhouse", "acme", marked("https://jobs.ashbyhq.com/acme")],
       ["ashby", "acme", marked("https://jobs.ashbyhq.com/acme?embed=1")],
       ["lever", "acme", marked("https://jobs.lever.co:8443/acme")],
+      ["lever", "acme", marked("https://jobs.eu.lever.co/other")],
+      ["workable", "acme", marked("https://apply.workable.com/acme")],
+      ["personio", "acme", marked("https://acme.jobs.personio.com/")],
+      ["teamtailor", "acme", marked("https://acme.teamtailor.com/jobs")],
+      ["recruitee", "acme", marked("https://acme.recruitee.com/other")],
     ] as const) expect(jobsIndexBoardSourceSchema.safeParse({ provider, boardToken, evidenceUrl }).success).toBe(false);
   });
 
@@ -81,6 +118,8 @@ describe("worldwide jobs-index contract", () => {
     expect(boardSourceFromUrl("greenhouse", "https://job-boards.greenhouse.io/acme#x")).toBeNull();
     expect(boardSourceFromUrl("greenhouse", "not a url")).toBeNull();
     expect(boardSourceFromUrl("lever", "https://jobs.lever.co/acme/123")).toBeNull();
+    expect(boardSourceFromUrl("greenhouse", "https://job-boards.greenhouse.io/acme#skipwait-jobs-index-proof-v1")).toBeNull();
+    expect(boardSourceFromUrl("greenhouse", "https://job-boards.greenhouse.io:443/acme")).toBeNull();
   });
 
   it("refuses special-use domains and counts a UTC day", () => {
