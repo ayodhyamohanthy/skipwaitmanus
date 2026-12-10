@@ -457,7 +457,7 @@ remain pending; no local MySQL/browser bootstrap or full unit suite was repeated
 
 ## Status
 
-- GROWTH-activation-metric: make-green — GPT-6.1 Sol · b3e0 — 2026-12-08 — retained [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), main `b34b0e806`; D-480 CLI/explicit history implemented, 116 focused tests and scoped static/audits pass; root check/build timed out, exact CI/landing pending; no real baseline or tracking activation.
+- GROWTH-activation-metric: make-green — ZCode GPT-6.1 Sol · c990 — 2026-12-11 — retained [PR #2251](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2251), integrating main `e9cdb37f1`; checked through D-512 with no scope change; #2383/main CI 48304916484 dependency clearance retained. D-480 CLI/history and prior proofs preserved; 116 focused tests / 5 files pass; exact required CI and landing pending; no real baseline or activation.
 - GROWTH-perf-budget — in progress — GPT-6.1 Sol · d37d — 2026-12-07 — current main `638f509ef` integrated / [PR #2216](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2216), 141 focused checks pass; exact CI pending. All six valid routes remain over 2500 ms; #2239/#2240 retain speed/tooling fixes. No landing, enforcement or canonical/real-phone timing pass is claimed.
 - GROWTH-assistant-listings-draft: in progress — GPT-6.1 Sol · 9489 — 2026-12-06 — [PR #2246](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2246); promised document absent at takeover; preparation and validation pending.
 - Dec 3 2026: registered by a Claude Code session (D-447). New rows: `GROWTH-activation-metric`, `GROWTH-perf-budget` (agents) and `GROWTH-assistant-listings` (prepared by agents, submitted by the founder).

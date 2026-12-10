@@ -128,6 +128,13 @@ function setValue(value: Cell | Column | SQL, row: Row, table: string): Cell {
   return /^\s*-?\d+\s*$/.test(expression) ? Number(expression) : fail(`set expression ${expression}`);
 }
 
+/** The column of a MySQL `values(col)` reference in an upsert's SET clause; undefined for any other value. */
+function incomingColumn(value: Cell | Column | SQL): Column | undefined {
+  if (!is(value, SQL)) return undefined;
+  const [open, column, close, ...rest] = significant(value);
+  return textOf(open)?.trim().toLowerCase() === "values(" && is(column, Column) && textOf(close)?.trim() === ")" && rest.length === 0 ? column : undefined;
+}
+
 /** The target of a `count(col)` or `count(*)` field as drizzle renders it; undefined for any other SQL. */
 function countTarget(field: SQL): Column | "*" | undefined {
   const chunks = significant(field);
@@ -263,7 +270,11 @@ export function createInMemoryDrizzle(seed: Seed = []) {
           const driverError = Object.assign(new Error(`Duplicate entry for ${name}`), { code: "ER_DUP_ENTRY", errno: 1062, sqlState: "23000" });
           throw new DrizzleQueryError(`insert into \`${name}\``, [], driverError);
         }
-        if (duplicate && set) { for (const [key, cell] of Object.entries(set)) duplicate[key] = setValue(cell, duplicate, name); affectedRows += 2; continue; }
+        if (duplicate && set) {
+          // `values(col)` reads the row this statement tried to insert, so one multi-row upsert updates each duplicate to its own values.
+          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name); }
+          affectedRows += 2; continue;
+        }
         rows.push(row); insertId = id; affectedRows += 1;
       }
       return [{ insertId, affectedRows }];

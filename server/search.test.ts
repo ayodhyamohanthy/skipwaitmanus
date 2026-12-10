@@ -8,7 +8,9 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
-import { classifySearchInput, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { sql } from "drizzle-orm";
+import { classifySearchInput, companiesNamedBy, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -92,15 +94,19 @@ describe("classifySearchInput", () => {
 });
 
 describe("rankJobTitle and searchCatalogJobs", () => {
-  it("ranks the exact phrase first, then a title prefix, then a title match, then a location match", () => {
+  it("ranks the exact phrase first, then a title prefix, then a title match, then every-word/synonym matches, then a location match", () => {
     const exact = rankJobTitle("Product Designer", ["Remote"], "product designer");
     const prefix = rankJobTitle("Product Designer II", ["Remote"], "product designer");
     const contains = rankJobTitle("Senior Product Designer", ["Remote"], "product designer");
+    const inOrderWords = rankJobTitle("Product Experience Designer", ["Remote"], "product designer");
+    const anyOrderWords = rankJobTitle("Designer, Core Product", ["Remote"], "product designer");
     const location = rankJobTitle("Designer", ["Product Designer Hub"], "product designer");
     expect(exact).toBe(0);
     expect(prefix).toBe(1);
     expect(contains).toBe(2);
-    expect(location).toBe(3);
+    expect(inOrderWords).toBe(3);
+    expect(anyOrderWords).toBe(4);
+    expect(location).toBe(5);
     expect(rankJobTitle("Accountant", ["Remote"], "product designer")).toBeUndefined();
   });
 
@@ -220,6 +226,62 @@ describe("runUniversalSearch", () => {
     expect(result.jobLink?.companySlug).toBeNull();
     expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
   });
+
+  it("P0-title-search (D-500): matches 'frontend developer', 'sde 2', 'sr product manager', and 'data analyst bengaluru', and keeps 'software engineer' (SOFEL) and 'sales' (Salesforce) as job-title while 'Stripe' stays company-name", async () => {
+    const catalog = [
+      job({ id: 201, title: "Staff Frontend Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+      job({ id: 202, title: "Software Engineer II", companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+      job({ id: 203, title: "Senior Product Manager", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+      job({ id: 204, title: "Data Analyst", locations: ["Bengaluru, India"], companyId: acme.id, companySlug: "acme", companyName: "Acme" }),
+      job({ id: 205, title: "Account Executive, Sales", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" }),
+    ];
+
+    const fe = await runUniversalSearch("frontend developer", deps({ searchJobs: async () => catalog }));
+    expect(fe.kind).toBe("job-title");
+    expect(fe.jobs.map(hit => hit.id)).toEqual([201]);
+
+    const sde2 = await runUniversalSearch("sde 2", deps({ searchJobs: async () => catalog }));
+    expect(sde2.kind).toBe("job-title");
+    expect(sde2.jobs.map(hit => hit.id)).toEqual([202]);
+
+    const srPm = await runUniversalSearch("sr product manager", deps({ searchJobs: async () => catalog }));
+    expect(srPm.kind).toBe("job-title");
+    expect(srPm.jobs.map(hit => hit.id)).toEqual([203]);
+
+    const daBlr = await runUniversalSearch(
+      "data analyst bengaluru",
+      deps({ searchJobs: async (_q, _l, loc) => (loc ? catalog.filter(r => r.id === 204) : catalog) }),
+    );
+    expect(daBlr.kind).toBe("job-title");
+    expect(daBlr.jobs[0]?.id).toBe(204);
+
+    // Loose Wikidata hit "SOFEL" must NOT flip "software engineer" into company-name
+    const swe = await runUniversalSearch(
+      "software engineer",
+      deps({
+        discover: async () => ({ companies: [{ name: "SOFEL", domain: "sofel.example", source: "wikidata" }], degraded: false }),
+        searchJobs: async () => catalog,
+      }),
+    );
+    expect(swe.kind).toBe("job-title");
+    expect(swe.jobs.map(hit => hit.id)).toContain(202);
+
+    // Prefix Wikidata hit "Salesforce" must NOT flip "sales" into company-name
+    const sales = await runUniversalSearch(
+      "sales",
+      deps({
+        discover: async () => ({ companies: [{ name: "Salesforce", domain: "salesforce.com", source: "wikidata" }], degraded: false }),
+        searchJobs: async () => catalog,
+      }),
+    );
+    expect(sales.kind).toBe("job-title");
+    expect(sales.jobs.map(hit => hit.id)).toEqual([205]);
+
+    // Directory company "Stripe" still returns company-name
+    const stripeRes = await runUniversalSearch("Stripe", deps({ searchJobs: async () => catalog }));
+    expect(stripeRes.kind).toBe("company-name");
+    expect(stripeRes.companies.map(c => c.slug)).toEqual(["stripe"]);
+  });
 });
 
 
@@ -280,7 +342,12 @@ describe("D-441 location ranking", () => {
     registerSearchRoutes(app, { search });
     expect((await request(app).get("/api/search?q=engineer&loc=Pune")).status).toBe(200);
     expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), "Pune");
-    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(81)}`)).status).toBe(400);
+    for (const length of [81, 200]) {
+      const location = "x".repeat(length);
+      expect((await request(app).get("/api/search").query({ q: "engineer", loc: location })).status).toBe(200);
+      expect(search).toHaveBeenLastCalledWith("engineer", expect.anything(), location);
+    }
+    expect((await request(app).get(`/api/search?q=engineer&loc=${"x".repeat(201)}`)).status).toBe(400);
     expect((await request(app).get("/api/search?q=engineer&city=Pune")).status).toBe(400);
   });
 
@@ -339,7 +406,8 @@ describe("D-463 location result contract", () => {
     expect(result.companies.map(hit => hit.slug)).toEqual([named.slug]);
     expect(result).not.toHaveProperty("locationResult");
     expect(result.jobs[0]).not.toHaveProperty("locationMatch");
-    expect(reads).toHaveBeenCalledExactlyOnceWith("Acme London", SEARCH_JOB_LIMIT * 5);
+    // The name is searched whole, with no location; the named company travels with it, so its own jobs lead (D-500 follow-up).
+    expect(reads).toHaveBeenCalledExactlyOnceWith("Acme London", SEARCH_JOB_LIMIT * 5, undefined, [named.id]);
     const explicit = await runUniversalSearch("Acme London", source, undefined, "Bengaluru", true);
     expect(explicit).toHaveProperty("locationResult", { location: "Bengaluru", state: "matched" });
   });
@@ -409,10 +477,14 @@ describe("D-463 location result contract", () => {
       const response = { ...result, locationResult: { location: "Bengaluru", state } };
       expect(searchResponseSchema.safeParse(response).success).toBe(true);
     }
+    for (const length of [81, 200]) {
+      const response = { ...result, locationResult: { location: "x".repeat(length), state: "none" } };
+      expect(searchResponseSchema.parse(response)).toEqual(response);
+    }
     for (const locationResult of [
       {}, { location: "Bengaluru" }, { state: "none" },
       { location: "", state: "none" }, { location: "  ", state: "none" },
-      { location: "x".repeat(81), state: "none" }, { location: 7, state: "none" },
+      { location: "x".repeat(201), state: "none" }, { location: 7, state: "none" },
       { location: "Bengaluru", state: "unknown" }, { location: "Bengaluru", state: true },
       { location: "Bengaluru", state: "none", count: 0 }, null,
     ]) {
@@ -444,6 +516,177 @@ describe("D-463 location result contract", () => {
     expect(result.status).toBe(500);
     expect(result.headers["cache-control"]).toBe("no-store");
     expect(result.body).toEqual({ error: "We could not search right now" });
+  });
+});
+
+describe("D-500 follow-up: a company search lists that company's jobs, and a term is a word", () => {
+  const coinbase = company({ id: 6, slug: "coinbase", name: "Coinbase" });
+  const tcs = company({ id: 7, slug: "tcs", name: "TCS" });
+  const salesforce = company({ id: 8, slug: "salesforce", name: "Salesforce" });
+  const at = (owner: AdminCompany, over: Partial<CatalogJobRow> & Pick<CatalogJobRow, "id" | "title">): CatalogJobRow =>
+    job({ companyId: owner.id, companySlug: owner.slug, companyName: owner.name, ...over });
+  // Titles and companies as the live catalog holds them (read Dec 9 2026).
+  const catalog: CatalogJobRow[] = [
+    at(stripe, { id: 1, title: "Frontend Engineer, Payments & Risk", publishedAt: "2026-11-28T00:00:00.000Z" }),
+    at(coinbase, { id: 2, title: "Staff Software Engineer, Frontend (Consumer - Advanced Trading)", publishedAt: "2026-11-30T00:00:00.000Z" }),
+    at(coinbase, { id: 5, title: "Software Engineer II, Android" }),
+    at(coinbase, { id: 7, title: "Senior Product Manager, Atlas Agent Engine" }),
+    at(stripe, { id: 8, title: "Product Manager, Payment Methods, EMEA" }),
+    at(coinbase, { id: 11, title: "Complaints Analyst III", locations: ["Singapore"] }),
+    at(stripe, { id: 12, title: "Manager, Sales Development - GCP" }),
+    at(stripe, { id: 14, title: "Threat Investigator Team Lead" }),
+    at(stripe, { id: 15, title: "Backend Engineer, Link" }),
+    at(stripe, { id: 16, title: "Senior HR Business Partner" }),
+    at(acme, { id: 13, title: "Frontend Developer", closedAt: "2026-11-01T00:00:00.000Z" }),
+  ];
+  /** The database's side of the contract: the rows the candidate predicate admits, before any ranking. */
+  const reads = vi.fn(async (query: string, _limit: number, location?: string, own: readonly number[] = []) => catalog.filter(row =>
+    (own.includes(row.companyId) || rankJobTitle(row.title, row.locations, query, row.companyName) !== undefined)
+    && (!location || row.locations.some(place => place.toLowerCase().includes(location.toLowerCase())))));
+  const world = (over: Partial<UniversalSearchDeps> = {}) => deps({
+    loadDirectory: async () => ({ companies: [acme, stripe, google, neutrinos, coinbase, tcs], presentIds: new Set<number>() }),
+    searchJobs: reads, ...over,
+  });
+  const titles = async (query: string) => (await runUniversalSearch(query, world())).jobs.map(hit => hit.title);
+  const render = (statement: Parameters<MySqlDialect["sqlToQuery"]>[0]) => new MySqlDialect().sqlToQuery(statement);
+
+  it("lists a named company's own open jobs first, newest first, whatever their titles say", async () => {
+    reads.mockClear();
+    const result = await runUniversalSearch("Coinbase", world());
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["coinbase"]);
+    expect(reads).toHaveBeenCalledExactlyOnceWith("Coinbase", SEARCH_JOB_LIMIT * 5, undefined, [coinbase.id]);
+    expect(result.jobs.map(hit => hit.companySlug)).toEqual(Array(4).fill("coinbase"));
+    expect(result.jobs[0]?.title).toBe("Staff Software Engineer, Frontend (Consumer - Advanced Trading)");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("puts a named company's jobs ahead of another company's job that only mentions the name", () => {
+    const mention = at(stripe, { id: 50, title: "Coinbase Partnerships Lead", publishedAt: "2026-12-01T00:00:00.000Z" });
+    const own = at(coinbase, { id: 51, title: "Accountant", publishedAt: "2026-10-01T00:00:00.000Z" });
+    expect(searchCatalogJobs([mention, own], "coinbase", SEARCH_JOB_LIMIT, new Set([coinbase.id])).map(row => row.id)).toEqual([51, 50]);
+    expect(searchCatalogJobs([mention, own], "coinbase", SEARCH_JOB_LIMIT).map(row => row.id)).toEqual([50, 51]);
+  });
+
+  it("never lists a closed job, even a named company's", () => {
+    const closed = at(coinbase, { id: 52, title: "Accountant", closedAt: "2026-11-01T00:00:00.000Z" });
+    expect(searchCatalogJobs([closed], "coinbase", SEARCH_JOB_LIMIT, new Set([coinbase.id]))).toEqual([]);
+  });
+
+  it("names a company by its exact name or listed other name, or as the only name the typing can still become", () => {
+    expect(companiesNamedBy([stripe], "Stripe").map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(companiesNamedBy([tcs], "Tata Consultancy Services").map(hit => hit.slug)).toEqual(["tcs"]);
+    expect(companiesNamedBy([stripe], "strip").map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(companiesNamedBy([stripe], "st")).toEqual([]);
+    expect(companiesNamedBy([stripe, salesforce], "s")).toEqual([]);
+    expect(companiesNamedBy([acme, stripe, coinbase, tcs, salesforce], "co")).toEqual([]);
+    // A job-title word names no company by its first letters.
+    expect(companiesNamedBy([salesforce], "sales")).toEqual([]);
+    expect(companiesNamedBy([salesforce], "Salesforce").map(hit => hit.slug)).toEqual(["salesforce"]);
+  });
+
+  it("keeps the other reads exactly as they were when the search names no company", async () => {
+    reads.mockClear();
+    await runUniversalSearch("frontend developer", world());
+    expect(reads).toHaveBeenCalledExactlyOnceWith("frontend developer", SEARCH_JOB_LIMIT * 5);
+  });
+
+  it("reads a company and a title together: 'stripe frontend engineer'", async () => {
+    expect(await titles("stripe frontend engineer")).toEqual(["Frontend Engineer, Payments & Risk"]);
+    expect(await titles("frontend engineer stripe")).toEqual(["Frontend Engineer, Payments & Risk"]);
+    // A company's name counts as whole words only, and only for the terms it says.
+    expect(rankJobTitle("Complaints Analyst III", [], "coin analyst", "Coinbase")).toBeUndefined();
+    expect(rankJobTitle("Frontend Engineer, Link", [], "stripe designer", "Stripe")).toBeUndefined();
+    expect(rankJobTitle("Frontend Engineer, Link", [], "stripe frontend engineer", "Coinbase")).toBeUndefined();
+  });
+
+  it("reads a short term as a word: 'pm' is a product manager, never 'Development'", async () => {
+    expect((await titles("pm")).sort()).toEqual(["Product Manager, Payment Methods, EMEA", "Senior Product Manager, Atlas Agent Engine"]);
+    expect(await titles("hr")).toEqual(["Senior HR Business Partner"]);
+    expect(rankJobTitle("Manager, Sales Development - GCP", [], "pm")).toBeUndefined();
+    expect(rankJobTitle("Threat Investigator Team Lead", [], "hr")).toBeUndefined();
+    expect(rankJobTitle("Backend Engineer, Link", [], "ba")).toBeUndefined();
+    expect(rankJobTitle("Maintenance Technician", [], "ai")).toBeUndefined();
+    expect(rankJobTitle("Sr. PM, Payments", [], "pm")).toBe(2);
+    expect(rankJobTitle("PM", [], "pm")).toBe(0);
+    // A longer word still matches from its start, and a phrase in another script keeps its plain match.
+    expect(rankJobTitle("Engineering Manager", [], "engineer")).toBe(1);
+    expect(rankJobTitle("Latest Offers Manager", [], "test")).toBeUndefined();
+    expect(rankJobTitle("सॉफ्टवेयर इंजीनियर", [], "इंजीनियर")).toBe(2);
+  });
+
+  it("gives the database the same reading: bound patterns for the title, whole words for the company's name", () => {
+    const statement = titleTermsSql("sr pm", sql`j.title`, sql`c.name`);
+    if (!statement) throw new Error("expected a predicate");
+    const rendered = render(statement);
+    expect(rendered.sql.replace(/\s+/g, " ")).toBe(
+      "(((REGEXP_LIKE(j.title, ?, 'i') OR REGEXP_LIKE(j.title, ?, 'i') OR (REGEXP_LIKE(c.name, ?, 'i')))"
+      + " AND (REGEXP_LIKE(j.title, ?, 'i') OR REGEXP_LIKE(j.title, ?, 'i') OR (REGEXP_LIKE(c.name, ?, 'i')))))");
+    const whole = (body: string) => `(?<![[:alnum:]])${body}(?![[:alnum:]])`;
+    expect(rendered.params).toEqual([
+      whole("sr"), "(?<![[:alnum:]])s[eèéêë][nñ][iìíîï][oòóôõöø]r", whole("sr"),
+      whole("pm"), whole("pr[oòóôõöø]d[uùúûü][cç]t[^[:alnum:]]+m[aàáâãäå][nñ][aàáâãäå]g[eèéêë]r"), whole("pm"),
+    ]);
+    expect(titleTermsSql("  ---  ", sql`j.title`, sql`c.name`)).toBeUndefined();
+    expect(titleTermsSql("इंजीनियर", sql`j.title`, sql`c.name`)).toBeUndefined();
+  });
+
+  it("builds every pattern from the search's own letters and digits, whatever is typed", () => {
+    for (const query of ["50%_\\' OR 1=1 --", "a|b(c)[d]{e}^f$g*h?", "x'); DROP TABLE jobs;--", "\\\\b.*", "c++ .net node.js"]) {
+      const statement = titleTermsSql(query, sql`j.title`, sql`c.name`);
+      if (!statement) throw new Error("expected a predicate");
+      const rendered = render(statement);
+      expect(rendered.sql).not.toContain(query);
+      for (const pattern of rendered.params) {
+        // Letters, digits and the fixed boundary and separator classes only: no quote, wildcard, comment or typed operator.
+        expect(String(pattern).replace(/\(\?<!\[\[:alnum:\]\]\)|\(\?!\[\[:alnum:\]\]\)|\[\^\[:alnum:\]\][*+]|\[[a-zà-ÿ]+\]/g, "")).toMatch(/^[a-z0-9]*$/);
+        expect(() => new RegExp(String(pattern).replaceAll("[:alnum:]", "a-z0-9"))).not.toThrow();
+      }
+    }
+    // A very long search is read up to its first eight words, so the statement cannot grow without bound.
+    const long = titleTermsSql(Array.from({ length: 40 }, (_, index) => `word${index}x`).join(" "), sql`j.title`, sql`c.name`);
+    if (!long) throw new Error("expected a predicate");
+    expect(render(long).params).toHaveLength(16);
+  });
+});
+
+describe("D-500 follow-up: the term patterns never take search down with them", () => {
+  it("reads once with the patterns when that works", async () => {
+    const read = vi.fn(async (withPatterns: boolean) => (withPatterns ? "patterns" : "plain"));
+    const report = vi.fn();
+    expect(await withPlainFallback(read, true, report)).toBe("patterns");
+    expect(read.mock.calls).toEqual([[true]]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("reports once and answers with the plain reading when the pattern statement fails", async () => {
+    const refused = new Error("regex refused");
+    const read = vi.fn(async (withPatterns: boolean) => { if (withPatterns) throw refused; return "plain"; });
+    const report = vi.fn();
+    expect(await withPlainFallback(read, true, report)).toBe("plain");
+    expect(read.mock.calls).toEqual([[true], [false]]);
+    expect(report).toHaveBeenCalledExactlyOnceWith(refused);
+  });
+
+  it("goes straight to the plain reading for a search with no term, and never retries it", async () => {
+    const read = vi.fn(async (_withPatterns: boolean): Promise<string> => { throw new Error("SQL unavailable"); });
+    const report = vi.fn();
+    await expect(withPlainFallback(read, false, report)).rejects.toThrow("SQL unavailable");
+    expect(read.mock.calls).toEqual([[false]]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("still fails when the database is down for both readings", async () => {
+    const read = vi.fn(async (withPatterns: boolean): Promise<string> => { throw new Error(withPatterns ? "first" : "second"); });
+    await expect(withPlainFallback(read, true, vi.fn())).rejects.toThrow("second");
+  });
+
+  it("reports the database's error code, never its message", () => {
+    expect(sqlErrorCode(Object.assign(new Error("Timeout exceeded for 'frontend developer'"), { code: "ER_REGEXP_TIME_OUT" }))).toBe("ER_REGEXP_TIME_OUT");
+    expect(sqlErrorCode(new Error("Failed query: select ... params: frontend developer", { cause: Object.assign(new Error("inner"), { code: "ER_REGEXP_ILLEGAL_ARGUMENT" }) }))).toBe("ER_REGEXP_ILLEGAL_ARGUMENT");
+    expect(sqlErrorCode(Object.assign(new Error("x"), { code: "frontend developer'; --" }))).toBe("unknown");
+    expect(sqlErrorCode(new Error("plain"))).toBe("unknown");
+    expect(sqlErrorCode("text")).toBe("unknown");
   });
 });
 
