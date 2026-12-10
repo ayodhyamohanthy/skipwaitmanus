@@ -6,12 +6,37 @@
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { SearchJobHit, SearchResponse } from "@shared/search";
 import { UNIVERSAL_SEARCH_DEBOUNCE_MS, fetchUniversalSearch, isUniversalSearchInvalid, useUniversalSearch } from "./universalSearch";
 import { UniversalSearchResults } from "./UniversalSearchResults";
 import type { UniversalSearchState } from "./universalSearch";
 
+import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
+import { reachResolutionInputSchema } from "@shared/reach";
+import type * as CompanySearchModule from "./useCompanySearch";
+import type * as ReachModule from "@shared/reach";
+import type * as ClarityModule from "@/lib/clarity";
+
+const reach = vi.hoisted(() => ({ enabled: false, go: vi.fn(), capture: vi.fn(), search: "" }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user-7", getToken: async () => "test-token" }),
+  useUser: () => ({ user: { fullName: "Ada Byron", primaryEmailAddress: { emailAddress: "ada@example.com" }, emailAddresses: [] } }),
+  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
+vi.mock("wouter", () => ({
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
+  useLocation: () => ["/explore", reach.go],
+  useSearch: () => reach.search,
+  useRoute: () => [false, {}],
+}));
+vi.mock("./useCompanySearch", async original => ({ ...await original<typeof CompanySearchModule>(), COMPANY_TYPEAHEAD_ENABLED: true }));
+vi.mock("@shared/reach", async original => ({ ...await original<typeof ReachModule>(), get REACH_TELEMETRY_ENABLED() { return reach.enabled; } }));
+vi.mock("@/lib/sentry", () => ({ captureClientError: reach.capture }));
+vi.mock("@/lib/clarity", async original => ({ ...await original<typeof ClarityModule>(), trackClarityEvent: vi.fn() }));
+
+import Explore from "../Explore";
 const json = (status: number, body: unknown) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 
 const job = (over: Partial<SearchJobHit> = {}): SearchJobHit => ({
@@ -47,6 +72,14 @@ const stub = (status: number, body: unknown) => {
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client()}>{children}</QueryClientProvider>;
 
+beforeEach(() => {
+  reach.enabled = false;
+  reach.search = "";
+  reach.go.mockReset();
+  reach.capture.mockReset();
+  localStorage.clear();
+  vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
+});
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("fetchUniversalSearch", () => {
@@ -114,6 +147,7 @@ describe("UniversalSearchResults", () => {
     expect(apply.getAttribute("href")).toBe("https://acme.com/careers/1");
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
+    expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
@@ -132,6 +166,7 @@ describe("UniversalSearchResults", () => {
     expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/123");
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
+    expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
   it("explains an unmatched posting without inferring referrer availability", () => {
@@ -242,5 +277,108 @@ describe("D-441 location first", () => {
   it("without a location keeps the one plain list", () => {
     render(<UniversalSearchResults state={readyState({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByRole("list", { name: "Jobs" })).toBeTruthy();
+  });
+});
+
+describe("Explore resolved-company reach actions", () => {
+  const seed = LAUNCH_COMPANY_SEED.find(item => item.slug === "wipro");
+  if (!seed) throw new Error("Missing Wipro test fixture");
+  const listed = { ...seed, functions: [...seed.functions], domains: [...seed.domains], openToReferrals: true };
+  const posting = job({ companySlug: "wipro", companyName: "Wipro", applyUrl: "https://wipro.com/careers/1" });
+  const link = { url: posting.applyUrl, companySlug: "wipro", companyName: "Wipro", roleTitle: posting.title, employerConfidence: "direct-domain" as const, status: "fresh" as const };
+  const suggestion = { slug: listed.slug, name: listed.name, initials: listed.initials, industry: listed.industry, location: listed.location, functions: listed.functions, blurb: listed.blurb, domains: listed.domains, referrerPresence: "none" as const };
+
+  function exploreFetch(searchAnswer: SearchResponse, deliver = async () => json(202, { ok: true })) {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+      const path = String(input);
+      if (path === "/api/search/company-resolution") return deliver();
+      if (path.startsWith("/api/search?")) return json(200, searchAnswer);
+      if (path === "/api/companies") return json(200, { companies: [listed], openCount: 1 });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+      if (path === "/api/profile/setup") return json(200, { goal: "", roles: [], level: "", links: [], city: "", countries: "", remote: true, visa: "", resume: null });
+      if (path === "/api/ask-drafts") return json(200, { draft: null });
+      return json(404, {});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const recorded = (fetchMock: { mock: { calls: [string, RequestInit?][] } }) => fetchMock.mock.calls
+    .filter(([url]) => url === "/api/search/company-resolution")
+    .map(([, init]) => reachResolutionInputSchema.parse(JSON.parse(String(init?.body))));
+  const renderExplore = () => render(<QueryClientProvider client={client()}><Explore /></QueryClientProvider>);
+  beforeEach(() => { reach.enabled = true; });
+
+  it.each(["company", "website", "link", "title"] as const)("Find resolves a %s search once across nested callbacks and preserves its composer handoff", async kind => {
+    const query = kind === "link" ? posting.applyUrl : kind === "website" ? "https://wipro.com" : kind === "title" ? "product designer" : "wipro";
+    const resolved = answer({
+      query,
+      kind: kind === "link" ? "job-link" : kind === "title" ? "job-title" : kind === "website" ? "company-website" : "company-name",
+      companies: kind === "company" || kind === "website" ? [suggestion] : [],
+      jobLink: kind === "link" ? link : null,
+      jobs: kind === "title" ? [posting] : [],
+    });
+    const fetchMock = exploreFetch(resolved);
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: query } });
+    if (kind === "company" || kind === "website") await screen.findByRole("option", { name: "Wipro" });
+    else await screen.findByTestId("universal-search-results");
+    expect(recorded(fetchMock)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    const field = screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement;
+    expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
+    await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
+    expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
+  });
+
+  it.each(["link", "title"] as const)("a %s result referral action counts once; rendering and Apply never count", async kind => {
+    const resolved = answer({ query: kind === "link" ? posting.applyUrl : "product designer", kind: kind === "link" ? "job-link" : "job-title", jobLink: kind === "link" ? link : null, jobs: kind === "title" ? [posting] : [] });
+    const fetchMock = exploreFetch(resolved);
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: resolved.query } });
+    const results = await screen.findByTestId("universal-search-results");
+    const apply = within(results).getByRole("link", { name: /Apply on the careers site/ });
+    apply.addEventListener("click", event => event.preventDefault(), { once: true });
+    fireEvent.click(apply);
+    expect(recorded(fetchMock)).toEqual([]);
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
+    expect(recorded(fetchMock)[0].company).toEqual({ kind: "directory", slug: "wipro" });
+  });
+
+  it("failed telemetry settles without blocking the selected result, and retry preserves one action", async () => {
+    const pending = Promise.withResolvers<void>();
+    let attempts = 0;
+    const fetchMock = exploreFetch(answer({ jobs: [posting] }), () => {
+      attempts++;
+      return attempts === 1 ? pending.promise.then(() => json(503, {})) : Promise.reject(new Error("private-query-canary"));
+    });
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "product designer" } });
+    const results = await screen.findByTestId("universal-search-results");
+    fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    await waitFor(() => expect(attempts).toBe(1));
+    pending.resolve();
+    await waitFor(() => expect(reach.capture).toHaveBeenCalledTimes(1));
+    const actions = recorded(fetchMock);
+    expect(actions).toHaveLength(2);
+    expect(actions[0]).toEqual(actions[1]);
+    expect(actions[0].company).toEqual({ kind: "directory", slug: "wipro" });
+    expect(reach.capture.mock.calls[0][0].message).toBe("reach_delivery_failed");
+    expect(screen.queryByText(/private-query-canary/)).toBeNull();
+  });
+
+  it("a direct company deep link opens its composer without creating a search action", async () => {
+    reach.search = "?company=wipro";
+    const fetchMock = exploreFetch(answer());
+    renderExplore();
+    await screen.findByRole("textbox", { name: "Job link" });
+    expect(recorded(fetchMock)).toEqual([]);
+    expect(reach.go).not.toHaveBeenCalled();
   });
 });

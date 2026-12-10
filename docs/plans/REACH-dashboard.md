@@ -6,7 +6,7 @@
 |---|---|
 | Parent / status | `REACH-dashboard`, shared §3b `ROADMAP`; status for each row lives here |
 | Original architecture audit / claim | Source audit `ad15a4a67f15f44f80b6e7f9629eb012e06f636e`; integrated main `e65eed5a539034eaa6055ee796367d1809b92a3d`; architect claim `4a2e20de72b82943c6c67a739865af0aa64dab53`, GPT-6.1 Sol · be58, December 1, 2026 |
-| Decisions checked | Through D-478 for REACH-ui / REACH-dashboard; earlier child receipts retain their checked decisions. D-200/D-223 execution choices below are changeable, not new owner policy |
+| Decisions checked | Through D-480 for REACH-ui; retained REACH-dashboard release and earlier child receipts keep their own checked decisions. D-200/D-223 execution choices below are changeable, not new owner policy |
 | Prior outcome | No REACH implementation existed at assignment; concurrent D-430 re-sync [PR #1852](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1852), head `6411dbfa6`, is preserved before this execution split |
 | Goal / loop | L1 demand-to-supply: show the founder where real search demand lacks reachable employees; recruiting remains the founder's action |
 | Risk / current scope | Privacy/migration children Tier 1; UI/report/release Tier 2. Original architecture was docs/registry only; current `agent/queue/reach-dashboard` carries test/docs proof and queue correction, with release acceptance still pending |
@@ -121,7 +121,7 @@ The original registration inserted four children immediately before the existing
 | `REACH-ui` / `agent/queue/reach-ui-completion` / 2 | REACH-backend | `client/src/pages/explore/reachTelemetry.ts`, `client/src/pages/explore/reachTelemetry.test.ts`, `client/src/pages/explore/universalSearch.ts`, `client/src/pages/Explore.tsx`, `client/src/pages/explore/UniversalSearchResults.tsx`, `client/src/pages/goal/discovery/JobsCatalogAnswer.tsx`, `client/src/pages/goal/discovery/GoalJobs.tsx`, `client/src/pages/explore/companySearch.test.tsx`, `client/src/pages/explore/universalSearch.test.tsx`, `client/src/pages/goal/discovery/discovery.goal.test.tsx`, `client/src/pages/goal/admin-ops/GoalReachPanel.tsx`, `client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx`, `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`, `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`, `design/goal-ui/captures/reach/**`, `client/src/pages/jobs/JobsResultsPage.tsx`, `client/src/pages/jobs/JobsResultsReach.test.tsx`; real explicit-action hooks and independently queried admin panel, hidden while off. |
 | Existing `REACH-dashboard` / `agent/queue/reach-dashboard-release` / 2 | REACH-backend, REACH-ui | `shared/reach.ts (switch only)`, `shared/reach.test.ts` (changed release assertions only), `e2e/reach.e2e.ts`, `design/goal-ui/captures/reach/**`, `docs/qa/reach-dashboard.md`, `docs/plans/ROADMAP-versions.md`, `docs/GROWTH_STRATEGY.md`, `docs/PRD.md`, `docs/BUGFREE_GATE.md`; composed proof, activation and exact release acceptance. |
 
-Common docs for each row: `docs/plans/REACH-dashboard.md`, `docs/plans/assignments.json`. No dependency solely for a shared filename. Migration acceptance precedes models/readiness/schema-dependent code, not just its PR merge. Existing search, OPEN, continuity, retirement and billing claims keep their scope; the later integrator preserves concurrent changes. Outside scope: prices, allowances, payments/refunds, referral creation/routing, identity linking, legal pages, public supply labels, sign-in, notifications/outreach, infrastructure/provider settings, exports and new analytics vendors. No new environment key is needed.
+Common docs for each row: `docs/plans/REACH-dashboard.md`, `docs/plans/assignments.json`. The December 8 MAKE GREEN repair also owns `client/src/pages/explore.bonusLine.test.tsx` solely to supply the authentication fixture required by Explore's new telemetry hook; bonus behavior and every existing assertion stay intact. No dependency solely for a shared filename. Migration acceptance precedes models/readiness/schema-dependent code, not just its PR merge. Existing search, OPEN, continuity, retirement and billing claims keep their scope; the later integrator preserves concurrent changes. Outside scope: prices, allowances, payments/refunds, referral creation/routing, identity linking, legal pages, public supply labels, sign-in, notifications/outreach, infrastructure/provider settings, exports and new analytics vendors. No new environment key is needed.
 
 `0132_reach_telemetry.sql` is implemented and landed in protected [PR #1882](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1882) as `e3818548e61c99c898bf8dce2d5c90fb3caf8434`; source, PR-head and main SQL SHA-256 match `d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc`. Exact-head [CI run 46680529517](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46680529517) passed all jobs, including 97 MySQL 8.0.46 journeys and the three migration cases; prepare/replay skipped the matching checksum on the second pass (`migration gate passed: 0 applied`). Production [Deploy API run 46681873995](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46681873995) applied 0132 through the guarded migration gate (`1 applied`); admin sign-in and exact-release verification passed, and canonical API readiness reports `e3818548e61c99c898bf8dce2d5c90fb3caf8434` ready. A separate privileged production checksum-ledger read is not claimed. This migration-only receipt does not activate collection or the feature.
 
@@ -132,6 +132,75 @@ Common docs for each row: `docs/plans/REACH-dashboard.md`, `docs/plans/assignmen
 Under D-200 / D-373 (6), checked through current D-478, the existing UI row now uses `agent/queue/reach-ui-completion` and the retained release row uses `agent/queue/reach-dashboard-release`. Their positions, IDs, titles, tiers, lanes, epics, `todo` statuses and dependencies stay unchanged; release still depends on REACH-backend and REACH-ui. UI ownership appends the released `/jobs` component `JobsResultsPage.tsx` and `JobsResultsReach.test.tsx`. Its future normal picker owner completes explicit selections across Explore, GoalJobs and JobsResultsPage, the missing independent strict Search reach panel (`GoalReachPanel.tsx`), account cache isolation, behavioral tests and responsive proof.
 
 The old `agent/queue/reach-dashboard` carrier contains composed proof and this queue correction only. Merging its proof PR is not completion: the retained release remains unfinished pending UI, the D-450 invitation-count follow-up in §4.4 and every §8 gate. `REACH_TELEMETRY_ENABLED=false` remains unchanged; this recovery adds no source implementation, product policy, D-ID, dependency or activation and preserves the historical receipts below.
+
+### UI continuation receipt — December 7, 2026
+
+`GPT-6.1 Sol · 86e3` continues the existing [PR #2304](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2304) on `agent/queue/reach-ui-completion`, preserving carrier HEAD `30a00bbd26af768ab993ff567b98224570982914` and all earlier published commits. Fetched main `eb91c673784d6f6d55c1655677cd8580dc59e4a7` merged without conflicts using `git merge --no-commit origin/main`; the parent session owns the integration commit. At takeover, PR #2304 contains only a packet status change, not the selection wiring or admin panel.
+
+Read `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, `COLLABORATION.md`, `docs/KIT_V4_BUILD_PLAN.md` §§3–6, `docs/BUGFREE_GATE.md`, `docs/PSYCHOLOGY.md`, this packet and the decision register through D-478, including newer published execution receipts. No change to this row's scope was found. The goal remains L1: measure explicit company selections without interrupting the seeker and give the administrator a strict private supply report. Exact ownership remains §5's REACH-ui row: Explore/UniversalSearchResults, GoalJobs/JobsCatalogAnswer and JobsResultsPage selections, the existing helper/universal-search contracts and tests, GoalReachPanel/GoalAdminFlowHealth, and their owned tests/captures. This setup authors only this packet; no runtime completion or activation is claimed.
+
+Prior helper receipt: `GPT-6.1 Sol · 34cb`, December 6, preserved [PR #2137](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2137) head `f1dd0e929` and the separate dirty checkout. Its in-memory recorder implements consent/default-off gates, immutable ID/time across duplicate callbacks, one bounded retry, no persistent writes and sanitized failure capture. The historical red-first helper run reproduced the missing implementation, then 10 helper tests and `git diff --check` passed. That merged helper (`2b688ad8`) remains the baseline; caller wiring, the independent panel and composed UI proof are still owed.
+
+Human: a seeker choosing a company wants uninterrupted progress and privacy, fears tracking or a failed search, and expects the chosen next step to work; the administrator wants trustworthy supply gaps and fears false zeroes. Uncertainty reduction (Hirsh, Mar & Peterson 2012, cited in `docs/PSYCHOLOGY.md`) supports explicit consent, denominators and unknowns. Both should thank us after inspecting exactly what is recorded and omitted.
+
+10/10 precheck, with proof pending: keyboard/screen-reader/touch parity for every audience and entry path; slow/offline counting never blocks navigation or Send; loading, empty, partial-week, error and unknown states stay truthful; private query state disappears on sign-out/account change; existing Goal labels/focus and 320/390/1280 layouts remain usable. Use the existing language fallback for every supported language and country-neutral UTC boundaries; claim no new translations or population-wide search coverage. Behavioral tests, signed-in desktop/phone captures, required CI and §8 live acceptance remain pending; collection stays off.
+
+Setup checks: all 780 assignment rows validate through D-478; the merge index matches fetched main outside this packet, with all four other child status lines and both local links preserved. `git diff --check` and its staged equivalent pass. Frozen-lockfile installs reused the existing cache with zero downloads but timed out importing packages at 120/300 seconds; an offline hard-link attempt also timed out at 180 seconds (all exit 143). The authorized fallback verifies the existing root installation's `package.json` and `pnpm-lock.yaml` byte-identical, retains the partial local install under ignored `.cache/`, and links only this worktree's `node_modules` to that cache. Manifests and the shared installation are not edited.
+
+The helper baseline now runs with `pnpm vitest run client/src/pages/explore/reachTelemetry.test.ts --maxWorkers=1 --cache=false --configLoader=runner`: 10 passed, 1 failed (11 total, exit 1). The newly added `keeps the selected company immutable while authentication is pending` case finds `Reflect.set(action.company, "slug", "another-company")` returns true instead of false at test line 58. The selection owner retains that source fix; this setup changes no runtime or test file and grants no UI/release acceptance. Caching is disabled and the config is evaluated in memory while reusing the existing installation.
+
+### UI source completion — December 8, 2026
+
+Official takeover `GPT-6.1 Sol · effd` preserves [PR #2304](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2304)
+and main `2241271122`. D-475–D-478/D-480, current instructions, prior carrier
+outcomes and the existing Goal admin reference were read. Every new worktree
+links the existing shared dependencies immediately; no install, package or
+lockfile change is needed.
+
+Explicit Explore directory/Find/result handlers now own their single action;
+the independent typeahead chooser owns its suggestion/discovered action. Only a
+nonempty search qualifies, and discovered picks require the existing witness.
+JobsCatalogAnswer preserves its company slug into GoalJobs' owning callback;
+the released JobsResultsPage uses its selected job's canonical slug and submitted
+query. No company is inferred from a display name or URL, and passive reads,
+typing, filter/detail changes and pagination never record. Existing navigation
+and referral drafts remain unchanged. The helper freezes its parsed company as
+well as its action before awaiting authentication, preserving selection identity
+without another copy or a persistent queue.
+
+GoalReachPanel reads the existing strict report independently of flow health and
+revenue. Its no-store query is keyed by account and UTC week, aborts stale work
+and removes cached private counts on account change/sign-out/unmount. Unknown,
+empty, pre-collection, offline and unavailable outreach states never become
+invented zeroes. One existing Re-check refreshes both reports; phones have a
+bounded daily/outreach detail sheet. Source, behavioral edge-case tests and local
+synthetic fixture/capture helpers are supplied; verification results belong in
+the exact PR/run receipt, not this source-completion claim. Collection remains
+off; D-450 invitation counts and every §8 release gate remain separate.
+
+
+### MAKE GREEN verification — December 8, 2026
+
+`Codex GPT-6 · 3ff4` received the official MAKE GREEN claim `c6d34d624e` on
+retained PR #2304. Current main `2241271122`, instructions/decisions through
+D-480, prior source completion `c2cc98cc2e`, and exact-head CI
+[48040904884](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48040904884)
+were inspected. The two task-related failures reproduce locally: the bonus
+fixture lacked Explore's newly required auth context; the reconnect test tried
+to click Retry while the query had already entered automatic loading.
+Supply the fixture and await the failed refresh before Retry, retaining all
+existing assertions and adding successful recovery proof. No runtime, design,
+contract, schema, dependency or activation change is required. The existing
+Goal reference lock in §7 stays authoritative.
+
+10/10 precheck remains §5's user/accessibility/privacy/offline list. A repair
+must preserve unbroken seeker navigation, hide cached report figures offline or
+after failure, offer recovery only in its actual state, and recover without
+changing account/week isolation. Focused tests/typecheck and synthetic
+1280/390/320 captures verify the UI; the independently owned
+[#2366 migration prerequisite](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366)
+still refuses 0137 before browser journeys in this exact run. Never modify the
+immutable migration, weaken the gate or claim live acceptance from fixtures.
 
 ## 6. Build steps, regressions and controls
 
@@ -176,4 +245,4 @@ REACH-migration: done — GPT-6.1 Sol · 26f9 — 2026-12-01 — [PR #1882](http
 REACH-dashboard: composed proof recovery — Cline GPT-6 · 629e — 2026-12-07 — [PR #2278](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2278), integrated `47468a843`; all 22 MySQL migration/store/HTTP cases pass, including six published composed tests; [QA receipt](../qa/reach-dashboard.md). UI, D-450 counts, exact CI and §8 release acceptance remain pending on `agent/queue/reach-dashboard-release`; collection off.
 REACH-contracts: done — GPT-6.1 Sol · 46dd — 2026-12-01 — [PR #1863](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1863) merged as `5004e6b3a` on green required CI (head `d0a54407`: c4757a3d plus current-main merge); 81 focused contract tests, `pnpm check`, scope-check and diff-check passed. Contracts only: no collection, route or switch; live acceptance belongs to the REACH-dashboard release row. Marked done by Claude Code · 77ec after the claim went quiet with this status commit unlanded.
 REACH-backend: [PR #2028](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2028) — Claude Code · 7e87 — 2026-12-03 — models/readiness, admission, evidence, witnesses, admin report and `reach-telemetry-retention` built from scratch on `agent/queue/reach-backend`; decisions checked through D-466 (D-461 (3)(d), D-453 and D-466 leave this row's scope unchanged). 279 focused tests, `pnpm check`, and 16 real-MySQL 8.0.46 journeys (`e2e/reach-migration.e2e.ts`, `e2e/reach-store.e2e.ts`) pass; schema drift check passes. The admin report also gets its own 60-a-minute per-client limit before identity. CodeQL `js/missing-rate-limiting` (not a required check) still flags the admission handler because it accepts only npm limiters, not this packet's in-memory per-client limiter; adding one is a dependency for the owner, the same open question ADMIN-activity-log recorded on Nov 24. Collection stays off (`REACH_TELEMETRY_ENABLED=false`); UI, activation and live acceptance belong to REACH-ui and REACH-dashboard.
-REACH-ui: implementation in progress — GPT-6.1 Sol · 34cb — 2026-12-06 — preserving fetched PR #2137 head `f1dd0e929` and the separate dirty checkout; decisions D-430–D-477 checked, no scope conflict. In-memory action recorder implements consent/default-off gates, immutable ID/time across duplicate callbacks and one bounded retry, no persistent writes and sanitized failure capture. Red-first helper suite reproduced the missing implementation; 10 focused helper tests and `git diff --check` pass. Human: seekers choosing a company want uninterrupted progress and privacy; the administrator wants trustworthy supply gaps without false zeroes (uncertainty reduction, docs/PSYCHOLOGY.md); explicit consent, denominators and unknowns make the mechanism inspectable. 10/10 precheck: keyboard/touch selection parity, slow/offline recovery without blocking navigation or Send, empty/partial/error/unknown report states, account-keyed cache removal, existing Goal focus/labels and 320/390/1280 fit, English-only existing surface with UTC/country-neutral counts. Selection wiring, report/UI checks, rendered captures, required CI and live acceptance remain pending; collection stays off.
+REACH-ui: in progress — GPT-6.1 Sol · 90d8 — 2026-12-11 — integrated main `de49a69cf`, tests/captures/exact CI pending, collection false (`REACH_TELEMETRY_ENABLED=false`).

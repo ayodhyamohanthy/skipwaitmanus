@@ -2954,6 +2954,20 @@ Affects tasks: LANDING-global-trust. Growth loops L1/L4; retain existing
 consent-respecting conversion and paid-send measures. No queue promotion, new
 product approval, money/login/legal/schema/deploy change or spending permission.
 
+## December 8 Reach client execution (D-429/D-430/D-480)
+
+The existing REACH-ui carrier completes explicit company selections across
+Explore and both jobs surfaces, preserves the merged action recorder and adds
+its independent strict Search reach section to `/admin/flow-health`. The recorder
+freezes the parsed company before asynchronous token acquisition; the report
+uses account/week query isolation, cancellation and private-cache removal.
+This implements the existing packet and Goal reference, not a new product rule.
+`REACH_TELEMETRY_ENABLED=false` remains unchanged: no collection, public supply
+label, new endpoint, schema, dependency, identity/money behavior or activation.
+Local fixtures are synthetic; exact tests, responsive proof, required CI,
+D-450 invitation counts and the retained release acceptance remain distinct.
+Growth loop L1; this change sends no outreach and grants no administrator access.
+
 ## December 9 jobs-index release dependency ruling (D-200/D-373/D-475/D-480)
 
 `Cline · fd26` holds official unblock `affe8a4fe` for

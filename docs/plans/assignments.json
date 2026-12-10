@@ -5090,7 +5090,7 @@
    "lane": "reach-ui",
    "branch": "agent/queue/reach-ui-completion",
    "status": "todo",
-   "syncedTo": "D-478",
+   "syncedTo": "D-480",
    "dependsOn": [
     "REACH-backend"
    ],
@@ -5100,6 +5100,7 @@
     "client/src/pages/explore/universalSearch.ts",
     "client/src/pages/Explore.tsx",
     "client/src/pages/explore/UniversalSearchResults.tsx",
+    "client/src/pages/explore.bonusLine.test.tsx",
     "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
     "client/src/pages/goal/discovery/GoalJobs.tsx",
     "client/src/pages/explore/companySearch.test.tsx",

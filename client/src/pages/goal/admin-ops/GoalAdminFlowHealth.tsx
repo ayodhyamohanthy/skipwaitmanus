@@ -18,6 +18,7 @@ import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./go
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
@@ -26,6 +27,7 @@ export default function GoalAdminFlowHealth() {
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const reach = useReachReport();
   // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
   const responseTime = useAdminCompanyResponseTime();
 
@@ -45,6 +47,7 @@ export default function GoalAdminFlowHealth() {
   const revenue = report.data?.revenue;
   const recheck = () => {
     void report.refetch();
+    if (reach.enabled && reach.online) void reach.query.refetch();
     if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
   };
 
@@ -53,7 +56,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {report.error ? (
@@ -124,6 +127,7 @@ export default function GoalAdminFlowHealth() {
           <p className="mt-4 text-g-meta text-g-ink-3">Privacy boundary: metrics are aggregated. Company gaps show only the need for coverage—not the people behind a request.</p>
         </>
       ) : null}
+      {reach.enabled ? <GoalReachPanel state={reach} onRetry={recheck} /> : null}
     </AdminGoalFrame>
   );
 }

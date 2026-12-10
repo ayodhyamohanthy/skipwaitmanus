@@ -16,8 +16,9 @@ import { askCostLine } from "@shared/moneyCopy";
 import type * as CompaniesModule from "@shared/companies";
 import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
-const { go, flag, events, eventArgs } = vi.hoisted(() => ({
+const { go, flag, events, eventArgs, recordReach } = vi.hoisted(() => ({
   go: vi.fn(),
+  recordReach: vi.fn(),
   flag: { on: false, request: false },
   events: [] as string[],
   /** Every argument every event was sent with, serialised: the no-query-text check reads this. */
@@ -52,6 +53,7 @@ vi.mock("@shared/companies", async importOriginal => ({
 vi.mock("@shared/discoveredJobs", async importOriginal => ({
   ...await importOriginal<typeof DiscoveredJobsModule>(), DISCOVERED_JOBS_ENABLED: false,
 }));
+vi.mock("./reachTelemetry", () => ({ useReachTelemetry: () => recordReach }));
 
 import Explore from "../Explore";
 import * as companySearchModule from "./useCompanySearch";
@@ -128,6 +130,7 @@ beforeEach(() => {
   events.length = 0;
   eventArgs.length = 0;
   go.mockReset();
+  recordReach.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
@@ -240,6 +243,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.keyDown(box, { key: "ArrowDown" });
     fireEvent.keyDown(box, { key: "Enter" });
     expect(go).toHaveBeenCalledWith("/explore/wipro");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("w");
@@ -257,6 +261,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(box, { target: { value: "merk" } });
     fireEvent.mouseDown(await screen.findByRole("option", { name: "Merkle" }));
     expect(go).toHaveBeenCalledWith("/explore/merkle");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "merkle" }]]);
     expect(option).toBeTruthy();
   });
 
@@ -283,6 +288,7 @@ describe("switch on: typeahead on /explore", () => {
     await screen.findByTestId("company-discovery-option");
     expect(screen.queryByTestId("company-discovery-confirm")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
+    expect(recordReach).not.toHaveBeenCalled();
     expectNoAvailabilityText();
     expectNoQueryInEvents("google");
   });
@@ -452,6 +458,7 @@ describe("switch on: typeahead on /explore", () => {
     expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs", "/api/companies/search?q=tcs"]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
+    expect(recordReach).not.toHaveBeenCalled();
     expectNoAvailabilityText();
     expectNoQueryInEvents("tcs");
   });
@@ -469,6 +476,7 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(events).toEqual([]);
+    expect(recordReach).not.toHaveBeenCalled();
     fireEvent.change(box, { target: { value: "Qwerty Works" } });
     const empty = await screen.findByTestId("company-search-no-match");
     expect(within(empty).getByRole("link", { name: "Paste a Qwerty Works job link to request a referral" }).getAttribute("href")).toBe("/ask");
@@ -868,5 +876,78 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     await wait();
     expect(screen.queryByTestId("company-search-invalid")).toBeNull();
     expect(screen.getByText("No matching companies yet")).toBeTruthy();
+  });
+});
+
+describe("explicit Explore reach selections", () => {
+  it("does not count bare directory browsing or whitespace, but counts a filtered row once", async () => {
+    stub(() => ({ status: 200, body: { companies: [] } }));
+    renderExplore();
+    const row = await screen.findByTestId("goal-company-wipro");
+    fireEvent.click(within(row).getByRole("link"));
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+    expect(recordReach).not.toHaveBeenCalled();
+    const box = screen.getByRole("searchbox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "   " } });
+    fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
+    expect(recordReach).not.toHaveBeenCalled();
+    fireEvent.change(box, { target: { value: "wip" } });
+    expect(recordReach).not.toHaveBeenCalled();
+    fireEvent.click(within(screen.getByTestId("goal-company-wipro")).getByRole("link"));
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenLastCalledWith("/explore?company=wipro", { replace: true });
+  });
+
+  it("Find commits a client-filtered company exactly once", async () => {
+    stub(() => ({ status: 200, body: { companies: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("searchbox", { name: "Search companies" }), { target: { value: "wipro" } });
+    fireEvent.click(screen.getByRole("button", { name: "Find your company" }));
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }]]);
+  });
+
+  it.each(["mouse", "keyboard"])("counts a witnessed discovered %s pick, not confirmation propagation or Back", async gesture => {
+    flag.on = true;
+    flag.request = true;
+    const witness = `proof.${"a".repeat(64)}`;
+    stub(() => ({ status: 200, body: { companies: [], discovered: [{ name: "Acme Corp", domain: "acme.example", source: "wikidata", reachWitness: witness }] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "acme" } });
+    const option = await screen.findByTestId("company-discovery-option");
+    expect(recordReach).not.toHaveBeenCalled();
+    if (gesture === "mouse") fireEvent.mouseDown(option);
+    else {
+      fireEvent.keyDown(box, { key: "ArrowDown" });
+      fireEvent.keyDown(box, { key: "Enter" });
+    }
+    const card = await screen.findByTestId("company-discovery-confirm");
+    expect(recordReach.mock.calls).toEqual([[{ kind: "discovered", domain: "acme.example", witness }]]);
+    fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
+    await screen.findByTestId("company-discovery-option");
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    expect(go).not.toHaveBeenCalled();
+  });
+
+  it("cached suggestions and filter changes are passive; intentional repeat selections count again", async () => {
+    flag.on = true;
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [searchRow("wipro")] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "wip" } });
+    fireEvent.mouseDown(await screen.findByRole("option", { name: "Wipro" }));
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    fireEvent.change(box, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: "Product" }));
+    fireEvent.click(screen.getByRole("button", { name: "All companies" }));
+    fireEvent.change(box, { target: { value: "wip" } });
+    const option = await screen.findByRole("option", { name: "Wipro" });
+    expect(recordReach).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wip"]);
+    fireEvent.mouseDown(option);
+    expect(recordReach.mock.calls).toEqual([[{ kind: "directory", slug: "wipro" }], [{ kind: "directory", slug: "wipro" }]]);
+    expect(go).toHaveBeenLastCalledWith("/explore/wipro");
   });
 });
