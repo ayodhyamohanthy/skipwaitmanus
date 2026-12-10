@@ -117,3 +117,44 @@ git -C "$BUG2178_WORKTREE" diff --check
 ```
 
 For curated evidence, compare `results.json` with the preserved clean raw results: source HEAD, empty tracked diff, manifest digest, both timing triples, successful privacy/access assertions, zero attempted writes/page errors and exactly one GET after access must agree. Recompute each `rawResultSha256` and the screenshot digest; the PNG must equal clean sample 1 byte for byte. Keep the earlier invalid raw evidence intact.
+
+## Dec 10 2026 diagnosis (Claude Code · db76): the chunk chain is not the cause
+
+These samples used the same harness, host, fixture and slow-4G profile as above. The build was current main merged
+at `1ce84eaf8`, and each build had its own receipt.
+
+| Build | Review usable (ms), 3 samples | LCP (ms) |
+| --- | --- | --- |
+| main `1ce84eaf8` (before) | 5,898 · 5,529 · 5,434 | 4,056 · 3,740 · 3,624 |
+| route also starts the GoalInbox chunk early (tried, reverted) | 5,795 · 5,748 · 5,690 | 3,800 · 3,768 · 3,740 |
+
+The before numbers match live (5,305 to 5,632 ms), so this host reproduces the bug. Starting `GoalInbox` together
+with `UnifiedInbox` changed nothing. The production build already fetches `GoalInbox` and its eight dependencies in the
+same tick as `UnifiedInbox` (Vite preloads them), so that change was dropped and nothing of it is committed. The
+critical path in before-2, in ms from navigation:
+
+| Step | Start → end | What it waits for |
+| --- | --- | --- |
+| `index-*.js` (243,916 bytes) | 185 → 2,368, run by ~3,000 | the HTML |
+| `auth.me` | 3,157 → 3,869 | the index chunk running |
+| access, `/mine`, notifications, credits, preferences (in parallel) | 3,967 → 4,723 | `isSignedIn` from `auth.me` |
+| `/api/referrer/home-bundle?parts=inbox` | 4,750 → 5,458 | the access verdict (BUG-2089 gate) |
+| "Review the request" usable | 5,529 | the bundle |
+
+Three API round trips run one after another after a 2.4 s JavaScript download, and the inbox chunk is off that path.
+To get under 5,000 ms with margin, one whole round trip must come off the path, or the index chunk must shrink by
+about 140 KB. Each candidate fix and what blocks it:
+
+1. **Start `auth.me` from the HTML during the index download.** This saves the most, and every signed-in page
+   (BUG-2372 too). But the tRPC client may send a WorkOS Bearer token (`client/src/main.tsx` `headers()`) that an
+   early cookie-only request would not carry, so the two answers could name different accounts. It needs a ruling on
+   which credential wins before anyone builds it, because it touches sign-in.
+2. **Return the referrer access verdict with the inbox bundle.** The bundle would go out as soon as `auth.me`
+   answers, and the server would answer with only the verdict (no rows) for anyone it does not verify. This keeps
+   BUG-2089's no-403 rule and the "no protected row before verified access" rule server-side, and removes one round
+   trip. It needs a server contract change in `/api/referrer/home-bundle` and the inbox query.
+3. **Shrink the index chunk.** Not measured here; `pnpm build` reports the chunk, and moving anything not needed for
+   first paint out of it helps every page.
+
+Live proof stays the referrer-journey slow-4G QA run after a fix deploys. These local figures are A/B on one host,
+not production timings.
