@@ -332,5 +332,11 @@ for (const board of longBoards) {
     expect(short).toMatchObject({ title: "Short role", rawLocation: null, department: null });
     const after = await snapshot(catalog.pool);
     expect(after.sources).toEqual([expect.objectContaining({ status: "verified", etag: '"long-fields"', lastCount: 2, lastFetchedAt: NOW })]);
+    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten.
+    const nextHour = new Date(NOW.getTime() + 3_600_000);
+    const replay = await syncOneSource(await catalog.source(), catalog.cron, nextHour, async () => new Response(JSON.stringify(board.payload()), { headers: { etag: '"long-fields-again"' } }));
+    expect(replay).toEqual({ ok: true, closed: 0, count: 2 });
+    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
+    expect(again.map(row => row.lastSeenAt), "an unchanged long posting costs nothing on the next read").toEqual([NOW, NOW]);
   });
 }
