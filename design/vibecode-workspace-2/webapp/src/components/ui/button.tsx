@@ -4,27 +4,34 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// Goal UI buttons (DESIGN.md): `default` is the one black commit a screen may
+// carry; everything else is an ink outline, a ghost or a plain link. A blocked
+// button uses aria-disabled and is never faded. Focus is the global ink ring.
 const buttonVariants = cva(
-  "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-medium ring-offset-background transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none disabled:opacity-50 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
+  "inline-flex select-none items-center justify-center gap-2 whitespace-nowrap rounded-g-control border border-transparent text-g-label transition-colors duration-g-hover ease-g-out aria-disabled:cursor-not-allowed aria-disabled:border-g-control-edge aria-disabled:bg-transparent aria-disabled:text-g-ink-3 [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",
   {
     variants: {
       variant: {
-        default: "bg-primary text-primary-foreground hover:bg-primary/90",
-        destructive: "bg-destructive text-destructive-foreground hover:bg-destructive/90",
-        outline: "border border-input bg-background hover:bg-accent hover:text-accent-foreground",
-        secondary: "bg-secondary text-secondary-foreground hover:bg-secondary/80",
-        ghost: "hover:bg-accent hover:text-accent-foreground",
-        link: "text-primary underline-offset-4 hover:underline",
+        default: "bg-g-primary text-g-on-primary hover:bg-g-primary-hover active:bg-g-primary-pressed",
+        outline: "border-g-ink bg-g-surface text-g-ink hover:bg-g-surface-hover active:bg-g-surface-hover",
+        secondary: "bg-g-surface-selected text-g-ink hover:bg-g-surface-hover",
+        ghost: "text-g-ink hover:bg-g-surface-hover active:bg-g-surface-hover aria-expanded:bg-g-surface-hover",
+        destructive: "border-g-crimson bg-g-surface text-g-crimson hover:bg-g-surface-hover",
+        link: "h-auto rounded-none border-0 px-0 text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink",
+        // A quiet suggestion or filter: a hairline edge and a tint on hover or when pressed, never a black fill.
+        chip: "border-g-hairline bg-g-surface text-g-meta text-g-ink hover:border-g-control-edge hover:bg-g-surface-hover aria-pressed:border-g-control-edge aria-pressed:bg-g-surface-selected",
       },
       size: {
-        default: "h-10 px-4 py-2",
-        sm: "h-9 rounded-md px-3",
-        lg: "h-11 rounded-md px-8",
-        icon: "h-10 w-10",
+        // 44px targets on phones, 40px on desktop.
+        default: "h-11 px-3.5 gdesk:h-10",
+        sm: "h-11 px-3 gdesk:h-9",
+        // Drawer, sheet and landing actions.
+        lg: "h-12 px-5",
+        icon: "size-11 gdesk:size-9",
       },
     },
     defaultVariants: {
-      variant: "default",
+      variant: "ghost",
       size: "default",
     },
   },
