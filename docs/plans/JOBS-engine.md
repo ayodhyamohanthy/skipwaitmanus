@@ -1,0 +1,116 @@
+# JOBS-engine: a global job-search engine, not a company directory (D-503)
+
+**Owner, Dec 10 2026:** "Skipwait should be a global job-search engine—not just a company directory. The target experience is: Company name: find the employer and its available jobs. Job title: search across employers worldwide. Job URL: show the matching posting when readable; otherwise provide an honest company/careers-page fallback. LinkedIn-style filters: location, remote/hybrid/onsite, company, experience, employment type, date posted, posted salary, and relevance/newest. if they are restrictions figure out a way to get all global jobs their career page and our should match".
+
+This packet holds the rows D-503 adds. `docs/plans/JOBS-global-search.md` (D-501) keeps the rest of the program and its order.
+
+## 1. Measured on the live site (Dec 9 2026, about 23:00 UTC, API `d3e32cb18`)
+
+| Experience | Measured | Gap |
+|---|---|---|
+| Job title, worldwide | The catalog holds 3,156 open jobs from 12 companies. "nurse" 0 jobs, "software engineer bangalore" 0, "java developer" 1, "accountant" 5, "software engineer london" 1 | The catalog is the product, and it is small and one-country |
+| Company name | 39 directory companies. Airbnb, Figma, Notion, Razorpay, Revolut, Spotify, Canva and Shopify are found only through the live worldwide lookup and show 0 catalog jobs in search | A company's jobs reach title search only once its board is in the catalog (`SEARCH-jobs-index-release`, off) |
+| Job link | `jobs.ashbyhq.com/openai` and `jobs.lever.co/palantir` answer `unreachable` with no company. A Greenhouse job link names Stripe but shows no posting. A Workday or LinkedIn link answers `unreachable` with no fallback | `FIRSTVISIT-job-link-company`, `JOBS-url-any` |
+| Filters | `/api/jobs/results` has date posted, location, work mode, level and job function. No company, employment type, posted salary or sort | `JOBS-filters-company-sort` (below), then `JOBS-search-scale-migration`, `JOBS-filters-more` |
+| Careers page and ours match | The 23:00 UTC hourly refresh re-read 3 of 20 boards (Stripe, OpenAI, Coinbase) in its two-minute budget. The other 17 kept their 22:00 copy until a visitor opened them. Every "Posted" date on a Greenhouse job is its last edit, not its first posting | `JOBS-catalog-sync-scale` (below) |
+| Speed | `/api/jobs/results` answers in about 1.0 s on 3,156 jobs (seven statements, one after another). The first location search after a deploy took 13.5 s | `JOBS-search-scale`; the cold location read is noted for `P0-search-500` |
+
+Why the refresh is at capacity with 20 boards: `upsertJobs` and `closeMissing` (`server/jobSources/catalogSyncStore.ts`) send one statement per job, and the run reads boards one after another. A changed 1,900-job board costs about 1,900 round trips. Adding boards before this is fixed would make every list staler, which is the opposite of the owner's "should match".
+
+## 2. What D-503 rules
+
+1. **Jobs first.** Search answers with jobs; the directory is one kind of result. Title search across employers is the main path, so the catalog's size, freshness and speed are the product.
+2. **A restriction is a routing problem, never a wall to climb.** D-452 (4) stands: no rotating addresses, no disguised browsers, no CAPTCHA solving, no read where robots.txt refuses our named crawler. "Figure out a way" means: for every employer behind a system we may not read, use the route that employer publishes for search engines and career sites, in this order:
+   - the applicant-tracking system's public feed made for career sites, where robots and terms allow it;
+   - the employer's own careers pages and their schema.org `JobPosting` data, including the sitemaps its robots.txt lists, read at a polite rate;
+   - official public-sector employer feeds;
+   - the employer adding its own feed when it claims its company page (D-107).
+   Where none of these exists yet, the company still appears with its careers link and the request button (D-363, D-496). `JOBS-sources-review` records the verdict per system with this order in mind.
+3. **Open question kept for the owner (legal reading, not acted on):** Workday career sites. Evidence in `docs/plans/SEARCH-real-data-evidence-dec9.md` section 7: tenant robots.txt files allow every crawler on the public career site and list job sitemaps; each job page carries `JobPosting` data; Workday's site terms forbid scraping "our Sites" without saying whether an employer's career site is one; and Workday answers HTTP 429 after about 8 requests in 15 minutes. D-469 stays in force until the owner says yes or no.
+4. **A company's list matches its careers page.** For every company with a readable source:
+   - every job the board returns is listed, with no silent cap;
+   - a job the board no longer returns leaves our list on the next read;
+   - every proven board is re-read at least hourly (D-452 (8)), and the page says when it was read;
+   - the date shown as "Posted" is the date the employer first published the job, when the source gives it;
+   - each source row keeps the count of the last complete read, so a drift between that count and our open rows is a defect a check can see.
+5. **Order.** `JOBS-catalog-sync-scale` goes directly before `SEARCH-jobs-index-release`, because the index must not outgrow the refresh. `JOBS-index-seed-global` and `JOBS-filters-company-sort` follow the release. `FIRSTVISIT-job-link-company` and `JOBS-url-any` move up behind them.
+
+## 3. Rows
+
+### 3.1 `JOBS-catalog-sync-scale` (Tier 2)
+
+**Owns:**
+- `server/jobSources/sync.ts`, `server/jobSources/sync.test.ts`, `server/jobSources/syncAtomic.test.ts`
+- `server/jobSources/catalogSyncStore.ts`, `server/jobSources/catalogSyncStore.test.ts`
+- `server/jobSources/greenhouse.ts`, `server/jobSources/greenhouse.test.ts`
+- `e2e/catalog-sync-scale.e2e.ts`
+- this packet
+
+Steps:
+- **Write only what changed, in bulk.** One read of the source's stored rows, then multi-row inserts for new and changed jobs, one statement that closes the jobs the board no longer returns, and one that stamps the rest as seen. The publication stays one transaction, with the same lock and snapshot check as today.
+- **An unchanged board costs one statement.** A `304` updates the source row only.
+- **Boards on different hosts are read at the same time; one host is never asked twice at once.** Lever's one-second crawl delay is kept. A `429` or `403` ends that host's reads for the run.
+- **Honest dates.** A Greenhouse job's "Posted" date is `first_published`, falling back to `updated_at`.
+- **A failed read keeps the last good list.** Search hides the jobs of a source marked failing, and a failing source is retried after 20 hours. So a read that fails for a passing reason (network, timeout, 5xx, a damaged body) writes nothing while the last good read is less than a day old; the board is read again the next hour. A board that answers that it is gone (404, 410) is marked failing at once. A 429 or 403 is the host's answer to us and never marks a board.
+- No schema change, no new switch, no new source.
+
+Proof:
+- Local MySQL, the live catalog's boards read from the real providers: the same final rows as today's code, with the statement count and the wall time of both, before and after.
+- A changed board of 1,000 jobs with 10 edits, 5 new and 5 gone writes 15 rows and closes 5; a replayed publication writes nothing.
+- A run over 300 synthetic sources (fixtures, no network) finishes inside the budget.
+
+### 3.2 `JOBS-index-seed-global` (Tier 2; depends on `SEARCH-jobs-index-release` for landing order only)
+
+**Owns:**
+- new `server/jobsIndexSeed.ts` and `server/jobsIndexSeed.test.ts`
+- `server/jobsIndexSweep.ts` (the import of the seed only)
+- this packet
+
+Steps:
+- A curated worldwide list of employers: company name and official domain, public facts only (D-501 (4)). No guessed domain and no bulk Wikidata enumeration (D-465).
+- Before it lands, every entry is checked from the sandbox with the repo's own D-424 (3) proof (`createBoardProof`) against the real public boards, with our crawler name and per-host pacing. Entries whose board proves itself go first, so the index's hourly checks are not spent on companies with no readable board.
+- The seed stays the last-priority origin: companies people search for still go first.
+- This row carries the seed part of `FIRSTVISIT-directory-top-employers` (D-501); that row keeps its directory check.
+
+Proof: the check's totals (entries, proven boards by provider, open jobs on those boards, countries) recorded here; unit tests pin the list's shape (unique domains, valid names, no reserved or guessed domain).
+
+### 3.3 `JOBS-filters-company-sort` (Tier 2)
+
+**Owns:**
+- `shared/jobsResults.ts`, `shared/jobsResults.test.ts`
+- `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.ts`
+- `client/src/pages/jobs/`
+- this packet
+
+Steps (the part of `JOBS-filters-more` that needs no new column):
+- **Company** filter on `/api/jobs/results` and `/jobs`: multi-select, with live counts like the other facets.
+- **Sort**: most relevant or newest. Newest is today's order. Most relevant uses the title ranking search already has.
+- Both live in the URL query, like every other filter.
+- `JOBS-filters-more` keeps employment type, posted salary, verified referrer and industry, and waits for this row.
+
+Proof: unit and store tests; `e2e/jobs-results.e2e.ts` on local MySQL; captures at 1280 and 390.
+
+### 3.4 `P0-catalog-sync-overdue` (Tier 2, release fix)
+
+**Observed (Dec 10 2026, 18:06 UTC).** `https://skipwait.me/api/health/jobs` answers `ok: false` with only `job-catalog-sync` overdue, which means no successful run in three hourly windows. The API has served `95105159c` (PR #2435, `JOBS-catalog-sync-scale`) since 16:37 UTC, so the 17:00 and 18:00 ticks ran the new code and still did not succeed. The live release (web `893127bf`) is red on light 6 ("Watched"), and `node scripts/next-task.mjs --auto-land` lands nothing but a registered release fix. About ten green pull requests are waiting.
+
+**Who and what.** A seeker searching a company or a title gets the job list as it stood about three hours ago, and a closed job may still show. Every builder's finished work is held from landing.
+
+**Likely cause (read from the code, Dec 10 18:20 UTC; confirm in step 1).** `server/jobSources/sync.ts` counts every unhealthy board in `failed`: a read that throws (`fail()`), a 429/403 answer (`failed += 1`), and a publication that is not ok (`if (!outcome.ok) failed += 1`). `server/scheduledJobRunner.ts:77` turns any `failed > 0` into a failed run. Since the jobs-index release (Dec 10) admits boards daily, the hourly refresh reads hundreds of boards, so one bad board in any run is near certain and the job never records a success. Each board's own failure is already kept on its source row (marked failing, hidden after 20 hours), so the run should fail only when the run itself breaks: the store throws, nothing could be read, or every lane was refused. Report per-board failures as a count in the run's output and in Sentry, never as the job's verdict. A test: 50 boards, one 404 and one 429, gives a succeeded run with both counted. A store that throws on `loadSources` still gives a failed run.
+
+**Light 3 at the same time.** The released web commit `893127bf` (PR #2452, BUG-2328) still has its heartbeat branch `agent/heartbeat/2328-live-qa-a11y-public-1280px-label-content-name-mismatch-serious-sw-identity-sw-mo` (last push Dec 7). The task is landed, so deleting it is D-205 hygiene and clears "Landed cleanly". A cloud session's proxy refuses branch deletion, so a session with push rights does it.
+
+**Steps.**
+1. Read the facts before changing code. Get `/api/admin/jobs` (admin session; the `OPS-live-qa-runner` workflow or the admin capture path) for `job-catalog-sync`: the last run's window, status, attempt, error, processed and failed counts. Also check Sentry for `job-catalog-sync` events since 16:37 UTC. Record them here.
+2. Reproduce the failure as a failing test: the run throwing, a lease outliving its window, a run that ends `failed` because one board failed, or a run past the two-minute budget. Fix the cause in `server/jobSources/` or the runner, not by changing the overdue rule or the window.
+3. A run that reads some boards and leaves the rest for the next hour counts as succeeded (packet §3.1). One failing board marks only that source failing, never the whole job.
+4. Proof: focused tests red then green, then `/api/health/jobs` `ok: true` live after the deploy, with the admin job row showing a succeeded run. Then rerun `--auto-land`.
+
+**Never.** Weaken `isJobOverdue`, widen the window, skip or quarantine a test, or switch the catalog off to turn the light green. Never read a refused provider (D-452 (4)).
+
+## Status
+
+- `JOBS-catalog-sync-scale`: make-green — Claude Code · db76 — 2026-12-10 — takeover `d22ddcc52` after ZCode GPT-6.1 Sol · ac51 went quiet (last push 14:05 UTC), integrating main `996dec6a3`. Two required checks were red on [PR #2435](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2435) head `b376e4945`: the unit contract caps a scheduled job description at 200 characters (the new `job-catalog-sync` text was 279), and `catalog-sync-scale.e2e.ts` counted statements in `performance_schema.events_statements_summary_by_digest`, which is full (10,000 digests) late in the shared CI database, so new digests went uncounted (Expected 5, Received 0). Fix: the description now reads 198 characters, and the test truncates the digest table in `reset()` and asserts `Performance_schema_digest_lost` did not grow during each measurement, so a full table fails loudly instead of counting zero. Local MySQL 8.0.46 with the digest table filled first: red 2 failed (Expected 5/3, Received 0), green 3/3 (300 boards: first run 1,347 ms, hourly run 472 ms); 20 focused unit files, 411 tests pass. Earlier build (Claude Code · vibecode): `planCatalogPublication` and bulk writes (`server/jobSources/catalogSyncStore.ts`), provider lanes, pipelined publications and the failed-read rule (`server/jobSources/sync.ts`), Greenhouse `first_published` dates. Measured on local MySQL 8.0.44 against the 12 real seeded boards that hold the live 3,156 jobs: first fill 3,264 statements on main, 132 here; a full re-read of unchanged boards 3,248 statements on main, 92 here with no job row written; the stored rows are identical in every field except the posted date (1,617 Greenhouse rows now carry `first_published`; jobs "posted in the last 7 days" fall from 890 to 328). `e2e/catalog-sync-scale.e2e.ts` and `e2e/job-catalog-sync.e2e.ts` pass on the same database (15 journeys). One change beyond the packet's steps: a read that fails for a passing reason (network, 5xx, damaged body) keeps the board's last good list for a day before the source is marked failing, because search hides a failing source's jobs for 20 hours. Unverified: production timing (measure the first hourly run after the deploy).
+- `JOBS-index-seed-global`: todo
+- `JOBS-filters-company-sort`: todo
+- `P0-catalog-sync-overdue`: todo

@@ -7,7 +7,8 @@ import { workEmailOtpService } from "../workEmailOtp";
 import { isTrustedAuthPost } from "./authPostGuard";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
-import { resolveTrustedClientIp } from "./trustedClientIp";
+import { requestIp } from "./passwordLimits";
+import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
 import { isEmailShape, recordAuthEvent, type AuthReason } from "../authEvents";
 import { EMAIL_SIGN_IN_LINK_ENABLED } from "@shared/emailSignIn";
 import type { PasswordEmailStanding } from "./passwordResponses";
@@ -34,7 +35,7 @@ const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const normalizeEmail = (value: unknown) => typeof value === "string" ? value.trim().toLowerCase() : "";
 
 type Deps = {
-  service?: Pick<typeof workEmailOtpService, "verifyCode" | "sendCode">;
+  service?: Pick<typeof workEmailOtpService, "verifyCode" | "sendCode"> & Partial<Pick<typeof workEmailOtpService, "checkCode">>;
   now?: () => number;
   /** D-406: tests turn the email link + code on; production reads EMAIL_SIGN_IN_LINK_ENABLED. */
   enabled?: boolean;
@@ -65,7 +66,8 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
     if (!EMAIL.test(email) || email.length > 320) return res.status(400).json({ error: "Enter a valid email address" });
     try {
       if ((await standing(email)) === "referrer_work_email") { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
-      const result = await service.sendCode(email, { ip: resolveTrustedClientIp(req) || "unknown", seeker: true });
+      // P0-email-code-server (D-491 (2)): the visitor's own address, never the container's.
+      const result = await service.sendCode(email, { ip: requestIp(req), seeker: true, plane: "s" });
       if (result.sent) { event(req, "success", { reason: "check_email" }); return res.set("Cache-Control", "no-store").json({ sent: true }); }
       event(req, result.reason === "rate_limited" ? "denied" : "failure", { reason: result.reason === "rate_limited" ? "rate_limited" : result.reason === "invalid_domain" || result.reason === "invalid_email" ? "invalid_request" : result.reason === "not_configured" ? "unavailable" : "provider_error" });
       if (result.reason === "rate_limited") {
@@ -91,8 +93,9 @@ export function registerSeekerEmailCodeRoutes(app: Express, deps: Deps = {}) {
     if (!EMAIL.test(email) || email.length > 320 || !/^\d{6}$/.test(code)) return res.status(400).json({ error: "Enter the six-digit code from your email" });
     try {
       if (enabled && (await standing(email)) === "referrer_work_email") { event(req, "denied", { reason: "use_work_email_code" }); return useWorkEmail(res); }
-      const verified = await service.verifyCode(email, code, { ip: resolveTrustedClientIp(req) || "unknown", seeker: true });
-      if (!verified) { event(req, "failure", { reason: "wrong_code" }); return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." }); }
+      const checked = await checkSignInCode(service, email, code, { ip: requestIp(req), seeker: true });
+      if (checked.status === "rate_limited" || checked.status === "locked") { event(req, "denied", { reason: checked.status }); answerCodeLimit(res, checked); return; }
+      if (checked.status !== "ok") { event(req, "failure", { reason: "wrong_code" }); return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." }); }
       const openId = `emailcode_${email}`;
       const account = await resolveLoginIdentity({ provider: "email_code", subject: email, openId, email, emailVerified: true, name: email.split("@")[0], loginMethod: "email_code" });
       if (account.suspended) { event(req, "denied", { reason: "suspended", userId: account.id }); return res.status(403).json({ error: "We could not complete sign-in. Contact support@skipwait.me." }); }
