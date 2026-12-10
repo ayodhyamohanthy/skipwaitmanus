@@ -364,6 +364,17 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
+(December 10, 2026), per the published OUTCOME reconciliation that released its
+earlier 0143 claim; PUSH keeps 0143 and ALERTS 0144. One empty additive table,
+exactly the [locked blueprint](plans/OUTCOME-tracking.md#locked-migration-blueprint-outcome-contracts):
+13 columns, 6 indexes, 4 cascading foreign keys, 4 enforced checks, with a
+byte-exact drift guard that refuses before any DDL. MySQL 8.0.46 passes 22
+scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
+(73 applied, then 0). SQL SHA-256 `5f3f22fa96cb17fa0edcb5f814f7d52344ab7a73aeb9ed12f26b48509d915dce`.
+No backfill, runtime reader or activation; production application/checksum
+follows the Deploy API `migrate-db` job after merge.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
@@ -392,7 +403,7 @@ unverified before runtime consumers land; completion remains off.
   6. **A Play Store listing** of the installable app. D-459 (4) says no because of the developer fee. Revisit after the go-live gate. Rated 5/10 now.
   7. **Real antivirus on uploads**, beyond the structure checks in `AUDIT-upload-active-content`: a larger container or a paid scanner (spend).
   8. **Three settings only he can read.** Whether `TRUST_CLOUDFLARE_CONNECTING_IP` is `true` in production (without it the sign-in code, passkey and demo sign-in limits see every visitor as one address, `server/_core/trustedClientIp.ts`). Whether automatic database backups are on and one restore has been rehearsed. Whether the Clarity project id secret exists (`AUDIT-analytics-consent` needs it; never put its value in the repo).
-  9. **Finish everything, or serve the gate first?** D-481 (Dec 9) opens every unbuilt or switched-off feature. The audit's first recommendation is to hold v1.1 and v2 builds until 10 companies have a reachable referrer (the D-426 gate; 2 today). One line from him settles which holds.
+  9. **Answered Dec 9 (D-497): finish everything.** His words: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No date, watch period, pilot or gate holds a release, and the audit's first recommendation is declined.
 
 ## 7. Resuming interrupted work
 **Start here (Oct 18, D-075):** the execution order and one packet per row are in `docs/plans/README.md`; hand a packet over with the prompt in `docs/DELEGATION.md` §4. The lane branches named in `AGENTS.md` section 0 hold the work so far.

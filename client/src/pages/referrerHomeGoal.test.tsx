@@ -11,6 +11,8 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
 import type * as ColleagueInviteContract from "@shared/colleagueInvite";
+const impactCard = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@/lib/shareFlags", () => ({ get SHARE_IMPACT_CARD() { return impactCard.enabled; } }));
 
 const colleagueInvite = vi.hoisted(() => ({ enabled: false }));
 vi.mock("@shared/colleagueInvite", async importOriginal => ({
@@ -59,7 +61,7 @@ function stubHome(options: HomeStub = {}) {
 }
 const HOUR = 3600000;
 
-beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; colleagueInvite.enabled = false; });
+beforeEach(() => { onlineManager.setOnline(true); authState.isSignedIn = true; colleagueInvite.enabled = false; impactCard.enabled = false; });
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -80,6 +82,23 @@ describe("Goal /referrer-home retirement", () => {
 });
 
 describe("Goal /referrer-home", () => {
+  it("mounts the optional impact card only for enabled, verified access", async () => {
+    const fetchMock = stubHome();
+    const off = renderWithQuery(<ReferrerHome />);
+    await screen.findByText("Your private record");
+    expect(fetchMock.mock.calls.some(([path]) => path === "/api/referrer/impact-card")).toBe(false);
+    off.unmount();
+    impactCard.enabled = true;
+    const verified = renderWithQuery(<ReferrerHome />);
+    expect(await screen.findByRole("heading", { name: "Your impact, shareable" })).toBeTruthy();
+    await waitFor(() => expect(fetchMock.mock.calls.some(([path]) => path === "/api/referrer/impact-card")).toBe(true));
+    verified.unmount();
+    const unverifiedFetch = stubHome({ verified: false });
+    renderWithQuery(<ReferrerHome />);
+    await screen.findByText("Verify a work email to begin.");
+    expect(screen.queryByRole("heading", { name: "Your impact, shareable" })).toBeNull();
+    expect(unverifiedFetch.mock.calls.some(([path]) => path === "/api/referrer/impact-card")).toBe(false);
+  });
   it("uses the goal-page contract, verified and count primitives, and approved no-payout copy", async () => {
     stubHome();
     const { container } = renderWithQuery(<ReferrerHome />);

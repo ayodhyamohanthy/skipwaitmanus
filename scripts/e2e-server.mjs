@@ -22,7 +22,7 @@
 // NODE_ENV=test and no WorkOS keys, so the dev sign-in plane is on. Nothing here
 // may point at a real database: it refuses any host other than localhost.
 import { spawn, spawnSync } from "node:child_process";
-import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import mysql from "mysql2/promise";
@@ -98,6 +98,7 @@ function referenceDatabase(db) {
  */
 export const DEPLOY_OWNED_TABLES = Object.freeze([
   "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
+  "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
 ]);
 
 async function dropDeployOwnedTables(db) {
@@ -111,10 +112,36 @@ async function dropDeployOwnedTables(db) {
   log(`base: dropped ${DEPLOY_OWNED_TABLES.length} deploy-owned tables for their migration to create (BUG-2366)`);
 }
 
-/** Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. */
+/**
+ * Top-level directories a base `schema.ts` imports values from (`import { X } from "../shared/…"`).
+ * Type-only imports are erased before drizzle-kit runs, so they need nothing.
+ */
+export function baseSchemaValueImportDirs(source) {
+  const dirs = new Set();
+  for (const match of source.matchAll(/^import\s+(?!type\b)[^;]*?\bfrom\s+["']\.\.\/([A-Za-z0-9_-]+)\//gm)) {
+    if (match[1] !== "drizzle" && match[1] !== "node_modules") dirs.add(match[1]);
+  }
+  return [...dirs].sort();
+}
+
+/**
+ * Ruling 5: the base `schema.ts` is read with `git show`, never written by hand. Since #2371 it value-imports
+ * `../shared/reasonsCoachBudget`; written alone under e2e/.results that import did not resolve, so every base
+ * push failed and the run fell back to the head schema. Each directory it value-imports is therefore read
+ * from the same base revision with `git archive` and placed beside it, never copied from the head checkout.
+ */
 function baseSchemaFile(sha) {
   const shown = spawnSync("git", ["show", `${sha}:drizzle/schema.ts`], { cwd: root, encoding: "utf8", maxBuffer: 32 * 1024 * 1024 });
   if (shown.status !== 0) return { ok: false, reason: `git show ${sha}:drizzle/schema.ts: ${(shown.stderr || "").trim().slice(0, 200)}` };
+  const baseRoot = dirname(BASE_SCHEMA_DIR);
+  for (const dir of baseSchemaValueImportDirs(shown.stdout)) {
+    const archived = spawnSync("git", ["archive", "--format=tar", sha, "--", dir], { cwd: root, maxBuffer: 256 * 1024 * 1024 });
+    if (archived.status !== 0) return { ok: false, reason: `git archive ${sha} ${dir}: ${String(archived.stderr || "").trim().slice(0, 200)}` };
+    rmSync(join(baseRoot, dir), { recursive: true, force: true });
+    mkdirSync(baseRoot, { recursive: true });
+    const extracted = spawnSync("tar", ["-x", "-C", baseRoot], { input: archived.stdout, maxBuffer: 32 * 1024 * 1024 });
+    if (extracted.status !== 0) return { ok: false, reason: `extract ${dir} at ${sha}: ${String(extracted.stderr || "").trim().slice(0, 200)}` };
+  }
   mkdirSync(BASE_SCHEMA_DIR, { recursive: true });
   const file = join(BASE_SCHEMA_DIR, "schema.ts");
   writeFileSync(file, shown.stdout);

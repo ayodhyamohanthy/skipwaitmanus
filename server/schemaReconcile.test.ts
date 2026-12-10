@@ -159,6 +159,21 @@ describe("read-only schema validation",()=>{
   expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
  });
  it("accepts the migrated schema using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(5);expect(calls.every(x=>x.trimStart().startsWith("SELECT"))).toBe(true)});
+ it("does not require or query absent disabled coach storage",async()=>{
+  const {module,calls}=await load(validRows(),validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(true);
+  expect(module.getLastReconcileResults().some(result=>result.statement.includes("reasonsCoach"))).toBe(false);
+  expect(calls.some(text=>text.includes("CREATE_OPTIONS"))).toBe(false);
+ });
+ it("fails closed on installed coach metadata uncertainty without a startup seed",async()=>{
+  const {module,calls}=await load([...validRows(),{TABLE_NAME:"reasonsCoachControl",COLUMN_NAME:"id",INDEX_NAME:null,NON_UNIQUE:null}],validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileError()).toBe("Schema validation unavailable");
+  expect(calls.some(text=>text.includes("CREATE_OPTIONS"))).toBe(true);
+  expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
+ });
  it.each([
   "domain", "companyId", "schemaVersion", "refreshGeneration", "generation", "payload",
   "digest", "checkedAt", "expiresAt", "generatedAt", "contentLastmod", "updatedAt",

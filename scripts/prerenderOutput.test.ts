@@ -98,6 +98,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       writeFileSync(path.join(scratch, "index.html"), SHELL);
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
         "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
         shared: { file: "assets/shared-123.js" },
         admin: { file: "assets/Admin-123.js" },
@@ -115,6 +116,83 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
+  it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
+    try {
+      const shell = SHELL.replace("</head>", [
+        '<script type="module" crossorigin src="/assets/index-123.js"></script>',
+        '<link rel="modulepreload" crossorigin href="/assets/shell-shared-123.js" />',
+        '<link rel="stylesheet" href="/assets/index-123.css" />',
+        "</head>",
+      ].join(""));
+      writeFileSync(path.join(scratch, "index.html"), shell);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "index.html": {
+          file: "assets/index-123.js", src: "index.html", isEntry: true,
+          imports: ["_shell-shared.js"], css: ["assets/index-123.css"],
+          dynamicImports: ["src/pages/Explore.tsx", "src/pages/ExploreCompany.tsx", "src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/Explore.tsx": {
+          file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_explore-search.js", "_directory-shared.js"], css: ["assets/explore-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/ExploreCompany.tsx": {
+          file: "assets/ExploreCompany-123.js", src: "src/pages/ExploreCompany.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_company-data.js", "_directory-shared.js"], css: ["assets/company-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx"],
+        },
+        "_shell-shared.js": { file: "assets/shell-shared-123.js" },
+        "_explore-search.js": {
+          file: "assets/explore-search-123.js", imports: ["_directory-shared.js"], css: ["assets/explore-search-123.css"],
+        },
+        "_company-data.js": { file: "assets/company-data-123.js", imports: ["_directory-shared.js"] },
+        "_directory-shared.js": {
+          file: "assets/directory-shared-123.js", imports: ["_shell-shared.js"], css: ["assets/directory-shared-123.css"],
+        },
+        "src/pages/Admin.tsx": {
+          file: "assets/Admin-123.js", src: "src/pages/Admin.tsx", isDynamicEntry: true, css: ["assets/admin-123.css"],
+        },
+        "src/pages/JobExplorer.tsx": {
+          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true, css: ["assets/jobs-123.css"],
+        },
+      }));
+      await main(scratch);
+      const expectedGraphs = [
+        {
+          file: "explore.html",
+          modules: ["/assets/Explore-123.js", "/assets/explore-search-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/explore-123.css", "/assets/explore-search-123.css", "/assets/directory-shared-123.css"],
+        },
+        {
+          file: APP_SHELL_FILE,
+          modules: ["/assets/ExploreCompany-123.js", "/assets/company-data-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/company-123.css", "/assets/directory-shared-123.css"],
+        },
+        ...PUBLIC_ROUTES.filter(route => route.route !== "/explore").map(route => ({
+          file: fileFor(route.route), modules: [], styles: [],
+        })),
+      ];
+      for (const expected of expectedGraphs) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, expected.file), "utf8"));
+        try {
+          const document = dom.window.document;
+          const modules = [...document.querySelectorAll('link[rel="modulepreload"]')].map(link => link.getAttribute("href")).sort();
+          const styles = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute("href")).sort();
+          const scripts = [...document.querySelectorAll('script[type="module"][src]')].map(script => script.getAttribute("src"));
+          expect(modules, `${expected.file} preloads only its static route graph, without shell duplicates`).toEqual([
+            "/assets/shell-shared-123.js", ...expected.modules,
+          ].sort());
+          expect(styles, `${expected.file} styles belong only to its static route graph`).toEqual([
+            "/assets/index-123.css", ...expected.styles,
+          ].sort());
+          expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
+        } finally { dom.window.close(); }
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it.each(["{", "{}", '{"src/pages/ExploreCompany.tsx":{"file":"https://other.example/x.js"}}'])("fails loudly for a malformed manifest (%#)", async contents => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-bad-manifest-"));
     try {
@@ -123,6 +201,28 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       writeFileSync(path.join(scratch, ".vite/manifest.json"), contents);
       await expect(main(scratch)).rejects.toThrow();
       expect(existsSync(path.join(scratch, APP_SHELL_FILE))).toBe(false);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  });
+
+  it.each([
+    undefined,
+    { file: "assets/Explore-123.js", isDynamicEntry: false },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, src: "src/pages/Wrong.tsx" },
+    { file: "assets/Explore-123.css", isDynamicEntry: true },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, imports: ["missing"] },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, css: ["assets/../outside.css"] },
+  ])("rejects a broken Explore graph before writing even a valid company shell (%#)", async explore => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-bad-manifest-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": explore,
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js" },
+      }));
+      await expect(main(scratch)).rejects.toThrow();
+      expect(readdirSync(scratch).filter(file => file.endsWith(".html"))).toEqual(["index.html"]);
+      expect(readFileSync(path.join(scratch, "index.html"), "utf8")).toBe(SHELL);
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   });
 
