@@ -194,7 +194,7 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("asha@example.com");
   });
 
-  it("honours a same-origin returnTo only where the kit page does (D-095: /admin), never an off-site one", () => {
+  it("honours a same-origin returnTo (D-095: /admin) but not the purchase page while one-tap pay is off", () => {
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     let assign = stubLocation("?returnTo=%2Fadmin%2Fpayments");
     const first = render(<SignIn />);
@@ -204,6 +204,21 @@ describe("goal /sign-in: job seeker (login rule, D-030/D-049/D-406, D-095)", () 
     vi.unstubAllGlobals();
     stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
     assign = stubLocation("?returnTo=%2Fpremium");
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/explore"));
+  });
+
+  it("returns a seeker to the half-written request that asked for sign-in, never off-site", () => {
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    let assign = stubLocation("?returnTo=%2Fask%3Fcompany%3Dopenai");
+    const first = render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
+    expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/ask?company=openai"));
+    first.unmount();
+    vi.unstubAllGlobals();
+    stubFetch({ "/api/auth/passkey/availability": { status: 200, body: { enabled: false } } });
+    assign = stubLocation("?returnTo=https%3A%2F%2Fevil.example%2Fask");
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: "Continue with Google" }));
     expect(assign).toHaveBeenCalledWith(seekerSocialUrl("google", "/explore"));
