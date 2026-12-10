@@ -77,7 +77,67 @@ Minimum corroboration floor: `TRUST_SCORING_MIN_SAMPLE = 3` (matching `IMPACT_MI
    - **Owns:** `shared/twoSidedScoring.ts`, `shared/twoSidedScoring.test.ts`, `design/goal-ui/captures/trust-scoring/**`, `docs/plans/TRUST-two-sided-scoring.md`, `docs/plans/assignments.json`
    - **Delivers:** 1280/390/320 captures across `/referrer-home`, `/requests`, `/queue`, `/ask` (zero axe violations, zero PII leak before accept), flips `TRUST_SCORING_ENABLED = true`, and 24 h Sentry watch.
 
+## 5. Locked `trustScoreSnapshots` blueprint (`TRUST-scoring-migration`, 0146)
+
+One private snapshot per canonical person per role, written only by the server aggregation in `TRUST-scoring-backend`. It stores the contract's inputs and numeric results, so a read never recomputes from history and an integrity review can query checks directly. It is never a public ranking (`D-104`), and the labels (`ratioLabel`, `summary`) stay in code.
+
+- **File:** [`drizzle/deploy/0146_two_sided_scoring.sql`](../../drizzle/deploy/0146_two_sided_scoring.sql). It is additive and empty, with no seed or backfill. An existing table must match the blueprint byte for byte, or the file refuses with a read-only JSON error before any DDL. It never ALTERs and is safe to apply twice; it follows the 0145 pattern.
+- **Number:** 0146. 0141 (FLYWHEEL, #2357), 0143 (PUSH and RSEARCH #2408) and 0144 (ALERTS) are reserved on open work, and main ends at 0145. No open pull request or coordination note claimed 0146 or above on December 10.
+- **Columns (28, in order):**
+
+| Column(s) | Type | Meaning |
+|---|---|---|
+| `id` | `INT` auto-increment | Row key |
+| `personId` | `INT NOT NULL` | `canonicalPeople.id` |
+| `role` | `ENUM('referrer','seeker') NOT NULL` | Which side |
+| `scoringVersion`, `revision` | `INT NOT NULL` | Formula version; compare-and-swap counter (both > 0) |
+| `confirmedReferrals`, `corroboratedInterviews` | `INT NOT NULL` | Both roles |
+| `offersOrHires`, `acceptedClaims`, `completedClaims`, `lapsedClaims`, `reviewedTotal`, `repliedWithin3Days` | `INT NULL` | Referrer inputs only |
+| `decidedRequests`, `waitingRequests` | `INT NULL` | Seeker inputs only |
+| `pitchReadinessScore` | `TINYINT NULL` | Seeker only, 0–3 |
+| `interviewYieldPct`, `completionRatePct`, `timelyResponsePct`, `referralAcceptancePct` | `TINYINT NULL` | 0–100; completion and timely are referrer-only, acceptance is seeker-only |
+| `perInterviewRatio` | `DECIMAL(8,1) NULL` | `referralsPerInterview` or `requestsPerInterview` |
+| `score` | `TINYINT NULL` | 0–100 |
+| `band` | `ENUM` of the five contract bands, `NOT NULL` | Rating band |
+| `checkLowInterviewYield`, `checkHighClaimLapse`, `checkLowTimelyReply`, `checkWeakPitchReadiness` | `TINYINT(1) NOT NULL DEFAULT 0` | Check flags |
+| `computedAt` | `DATETIME(3) NOT NULL` | When the snapshot was computed |
+
+  Table settings: InnoDB, `utf8mb4_unicode_ci`.
+- **Keys:**
+  - Primary key `id`.
+  - Unique `trust_snapshot_person_role_uq (personId, role)`: one row per side, and a person may hold both.
+  - Foreign key `trust_snapshot_person_fk` to `canonicalPeople (id)` with `ON DELETE CASCADE`, so erasing a person erases their snapshots.
+- **Eight enforced CHECKs:**
+
+| Check | Enforces |
+|---|---|
+| `version` | `scoringVersion` and `revision` are both > 0 |
+| `counts` | `0 <= corroboratedInterviews <= confirmedReferrals` |
+| `referrer` | Every referrer input is present, with offers ≤ interviews, completed + lapsed ≤ accepted, and replies ≤ reviewed. No seeker field and no pitch check. |
+| `seeker` | Every seeker input is present, with referrals ≤ decided requests, waiting ≥ 0 and pitch 0–3. No referrer field, completion or timely rate, and no lapse or timely check. |
+| `ratio` | Percentages are 0–100. A ratio is at least 1 and exists only when there is an interview; a ratio or percentage may be left NULL (fail closed), never invented. |
+| `score` | `building_record` if and only if `score` is NULL |
+| `floor` | `D-457` in storage: no score below three confirmed referrals (referrer) or three decided requests (seeker). Raising `TRUST_SCORING_MIN_SAMPLE` needs no migration; lowering it needs a new one. |
+| `flags` | Each check flag is 0 or 1 |
+
+- **For `TRUST-scoring-backend`:**
+  - Always bind `role` and `band`. MySQL gives an omitted `NOT NULL` ENUM its first member: an omitted `role` reads `referrer`, and an omitted `band` reads `building_record`.
+  - Upsert by `(personId, role)` and bump `revision`.
+  - Write `scoringVersion = 1` for the current formulas.
+  - Map `checks` to the four flags.
+- **Proof:** [`e2e/two-sided-scoring-migration.e2e.ts`](../../e2e/two-sided-scoring-migration.e2e.ts) runs on real MySQL 8. It covers:
+  - exact metadata, written by hand;
+  - a parent-untouched create and a byte-identical replay, twice, in another session time zone;
+  - every contract result over a 423-input grid that reaches all five bands and all four flags;
+  - defaults, the eight checks (45 invalid rows), uniqueness and the cascade;
+  - refusal of 13 drifts, including a lowered floor, plus a partial table and disabled key checks.
+
 ## Status
 
 - Packet written and five v1.1 queue rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) registered under `D-478` — Gemini · d477 — 2026-12-06. `TRUST_SCORING_ENABLED` starts `false`.
 - `TRUST-scoring-contracts`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/trust-scoring-contracts`; implements `shared/twoSidedScoring.ts` (`TRUST_SCORING_ENABLED = false`, `computeReferrerQualityScore`, `computeSeekerSignalScore`, `buildPreAcceptReadinessTag`) and `shared/twoSidedScoring.test.ts`.
+- `TRUST-scoring-migration`: in progress, build-ahead (`D-315`) — Claude Code · db76 — 2026-12-10 — branch `agent/queue/trust-scoring-migration`.
+  - Took over the quiet claim of GPT-6.1 Sol · c9dd through the picker (marker `be5e40cea`). The earlier holders pushed only claim markers.
+  - Added the locked §5 blueprint, `drizzle/deploy/0146_two_sided_scoring.sql` and the real-MySQL e2e (red first at `a6faf4cf2`, 23/23 green locally on MySQL 8.0.46).
+  - CI's migration gate passes locally (`node scripts/e2e-server.mjs prepare` on base `359da08db`): run 1 applied 74, run 2 applied 0.
+  - It lands only after `TRUST-scoring-contracts` is done; `TRUST_SCORING_ENABLED` stays false.
