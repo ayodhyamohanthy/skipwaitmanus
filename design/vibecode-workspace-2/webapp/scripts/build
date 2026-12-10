@@ -1,0 +1,27 @@
+#!/bin/bash
+set -o errexit
+set -o nounset
+set -o pipefail
+
+RELEASE_ROOT="$(dirname "$0")/../.."
+
+# vibecode-release prepare already built this release, so a container restart
+# serves that build instead of rebuilding.
+if [[ -f "${RELEASE_ROOT}/.vibecode-prepared" && -f "${RELEASE_ROOT}/webapp/dist/index.html" ]]; then
+  echo "Skipping install and build, .vibecode-prepared and dist/index.html are present"
+else
+  # Install
+  bun install
+
+  # Build the webapp
+  echo "Building webapp..."
+  bun run vite build --outDir dist
+fi
+
+# vibecode-release prepare runs this script and waits for it to return.
+if [[ "${VIBECODE_RELEASE_PREPARE:-}" == "1" ]]; then
+  exit 0
+fi
+
+# Done building, keep the service running
+sleep infinity
