@@ -113,6 +113,50 @@ describe("Referrer setup & capacity", () => {
 
   it("keeps every saved area and moves the chosen function to the front", () => {
     expect(orderAreas("Data", ["Design", "Data", "Unknown"])).toEqual(["Data", "Design"]);
-    expect(orderAreas("", ["Design", "Unknown"])).toEqual(["Design"]);
+    expect(orderAreas("Unknown", ["Design", "Unknown"])).toEqual(["Design"]);
+  });
+
+  // FIRSTVISIT-referrer-settings-truth (packet §2.27). Live, Dec 9 2026: choosing "Choose a function" and saving
+  // answered "SETTINGS SAVED" while the request still carried the old function, so it could never be cleared.
+  it("choosing no function clears the saved functions", () => {
+    expect(orderAreas("", ["Design", "Data"])).toEqual([]);
+    expect(orderAreas("", [])).toEqual([]);
+  });
+
+  it("saves an empty list when the function is cleared, and shows it cleared afterwards", async () => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit): Promise<Reply> => {
+      const url = String(input);
+      if (url === "/api/company-referrals/access") return ok({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" });
+      if (url === "/api/referrer-preferences" && init?.method === "PUT") return ok(preferences(JSON.parse(String(init.body)) as Record<string, unknown>));
+      if (url === "/api/referrer-preferences") return ok(preferences({ preferAreas: ["Design", "Data"] }));
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPanel();
+    const select = await screen.findByRole("combobox", { name: "Work function" }) as HTMLSelectElement;
+    expect(select.value).toBe("Design");
+    fireEvent.change(select, { target: { value: "" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("SETTINGS SAVED"));
+    const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+    expect(JSON.parse(String(put?.[1]?.body))).toEqual({ preferAreas: [], referralCapacity: 3, paused: false });
+    expect((screen.getByRole("combobox", { name: "Work function" }) as HTMLSelectElement).value).toBe("");
+  });
+
+  it("shows the function the server kept, not the one that was sent", async () => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit): Promise<Reply> => {
+      const url = String(input);
+      if (url === "/api/company-referrals/access") return ok({ verifiedCompanyAccess: true, workEmailDomain: "acme.com" });
+      if (url === "/api/referrer-preferences" && init?.method === "PUT") return ok(preferences({ preferAreas: ["Design"] }));
+      if (url === "/api/referrer-preferences") return ok(preferences({ preferAreas: ["Design"] }));
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPanel();
+    const select = await screen.findByRole("combobox", { name: "Work function" }) as HTMLSelectElement;
+    fireEvent.change(select, { target: { value: "Data" } });
+    fireEvent.click(screen.getByRole("button", { name: /Save settings/ }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("SETTINGS SAVED"));
+    expect((screen.getByRole("combobox", { name: "Work function" }) as HTMLSelectElement).value).toBe("Design");
   });
 });

@@ -3,6 +3,7 @@ import { useRoute } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
 import { ConversationSignInGate, SeekerConversation } from "./conversation/SeekerConversation";
 import { ReferrerConversation } from "./conversation/ReferrerConversation";
+import { useLiveMessages } from "./conversation/useLiveMessages";
 import { ShareWinCard } from "@/components/thread/ShareWinCard";
 import { canMessage, companyName, isAccepted } from "@/components/thread/threadModel";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -10,6 +11,8 @@ import { decideReview, confirmReferredBySeeker, extendReferredDeadline, loadConv
 import { trpc } from "@/lib/trpc";
 
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
+/** Sent messages never change, so the same ids in the same order is the same list. */
+const sameMessages = (current: readonly ThreadMessage[], next: readonly ThreadMessage[]) => current.length === next.length && current.every((message, index) => message.id === next[index]?.id);
 
 export default function ReferralConversation(_props: { framed?: boolean } = {}) {
   const [, params] = useRoute("/conversation/:requestId");
@@ -33,6 +36,10 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
   const [sending, setSending] = useState(false);
   const [messageError, setMessageError] = useState("");
   const sendingRef = useRef(false);
+  // FIRSTVISIT-chat-live: bumped around every send, so a refresh that was in flight across it is dropped.
+  const sendGeneration = useRef(0);
+  // True while the alert on screen is "could not load these messages": a later successful refresh clears only that.
+  const messagesLoadFailed = useRef(false);
 
   trpc.profile.mine.useQuery(undefined, { enabled: Boolean(isSignedIn) && role === "seeker", retry: false, staleTime: 60_000 });
   // The signed-in account, the same auth.me the auth layer already holds: the
@@ -55,26 +62,45 @@ export default function ReferralConversation(_props: { framed?: boolean } = {}) 
       try {
         const conversation = await loadConversation(requestId, fetchToken);
         setMessages(conversation.messages); setReferenceId(conversation.referenceId);
+        messagesLoadFailed.current = false;
         setMessageError("");
-      } catch (reason) { setMessageError(errorText(reason, "We could not load these private messages")); }
+      } catch (reason) { messagesLoadFailed.current = true; setMessageError(errorText(reason, "We could not load these private messages")); }
     } catch (reason) { setError(errorText(reason, "We could not open this private thread")); }
     finally { setLoading(false); }
   }, [fetchToken, isSignedIn, requestId, validId]);
 
   useEffect(() => { void reload(); }, [reload]);
 
+  // FIRSTVISIT-chat-live (packet §2.23): while this thread is open and messaging is available, ask for new messages
+  // every few seconds (visible and online only) so a reply appears without a reload. An answer that raced a send,
+  // or that changes nothing, is dropped, so the list never flickers and the scroll position is left alone.
+  useLiveMessages({
+    enabled: Boolean(isSignedIn) && validId && !loading && !error && !passed && !steppedBack && request !== null && role !== null && canMessage(role, request),
+    poll: async () => {
+      const generation = sendGeneration.current;
+      const conversation = await loadConversation(requestId, fetchToken, { poll: true });
+      return generation === sendGeneration.current && !sendingRef.current ? conversation : null;
+    },
+    onResult: conversation => {
+      if (!conversation) return;
+      setMessages(current => (sameMessages(current, conversation.messages) ? current : conversation.messages));
+      setReferenceId(conversation.referenceId);
+      if (messagesLoadFailed.current) { messagesLoadFailed.current = false; setMessageError(""); }
+    },
+  });
+
   if (!isSignedIn) return <ConversationSignInGate returnPath={returnPath} />;
 
   const send = async () => {
     const body = draft.trim();
     if (!body || sendingRef.current || !request) return;
-    sendingRef.current = true; setSending(true); setMessageError("");
+    sendingRef.current = true; sendGeneration.current += 1; setSending(true); messagesLoadFailed.current = false; setMessageError("");
     try {
       await sendConversationMessage(request.id, body, fetchToken);
       setDraft("");
       setMessages((await loadConversation(request.id, fetchToken)).messages);
     } catch (reason) { setMessageError(errorText(reason, "We could not send this private message")); }
-    finally { sendingRef.current = false; setSending(false); }
+    finally { sendingRef.current = false; sendGeneration.current += 1; setSending(false); }
   };
 
   const failure = validId ? error : "This private thread link is invalid.";

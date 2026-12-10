@@ -1,0 +1,62 @@
+# P0: sign-in email codes arrive late and resend fails (D-491)
+
+**Owner report, Dec 9 2026:** "email code is not going. users are getting after 1 min, resend is not going."
+
+A Claude Code session traced every email-code flow on `main`. The findings and the evidence are below. Sign-in methods do not change (D-030, D-406): this row fixes rate limits, verification and resend behaviour only.
+
+## What the code does today
+
+- **All three flows send in the request.** The seeker code (`server/_core/seekerEmailCode.ts:68`), the referrer work-email login (`server/_core/otpLogin.ts:56`) and the in-portal work-email code (`server/privateReferralRoutes.ts:715`) each call `sendCode` in `server/workEmailOtp.ts`. That runs an MX lookup (cached), consumes rate limits, then waits for ZeptoMail (`server/emailDelivery.ts`, 10 s timeout, no retry). No queue, outbox or cron sits in the path. WorkOS sends no code.
+- **Every per-IP limit uses the wrong IP.** These routes pass `resolveTrustedClientIp(req)` (`server/_core/trustedClientIp.ts`). That function reads `CF-Connecting-IP` only when `TRUST_CLOUDFLARE_CONNECTING_IP === "true"`. The variable is not in `wrangler.jsonc`, and `docs/PAYMENTS_TEST_RUNBOOK.md` says "Do not set". Otherwise it returns the container's socket address, which is the same for every visitor. `server/_core/passwordLimits.ts:8-13` already records this: "without TRUST_CLOUDFLARE_CONNECTING_IP it returns the container's socket address, which would turn every per-IP lock below into a site-wide lockout". The password routes use `requestIp(req)` (`req.ip`, which the Worker sets from `CF-Connecting-IP` through `shared/clientIp.ts`). The code routes do not.
+- **So the whole site shares one bucket**:
+  - 5 code emails per 10 minutes (`ip10m`, `server/workEmailOtp.ts:138`). Once those are used, every other person's send or resend gets 429.
+  - 20 verifies per 10 minutes (`verify-ip10m`).
+  - 30 failures lock everyone out for 15 minutes.
+- **A rate-limited verify looks like a wrong code.** `verifyCode` returns `false` when `OTP_RATE_LIMITED` is thrown (`server/workEmailOtp.ts:169`). The person sees "could not be verified", and the failure is then counted against the shared IP and the email.
+- **Only the newest code works.** Verify selects `ORDER BY createdAt DESC, id DESC LIMIT 1`. If the first email is slow and the person presses resend, the slow email's code and link are then rejected as wrong. Each try counts toward the lockout.
+- **Limits are spent before the send.** `consumeLimits` runs before ZeptoMail. A failed send still uses up the person's 3-per-10-minutes allowance and their 30-second cooldown.
+- **Resend controls:**
+  - Seeker (`client/src/pages/goal/sign-in/GoalSeekerEmailCode.tsx:47,80`): "Send a new email" succeeds silently, since the stage is already `code`. There is no countdown and no "sent again" line, and a press within 30 s shows only a 429 sentence.
+  - Referrer (`GoalReferrerCodeForm.tsx`, `GoalOtpSignIn.tsx`): there is no resend control at all. That is `AUDIT-referrer-code-help` (D-490, A3).
+- **The delay after ZeptoMail accepts the email is not in our code.** Sending is synchronous. A minute between "sent" and "in the inbox" is ZeptoMail queueing or the receiving mail filter (for example link scanning). This is inferred, not proven; the logging in row 1 makes it measurable.
+
+## Row 1: `P0-email-code-server` (Tier 1, P0)
+
+**Owns:** `server/workEmailOtp.ts`, `server/_core/otpLogin.ts`, `server/_core/seekerEmailCode.ts`, `server/privateReferralRoutes.ts` (the two work-email OTP handlers only), `server/referrerStepUpRoutes.ts`, `server/_core/passkeyLogin.ts`, `server/_core/reviewerLogin.ts`, `server/emailDelivery.ts`, and their tests.
+
+1. **Reproduce first:** write a failing test where six different people (different `CF-Connecting-IP`, same container socket) each ask for a code inside 10 minutes. The sixth gets 429 today.
+2. **Use the real client IP:** every sign-in rate limit or lock that reads `resolveTrustedClientIp(req)` switches to `requestIp(req)` from `server/_core/passwordLimits.ts`. Leave `resolveTrustedClientIp` itself unchanged, and keep the other callers outside sign-in as they are unless a test proves the same bug. When the IP is `unknown`, skip the per-IP limit. The per-email, per-domain and global limits still apply, so an unknown IP never becomes one shared bucket.
+3. **A rate-limited verify answers as rate-limited:**
+   - `verifyCode` returns a typed result: `ok`, `wrong`, `rate_limited` with `retryAfterSeconds`, or `locked`.
+   - Routes answer 429 with `Retry-After` and the plain sentence "Too many tries. Wait N seconds, then enter the code again."
+   - A rate-limited verify is never recorded as a failure.
+4. **Any live code works:**
+   - Accept the code from any of the last three unexpired, unconsumed codes for that email. Each code keeps its own attempt count.
+   - A successful sign-in consumes every live code for that email in the same transaction, so no code from a slow email can be used later.
+   - The one-click link (D-406) follows the same rule.
+5. **Spend limits only on a sent email:** if ZeptoMail fails, give back the per-email and cooldown counts in the same request. The IP and global counts stay spent so a failing provider cannot be hammered. Change the per-email limit to 5 per 10 minutes and keep the 30 s cooldown.
+6. **Make the delay measurable:**
+   - Log one structured line per send: plane (`s`/`r`/`w`), ZeptoMail latency in ms, outcome and the ZeptoMail request id. No email, code or link goes in the line.
+   - Report a send that takes longer than 5 s, or a delivery failure, to Sentry with the same fields.
+   - Add the line to `docs/plans/P0-email-code.md` with one real production sample after release.
+7. **Proof:**
+   - Focused Vitest: the shared-IP reproduction now passes; a rate-limited verify is not counted; an older live code works and is then dead; a failed send refunds the per-email count.
+   - The rest: `server/_core/otpLogin.test.ts`, `seekerEmailCode` tests, `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx` stay green.
+   - After release, a live sign-in on the sandbox (D-393) by both demo accounts, with send-to-inbox time recorded.
+
+No migration: the existing `workEmailOtpCodes` columns are enough. No new environment variable.
+
+## Row 2: `AUDIT-referrer-code-help` widened (Tier 1)
+
+The D-490 row also takes the seeker screen:
+
+- **Seeker** (`GoalSeekerEmailCode.tsx`): after a resend, show "We sent a new email to <address>. Codes from earlier emails still work for 10 minutes." Add a 30-second countdown on the resend button, and give a 429 its seconds in plain words.
+- **Referrer** (`GoalReferrerCodeForm.tsx`, `GoalOtpSignIn.tsx`): add the same resend control, shared with `/verify` (`GoalVerify.tsx`), plus the spam/quarantine hint from A3.
+- It depends on row 1, so the "earlier codes still work" sentence is true when it ships (D-153).
+
+## Owner check (one minute, optional)
+
+In the ZeptoMail dashboard, open the email logs for a slow sign-in email and compare "processed" with "delivered":
+
+- **Both within a few seconds of the request:** the delay is the receiving mail filter, not us.
+- **"Processed" itself is late:** tell the session. Row 1's latency line will show the same.

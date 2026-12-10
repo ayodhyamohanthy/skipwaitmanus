@@ -10,6 +10,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
+import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
 import {
   GoalAppShell,
@@ -85,6 +86,18 @@ function StatusHelpDisclosure({ request }: { request: ReferralRequest }) {
   );
 }
 
+/**
+ * D-438 (switch off): where a pending request stands against the answer-time clock, which starts only once verified
+ * employees can see it. A request held for payment or waiting for the seeker's reconfirmation keeps its own
+ * instruction and gets no answer-time line; one still waiting for a first employee gets the words without a number.
+ */
+export function answerTimePhase(request: ReferralRequest): "delivered" | "awaiting-coverage" | null {
+  if (request.status !== "pending") return null;
+  if (request.queueStatus === "held_for_credit" || request.awaitingReconfirm === true) return null;
+  if (request.waitingForCoverage === true || request.queueStatus === "waiting_for_coverage") return "awaiting-coverage";
+  return "delivered";
+}
+
 /** Three lines as the comp draws them: company + status, role + date, then the next step. */
 function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: ReferralRequest; nowMs: number; getToken: () => Promise<string | null | undefined>; onInviteChanged: () => void | Promise<unknown> }) {
   const company = companyIdentity(request);
@@ -92,6 +105,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
   const unclaimed = view.label === "Waiting";
   const waitingForInvite = request.status === "pending" && request.waitingForCoverage === true && request.referrerId === null;
   const day = formatDay(unclaimed ? request.createdAt : request.updatedAt) ?? "Recorded";
+  const answerPhase = answerTimePhase(request);
   return (
     <li data-testid="goal-list-row">
       <div>
@@ -110,6 +124,8 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
           <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
         ) : null}
+        {/* Last, after the reconfirm and invite instructions: context, never the next step. */}
+        {answerPhase ? <CompanyResponseTime variant="request" requestId={request.id} companyName={company.name} phase={answerPhase} className="px-3 pb-2" /> : null}
       </div>
     </li>
   );
