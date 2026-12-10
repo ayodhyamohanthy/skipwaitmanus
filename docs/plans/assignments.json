@@ -3102,8 +3102,8 @@
       "tier": 1,
       "lane": "outcome-migration",
       "branch": "agent/queue/outcome-migration",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "OUTCOME-contracts"
       ],
