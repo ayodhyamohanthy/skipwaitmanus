@@ -20,8 +20,8 @@ import {
 const company = { name: "Acme", domain: "acme.com" };
 
 describe("worldwide jobs-index contract", () => {
-  it("keeps the feature dark and bounds both a sweep and its daily additions", () => {
-    expect(JOBS_INDEX_ENABLED).toBe(false);
+  it("is released (SEARCH-jobs-index-release; false is the rollback) and bounds both a sweep and its daily additions", () => {
+    expect(JOBS_INDEX_ENABLED).toBe(true);
     // A run at the ladder's top step (5,000 a day) checks up to 417 companies an hour; 500 bounds any run.
     expect(JOBS_INDEX_CANDIDATE_LIMIT).toBe(500);
     expect(JOBS_INDEX_DAILY_ADDITION_LIMIT).toBe(200);

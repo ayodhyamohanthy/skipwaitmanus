@@ -15,6 +15,7 @@ describe("TrustPrivacy", () => {
     }
     expect(text).toContain("we do not add your name, email or account details");
     expect(text).toContain("Wikimedia Foundation");
+    expect(text).toContain("Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse)");
     expect(text).toContain("page interactions and session replay");
     expect(text).toContain("analytics cookie choice");
   });
