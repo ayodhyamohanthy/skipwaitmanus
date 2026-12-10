@@ -265,6 +265,7 @@ input, textarea { caret-color: var(--primary); }
     
     .sw-landing .sw-header{min-height:101px;display:flex;align-items:center;justify-content:space-between;gap:24px;border-bottom:1px solid var(--sw-line)}
     .sw-landing .sw-identity{display:flex;align-items:center;gap:18px;flex-shrink:0;min-height:44px}
+    .sw-landing .sw-identity-link{display:flex;align-items:center;min-height:44px}
     .sw-landing .sw-brand{width:204px;height:34px;display:block;object-fit:contain;object-position:left center}
     .sw-landing .sw-beta{font-size:11px;letter-spacing:1.4px;color:var(--sw-muted)}
     .sw-landing .sw-navigation{display:flex;align-items:center;gap:40px;font-size:14px}

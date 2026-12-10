@@ -38,7 +38,8 @@ concurrency:
 jobs:
   live-qa:
     if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'meanwhile') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
     permissions:
       contents: read
@@ -119,7 +120,8 @@ jobs:
   # QA-a11y-gate (D-438): keyboard and axe evidence only; no send, decision, payment or administrator.
   a11y:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'a11y')
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       issues: write
@@ -177,7 +179,8 @@ jobs:
   # Mark as referred stops at its confirmation. Dispatch only: each run makes, decides and withdraws demo requests.
   referrer-journey:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'referrer-journey'
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       issues: write
@@ -230,7 +233,8 @@ jobs:
   # QA-seeker-journey-live: exact demo actors, actual UI send/withdraw, run-bound cleanup and keyed ledger.
   seeker-journey:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'seeker-journey'
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       issues: write
@@ -283,7 +287,8 @@ jobs:
   # SEEKER-meanwhile-release: real public alternatives only; deliberate error/offline faults are not bug reports.
   meanwhile:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
     timeout-minutes: 30
@@ -327,7 +332,8 @@ jobs:
   # QA-slow-network: phone budgets and a cleaned-up demo-seeker offline retry.
   network:
     if: github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.mode == 'network')
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     permissions:
       contents: read
       issues: write

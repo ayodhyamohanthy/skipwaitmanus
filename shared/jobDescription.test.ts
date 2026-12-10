@@ -29,8 +29,8 @@ const reasons = [
 ] as const satisfies readonly JobDescriptionUnavailableReason[];
 
 describe("job description contract (SEARCH-full-description)", () => {
-  it("keeps the feature off with a finite fifteen-minute content budget", () => {
-    expect(JOB_FULL_DESCRIPTION_ENABLED).toBe(false);
+  it("ships the feature on (SEARCH-full-description-release) with a finite fifteen-minute content budget", () => {
+    expect(JOB_FULL_DESCRIPTION_ENABLED).toBe(true);
     expect(JOB_DESCRIPTION_CACHE_TTL_MS).toBe(900_000);
     expect(JOB_DESCRIPTION_LIMITS).toEqual({
       maxBlocks: 256, maxListItems: 128, maxBlockTextChars: 16_000,

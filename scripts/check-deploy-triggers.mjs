@@ -12,6 +12,7 @@ const workflows = {
       "functions/**",
       "scripts/prerender-public-pages.tsx",
       "scripts/prerenderSeo.ts",
+      "scripts/routePreload.ts",
       "vite.config.ts",
       "package.json",
       ".github/workflows/deploy-pages.yml",

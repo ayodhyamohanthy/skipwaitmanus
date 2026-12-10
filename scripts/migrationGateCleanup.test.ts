@@ -139,6 +139,14 @@ function laneFakeMysql(state) {
           state.databases.delete(name);
           return [{ affectedRows: 0 }, undefined];
         }
+        const dropTable = /^DROP TABLE IF EXISTS `([^`]+)`$/.exec(text);
+        if (dropTable) {
+          // BUG-2366: the base drops the deploy-owned tables on the primary only, before the deploy runs.
+          if (database !== state.PRIMARY) throw fail("LANE_UNEXPECTED_SQL", `LANE_HARNESS: DROP TABLE outside the primary (${String(database)})`);
+          tablesOf(database).delete(dropTable[1]);
+          state.record({ ev: "drop-table", database, table: dropTable[1] });
+          return [{ affectedRows: 0 }, undefined];
+        }
         const schema = params[0];
         if (/information_schema\.TABLES/.test(text)) {
           state.record({ ev: "snapshot-read", database: schema });
