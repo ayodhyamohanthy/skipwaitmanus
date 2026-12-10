@@ -1,6 +1,6 @@
 # Fears and trust: who is afraid of what, and how the design answers
 
-Read this before designing or writing anything a job seeker or a referrer sees. It builds on the product's own `docs/PSYCHOLOGY.md` (D-454) and `docs/POSITIONING.md` (D-323) in the skipwaitmanus repository; where they conflict with this page, they win.
+Read this before designing or writing anything a job seeker or a referrer sees. It builds on `docs/PSYCHOLOGY.md` (D-454) and `docs/POSITIONING.md` (D-323); where they conflict with this page, they win.
 
 Owner, Dec 10 2026: "most are getting scared to sign in because their employer will terminate for referring unknown guys ... referrers should be comfortable and trust us then only they will join and refer. this is our main blocker".
 

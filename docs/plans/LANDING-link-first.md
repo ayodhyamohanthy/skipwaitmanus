@@ -1,6 +1,6 @@
 # LANDING-link-first and REFER-door: the Vibecode front door, built into the product (D-508)
 
-**Source:** the Vibecode export at `design/vibecode-front-door/`. Read its `README.md` and `TRUST.md` first. It is a working prototype in its own stack (React 18, Tailwind 3, React Router, shadcn/ui), built with the owner on Dec 10 2026. It is reference code: port the behaviour and the look into the product's own files, never copy its build setup, packages or `backend/` (production is same-origin and needs no relay).
+**Source:** the Vibecode export at `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` (read it with `git show origin/vibecode/link-first-front-door:design/vibecode-front-door/README.md`). Read its `README.md` and the fears brief `docs/TRUST.md` first. `LANDING-link-first` carries the export onto `main` under `design/vibecode-front-door/` in its own pull request, as reference. It is a working prototype in its own stack (React 18, Tailwind 3, React Router, shadcn/ui), built with the owner on Dec 10 2026. It is reference code: port the behaviour and the look into the product's own files, never copy its build setup, packages or `backend/` (production is same-origin and needs no relay).
 
 **The owner, Dec 10 2026:** "let us ask users to paste the job url in which they are interested to get referral directly as we develop this companies and job title search and we are facing trouble fetching all job links as websites are blocking . also let users search by job title or company name but say its in beta and buggy but url works . prioritize url pasting for referral . show in a good experience format." Then: "previous visual globe design with companies was good this is full on text i want next to 0 text and visual". Then, on the homepage: "actually this was build by another vibecode session but its not pushed to our homepage".
 
@@ -26,7 +26,7 @@
 
 ## 2. `REFER-door` (Tier 2): the referrer's door before the work email
 
-**Who and when.** An employee who might refer, on "Give a referral". Their main fear is losing their job over a stranger's referral. The live link goes straight to a work-email field, the scariest thing we ask for (`TRUST.md`).
+**Who and when.** An employee who might refer, on "Give a referral". Their main fear is losing their job over a stranger's referral. The live link goes straight to a work-email field, the scariest thing we ask for (`docs/TRUST.md`).
 
 **Build.** A `/refer` page before any work email is asked for, ported from `webapp/src/pages/Refer.tsx` and `webapp/src/components/refer/`:
 - a drawn request with Accept and Pass the visitor can press;

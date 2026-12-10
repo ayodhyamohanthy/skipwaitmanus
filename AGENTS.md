@@ -26,7 +26,7 @@ privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list b
 
 ## The link-first front door (D-508, owner, Dec 10 2026)
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The reference prototype and the fears brief are in `design/vibecode-front-door/` (`README.md`, `TRUST.md`); rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 

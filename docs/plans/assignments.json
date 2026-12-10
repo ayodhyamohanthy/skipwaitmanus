@@ -382,9 +382,10 @@
         "client/src/lib/jobLink/**",
         "client/src/components/landing/**",
         "design/goal-ui/captures/**",
-        "docs/plans/LANDING-link-first.md"
+        "docs/plans/LANDING-link-first.md",
+        "design/vibecode-front-door/**"
       ],
-      "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Port design/vibecode-front-door/webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+      "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
       "epic": "LANDING-link-first"
     },
     {
@@ -412,7 +413,7 @@
         "design/goal-ui/captures/**",
         "docs/plans/LANDING-link-first.md"
       ],
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here.",
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here.",
       "epic": "LANDING-link-first"
     },
     {
