@@ -332,9 +332,22 @@ export async function runReferrerJourney({ passwords = {}, launch, fetchText, mk
 
   /** Slow-4G budget for the referrer's two daily screens, measured as the network mode does (NETWORK_BUDGET). */
   const slowJourney = async () => {
+    // BUG-2178: a person signs in inside the app, and the app marks the device signed in (sw-signed-in, BUG-1989). The
+    // API sign-in above skips the app, which left a device state no person reaches. Open the app once on a page that
+    // loads no referrer data, so each screen below is measured as a first visit on a signed-in phone.
+    const device = await referrerContext.newPage();
+    let marks = null;
+    try {
+      await device.goto(`${ORIGIN}/explore`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
+      await device.waitForFunction(() => localStorage.getItem("sw-signed-in") === "1", null, { timeout: TIMEOUT, polling: 100 });
+      marks = await device.evaluate(() => ({ homeHint: localStorage.getItem("sw-home-prefetch-ok") === "1" }));
+    } catch { /* reported on each slow screen below */ }
+    finally { await device.close().catch(() => {}); }
     for (const [route, step] of SLOW) {
       const entry = stepOf(route, "slow-4g", PHONE.width);
       role.routes.push(entry);
+      if (!marks) entry.fails.push("the app did not mark the signed-in device (sw-signed-in) after sign-in");
+      else entry.notes.push(`Device: signed in through the app; ${marks.homeHint ? "a referrer bundle loaded before" : "no referrer data loaded yet (first visit)"}`);
       const context = await browser.newContext({ viewport: PHONE, serviceWorkers: "block", storageState: await referrerContext.storageState() });
       try {
         await installReadOnlyGuard(context);
