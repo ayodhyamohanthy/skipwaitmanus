@@ -224,3 +224,4 @@ Then the password and passkey rows.
 ## Status
 
 - D-501 registered (Dec 9 2026). No row built yet.
+- D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
