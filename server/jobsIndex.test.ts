@@ -341,4 +341,38 @@ describe("MySQL jobs-index store", () => {
     expect(fixture.rows(companies)).toHaveLength(1);
     expect(fixture.rows(companyJobSources)).toHaveLength(1);
   });
+
+  const lockError = (errno: number) =>
+    new DrizzleQueryError("select count(*) from `operationalActivityLogs` for update", [], Object.assign(new Error("lock"), { errno }));
+
+  it("retries a deadlock victim on the cap's locking read, and the retry counts the committed winner", async () => {
+    const fixture = empty();
+    let attempts = 0;
+    const racing = {
+      ...fixture.db,
+      transaction: async <T>(run: (tx: typeof fixture.db) => Promise<T>): Promise<T> => {
+        attempts += 1;
+        if (attempts === 1) {
+          // The other admission takes the day's one place; InnoDB rolls this one back as the deadlock victim.
+          await storeOf(fixture).registerSource(registration({ company: { name: "Beta", domain: "beta.com" }, source: betaSource, dailyLimit: 1 }));
+          throw lockError(1213);
+        }
+        return fixture.db.transaction(run);
+      },
+    };
+    await expect(storeOf(fixture, racing).registerSource(registration({ dailyLimit: 1 }))).resolves.toBe("daily_cap");
+    expect(attempts).toBe(2);
+    expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ boardToken: "beta" })]);
+  });
+
+  it("gives up after three lock failures and never retries any other database error", async () => {
+    for (const [errno, expected] of [[1205, 3], [1213, 3], [1146, 1]] as const) {
+      const fixture = empty();
+      let attempts = 0;
+      const failing = { ...fixture.db, transaction: async () => { attempts += 1; throw lockError(errno); } };
+      await expect(storeOf(fixture, failing).registerSource(registration())).rejects.toBeInstanceOf(DrizzleQueryError);
+      expect(attempts).toBe(expected);
+      expect(fixture.rows(companies)).toEqual([]);
+    }
+  });
 });

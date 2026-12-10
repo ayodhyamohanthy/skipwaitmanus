@@ -6,7 +6,8 @@
 // domain and board here is fictional; nothing reads a provider.
 import { randomUUID } from "node:crypto";
 import { drizzle } from "drizzle-orm/mysql2";
-import mysql, { type Pool, type RowDataPacket } from "mysql2/promise";
+import * as mysql from "mysql2/promise";
+import type { Pool, RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 import { createDrizzleJobsIndexStore, createJobsIndex, type JobsIndexLookup, type JobsIndexRegistration } from "../server/jobsIndex";
 import { createJobsIndexSweep, type JobsIndexSweepStore } from "../server/jobsIndexSweep";
@@ -101,6 +102,20 @@ test("two distinct companies racing for the last admission of the day: exactly o
     const loser = winner === "cedar" ? "dogwood" : "cedar";
     expect(await footprint(pool, `${winner}-fixture.dev`)).toEqual(ONE_ADMISSION);
     expect(await footprint(pool, `${loser}-fixture.dev`)).toEqual(NOTHING);
+  });
+});
+
+test("the first admission ever, raced three ways with one place: one is added, the deadlock losers retry and are refused", async () => {
+  await withIndexSchema(async ({ pool, store }) => {
+    // No audit row exists yet, so every locking read takes the same gap lock; InnoDB refuses all but
+    // one insert as a deadlock, and each retry then counts the committed winner.
+    await overlapAdmissions(pool);
+    const slugs = ["fig", "gum", "hazel"];
+    const outcomes = await Promise.all(slugs.map((slug) => store.registerSource(registration(slug, { dailyLimit: 1 }))));
+    expect([...outcomes].sort()).toEqual(["added", "daily_cap", "daily_cap"]);
+    expect(await additionsOn(pool, DAY)).toBe(1);
+    for (let index = 0; index < slugs.length; index += 1)
+      expect(await footprint(pool, `${slugs[index]}-fixture.dev`)).toEqual(outcomes[index] === "added" ? ONE_ADMISSION : NOTHING);
   });
 });
 
