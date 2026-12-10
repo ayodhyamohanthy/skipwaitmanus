@@ -21,9 +21,18 @@ export function agentAutoSendEnabled(env: NodeJS.ProcessEnv = process.env): bool
   return env.SKIPPIE_AGENT_AUTOSEND_ENABLED === "true";
 }
 
-/** True only when the switch is on and the account is on the allow-list; an empty list allows nobody. */
+/**
+ * D-444 (agent-first): the exact allow-list value "all" opens agent access to every account. It is
+ * not a new key (D-290 R2) and it is strict like the switch: any other value is an id list. Each agent
+ * still needs the person's own live grant, scope and limits (D-141), checked on every call.
+ */
+export const AGENT_ALLOW_ALL = "all";
+
+/** True only when the switch is on and the account is on the allow-list (or the list is exactly "all"); an empty list allows nobody. */
 export function agentPortalAllowed(userId: number, env: NodeJS.ProcessEnv = process.env): boolean {
   if (!agentPortalEnabled(env)) return false;
+  if (!Number.isInteger(userId) || userId <= 0) return false;
+  if ((env.SKIPPIE_AGENT_USER_IDS ?? "").trim() === AGENT_ALLOW_ALL) return true;
   return parseSkippieAllowedIds(env.SKIPPIE_AGENT_USER_IDS).has(userId);
 }
 

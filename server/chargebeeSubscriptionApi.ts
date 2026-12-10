@@ -22,6 +22,14 @@ export const providerSubscriptionSchema = z.object({
 const subscriptionResponseSchema = z.object({ subscription: providerSubscriptionSchema });
 export type ProviderSubscription = z.infer<typeof providerSubscriptionSchema>;
 
+/**
+ * Budget for one catalog item price probe. Sits below the probe round backstop
+ * (PROBE_DEADLINE_MS, server/billingAvailability.ts) and above the slowest
+ * healthy cold resolve seen in live traffic (~7.6s): a slow provider must read
+ * as slow, never as an outage that 503s the public Prices page.
+ */
+export const ITEM_PRICE_LOOKUP_TIMEOUT_MS = 12_000;
+
 export type CheckoutCustomer = { customerId?: string; email?: string; firstName?: string; lastName?: string; billingCountry?: "IN" | "INTL" };
 export type HostedPageResult = { checkoutUrl: string; hostedPageId: string };
 type ReturnUrls = { redirectUrl: string; cancelUrl: string };
@@ -142,7 +150,7 @@ export type ProviderItemPrice = z.infer<typeof itemPriceSchema>["item_price"];
 /** The item price as configured on the site, or null when it does not exist there. */
 export async function retrieveItemPrice(credentials: ChargebeeCredentials, itemPriceId: string): Promise<ProviderItemPrice | null> {
   try {
-    const body = await chargebeeRequest(credentials, { method: "GET", path: `/item_prices/${idPath(itemPriceId)}`, timeoutMs: 8_000 }, itemPriceSchema);
+    const body = await chargebeeRequest(credentials, { method: "GET", path: `/item_prices/${idPath(itemPriceId)}`, timeoutMs: ITEM_PRICE_LOOKUP_TIMEOUT_MS }, itemPriceSchema);
     return body.item_price.id === itemPriceId ? body.item_price : null;
   } catch (error) {
     if (error instanceof ChargebeeApiError && error.status === 404) return null;

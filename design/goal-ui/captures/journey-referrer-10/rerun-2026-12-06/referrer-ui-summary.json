@@ -1,0 +1,634 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "referrer-journey",
+  "release": {
+    "api": "ede804342b3d00e76031d0f8791f902431087080",
+    "web": "042d9c1d808664a12dbbc80fee2544895e63baaa"
+  },
+  "roles": [
+    {
+      "role": "referrer-journey",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/referrer-home#slow-4g",
+          "step": "slow-4g",
+          "width": 390,
+          "status": 200,
+          "captures": [
+            "slow-referrer-home-390.png"
+          ],
+          "snapshots": [],
+          "notes": [
+            "Slow 4G: LCP 3252 ms; primary action usable at 3238 ms"
+          ],
+          "fails": []
+        },
+        {
+          "route": "/inbox#slow-4g",
+          "step": "slow-4g",
+          "width": 390,
+          "status": 200,
+          "captures": [
+            "slow-inbox-390.png"
+          ],
+          "snapshots": [],
+          "notes": [
+            "Slow 4G: LCP 3332 ms; primary action usable at 5305 ms"
+          ],
+          "fails": [
+            "Commit usable 5305 ms exceeds 5000 ms"
+          ]
+        },
+        {
+          "route": "/conversation/:journey-request#open",
+          "step": "open",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "open-320.png"
+          ],
+          "snapshots": [
+            "open-320.yml"
+          ],
+          "notes": [
+            "Writes the guard refused: POST /api/account/signup-language, POST /api/csp-report, POST /cdn-cgi/rum"
+          ],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#open",
+          "step": "open",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "open-390.png"
+          ],
+          "snapshots": [
+            "open-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#open",
+          "step": "open",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "open-1280.png"
+          ],
+          "snapshots": [
+            "open-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accept-confirm",
+          "step": "accept-confirm",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "accept-confirm-320.png"
+          ],
+          "snapshots": [
+            "accept-confirm-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accept-confirm",
+          "step": "accept-confirm",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "accept-confirm-390.png"
+          ],
+          "snapshots": [
+            "accept-confirm-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accept-confirm",
+          "step": "accept-confirm",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "accept-confirm-1280.png"
+          ],
+          "snapshots": [
+            "accept-confirm-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accepted",
+          "step": "accepted",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "accepted-320.png"
+          ],
+          "snapshots": [
+            "accepted-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accepted",
+          "step": "accepted",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "accepted-390.png"
+          ],
+          "snapshots": [
+            "accepted-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#accepted",
+          "step": "accepted",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "accepted-1280.png"
+          ],
+          "snapshots": [
+            "accepted-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#mark-referred-confirm",
+          "step": "mark-referred-confirm",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "mark-referred-confirm-320.png"
+          ],
+          "snapshots": [
+            "mark-referred-confirm-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#mark-referred-confirm",
+          "step": "mark-referred-confirm",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "mark-referred-confirm-390.png"
+          ],
+          "snapshots": [
+            "mark-referred-confirm-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#mark-referred-confirm",
+          "step": "mark-referred-confirm",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "mark-referred-confirm-1280.png"
+          ],
+          "snapshots": [
+            "mark-referred-confirm-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#step-back-confirm",
+          "step": "step-back-confirm",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "step-back-confirm-320.png"
+          ],
+          "snapshots": [
+            "step-back-confirm-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#step-back-confirm",
+          "step": "step-back-confirm",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "step-back-confirm-390.png"
+          ],
+          "snapshots": [
+            "step-back-confirm-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#step-back-confirm",
+          "step": "step-back-confirm",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "step-back-confirm-1280.png"
+          ],
+          "snapshots": [
+            "step-back-confirm-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#stepped-back",
+          "step": "stepped-back",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "stepped-back-320.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#stepped-back",
+          "step": "stepped-back",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "stepped-back-390.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#stepped-back",
+          "step": "stepped-back",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "stepped-back-1280.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#pass-reasons",
+          "step": "pass-reasons",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "pass-reasons-320.png"
+          ],
+          "snapshots": [
+            "pass-reasons-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#pass-reasons",
+          "step": "pass-reasons",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "pass-reasons-390.png"
+          ],
+          "snapshots": [
+            "pass-reasons-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#pass-reasons",
+          "step": "pass-reasons",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "pass-reasons-1280.png"
+          ],
+          "snapshots": [
+            "pass-reasons-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#passed",
+          "step": "passed",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "passed-320.png"
+          ],
+          "snapshots": [
+            "passed-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#passed",
+          "step": "passed",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "passed-390.png"
+          ],
+          "snapshots": [
+            "passed-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/conversation/:journey-request#passed",
+          "step": "passed",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "passed-1280.png"
+          ],
+          "snapshots": [
+            "passed-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-paused",
+          "step": "requests-paused",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "requests-paused-320.png"
+          ],
+          "snapshots": [
+            "requests-paused-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-paused",
+          "step": "requests-paused",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "requests-paused-390.png"
+          ],
+          "snapshots": [
+            "requests-paused-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-paused",
+          "step": "requests-paused",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "requests-paused-1280.png"
+          ],
+          "snapshots": [
+            "requests-paused-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-resumed",
+          "step": "requests-resumed",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "requests-resumed-320.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-resumed",
+          "step": "requests-resumed",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "requests-resumed-390.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#requests-resumed",
+          "step": "requests-resumed",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "requests-resumed-1280.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-paused",
+          "step": "link-paused",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "link-paused-320.png"
+          ],
+          "snapshots": [
+            "link-paused-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-paused",
+          "step": "link-paused",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "link-paused-390.png"
+          ],
+          "snapshots": [
+            "link-paused-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-paused",
+          "step": "link-paused",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "link-paused-1280.png"
+          ],
+          "snapshots": [
+            "link-paused-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-on",
+          "step": "link-on",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "link-on-320.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-on",
+          "step": "link-on",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "link-on-390.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-on",
+          "step": "link-on",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "link-on-1280.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-copied",
+          "step": "link-copied",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "link-copied-320.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-copied",
+          "step": "link-copied",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "link-copied-390.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/referrer-home#link-copied",
+          "step": "link-copied",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "link-copied-1280.png"
+          ],
+          "snapshots": [],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/refer/:company/:screen-name#own-link-signed-out",
+          "step": "own-link-signed-out",
+          "width": 320,
+          "status": null,
+          "captures": [
+            "own-link-signed-out-320.png"
+          ],
+          "snapshots": [
+            "own-link-signed-out-320.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/refer/:company/:screen-name#own-link-signed-out",
+          "step": "own-link-signed-out",
+          "width": 390,
+          "status": null,
+          "captures": [
+            "own-link-signed-out-390.png"
+          ],
+          "snapshots": [
+            "own-link-signed-out-390.yml"
+          ],
+          "notes": [],
+          "fails": []
+        },
+        {
+          "route": "/refer/:company/:screen-name#own-link-signed-out",
+          "step": "own-link-signed-out",
+          "width": 1280,
+          "status": null,
+          "captures": [
+            "own-link-signed-out-1280.png"
+          ],
+          "snapshots": [
+            "own-link-signed-out-1280.yml"
+          ],
+          "notes": [],
+          "fails": []
+        }
+      ]
+    }
+  ],
+  "requests": {
+    "made": [
+      81,
+      82
+    ],
+    "steppedBack": [
+      81
+    ],
+    "passed": [
+      82
+    ],
+    "withdrawn": [
+      82,
+      81
+    ],
+    "swept": [],
+    "remaining": [],
+    "referred": []
+  }
+}

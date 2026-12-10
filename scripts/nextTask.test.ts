@@ -64,60 +64,30 @@ const newestAffectingDecision = (t: { id: string; syncedTo?: string }, register:
   return null;
 };
 
-/** One `owns` entry as the overlap rule reads it: the literal prefix of the pattern, and whether it is switch-only. */
-const ownsLiteral = (raw: unknown) => {
-  const text = String(raw ?? "").trim();
-  const switchOnly = text.endsWith(" (switch only)");
-  const bare = (switchOnly ? text.slice(0, -" (switch only)".length) : text).trim().replace(/^\.\//, "");
-  const cut = bare.indexOf("*");
-  return { prefix: (cut === -1 ? bare : bare.slice(0, cut)).replace(/\/$/, ""), switchOnly };
-};
-
-/**
- * The `owns` overlap rule, restated from the prose rather than imported (same finding, gap 1): two claims share a
- * file when the literal prefix of one pattern is the other or sits above it, except that two switch-only claims on one
- * file are a few wiring lines each and never wait (D-200). `core.ownsOverlap` answers the same question.
- */
-const ownsOverlapHere = (a: unknown[], b: unknown[]) =>
-  a.some(x => b.some(y => {
-    const l = ownsLiteral(x), r = ownsLiteral(y);
-    if (l.switchOnly && r.switchOnly) return false;
-    const under = (child: string, parent: string) => !parent || child === parent || child.startsWith(`${parent}/`);
-    return under(l.prefix, r.prefix) || under(r.prefix, l.prefix);
-  }));
-
 /**
  * D-272's empty-board eligibility property, restated independently (owner finite acceptance findings, PR #952,
  * 2026-11-02). This is written from the picker's contract in prose, not from its code, so it is a real cross-check:
  * on a green main with no branches, no pull requests and no reports, the picker hands the first row in order whose
  * dependencies are all done and whose status it can hand — a `todo` row as a `build`, a row still waiting for its
  * packet as an `architect` — except that a row a newer decision names (D-202) is handed as a `resync` first.
- * `done`, `in-review` and `owner` rows are never handed, and neither is a row whose lane or owned files an
- * `in-review` row holds. `none` means, and only means, that no row is eligible.
+ * `done`, `in-review` and `owner` rows are not ordinary build candidates. Shared files (D-314) and busy lanes
+ * (D-399) never hold another row's build; isolated worktrees and integration preserve both changes.
  *
  * The first version of this property returned early on `stop`/`wait` (zero assertions), asserted `build`
  * unconditionally (so a legitimate architect-first registry failed) and let a `resync`/`architect` re-hand of a
  * closed row through. This restatement has no early return, treats every handable kind as first-class, and is
- * pinned by 16 fixed boards and an assertion count. It imports nothing from the picker: the staleness and `owns`
- * rules below are restated from their prose, so a production mistake cannot satisfy both sides of the comparison.
+ * pinned by fixed boards and an assertion count. It imports nothing from the picker: staleness and eligibility
+ * are restated from their prose, so a production mistake cannot satisfy both sides of the comparison.
  */
 const emptyBoardEligibleRow = (tasks: ReturnType<typeof task>[], register: RegisterEntry[] = []): Outcome => {
   const doneIds = new Set(tasks.filter(t => t.status === "done").map(t => t.id));
-  const byId = new Map(tasks.map(t => [t.id, t]));
-  const depends = (from: string, id: string, seen = new Set<string>()): boolean =>
-    (byId.get(from)?.dependsOn ?? []).some(d => d === id || (!seen.has(d) && seen.add(d) && byId.has(d) && depends(d, id, seen)));
   const unmet = (t: ReturnType<typeof task>) => (t.dependsOn ?? []).filter(d => !doneIds.has(d));
   const stale = (t: ReturnType<typeof task>) => newestAffectingDecision(t, register) !== null;
-  const holds = (o: ReturnType<typeof task>, t: ReturnType<typeof task>) => !depends(o.id, t.id) && !unmet(o).length && !stale(o);
-  const waiting = tasks.filter(t => t.status === "in-review");
   for (const t of tasks) {
     if (t.status === "done" || unmet(t).length) continue;
     if (stale(t) && t.status !== "owner") return { kind: "resync", id: t.id };
     if (t.status === "architect") return { kind: "architect", id: t.id };
     if (t.status !== "todo") continue;
-    const laneHeld = waiting.some(o => o !== t && o.lane === t.lane && holds(o, t));
-    const filesHeld = Boolean(t.owns?.length) && waiting.some(o => o !== t && Boolean(o.owns?.length) && holds(o, t) && ownsOverlapHere(t.owns ?? [], o.owns ?? []));
-    if (laneHeld || filesHeld) continue;
     return { kind: "build", id: t.id };
   }
   // D-399: with nothing else eligible, the first in-sync row parked at `owner` that has a packet is built ahead
@@ -226,13 +196,22 @@ describe("the task list Claude Code keeps (docs/plans/assignments.json)", () => 
     for (const kind of ["none", "build", "architect", "resync"]) expect(answers.some(a => a.startsWith(`${kind}:`))).toBe(true);
   });
 
+  it.each([
+    { name: "shared file across lanes", candidate: { owns: ["shared/contract.ts"] }, waiting: { owns: ["shared/contract.ts"] } },
+    { name: "shared file and lane", candidate: { lane: "shared", owns: ["shared/contract.ts"] }, waiting: { lane: "shared", owns: ["shared/contract.ts"] } },
+    { name: "overlapping directory ownership", candidate: { owns: ["shared/contract.ts"] }, waiting: { owns: ["shared/**"] } },
+    { name: "busy lane without ownership", candidate: { lane: "shared" }, waiting: { lane: "shared" } },
+  ])("keeps the first build eligible with an in-review $name (D-314/D-399)", ({ candidate, waiting }) => {
+    const tasks = [task("A", candidate), task("B", { status: "in-review", ...waiting })];
+    const expected = { kind: "build", id: "A" };
+    expect(outcomeOf(pick(tasks))).toEqual(expected);
+    expect(emptyBoardEligibleRow(tasks)).toEqual(expected);
+  });
+
 
   it("does not let a later row's status move the first pick", () => {
-    // A guard against a picker that scans rows in another order or leans on a row it never hands: moving a row that
-    // sits strictly after the handed one out of contention (`owner`) must leave the first pick exactly where it was.
-    // The target is a `todo` row only (owner finding, PR #952, 2026-11-02): a `todo` row holds no lane and no files,
-    // so moving it to `owner` can only remove a candidate. An `in-review` row does hold its lane and its files, so
-    // moving one to `owner` can legitimately free an *earlier* row — asserting an unchanged pick there is a false red.
+    // A later todo row is not a hold: changing it to owner only removes a candidate. D-314/D-399 also prevent
+    // shared-file and busy-lane holds; the fixed boards above exercise those independently of registry contents.
     const first = outcomeOf(pick(real.tasks, { register: realRegister }));
     expect(first.kind).not.toBe("none");
     expect(first.id).not.toBe(null);
@@ -529,7 +508,15 @@ describe("dependsOn holds a landing, not only a build (D-134)", () => {
     const red = pick(tasks, { branches: [quietB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
     expect(red).toMatchObject({ kind: "build", task: { id: "A" } });
     const writingA: [string, Branch] = ["agent/queue/a", claimBy("Mistral · s5", "A", 0.5)];
-    const none = pick(tasks, { branches: [writingA, quietB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
+    // D-407 (4) amends D-134 here: with nothing else free, a QUIET withheld draft whose CI is red is handed out to be
+    // kept current (never landed); its normal stages stay withheld until A is done. D-412 (1): only once A itself has
+    // an open pull request with green required CI (B is about to become landable).
+    const prA: [string, string] = ["agent/queue/a", "https://github.com/o/r/pull/7"];
+    expect(pick(tasks, { branches: [writingA, quietB], prs: [prA, prB], prCi: [["agent/queue/a", "green"], ["agent/queue/b", "red"]], claimant: "Kimi · s2" }))
+      .toMatchObject({ kind: "takeover", task: { id: "B" }, refresh: "its draft's required CI is red" });
+    // While B's own holder is active, B is still theirs and nothing is handed out.
+    const activeB: [string, Branch] = ["agent/queue/b", claimBy("Qwen · s1", "B", 0.5)];
+    const none = pick(tasks, { branches: [writingA, activeB], prs: [prB], prCi: [["agent/queue/b", "red"]], claimant: "Kimi · s2" });
     expect(none).toMatchObject({ kind: "none" });
     expect(none.kind === "none" && none.skipped.find(x => x.id === "B")?.reason).toBe("waits for A");
   });

@@ -1,0 +1,96 @@
+# JOBS-engine: a global job-search engine, not a company directory (D-503)
+
+**Owner, Dec 10 2026:** "Skipwait should be a global job-search engine—not just a company directory. The target experience is: Company name: find the employer and its available jobs. Job title: search across employers worldwide. Job URL: show the matching posting when readable; otherwise provide an honest company/careers-page fallback. LinkedIn-style filters: location, remote/hybrid/onsite, company, experience, employment type, date posted, posted salary, and relevance/newest. if they are restrictions figure out a way to get all global jobs their career page and our should match".
+
+This packet holds the rows D-503 adds. `docs/plans/JOBS-global-search.md` (D-501) keeps the rest of the program and its order.
+
+## 1. Measured on the live site (Dec 9 2026, about 23:00 UTC, API `d3e32cb18`)
+
+| Experience | Measured | Gap |
+|---|---|---|
+| Job title, worldwide | The catalog holds 3,156 open jobs from 12 companies. "nurse" 0 jobs, "software engineer bangalore" 0, "java developer" 1, "accountant" 5, "software engineer london" 1 | The catalog is the product, and it is small and one-country |
+| Company name | 39 directory companies. Airbnb, Figma, Notion, Razorpay, Revolut, Spotify, Canva and Shopify are found only through the live worldwide lookup and show 0 catalog jobs in search | A company's jobs reach title search only once its board is in the catalog (`SEARCH-jobs-index-release`, off) |
+| Job link | `jobs.ashbyhq.com/openai` and `jobs.lever.co/palantir` answer `unreachable` with no company. A Greenhouse job link names Stripe but shows no posting. A Workday or LinkedIn link answers `unreachable` with no fallback | `FIRSTVISIT-job-link-company`, `JOBS-url-any` |
+| Filters | `/api/jobs/results` has date posted, location, work mode, level and job function. No company, employment type, posted salary or sort | `JOBS-filters-company-sort` (below), then `JOBS-search-scale-migration`, `JOBS-filters-more` |
+| Careers page and ours match | The 23:00 UTC hourly refresh re-read 3 of 20 boards (Stripe, OpenAI, Coinbase) in its two-minute budget. The other 17 kept their 22:00 copy until a visitor opened them. Every "Posted" date on a Greenhouse job is its last edit, not its first posting | `JOBS-catalog-sync-scale` (below) |
+| Speed | `/api/jobs/results` answers in about 1.0 s on 3,156 jobs (seven statements, one after another). The first location search after a deploy took 13.5 s | `JOBS-search-scale`; the cold location read is noted for `P0-search-500` |
+
+Why the refresh is at capacity with 20 boards: `upsertJobs` and `closeMissing` (`server/jobSources/catalogSyncStore.ts`) send one statement per job, and the run reads boards one after another. A changed 1,900-job board costs about 1,900 round trips. Adding boards before this is fixed would make every list staler, which is the opposite of the owner's "should match".
+
+## 2. What D-503 rules
+
+1. **Jobs first.** Search answers with jobs; the directory is one kind of result. Title search across employers is the main path, so the catalog's size, freshness and speed are the product.
+2. **A restriction is a routing problem, never a wall to climb.** D-452 (4) stands: no rotating addresses, no disguised browsers, no CAPTCHA solving, no read where robots.txt refuses our named crawler. "Figure out a way" means: for every employer behind a system we may not read, use the route that employer publishes for search engines and career sites, in this order:
+   - the applicant-tracking system's public feed made for career sites, where robots and terms allow it;
+   - the employer's own careers pages and their schema.org `JobPosting` data, including the sitemaps its robots.txt lists, read at a polite rate;
+   - official public-sector employer feeds;
+   - the employer adding its own feed when it claims its company page (D-107).
+   Where none of these exists yet, the company still appears with its careers link and the request button (D-363, D-496). `JOBS-sources-review` records the verdict per system with this order in mind.
+3. **Open question kept for the owner (legal reading, not acted on):** Workday career sites. Evidence in `docs/plans/SEARCH-real-data-evidence-dec9.md` section 7: tenant robots.txt files allow every crawler on the public career site and list job sitemaps; each job page carries `JobPosting` data; Workday's site terms forbid scraping "our Sites" without saying whether an employer's career site is one; and Workday answers HTTP 429 after about 8 requests in 15 minutes. D-469 stays in force until the owner says yes or no.
+4. **A company's list matches its careers page.** For every company with a readable source:
+   - every job the board returns is listed, with no silent cap;
+   - a job the board no longer returns leaves our list on the next read;
+   - every proven board is re-read at least hourly (D-452 (8)), and the page says when it was read;
+   - the date shown as "Posted" is the date the employer first published the job, when the source gives it;
+   - each source row keeps the count of the last complete read, so a drift between that count and our open rows is a defect a check can see.
+5. **Order.** `JOBS-catalog-sync-scale` goes directly before `SEARCH-jobs-index-release`, because the index must not outgrow the refresh. `JOBS-index-seed-global` and `JOBS-filters-company-sort` follow the release. `FIRSTVISIT-job-link-company` and `JOBS-url-any` move up behind them.
+
+## 3. Rows
+
+### 3.1 `JOBS-catalog-sync-scale` (Tier 2)
+
+**Owns:**
+- `server/jobSources/sync.ts`, `server/jobSources/sync.test.ts`, `server/jobSources/syncAtomic.test.ts`
+- `server/jobSources/catalogSyncStore.ts`, `server/jobSources/catalogSyncStore.test.ts`
+- `server/jobSources/greenhouse.ts`, `server/jobSources/greenhouse.test.ts`
+- `e2e/catalog-sync-scale.e2e.ts`
+- this packet
+
+Steps:
+- **Write only what changed, in bulk.** One read of the source's stored rows, then multi-row inserts for new and changed jobs, one statement that closes the jobs the board no longer returns, and one that stamps the rest as seen. The publication stays one transaction, with the same lock and snapshot check as today.
+- **An unchanged board costs one statement.** A `304` updates the source row only.
+- **Boards on different hosts are read at the same time; one host is never asked twice at once.** Lever's one-second crawl delay is kept. A `429` or `403` ends that host's reads for the run.
+- **Honest dates.** A Greenhouse job's "Posted" date is `first_published`, falling back to `updated_at`.
+- No schema change, no new switch, no new source.
+
+Proof:
+- Local MySQL, the live catalog's boards read from the real providers: the same final rows as today's code, with the statement count and the wall time of both, before and after.
+- A changed board of 1,000 jobs with 10 edits, 5 new and 5 gone writes 15 rows and closes 5; a replayed publication writes nothing.
+- A run over 300 synthetic sources (fixtures, no network) finishes inside the budget.
+
+### 3.2 `JOBS-index-seed-global` (Tier 2; depends on `SEARCH-jobs-index-release` for landing order only)
+
+**Owns:**
+- new `server/jobsIndexSeed.ts` and `server/jobsIndexSeed.test.ts`
+- `server/jobsIndexSweep.ts` (the import of the seed only)
+- this packet
+
+Steps:
+- A curated worldwide list of employers: company name and official domain, public facts only (D-501 (4)). No guessed domain and no bulk Wikidata enumeration (D-465).
+- Before it lands, every entry is checked from the sandbox with the repo's own D-424 (3) proof (`createBoardProof`) against the real public boards, with our crawler name and per-host pacing. Entries whose board proves itself go first, so the index's hourly checks are not spent on companies with no readable board.
+- The seed stays the last-priority origin: companies people search for still go first.
+- This row carries the seed part of `FIRSTVISIT-directory-top-employers` (D-501); that row keeps its directory check.
+
+Proof: the check's totals (entries, proven boards by provider, open jobs on those boards, countries) recorded here; unit tests pin the list's shape (unique domains, valid names, no reserved or guessed domain).
+
+### 3.3 `JOBS-filters-company-sort` (Tier 2)
+
+**Owns:**
+- `shared/jobsResults.ts`, `shared/jobsResults.test.ts`
+- `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.ts`
+- `client/src/pages/jobs/`
+- this packet
+
+Steps (the part of `JOBS-filters-more` that needs no new column):
+- **Company** filter on `/api/jobs/results` and `/jobs`: multi-select, with live counts like the other facets.
+- **Sort**: most relevant or newest. Newest is today's order. Most relevant uses the title ranking search already has.
+- Both live in the URL query, like every other filter.
+- `JOBS-filters-more` keeps employment type, posted salary, verified referrer and industry, and waits for this row.
+
+Proof: unit and store tests; `e2e/jobs-results.e2e.ts` on local MySQL; captures at 1280 and 390.
+
+## Status
+
+- `JOBS-catalog-sync-scale`: todo
+- `JOBS-index-seed-global`: todo
+- `JOBS-filters-company-sort`: todo

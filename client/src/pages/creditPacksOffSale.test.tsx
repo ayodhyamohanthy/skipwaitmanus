@@ -6,7 +6,7 @@ import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { cleanup, render, screen } from "@testing-library/react";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
-import { CurrentPlanPanel } from "@/components/plans/BillingPanels";
+import { PlanSection } from "./goal/plans/GoalBillingPanels";
 import { UpgradeMoments, upgradeMoments } from "@/components/plans/UpgradeMoments";
 
 vi.mock("@shared/planCatalog", async importOriginal => ({ ...(await importOriginal<typeof import("@shared/planCatalog")>()), CREDIT_PACKS_ON_SALE: false }));
@@ -34,9 +34,12 @@ describe("credit packs off sale", () => {
     expect(screen.getByRole("button", { name: "Dismiss" })).toBeTruthy();
   });
 
+  // D-048-K-kit: ported from the deleted kit /billing CurrentPlanPanel to the
+  // released goal /billing plan section (its heading is "Your plan"; the plan
+  // name is the goal page's own heading). The purchase assertions are unchanged.
   it("the Free billing panel shows no Add credits button", () => {
-    render(<CurrentPlanPanel summary={spentFree} onCancel={() => undefined} />);
-    expect(screen.getByRole("heading", { name: "Free" })).toBeTruthy();
+    render(<PlanSection summary={spentFree} onCancelRenewal={null} />);
+    expect(screen.getByRole("heading", { name: "Your plan" })).toBeTruthy();
     expect(screen.queryByRole("link", { name: "Add credits" })).toBeNull();
     expect(document.querySelector('a[href^="/premium"]')).toBeNull();
   });

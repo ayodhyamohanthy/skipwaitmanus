@@ -23,7 +23,7 @@ describe("goal assistant flows",()=>{
    expect(screen.queryByRole("button",{name:"Create agent key"})).toBeNull();expect(container.querySelector('[data-g-primary]')).toBeNull();
  });
  it("creates only granted draft/lookup scopes and shows key once",async()=>{
-   const fetch=vi.fn(async(_url:string,init?:RequestInit)=>init?.method==="POST"?response({key:"fixture-key-not-real"}):response({agents:[],paused:false}));vi.stubGlobal("fetch",fetch);
+   const fetch=vi.fn(async(url:string,init?:RequestInit)=>url.endsWith("/agents/access")?response({available:true}):init?.method==="POST"?response({key:"fixture-key-not-real"}):response({agents:[],paused:false}));vi.stubGlobal("fetch",fetch);
    render(<GoalSeekerAgents/>);await screen.findByLabelText("Agent name");fireEvent.change(screen.getByLabelText("Agent name"),{target:{value:"Fictional draft helper"}});fireEvent.click(screen.getByRole("button",{name:"Create agent key"}));
    expect(await screen.findByTestId("agent-key")).toBeTruthy();const call=fetch.mock.calls.find(([,init])=>init?.method==="POST");expect(JSON.parse(String(call?.[1]?.body))).toMatchObject({name:"Fictional draft helper",scopes:["lookup","draft"],expiresInDays:7});
    fireEvent.click(screen.getByRole("button",{name:"I saved it"}));expect(screen.queryByTestId("agent-key")).toBeNull();
@@ -76,7 +76,7 @@ describe("goal assistant flows",()=>{
   it("uses referral-only wording for an agent draft cost",async()=>{
     const agent={id:7,name:"Fictional helper",keyPrefix:"sw_fictional",scopes:["lookup","draft"],limits:{creditsPerAsk:1,creditsPerDay:2,creditsPerWeek:3,asksPerDay:1},status:"active",expiresAt:new Date(Date.now()+86400000).toISOString(),lastUsedAt:null,createdAt:new Date().toISOString()};
     const draft={id:3,companySlug:"fictional",targetRoleUrl:"https://jobs.fictional.invalid/role",note:"Fictional draft",jobLevel:1,creditCost:1,status:"draft",createdAt:new Date().toISOString()};
-    const fetch=vi.fn(async(url:string)=>url.includes("/drafts")?response({drafts:[draft]}):url.includes("/events")?response({events:[]}):response({agents:[agent],paused:false}));
+    const fetch=vi.fn(async(url:string)=>url.endsWith("/agents/access")?response({available:true}):url.includes("/drafts")?response({drafts:[draft]}):url.includes("/events")?response({events:[]}):response({agents:[agent],paused:false}));
     vi.stubGlobal("fetch",fetch);
     const {container}=render(<GoalSeekerAgents/>);
     fireEvent.click(await screen.findByRole("button",{name:"Activity"}));
@@ -136,7 +136,7 @@ describe("goal assistant flows",()=>{
   it("renders auto-send toggle only when autoSendAvailable and grant has send scope, and confirms with limits and referral warning", async () => {
     const agentWithoutSend = { id: 8, name: "Helper 1", keyPrefix: "sw_h1", scopes: ["lookup", "draft"], limits: { creditsPerAsk: 1, creditsPerDay: 2, creditsPerWeek: 3, asksPerDay: 1 }, autoSend: false, status: "active", expiresAt: new Date(Date.now() + 86400000).toISOString(), lastUsedAt: null, createdAt: new Date().toISOString() };
     const agentWithSend = { id: 9, name: "Helper 2", keyPrefix: "sw_h2", scopes: ["lookup", "draft", "send"], limits: { creditsPerAsk: 2, creditsPerDay: 5, creditsPerWeek: 10, asksPerDay: 3 }, autoSend: false, status: "active", expiresAt: new Date(Date.now() + 86400000).toISOString(), lastUsedAt: null, createdAt: new Date().toISOString() };
-    const fetch = vi.fn(async (_url: string) => response({ agents: [agentWithoutSend, agentWithSend], paused: false, autoSendAvailable: true }));
+    const fetch = vi.fn(async (url: string) => response(url.endsWith("/agents/access") ? { available: true } : { agents: [agentWithoutSend, agentWithSend], paused: false, autoSendAvailable: true }));
     vi.stubGlobal("fetch", fetch);
     render(<GoalSeekerAgents />);
     expect(await screen.findByText("Helper 1")).toBeTruthy();
@@ -153,6 +153,7 @@ describe("goal assistant flows",()=>{
     let autoSend = false;
     const agent = { id: 10, name: "Auto Helper", keyPrefix: "sw_ah", scopes: ["lookup", "draft", "send"], limits: { creditsPerAsk: 1, creditsPerDay: 2, creditsPerWeek: 3, asksPerDay: 1 }, get autoSend() { return autoSend; }, status: "active", expiresAt: new Date(Date.now() + 86400000).toISOString(), lastUsedAt: null, createdAt: new Date().toISOString() };
     const fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/agents/access")) return response({ available: true });
       if (init?.method === "POST" && url.includes("/auto-send")) {
         const body = JSON.parse(String(init?.body));
         autoSend = body.enabled;

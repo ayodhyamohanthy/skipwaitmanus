@@ -5,6 +5,7 @@
 // carries its own ownership predicate. Nothing here writes, impersonates or edits a person's data.
 import { and, count, desc, eq, gte, inArray, like, lt, ne, or, sql } from "drizzle-orm";
 import { getDb } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 import {
   canonicalPeople, jobs, operationalActivityLogs, profiles, referralRequests, referralReviewDeliveries,
   referralTransitionEvents, subscriptionCheckoutIntents, tokenBalances, tokenTransactions, userBlocks, users,
@@ -172,7 +173,7 @@ export const databaseReaders: SupportReaders = {
   async requests(userId) {
     const db = await getDb(); if (!db) return [];
     const rows = await db.select({
-      id: referralRequests.id, title: jobs.title, companyDomain: jobs.company, targetRoleUrl: jobs.targetRoleUrl,
+      id: referralRequests.id, title: referralDisplayTitle, companyDomain: jobs.company, targetRoleUrl: jobs.targetRoleUrl,
       status: referralRequests.status, waitingForCoverage: referralRequests.waitingForCoverage,
       coverageHeldAt: referralRequests.coverageHeldAt, referrerId: referralRequests.referrerId,
       createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt,

@@ -1,17 +1,17 @@
 // @vitest-environment jsdom
 import React from "react";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { PrivacyPanels } from "../components/settings/PrivacyPanels";
+// D-048-K-kit: ported from the deleted kit PrivacyPanels to the released goal
+// Settings > Privacy cookie panel; every assertion is unchanged.
+import { CookiePanel } from "./goal/settings/privacyPanels";
 import { readCookieConsent } from "../components/CookieConsent";
 
 const { consentV2 } = vi.hoisted(() => ({ consentV2: vi.fn() }));
 vi.mock("@microsoft/clarity", () => ({ default: { consentV2 } }));
 vi.mock("@/lib/clarity", () => ({ isClarityActive: () => true }));
 vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
-vi.mock("../components/settings/BlockedPeople", () => ({ default: () => null }));
-vi.mock("../components/settings/TalentConsentPanel", () => ({ TalentConsentPanel: () => null }));
+vi.mock("@/lib/trpc", () => ({ trpc: {} }));
 
 beforeEach(() => {
   window.localStorage.clear(); consentV2.mockClear();
@@ -19,7 +19,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const renderPanel = () => render(<QueryClientProvider client={new QueryClient()}><PrivacyPanels getToken={async () => "t"} /></QueryClientProvider>);
+const renderPanel = () => render(<CookiePanel />);
 
 describe("Cookies & analytics panel", () => {
   it("starts off, keeps Essential locked, and drives the same stored choice and Clarity as the banner", () => {

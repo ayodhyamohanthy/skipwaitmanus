@@ -1,0 +1,62 @@
+{
+  "task": "XP-referral-words-surfaces",
+  "session": "Codex GPT-6 \u00b7 7a15",
+  "base": "cebba3b3e5d60e0e1390612fc97d8040ed5dec96",
+  "date": "2026-12-02",
+  "redFirst": {
+    "files": 4,
+    "testsFailed": 4,
+    "logEvidence": "Four visible wording regressions fail against unchanged product source."
+  },
+  "focused": {
+    "filesPassed": 14,
+    "testsPassed": 189,
+    "command": "LANG=en_US.UTF-8 pnpm vitest run <13 affected tests> client/src/pages/referrerHomeGoal.test.tsx --maxWorkers=2"
+  },
+  "typecheck": {
+    "command": "pnpm check",
+    "exitCode": 0
+  },
+  "build": {
+    "command": "pnpm build",
+    "exitCode": 0
+  },
+  "staticChecks": [
+    "design-token-audit passed",
+    "migration lint passed",
+    "deploy-trigger coverage passed",
+    "assignment validation passed",
+    "test-integrity diff check passed",
+    "four-component AST structure preserved outside text literals"
+  ],
+  "browser": {
+    "before": "before-receipt.json",
+    "after": "after-receipt.json",
+    "rendersPerPhase": 10,
+    "widths": [
+      1280,
+      390
+    ],
+    "remainingProductAskNouns": 0,
+    "horizontalOverflow": 0,
+    "pageErrors": 0,
+    "unmatchedApi": 0,
+    "emptyStateRenders": 4,
+    "emptyStates": "after-states-receipt.json"
+  },
+  "limitations": [
+    "Browser captures use synthetic API fixtures, not a real authentication ceremony or production data.",
+    "The full local gate is not green: the complete run was stopped after unrelated fixture timeouts; exact-head CI must settle the integrated suite.",
+    "Exact PR CI, canonical acceptance and the live release light-4 hold remain outstanding."
+  ],
+  "fullSuite": {
+    "command": "LANG=en_US.UTF-8 pnpm vitest run --maxWorkers=2",
+    "status": "stopped after reproducible unrelated coordination fixture timeouts",
+    "completedFiles": 50,
+    "failures": [
+      "scripts/nextTask.test.ts: reviewer re-records pass, exceeded 20 seconds; isolated rerun passed",
+      "scripts/classifyCiChange.test.ts: 400-commit marker-history fixture exceeded 20 seconds; isolated rerun also timed out"
+    ],
+    "scope": "Neither script nor test is changed by this task; no timeout/assertion was weakened."
+  }
+}

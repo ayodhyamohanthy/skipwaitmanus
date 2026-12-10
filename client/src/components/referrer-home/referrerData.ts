@@ -10,6 +10,7 @@ import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema 
 import { impactCardPayloadSchema, type ImpactCardPayload } from "@shared/shareImpactCard";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { referrerThankYouWallSchema, type ReferrerThankYouWall } from "@shared/landedJourney";
+import { REQUEST_INBOX_LINK_ENABLED, inboxDirectFlagSchema } from "@shared/requestInboxLink";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 
@@ -40,6 +41,8 @@ const inboxRowSchema = z.object({
   coverageVisibleAt: timestamp.nullish(),
   jobTitle: z.string().nullish(),
   askStrength: z.enum(["strong", "good", "basic"]).nullish().catch(null),
+  // D-089 §4.7: sent to this referrer alone and not yet acted on; absent while REQUEST_INBOX_LINK_ENABLED is off.
+  askedYouDirectly: inboxDirectFlagSchema.shape.askedYouDirectly.optional().catch(undefined),
 });
 const inboxSchema = z.object({ requests: z.array(inboxRowSchema), hasEverReviewed: z.boolean().optional() });
 
@@ -73,19 +76,42 @@ export type ReferrerHomeData = {
   hasEverReviewed: boolean | null;
   /** The seeker-writable private thank-you wall (queue row 20 slice D); null until it loads. */
   thankYous: ReferrerThankYouWall | null;
+  /**
+   * The server's own monthly capacity read model (GET /api/referrer/home, the one /queue follows); null when it
+   * could not be read. FIRSTVISIT-referrer-settings-truth: the home shows these numbers, never its own count.
+   */
+  monthlyCapacity?: MonthlyCapacity | null;
 };
+export type MonthlyCapacity = { total: number; used: number; left: number; atCapacity: boolean };
 
 function authHeaders(token: string | null | undefined): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
+/** A refused referrer call: the server's plain message plus its HTTP status and machine `code`, so a caller branches on the code, never on prose. */
+export class ReferrerApiError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+  constructor(message: string, status: number, code: string | null) {
+    super(message);
+    this.name = "ReferrerApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function refusal(status: number, payload: Record<string, unknown>, fallback: string): ReferrerApiError {
+  return new ReferrerApiError(typeof payload.error === "string" && payload.error ? payload.error : fallback, status, typeof payload.code === "string" && payload.code ? payload.code : null);
+}
+
+/** The shared referrer read: auth header, the D-057 step-up signal, a plain-words refusal and a Zod parse at the edge. */
+export async function getJson<T>(path: string, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
   const token = await getToken();
   const response = await fetch(path, { credentials: "include", headers: authHeaders(token) });
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   // D-057: a referrer read refused for this session re-checks the verdict, so the page shows the step-up.
   if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
+  if (!response.ok) throw refusal(response.status, payload, fallback);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new Error(fallback);
   return parsed.data;
@@ -96,12 +122,13 @@ async function getOptional<T>(path: string, getToken: TokenSource, schema: z.Zod
   try { return await getJson(path, getToken, schema, "unavailable"); } catch { return null; }
 }
 
-async function sendJson<T>(path: string, method: "PUT" | "POST", body: unknown, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
+/** The shared referrer write: the same step-up signal, refusal and edge parse as getJson. */
+export async function sendJson<T>(path: string, method: "PUT" | "POST", body: unknown, getToken: TokenSource, schema: z.ZodType<T>, fallback: string): Promise<T> {
   const token = await getToken();
   const response = await fetch(path, { method, credentials: "include", headers: { "Content-Type": "application/json", ...authHeaders(token) }, body: JSON.stringify(body) });
   const payload = await readApiJson<Record<string, unknown>>(response, fallback);
   if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
-  if (!response.ok) throw new Error(typeof payload.error === "string" && payload.error ? payload.error : fallback);
+  if (!response.ok) throw refusal(response.status, payload, fallback);
   const parsed = schema.safeParse(payload);
   if (!parsed.success) throw new Error(fallback);
   return parsed.data;
@@ -126,6 +153,18 @@ export async function fetchImpactCard(getToken: TokenSource): Promise<ImpactCard
   return getJson("/api/referrer/impact-card", getToken, impactCardPayloadSchema, "We could not load your impact card.");
 }
 
+/** The server's monthly read model, as GET /api/referrer/home and the home bundle's `home` section serve it. */
+const monthlyHomeSchema = z.object({
+  capacity: z.object({ total: z.number().int().positive(), usedThisMonth: z.number().int().nonnegative(), left: z.number().int().nonnegative() }),
+  routing: z.object({ state: z.string() }),
+});
+const monthlyHomePayloadSchema = z.object({ home: monthlyHomeSchema });
+
+function toMonthlyCapacity(home: z.infer<typeof monthlyHomeSchema> | null | undefined): MonthlyCapacity | null {
+  if (!home) return null;
+  return { total: home.capacity.total, used: home.capacity.usedThisMonth, left: home.capacity.left, atCapacity: home.routing.state === "at_capacity" };
+}
+
 const bundleSchema = z.object({
   access: referrerAccessResponseSchema,
   preferences: preferencesPayloadSchema.shape.preferences.nullable(),
@@ -136,6 +175,9 @@ const bundleSchema = z.object({
   // Null when the bundle came from a server that has not shipped the wall yet: the
   // aside then shows no count rather than inventing one.
   thankYous: referrerThankYouWallSchema.nullish().transform(value => value ?? null),
+  // The monthly capacity read model; absent from a server that has not shipped it, or null when that section failed.
+  // A malformed section is dropped rather than failing the page: the home then shows its own open-load count.
+  home: monthlyHomeSchema.nullish().catch(null),
   failed: z.array(z.string()),
 });
 
@@ -167,7 +209,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
     const bundle = (await takePrefetchedBundle()) ?? await getJson("/api/referrer/home-bundle", getToken, bundleSchema, "bundle unavailable");
     setPrefetchHint(true);
     const access: CompanyAccess = (() => { const a = bundle.access; return { verified: isVerifiedReferrer(a), domain: a.workEmailDomain ?? "", companyName: a.companyName, companyInitials: a.companyInitials }; })();
-    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null };
+    if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
     // The page needs preferences and both lists; profile, impact and the wall are optional extras.
     if (!bundle.preferences || !bundle.inboxNew || !bundle.inboxCompleted) return null;
     return {
@@ -180,6 +222,7 @@ async function fetchHomeBundle(getToken: TokenSource): Promise<ReferrerHomeData 
       completed: bundle.inboxCompleted.requests,
       hasEverReviewed: bundle.inboxNew.hasEverReviewed ?? null,
       thankYous: bundle.thankYous ?? null,
+      monthlyCapacity: toMonthlyCapacity(bundle.home),
     };
   } catch { return null; }
 }
@@ -190,14 +233,15 @@ export async function fetchReferrerHome(getToken: TokenSource): Promise<Referrer
 
 async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<ReferrerHomeData> {
   const access = await fetchCompanyAccess(getToken);
-  if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null };
-  const [preferences, fresh, completed, profile, impact, thankYous] = await Promise.all([
+  if (!access.verified) return { access, preferences: null, verifiedAt: null, profileCapacity: null, impact: null, fresh: [], completed: [], hasEverReviewed: null, thankYous: null, monthlyCapacity: null };
+  const [preferences, fresh, completed, profile, impact, thankYous, monthly] = await Promise.all([
     fetchReferrerPreferences(getToken),
     getJson("/api/company-referrals/inbox?scope=new", getToken, inboxSchema, "We could not load new asks."),
     getJson("/api/company-referrals/inbox?scope=completed", getToken, inboxSchema, "We could not load your reviews."),
     getOptional("/api/profile/me", getToken, profileSchema),
     getOptional("/api/referrer-impact/me", getToken, impactSchema),
     getOptional("/api/referrer/thank-yous", getToken, referrerThankYouWallSchema),
+    getOptional("/api/referrer/home", getToken, monthlyHomePayloadSchema),
   ]);
   return {
     access,
@@ -209,6 +253,7 @@ async function fetchReferrerHomeSeparately(getToken: TokenSource): Promise<Refer
     completed: completed.requests,
     hasEverReviewed: fresh.hasEverReviewed ?? null,
     thankYous,
+    monthlyCapacity: toMonthlyCapacity(monthly?.home),
   };
 }
 
@@ -218,6 +263,14 @@ const handleSchema = z.object({ profile: z.object({ handle: z.string().nullish()
 export async function fetchProfileHandle(getToken: TokenSource): Promise<string | null> {
   const handle = (await getOptional("/api/profile/me", getToken, handleSchema))?.profile?.handle?.trim();
   return handle ? handle : null;
+}
+
+/**
+ * D-089 §4.7: true only while REQUEST_INBOX_LINK_ENABLED is on and the server flagged the row as sent
+ * to this referrer alone. A missing or malformed flag reads as not direct, never a guess (D-398 (2)).
+ */
+export function isAskedYouDirectly(row: { askedYouDirectly?: unknown }): boolean {
+  return REQUEST_INBOX_LINK_ENABLED && inboxDirectFlagSchema.shape.askedYouDirectly.safeParse(row.askedYouDirectly).data === true;
 }
 
 /** The verified company's directory name and initials ("Wipro", "W"); the raw domain otherwise. */
@@ -260,10 +313,13 @@ export type ReferrerHomeView = {
 export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
   const verified = data.access.verified;
   const waiting = data.fresh.filter(row => row.status === "pending");
-  // Active load: asks you claimed that are approved or still have unread messages.
+  // FIRSTVISIT-referrer-settings-truth: the capacity shown is the server's month (GET /api/referrer/home), the same
+  // read model /queue follows. Only when it cannot be read does the page fall back to the open load: asks you
+  // claimed that are approved or still have unread messages.
+  const month = data.monthlyCapacity;
   const active = data.completed.filter(row => row.isClaimedByYou && (row.status === "approved" || row.unreadMessageCount > 0));
-  const capacity = data.preferences?.referralCapacity ?? data.profileCapacity ?? 3;
-  const used = active.length;
+  const capacity = month?.total ?? data.preferences?.referralCapacity ?? data.profileCapacity ?? 3;
+  const used = month ? month.used : active.length;
   const expiringSoon = waiting.filter(row => {
     const ms = expiryMs(row);
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
@@ -276,8 +332,9 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
     expiringSoon,
     capacity,
     used,
-    left: Math.max(0, capacity - used),
-    atCapacity: verified && used >= capacity,
+    left: month ? month.left : Math.max(0, capacity - used),
+    // Like /queue, a used-up month never hides a request that is already waiting for this referrer.
+    atCapacity: verified && (month ? month.atCapacity && waiting.length === 0 : used >= capacity),
     isNew: verified && waiting.length === 0 && (data.impact?.reviewed ?? 0) === 0,
     showSamples: verified && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),
@@ -286,10 +343,17 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   };
 }
 
-const inviteSchema = z.object({ invite: z.object({ inviteCode: z.string().min(1) }) });
+// D-155: the personal code unlocks after a first paid invoice; until then the server answers 200 with
+// `{ invite: null, locked: true }`, which is an answer, not an outage (a referrer can never pay, D-055).
+const inviteSchema = z.union([
+  z.object({ invite: z.object({ inviteCode: z.string().min(1) }) }),
+  z.object({ invite: z.null(), locked: z.literal(true) }),
+]);
 
-export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string> {
-  return (await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.")).invite.inviteCode;
+/** The caller's personal invite code, or null while it is locked (D-155). */
+export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string | null> {
+  const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
+  return body.invite ? body.invite.inviteCode : null;
 }
 
 const suggestionSchema = z.object({

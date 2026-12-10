@@ -1,0 +1,81 @@
+// @vitest-environment jsdom
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { ReferralPacket } from "./ReferralPacket";
+import { buildReferralPacket } from "@shared/referralPacket";
+
+const track = vi.hoisted(() => vi.fn());
+vi.mock("@/lib/clarity", () => ({ trackClarityEvent: track }));
+const packet = buildReferralPacket({
+  id: 601, status: "approved", referrerId: 77, candidateName: "Avery Lee",
+  targetRoleUrl: "https://careers.example.com/jobs/1", pitch: "I build reliable systems.",
+  attachments: [{ id: 9, fileName: "Avery_CV.pdf", url: "/api/documents/9" }],
+}, 77);
+const writeText = vi.fn<(value: string) => Promise<void>>();
+
+beforeEach(() => {
+  track.mockReset();
+  writeText.mockReset().mockResolvedValue(undefined);
+  Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText } });
+});
+afterEach(cleanup);
+
+describe("referral packet controls", () => {
+  it("has labelled copy controls, selectable values and just one authorized résumé link", () => {
+    render(<ReferralPacket packet={packet} />);
+    expect(screen.getByRole("heading", { name: "Referral packet" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy full name" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy job link" })).toBeTruthy();
+    expect(screen.getByText("Avery Lee").className).toContain("select-text");
+    expect(screen.getAllByRole("listitem")).toHaveLength(3);
+    expect(screen.getByRole("link", { name: /Download résumé/ }).getAttribute("href")).toBe("/api/documents/9");
+    expect(screen.queryByText(/Email|Phone|LinkedIn|Job ID/)).toBeNull();
+    expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(0);
+  });
+
+  it("announces repeated successful copies without sending values to analytics", async () => {
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy full name" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Full name copied."));
+    expect(writeText).toHaveBeenCalledWith("Avery Lee");
+    fireEvent.click(screen.getByRole("button", { name: "Copy full name" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledTimes(2));
+    expect(track.mock.calls).toEqual([["journey_referral_packet_copied"], ["journey_referral_packet_copied"]]);
+  });
+
+  it("recovers from clipboard refusal with selectable text and no success event", async () => {
+    writeText.mockRejectedValueOnce(new Error("private clipboard payload"));
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy full name" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Select the text and copy it manually"));
+    expect(screen.getByText("Avery Lee")).toBeTruthy();
+    expect(screen.queryByText(/private clipboard payload/)).toBeNull();
+    expect(track).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Copy full name" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toBe("Full name copied."));
+  });
+
+  it("handles a browser without clipboard access", async () => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy job link" }));
+    await waitFor(() => expect(screen.getByRole("status").textContent).toContain("Select the text"));
+    expect(track).not.toHaveBeenCalled();
+  });
+
+  it("renders nothing when the privacy gate suppresses the packet", () => {
+    const { container, rerender } = render(<ReferralPacket packet={packet} />);
+    rerender(<ReferralPacket packet={null} />);
+    expect(container.innerHTML).toBe("");
+  });
+
+  it("keeps a pending clipboard completion from bringing back a hidden packet", async () => {
+    let finish: () => void = () => {};
+    writeText.mockImplementation(() => new Promise<void>(resolve => { finish = resolve; }));
+    const { container, rerender } = render(<ReferralPacket packet={packet} />);
+    fireEvent.click(screen.getByRole("button", { name: "Copy full name" }));
+    rerender(<ReferralPacket packet={null} />);
+    finish();
+    await waitFor(() => expect(container.innerHTML).toBe(""));
+  });
+});

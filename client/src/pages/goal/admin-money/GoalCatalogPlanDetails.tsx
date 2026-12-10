@@ -2,9 +2,8 @@
 // typed-site apply, the admin sees exactly what the plan would create (each id
 // and its parameters), every existing price that differs (expected against
 // actual, and whether it still sells), every blocked price with its reason,
-// and every extra/excluded object the catalog sync will leave alone,
-// as the kit page AdminCatalogSync.tsx does. Read-only: nothing here calls the
-// server. Status is plain text with goal tokens, never inline colour.
+// and every extra/excluded object the catalog sync will leave alone.
+// Read-only: nothing here calls the server. Status uses goal tokens.
 import type { ReactNode } from "react";
 import { formatAmount } from "@/components/admin/paymentReviewCopy";
 import type { CatalogSyncAction, CatalogSyncDryRun } from "@shared/catalogSync";

@@ -20,7 +20,7 @@ import { sha256Hex, stepUpCodeHash } from "./referrerStepUp";
 import { defaultReferrerSessionGateDeps, installReferrerSessionGate, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { workEmailStorageKeys } from "./workEmailKey";
-import { resolveTrustedClientIp } from "./_core/trustedClientIp";
+import { requestIp } from "./_core/passwordLimits";
 
 export type StepUpActivity = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; metadata?: Record<string, string | number | boolean | null | undefined> };
 export type ReferrerStepUpRouteDeps = {
@@ -30,6 +30,8 @@ export type ReferrerStepUpRouteDeps = {
   sendCode?: (input: { to: string; code: string }) => Promise<{ sent: boolean; reason: string }>;
   /** Throws an Error with message OTP_RATE_LIMITED and retryAfterSeconds when a limit is spent. */
   consumeLimits?: (keys: { ip: string; email: string; account: number }, now: number) => Promise<void>;
+  /** Gives back the address's 10-minute and cooldown counts when the email was not sent (P0-email-code-server, D-491 (5)). */
+  refundLimits?: (keys: { email: string }, now: number) => Promise<void>;
   lock?: { activeUntil: (key: string, ip: string, now: number) => Promise<Date | null>; recordFailure: (key: string, ip: string, now: number) => Promise<void> };
   /** §0b.2: re-sign the caller's own pre-ssid cookie so this session gets a key. */
   reSignOwnCookie?: (req: Request, identity: GateIdentity) => Promise<{ token: string; sessionKey: string } | null>;
@@ -45,38 +47,108 @@ const WRONG_CODE = "That code did not work. Check the newest code or send a new 
 /** The lock key is the account, never an address: a step-up lock is per (account, IP) and per IP. */
 const lockKeyOf = (userId: number) => `stepup-user:${userId}`;
 const domainOf = (email: string) => email.slice(email.lastIndexOf("@") + 1);
+/** The address's own limits: five code emails per 10 minutes and one each 30 seconds; the ones a failed send gives back. */
+const stepUpEmailLimits = (limiterKey: (kind: string, value: string) => string, email: string) => [
+  { key: limiterKey("stepup-email10m", email), windowMs: 600_000, limit: 5 },
+  { key: limiterKey("stepup-email30s", email), windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 },
+];
+
+type OwnCookieSession = {
+  openId: string;
+  name: string;
+  sid?: string;
+  amr?: GateIdentity["sessionAmr"];
+  ssid?: string;
+  authTime?: number;
+  credentialOpenId?: string;
+};
+type OwnCookieRenewalOptions = {
+  name?: string;
+  sid?: string;
+  amr?: GateIdentity["sessionAmr"];
+  ssid?: string;
+  authTime?: number;
+  credentialOpenId?: string;
+};
+type OwnCookieRenewalDeps = {
+  verifySession: (token: string) => Promise<OwnCookieSession | null>;
+  getUserByOpenId: (openId: string) => Promise<{ id: number } | undefined>;
+  createSessionToken: (openId: string, options: OwnCookieRenewalOptions) => Promise<string>;
+};
+
+/** Re-sign only the selected account credential and retain its authentication/session provenance. */
+export async function reSignOwnCookie(
+  req: Pick<Request, "headers">,
+  identity: GateIdentity,
+  deps: OwnCookieRenewalDeps,
+): Promise<{ token: string; sessionKey: string } | null> {
+  const token = parseCookieHeader(req.headers.cookie ?? "")[COOKIE_NAME];
+  const session = token ? await deps.verifySession(token) : null;
+  if (!session) return null;
+
+  // Keep the canonical-account check; the account's other credentials are not interchangeable here.
+  const account = await deps.getUserByOpenId(session.openId);
+  if (!account || account.id !== identity.account.id) return null;
+
+  const credentialOpenId = session.credentialOpenId ?? session.openId;
+  if (identity.sessionOpenId && credentialOpenId !== identity.sessionOpenId) return null;
+  if (identity.authTime !== undefined && session.authTime !== identity.authTime) return null;
+  const selectedCookieSessionKey = session.sid ? `workos:${session.sid}` : session.ssid ? `app:${session.ssid}` : undefined;
+  if (identity.sessionKey && identity.sessionKey !== selectedCookieSessionKey) return null;
+
+  const renewed = await deps.createSessionToken(session.openId, {
+    name: session.name,
+    ...(session.sid ? { sid: session.sid } : {}),
+    ...(session.amr ? { amr: session.amr } : {}),
+    ...(session.ssid ? { ssid: session.ssid } : {}),
+    // An explicit undefined preserves a legacy session without auth_time; omission would mint a new time.
+    authTime: session.authTime,
+    credentialOpenId,
+  });
+  const verified = await deps.verifySession(renewed);
+  if (!verified
+    || verified.openId !== session.openId
+    || (verified.credentialOpenId ?? verified.openId) !== credentialOpenId
+    || verified.authTime !== session.authTime
+    || verified.sid !== session.sid
+    || (session.ssid !== undefined && verified.ssid !== session.ssid)
+    || verified.amr !== session.amr) return null;
+
+  const sessionKey = verified.sid ? `workos:${verified.sid}` : verified.ssid ? `app:${verified.ssid}` : null;
+  return sessionKey ? { token: renewed, sessionKey } : null;
+}
 
 /** Production wiring for limits, locks, delivery and the own-cookie re-sign; each one is replaceable in tests. */
-async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, "sendCode" | "consumeLimits" | "lock" | "reSignOwnCookie" | "captureError">>> {
-  const [{ consumeLimits, limiterKey, activeLockUntil, recordVerifyFailure, otpEmailMessage }, { getDb, getUserByOpenId }, { sendTransactionalEmail }, { sdk }, { captureServerError }] = await Promise.all([
+async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, "sendCode" | "consumeLimits" | "refundLimits" | "lock" | "reSignOwnCookie" | "captureError">>> {
+  const [{ consumeLimits, refundLimits, limiterKey, activeLockUntil, recordVerifyFailure, otpEmailMessage, reportOtpSend }, { getDb, getUserByOpenId }, { sendTransactionalEmail }, { sdk }, { captureServerError }] = await Promise.all([
     import("./workEmailOtp"), import("./db"), import("./emailDelivery"), import("./_core/sdk"), import("./sentry"),
   ]);
   const database = async () => { const value = await getDb(); if (!value) throw new Error("STEP_UP_DATABASE_UNAVAILABLE"); return value; };
   return {
-    sendCode: ({ to, code }) => sendTransactionalEmail({ to, ...otpEmailMessage(code) }),
+    // One send line per code email, plane `w` (D-491 (6)); no address, code or link in it.
+    sendCode: async ({ to, code }) => {
+      const started = Date.now();
+      const result = await sendTransactionalEmail({ to, ...otpEmailMessage(code) }).catch(() => ({ sent: false, reason: "delivery_failed" as const }));
+      try { reportOtpSend({ event: "otp_send", plane: "w", latencyMs: Math.max(0, Date.now() - started), outcome: result.sent ? "sent" : result.reason === "not_configured" ? "not_configured" : result.reason === "suppressed" ? "suppressed" : "delivery_failed", ...("requestId" in result && result.requestId ? { requestId: result.requestId } : {}) }); } catch { /* the line never changes the answer */ }
+      return result;
+    },
     consumeLimits: async (keys, now) => consumeLimits(await database(), [
-      { key: limiterKey("stepup-ip10m", keys.ip), windowMs: 600_000, limit: 5 },
-      { key: limiterKey("stepup-email10m", keys.email), windowMs: 600_000, limit: 3 },
-      { key: limiterKey("stepup-email30s", keys.email), windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000, limit: 1 },
+      // An unreadable address gets no per-IP bucket, so unknown callers never share one limit (D-491 (2)).
+      ...(keys.ip && keys.ip !== "unknown" ? [{ key: limiterKey("stepup-ip10m", keys.ip), windowMs: 600_000, limit: 5 }] : []),
+      ...stepUpEmailLimits(limiterKey, keys.email),
       { key: limiterKey("stepup-account1h", String(keys.account)), windowMs: 3_600_000, limit: 10 },
       { key: limiterKey("stepup-global1h", "all"), windowMs: 3_600_000, limit: 200 },
     ], now),
+    refundLimits: async (keys, now) => refundLimits(await database(), stepUpEmailLimits(limiterKey, keys.email), now),
     lock: {
       activeUntil: async (key, ip, now) => activeLockUntil(await database(), key, ip, now),
       recordFailure: async (key, ip, now) => recordVerifyFailure(await database(), key, ip, now),
     },
-    reSignOwnCookie: async (req, identity) => {
-      const token = parseCookieHeader(req.headers.cookie ?? "")[COOKIE_NAME];
-      const session = token ? await sdk.verifySession(token) : null;
-      if (!session) return null;
-      // Only the caller's own session for the same account: never resolveLoginIdentity, never another openId.
-      const account = await getUserByOpenId(session.openId);
-      if (!account || account.id !== identity.account.id) return null;
-      const renewed = await sdk.createSessionToken(session.openId, { name: session.name, ...(session.sid ? { sid: session.sid } : {}), ...(session.amr ? { amr: session.amr } : {}) });
-      const verified = await sdk.verifySession(renewed);
-      const sessionKey = verified?.sid ? `workos:${verified.sid}` : verified?.ssid ? `app:${verified.ssid}` : null;
-      return sessionKey ? { token: renewed, sessionKey } : null;
-    },
+    reSignOwnCookie: (req, identity) => reSignOwnCookie(req, identity, {
+      verifySession: token => sdk.verifySession(token),
+      getUserByOpenId,
+      createSessionToken: (openId, options) => sdk.createSessionToken(openId, options),
+    }),
     captureError: (error, context) => captureServerError(error, context),
   };
 }
@@ -132,7 +204,7 @@ export function registerReferrerStepUpRoutes(app: Express, deps: ReferrerStepUpR
 
       const at = now();
       try {
-        await (deps.consumeLimits ?? (await prod()).consumeLimits)({ ip: resolveTrustedClientIp(req) || "unknown", email: fingerprint, account: identity.account.id }, at);
+        await (deps.consumeLimits ?? (await prod()).consumeLimits)({ ip: requestIp(req), email: fingerprint, account: identity.account.id }, at);
       } catch (error) {
         if (error instanceof Error && error.message === "OTP_RATE_LIMITED") {
           const retryAfterSeconds = Math.max(1, Number((error as Error & { retryAfterSeconds?: number }).retryAfterSeconds) || 600);
@@ -146,6 +218,7 @@ export function registerReferrerStepUpRoutes(app: Express, deps: ReferrerStepUpR
       const codeExpiresAt = new Date(at + STEP_UP_CODE_TTL_MS);
       const delivery = await (deps.sendCode ?? (await prod()).sendCode)({ to: email, code }).catch(() => ({ sent: false, reason: "delivery_failed" }));
       if (!delivery.sent) {
+        try { await (deps.refundLimits ?? (deps.consumeLimits ? undefined : (await prod()).refundLimits))?.({ email: fingerprint }, at); } catch (error) { await capture(error, { route: `POST ${REFERRER_STEP_UP_SEND_PATH}`, step: "limit_refund" }); }
         record({ actorUserId: identity.account.id, action: "work_email.step_up_sent", outcome: "failure", metadata: { domain: verifiedDomain, reason: delivery.reason === "not_configured" ? "not_configured" : "delivery_failed" } });
         if (delivery.reason === "not_configured") return fail(res, 503, "step_up_unavailable", "Email delivery is not configured yet");
         return fail(res, 502, "step_up_unavailable", "We could not deliver the code. Try again shortly.");
@@ -177,7 +250,7 @@ export function registerReferrerStepUpRoutes(app: Express, deps: ReferrerStepUpR
         return fail(res, 403, "step_up_session_mismatch", "This code was sent in another sign-in. Send a new code here.");
       }
       const at = now();
-      const ip = resolveTrustedClientIp(req) || "unknown";
+      const ip = requestIp(req);
       const lock = deps.lock ?? (await prod()).lock;
       const lockKey = lockKeyOf(identity.account.id);
       const lockedResponse = (until: Date) => fail(res, 429, "step_up_locked", "Too many tries. Try again later.", Math.max(1, Math.ceil((until.getTime() - at) / 1000)));

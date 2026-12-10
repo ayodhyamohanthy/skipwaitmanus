@@ -1,0 +1,2390 @@
+{
+  "startedAt": "2026-12-02T05:00:12.754Z",
+  "phase": "signed-out; fake-auth transport only",
+  "authenticated": false,
+  "activationProof": false,
+  "realEmailsSent": 0,
+  "referralCreationMocked": false,
+  "scenarios": [
+    {
+      "name": "direct-role-keyboard",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": false,
+      "passed": true,
+      "seekerTab": {
+        "tabs": 3,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 133,
+            "width": 358,
+            "height": 80
+          }
+        }
+      },
+      "referrerTab": {
+        "tabs": 1,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 225,
+            "width": 358,
+            "height": 80
+          }
+        }
+      },
+      "seekerPNG": "keyboard-role-seeker-focused-390x664.png",
+      "referrerPNG": "keyboard-role-referrer-focused-390x664.png",
+      "enterActivatedBothRoles": true
+    },
+    {
+      "name": "more-methods-keyboard",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": false,
+      "passed": false,
+      "triggerTab": {
+        "tabs": 7,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 373,
+            "width": 358,
+            "height": 44
+          }
+        }
+      },
+      "openedByNativeEnter": true,
+      "stage": "escape-focus-restoration",
+      "cycles": [
+        {
+          "key": "Tab",
+          "presses": 13,
+          "uniqueControls": 6
+        },
+        {
+          "key": "Shift+Tab",
+          "presses": 13,
+          "uniqueControls": 6
+        }
+      ],
+      "trapPassed": true,
+      "sheetPNG": "keyboard-sheet-tab-contained-390x664.png",
+      "escapeClosed": true,
+      "focusAfterEscape": {
+        "tag": "BODY",
+        "id": "",
+        "role": null,
+        "accessibleLabel": null,
+        "buttonText": null
+      },
+      "triggerFocusedAfterEscape": false,
+      "failure": "Native Tab did not focus control\n\nfalse !== true\n",
+      "failurePNG": "keyboard-failure-more-methods-keyboard-390x664.png"
+    },
+    {
+      "name": "carried-intent-referrer",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": false,
+      "passed": true,
+      "heading": "Sign in with your work email.",
+      "emailLabel": "Work email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 293,
+            "width": 358,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-carried-intent-referrer-390x664.png",
+      "storageDeniedAccesses": null
+    },
+    {
+      "name": "storage-denied-seeker",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in to get referred.",
+      "emailLabel": "Email address",
+      "emailInputId": "seeker-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 201,
+            "width": 358,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-seeker-390x664.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    },
+    {
+      "name": "storage-denied-referrer",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in with your work email.",
+      "emailLabel": "Work email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 293,
+            "width": 358,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-referrer-390x664.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    },
+    {
+      "name": "direct-role-keyboard",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": false,
+      "passed": true,
+      "seekerTab": {
+        "tabs": 3,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 133,
+            "width": 288,
+            "height": 80
+          }
+        }
+      },
+      "referrerTab": {
+        "tabs": 1,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 225,
+            "width": 288,
+            "height": 98
+          }
+        }
+      },
+      "seekerPNG": "keyboard-role-seeker-focused-320x568.png",
+      "referrerPNG": "keyboard-role-referrer-focused-320x568.png",
+      "enterActivatedBothRoles": true
+    },
+    {
+      "name": "more-methods-keyboard",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": false,
+      "passed": false,
+      "triggerTab": {
+        "tabs": 7,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 373,
+            "width": 288,
+            "height": 44
+          }
+        }
+      },
+      "openedByNativeEnter": true,
+      "stage": "escape-focus-restoration",
+      "cycles": [
+        {
+          "key": "Tab",
+          "presses": 13,
+          "uniqueControls": 6
+        },
+        {
+          "key": "Shift+Tab",
+          "presses": 13,
+          "uniqueControls": 6
+        }
+      ],
+      "trapPassed": true,
+      "sheetPNG": "keyboard-sheet-tab-contained-320x568.png",
+      "escapeClosed": true,
+      "focusAfterEscape": {
+        "tag": "BODY",
+        "id": "",
+        "role": null,
+        "accessibleLabel": null,
+        "buttonText": null
+      },
+      "triggerFocusedAfterEscape": false,
+      "failure": "Native Tab did not focus control\n\nfalse !== true\n",
+      "failurePNG": "keyboard-failure-more-methods-keyboard-320x568.png"
+    },
+    {
+      "name": "carried-intent-referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": false,
+      "passed": true,
+      "heading": "Sign in with your work email.",
+      "emailLabel": "Work email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 293,
+            "width": 288,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-carried-intent-referrer-320x568.png",
+      "storageDeniedAccesses": null
+    },
+    {
+      "name": "storage-denied-seeker",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in to get referred.",
+      "emailLabel": "Email address",
+      "emailInputId": "seeker-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 201,
+            "width": 288,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-seeker-320x568.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    },
+    {
+      "name": "storage-denied-referrer",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in with your work email.",
+      "emailLabel": "Work email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 4,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 16,
+            "y": 293,
+            "width": 288,
+            "height": 48
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-referrer-320x568.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    },
+    {
+      "name": "direct-role-keyboard",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "storageDenied": false,
+      "passed": true,
+      "seekerTab": {
+        "tabs": 5,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 416,
+            "y": 285,
+            "width": 218,
+            "height": 100
+          }
+        }
+      },
+      "referrerTab": {
+        "tabs": 1,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 646,
+            "y": 285,
+            "width": 218,
+            "height": 100
+          }
+        }
+      },
+      "seekerPNG": "keyboard-role-seeker-focused-1280x800.png",
+      "referrerPNG": "keyboard-role-referrer-focused-1280x800.png",
+      "enterActivatedBothRoles": true
+    },
+    {
+      "name": "carried-intent-referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "storageDenied": false,
+      "passed": true,
+      "heading": "Sign in to find or give a referral.",
+      "emailLabel": "Company email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 6,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 437,
+            "y": 721.96875,
+            "width": 406,
+            "height": 40
+          }
+        }
+      },
+      "file": "keyboard-carried-intent-referrer-1280x800.png",
+      "storageDeniedAccesses": null
+    },
+    {
+      "name": "storage-denied-seeker",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in to find or give a referral.",
+      "emailLabel": "Email address",
+      "emailInputId": "seeker-email",
+      "emailTab": {
+        "tabs": 7,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 437,
+            "y": 574,
+            "width": 406,
+            "height": 40
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-seeker-1280x800.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    },
+    {
+      "name": "storage-denied-referrer",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "storageDenied": true,
+      "passed": true,
+      "heading": "Sign in to find or give a referral.",
+      "emailLabel": "Company email",
+      "emailInputId": "goal-otp-referrer-email",
+      "emailTab": {
+        "tabs": 6,
+        "focus": {
+          "active": true,
+          "focusVisible": true,
+          "outlineStyle": "none",
+          "outlineWidth": "3px",
+          "outlineColor": "rgb(10, 10, 10)",
+          "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+          "box": {
+            "x": 437,
+            "y": 721.96875,
+            "width": 406,
+            "height": 40
+          }
+        }
+      },
+      "file": "keyboard-storage-denied-referrer-1280x800.png",
+      "storageDeniedAccesses": {
+        "localStorage": 5,
+        "sessionStorage": 1
+      }
+    }
+  ],
+  "screenshots": [
+    {
+      "file": "keyboard-role-seeker-focused-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "1e9e70d69441e97b54d7a6d033d4eebdb2c769c736d5d0d89d022fb4a295800c",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-role-referrer-focused-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "23046aeb03afc4e40b09d3d70145d5e651261f5965437516fe0e20b1dd74a2e1",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-sheet-tab-contained-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "0bf2c5d8a76e7e9c20246ddb69c5c5f5825d0afb84c1c3a96c327991e83f6813",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-failure-more-methods-keyboard-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "309723ba905bef931faf50981ad6225af1865f85d453cacd38d710a731fbeb69",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-carried-intent-referrer-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "ee0c86d6e53d7b23264ea4a1d9eeead57b111b0c725be732f3b2fe1e619eeec4",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-seeker-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "2b53f39f73c0a4b40a0f53b78e7b8004ccb1894290fcb09363a9991496a68e29",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-referrer-390x664.png",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "dimensions": {
+        "width": 390,
+        "height": 664
+      },
+      "sha256": "ee0c86d6e53d7b23264ea4a1d9eeead57b111b0c725be732f3b2fe1e619eeec4",
+      "layout": {
+        "width": 390,
+        "height": 664,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-role-seeker-focused-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "b28eb14c661d58cad18776496e57b460f8cdfe413119e967d3a703ca94dfb386",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-role-referrer-focused-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "ac6855f74dad3f4c54265cfbd09208c7adbeb3d24667e8fb2c9229c6e9693c4e",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-sheet-tab-contained-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "1d57314b6ebba83dd5d2fd5bca9d4bb3226a4074b98bb3031dd180e3e8565270",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-failure-more-methods-keyboard-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "8c822591dd3088f685d62d9f81e22a3e905f8727a6124a7d8b8084ad7d958ba7",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-carried-intent-referrer-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "180826d67d91cc7758ecec18a83b5e0cea68aeaa564b845156b90ece1393a7d1",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-seeker-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "c75aca67fde450174019199a8a2dc7f537319b840249cd3725b91dd2ddb23da0",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-referrer-320x568.png",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "dimensions": {
+        "width": 320,
+        "height": 568
+      },
+      "sha256": "180826d67d91cc7758ecec18a83b5e0cea68aeaa564b845156b90ece1393a7d1",
+      "layout": {
+        "width": 320,
+        "height": 568,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-role-seeker-focused-1280x800.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "sha256": "3d58ad48e92d2f6fcdeaa407c837dfe04da1ea80b66b0a0ad21e865affe2be2b",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-role-referrer-focused-1280x800.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "sha256": "7acfe22d68baba7e5b569ab63b09c33c405296d68b691263fce07cca65936067",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-carried-intent-referrer-1280x800.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "sha256": "5dbf5173450ae11ec89e4ff8d66a9a6b40c7af992258168e93bea032e7be1a20",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-seeker-1280x800.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "sha256": "fc7cd387851ba06008c306be2b7917a15b7ccf77d9244f82ef884fce3f93a330",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    },
+    {
+      "file": "keyboard-storage-denied-referrer-1280x800.png",
+      "viewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "sha256": "d4db92e0de9db9da7e8b32bb22f82a6c34a39aa9e28089b4c3048cc73da255f8",
+      "layout": {
+        "width": 1280,
+        "height": 800,
+        "overflow": 0
+      }
+    }
+  ],
+  "failures": [
+    {
+      "name": "more-methods-keyboard",
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "storageDenied": false,
+      "message": "Native Tab did not focus control\n\nfalse !== true\n"
+    },
+    {
+      "name": "more-methods-keyboard",
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "storageDenied": false,
+      "message": "Native Tab did not focus control\n\nfalse !== true\n"
+    }
+  ],
+  "pageErrors": [],
+  "unexpectedAPI": [],
+  "blockedExternalRequests": 0,
+  "blockedWebSockets": 0,
+  "authMutationRequests": 0,
+  "limits": [
+    "No genuine authentication or provider/email completion",
+    "No screen-reader certification or physical-phone proof",
+    "Chromium, English, stated viewports only; not all browsers/languages",
+    "No production activation, referral creation or canonical-live proof"
+  ],
+  "preview": {
+    "port": 4311,
+    "ownedPID": 96133,
+    "stopped": true,
+    "sanitizedEnvironment": true,
+    "nodeEnv": "production",
+    "occupiedPortPolicy": "fail; never stop another process",
+    "exit": {
+      "code": 143,
+      "signal": null
+    }
+  },
+  "diagnostics": {
+    "previewErrors": [
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n",
+      "(!) %VITE_GIT_COMMIT_SHA% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_ENDPOINT% is not defined in env variables found in /index.html. Is the variable mistyped?\n(!) %VITE_ANALYTICS_WEBSITE_ID% is not defined in env variables found in /index.html. Is the variable mistyped?\n"
+    ],
+    "console": [
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": true,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": true,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": true,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 390,
+          "height": 664
+        },
+        "storageDenied": true,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": false,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": true,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": true,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": true,
+        "type": "warning",
+        "text": "Service Worker registration blocked by Playwright"
+      },
+      {
+        "viewport": {
+          "width": 320,
+          "height": 568
+        },
+        "storageDenied": true,
+        "type": "error",
+        "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      }
+    ],
+    "requestFailures": [],
+    "httpErrors": []
+  },
+  "previousRuns": [
+    {
+      "startedAt": "2026-12-02T04:28:44.004Z",
+      "finishedAt": "2026-12-02T04:30:34.779Z",
+      "passed": false,
+      "preview": {
+        "port": 4311,
+        "ownedPID": 82573,
+        "stopped": true,
+        "sanitizedEnvironment": true,
+        "occupiedPortPolicy": "fail; never stop another process",
+        "exit": {
+          "code": null,
+          "signal": "SIGTERM"
+        }
+      },
+      "failures": [
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Target page, context or browser has been closed\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "page.goto: Target page, context or browser has been closed"
+        },
+        {
+          "name": "harness",
+          "message": "browserContext.close: Target page, context or browser has been closed"
+        }
+      ],
+      "screenshots": [
+        {
+          "file": "keyboard-failure-direct-role-keyboard-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "50b3c736c54965b61d7099d35998c2b502d27dcad0e6b16f3cf7f084420fbabb",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        }
+      ],
+      "note": "Initial harness closed local Vite HMR and never rendered the app; local HMR is now allowed. Assertions unchanged."
+    },
+    {
+      "startedAt": "2026-12-02T04:42:34.323Z",
+      "finishedAt": "2026-12-02T04:52:30.425Z",
+      "passed": false,
+      "preview": {
+        "port": 4311,
+        "ownedPID": 30384,
+        "stopped": true,
+        "sanitizedEnvironment": true,
+        "occupiedPortPolicy": "fail; never stop another process",
+        "exit": {
+          "code": null,
+          "signal": "SIGTERM"
+        }
+      },
+      "failures": [
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "storage-denied-seeker",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": true,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "storage-denied-referrer",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": true,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "storage-denied-seeker",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": true,
+          "message": "locator.waitFor: Timeout 60000ms exceeded.\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "storage-denied-referrer",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": true,
+          "message": "locator.waitFor: Target page, context or browser has been closed\nCall log:\n  - waiting for locator('h1') to be visible\n"
+        },
+        {
+          "name": "harness",
+          "message": "browserContext.close: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> [home]/Library/Caches/ms-playwright/chromium_headless_shell-1234/chrome-headless-shell-mac-x64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forward-cache --disable-breakpad --disable-client-side-phishing-detection --disable-component-extensions-with-background-pages --disable-component-update --no-default-browser-check --disable-default-apps --disable-dev-shm-usage --disable-edgeupdater --disable-ex"
+        }
+      ],
+      "screenshots": [
+        {
+          "file": "keyboard-failure-direct-role-keyboard-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "250da1bd2c3404799c4f14a84d3f5bf9b0f272f7f8928420317fadbc89a4e17d",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-more-methods-keyboard-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "250da1bd2c3404799c4f14a84d3f5bf9b0f272f7f8928420317fadbc89a4e17d",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-carried-intent-referrer-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "250da1bd2c3404799c4f14a84d3f5bf9b0f272f7f8928420317fadbc89a4e17d",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-storage-denied-seeker-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "250da1bd2c3404799c4f14a84d3f5bf9b0f272f7f8928420317fadbc89a4e17d",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-storage-denied-referrer-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "250da1bd2c3404799c4f14a84d3f5bf9b0f272f7f8928420317fadbc89a4e17d",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-direct-role-keyboard-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "1b0c93eec710234de6108713b9eb379b3d7484bbbf1f588078f4513ada67a1c9",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-more-methods-keyboard-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "1b0c93eec710234de6108713b9eb379b3d7484bbbf1f588078f4513ada67a1c9",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-carried-intent-referrer-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "1b0c93eec710234de6108713b9eb379b3d7484bbbf1f588078f4513ada67a1c9",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-storage-denied-seeker-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "1b0c93eec710234de6108713b9eb379b3d7484bbbf1f588078f4513ada67a1c9",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        }
+      ],
+      "note": "Prior failed/incomplete execution retained; not accessibility acceptance. Current launcher matches the documented production NODE_ENV."
+    },
+    {
+      "startedAt": "2026-12-02T04:54:06.833Z",
+      "finishedAt": "2026-12-02T04:57:06.878Z",
+      "passed": false,
+      "preview": {
+        "port": 4311,
+        "ownedPID": 79998,
+        "stopped": true,
+        "sanitizedEnvironment": true,
+        "nodeEnv": "production",
+        "occupiedPortPolicy": "fail; never stop another process",
+        "exit": {
+          "code": 143,
+          "signal": null
+        }
+      },
+      "failures": [
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "message": "Native Tab did not focus control\n\nfalse !== true\n"
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "message": "Native Tab did not focus control\n\nfalse !== true\n"
+        }
+      ],
+      "screenshots": [
+        {
+          "file": "keyboard-role-seeker-focused-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "1e9e70d69441e97b54d7a6d033d4eebdb2c769c736d5d0d89d022fb4a295800c",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-role-referrer-focused-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "23046aeb03afc4e40b09d3d70145d5e651261f5965437516fe0e20b1dd74a2e1",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-sheet-tab-contained-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "0bf2c5d8a76e7e9c20246ddb69c5c5f5825d0afb84c1c3a96c327991e83f6813",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-more-methods-keyboard-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "309723ba905bef931faf50981ad6225af1865f85d453cacd38d710a731fbeb69",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-carried-intent-referrer-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "ee0c86d6e53d7b23264ea4a1d9eeead57b111b0c725be732f3b2fe1e619eeec4",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-seeker-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "2b53f39f73c0a4b40a0f53b78e7b8004ccb1894290fcb09363a9991496a68e29",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-referrer-390x664.png",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "dimensions": {
+            "width": 390,
+            "height": 664
+          },
+          "sha256": "ee0c86d6e53d7b23264ea4a1d9eeead57b111b0c725be732f3b2fe1e619eeec4",
+          "layout": {
+            "width": 390,
+            "height": 664,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-role-seeker-focused-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "b28eb14c661d58cad18776496e57b460f8cdfe413119e967d3a703ca94dfb386",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-role-referrer-focused-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "ac6855f74dad3f4c54265cfbd09208c7adbeb3d24667e8fb2c9229c6e9693c4e",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-sheet-tab-contained-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "1d57314b6ebba83dd5d2fd5bca9d4bb3226a4074b98bb3031dd180e3e8565270",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-failure-more-methods-keyboard-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "8c822591dd3088f685d62d9f81e22a3e905f8727a6124a7d8b8084ad7d958ba7",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-carried-intent-referrer-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "180826d67d91cc7758ecec18a83b5e0cea68aeaa564b845156b90ece1393a7d1",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-seeker-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "c75aca67fde450174019199a8a2dc7f537319b840249cd3725b91dd2ddb23da0",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-referrer-320x568.png",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "dimensions": {
+            "width": 320,
+            "height": 568
+          },
+          "sha256": "180826d67d91cc7758ecec18a83b5e0cea68aeaa564b845156b90ece1393a7d1",
+          "layout": {
+            "width": 320,
+            "height": 568,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-role-seeker-focused-1280x800.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "dimensions": {
+            "width": 1280,
+            "height": 800
+          },
+          "sha256": "3d58ad48e92d2f6fcdeaa407c837dfe04da1ea80b66b0a0ad21e865affe2be2b",
+          "layout": {
+            "width": 1280,
+            "height": 800,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-role-referrer-focused-1280x800.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "dimensions": {
+            "width": 1280,
+            "height": 800
+          },
+          "sha256": "7acfe22d68baba7e5b569ab63b09c33c405296d68b691263fce07cca65936067",
+          "layout": {
+            "width": 1280,
+            "height": 800,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-carried-intent-referrer-1280x800.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "dimensions": {
+            "width": 1280,
+            "height": 800
+          },
+          "sha256": "d4db92e0de9db9da7e8b32bb22f82a6c34a39aa9e28089b4c3048cc73da255f8",
+          "layout": {
+            "width": 1280,
+            "height": 800,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-seeker-1280x800.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "dimensions": {
+            "width": 1280,
+            "height": 800
+          },
+          "sha256": "fc7cd387851ba06008c306be2b7917a15b7ccf77d9244f82ef884fce3f93a330",
+          "layout": {
+            "width": 1280,
+            "height": 800,
+            "overflow": 0
+          }
+        },
+        {
+          "file": "keyboard-storage-denied-referrer-1280x800.png",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "dimensions": {
+            "width": 1280,
+            "height": 800
+          },
+          "sha256": "5dbf5173450ae11ec89e4ff8d66a9a6b40c7af992258168e93bea032e7be1a20",
+          "layout": {
+            "width": 1280,
+            "height": 800,
+            "overflow": 0
+          }
+        }
+      ],
+      "source": {
+        "gitSHA": "6fc918b2652407193f9288a3ce99464b9d881c9b",
+        "candidate": true,
+        "mode": "production",
+        "origin": "[url]",
+        "authentication": "signed-out; controlled transport simulations only",
+        "diskSwitchesFalse": true,
+        "transforms": [
+          {
+            "file": "client/src/pages/Home.tsx",
+            "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+            "to": "<HomeView mobileLandingEnabled={true} />",
+            "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+            "matches": 1,
+            "transformed": true
+          },
+          {
+            "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+            "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+            "to": "mobileSignInEnabled = true",
+            "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+            "matches": 1,
+            "transformed": true
+          }
+        ]
+      },
+      "harnessSHA256": "d137ec05a87707fbd151cb19846a858b27d1a2e0e286a03f0fd0cc14b21139c8",
+      "scenarios": [
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "passed": true,
+          "seekerTab": {
+            "tabs": 3,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 133,
+                "width": 358,
+                "height": 80
+              }
+            }
+          },
+          "referrerTab": {
+            "tabs": 1,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 225,
+                "width": 358,
+                "height": 80
+              }
+            }
+          },
+          "seekerPNG": "keyboard-role-seeker-focused-390x664.png",
+          "referrerPNG": "keyboard-role-referrer-focused-390x664.png",
+          "enterActivatedBothRoles": true
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "passed": false,
+          "failure": "Native Tab did not focus control\n\nfalse !== true\n",
+          "failurePNG": "keyboard-failure-more-methods-keyboard-390x664.png"
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": false,
+          "passed": true,
+          "heading": "Sign in with your work email.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 293,
+                "width": 358,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-carried-intent-referrer-390x664.png",
+          "storageDeniedAccesses": null
+        },
+        {
+          "name": "storage-denied-seeker",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in to get referred.",
+          "emailLabel": "seeker-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 201,
+                "width": 358,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-seeker-390x664.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        },
+        {
+          "name": "storage-denied-referrer",
+          "viewport": {
+            "width": 390,
+            "height": 664
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in with your work email.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 293,
+                "width": 358,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-referrer-390x664.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        },
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "passed": true,
+          "seekerTab": {
+            "tabs": 3,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 133,
+                "width": 288,
+                "height": 80
+              }
+            }
+          },
+          "referrerTab": {
+            "tabs": 1,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 225,
+                "width": 288,
+                "height": 98
+              }
+            }
+          },
+          "seekerPNG": "keyboard-role-seeker-focused-320x568.png",
+          "referrerPNG": "keyboard-role-referrer-focused-320x568.png",
+          "enterActivatedBothRoles": true
+        },
+        {
+          "name": "more-methods-keyboard",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "passed": false,
+          "failure": "Native Tab did not focus control\n\nfalse !== true\n",
+          "failurePNG": "keyboard-failure-more-methods-keyboard-320x568.png"
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": false,
+          "passed": true,
+          "heading": "Sign in with your work email.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 293,
+                "width": 288,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-carried-intent-referrer-320x568.png",
+          "storageDeniedAccesses": null
+        },
+        {
+          "name": "storage-denied-seeker",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in to get referred.",
+          "emailLabel": "seeker-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 201,
+                "width": 288,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-seeker-320x568.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        },
+        {
+          "name": "storage-denied-referrer",
+          "viewport": {
+            "width": 320,
+            "height": 568
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in with your work email.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 4,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 16,
+                "y": 293,
+                "width": 288,
+                "height": 48
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-referrer-320x568.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        },
+        {
+          "name": "direct-role-keyboard",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "storageDenied": false,
+          "passed": true,
+          "seekerTab": {
+            "tabs": 5,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 416,
+                "y": 285,
+                "width": 218,
+                "height": 100
+              }
+            }
+          },
+          "referrerTab": {
+            "tabs": 1,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 646,
+                "y": 285,
+                "width": 218,
+                "height": 100
+              }
+            }
+          },
+          "seekerPNG": "keyboard-role-seeker-focused-1280x800.png",
+          "referrerPNG": "keyboard-role-referrer-focused-1280x800.png",
+          "enterActivatedBothRoles": true
+        },
+        {
+          "name": "carried-intent-referrer",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "storageDenied": false,
+          "passed": true,
+          "heading": "Sign in to find or give a referral.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 6,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 437,
+                "y": 721.96875,
+                "width": 406,
+                "height": 40
+              }
+            }
+          },
+          "file": "keyboard-carried-intent-referrer-1280x800.png",
+          "storageDeniedAccesses": null
+        },
+        {
+          "name": "storage-denied-seeker",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in to find or give a referral.",
+          "emailLabel": "seeker-email",
+          "emailTab": {
+            "tabs": 7,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 437,
+                "y": 574,
+                "width": 406,
+                "height": 40
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-seeker-1280x800.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        },
+        {
+          "name": "storage-denied-referrer",
+          "viewport": {
+            "width": 1280,
+            "height": 800
+          },
+          "storageDenied": true,
+          "passed": true,
+          "heading": "Sign in to find or give a referral.",
+          "emailLabel": "goal-otp-referrer-email",
+          "emailTab": {
+            "tabs": 6,
+            "focus": {
+              "active": true,
+              "focusVisible": true,
+              "outlineStyle": "none",
+              "outlineWidth": "3px",
+              "outlineColor": "rgb(10, 10, 10)",
+              "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px",
+              "box": {
+                "x": 437,
+                "y": 721.96875,
+                "width": 406,
+                "height": 40
+              }
+            }
+          },
+          "file": "keyboard-storage-denied-referrer-1280x800.png",
+          "storageDeniedAccesses": {
+            "localStorage": 5,
+            "sessionStorage": 1
+          }
+        }
+      ],
+      "note": "Historical failed/incomplete run; not current acceptance. Per-run failures and preview PID retained."
+    }
+  ],
+  "source": {
+    "gitSHA": "6fc918b2652407193f9288a3ce99464b9d881c9b",
+    "candidate": true,
+    "mode": "production",
+    "origin": "http://127.0.0.1:4311",
+    "authentication": "signed-out; controlled transport simulations only",
+    "diskSwitchesFalse": true,
+    "transforms": [
+      {
+        "file": "client/src/pages/Home.tsx",
+        "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+        "to": "<HomeView mobileLandingEnabled={true} />",
+        "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+        "matches": 0,
+        "transformed": false
+      },
+      {
+        "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+        "to": "mobileSignInEnabled = true",
+        "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+        "matches": 0,
+        "transformed": false
+      }
+    ]
+  },
+  "harnessSHA256": "9fee190bb977efbbb289bb7a6a771c84d9845b3e79abf1a1eb32b78a7c3f04d4",
+  "browserVersion": "151.0.7922.34",
+  "sourceAfter": {
+    "gitSHA": "6fc918b2652407193f9288a3ce99464b9d881c9b",
+    "candidate": true,
+    "mode": "production",
+    "origin": "http://127.0.0.1:4311",
+    "authentication": "signed-out; controlled transport simulations only",
+    "diskSwitchesFalse": true,
+    "transforms": [
+      {
+        "file": "client/src/pages/Home.tsx",
+        "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+        "to": "<HomeView mobileLandingEnabled={true} />",
+        "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+        "matches": 1,
+        "transformed": true
+      },
+      {
+        "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+        "to": "mobileSignInEnabled = true",
+        "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+        "matches": 1,
+        "transformed": true
+      }
+    ]
+  },
+  "finishedAt": "2026-12-02T05:01:58.626Z",
+  "passed": false
+}
