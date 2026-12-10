@@ -2927,8 +2927,8 @@
       "tier": 1,
       "lane": "warm-ui",
       "branch": "agent/queue/warm-ui",
-      "status": "todo",
-      "syncedTo": "D-477",
+      "status": "done",
+      "syncedTo": "D-503",
       "dependsOn": [
         "WARM-contracts"
       ],
