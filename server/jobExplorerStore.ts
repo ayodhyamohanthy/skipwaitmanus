@@ -7,6 +7,7 @@ import {
   jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
   type JobsResultsFacets, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
+import { buildJobTitleTermGroups, buildPhraseCollapsedGroups } from "../shared/jobTitleTerms";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFilter } from "./jobPlaceFilter";
@@ -45,11 +46,31 @@ const source = sql`FROM catalogJobs j
 const cutoff = (now: Date, days: number) => new Date(now.getTime() - days * 86_400_000);
 const recent = (now: Date, days: number) => sql`j.publishedAt IS NOT NULL AND j.publishedAt >= ${cutoff(now, days)} AND j.publishedAt <= ${now}`;
 
+function titleSearchPredicate(rawQuery: string): SQL {
+  const pattern = likeSearchPattern(rawQuery);
+  // Keep raw SQL-injection or LIKE-wildcard probes as the single 4-column LIKE check rather than splitting punctuation into tokens.
+  if (/[%_'\\;]/.test(rawQuery) || /--/.test(rawQuery)) {
+    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+  }
+  const groups = buildJobTitleTermGroups(rawQuery);
+  const needsExpansion = groups.length > 1 || (groups.length === 1 && (groups[0]!.length > 1 || groups[0]![0] !== rawQuery.trim().toLowerCase()));
+  if (!needsExpansion) {
+    return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`;
+  }
+  const renderGroups = (gList: string[][]) => sql`(${sql.join(
+    gList.map(group => sql`(${sql.join(group.map(term => sql`j.title LIKE ${likeSearchPattern(term)}`), sql` OR `)})`),
+    sql` AND `,
+  )})`;
+  const everyWordInTitle = renderGroups(groups);
+  const collapsed = buildPhraseCollapsedGroups(rawQuery);
+  const expanded = collapsed ? sql`${everyWordInTitle} OR ${renderGroups(collapsed)}` : everyWordInTitle;
+  return sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern} OR ${expanded})`;
+}
+
 function predicates(query: JobsResultsQuery, now: Date, except?: Dimension, locationFilter?: SQL): SQL {
   const clauses: SQL[] = [sql`j.closedAt IS NULL`, sql`s.status = 'verified'`, sql`c.status = 'listed'`];
   if (query.q) {
-    const pattern = likeSearchPattern(query.q);
-    clauses.push(sql`(j.title LIKE ${pattern} OR j.snippet LIKE ${pattern} OR c.name LIKE ${pattern} OR j.locations LIKE ${pattern})`);
+    clauses.push(titleSearchPredicate(query.q));
   }
   if (query.location && except !== "locations") clauses.push(locationFilter ?? sql`FALSE`);
   if (query.workMode && except !== "workModes") clauses.push(sql`j.workMode = ${query.workMode}`);

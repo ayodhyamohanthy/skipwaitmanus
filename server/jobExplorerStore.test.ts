@@ -83,11 +83,12 @@ describe("job explorer SQL plan", () => {
   it("makes each of the five facets disjunctive while preserving q and the other four filters", () => {
     const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
     const own = { locations: "London", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
+    const qParams = ["%engineer%", "%engineer%", "%engineer%", "%engineer%", "%engineer%", "%developer%", "%dev%"];
     for (const key of ["locations", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
       const statement = render(plan.facets[key]);
       const start = key === "posted" ? 1 : 0;
-      expect(statement.params.slice(start, start + 4)).toEqual(Array(4).fill("%engineer%"));
+      expect(statement.params.slice(start, start + qParams.length)).toEqual(qParams);
       if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
       for (const [other, active] of Object.entries(own)) {
         if (other !== key) expect(statement.params).toContainEqual(active);
@@ -95,7 +96,25 @@ describe("job explorer SQL plan", () => {
       if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
       expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
     }
-    expect(render(plan.total).params).toEqual(["%engineer%", "%engineer%", "%engineer%", "%engineer%", "London", "hybrid", 7, jobFunction, own.posted, now]);
+    expect(render(plan.total).params).toEqual([...qParams, "London", "hybrid", 7, jobFunction, own.posted, now]);
+  });
+
+  it("P0-title-search (D-500): expands multi-word, hyphenated and synonym title queries into bounded AND-of-OR title LIKE predicates", () => {
+    const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).total);
+    expect(fe.sql).toContain("AND");
+    expect(fe.params).toContain("%frontend%");
+    expect(fe.params).toContain("%front-end%");
+    expect(fe.params).toContain("%engineer%");
+    expect(fe.params).toContain("%developer%");
+
+    const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).total);
+    expect(sde.params).toContain("%software engineer%");
+    expect(sde.params).toContain("%software development engineer%");
+    expect(sde.params).toContain("%ii%");
+
+    const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).total);
+    expect(srPm.params).toContain("%senior%");
+    expect(srPm.params).toContain("%pm%");
   });
 
 
