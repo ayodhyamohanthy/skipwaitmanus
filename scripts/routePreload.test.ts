@@ -150,7 +150,7 @@ describe("withoutLandingFontPreloads (Refs #2344)", () => {
     const html = withoutLandingFontPreloads(template);
     expect(template).toContain('href="/brand/landing/fonts/sw-instrument-sans-500.woff2"');
     expect(html).not.toContain("/brand/landing/fonts/");
-    const tags = (value: string) => [...value.matchAll(/<(?:link|meta|script)\b[^>]*>/g)].map(match => match[0]);
+    const tags = (value: string) => [...value.matchAll(/<(?:link|meta|script)\b[^>]*>/gi)].map(match => match[0]);
     expect(tags(template).filter(tag => !tag.includes("/brand/landing/fonts/"))).toEqual(tags(html));
     expect(html.replace(/\s+/g, "")).toBe(template.replace(/[ \t]*<link\b[^>]*\/brand\/landing\/fonts\/[^>]*>/g, "").replace(/\s+/g, ""));
   });
