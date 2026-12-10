@@ -46,3 +46,7 @@ Steps:
 - Captures of `/explore/go-neutrinos` and `/jobs?q=Neutrinos` after release.
 
 No migration, money or sign-in change.
+
+## Status
+
+JOBS-neutrinos-board: in progress — GPT-6.1 Sol · 66b2 — 2026-12-11 — branch agent/queue/jobs-neutrinos-board; source discovery and runtime/live proof pending.
