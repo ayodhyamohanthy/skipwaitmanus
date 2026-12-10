@@ -34,7 +34,7 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
   return (
     <li className="border-b border-g-hairline py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="underline-offset-[3px] hover:underline">{company.name}</Link></h3>
+        <h3 className="text-g-heading text-g-ink"><Link href={`/explore/${company.slug}`} className="inline-flex min-h-6 items-center underline-offset-[3px] hover:underline">{company.name}</Link></h3>
         <p className="text-g-meta text-g-ink-2">{connections.length === 1 ? "1 person you know" : `${connections.length} people you know`}</p>
       </div>
       {isWaiting ? (
@@ -63,7 +63,7 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
           : <Link href={`/explore/${company.slug}`} className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Ask for a referral at {company.name}</Link>}
       </div>
       <details className="mt-2">
-        <summary className="cursor-pointer text-g-meta text-g-ink-2">Show the message</summary>
+        <summary className="min-h-6 cursor-pointer py-1 text-g-meta text-g-ink-2">Show the message</summary>
         <p className="mt-1 whitespace-pre-wrap break-words text-g-meta text-g-ink">{message}</p>
       </details>
     </li>
