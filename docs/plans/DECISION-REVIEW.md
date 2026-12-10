@@ -2499,3 +2499,36 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 | D-300 | 9/10 | Shared bookkeeping is preserved through tested integration. |
 
 - Cursor D-301. Strongest counterargument: the phone repair is useful but does not fulfill signed-in hosted checkout, canonical release or the 24-hour watch; draft and switch-off remain until those checks pass. No new owner-reserved call or policy is proposed.
+
+### 2026-12-10, Codex GPT-6 · 278a (supply-migration prerequisite recovery)
+
+- Receipt: official UNBLOCK on `agent/architect/flywheel-supply-migration`, inherited empty claim `eba4031b9`, main `6377d88fa4567cc9f7689992b2d4d402c3630240`. Current entry docs, continuity/collaboration, packet, prior #2357 outcomes, register through D-503 and main E2E/production-migration logs read. Main CI 48496397727 applies 0137, then 73/0 migrations, database ready and 427 journeys; existing reasons-coach enum-rendering warnings remain. #2357 still conflicts and needs exact-head proof. No implementation takeover, schema/runtime change, production 0141 receipt or activation is claimed.
+- Since the retained review: D-481 9/10 (finish actual sandbox journeys); D-482 8/10 (prove provisioned device/inbox services); D-483 8/10 (one provider with deterministic fallback); D-484–485 9/10 (stand-in request-contract proof before real provider); D-486–489 8/10 (phone/notification timing still needs live evidence); D-490–493 9/10 (basic-flow repair with truthful state); D-494 8/10 (bounded work-email staleness); D-495–499 9/10 (first-proof/passkey/source/error acceptance); D-500 10/10 urgency; D-501 8/10 execution; D-502 10/10 urgency, founder-dashboard-only; D-503 8/10 plan against 10/10 global-search goal. No owner-reserved change proposed.
+- First-five registry-open foundations: D-019/D-153 10/10 correctness/truth constraints; D-360/D-363/D-431/D-452 9/10 pending permitted-source/fallback evidence; D-500 10/10 urgency, D-503 8/10 pending complete/hourly/scale proof. Assigned task retains D-473 9/10, D-457 10/10 revenue constraint and D-497 10/10 proof-before-immediate-release constraint. Current main cures its historical prerequisite; candidate migration proof remains separate.
+- Human: seeker wants an accurate earned allowance without disturbing paid units, employee expects private voluntary participation. Uncertainty reduction and autonomy (`docs/PSYCHOLOGY.md`) support preserving uniqueness/replay/FK/drift checks and SQL-first production proof. The docs-only ruling has no viewport, locale, accessible-control, loading/empty/error/offline delta. Downstream audience journeys remain required; no Gauge/Agent surface score applies.
+- Next twenty extant entries from cursor D-301, applying current D-309/D-370 amendments, without restoring historical model/review holds:
+
+| Decision | Rating | Current evidence/action |
+| --- | --- | --- |
+| D-301 | 9/10 | Clear a routing deadlock without inventing product proof. |
+| D-302 | 9/10 | Separate a real repair from its unblock; exact CI remains. |
+| D-303 | 9/10 | Contract headings and their consumers must agree. |
+| D-304 | 9/10 | Keep the existing repair carrier and behavioral oracle. |
+| D-306 | 9/10 | Empty markers cannot invalidate substantive evidence. |
+| D-307 | 9/10 | Read the exact failed gate; do not waive current CI. |
+| D-308 | 10/10 constraint | Unsupported owner attribution cannot establish a hold. |
+| D-309 | 10/10 constraint | Isolated parallel work preserves ownership and integration. |
+| D-310 | 9/10 | Use the already recorded bounded correction. |
+| D-311 | 10/10 constraint | Report genuine author/operator provenance separately. |
+| D-312 | 10/10 constraint | A scoped claim exception grants no general dispatch bypass. |
+| D-313 | 10/10 constraint | Qualified source evidence precedes a bound dispatch. |
+| D-314 | 10/10 constraint | Shared files permit isolated builds and tested integration. |
+| D-315 | 9/10 | Build ahead without landing before required outputs. |
+| D-316 | 9/10 | Recheck holds against the evidence that releases them. |
+| D-317 | 9/10 | Built and activated remain distinct proven states. |
+| D-318 | 10/10 constraint | Clearing registry scope does not cure a source mismatch. |
+| D-319 | 9/10 | Truthful admission precedes redesign completion. |
+| D-320 | 10/10 constraint | Private evidence stays private; missing proof stays explicit. |
+| D-321 | 9/10 | Coordination owns follow-through without becoming a gate. |
+
+- Cursor D-322. Strongest counterargument: green main cannot certify #2357's old SQL candidate. Resolve only the obsolete 0137 hold; preserve exact-head required CI, verified production application and later model/readiness acceptance with rewards off. No new product policy or D-ID.
