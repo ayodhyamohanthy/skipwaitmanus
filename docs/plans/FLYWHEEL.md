@@ -409,6 +409,7 @@ Raw full-suite, isolation, baseline-comparison and final-check logs remain in
 the approved temporary `flywheel-supply-contracts-96b3-logs/` directory; the
 last run is `focused-three-changed-20261206-final.log`. The full gate remains
 incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
+runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
 
 ### 8.11 December 10 migration-prerequisite recovery (Codex GPT-6 · 278a)
 
@@ -465,5 +466,3 @@ executable before/after comparison proves only this task's `syncedTo`
 changed. `git diff --check` and decision-ID validation pass. The diff is four
 documentation files only; no manifest, SQL or runtime file changes. These
 checks prove the ruling's consistency, not #2357's pending acceptance.
-
-runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
