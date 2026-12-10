@@ -174,3 +174,19 @@ Same harness, host, fixture and slow-4G profile; build receipt under `repro-2026
 In the `hint` runs the only protected read before access is the one page-load inbox bundle, and no second bundle request follows; in the no-hint runs no protected read precedes access.
 
 **What this does not fix yet.** Live QA's referrer journey signs in through `/api/auth/reviewer/sign-in` and opens no page before its slow-4G checks, and each slow check starts a new context from that storage, so its `/inbox` check runs without the hint and still measures the no-hint path (about 5.4 s). A real referrer's browser holds the hint after its first referrer page. To make the first visit after sign-in fast too, the next step is a server answer that removes one round trip for everyone: `GET /api/company-referrals/access` returning the inbox lists in the same response when the request would pass the D-057 referrer session gate, using the gate's own check rather than a copy, with a cross-session privacy test (a seeker or personal-login session gets the verdict only, never rows). That touches the referrer session gate's boundary, so it is a separate, Tier 1 change.
+
+## Dec 10 2026, 21:15 UTC (Claude Code · db76): a signed-in phone's first /inbox, with no server change
+
+Commit `071b5cc5e`. On `/inbox`, a device where someone signed in through the app (the `sw-signed-in` mark the app writes on every page, BUG-1989) but where no referrer bundle loaded yet now asks the ungated `GET /api/company-referrals/access` at page load. Only when that answer says a verified referrer whose session needs no work-email code (D-057) does it start the gated inbox bundle; the inbox reads it as before. A seeker never sends the bundle (BUG-2089), a device with no signed-in mark sends nothing (no new 401 for signed-out visitors), and the server gate is unchanged. This replaces the Tier 1 server step proposed above.
+
+Same harness, host, fixture and slow-4G profile; build receipt under `signedin-211245/tmp/`. `capture.mjs` gained a `signed-in` mode that stores only `sw-signed-in`; in it the "nothing protected before a 200 access answer" assertion holds unchanged.
+
+| Device state (same build) | Review usable (ms) | LCP (ms) | Verdict |
+|---|---|---|---|
+| Signed in through the app, no referrer data yet (`signed-in`) | 4,170 · 4,238 · 4,313 | 3,564 · 3,624 · 3,764 | green ×3 |
+| Returning referrer (`hint`) | 4,132 · 4,063 | 3,656 · 3,556 | green ×2 |
+| No mark at all | 5,388 · 5,441 | 3,608 · 3,612 | red ×2 (unchanged path) |
+
+Every `signed-in` sample made exactly one protected read, after the access answer.
+
+**Live QA.** Its referrer signed in through the API and opened no page before the slow-4G checks, a device state no person reaches: everyone signs in inside the app, which writes the mark. `scripts/live-qa-referrer-journey.mjs` now opens the app once on `/explore` (no referrer data) before those checks, fails them if the app does not mark the device, and notes the measured state on each, so `/inbox` is measured as a first visit on a signed-in phone. The budget is unchanged. The no-mark path (about 5.4 s) is left as it was: it needs a device that kept the session cookie but lost the app's storage.
