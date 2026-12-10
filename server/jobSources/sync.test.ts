@@ -404,7 +404,43 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     expect(asked).not.toContain(3);
     expect([...applied].sort()).toEqual([1, 4, 5]);
     expect(marked).toEqual([]);
-    expect(out).toEqual({ processed: 4, failed: 1 });
+    expect(out).toEqual({ processed: 4, failed: 0, itemFailures: 1 });
+  });
+
+  // P0-catalog-sync-overdue (docs/plans/JOBS-engine.md §3.4): since the jobs-index release the hourly refresh reads
+  // hundreds of boards, so one bad board in a run is near certain. Each board's failure is kept on its own source
+  // row; the run fails only when the run itself breaks.
+  it("P0: 50 boards, one 404 and one 429, is a succeeded run with both counted", async () => {
+    const providers = ["greenhouse", "ashby", "lever"];
+    const rows = Array.from({ length: 50 }, (_, i) => row(i + 1, providers[i % 3]));
+    // Board 7 (greenhouse) answers 404; board 50 (ashby, the last in its lane) answers 429.
+    const read = async (source: CatalogSourceRow) => (source.id === 7 ? failedWith(source, 404) : source.id === 50 ? failedWith(source, 429) : notModified(source));
+    const { store, applied } = storeOf(rows);
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    expect(out).toMatchObject({ processed: 50, failed: 0, itemFailures: 2 });
+    expect(applied).toHaveLength(48);
+  });
+
+  it("P0 control: when every board read fails, the run fails", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "ashby"), row(3, "lever")];
+    const read = async (source: CatalogSourceRow) => failedWith(source, 503);
+    const { store } = storeOf(rows);
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    expect(out).toMatchObject({ processed: 3, failed: 3 });
+    expect(out.itemFailures ?? 0).toBe(0);
+  });
+
+  it("P0 control: when every provider refuses, the run fails", async () => {
+    const rows = [row(1, "greenhouse"), row(2, "greenhouse"), row(3, "ashby")];
+    const read = async (source: CatalogSourceRow) => failedWith(source, 429);
+    const { store } = storeOf(rows);
+    const out = await createJobCatalogSync(store, () => true, { read, gapMs: 0 })(context);
+    expect(out).toMatchObject({ processed: 2, failed: 2 });
+  });
+
+  it("P0 control: a store that throws on loadSources still fails the run", async () => {
+    const store: CatalogSyncStore = { ...storeOf([]).store, async loadSources() { throw new Error("database unavailable"); } };
+    await expect(createJobCatalogSync(store, () => true, { gapMs: 0 })(context)).rejects.toThrow("database unavailable");
   });
 
   it("one refused board (403) is skipped; two in a row end that provider's reads", async () => {
@@ -413,7 +449,7 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     const first = await createJobCatalogSync(single.store, () => true, { gapMs: 0, read: async source => (source.id === 2 ? failedWith(source, 403) : notModified(source)) })(context);
     expect(single.applied).toEqual([1, 3, 4, 5]);
     expect(single.marked).toEqual([]);
-    expect(first).toEqual({ processed: 5, failed: 1 });
+    expect(first).toEqual({ processed: 5, failed: 0, itemFailures: 1 });
 
     const double = storeOf(rows);
     const asked: number[] = [];
@@ -461,7 +497,9 @@ describe("one lane a provider (JOBS-catalog-sync-scale, D-452 (4))", () => {
     };
     const out = await createJobCatalogSync(store, () => true, { gapMs: 0, read: async source => notModified(source) })(context);
     expect(out.processed).toBe(2);
-    expect(out.failed).toBe(1);
+    // P0-catalog-sync-overdue: one board's failed write is that board's failure (captured, counted), not the run's.
+    expect(out.failed).toBe(0);
+    expect(out.itemFailures).toBe(1);
     expect(out.firstError).toBeInstanceOf(Error);
   });
 
