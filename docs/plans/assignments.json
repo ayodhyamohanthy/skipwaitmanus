@@ -18301,6 +18301,10 @@
         "client/src/pages/jobs/JobsResultsPage.tsx",
         "client/src/pages/jobs/JobsResultsPage.test.tsx",
         "client/src/pages/alertsGoal.test.tsx",
+        "shared/seekerJobAlerts.ts",
+        "shared/seekerJobAlertsWire.test.ts",
+        "client/src/components/alerts/savedJobAlertsApi.ts",
+        "client/src/components/alerts/savedJobAlertsApi.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/ALERTS-referrer-joins.md",
         "docs/plans/assignments.json"
