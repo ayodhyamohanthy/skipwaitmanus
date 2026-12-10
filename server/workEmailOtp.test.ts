@@ -355,4 +355,16 @@ describe("sign-in email codes after the P0 (D-491)", () => {
     expect(capture.mock.calls[0][1]).toEqual({ event: "otp_send", plane: "w", latencyMs: 5_001, outcome: "sent", requestId: "b" });
     expect(String(log.mock.calls[0][0])).toBe(JSON.stringify({ event: "otp_send", plane: "r", latencyMs: 900, outcome: "sent", requestId: "a" }));
   });
+
+  it("logs an address that never receives mail as suppressed, not as a failure, and does not page Sentry for it", async () => {
+    connectedDatabase();
+    const lines: Array<{ outcome: string }> = [];
+    const result = await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "suppressed" })), now: () => at, logSend: line => lines.push(line) }).sendCode("ref@acme.com", { ip: "198.51.100.7" });
+    expect(result).toEqual({ sent: false, reason: "delivery_failed" });
+    expect(lines.map(line => line.outcome)).toEqual(["suppressed"]);
+    const log = vi.fn(), capture = vi.fn();
+    reportOtpSend({ event: "otp_send", plane: "s", latencyMs: 3, outcome: "suppressed" }, { log, capture });
+    expect(log).toHaveBeenCalledOnce();
+    expect(capture).not.toHaveBeenCalled();
+  });
 });

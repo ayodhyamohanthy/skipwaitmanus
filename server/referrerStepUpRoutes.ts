@@ -129,7 +129,7 @@ async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, 
     sendCode: async ({ to, code }) => {
       const started = Date.now();
       const result = await sendTransactionalEmail({ to, ...otpEmailMessage(code) }).catch(() => ({ sent: false, reason: "delivery_failed" as const }));
-      try { reportOtpSend({ event: "otp_send", plane: "w", latencyMs: Math.max(0, Date.now() - started), outcome: result.sent ? "sent" : result.reason === "not_configured" ? "not_configured" : "delivery_failed", ...("requestId" in result && result.requestId ? { requestId: result.requestId } : {}) }); } catch { /* the line never changes the answer */ }
+      try { reportOtpSend({ event: "otp_send", plane: "w", latencyMs: Math.max(0, Date.now() - started), outcome: result.sent ? "sent" : result.reason === "not_configured" ? "not_configured" : result.reason === "suppressed" ? "suppressed" : "delivery_failed", ...("requestId" in result && result.requestId ? { requestId: result.requestId } : {}) }); } catch { /* the line never changes the answer */ }
       return result;
     },
     consumeLimits: async (keys, now) => consumeLimits(await database(), [

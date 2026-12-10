@@ -19,13 +19,15 @@ export type OtpVerifyResult =
 /** Which sign-in asked: seeker code (`s`), referrer work-email login (`r`), or a work-email code inside the portal (`w`). */
 export type OtpSendPlane = "s" | "r" | "w";
 /** One line per code email sent (D-491 (6)): no email address, code or link. */
-export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed"; requestId?: string };
+export type OtpSendLine = { event: "otp_send"; plane: OtpSendPlane; latencyMs: number; outcome: "sent" | "not_configured" | "delivery_failed" | "suppressed"; requestId?: string };
 const SLOW_SEND_MS = 5_000;
 /** Writes the send line and reports a slow or failed send to Sentry with the same fields. */
 export function reportOtpSend(line: OtpSendLine, sinks: { log?: (text: string) => void; capture?: (error: Error, context: Record<string, unknown>) => void } = {}): void {
   const log = sinks.log ?? (text => console.info(text));
   const capture = sinks.capture ?? captureServerError;
   log(JSON.stringify(line));
+  // An address that never receives mail (the demo reviewer accounts) is not a provider failure.
+  if (line.outcome === "suppressed") return;
   if (line.outcome !== "sent") capture(new Error("Sign-in code email was not sent"), { ...line });
   else if (line.latencyMs > SLOW_SEND_MS) capture(new Error("Sign-in code email took longer than 5 seconds"), { ...line });
 }
@@ -237,7 +239,7 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
       const code = String(randomInt(0, 1_000_000)).padStart(6, "0");
       const startedAt = now();
       const delivery: { sent: boolean; reason: string; requestId?: string } = await sendEmail({ to: email, code, ...(context.seeker ? { seeker: true } : {}) }).catch(() => ({ sent: false, reason: "delivery_failed" }));
-      const outcome = delivery.sent ? "sent" : delivery.reason === "not_configured" ? "not_configured" : "delivery_failed";
+      const outcome: OtpSendLine["outcome"] = delivery.sent ? "sent" : delivery.reason === "not_configured" ? "not_configured" : delivery.reason === "suppressed" ? "suppressed" : "delivery_failed";
       try {
         logSend({ event: "otp_send", plane: context.plane ?? (context.seeker ? "s" : "r"), latencyMs: Math.max(0, now() - startedAt), outcome, ...(delivery.requestId ? { requestId: delivery.requestId } : {}) });
       } catch { /* the send line never changes the answer */ }

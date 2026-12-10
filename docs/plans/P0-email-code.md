@@ -73,4 +73,4 @@ One line per code email, written with `console.info` as JSON; no email address, 
 {"event":"otp_send","plane":"s","latencyMs":1234,"outcome":"sent","requestId":"<ZeptoMail request_id>"}
 ```
 
-`plane` is `s` (seeker code), `r` (referrer work-email login) or `w` (in-portal work-email code and step-up). A send over 5 s, or one that is not sent, also goes to Sentry with the same fields. Production sample: pending release.
+`plane` is `s` (seeker code), `r` (referrer work-email login) or `w` (in-portal work-email code and step-up). `outcome` is `sent`, `delivery_failed`, `not_configured` or `suppressed` (an address that never receives mail, such as a demo reviewer account). A send over 5 s, or a failed or unconfigured one, also goes to Sentry with the same fields; a suppressed one does not. Production sample: pending release.
