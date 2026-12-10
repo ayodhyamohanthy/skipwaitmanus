@@ -40,4 +40,4 @@ Playwright release whose dependency list supports 26.04, and is its own change.
 
 ## Status
 
-- OPS-ci-runner-pin: in progress — Claude Code · db76 — 2026-12-10 — branch agent/queue/ops-ci-runner-pin
+- OPS-ci-runner-pin: done — `47601dca2` — Claude Code · db76 — 2026-12-10 — ten Playwright jobs on ubuntu-24.04, every other job unchanged; `scripts/ciMarkerSkip.test.ts` pins it (red first) and 379 workflow-contract tests pass; this pull request's own e2e journeys run is the image proof.
