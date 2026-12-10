@@ -143,6 +143,22 @@ describe("scheduled job runner: failures", () => {
     expect(capture).toHaveBeenCalledWith(cause, expect.objectContaining({ failed: 2 }));
   });
 
+  it("P0-catalog-sync-overdue: item failures already recorded on their own rows are counted, never the verdict", async () => {
+    const { store, rows } = memoryStore();
+    const capture = vi.fn();
+    const result = await runScheduledJob(job(async () => ({ processed: 48, failed: 0, itemFailures: 2, firstError: new Error("board 17 answered 404") })), deps(store, T0, capture));
+    expect(result).toMatchObject({ outcome: "ran", processed: 48, failed: 2 });
+    expect(rows[0]).toMatchObject({ status: "succeeded", processedCount: 48, failedCount: 2, error: null });
+    expect(capture).not.toHaveBeenCalled();
+  });
+
+  it("P0-catalog-sync-overdue control: a run that fails as a whole still fails, with its item failures counted too", async () => {
+    const { store, rows } = memoryStore();
+    const result = await runScheduledJob(job(async () => ({ processed: 0, failed: 3, itemFailures: 1 })), deps(store, T0));
+    expect(result).toMatchObject({ outcome: "failed", failed: 4 });
+    expect(rows[0]).toMatchObject({ status: "failed", failedCount: 4, error: "3 item(s) failed" });
+  });
+
   it("reports a run whose lease was lost before it could record its outcome", async () => {
     const { store, rows } = memoryStore();
     const capture = vi.fn();

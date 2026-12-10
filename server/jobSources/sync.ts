@@ -28,6 +28,7 @@ import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
+import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
   createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch,
@@ -89,17 +90,23 @@ export type CatalogSyncStore = {
   markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
 
+/**
+ * The one place a provider row becomes a catalog row, for every adapter. P0-catalog-field-clamp (JOBS-engine §3.5):
+ * the title, location and department are fitted to their columns here, so one long field can no longer make MySQL
+ * refuse the board. The places, work mode, level and function were read from the provider's full text before the cut.
+ */
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
   const level = assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl });
+  const fitted = fitCatalogFields(job);
   return {
     companyId: source.companyId,
     sourceId: source.id,
     externalId: job.externalId,
-    title: job.title,
-    rawLocation: job.rawLocation,
+    title: fitted.title,
+    rawLocation: fitted.rawLocation,
     locations: job.locations,
     workMode: job.workMode,
-    department: job.department,
+    department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
     level: level.level,
     applyUrl: job.applyUrl,
@@ -128,7 +135,8 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
 }
 
 export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
-export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused"> };
+/** `skipped`: postings left out of a published board because their id or link is longer than its column. */
+export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
 
 /** One board's HTTP read and normalization, before any store transaction. The snapshot is copied first, so a caller's later change cannot alter it. */
 export async function readOneSource(
@@ -153,12 +161,16 @@ export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncS
     if (!keepsLastGoodList) await store.markFetchFailed(expected, now);
     return { ok: false, closed: 0, count: 0 };
   }
+  // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left
+  // out, so MySQL does not refuse the whole board for it, and the rest of the board publishes.
+  const storable = result.notModified ? [] : result.jobs.filter(fitsCatalogIdentity);
+  const skipped = result.notModified ? 0 : result.jobs.length - storable.length;
   const publication: CatalogFetchPublication = result.notModified
     ? { notModified: true }
-    : { notModified: false, jobs: result.jobs.map(job => toUpsert(expected, job)), etag: result.etag };
+    : { notModified: false, jobs: storable.map(job => toUpsert(expected, job)), etag: result.etag };
   const outcome = await store.applyFetch(expected, publication, now);
   // Superseded responses persisted nothing, including their downloaded count.
-  return { ok: outcome.applied, closed: outcome.closed, count: outcome.count };
+  return { ok: outcome.applied, closed: outcome.closed, count: outcome.count, ...(outcome.applied && skipped > 0 ? { skipped } : {}) };
 }
 
 export async function syncOneSource(
@@ -211,6 +223,9 @@ export function createJobCatalogSync(
     const started = clock();
     let processed = 0;
     let failed = 0;
+    let attempted = 0;
+    // Postings a published board had to leave out (an id or a link over its column): item failures, never the verdict.
+    let leftOut = 0;
     let firstError: unknown;
     const fail = (error: unknown, source: CatalogSourceRow) => {
       failed += 1;
@@ -236,6 +251,7 @@ export function createJobCatalogSync(
           if (wait > 0) await sleep(wait);
         }
         lastRequestAt = Date.now();
+        attempted += 1;
         let board: CatalogBoardRead;
         try {
           board = await read(source);
@@ -258,6 +274,10 @@ export function createJobCatalogSync(
           try {
             const outcome = await publishOneRead(board, resolved, now);
             if (!outcome.ok) failed += 1;
+            if (outcome.skipped) {
+              leftOut += outcome.skipped;
+              captureServerError(new Error(`job-catalog-sync left out ${outcome.skipped} posting(s): id or link longer than its catalogJobs column`), { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
+            }
           } catch (error) {
             fail(error, source);
           }
@@ -266,6 +286,13 @@ export function createJobCatalogSync(
     };
     await Promise.all(Array.from(lanes.values(), runLane));
     await writers.idle();
-    return { processed, failed, ...(firstError === undefined ? {} : { firstError }) };
+    // P0-catalog-sync-overdue (JOBS-engine §3.4): each board's failure is already kept on its own source row (the last
+    // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
+    // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
+    // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
+    const cause = firstError === undefined ? {} : { firstError };
+    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause };
+    const itemFailures = failed + leftOut;
+    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause };
   };
 }
