@@ -1,7 +1,8 @@
 import { COOKIE_NAME } from "@shared/const";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
-import { resolveTrustedClientIp } from "./trustedClientIp";
+import { requestIp } from "./passwordLimits";
+import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
 import * as db from "../db";
 import { isWorkEmailDomain } from "../db";
 import { getSessionCookieOptions } from "./cookies";
@@ -53,7 +54,8 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_sent", "denied", email, { reason: "not_work_email" });
         return res.status(400).json({ error: "Referrers sign in with a company email. Personal email providers are not accepted." });
       }
-      const result = await workEmailOtpService.sendCode(email, { ip: resolveTrustedClientIp(req) });
+      // P0-email-code-server (D-491 (2)): the visitor's own address (the Worker's CF-Connecting-IP), never the container's.
+      const result = await workEmailOtpService.sendCode(email, { ip: requestIp(req), plane: "r" });
       otpEvent(req, "auth.work_email_code_sent", result.sent ? "success" : result.reason === "rate_limited" ? "denied" : "failure", email, result.sent ? {} : { reason: result.reason === "rate_limited" ? "rate_limited" : result.reason === "invalid_domain" ? "not_work_email" : result.reason === "not_configured" ? "unavailable" : "provider_error" });
       if (!result.sent) console.warn("[OTP] send failed:", result.reason, "| zepto key len:", (process.env.ZEPTOMAIL_API_KEY || "").length, "| from:", process.env.ZEPTOMAIL_FROM_EMAIL);
       if (result.sent) return res.json({ sent: true });
@@ -73,8 +75,14 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || !/^\d{6}$/.test(code)) {
         return res.status(400).json({ error: "Enter the six-digit code from your company email" });
       }
-      const verified = await workEmailOtpService.verifyCode(email, code, { ip: resolveTrustedClientIp(req) });
-      if (!verified) {
+      const checked = await checkSignInCode(workEmailOtpService, email, code, { ip: requestIp(req) });
+      if (checked.status === "rate_limited" || checked.status === "locked") {
+        // A limit is never a wrong code (D-491 (3)): the person is told how long to wait, and nothing is counted.
+        otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: checked.status });
+        answerCodeLimit(res, checked);
+        return;
+      }
+      if (checked.status !== "ok") {
         otpEvent(req, "auth.work_email_code_verified", "failure", email, { reason: "wrong_code" });
         return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." });
       }
