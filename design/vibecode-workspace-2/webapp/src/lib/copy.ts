@@ -28,6 +28,7 @@ export type FearId =
   | "r-fired"
   | "r-know"
   | "r-paid"
+  | "r-gain"
   | "r-flood"
   | "r-seen"
   | "r-name";
@@ -168,8 +169,18 @@ const referrer: SideCopy = {
       id: "r-paid",
       fear: "This is selling referrals.",
       verdict: { tone: "done", label: "Not here" },
+      lines: ["Nobody can buy your yes. Once you pick a request up, the job seeker is charged the same whether you accept or pass."],
       // product (shared/employerRulesCopy.ts), word for word
-      lines: ["SkipWait never pays for a referral, and a job seeker must never pay you or offer anything. If one does, report it."],
+      small: ["SkipWait never pays for a referral, and a job seeker must never pay you or offer anything. If one does, report it."],
+    },
+    {
+      // The one place an employer's own referral bonus is mentioned: as the
+      // answer to a question, in the product's own neutral words, never as a
+      // headline or a reason to refer (D-374).
+      id: "r-gain",
+      fear: "What’s in it for me?",
+      verdict: { tone: "ink", label: "Nothing from us" },
+      lines: ["No money moves to you from SkipWait or from a job seeker, ever."],
       // product (shared/moneyCopy.ts REFERRAL_BONUS_HONESTY), word for word
       small: ["Most companies pay their own referral bonus when a referral they make is hired. That programme is your employer's and they pay it - skipwait.me never pays referrers."],
     },
@@ -343,6 +354,7 @@ export const copy = {
       withdraw: "Withdraw before pickup: refunded",
     },
     promise: { yes: "An introduction.", no: "A promise." },
+    same: { who: "The job seeker’s charge", charge: "The same either way" },
     rings: {
       everyone: "Everyone else",
       everyoneSees: "Sees nothing",

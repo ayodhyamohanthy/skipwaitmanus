@@ -7,6 +7,7 @@ import { MoneyLedger } from "./MoneyLedger";
 import { NoPromise } from "./NoPromise";
 import { PolicyPages } from "./PolicyPages";
 import { ReadFirst } from "./ReadFirst";
+import { SameEitherWay } from "./SameEitherWay";
 import { SprayVsOne } from "./SprayVsOne";
 import { VerifySteps } from "./VerifySteps";
 import { VisibilityRings } from "./VisibilityRings";
@@ -31,6 +32,8 @@ export function FearPicture({ id }: { id: FearId }) {
     case "r-know":
       return <HonestForm />;
     case "r-paid":
+      return <SameEitherWay />;
+    case "r-gain":
       return <MoneyLedger side="referrer" />;
     case "r-flood":
       return <SprayVsOne />;
