@@ -2817,3 +2817,36 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 | D-321 | 9/10 | Coordination owns follow-through without becoming a gate. |
 
 - Cursor D-322. Strongest counterargument: green main cannot certify #2357's old SQL candidate. Resolve only the obsolete 0137 hold; preserve exact-head required CI, verified production application and later model/readiness acceptance with rewards off. No new product policy or D-ID.
+
+### 2026-12-11, GPT-6.1 Sol · 8d77 (Neutrinos source and fallback recovery)
+
+- Receipt: main `b44e83928204efc46bc72a74bb45518537b93d55`, takeover `e097dccff`, retained `560f25b8e`, integration `a6d26e83b`; current entry docs/PRD, continuity/collaboration/gate, official board, packet, #2145, D-424/D-452/D-469 and D-496–D-512 read. Shared dependencies linked immediately; Vitest entry OS-denied, no install or local unit pass claimed.
+- Since prior review: D-504 9/10 (dark provider proof); D-505 9/10 (minimal repair still needs CI); D-506 9/10 (landing amended by D-508); D-507 9/10 (digest/rename/replay proof); D-508 9/10 (true source/request paths); D-509 8/10 (board has 4 P0/176 P1; no priority bypass); D-510 9/10 (real-device/fallback proof); D-511 9/10 (measured sign-in/vouch outcomes); D-512 10/10 paying-origin constraint, real payment owner-only. No owner-reserved change proposed.
+- Actual top-five open-row bases: D-499 9/10 (partial-failure search proof), D-491 9/10 (IP/code-family/rate-limit proof), D-492 9/10 (saved-preference/loading/error journeys), domain-family routing retains D-019/D-153 10/10 correctness/truth constraints, referrer door retains D-508/D-511 9/10 (voluntary policy-safe sign-in). Assigned task: D-496 9/10, D-452 10/10 source-permission constraint, D-373 (6) 10/10 completion-truth constraint.
+- Next twenty extant entries from cursor D-322, under current amendments:
+
+| Decision | Rating | Evidence/action |
+| --- | --- | --- |
+| D-322 | 9/10 | Boundary scope is not composed page proof. |
+| D-323 | 10/10 constraint | Never sell an employee's yes or imply employer approval. |
+| D-324 | 9/10 | Picker eligibility needs authoritative I/O and ownership. |
+| D-325 | 9/10 | Shared money copy matches actual charges in its callers. |
+| D-326 | 9/10 | Boundary admission still needs mounted-surface proof. |
+| D-327 | 9/10 | Recipient stability retains rename/replay/privacy proof. |
+| D-328 | 9/10 | Registered admin mount is not live visibility. |
+| D-329 | 9/10 | Goal heading assertion preserves the same real journey. |
+| D-330 | 9/10 | Dependencies follow real outputs, not merged carriers. |
+| D-331 | 9/10 | D-370 replaces review routing, not scope correctness. |
+| D-332 | 9/10 | Retirement needs released behavior; later no-soak rules apply. |
+| D-333 | 9/10 | Owner answers remove waits, never missing proof. |
+| D-334 | 9/10 historical | Superseded review deadlock does not certify a packet. |
+| D-335 | 9/10 | Copy assertion preserves the actual user journey. |
+| D-336 | 9/10 historical | D-350 confirms WorkOS setup; do not repeat that question. |
+| D-337 | 9/10 | Passkey scope is not device/canonical proof. |
+| D-338 | 9/10 historical | Later shell carrier governs, not obsolete dependencies. |
+| D-341 | 9/10 historical | Never restore the superseded carrier/re-review proposal. |
+| D-342 | 9/10 | Client races retain actual regressions under required CI. |
+| D-344 | 9/10 amended | D-370 removes review/model gates; tests/money truth remain. |
+
+- Action: existing D-496 steps select the careers-link fallback because Keka's list needs a robots-disallowed path. Existing D-373 (6) restores fresh carriers and a real release dependency, as a supplemental execution ruling, not a new source policy. Human: seeker fears stale roles and wants the employer route; effort reduction (Fogg) and uncertainty reduction (Hirsh, Mar & Peterson, 2012) require truth. No Gauge/Agent pass manufactured from failure captures; no runtime/owner-reserved change.
+- Cursor D-345. Strongest counterargument: source evidence and fresh carriers still deliver neither jobs nor link. Both rows stay `todo`; sandbox, protected activation and canonical acceptance remain explicit.
