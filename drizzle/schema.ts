@@ -525,19 +525,27 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
 
+/**
+ * The catalogJobs text columns a provider fills, and how many characters each holds (P0-catalog-field-clamp,
+ * JOBS-engine §3.5). The catalog sync fits provider text to these lengths (server/jobSources/catalogText.ts), so the
+ * limit always follows the column. A longer value makes MySQL refuse the whole board (ER_DATA_TOO_LONG). Changing a
+ * length here is a column change and still needs its own additive migration.
+ */
+export const CATALOG_JOB_TEXT_LIMITS = { externalId: 190, title: 300, rawLocation: 300, department: 200, applyUrl: 2048 } as const;
+
 export const catalogJobs = mysqlTable("catalogJobs", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
   sourceId: int("sourceId").notNull().references(() => companyJobSources.id, { onDelete: "cascade" }),
-  externalId: varchar("externalId", { length: 190 }).notNull(),
-  title: varchar("title", { length: 300 }).notNull(),
-  rawLocation: varchar("rawLocation", { length: 300 }),
+  externalId: varchar("externalId", { length: CATALOG_JOB_TEXT_LIMITS.externalId }).notNull(),
+  title: varchar("title", { length: CATALOG_JOB_TEXT_LIMITS.title }).notNull(),
+  rawLocation: varchar("rawLocation", { length: CATALOG_JOB_TEXT_LIMITS.rawLocation }),
   locations: text("locations").notNull(), // JSON array of normalized location labels
   workMode: mysqlEnum("workMode", ["onsite", "hybrid", "remote", "unknown"]).default("unknown").notNull(),
-  department: varchar("department", { length: 200 }),
+  department: varchar("department", { length: CATALOG_JOB_TEXT_LIMITS.department }),
   jobFunction: varchar("jobFunction", { length: 60 }), // classifyJobFunction; null when unknown
   level: int("level").notNull(), // 1-10 per packet section 4.3 (assignJobLevel)
-  applyUrl: varchar("applyUrl", { length: 2048 }).notNull(),
+  applyUrl: varchar("applyUrl", { length: CATALOG_JOB_TEXT_LIMITS.applyUrl }).notNull(),
   snippet: varchar("snippet", { length: 400 }).notNull().default(""),
   publishedAt: timestamp("publishedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

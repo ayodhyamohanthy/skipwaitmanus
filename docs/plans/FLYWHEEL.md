@@ -67,7 +67,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
 - FLYWHEEL-supply-contracts: in progress — GPT-6.1 Sol · 96b3 — 2026-12-06 — contracts/419 compatibility tests, typecheck/build/audits pass; full suite incomplete (exit 143); isolation 195 pass/6 fail vs baseline 199/2, two matched failures; final three-file check 27/5, all four disputed cases still fail; exact-head CI/runtime pending; switch false.
-- FLYWHEEL-supply-migration: unblock ruling — Codex GPT-6 · 278a — 2026-12-10 — [main CI 48496397727](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48496397727/job/148979622534) proves the historical 0137 prerequisite repaired; [SQL-first PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) still needs current-main integration, exact-head CI, verified production application and later model/readiness work; switch false.
+- FLYWHEEL-supply-migration: make-green in progress — Claude Code · db76 — 2026-12-10 — picker takeover `02c7dbdee`; current main merged two-parent at `7daeedaba` (packet §§8.7–8.11 and both review logs kept); 0141 still free on main and open PRs (#2408 holds 0143, #2461 0146); focused supply/migration tests 115/115 and deploy-migration lint pass; local `e2e-server prepare` applies 0141 in the full chain (run 2: 0 applied). Exact-head required CI pending; production 0141 application and the model/readiness stage (§8.7 step 2, fresh carrier after the SQL merge) remain; switch false.
 
 
 
@@ -279,7 +279,7 @@ Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` bef
 ### 8.5 Five file-owned rows replacing the single unsplit build
 
 1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/planFamily.test.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `client/src/components/assistants/format.ts`, `client/src/components/assistants/format.test.ts`, `server/skippieSeekerCost.ts`, `server/skippieSeekerCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
-2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `e2e/supply-reward-migration.e2e.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
@@ -411,6 +411,153 @@ last run is `focused-three-changed-20261206-final.log`. The full gate remains
 incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
 runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
 
+### 8.7 Migration execution checkpoint (GPT-6.1 Sol · 5342, December 7, 2026)
+
+Read receipt: base `origin/main` is
+`eb91c673784d6f6d55c1655677cd8580dc59e4a7`; BRIEF, PRD, AGENTS,
+COLLABORATION, this packet, the assignment and D-450/D-457/D-473 through
+D-478 checked. No newer entry changes §8.1 storage; only this migration row
+advances `syncedTo` to D-478. The prior carrier contained claims/takeovers and
+main merges only, no task-file delta and no earlier migration PR. Upstream
+contracts [PR #2220](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2220)
+merged as `92e826703b1f41ed4e3897c7279f8567dfbe52f0`, with
+[CI 47673954595](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47673954595)
+green; this receipt does not change the contracts holder or status.
+
+Human: a seeker bringing in an employee expects earned requests to be recorded
+once without disturbing paid balances; the employee expects voluntary,
+unpaid participation. Predictable storage protects that trust (uncertainty,
+Hirsh, Mar & Peterson 2012; autonomy, Ryan & Deci 2000, `docs/PSYCHOLOGY.md`).
+No user metrics or growth outcome are claimed by this empty-storage build.
+
+10/10 precheck: create an initially empty additive table, preserving existing
+coverage rewards, wallets and ledger rows. Prove exact §8.1 signed INT IDs,
+five cascading foreign keys, three uniqueness rules, lookup indexes,
+nullability, enum/defaults and `DATETIME(3)` precision; apply twice with
+populated rows preserved, and make deliberate SQL drift fail loudly in focused
+proof. Boot remains SELECT-only, with the new checks landing only after
+production-table proof. This slice adds no API, UI, privacy exposure or locale,
+device, network or entry-path behavior; downstream children own signed-in
+journeys, accessibility, loading/empty/error/offline and composed release proof.
+
+1. **SQL-first stage:** add only
+   `drizzle/deploy/0141_supply_reward_grants.sql` plus focused
+   `server/supplyRewardMigration.test.ts` and
+   `e2e/supply-reward-migration.e2e.ts` proof and these task docs. `0141` is free
+   on the read base; recheck numbering before implementation/integration.
+   The e2e file uses the existing Playwright CI MySQL service and collection;
+   no workflow change. Pass fresh/apply-twice/populated-replay and drift checks,
+   then use the normal migration workflow's exact filename/checksum gate and
+   retain its verified production apply receipt. No manual production DDL or
+   broader mutation authority is granted by this checkpoint.
+2. **Model/reconcile stage, after that production receipt:** export
+   `supplyRewardGrants` from `drizzle/schema.ts` with only §8.1 fields; extend
+   SELECT-only `server/schemaReconcile.ts` parity and focused serializability
+   proof. Use explicit foreign-key names `supply_reward_inviter_person_fk`,
+   `supply_reward_inviter_user_fk`, `supply_reward_joiner_person_fk`,
+   `supply_reward_joiner_user_fk` and `supply_reward_invitation_fk` (each under
+   MySQL's 64-character limit), and no extra FK on `unlockTransitionEventId`.
+   Unconditional `DESIRED_*` entries cannot land before the production table:
+   missing requirements keep readiness at 503 even while the feature is off.
+   When the SQL PR lands, keep this unfinished row `todo` and move its remaining
+   work to a fresh carrier under D-373 (6), so a partial merge cannot count it
+   done; the carrier is unchanged in this checkpoint.
+
+Backend handoff: `tokenTransactions.sourceCycleKey` currently has length 16,
+but `supply:2147483647` is 17 characters for a valid signed INT grant ID.
+`FLYWHEEL-supply-backend` must reconcile that contract/storage boundary before
+enablement; this checkpoint does not widen the ledger. SQL, model/reconcile,
+focused/MySQL proof, production application and activation remain pending;
+`SUPPLY_REWARD_V2_ENABLED` stays false.
+
+### 8.8 SQL-first implementation (Codex GPT-6 · b314, December 8, 2026)
+
+Official takeover `12b3402471` preserves [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+and the existing carrier. Main `2241271122e3e4792e42158ba4323a5356d30c4c`,
+current entry instructions, prior PR comments and decisions D-473 through D-480
+were read; no newer ruling changes §8.1. Only this row advances to D-480.
+All published deploy paths and open PR files were inspected: 0141 is unused;
+0142 remains the erasure row's reservation. Existing dependencies were reused
+through the requested node_modules symlink; no package installation occurred.
+
+`0141_supply_reward_grants.sql` adds the empty 17-column InnoDB table with
+three independent uniqueness constraints, two inviter lookup indexes, explicit
+indexes for the two user references, and five named cascading foreign keys.
+Normalized domain/company/month identifiers use ascii_bin; state uses the
+explicit utf8mb4_unicode_ci table collation. All identity IDs remain signed INT;
+all dates preserve milliseconds. Existing metadata is compared in full before
+CREATE: engine/collation, ordered columns and defaults, keys and visibility,
+references/actions and constraint count. Incompatible targets refuse with a
+read-only error; no ALTER, backfill, grant, ledger or provider operation exists.
+SQL SHA-256: `343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
+
+Red-first: the four focused tests failed with ENOENT for the missing migration.
+After implementation, the focused migration/shared-contract run passes 2 files /
+56 tests. The committed Playwright journey passes all 19 scenarios on a private
+local MySQL 8.0.46 instance: fresh and empty replay, populated replay across a
+session timezone change, exact defaults/millisecond receipts, all three unique
+keys, invalid enum, every missing-parent/cascade case, eleven definition drifts
+and an incompatible existing table. Each scenario creates/drops only its own
+fictional database; it neither seeds production nor changes other test servers.
+The normal e2e configuration collects this file without a workflow change.
+
+Migration lint, whitespace, typecheck and production build pass. The stock
+scope/queue command exits 0 after ENOBUFS and supplies no scope proof; a separate
+check using the existing bounded Git reader verifies all changed paths against
+this row's owns, and validates assignments against the current decision log.
+Exact required CI and production apply/checksum remain separate checks. The
+feature switch remains false, and the model plus mandatory readiness stage
+still follows the verified production receipt under §8.7. Rollback retains the
+table and all receipts; an incompatible deployment requires a new forward
+migration, never edits to applied SQL. No stage-one merge may hide the still-pending
+model/readiness work as completed migration.
+
+### 8.9 Make-green diagnostic and handoff (GPT-6.1 Sol · 30be, December 8, 2026)
+
+Exact head: `eb693883500d134cecbfed9be23d5bac5e6af18f`.
+[CI 48031752582](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48031752582) passes every required job except e2e:
+all three unit shards and aggregate, typecheck and production build are green.
+The failed step is before 0141, at unchanged 0137 line 313.
+Private MySQL 8.0.46 `push` from exact base
+`2241271122e3e4792e42158ba4323a5356d30c4c` reproduces mismatch counters:
+`environment=0, table=4, columns=0, indexes=0, fk=0, constraints=0, checkDefinitions=16`.
+Drizzle 0.31.5 creates table collation `utf8mb4_0900_ai_ci`, not `utf8mb4_bin`;
+deferred FK/index ALTERs causally change CHECK mismatches `0 → 1 → 16`
+through `_utf8mb4` to `_ascii` rewrites. Applying immutable 0137 on empty
+scratch leaves all counters zero.
+Root fix stays with active BUG2366 owner `GPT-6.1 Sol · 5415`; no duplicate
+repair: [diagnostic handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7513527076).
+
+Proof: `pnpm vitest run server/supplyRewardMigration.test.ts shared/supplyReward.test.ts` — 56/56;
+Playwright's existing `e2e/supply-reward-migration.e2e.ts` on isolated private
+MySQL — 19/19 in 56.107 s, no skipped/flaky tests.
+`bash scripts/lint-deploy-migrations.sh` and `git diff --check` pass; no tracked test/source changes.
+Keep [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) draft; required
+e2e cannot be bypassed. SQL-first production receipt and model/readiness stage
+remain pending under §8.7; `SUPPLY_REWARD_V2_ENABLED=false`.
+
+### 8.10 Make-green checkpoint (GPT-6.1 Sol · 81e3, December 8, 2026)
+
+Verified starting head `64ebcaf101787a2646fd6ef76834cb08c2c76d74`, base
+`2241271122e3e4792e42158ba4323a5356d30c4c`. Fresh focused proof passes
+56/56 tests in 2 files (4 migration + 52 shared-contract); migration lint and
+`git diff --check` pass, as does bounded assignment/queue/scope validation.
+All 19 existing SQL scenarios pass on private MySQL 8.0.46 in 64.255 s,
+with 0 failed/skipped/flaky; private database/server cleanup is complete.
+Unchanged SQL SHA-256:
+`343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
+
+[CI 48083826375](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48083826375)
+on `64ebcaf101` passes typecheck, all unit shards and build. Only e2e job
+`147538762506` fails at the base/migrations step:
+`0137_board_discovery.sql:313`, MySQL 3141, before 0141 or application startup.
+Shared [BUG2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366)
+stays with `GPT-6.1 Sol · 5415`.
+
+[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) stays draft.
+Verified production apply/checksum, then Drizzle model/readiness under §8.7
+remain pending; `SUPPLY_REWARD_V2_ENABLED=false`. This docs-only checkpoint
+records fresh targeted proof; no local full-suite or build rerun.
 ### 8.11 December 10 migration-prerequisite recovery (Codex GPT-6 · 278a)
 
 Current main is `6377d88fa4567cc9f7689992b2d4d402c3630240`. Read current
