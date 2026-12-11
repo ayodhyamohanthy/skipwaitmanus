@@ -52,4 +52,6 @@ merges main and keeps both changes (D-314).
 
 - Dec 11 2026: registered by Claude Code · db76 under the hourly supervision (D-415 (1), D-200). This is a docs-only
   pull request.
-- PERF-signed-in-route-preload: in progress — Claude Code · db76 — 2026-12-11 — branch agent/queue/perf-signed-in-route-preload
+- PERF-signed-in-route-preload: done — Claude Code · db76 — 2026-12-11 — lands with branch agent/queue/perf-signed-in-route-preload. Local
+  slow-4G A/B: `/inbox` LCP −490 ms, usable −381 ms, `/referrer-home` LCP −265 ms (`docs/qa/perf-signed-in-route-preload.md`).
+  Live proof still pending: a referrer-journey Live QA run on a web release containing the merge, which closes #2178.
