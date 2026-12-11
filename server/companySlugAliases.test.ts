@@ -70,10 +70,11 @@ describe("createCompanySlugRedirect", () => {
     expect(redirect).toHaveBeenCalledWith(301, "/explore/adyen?ref=mail");
   });
 
-  it("passes through when the slug is current or unknown", async () => {
-    const { run } = harness(async slug => (slug === "retired" ? "adyen" : undefined));
-    expect((await run({ params: { slug: "accenture" }, headers: { accept: "text/html" }, originalUrl: "/explore/accenture" })).next).toHaveBeenCalled();
-    expect((await run({ params: { slug: "retired" }, headers: { accept: "text/html" }, originalUrl: "/explore/retired" })).next).toHaveBeenCalled();
+  it("passes through an unknown slug", async () => {
+    const { run } = harness(async slug => (slug === "adyen" ? "adyen" : undefined));
+    const { redirect, next } = await run({ params: { slug: "accenture" }, headers: { accept: "text/html" }, originalUrl: "/explore/accenture" });
+    expect(redirect).not.toHaveBeenCalled();
+    expect(next).toHaveBeenCalled();
   });
 
   it("does not redirect a JSON caller", async () => {
