@@ -135,6 +135,27 @@ describe("previewJobLink roleTitle and fetched (D-094 packet T1/T2/T6b)", () => 
     expect(result).toMatchObject({ status: "unreachable", employerConfidence: "verified", companyDomain: "stripe.com", fetched: true });
   });
 
+  // FIRSTVISIT-job-link-company: the preview names whatever company the send would route the link to,
+  // so the composer can refuse a link before the resume step instead of at send.
+  it("names the company the send routes a hosted board link to, without fetching it", async () => {
+    const url = "https://jobs.lever.co/stripe/abc";
+    const fetcher = vi.fn(async () => body(url, page(title("Should not be read"))));
+    const resolve = async (_url: string, _options?: { withEvidence: true }) => ({ domain: "stripe.com", evidence: "legacy" as const });
+    const result = await previewJobLink(url, resolve, fetcher);
+    expect(fetcher).not.toHaveBeenCalled();
+    expect(result).toMatchObject({ employerConfidence: "direct-domain", companyDomain: "stripe.com", fetched: false });
+    expect(result.reason).toBe("Company identified from the job link. We have not checked this posting.");
+  });
+
+  it("asks which company by name, never by domain, when a hosted link names no one company", async () => {
+    const url = "https://job-boards.greenhouse.io/unknownco/jobs/9";
+    const result = await previewJobLink(url, async () => undefined, async () => body(url, page(title("Engineer"))));
+    expect(result).toMatchObject({ employerConfidence: "ambiguous" });
+    expect(result.companyDomain).toBeUndefined();
+    expect(result.recoveryAction).toBe("Choose the company that posted it.");
+    expect(result.recoveryAction).not.toMatch(/domain/i);
+  });
+
   it("keeps typed direct-domain evidence untrusted after a failed page or DNS read", async () => {
     const resolve = async (_url: string, _options?: { withEvidence: true }) => ({ domain: "unreachable.test", evidence: "direct-domain" as const });
     const result = await previewJobLink("https://careers.unreachable.test/jobs/1", resolve, async () => { throw new Error("dns"); });

@@ -210,22 +210,27 @@ export async function previewJobLink(input: string, resolve: EmployerDomainResol
       try { body = (await fetcher(canonicalUrl)).body; reachable = true; } catch { reachable = false; }
     }
     const roleTitle = body === undefined ? undefined : extractRoleTitle(body, companyName);
-    const trustedDomain = domain && (reachable || reviewed || verifiedSource) ? domain : undefined;
+    // FIRSTVISIT-job-link-company: a hosted link the send would route (an exact board-slug or page match)
+    // is named here too, so the composer refuses only what the send refuses. A direct domain still needs its page.
+    const routedHostedLink = evidence?.evidence === "legacy" && !direct;
+    const trustedDomain = domain && (reachable || reviewed || verifiedSource || routedHostedLink) ? domain : undefined;
     const uncheckedSource = verifiedSource && !reachable;
+    const uncheckedHosted = routedHostedLink && !reachable;
     const value: JobLinkPreview = trustedDomain ? {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reviewed || verifiedSource ? "verified" : "direct-domain",
       companyDomain: trustedDomain, ...(companyName ? { companyName } : {}),
       ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
       reason: uncheckedSource ? "Company identified from its verified job board. We have not checked this posting."
+        : uncheckedHosted ? "Company identified from the job link. We have not checked this posting."
         : reachable ? "Company identified from the job link." : "Company identified from a reviewed listing, but the job page could not be reached.",
-      recoveryAction: uncheckedSource ? "Check that the job is still open, then continue."
+      recoveryAction: uncheckedSource || uncheckedHosted ? "Check that the job is still open, then continue."
         : reachable ? "Continue to your resume." : "Check that the job is still open.",
     } : {
       canonicalUrl, status: reachable ? "fresh" : "unreachable",
       employerConfidence: reachable ? "ambiguous" : "unreachable", ...(roleTitle ? { roleTitle } : {}), fetched: requestedBody,
       reason: reachable ? "We could not safely identify one company from this hosted job link." : "We could not reach this job link.",
-      recoveryAction: reachable ? "Confirm the company domain before continuing." : "Check the link and try again.",
+      recoveryAction: reachable ? "Choose the company that posted it." : "Check the link and try again.",
     };
     cache.set(canonicalUrl, value, value.status === "fresh" ? 120000 : 15000);
     return value;
