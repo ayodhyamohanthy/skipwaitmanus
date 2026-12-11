@@ -666,10 +666,19 @@
         "server/schemaReconcile.ts",
         "server/schemaReconcile.test.ts",
         "e2e/session-readiness.e2e.ts",
+        "e2e/session-revocation-schema.e2e.ts",
+        "docs/qa/incident-2509.md",
         "docs/plans/P0-2509-readiness.md",
-        "docs/BUGFREE_GATE.md"
+        "docs/BUGFREE_GATE.md",
+        ".github/workflows/db-rehearsal.yml",
+        "scripts/schemaReconcileDiagnostic.ts",
+        "scripts/schemaReconcileDiagnostic.test.ts",
+        "scripts/schemaReconcileDiagnosticGuard.ts",
+        "scripts/schemaReconcileDiagnosticGuard.test.ts",
+        "scripts/schemaReconcileDiagnosticReport.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association."
+      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association. Execution scope retains the read-only diagnostic amendment and adds the published session-revocation E2E and incident evidence to integrate accepted #2516 head 0b128659e3918563c24d4ff9cd3fb44b1e285316 with predecessor history preserved. GPT-6.1 Sol · d91e takeover: main aad762a7 merge first, then a separately committed source merge; prior 16d8 and 4042 contributions remain evidence, with integrated proof and restoration unverified."
     },
     {
       "id": "REFER-door",
