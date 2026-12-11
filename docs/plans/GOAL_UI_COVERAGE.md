@@ -166,6 +166,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `ask/PinnedWorkPicker.tsx` | `/ask`, the drawer, the composer | `D-048-p3-live-review-find` | |
 | `requests/BothRolesSheet.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state) | `MOBILE-both-prompt` (D-414) | New and goal-native, behind `BOTH_ROLES_PROMPT` (off); the work-email code only through the in-portal routes (D-057), never the referrer code login |
 | `requests/CompanyResponseTime.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (after the cost line), `/requests` (under a pending request) | `SEEKER-wait-ui` (D-438) | New and goal-native, behind `COMPANY_RESPONSE_TIME_ENABLED` (off): one quiet paragraph of answer-time context, never a control the send depends on |
+| `pages/explore/SaveSearchAlertButton.tsx` | `/explore` (job-title search results, including none yet) and `/jobs` (under the match count) | `ALERTS-ui` (D-475) | New and goal-native, behind `ALERTS_DIGEST_ENABLED` (off): names the exact saved search and any filter an alert does not keep; idempotent create through the pinned `/api/seeker-job-alerts` envelope |
 | `admin/UnlistedDemandView.tsx` | `/admin`, the companies view | `D-086.admit` (D-086) | Read-only admission queue of unlisted domains; no create, list or prefill control, and nothing is listed automatically (D-101) |
 | `OneTapShareActions.tsx` | `/wall`, `/referrer` | `D-048-p3-referrer` | `D-048-p3-discovery` adopts it after |
 | `profile/ProfileLinkSheet.tsx`, `profile/VisibilityOptions.tsx` | `/profile`, `/work`, `/p/:handle` | `D-048-p3-profile` | `D-048-p3-public-profile` adopts after |
@@ -186,6 +187,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/AdminPaymentsReview.tsx`: `admin/PaymentReviewRow.tsx`
 - `pages/AdminReview.tsx`: `admin/ReviewCaseDetail.tsx`
 - `pages/Alerts.tsx`: `alerts/NotificationGroups.tsx`, `alerts/SavedAlerts.tsx`
+- `pages/Alerts.tsx` (child build `ALERTS-ui`, `ALERTS_DIGEST_ENABLED` off; the Kit retirement of `SavedAlerts.tsx` stays `D-048-K-kit-saved-alerts`): `alerts/SavedJobAlerts.tsx`, goal-native saved job searches above the watched companies with pause, resume and delete on the server's word.
 - `pages/AppStates.tsx`: `app-states/DeviceStates.tsx`
 - `pages/Approve.tsx`: `assistants/ApprovalSheet.tsx`
 - `pages/Assistants.tsx`: `assistants/AssistantPanels.tsx`
