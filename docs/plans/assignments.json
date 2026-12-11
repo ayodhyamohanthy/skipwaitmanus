@@ -21423,6 +21423,7 @@
         "extension/**",
         "scripts/build-extension.mjs",
         "scripts/buildExtension.test.ts",
+        "scripts/extensionPopup.test.ts",
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
