@@ -14,6 +14,9 @@ export type VouchBasis = z.infer<typeof vouchBasisSchema>;
 /** The question both the accept step and the packet ask, in the employer form's own words. */
 export const VOUCH_QUESTION = "How do you know this person?";
 
+/** A new acceptance without an answer is refused; a page from before this question (cached or mid-deploy) is told to reload. */
+export const VOUCH_REQUIRED_ERROR = "Choose how you know this person before accepting. If you don’t see that question, reload the page.";
+
 const LABELS: Readonly<Record<VouchBasis, string>> = {
   known_work: "I know their work",
   profile_match: "Profile match: I haven’t worked with them",

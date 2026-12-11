@@ -3,6 +3,7 @@ import type express from "express";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { referralRequests, referralTransitionEvents, referrerReviewEmailLinks } from "../drizzle/schema";
 import { COLLEAGUE, OUTSIDER, REFERRER, REQUEST_ID, REVIEW_LINK_TOKEN, SEEKER, documentAccessApp, resetStore, store } from "./documentAccess.testkit";
+import { VOUCH_REQUIRED_ERROR } from "../shared/referralVouch";
 
 /*
  * REFER-honest-vouch (D-511): every new acceptance carries the referrer's honest answer to "How do you know this
@@ -41,7 +42,7 @@ describe("a new acceptance must carry exactly one honest answer", () => {
     it(`refuses one-click acceptance with ${name} before any state change`, async () => {
       const response = await oneClick(documentAccessApp(), REFERRER, body);
       expect(response.status).toBe(400);
-      expect(response.body.error).toBe("Choose how you know this person before accepting");
+      expect(response.body.error).toBe(VOUCH_REQUIRED_ERROR);
       expect(events()).toHaveLength(0);
       expect(askStatus()).toBe("pending");
     });

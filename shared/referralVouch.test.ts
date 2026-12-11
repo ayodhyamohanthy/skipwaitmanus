@@ -1,7 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { REFERRAL_VOUCH_BASES, parseVouchBasis, readStoredVouchBasis, vouchBasisSchema, vouchChoiceCountEvent, vouchFormAnswer, vouchLabel } from "./referralVouch";
+import { REFERRAL_VOUCH_BASES, VOUCH_REQUIRED_ERROR, parseVouchBasis, readStoredVouchBasis, vouchBasisSchema, vouchChoiceCountEvent, vouchFormAnswer, vouchLabel } from "./referralVouch";
 
 describe("REFER-honest-vouch contract (D-511)", () => {
+  it("tells a page from before the question (cached or mid-deploy) how to get it, instead of leaving a dead end", () => {
+    expect(VOUCH_REQUIRED_ERROR).toBe("Choose how you know this person before accepting. If you don’t see that question, reload the page.");
+  });
+
   it("admits exactly the two honest answers, in this order", () => {
     expect(REFERRAL_VOUCH_BASES).toEqual(["known_work", "profile_match"]);
     expect(vouchBasisSchema.parse("known_work")).toBe("known_work");

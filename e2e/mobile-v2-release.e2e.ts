@@ -244,11 +244,12 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await accept.click();
       // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
       const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+      await acceptStep.getByRole("radio", { name: "I know their work" }).check();
       await acceptStep.getByRole("checkbox").check();
       await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
       const answer = await decision;
       expect(answer.status()).toBe(200);
-      z.object({ status: z.literal("approved") }).parse(await answer.json());
+      z.object({ status: z.literal("approved"), vouchBasis: z.literal("known_work"), replayed: z.literal(false) }).parse(await answer.json());
       accepted = true;
       await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
       await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();

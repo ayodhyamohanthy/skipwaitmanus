@@ -2,7 +2,7 @@ import { setRetryAfter } from "./retryAfter";
 import { ASK_RECONFIRM_ENABLED, askReconfirmBodySchema, askReconfirmParamsSchema, askReconfirmResponseSchema } from "../shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "../shared/moneyCopy";
 import { AskReconfirmError, VouchAnswerConflict, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
-import { parseVouchBasis, type VouchBasis } from "../shared/referralVouch";
+import { parseVouchBasis, VOUCH_REQUIRED_ERROR, type VouchBasis } from "../shared/referralVouch";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
 import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
@@ -1488,7 +1488,6 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   });
   // REFER-honest-vouch (D-511): every new acceptance names how the referrer knows the seeker; a retry naming a
   // different answer than the stored one is a 409 that changed nothing, so the client rereads before saying "saved".
-  const VOUCH_REQUIRED_ERROR = "Choose how you know this person before accepting";
   const vouchConflict = (error: unknown, res: ExpressResponse): boolean => {
     if (!(error instanceof VouchAnswerConflict)) return false;
     res.status(409).json({ error: error.message, code: error.code, currentState: error.currentState });
