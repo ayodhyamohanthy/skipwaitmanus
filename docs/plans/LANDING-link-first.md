@@ -53,5 +53,5 @@ The owner, Dec 11 2026: "i want the globe design on main. i want the design to b
 
 ## Status
 
-- `LANDING-link-first`: carrier recovered — Claude Code (Vibecode) — 2026-12-11 — #2482/`f743ca32` merged the reference export only; fresh carrier `agent/queue/front-door-link-first-runtime-20261211` returns all of §1 to the queue (`todo`), P0 by D-513; nothing of §1 is built, captured or accepted yet.
+- `LANDING-link-first`: in progress — Claude Code · 9d6c — 2026-12-11 — branch agent/queue/front-door-link-first-runtime-20261211 (carrier recovered by D-513 after #2482/`f743ca32` merged the reference export only; nothing of §1 is built, captured or accepted yet)
 - `REFER-door`: todo
