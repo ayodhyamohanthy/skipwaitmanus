@@ -608,7 +608,7 @@
       "tier": 2,
       "lane": "front-door-link-first",
       "branch": "agent/queue/front-door-link-first-runtime-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
