@@ -5,9 +5,9 @@
 ## What is on `main`
 
 - **Neutrinos is in the directory** as `go-neutrinos`, with domains `neutrinos.com` and `goneutrinos.com` (`shared/companyDirectorySeed.ts:32`).
-- **No job board is registered for it.** Catalog jobs come from verified `companyJobSources` rows. The code seed for those rows is `shared/jobSourceSeed.ts`, loaded by `server/jobSources/seed.ts`. Only Greenhouse, Ashby and Lever are catalog providers (`shared/jobCatalog.ts`).
-- **The careers-page check is built but switched off.** `CAREERS_SITE_ENABLED = false` (`shared/careersSite.ts`, built by `SEARCH-careers-site-detect`). When on, the company page shows "Open <company>'s careers page" for a checked https careers page. It also reads a board that page links to, or the page's schema.org `JobPosting` entries. Its release row `SEARCH-careers-site-release` was far down the queue.
-- **Unchecked:** the Claude Code session that registered this could not reach neutrinos.com (the cloud egress proxy refused it). So which board the careers page uses is not yet known.
+- **No job board is registered for it.** Catalog jobs come from verified `companyJobSources` rows seeded by `shared/jobSourceSeed.ts`. The current contract supports Greenhouse, Ashby, Lever, Workable, Personio, Teamtailor and Recruitee; Keka is not a catalog provider.
+- **The careers-page check remains switched off.** `CAREERS_SITE_ENABLED = false` on main `b44e83928204efc46bc72a74bb45518537b93d55`; canonical `GET /api/careers-site?name=Neutrinos&domain=neutrinos.com` answers 404. PR #2145 merged source repairs, not activation. Its remaining acceptance is recovered below.
+- **Board identified December 11:** the official careers page links tenant `neutrinos.keka.com`. Its list requires a robots-disallowed path; no adapter or seed follows from that discovery. The permitted answer is the official careers-page link, not an empty or invented list.
 
 ## Row 1: `SEARCH-careers-site-release`, moved to the top
 
@@ -47,6 +47,81 @@ Steps:
 
 No migration, money or sign-in change.
 
+## December 11 source investigation and remaining acceptance
+
+Read receipt: `GPT-6.1 Sol · 8d77`, takeover `e097dccff`, retained `560f25b8e`,
+main `b44e83928204efc46bc72a74bb45518537b93d55`, integration `a6d26e83b`;
+current instructions, continuity/collaboration/gate, official board, prior
+packet/PR #2145 and D-424/D-452/D-469/D-496–D-512 checked.
+
+### Dated source evidence (December 11, 2026)
+
+- [Official robots](https://www.neutrinos.com/robots.txt): `User-agent: *`, empty
+  `Disallow`, sitemap `https://www.neutrinos.com/sitemap.xml`.
+- [Official careers page](https://www.neutrinos.com/careers/): four links to
+  `https://neutrinos.keka.com/careers/jobdetails/`: Senior Project Manager
+  (`65850`), UI/UX Designer (`48308`), Solution Architect (`43295`), SDET II
+  (`48309`). These are dated page facts, not four verified current openings:
+  project-manager and architect details say unavailable, and `48309` now says
+  SDET III. Never seed these stale titles or count them as current vacancies.
+- [Tenant robots](https://neutrinos.keka.com/robots.txt), HTTP 200:
+  `User-agent: *`, `Disallow: /`, `Allow: /careers`, `Allow: /careers/`.
+- Named-crawler GET `https://neutrinos.keka.com/careers/`: HTTP 200, `noindex`,
+  no job links or `JobPosting` data. Its shell fetches
+  `/ats/documents/d5ba0ef4-eea8-4b93-b547-c7f681402c48/careerportal/f9a2f17f4bcc4750bbd19c4518bfda24.html`.
+  That data-bearing path matches the Disallow, not either Allow; the source
+  probe did not request it. Do not execute the shell or guess another endpoint
+  to bypass that refusal. `noindex` itself is not the crawling prohibition.
+- [Keka terms](https://www.keka.com/terms-of-services), updated November 9,
+  2026, §§2.1–2.3 concern subscriber/internal use and restricted collection;
+  they establish no affirmative public-feed permission here. No general legal
+  ban on public careers pages is inferred. A documented permitted feed needs
+  its own source-policy evidence before use.
+- Employer HTML has Organization/WebSite/WebPage/Breadcrumb JSON-LD, not
+  `JobPosting`. Existing steps 3–4 therefore select the official careers-link
+  fallback. No provider, source row, flag or runtime changes in this checkpoint.
+
+### Remaining acceptance, not a completed release
+
+[PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145) merged as
+`ede804342b3d00e76031d0f8791f902431087080` while its body explicitly retained
+`CAREERS_SITE_ENABLED=false` and incomplete matrix/canonical acceptance. The
+picker counts the unchanged merged carrier as done. Actual canonical API
+`2b367a766d34b2deeb13795e402cd417e7100b7d`: careers route 404, company page no
+careers link, jobs `source: null` / `completeness: unavailable`.
+`/jobs?q=Neutrinos` shows no matches, not evidence the employer has no openings.
+
+Failure baselines, not successful release proof:
+[company 1280](../../design/goal-ui/captures/jobs-neutrinos-source-policy/company-1280.webp),
+[company 390](../../design/goal-ui/captures/jobs-neutrinos-source-policy/company-390.png),
+[jobs 1280](../../design/goal-ui/captures/jobs-neutrinos-source-policy/jobs-1280.png),
+[jobs 390](../../design/goal-ui/captures/jobs-neutrinos-source-policy/jobs-390.png).
+
+Under D-373 (6), existing `SEARCH-careers-site-release` stays `todo` on fresh
+`agent/queue/search-careers-site-acceptance-20261211` for its unchanged source
+matrix, rollback tests, protected CI, flip and canonical proof.
+`JOBS-neutrinos-board` stays `todo` on fresh
+`agent/queue/jobs-neutrinos-fallback-acceptance-20261211`, depending on that real
+release output for Neutrinos-specific canonical follow-through. Both names
+were checked absent; IDs, FIFO positions, lanes and all prior carriers survive.
+No owner parking; the 24-hour Sentry watch is post-flip monitoring (D-497).
+
+10/10 target: first/repeat visitor or signed-in seeker/referrer, keyboard and
+screen reader, supported languages, desktop/phone and slow/offline entry keep
+an honest next step. Canonical `/explore/go-neutrinos` must show the checked
+`https://www.neutrinos.com/careers/` link, open it, preserve the request path
+and make no Keka data-bearing request. Capture at 1280/390 with API identity
+and required-CI evidence; never equate unavailable data with zero vacancies.
+Agent HTML/read parity and composed Gauge/Agent scores remain unverified.
+
+Human: the seeker wants a current role, fears stale listings and expects a
+direct employer route; the referrer expects accurate employer context and no
+access change. Effort reduction (Fogg) and uncertainty reduction (Hirsh, Mar &
+Peterson, 2012; `docs/PSYCHOLOGY.md`) favour a truthful link over a prohibited
+or stale list. Loop L1. No price, money, legal, identity, sign-in, migration,
+dependency or spending change.
+
+
 ## Status
 
-JOBS-neutrinos-board: in progress — GPT-6.1 Sol · 66b2 — 2026-12-11 — branch agent/queue/jobs-neutrinos-board; source discovery and runtime/live proof pending.
+JOBS-neutrinos-board: source-policy checkpoint — GPT-6.1 Sol · 8d77 — 2026-12-11 — preserved `560f25b8e`, takeover `e097dccff`, integration `a6d26e83b`; Keka robots refusal and missing canonical fallback proven; fresh carriers retain release/Neutrinos acceptance, neither done.

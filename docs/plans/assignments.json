@@ -832,9 +832,9 @@
    "packet": "docs/plans/SEARCH-every-company.md",
    "tier": 2,
    "lane": "search-careers-site-release",
-   "branch": "agent/queue/search-careers-site-release",
+   "branch": "agent/queue/search-careers-site-acceptance-20261211",
    "status": "todo",
-   "syncedTo": "D-500",
+   "syncedTo": "D-512",
    "dependsOn": [
     "SEARCH-careers-site-detect"
    ],
@@ -847,7 +847,7 @@
     "docs/plans/SEARCH-every-company.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search.",
+   "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged.",
    "epic": "ROADMAP"
   },
   {
@@ -1007,10 +1007,12 @@
    "packet": "docs/plans/JOBS-neutrinos.md",
    "tier": 2,
    "lane": "jobs-neutrinos-board",
-   "branch": "agent/queue/jobs-neutrinos-board",
+   "branch": "agent/queue/jobs-neutrinos-fallback-acceptance-20261211",
    "status": "todo",
-   "syncedTo": "D-496",
-   "dependsOn": [],
+   "syncedTo": "D-512",
+   "dependsOn": [
+    "SEARCH-careers-site-release"
+   ],
    "owns": [
     "shared/jobSourceSeed.ts",
     "server/jobSources/seed.test.ts",
@@ -1018,7 +1020,7 @@
     "shared/jobCatalog.ts",
     "docs/plans/JOBS-neutrinos.md"
    ],
-   "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
+   "note": "D-496 packet's Dec 11 source evidence proves neutrinos.keka.com; its careers shell loads robots-disallowed /ats/documents data, so no adapter/seed. Steps 3-4 select the official careers-link fallback. D-373 (6): preserve original source-policy carrier/history; this fresh carrier owns remaining Neutrinos canonical link/request proof after SEARCH-careers-site-release really activates. No invented current jobs, workaround fetch, owner hold or completed-release claim.",
    "epic": "JOBS-neutrinos"
   },
   {
