@@ -2469,7 +2469,7 @@ export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
 const feedbackAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
   dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
-const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 512 }; configRequired: true }>({
+const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 256 | 512 | 2048 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
 const feedbackUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 320 | 1000 }; configRequired: true }>({
@@ -2584,6 +2584,39 @@ export const feedbackScreenshotUploads = mysqlTable("feedbackScreenshotUploads",
     AND (consumedAt IS NULL OR consumedAt >= storedAt AND consumedAt <= updatedAt)
     AND (deletePendingAt IS NULL OR deletePendingAt >= createdAt AND deletePendingAt <= updatedAt)
     AND (deletedAt IS NULL OR deletedAt >= deletePendingAt AND deletedAt <= updatedAt)`),
+]);
+
+// FEEDBACK-upload-settlement-migration (0152): one retained multipart receipt per upload.
+// Parent-key equality and immutable admission/terminal transitions are lock-owned runtime rules.
+const feedbackTerminalEvidenceColumn = customType<{ data: "completed" | "no_such_upload" | "never_admitted"; driverData: string }>({
+  dataType: () => "ENUM('completed','no_such_upload','never_admitted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+export const feedbackScreenshotOperations = mysqlTable("feedbackScreenshotOperations", {
+  uploadId: feedbackAsciiChar("uploadId", { length: 36 }).notNull().primaryKey(),
+  objectKey: feedbackAsciiVarchar("objectKey", { length: 512 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  providerUploadId: feedbackAsciiVarchar("providerUploadId", { length: 2048 }),
+  partETag: feedbackAsciiVarchar("partETag", { length: 256 }),
+  terminalEvidence: feedbackTerminalEvidenceColumn("terminalEvidence"),
+  terminalAt: datetime("terminalAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_operation_object_key_unique").on(table.objectKey),
+  foreignKey({ name: "feedback_operation_upload_fk", columns: [table.uploadId], foreignColumns: [feedbackScreenshotUploads.uploadId] }).onDelete("restrict"),
+  check("feedback_operation_uuid_ck", sql`REGEXP_LIKE(uploadId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_operation_hash_ck", sql`REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_operation_key_ck", sql`REGEXP_LIKE(objectKey, CONCAT(_ascii'^feedback-screenshots/[0-9]{4}-(0[1-9]|1[0-2])/', uploadId, _ascii'_[0-9a-f]{8}[.](png|jpg|webp)$'), 'c')
+    AND REGEXP_LIKE(objectKey, _ascii'[^ -~]', 'c') = 0`),
+  // A negative character class also rejects a trailing newline; preserve printable spaces/quotes.
+  check("feedback_operation_opaque_ck", sql`(providerUploadId IS NULL OR (CHAR_LENGTH(providerUploadId) BETWEEN 1 AND 2048 AND REGEXP_LIKE(providerUploadId, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR (CHAR_LENGTH(partETag) BETWEEN 1 AND 256 AND REGEXP_LIKE(partETag, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR providerUploadId IS NOT NULL)`),
+  check("feedback_operation_terminal_ck", sql`(terminalEvidence IS NULL) = (terminalAt IS NULL)
+    AND (terminalEvidence IS NULL OR (terminalEvidence = 'completed' AND providerUploadId IS NOT NULL AND partETag IS NOT NULL)
+      OR (terminalEvidence = 'no_such_upload' AND providerUploadId IS NOT NULL)
+      OR (terminalEvidence = 'never_admitted' AND providerUploadId IS NULL AND partETag IS NULL))`),
+  check("feedback_operation_time_ck", sql`updatedAt >= createdAt AND (terminalAt IS NULL OR terminalAt >= createdAt AND terminalAt <= updatedAt)`),
 ]);
 
 // One immutable result per admin write, including older writes retried after later triage.

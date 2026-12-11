@@ -1,7 +1,7 @@
 import { getTableName, is, SQL, sql } from "drizzle-orm";
 import { getTableConfig, MySqlColumn, MySqlDialect } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources } from "../drizzle/schema";
+import { userFeedback, feedbackScreenshotUploads, feedbackScreenshotOperations, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources } from "../drizzle/schema";
 import { GIVE_FEEDBACK_ENABLED } from "../shared/feedback";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
@@ -23,7 +23,7 @@ const feedbackSqlType = (value: string) => value.split(/('(?:''|[^'])*')/g).map(
 // Separate, explicitly optional group: these are contracts, not row consumers.
 // Do not add them to the always-required DESIRED_* groups or generalize their exemption.
 // The immutable deploy SQL is independently compared with every declaration in tests.
-export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbackStatusWrites].map(table => {
+const feedbackSchemaMetadata = (table: Parameters<typeof getTableConfig>[0]) => {
   const config = getTableConfig(table);
   const columns = config.columns.map((column, position) => {
     const fullType = column.getSQLType();
@@ -57,7 +57,9 @@ export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbac
       deleteRule: (key.onDelete ?? "restrict").toUpperCase(), updateRule: (key.onUpdate ?? "restrict").toUpperCase() };
   });
   return { name: config.name, columns, indexes, foreignKeys, checks: config.checks.map(check => ({ name: check.name, expression: feedbackSql(check.value) })) };
-});
+};
+export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbackStatusWrites].map(feedbackSchemaMetadata);
+export const FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA = [feedbackScreenshotOperations].map(feedbackSchemaMetadata);
 
 interface FeedbackSchemaReader { execute(query: SQL): Promise<readonly [object, object]> }
 const feedbackInteger = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/).transform(Number)]);
@@ -72,15 +74,21 @@ const feedbackForeignKeyRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAIN
   REFERENCED_TABLE_NAME: z.string(), REFERENCED_COLUMN_NAME: z.string(), ORDINAL_POSITION: feedbackInteger,
   DELETE_RULE: z.string(), UPDATE_RULE: z.string() });
 const feedbackCheckRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAINT_NAME: z.string(), ENFORCED: z.enum(["YES", "NO"]), CHECK_CLAUSE: z.string() });
-const feedbackNames = sql.join(FEEDBACK_SCHEMA.map(table => sql`${table.name.toLowerCase()}`), sql`, `);
 const feedbackSame = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
 // SELECT-only metadata validation; never queries feedback rows or issues DDL.
 // Every string column has explicit collation, so a utf8mb4 table may inherit any
 // utf8mb4 default. CHECK definitions are compared through a bounded AST grammar.
 export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: boolean = GIVE_FEEDBACK_ENABLED): Promise<Array<{ key: string; ok: boolean }>> {
+  return validateFeedbackSchemaGroup(db, FEEDBACK_SCHEMA, enabled);
+}
+export async function validateFeedbackUploadSettlementSchema(db: FeedbackSchemaReader, enabled: boolean = GIVE_FEEDBACK_ENABLED): Promise<Array<{ key: string; ok: boolean }>> {
+  return validateFeedbackSchemaGroup(db, FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA, enabled);
+}
+async function validateFeedbackSchemaGroup(db: FeedbackSchemaReader, schema: typeof FEEDBACK_SCHEMA, enabled: boolean): Promise<Array<{ key: string; ok: boolean }>> {
+  const feedbackNames = sql.join(schema.map(table => sql`${table.name.toLowerCase()}`), sql`, `);
   const [rawTables] = await db.execute(sql`SELECT TABLE_NAME,ENGINE,TABLE_TYPE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
-  const tables = z.array(feedbackTableRow).max(3).parse(rawTables);
+  const tables = z.array(feedbackTableRow).max(schema.length).parse(rawTables);
   if (tables.length === 0 && !enabled) return [];
   const [rawColumns] = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,ORDINAL_POSITION,DATETIME_PRECISION,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
   const columns = z.array(feedbackColumnRow).max(128).parse(rawColumns);
@@ -90,7 +98,7 @@ export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: 
   const foreignKeys = z.array(feedbackForeignKeyRow).max(16).parse(rawForeignKeys);
   const [rawChecks] = await db.execute(sql`SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,t.ENFORCED,c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.CONSTRAINT_TYPE='CHECK' AND LOWER(t.TABLE_NAME) IN (${feedbackNames})`);
   const constraints = z.array(feedbackCheckRow).max(64).parse(rawChecks);
-  return FEEDBACK_SCHEMA.flatMap(expected => {
+  return schema.flatMap(expected => {
     const matching = tables.filter(row => feedbackSame(row.TABLE_NAME, expected.name)), actualTable = matching[0];
     const belongs = (row: { TABLE_NAME: string }) => feedbackSame(row.TABLE_NAME, expected.name);
     return [
@@ -1283,8 +1291,13 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       );
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
-      if (GIVE_FEEDBACK_ENABLED || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
-        checks.push(...await validateFeedbackSchema(db));
+      const feedbackOperationsPresent = FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA.some(table => tables.has(table.name.toLowerCase()));
+      if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
+        // An operation receipt depends on the entire original group, even while off.
+        checks.push(...await validateFeedbackSchema(db, GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent));
+      }
+      if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent) {
+        checks.push(...await validateFeedbackUploadSettlementSchema(db));
       }
       if (REASONS_COACH_ENABLED || REASONS_COACH_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         checks.push(...await validateReasonsCoachSchema(db));
