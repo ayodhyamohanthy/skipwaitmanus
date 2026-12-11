@@ -4,8 +4,14 @@
 // reason in one click, load-failure recovery, the accept race, the mono
 // countdown and the honest slow-load caption.
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyCompanyInbox from "./MyCompanyInbox";
 
@@ -39,6 +45,13 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Tick the open step's official-process line, press its Accept. */
+function confirmOpenAcceptStep() {
+  const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("checkbox"));
+  fireEvent.click(within(step).getByRole("button", { name: "Accept" }));
+}
+
 describe("My Company Inbox pending states", () => {
   it("passes privately with one reason click, and Cancel records nothing", async () => {
     const fetchMock = stubFetch((url) => {
@@ -49,7 +62,7 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
     const sheet = await screen.findByTestId("goal-sheet");
     expect(sheet.textContent).toContain("Never your name.");
@@ -94,13 +107,16 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    await waitFor(() => expect(opener.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(opener);
+    confirmOpenAcceptStep();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Accept failed");
     expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to your credits.");
     // The list stays in view; the referrer picks the next ask.
-    expect(screen.getByRole("button", { name: /Private ask/ })).toBeTruthy();
+    expect(screen.getByRole("button", { name: /Private referral request/ })).toBeTruthy();
   });
 
   it("shows the mono ask countdown on the row and the detail", async () => {
@@ -111,7 +127,7 @@ describe("My Company Inbox pending states", () => {
       return {};
     });
     render(<Queue />);
-    const row = await screen.findByRole("button", { name: /Private ask/ });
+    const row = await screen.findByRole("button", { name: /Private referral request/ });
     expect(row.textContent).toMatch(/\d+ days left/);
     fireEvent.click(row);
     const detail = await screen.findByTestId("goal-detail-pane");
@@ -140,7 +156,7 @@ describe("queue empty state follows routing state", () => {
   it("paused referrers see the paused state with a settings path and no open-capacity button", async () => {
     stubRouting("paused");
     render(<Queue />);
-    expect(await screen.findByText("New asks are paused")).toBeTruthy();
+    expect(await screen.findByText("New requests are paused")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Open settings" })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
   });
@@ -148,8 +164,8 @@ describe("queue empty state follows routing state", () => {
   it("active referrers with capacity left see the quiet state and no open-capacity button", async () => {
     stubRouting("active");
     render(<Queue />);
-    expect(await screen.findByText("No asks right now.")).toBeTruthy();
-    expect(screen.getByText(/New asks show up here/)).toBeTruthy();
+    expect(await screen.findByText("No requests right now.")).toBeTruthy();
+    expect(screen.getByText(/New requests show up here/)).toBeTruthy();
     // No email promise until the Resend key is live in prod (designer copy-truth rule).
     expect(screen.queryByText(/email you/)).toBeNull();
     expect(screen.queryByRole("button", { name: /Open referral capacity/ })).toBeNull();
@@ -186,7 +202,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 
       const acceptBtn = await screen.findByRole("button", { name: /Accept & connect/ });
       // The exact attestation sentence renders next to / directly above Accept with the company name
@@ -196,7 +212,7 @@ describe("queue empty state follows routing state", () => {
       expect(acceptBtn.getAttribute("title")).toBe("By accepting, you confirm you'll refer only through Acme's official process.");
     });
 
-    it("Accept button and 'a' key post ethicsConfirmed: true, while pass path never posts it", async () => {
+    it("the accept step opened by the button posts ethicsConfirmed: true only after the official-process line is ticked", async () => {
       const fetchMock = stubFetch((url) => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
@@ -205,10 +221,14 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 
       const acceptBtn = await screen.findByRole("button", { name: /Accept & connect/ });
+      await waitFor(() => expect(acceptBtn.getAttribute("aria-disabled")).not.toBe("true"));
       fireEvent.click(acceptBtn);
+      // The button only opens the step: nothing is decided, and nothing is confirmed on the referrer's behalf.
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
@@ -218,7 +238,7 @@ describe("queue empty state follows routing state", () => {
       ));
     });
 
-    it("pressing 'a' key posts ethicsConfirmed: true", async () => {
+    it("pressing 'a' opens the accept step and posts nothing; its ticked Accept posts ethicsConfirmed: true", async () => {
       const fetchMock = stubFetch((url) => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
@@ -227,11 +247,16 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       await screen.findByRole("button", { name: /Accept & connect/ });
 
       await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
       fireEvent.keyDown(window, { key: "a" });
+      fireEvent.keyDown(window, { key: "a" });
+      // Keys open confirm steps and never commit (DESIGN.md rule 15).
+      expect(screen.getByRole("group", { name: "Accept this request" })).toBeTruthy();
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
@@ -250,7 +275,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
       const reason = await screen.findByRole("button", { name: /Not my team or function/ });
       reason.focus();
@@ -262,7 +287,10 @@ describe("queue empty state follows routing state", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
       expect(screen.queryByTestId("goal-sheet")).toBeNull();
       await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
+      // The shortcut is back: it opens the accept step, and still decides nothing by itself.
       fireEvent.keyDown(window, { key: "a" });
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) })
@@ -278,7 +306,7 @@ describe("queue empty state follows routing state", () => {
         return {};
       });
       render(<Queue />);
-      fireEvent.click(await screen.findByRole("button", { name: /Private ask/ }));
+      fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Pass privately/ }));
       fireEvent.click(await screen.findByRole("button", { name: /Not my team or function/ }));
 

@@ -7,6 +7,23 @@ import {
 } from "./ashby";
 
 describe("ashby source fetch (D-174-job-sources-more)", () => {
+  it("keeps validators on the Ashby board JSON only and propagates 200 / 304", async () => {
+    const etag = '"ashby-v1"';
+    const urls: string[] = [];
+    let changed = true;
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchAshbyJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = changed ? new Response('{"jobs":[]}', { headers: { etag } }) : new Response(null, { status: 304 });
+      changed = false;
+      return response;
+    };
+    const source = { provider: "ashby", boardToken: "acme", etag };
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill("https://api.ashbyhq.com/posting-api/job-board/acme"));
+  });
+
   it("allows exactly the Ashby board API host", () => {
     expect(ASHBY_API_HOST).toBe("api.ashbyhq.com");
   });
@@ -59,6 +76,19 @@ describe("ashby source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
+  it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
+    for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
+      const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };
+      const jobs = parseAshbyJobs({ jobs: [base, { ...base, workplaceType: "Hybrid" }, { ...base, isRemote: true }] });
+      expect(jobs[0].locations).toEqual([]);
+      expect(jobs[0].workMode).toBe("unknown");
+      expect(jobs[1].locations).toEqual([]);
+      expect(jobs[1].workMode).toBe("hybrid");
+      expect(jobs[2].locations).toEqual(["Remote"]);
+      expect(jobs[2].workMode).toBe("remote");
+    }
+  });
+
   it("normalizes an Ashby board response shape and extracts clean snippet and locations", () => {
     const payload = {
       jobs: [
@@ -88,7 +118,7 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].externalId).toBe("febe5d7f-25c9-4d77-a184-0f99e748fe7f");
     expect(jobs[0].title).toBe("Senior Commercial Account Executive");
-    expect(jobs[0].locations).toEqual(["United States", "San Francisco, CA", "Bengaluru"]);
+    expect(jobs[0].locations).toEqual(["United States", "San Francisco", "Bengaluru"]);
     expect(jobs[0].workMode).toBe("remote");
     expect(jobs[0].department).toBe("GTM");
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/1password/febe5d7f-25c9-4d77-a184-0f99e748fe7f/application");
@@ -152,7 +182,7 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs).toHaveLength(1);
     expect(jobs[0].title).toBe("Research Scientist");
     expect(jobs[0].workMode).toBe("onsite");
-    expect(jobs[0].locations).toEqual(["San Francisco, CA"]);
+    expect(jobs[0].locations).toEqual(["San Francisco"]);
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/openai/openai-job-1");
     expect(jobs[0].snippet).toBe("Work on frontiers.");
     expect(jobs[0].publishedAt).toBeNull();

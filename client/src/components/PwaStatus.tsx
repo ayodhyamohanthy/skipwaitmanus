@@ -1,4 +1,11 @@
 import { useEffect, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/_core/auth";
+import { usePersistFn } from "@/hooks/usePersistFn";
+import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
+import { fetchAskingRows, fetchReferringRows } from "@/components/inbox/inboxThreads";
+import { isInstalledApp } from "@/components/install/InstallPrompt";
+import { inboxUnreadCount, updateAppBadge } from "@/lib/appBadge";
 import { Signal, WifiOff } from "lucide-react";
 import { StatusBanner } from "@/components/app-states/SystemStates";
 import { Toaster } from "@/components/ui/sonner";
@@ -9,6 +16,28 @@ import { GOAL_TOASTER_PROPS } from "./goal/wrapper/goalToaster";
 import { useGoalWrapperOn } from "./goal/wrapper/routeSurface";
 
 export const SW_UPDATE_EVENT = "skipwait:sw-update";
+
+/** Mounted only behind MOBILE_INSTALL_PROMPT; ordinary browser visits make no badge reads. */
+export function InstalledAppBadge() {
+  const { isSignedIn, userId, getToken } = useAuth();
+  const token = usePersistFn(getToken);
+  const installed = isInstalledApp();
+  const supported = "setAppBadge" in navigator;
+  const active = installed && supported && isSignedIn;
+  const access = useQuery({ queryKey: ["referrer-access", userId], queryFn: () => fetchCompanyAccess(token), enabled: active, retry: 1 });
+  const asking = useQuery({ queryKey: ["inbox", "asking", userId], queryFn: () => fetchAskingRows(token), enabled: active, retry: 1, refetchInterval: 60_000 });
+  const referring = useQuery({ queryKey: ["inbox", "referring", userId], queryFn: () => fetchReferringRows(token), enabled: active && access.data?.verified === true && !access.data.codeRequired, retry: 1, refetchInterval: 60_000 });
+  useEffect(() => {
+    if (!installed || !supported) return;
+    if (!isSignedIn) { void updateAppBadge(null); return; }
+    // A failed read is unknown, never a fabricated zero or a stale cross-account badge.
+    if (access.isError || asking.isError || referring.isError || !access.data || !asking.data) return;
+    if (access.data.verified && (access.data.codeRequired || !referring.data)) return;
+    void updateAppBadge(inboxUnreadCount(asking.data, access.data.verified ? referring.data?.fresh ?? [] : [], access.data.verified ? referring.data?.completed ?? [] : []));
+  }, [installed, supported, isSignedIn, userId, access.data, access.isError, asking.data, asking.isError, referring.data, referring.isError]);
+  useEffect(() => () => { if (installed && supported) void updateAppBadge(null); }, [installed, supported, userId]);
+  return null;
+}
 
 /**
  * A new deploy's worker is installed and waiting. Activate it quietly: no banner, no reload. The page the person is on

@@ -1,0 +1,125 @@
+{
+  "method": "Exact PNG Buffer.equals; MOBILE_APP_SHELL on (disk) vs off (in-memory only), same accounts and data",
+  "result": [
+    {
+      "audience": "signed-out",
+      "route": "/explore",
+      "viewport": "1280x800",
+      "onSHA256": "f325f969ad251c16c110ad828ec15b8114a58b13ac4912dd4b6669acdcf86a9c",
+      "offSHA256": "f325f969ad251c16c110ad828ec15b8114a58b13ac4912dd4b6669acdcf86a9c",
+      "equal": true
+    },
+    {
+      "audience": "signed-out",
+      "route": "/jobs",
+      "viewport": "1280x800",
+      "onSHA256": "82851c0ca2072d32c21cf504f3221e3ebba626d5e915945ab54eaf3791d2af69",
+      "offSHA256": "82851c0ca2072d32c21cf504f3221e3ebba626d5e915945ab54eaf3791d2af69",
+      "equal": true
+    },
+    {
+      "audience": "signed-out",
+      "route": "/requests",
+      "viewport": "1280x800",
+      "onSHA256": "bbdffd4d6ce7ead82e2e2f4b565c5ce4c0b9471bc9ea6cd4eebfee35590055c6",
+      "offSHA256": "bbdffd4d6ce7ead82e2e2f4b565c5ce4c0b9471bc9ea6cd4eebfee35590055c6",
+      "equal": true
+    },
+    {
+      "audience": "signed-out",
+      "route": "/inbox",
+      "viewport": "1280x800",
+      "onSHA256": "ad051739d8988ec9c5bed9aae0eb8d6349011866084686ebf906f491a90bcb80",
+      "offSHA256": "ad051739d8988ec9c5bed9aae0eb8d6349011866084686ebf906f491a90bcb80",
+      "equal": true
+    },
+    {
+      "audience": "signed-out",
+      "route": "/alerts",
+      "viewport": "1280x800",
+      "onSHA256": "aead75195eb34e96d322a759cabbdbef26e0bfc6711507db67a2283155de3c47",
+      "offSHA256": "aead75195eb34e96d322a759cabbdbef26e0bfc6711507db67a2283155de3c47",
+      "equal": true
+    },
+    {
+      "audience": "seeker",
+      "route": "/explore",
+      "viewport": "1280x800",
+      "onSHA256": "6f0ae8de84b164365c58a2584d3021c0105100db6831b39a441e6a67e80c7912",
+      "offSHA256": "6f0ae8de84b164365c58a2584d3021c0105100db6831b39a441e6a67e80c7912",
+      "equal": true
+    },
+    {
+      "audience": "seeker",
+      "route": "/jobs",
+      "viewport": "1280x800",
+      "onSHA256": "25cc63333bdc79c55b28a35708c9219f29fc4a43c540a56567f6892436724c92",
+      "offSHA256": "25cc63333bdc79c55b28a35708c9219f29fc4a43c540a56567f6892436724c92",
+      "equal": true
+    },
+    {
+      "audience": "seeker",
+      "route": "/requests",
+      "viewport": "1280x800",
+      "onSHA256": "6e6228dbef010e228efc991e93365f6347159132d2417e3ee4c93c1f0d0d30e5",
+      "offSHA256": "6e6228dbef010e228efc991e93365f6347159132d2417e3ee4c93c1f0d0d30e5",
+      "equal": true
+    },
+    {
+      "audience": "seeker",
+      "route": "/inbox",
+      "viewport": "1280x800",
+      "onSHA256": "d2925e438ebe16376d6e4573b99c9c1f97eed5f0a2eedb255faf9564fc62243a",
+      "offSHA256": "d2925e438ebe16376d6e4573b99c9c1f97eed5f0a2eedb255faf9564fc62243a",
+      "equal": true
+    },
+    {
+      "audience": "seeker",
+      "route": "/alerts",
+      "viewport": "1280x800",
+      "onSHA256": "e06d5043b0a411c821c1115ecaa71f25f436d92308ddb3a479480808cfcd25be",
+      "offSHA256": "e06d5043b0a411c821c1115ecaa71f25f436d92308ddb3a479480808cfcd25be",
+      "equal": true
+    },
+    {
+      "audience": "referrer",
+      "route": "/referrer-home",
+      "viewport": "1280x800",
+      "onSHA256": "f6ba536dbdd2a6bc37df9e65271efbb2d9fc130d080f90c901a7db565569f684",
+      "offSHA256": "f6ba536dbdd2a6bc37df9e65271efbb2d9fc130d080f90c901a7db565569f684",
+      "equal": true
+    },
+    {
+      "audience": "referrer",
+      "route": "/queue",
+      "viewport": "1280x800",
+      "onSHA256": "e1366e47a60f0e935daa5547fa02efa85f6d3210e77716da1be49746c2681ca9",
+      "offSHA256": "e1366e47a60f0e935daa5547fa02efa85f6d3210e77716da1be49746c2681ca9",
+      "equal": true
+    },
+    {
+      "audience": "referrer",
+      "route": "/inbox",
+      "viewport": "1280x800",
+      "onSHA256": "0c2c3074d29b83a9ebdfcf3e2dbbcd8ee5cba8da4aadd891d7f6e1f362b7dca6",
+      "offSHA256": "0c2c3074d29b83a9ebdfcf3e2dbbcd8ee5cba8da4aadd891d7f6e1f362b7dca6",
+      "equal": true
+    },
+    {
+      "audience": "referrer",
+      "route": "/referrer/impact",
+      "viewport": "1280x800",
+      "onSHA256": "bde6e9649d771d9cb7bf68cc24239f3c11eff91e0973239694e1fe6f6e82d579",
+      "offSHA256": "bde6e9649d771d9cb7bf68cc24239f3c11eff91e0973239694e1fe6f6e82d579",
+      "equal": true
+    },
+    {
+      "audience": "referrer",
+      "route": "/explore",
+      "viewport": "1280x800",
+      "onSHA256": "dc6106f3d7b6ed5e414d658cec53c67ed4e4f471d25ac33fcb3ae9aa1ffe58b7",
+      "offSHA256": "dc6106f3d7b6ed5e414d658cec53c67ed4e4f471d25ac33fcb3ae9aa1ffe58b7",
+      "equal": true
+    }
+  ]
+}

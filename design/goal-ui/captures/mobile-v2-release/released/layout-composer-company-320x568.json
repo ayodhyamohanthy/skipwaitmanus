@@ -1,0 +1,48 @@
+{
+  "helperSourceSHA256": "a644fc630bb64ff94e61ab7a194a702dc66ef8dbbefee95987abf40bc51b602f",
+  "requestedViewport": {
+    "width": 320,
+    "height": 568
+  },
+  "pngDimensions": {
+    "width": 320,
+    "height": 568
+  },
+  "afterViewport": {
+    "width": 320,
+    "height": 568
+  },
+  "firstScreen": false,
+  "initialScroll": {
+    "x": 0,
+    "y": 137
+  },
+  "controls": [
+    {
+      "index": 0,
+      "prepared": true,
+      "box": {
+        "x": 124.40625,
+        "y": 500,
+        "width": 179.59375,
+        "height": 48
+      }
+    }
+  ],
+  "viewport": {
+    "width": 320,
+    "height": 568
+  },
+  "document": {
+    "clientWidth": 320,
+    "scrollWidth": 320,
+    "width": 320
+  },
+  "body": {
+    "clientWidth": 320,
+    "scrollWidth": 320,
+    "width": 320
+  },
+  "horizontalOverflow": 0,
+  "offenders": []
+}

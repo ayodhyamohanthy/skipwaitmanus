@@ -1,0 +1,42 @@
+{
+  "task": "XP-company-jobs-scannable",
+  "session": "GPT-6.1 Sol · 7d71",
+  "date": "2026-12-01",
+  "claim": "171a08ba11408f51814e67462cdacb030c579644",
+  "baseline": {
+    "source": "https://skipwait.me/explore/stripe",
+    "viewport": { "width": 390, "height": 844 },
+    "documentHeight": 21025,
+    "firstJobY": 1137,
+    "captures": ["before-390.png", "before-1280.png"]
+  },
+  "localAfter": {
+    "source": "Isolated Vite app using captured, read-only canonical public company/jobs responses. No live send, sign-in or payment.",
+    "viewport": { "width": 390, "height": 844 },
+    "documentHeight": 7034,
+    "scrollWidth": 390,
+    "jobs": 50,
+    "firstJobY": 608,
+    "lastJobBottom": 5898,
+    "listHeight": 5290,
+    "commitTop": 285,
+    "commitBottom": 333,
+    "minimumPostingTargetHeight": 44,
+    "minimumReferralTargetHeight": 44,
+    "desktop": {
+      "viewport": { "width": 1280, "height": 900 },
+      "allFourControlsY": 531,
+      "controlWidth": 152,
+      "controlHeight": 40
+    },
+    "keyword": "Analytics matched four loaded title/team records; filtering is explicitly limited to loaded jobs while more pages exist.",
+    "referralHandoff": "The filtered Analytics Engineer button opened its existing request drawer, retaining that role and sign-in before sending.",
+    "captures": ["after-390.png", "after-1280.png", "filters-390.png", "selected-job-390.png"]
+  },
+  "limits": [
+    "Fifty jobs end within seven 844px viewports; the full page, including existing post-list guidance, is 7034px.",
+    "Local UI proof is not exact-release production acceptance.",
+    "Keyword filtering does not add or change the server API.",
+    "No authentication, price, money rule, legal text or feature switch changed."
+  ]
+}

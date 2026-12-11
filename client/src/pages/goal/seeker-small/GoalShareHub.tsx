@@ -1,15 +1,77 @@
+import { useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "wouter";
 import { toast } from "sonner";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { GoalButton, GoalField, GoalNum, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { startLogin } from "@/const";
 import { readApiJson } from "@/lib/apiResponse";
+import { captureClientError } from "@/lib/sentry";
+import { trackClarityEvent } from "@/lib/clarity";
+import { SUPPLY_REWARD_V2_ENABLED, SUPPLY_REWARD_RULES, supplyRewardSummarySchema } from "@shared/supplyReward";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
+
+const SUPPLY_SUMMARY_FAILED = "We could not load your referral rewards. Try again.";
+const supplyNumberFormat = new Intl.NumberFormat();
+
+function SupplyRewardSummary({ userId }: { userId: string }) {
+  const { getToken } = useAuth();
+  const online = useOnlineStatus();
+  const summary = useQuery({
+    queryKey: ["supply-reward-summary", userId],
+    enabled: online,
+    queryFn: async ({ signal }) => {
+      try {
+        const token = await getToken();
+        const response = await fetch("/api/supply-rewards/me", {
+          credentials: "include", cache: "no-store", signal,
+          headers: token ? { Authorization: `Bearer ${token}` } : {},
+        });
+        const payload = await readApiJson(response, SUPPLY_SUMMARY_FAILED);
+        const parsed = supplyRewardSummarySchema.safeParse(payload);
+        if (!response.ok || !parsed.success) throw new Error(SUPPLY_SUMMARY_FAILED);
+        return parsed.data;
+      } catch {
+        if (!signal.aborted) captureClientError(new Error("supply_reward_summary_load_failed"), { source: "supply-reward-summary" });
+        throw new Error(SUPPLY_SUMMARY_FAILED);
+      }
+    },
+    retry: false, staleTime: 0, gcTime: 0, refetchOnWindowFocus: false,
+  });
+  const data = summary.data;
+  useEffect(() => {
+    if (summary.isSuccess) trackClarityEvent("journey_supply_rewards_viewed");
+  }, [summary.isSuccess]);
+
+  return <section aria-label="People you brought in" aria-busy={online && summary.isFetching || undefined} className="mx-4 mt-6 border-t border-g-hairline pt-4 gdesk:mx-5">
+    <h2 className="text-g-heading text-g-ink">People you brought in</h2>
+    <div aria-live="polite" className="mt-2 text-g-meta text-g-ink-2">
+      {!online ? <p>You’re offline. Reconnect to check your referral rewards.</p>
+        : summary.isPending ? <p>Loading your referral rewards…</p>
+          : summary.isError ? <>
+            <p>{SUPPLY_SUMMARY_FAILED}</p>
+            <GoalButton variant="outline" className="mt-3" busy={summary.isFetching} busyLabel="Trying again…" onClick={() => { void summary.refetch(); }}>Retry referral rewards</GoalButton>
+          </>
+            : data ? <>
+              {data.verifiedReferrersBroughtIn === 0 ? <p>No verified employees have joined through your company invitations yet.</p> : null}
+              <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2">
+                <dt>Verified referrers</dt><dd className="max-w-full break-all text-end text-g-ink"><GoalNum>{supplyNumberFormat.format(data.verifiedReferrersBroughtIn)}</GoalNum></dd>
+                <dt>People helped by them</dt><dd className="max-w-full break-all text-end text-g-ink"><GoalNum>{supplyNumberFormat.format(data.peopleHelpedByThem)}</GoalNum></dd>
+                <dt>Extra referral requests remaining</dt><dd className="max-w-full break-all text-end text-g-ink"><GoalNum>{supplyNumberFormat.format(data.activeRewardRequestsRemaining)}</GoalNum></dd>
+                <dt>Companies unlocked this month (UTC)</dt><dd className="text-end text-g-ink"><GoalNum>{data.monthlyCompaniesUnlocked} / {data.monthlyCompaniesCap}</GoalNum></dd>
+              </dl>
+              {data.pendingFirstDecisionCount > 0 ? <p className="mt-3"><GoalNum>{supplyNumberFormat.format(data.pendingFirstDecisionCount)}</GoalNum> {data.pendingFirstDecisionCount === 1 ? "employee has" : "employees have"} verified; rewards wait for their first decision.</p> : null}
+              {data.nextExpiresAt ? <p className="mt-2">Next reward expiry: <time dateTime={data.nextExpiresAt}><GoalNum>{new Intl.DateTimeFormat(undefined, { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" }).format(new Date(data.nextExpiresAt))}</GoalNum></time> (UTC).</p> : null}
+              <p className="mt-3">Private totals only. No employee names or individual activity are shown.</p>
+            </> : null}
+    </div>
+  </section>;
+}
 
 function open(url: string) { window.open(url, "_blank", "noopener,noreferrer"); }
 
 export default function GoalShareHub() {
-  const { isSignedIn } = useAuth();
+  const { isSignedIn, userId } = useAuth();
   const [inviteCode, setInviteCode] = useState("");
   const [email, setEmail] = useState("");
   // The link is "ready" only once a real invite code has arrived for this sign-in.
@@ -55,6 +117,14 @@ export default function GoalShareHub() {
         <span>{linkStatus} When a friend joins with it, you each get 1 extra referral request. Yours unlocks when your next private referral request goes out; theirs unlocks when their first one goes out.</span></p>
     </header>
 
+    {SUPPLY_REWARD_V2_ENABLED ? <section aria-label="Company invitation rewards" className="mx-4 mt-4 text-g-meta text-g-ink-2 gdesk:mx-5">
+      <h2 className="text-g-label text-g-ink">Bring an employee</h2>
+      <p className="mt-2">Bring a verified employee at a company: earn {SUPPLY_REWARD_RULES.requestsPerCompany} extra referral requests once they make their first decision (once per company, up to {SUPPLY_REWARD_RULES.monthlyCompaniesCap} companies a month; valid {SUPPLY_REWARD_RULES.expiryDays} days, non-refundable).</p>
+      <p className="mt-2">No cash value; cannot be transferred or converted. Employees choose whether to help and are never paid to refer.</p>
+      <p className="mt-2">These rewards apply to company invitations, not the personal friend link below.</p>
+      <Link href="/requests" className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-2">Invite an employee from a waiting request</Link>
+    </section> : null}
+
     <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5" data-skipwait-share-content="true">
       <h2 className="text-g-heading text-g-ink">Your next step</h2>
       {linkLocked
@@ -87,7 +157,9 @@ export default function GoalShareHub() {
         <GoalButton variant="ghost" disabledReason={link ? undefined : "Link unavailable"} onClick={() => share("medium")}>Medium</GoalButton>
       </div></>}
       <p className="mt-4 text-g-meta text-g-ink-3">Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.</p>
+      {WARM_PATH_FINDER_ENABLED ? <p className="mt-4"><Link href="/warm-paths" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">See who you already know at companies on SkipWait</Link></p> : null}
       <p className="mt-4"><Link href="/requests" className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink">Back to my requests</Link></p>
     </section>
+    {SUPPLY_REWARD_V2_ENABLED && userId ? <SupplyRewardSummary key={userId} userId={userId} /> : null}
   </main>;
 }

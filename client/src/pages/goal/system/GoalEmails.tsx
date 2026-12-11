@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link } from "wouter";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 export const GOAL_PAGE = { goalLine: "See every message skipwait.me sends." } as const;
 
@@ -41,7 +42,7 @@ export default function GoalEmails() {
   return (
     <main data-skipwait-screen="emails" data-goal-page="emails" className="g-scope min-h-dvh bg-g-canvas px-5 py-8 font-g-sans text-g-ink">
       <header className="mx-auto flex max-w-6xl items-center justify-between py-4">
-        <Link href="/" className="inline-flex items-center" aria-label="skipwait.me home"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" /></Link>
+        <Link href="/" className="inline-flex items-center" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></Link>
         <span className="text-g-meta font-semibold text-g-ink-3">EMAIL & IN-APP TEMPLATES</span>
       </header>
       <div className="mx-auto max-w-6xl">
@@ -72,7 +73,7 @@ export default function GoalEmails() {
               {template.subject ? <p className="font-semibold text-g-ink">{template.subject}</p> : <p className="font-semibold text-g-ink">{template.name}</p>}
             </div>
             <div className="p-8">
-              <img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" />
+              <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" />
               {(template.body ?? [template.trigger]).map(line => <p key={line} className="mt-4 leading-relaxed text-g-ink">{line}</p>)}
               {template.body ? <p className="mt-4 leading-relaxed text-g-ink-3">Fired when: {template.trigger.replace(/^Sent when /, "")}</p> : null}
               <p className="mt-4 leading-relaxed text-g-ink-3">Sent by: {template.channel}</p>

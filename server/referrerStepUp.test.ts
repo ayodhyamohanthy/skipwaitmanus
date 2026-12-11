@@ -16,7 +16,7 @@ const identityFns = vi.hoisted(() => ({
 // one of them is a spy here; the route deps below never hand the router any db.
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
-import { registerReferrerStepUpRoutes, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
+import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
 import { createMemoryStepUpStore, type StepUpProfile } from "./referrerStepUp";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
@@ -25,7 +25,7 @@ import { STEP_UP_CODE_TTL_MS, STEP_UP_PROOF_TTL_MS } from "../shared/referrerSte
 
 const T0 = Date.UTC(2026, 9, 30, 9, 0, 0);
 type Account = { id: number; openId: string; suspended: boolean; sessionsValidAfter: Date };
-type TestIdentity = { account: { id: number; openId: string }; sessionKey?: string; sessionAmr?: "work_email_otp" };
+type TestIdentity = { account: { id: number; openId: string }; sessionKey?: string; sessionOpenId?: string; sessionAmr?: "work_email_otp" };
 
 function world() {
   let now = T0 + 60 * 60_000;
@@ -46,13 +46,13 @@ function world() {
   ]);
   const byId = (id: number) => [...accounts.values()].find(account => account.id === id)!;
   const identities = new Map<string, TestIdentity>([
-    ["P-S1", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S1" }],
-    ["P-S2", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S2" }],
-    ["P-app", { account: { id: 1, openId: "user_P" }, sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" }],
-    ["P-bearer", { account: { id: 1, openId: "user_P" }, sessionKey: "workos:session_S1" }],
-    ["R-S9", { account: { id: 3, openId: "user_R" }, sessionKey: "workos:session_S9" }],
-    ["Q-code", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7", sessionAmr: "work_email_otp" }],
-    ["S-S5", { account: { id: 4, openId: "user_S" }, sessionKey: "workos:session_S5" }],
+    ["P-S1", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S1" }],
+    ["P-S2", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S2" }],
+    ["P-app", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" }],
+    ["P-bearer", { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", sessionKey: "workos:session_S1" }],
+    ["R-S9", { account: { id: 3, openId: "user_R" }, sessionOpenId: "user_R", sessionKey: "workos:session_S9" }],
+    ["Q-code", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionOpenId: "workemail_ref@acme.com", sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7", sessionAmr: "work_email_otp" }],
+    ["S-S5", { account: { id: 4, openId: "user_S" }, sessionOpenId: "user_S", sessionKey: "workos:session_S5" }],
   ]);
   // The app_session_id cookies the gate may verify (§0 item 8): token -> session.
   const cookies = new Map<string, { openId: string; amr?: "work_email_otp" }>([
@@ -119,6 +119,96 @@ function world() {
 }
 
 const codeRequired = { error: "Confirm your work email with a code to continue.", code: "work_email_code_required" };
+
+describe("legacy step-up cookie renewal", () => {
+  it("preserves the selected credential alias, authTime, and existing ssid", async () => {
+    const cookieSession = {
+      openId: "user_P",
+      name: "P",
+      credentialOpenId: "ref@acme.com",
+      ssid: "0f8fad5b-d9cb-469f-a165-70867728950e",
+      authTime: undefined,
+    };
+    const renewedSession = { ...cookieSession };
+    const getUserByOpenId = vi.fn(async (openId: string) => openId === "user_P" ? { id: 1 } : undefined);
+    const verifySession = vi.fn(async (token: string) => token === "old-cookie" ? cookieSession : token === "renewed-cookie" ? renewedSession : null);
+    let created: { openId: string; options: { name?: string; ssid?: string; authTime?: number; credentialOpenId?: string } } | undefined;
+
+    const result = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com" },
+      {
+        verifySession,
+        getUserByOpenId,
+        createSessionToken: async (openId, options) => {
+          created = { openId, options };
+          return "renewed-cookie";
+        },
+      },
+    );
+
+    expect(result).toEqual({ token: "renewed-cookie", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(getUserByOpenId).toHaveBeenCalledWith("user_P");
+    expect(created).toEqual({
+      openId: "user_P",
+      options: {
+        name: "P",
+        ssid: "0f8fad5b-d9cb-469f-a165-70867728950e",
+        authTime: undefined,
+        credentialOpenId: "ref@acme.com",
+      },
+    });
+    expect(created && Object.prototype.hasOwnProperty.call(created.options, "authTime")).toBe(true);
+  });
+
+  it("adds a session key only when renewing a pre-ssid cookie", async () => {
+    const cookieSession = { openId: "user_P", name: "P", credentialOpenId: "ref@acme.com", authTime: undefined };
+    const renewedSession = { ...cookieSession, ssid: "0f8fad5b-d9cb-469f-a165-70867728950e" };
+    let createdOptions: { name?: string; ssid?: string; authTime?: number; credentialOpenId?: string } | undefined;
+    const result = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com" },
+      {
+        verifySession: async token => token === "old-cookie" ? cookieSession : renewedSession,
+        getUserByOpenId: async () => ({ id: 1 }),
+        createSessionToken: async (_openId, options) => { createdOptions = options; return "renewed-cookie"; },
+      },
+    );
+
+    expect(result).toEqual({ token: "renewed-cookie", sessionKey: "app:0f8fad5b-d9cb-469f-a165-70867728950e" });
+    expect(createdOptions).toEqual({ name: "P", authTime: undefined, credentialOpenId: "ref@acme.com" });
+    expect(createdOptions && Object.prototype.hasOwnProperty.call(createdOptions, "authTime")).toBe(true);
+    expect(createdOptions && Object.prototype.hasOwnProperty.call(createdOptions, "ssid")).toBe(false);
+  });
+
+  it("will not renew a same-account cookie for a different selected credential or session", async () => {
+    const cookieSession = {
+      openId: "user_P",
+      name: "P",
+      credentialOpenId: "ref@acme.com",
+      sid: "session_cookie",
+      authTime: 100,
+    };
+    const getUserByOpenId = vi.fn(async () => ({ id: 1 }));
+    const verifySession = vi.fn(async () => cookieSession);
+    const createSessionToken = vi.fn(async () => "unused");
+
+    const differentCredential = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "user_P", authTime: 100 },
+      { verifySession, getUserByOpenId, createSessionToken },
+    );
+    const differentSession = await reSignOwnCookie(
+      { headers: { cookie: "app_session_id=old-cookie" } },
+      { account: { id: 1, openId: "user_P" }, sessionOpenId: "ref@acme.com", sessionKey: "workos:session_selected", authTime: 100 },
+      { verifySession, getUserByOpenId, createSessionToken },
+    );
+
+    expect(differentCredential).toBeNull();
+    expect(differentSession).toBeNull();
+    expect(createSessionToken).not.toHaveBeenCalled();
+  });
+});
 
 beforeEach(() => { Object.values(identityFns).forEach(fn => fn.mockReset()); });
 
@@ -362,5 +452,39 @@ describe("§0b.7 item 8 / §0 item 8: the same-account code cookie still passes"
     // A code session's own claim passes, and /access says so.
     expect((await w.as("Q-code").get("/api/company-referrals/access")).body.codeRequired).toBe(false);
     expect((await w.as("Q-code").post("/api/company-referrals/701/claim")).status).toBe(200);
+  });
+});
+
+// P0-email-code-server (D-491): the step-up code counts the visitor's own address, and a send that fails gives back
+// the address's own 10-minute and cooldown counts.
+describe("step-up code limits per real visitor (P0-email-code-server)", () => {
+  it("passes the visitor's own address to the limits and to the lock", async () => {
+    const w = world();
+    const seen: string[] = [];
+    w.deps.consumeLimits = async keys => { seen.push(keys.ip); };
+    w.app.set("trust proxy", true);
+    const sentRes = await request(w.app).post("/api/referrer/step-up/send").set("x-test-user", "P-S1").set("X-Forwarded-For", "198.51.100.31").send({ email: "ref@acme.com" });
+    expect(sentRes.status).toBe(200);
+    expect(seen).toEqual(["198.51.100.31"]);
+    const locks: string[] = [];
+    w.deps.lock = { activeUntil: async (_key, ip) => { locks.push(ip); return null; }, recordFailure: async () => undefined };
+    const code = w.sent.at(-1)?.code ?? "";
+    await request(w.app).post("/api/referrer/step-up/verify").set("x-test-user", "P-S1").set("X-Forwarded-For", "198.51.100.32").send({ challengeId: sentRes.body.challengeId, code });
+    expect(locks[0]).toBe("198.51.100.32");
+  });
+
+  it("gives back the address's counts when the email is not sent, and only then", async () => {
+    const w = world();
+    const refundLimits = vi.fn(async () => undefined);
+    w.deps.refundLimits = refundLimits;
+    w.deps.sendCode = async () => ({ sent: false, reason: "delivery_failed" });
+    const failed = await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" });
+    expect(failed.status).toBe(502);
+    expect(refundLimits).toHaveBeenCalledTimes(1);
+    expect(refundLimits.mock.calls[0][0]).toEqual({ email: expect.any(String) });
+    w.deps.sendCode = async () => ({ sent: true, reason: "sent" });
+    w.advance(31_000);
+    expect((await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" })).status).toBe(200);
+    expect(refundLimits).toHaveBeenCalledTimes(1);
   });
 });

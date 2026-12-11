@@ -6,22 +6,25 @@
 //                                  employee-posted roles (D-022), newest first
 //   GET  /api/admin/companies?q=   admin: every company with status and domains
 //   GET  /api/admin/companies/unmatched-domains  admin, flagged: verified work domains no company owns
+//   GET  /api/admin/companies/discovered admin, flagged: newest 100 admitted discoveries
 //   POST /api/admin/companies      admin: create (strict Zod body)
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
-import { adminCompanyCreateSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
-import { searchCompanies } from "./companySearch";
+import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
+import { searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, listUnmatchedWorkDomains, updateCompany, type UnmatchedWorkDomain } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
+import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts } from "./db";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
+import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
 type Identity = { account: { id: number; role?: "user" | "admin" } };
 type ActivityInput = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number };
@@ -44,6 +47,10 @@ export type CompanyDirectoryRouteDeps = {
   /** D-097: off until QA verifies. Defaults to UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
   listUnmatchedWorkDomains?: () => Promise<UnmatchedWorkDomain[]>;
+  discoveredRequestEnabled?: () => boolean;
+  listDiscoveredCompanies?: () => Promise<AdminCompany[]>;
+  /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
+  reachWitness?: ReachWitnessIssuer;
 };
 
 const PUBLIC_CACHE = "public, max-age=60";
@@ -92,7 +99,11 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid search" });
     try {
       const { companies } = await list();
-      const results = searchCompanies(companies, parsed.data.q).map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-typos (D-498): only an empty answer is forgiven, unless exact=1 asks for the typed words.
+      const forgiven = searchCompaniesForgiving(companies, parsed.data.q, { exact: parsed.data.exact === "1" });
+      const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
+      const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
       // deduped by official domain. A discovery failure costs the directory answer nothing - but a
       // degraded discovery portion (rate limit, budget, saturation, upstream failure) is said out loud
@@ -103,14 +114,14 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (COMPANY_DISCOVERY_ENABLED) {
         try {
           const held = companies.flatMap(company => company.domains);
-          const outcome = await discover(parsed.data.q, req.ip);
+          const outcome = await discover(worldwideQuery, req.ip);
           // Domain identity, subdomain-aware in both directions: careers.acme.com held means acme.com is not a discovery.
-          discovered = outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT);
+          discovered = withReachWitnesses(outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT), deps.reachWitness);
           discoveryState = outcome.degraded ? "degraded" : "ok";
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }) }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 
@@ -158,6 +169,16 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       const query = typeof req.query.q === "string" ? req.query.q.slice(0, 100) : undefined;
       res.json({ companies: await adminList(query) });
     } catch (error) { failure(res, error, "We could not load companies"); }
+  });
+
+  app.get("/api/admin/companies/discovered", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
+    try {
+      const identity = await requireAdmin(req, res); if (!identity) return;
+      const companies = await (deps.listDiscoveredCompanies ?? listDiscoveredCompanies)();
+      res.json(adminCompanyListResponseSchema.parse({ companies }));
+    } catch (error) { failure(res, error, "We could not load discovered companies"); }
   });
 
   app.get("/api/admin/companies/unmatched-domains", async (req, res) => {

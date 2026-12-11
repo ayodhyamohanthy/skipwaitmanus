@@ -8,6 +8,7 @@
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { isVisibleLanguage, LANGUAGES, type LanguageCode } from "../../../shared/languages";
 import { translate, type TranslateParams } from "../../../shared/i18n/catalog";
+import { loadLanguageFont } from "./languageFont";
 
 export const LANGUAGE_STORAGE_KEY = "sw:language";
 
@@ -62,6 +63,7 @@ export function useT() {
   useEffect(() => {
     document.documentElement.lang = code;
     document.documentElement.dir = dirOf(code);
+    void loadLanguageFont(code);
   }, [code]);
   return useCallback((keyPath: string, params?: TranslateParams, count?: number) => translate(code, keyPath, params, count).text, [code]);
 }
