@@ -237,7 +237,7 @@ const SECOND_LEVEL = new Set(["co", "com", "org", "net", "ac", "gov", "edu"]);
  * file knows, so it needs no public-suffix list: the labels after the name must be an ending
  * (one label, or a second-level ending and a two-letter country).
  */
-export function brandOf(host: string, names: Iterable<string>): string | null {
+export function brandOf(host: string, names: readonly string[]): string | null {
   const labels = host.toLowerCase().split(".");
   for (const name of names) {
     const at = labels.lastIndexOf(name);

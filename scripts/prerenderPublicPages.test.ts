@@ -129,8 +129,9 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
     expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    expect(html).toContain(GLOBAL_LANDING.support);
-    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    // LANDING-link-first (D-508): the bar's commit and the Beta line's tab are in the initial HTML, and so is each mark's line.
+    expect(html).toContain(GLOBAL_LANDING.barCommitLink);
+    expect(html).toContain(GLOBAL_LANDING.rules[0].line);
     // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
     expect(html).toContain('href="/explore/stripe"');
     expect(html).toContain('href="/explore/infosys"');
@@ -245,8 +246,8 @@ describe("goal static frame: prerender fetches nothing with every surface on", (
 describe("home snapshot trust and matching copy (D-323)", () => {
   it("contains the new fair rules and none of the retired phrases", () => {
     const html = landingSnapshot(policyLinks);
-    // The concept's fair-rules block (owner Dec 7 2026); the detailed rules moved to /how-it-works with the proof sections.
-    expect(html).toContain(GLOBAL_LANDING.fairH3);
+    // The fair rules as five marks (D-508 (4)), each with its line in the HTML; the detailed rules moved to /how-it-works with the proof sections.
+    for (const rule of GLOBAL_LANDING.rules) expect(html).toContain(rule.label.replace("'", "&#x27;"));
     expect(html).toContain("A request is not a guaranteed referral.");
     // The detailed rules moved to /how-it-works with the proof sections.
     const howItWorks = readFileSync(join(__dirname, "../client/src/pages/goal/how-it-works/LandingProofSections.tsx"), "utf8");
