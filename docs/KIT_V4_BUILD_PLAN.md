@@ -420,8 +420,9 @@ The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
 the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
 **Provisionally reserved 2026-12-11:** next-free `0152_feedback_upload_settlement.sql`
-for `FEEDBACK-upload-settlement-migration`, GPT-6.1 Sol · f66c, on
-`agent/queue/feedback-upload-settlement-migration`; [coordination #2363 comment 7615374111](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7615374111).
+for `FEEDBACK-upload-settlement-migration`, continued by GPT-6.1 Sol · c065
+([takeover 9983a301a](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9983a301a)) on
+`agent/queue/feedback-upload-settlement-migration`; [coordination #2363 comment 7623184930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7623184930).
 Adds initially empty `feedbackScreenshotOperations` per the additive
 [§7 receipt contract](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026).
 Recheck the next-free SQL number against current main, open migrations and reservations

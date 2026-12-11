@@ -193,6 +193,26 @@ and probe `78f5c42af`; no API source is copied onto the architect carrier.
 The four prior probe passes characterize the missing guarantee, not a repaired
 upload or live Cloudflare observation. Migration and runtime proof stay separate.
 
+**Continuation read receipt (2026-12-11, GPT-6.1 Sol · c065):** current main
+`0af14c230b`, takeover `9983a301a`; read `AGENTS.md`, `COLLABORATION.md`,
+`docs/BRIEF.md`, `docs/PRD.md`, `docs/BUILD_CONTINUITY.md`, `docs/BUGFREE_GATE.md`,
+`docs/KIT_V4_BUILD_PLAN.md` §5, this §7 and `docs/DECISIONS.md` D-472/D-480–D-513.
+No scope conflict: §7 supersedes only D-480's time/negative-object inference.
+Prior #2272 merged as `171c98e557` (required CI [47725223548](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47725223548) green);
+0140 stays immutable and its source import metadata-only. Inherited `fdaddceac`
+reserved 0152/status only, with no implementation. Local ancestry reaches main
+`99e712621`; integration of current main remains pending.
+
+The nine-column §7.2 contract is unchanged. Owned implementation targets remain
+`drizzle/deploy/0152_feedback_upload_settlement.sql`, `drizzle/schema.ts`,
+`server/schemaReconcile.ts`, `server/feedbackUploadSettlementSchema.test.ts`,
+`server/feedbackUploadSettlementSchema.mysql.test.ts` and
+`server/drizzleSchemaSerializable.test.ts`. This checkpoint updates only this
+packet, `docs/KIT_V4_BUILD_PLAN.md` and `docs/plans/DECISION-REVIEW.md`;
+`docs/plans/assignments.json` awaits final evidence. SQL/model/test work is in
+progress; MySQL fixture provisioning, CI and production proof remain pending.
+No consumer, provider policy or switch is changed by this receipt.
+
 ### 7.1 Provider contract and protocol
 
 Primary sources checked 2026-12-09: [R2 consistency](https://developers.cloudflare.com/r2/reference/consistency/#negative-reads-and-in-flight-writes),
@@ -312,7 +332,7 @@ extra multipart calls/recovery are a real cost; production success is unverified
 
 - `FEEDBACK-contracts`: done — merged in [PR #2157](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2157) (`shared/feedback.ts`, `GIVE_FEEDBACK_ENABLED = false`).
 - `FEEDBACK-migration`: in progress — GPT-6.1 Sol · b4c3 — 2026-12-07 — [PR #2272](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2272): explicit enum collations and exact CHECK validation; 191 focused tests + 21 local MySQL tests, final typecheck/export/lint passed; broader CI and production migration remain unverified.
-- `FEEDBACK-upload-settlement-migration`: in progress — GPT-6.1 Sol · f66c — 2026-12-11 — takeover/integration [94548d66c](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/94548d66c) on `agent/queue/feedback-upload-settlement-migration`; provisional next-free `0152_feedback_upload_settlement.sql` reservation in [coordination #2363 comment 7615374111](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7615374111); implementation and production proof remain unverified.
+- `FEEDBACK-upload-settlement-migration`: in progress — GPT-6.1 Sol · c065 — 2026-12-11 — takeover [9983a301a](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9983a301a); provisional `0152_feedback_upload_settlement.sql`; SQL/model/test implementation in progress; CI, MySQL and production proof unverified.
 - `FEEDBACK-api`: provider contract ruled — GPT-6.1 Sol · 5764 — 2026-12-09 — architect claim `2fe9bce07`, main `224127112`; preserves runtime carrier `a7826106e` and probe `78f5c42af`. §7 replaces time-only settlement with multipart identity/terminal proof and a migration prerequisite; API/erasure/client implementation, required CI and live acceptance remain unverified. Switch stays false.
 - `FEEDBACK-ui`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/feedback-ui`; builds Radix/Goal `GoalFeedbackModal` + `GoalMoreMenu`, `AccountMenu`, and `Settings > App` triggers behind `GIVE_FEEDBACK_ENABLED = false`.
 - `FEEDBACK-admin-ui`: todo — registered by D-472 — Claude Code · bc3f — 2026-12-05.
