@@ -933,8 +933,8 @@
    "tier": 2,
    "lane": "jobs-index-seed-global",
    "branch": "agent/queue/jobs-index-seed-global",
-   "status": "todo",
-   "syncedTo": "D-503",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/jobsIndexSeed.ts",
