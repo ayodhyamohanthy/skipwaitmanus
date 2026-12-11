@@ -18,6 +18,7 @@ function appFor(overrides: Record<string, unknown> = {}, blocked = new Set<numbe
     getMyProfile: async () => ({ profile: { referralCapacity: 5 } }),
     getPrivateReferrerImpactSummary: async () => ({ reviewed: 1, approved: 1, introductions: 0, interviews: 0, offers: 0 }),
     listReferrerThankYous: thankYous,
+    getReferrerHome: async () => ({ capacity: { total: 3, usedThisMonth: 28, left: 0 }, routing: { state: "at_capacity" }, waiting: 2, expiringSoon: 0 }),
     recordActivity: async () => undefined,
     ...overrides,
   } as unknown as PrivateReferralRouteDeps);
@@ -63,6 +64,32 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(thankYous).not.toHaveBeenCalled();
   });
 
+  it("with ?parts=inbox reads only the access verdict and both inbox lists (#2077: the inbox loads its referring side in one call)", async () => {
+    const preferences = vi.fn(async () => ({ paused: false }));
+    const profile = vi.fn(async () => ({ profile: { referralCapacity: 5 } }));
+    const impact = vi.fn(async () => ({ reviewed: 1 }));
+    const { app, thankYous } = appFor({ getReferrerPreferences: preferences, getMyProfile: profile, getPrivateReferrerImpactSummary: impact });
+    const res = await request(app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.headers["cache-control"]).toContain("no-store");
+    expect(res.body.access.verifiedCompanyAccess).toBe(true);
+    expect(res.body.inboxNew.requests.map((r: { id: number }) => r.id)).toEqual([1, 2]);
+    expect(res.body.inboxCompleted.requests.map((r: { id: number }) => r.id)).toEqual([3]);
+    expect([res.body.preferences, res.body.profile, res.body.impact, res.body.thankYous]).toEqual([null, null, null, null]);
+    expect(res.body.failed).toEqual([]);
+    for (const read of [preferences, profile, impact, thankYous]) expect(read).not.toHaveBeenCalled();
+  });
+
+  it("with ?parts=inbox gives an unverified account its verdict only and never reads an inbox", async () => {
+    const inbox = vi.fn(async () => [{ id: 1 }]);
+    const { app } = appFor({ getVerifiedWorkEmailAccess: async () => null, listCompanyReferralInboxByState: inbox });
+    const res = await request(app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.access.verifiedCompanyAccess).toBe(false);
+    expect([res.body.inboxNew, res.body.inboxCompleted]).toEqual([null, null]);
+    expect(inbox).not.toHaveBeenCalled();
+  });
+
   it("keeps blocked asks out of both inbox lists", async () => {
     const { app } = appFor({}, new Set([2, 3]));
     const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
@@ -76,6 +103,32 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(res.status).toBe(200);
     expect(res.body.impact).toBeNull();
     expect(res.body.failed).toEqual(["impact"]);
+    expect(res.body.inboxNew.requests).toHaveLength(2);
+  });
+  // FIRSTVISIT-referrer-settings-truth (§2.27): the home shows the server's monthly capacity, so the one request the
+  // page makes carries the same read model as GET /api/referrer/home.
+  it("carries the monthly capacity read model for a verified referrer", async () => {
+    const { app } = appFor();
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.home).toEqual({ capacity: { total: 3, usedThisMonth: 28, left: 0 }, routing: { state: "at_capacity" }, waiting: 2, expiringSoon: 0 });
+  });
+
+  it("never reads the monthly capacity for an unverified account or for the inbox-only call", async () => {
+    const home = vi.fn(async () => ({ capacity: { total: 3, usedThisMonth: 1, left: 2 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 }));
+    const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, getReferrerHome: home }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(unverified.body.home).toBeNull();
+    const inboxOnly = await request(appFor({ getReferrerHome: home }).app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(inboxOnly.body.home).toBeNull();
+    expect(home).not.toHaveBeenCalled();
+  });
+
+  it("reports a failing capacity read without hiding the other sections", async () => {
+    const { app } = appFor({ getReferrerHome: async () => { throw new Error("db down"); } });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.home).toBeNull();
+    expect(res.body.failed).toEqual(["home"]);
     expect(res.body.inboxNew.requests).toHaveLength(2);
   });
 });

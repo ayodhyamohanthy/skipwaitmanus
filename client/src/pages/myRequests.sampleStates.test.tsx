@@ -44,7 +44,7 @@ describe("My asks empty state shows no sample asks (D-387)", () => {
   it("gives a first-timer the honest empty state: no fabricated asks, no expiry or credit promise", async () => {
     stubMine({ requests: [], hasEverAsked: false, slots: SLOTS });
     renderPage();
-    expect(await screen.findByText("No asks yet.")).toBeTruthy();
+    expect(await screen.findByText("No referral requests yet.")).toBeTruthy();
     expect(screen.queryByTestId("goal-sample-rows")).toBeNull();
     const page = document.body.textContent ?? "";
     expect(page).not.toMatch(/SAMPLE/);
@@ -53,7 +53,7 @@ describe("My asks empty state shows no sample asks (D-387)", () => {
     expect(page).not.toMatch(/credit/i);
     // One next-step block, real counts, and the setup hand-off stay.
     expect(screen.getAllByRole("region", { name: "Your next step" })).toHaveLength(1);
-    expect(screen.getByTestId("asks-slots").textContent).toContain("Open asks 0 of 3");
+    expect(screen.getByTestId("asks-slots").textContent).toContain("Open requests 0 of 3");
     expect(document.querySelectorAll('[data-testid="goal-list-row"]')).toHaveLength(0);
     expect(screen.getByRole("link", { name: "Finish setup" }).getAttribute("href")).toBe("/onboarding");
   });
@@ -61,14 +61,14 @@ describe("My asks empty state shows no sample asks (D-387)", () => {
   it("keeps the honest empty state for a returning user (hasEverAsked true)", async () => {
     stubMine({ requests: [], hasEverAsked: true, slots: SLOTS });
     renderPage();
-    expect(await screen.findByText("No asks yet.")).toBeTruthy();
+    expect(await screen.findByText("No referral requests yet.")).toBeTruthy();
     expect(screen.queryByTestId("goal-sample-rows")).toBeNull();
   });
 
   it("keeps the honest empty state on an old payload without the flag (fail closed)", async () => {
     stubMine({ requests: [], slots: SLOTS });
     renderPage();
-    expect(await screen.findByText("No asks yet.")).toBeTruthy();
+    expect(await screen.findByText("No referral requests yet.")).toBeTruthy();
     expect(screen.queryByTestId("goal-sample-rows")).toBeNull();
   });
 

@@ -59,7 +59,7 @@ describe("/queue in a personal-login session", () => {
     accessReplies = [CODE_REQUIRED];
     renderQueue();
     expect(await screen.findByText("Confirm you still work at skipwait.me with a code to your work email.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: /Private ask/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Private referral request/ })).toBeNull();
     expect(screen.queryByText("Verify your work email.")).toBeNull();
     expect(document.querySelector('a[href="/sign-in"], a[href*="/api/auth/otp"]')).toBeNull();
     expect(inboxCalls()).toBe(0);
@@ -72,7 +72,7 @@ describe("/queue in a personal-login session", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send code" }));
     fireEvent.change(await screen.findByLabelText("Code"), { target: { value: "123456" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
-    expect(await screen.findByRole("button", { name: /Private ask/ })).toBeTruthy();
+    expect(await screen.findByRole("button", { name: /Private referral request/ })).toBeTruthy();
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/auth/otp"))).toBe(false);
   });
 

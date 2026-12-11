@@ -1,4 +1,6 @@
-import React, { lazy, Suspense } from "react";
+import React, { Suspense } from "react";
+// SENTRY-dec3: every lazy page reloads once on its own when its file is gone after a deploy.
+import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { useAuth } from "@/_core/auth";
 import { useEffect } from "react";
@@ -11,6 +13,9 @@ import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
+import { LandingContentProvider } from "@/lib/landingLocale";
+import { landingContentFor } from "@shared/landingLocales";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -18,6 +23,7 @@ import { AppShell } from "./components/AppShell";
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
+const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
@@ -57,15 +63,20 @@ const AdminActivity = lazy(() => import("./pages/AdminActivity"));
 const AdminOverview = lazy(() => import("./pages/AdminOverview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
+// WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
+const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
 const ShippingPolicy = lazy(() => import("./pages/ShippingPolicy"));
 const CancellationPolicy = lazy(() => import("./pages/CancellationPolicy"));
 const About = lazy(() => import("./pages/About"));
+// MOBILE-landing-choice (D-414 rule 5). Routed always (the edge serves it, seoRouteCoverage), but linked,
+// prerendered and in the sitemap only while MOBILE_LANDING_V2 is on.
+const GoalHowItWorks = lazy(() => import("./pages/goal/how-it-works/GoalHowItWorks"));
 const Contact = lazy(() => import("./pages/Contact"));
 const Pricing = lazy(() => import("./pages/Pricing"));
-const Support = lazy(() => import("./pages/Support"));
+const SupportRoute = lazy(() => import("./pages/Support").then(module => ({ default: module.SupportRoute })));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 // One component for all three guides: it reads its own path, so adding a guide
 // is a new Route here and a new entry in @shared/publicRoutes.ts.
@@ -94,6 +105,7 @@ const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
 const EmployerOpportunities = lazy(() => import("./pages/EmployerOpportunities"));
 const AdminPartners = lazy(() => import("./pages/AdminPartners"));
+const AdminBonuses = lazy(() => import("./pages/AdminBonuses"));
 const AdminSchema = lazy(() => import("./pages/AdminSchema"));
 const JobExplorer = lazy(() => import("./pages/JobExplorer"));
 const ComponentShowcase = lazy(() => import("./pages/ComponentShowcase"));
@@ -127,6 +139,17 @@ function Router() {
       <Suspense fallback={<LoadingScreen />}>
         <Switch>
           <Route path="/" component={Home} />
+          {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
+          <Route path="/es">
+            <LandingContentProvider value={landingContentFor("es")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
+          <Route path="/pt-br">
+            <LandingContentProvider value={landingContentFor("pt-BR")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
@@ -141,6 +164,7 @@ function Router() {
             <AppShell><Verify /></AppShell>
           </Route>
           <Route path="/ask" component={Ask} />
+          <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
           <Route path="/alerts">
@@ -214,6 +238,9 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/warm-paths">
+            {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
           <Route path="/inbox">
             <AppShell><UnifiedInbox /></AppShell>
           </Route>
@@ -240,13 +267,31 @@ function Router() {
           <Route path="/shipping" component={ShippingPolicy} />
           <Route path="/cancellations" component={CancellationPolicy} />
           <Route path="/about" component={About} />
+          <Route path="/how-it-works" component={GoalHowItWorks} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
-          <Route path="/support" component={Support} />
+          <Route path="/support" component={SupportRoute} />
           <Route path="/guidelines" component={Guidelines} />
+          <Route path="/what-is-skipwait" component={GuidePage} />
+          <Route path="/for-employees" component={GuidePage} />
+          <Route path="/how-to-apply-for-jobs" component={GuidePage} />
+          <Route path="/job-applying-platforms" component={GuidePage} />
+          <Route path="/skipwait-vs-job-boards" component={GuidePage} />
           <Route path="/job-referral-platforms" component={GuidePage} />
           <Route path="/choosing-a-job-referral-platform" component={GuidePage} />
           <Route path="/how-employees-refer-candidates" component={GuidePage} />
+          <Route path="/referral-request-message-template" component={GuidePage} />
+          <Route path="/how-to-ask-for-a-referral" component={GuidePage} />
+          <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
+          <Route path="/linkedin-referral-message-examples" component={GuidePage} />
+          <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/job-referral-platform-india" component={GuidePage} />
+          <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
+          <Route path="/hi/job-referral-platform" component={GuidePage} />
+          <Route path="/es/como-pedir-un-referido" component={GuidePage} />
+          <Route path="/es/elegir-plataforma-de-referidos" component={GuidePage} />
+          <Route path="/pt-br/como-pedir-uma-indicacao" component={GuidePage} />
+          <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />
@@ -256,6 +301,7 @@ function Router() {
           <Route path="/employer/opportunities" component={EmployerOpportunities} />
           <Route path="/admin" component={AdminOverview} />
           <Route path="/admin/partners" component={AdminPartners} />
+          <Route path="/admin/bonuses" component={AdminBonuses} />
           <Route path="/post-opportunity" component={PostOpportunity} />
           <Route path="/admin/activity" component={AdminActivity} />
           <Route path="/admin/approvals" component={AdminApprovalQueue} />

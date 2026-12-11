@@ -5,10 +5,13 @@
 // job list is never returned, because a partial list would silently close
 // real openings.
 
+import { z } from "zod";
 import { fetch as undiciFetch } from "undici";
 import { pinnedDispatcher } from "../jobLinkPreview";
 
 export const JOB_SOURCE_TIMEOUT_MS = 20_000;
+/** Names SkipWait's crawler with a contact URL (D-452 (4)); robots.txt groups for "skipwait" or "skipwait.me" apply. */
+export const JOB_SOURCE_USER_AGENT = "skipwait.me job catalog (+https://skipwait.me/contact)";
 export const JOB_SOURCE_MAX_BYTES = 25 * 1024 * 1024;
 
 /** Allowlisted hosts for external job board APIs (D-174-job-catalog, D-174-job-sources-more). */
@@ -21,14 +24,111 @@ export const ALLOWED_JOB_SOURCE_HOSTS = [
 export type AllowedJobSourceHost = (typeof ALLOWED_JOB_SOURCE_HOSTS)[number];
 
 export type GuardedFetchFailure =
-  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number }
+  | { ok: false; reason: "refused_host" | "redirect_refused" | "http_error" | "over_cap" | "invalid_json" | "network_error" | "unsafe_destination"; status?: number; /** Where a refused redirect points (page reads only): never followed here. */ location?: string }
   | { ok: false; reason: "invalid_input" };
 export type GuardedFetchResult = { ok: true; payload: unknown; bytes: number } | GuardedFetchFailure;
 
-export async function fetchGuardedJson(
+export type GuardedTextResult = { ok: true; text: string; bytes: number } | GuardedFetchFailure;
+type GuardedFetchOptions = { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch };
+
+// RFC 9110 §8.8.3: one entity-tag, not a wildcard/list. No trimming, decoding or
+// weak-prefix case folding: the stored VARCHAR(255) and outgoing bytes must match.
+const jobSourceEtagSchema = z.string().max(255).regex(/^(?:W\/)?"[\x21\x23-\x7e\x80-\xff]*"$/);
+export function parseJobSourceEtag(value: string | null | undefined): string | null {
+  const parsed = jobSourceEtagSchema.safeParse(value);
+  return parsed.success ? parsed.data : null;
+}
+
+type NotModifiedBoard = { ok: true; notModified: true; bytes: 0; etag: string };
+export type GuardedJobBoardJsonResult =
+  | { ok: true; notModified: false; payload: unknown; bytes: number; etag: string | null }
+  | NotModifiedBoard
+  | GuardedFetchFailure;
+
+/** Conditional reads are restricted to the existing public board JSON APIs,
+ * never policy/HTML requests or arbitrary caller-supplied headers. */
+export async function fetchGuardedJobBoardJson(
   url: string,
-  opts: { allowedHost: string | readonly string[]; fetchImpl?: typeof undiciFetch }
-): Promise<GuardedFetchResult> {
+  opts: GuardedFetchOptions & { etag?: string | null }
+): Promise<GuardedJobBoardJsonResult> {
+  return fetchConditionalJson(url, opts, (host, path) =>
+    host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs$/i.test(path)
+      : host === "api.ashbyhq.com" ? /^\/posting-api\/job-board\/[a-z0-9.-]+$/i.test(path)
+      : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+$/i.test(path));
+}
+
+/**
+ * SEARCH-full-description (D-465 (6)): one posting on a Greenhouse or Lever board, read with the
+ * same validator rules as the board itself (D-452 (4): conditional reads). The path is one board
+ * token and one posting id and the URL carries no query, so nothing a caller typed can be fetched.
+ */
+export async function fetchGuardedJobPostingJson(
+  url: string,
+  opts: GuardedFetchOptions & { etag?: string | null }
+): Promise<GuardedJobBoardJsonResult> {
+  return fetchConditionalJson(url, opts, (host, path, search) => !search && (
+    host === "boards-api.greenhouse.io" ? /^\/v1\/boards\/[a-z0-9-]+\/jobs\/[1-9]\d{0,18}$/i.test(path)
+      : (host === "api.lever.co" || host === "api.eu.lever.co") && /^\/v0\/postings\/[a-z0-9.-]+\/[a-z0-9-]+$/i.test(path)));
+}
+
+async function fetchConditionalJson(
+  url: string,
+  opts: GuardedFetchOptions & { etag?: string | null },
+  supported: (host: string, path: string, search: string) => boolean
+): Promise<GuardedJobBoardJsonResult> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "invalid_input" }; }
+  if (!supported(parsed.hostname, parsed.pathname, parsed.search) || parsed.protocol !== "https:" || parsed.port || parsed.username || parsed.password || parsed.hash) {
+    return { ok: false, reason: "refused_host" };
+  }
+  const res = await fetchGuardedBytes(url, { ...opts, etag: parseJobSourceEtag(opts.etag), accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
+  if (!res.ok || "notModified" in res) return res;
+  try {
+    return { ok: true, notModified: false, payload: JSON.parse(res.body.toString("utf8")), bytes: res.bytes, etag: res.etag };
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+}
+
+export async function fetchGuardedJson(url: string, opts: GuardedFetchOptions): Promise<GuardedFetchResult> {
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "application/json", maxBytes: JOB_SOURCE_MAX_BYTES });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  let payload: unknown;
+  try {
+    payload = JSON.parse(res.body.toString("utf8"));
+  } catch {
+    return { ok: false, reason: "invalid_json" };
+  }
+  return { ok: true, payload, bytes: res.bytes };
+}
+
+/**
+ * SEARCH-worldwide-company-jobs (D-423): a board's own public page, read as text under the same guard
+ * (one allowlisted host, no redirects, timeout, byte cap) so its company name and website can be read.
+ */
+export async function fetchGuardedText(url: string, opts: GuardedFetchOptions & { maxBytes: number }): Promise<GuardedTextResult> {
+  const res = await fetchGuardedBytes(url, { ...opts, etag: null, accept: "text/html", exposeRedirect: true });
+  if (!res.ok) return res;
+  if ("notModified" in res) return { ok: false, reason: "http_error", status: 304 };
+  return { ok: true, text: res.body.toString("utf8"), bytes: res.bytes };
+}
+
+/** A redirect's target as an absolute public https address with no credentials or port, or undefined. */
+function redirectLocation(value: string | null, from: URL): string | undefined {
+  if (!value || value.length > 2_000) return undefined;
+  try {
+    const target = new URL(value, from);
+    return target.protocol === "https:" && !target.username && !target.password && !target.port ? target.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function fetchGuardedBytes(
+  url: string,
+  opts: GuardedFetchOptions & { accept: string; maxBytes: number; etag?: string | null; exposeRedirect?: boolean }
+): Promise<{ ok: true; body: Buffer; bytes: number; etag: string | null } | NotModifiedBoard | GuardedFetchFailure> {
   let parsed: URL;
   try {
     parsed = new URL(url);
@@ -50,27 +150,34 @@ export async function fetchGuardedJson(
     // a distinct failure reason from a network error - no request was made.
     return { ok: false, reason: "unsafe_destination" };
   }
+  const etag = parseJobSourceEtag(opts.etag);
   try {
     const doFetch = opts.fetchImpl ?? undiciFetch;
     response = await doFetch(url, {
       dispatcher,
       redirect: "manual",
       signal: AbortSignal.timeout(JOB_SOURCE_TIMEOUT_MS),
-      headers: { accept: "application/json", "user-agent": "skipwait.me job catalog" },
+      headers: { accept: opts.accept, "user-agent": JOB_SOURCE_USER_AGENT, ...(etag ? { "if-none-match": etag } : {}) },
     });
   } catch {
     return { ok: false, reason: "network_error" };
   }
+  // RFC 9110 §15.4.5: 304 has no content, even when Content-Length describes
+  // the selected representation. Only a condition we actually sent permits it.
+  if (response.status === 304 && etag) return { ok: true, notModified: true, bytes: 0, etag };
   if (response.status >= 300 && response.status < 400) {
     await response.body?.cancel().catch(() => undefined);
-    return { ok: false, reason: "redirect_refused", status: response.status };
+    // The redirect is still refused here. A page read is told where it points, so the career reader can decide
+    // whether to ask for that address in its own guarded request (same site only); a board feed read is not.
+    const location = opts.exposeRedirect ? redirectLocation(response.headers.get("location"), parsed) : undefined;
+    return { ok: false, reason: "redirect_refused", status: response.status, ...(location ? { location } : {}) };
   }
   if (!response.ok) {
     await response.body?.cancel().catch(() => undefined);
     return { ok: false, reason: "http_error", status: response.status };
   }
   const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > JOB_SOURCE_MAX_BYTES) {
+  if (declared > opts.maxBytes) {
     await response.body?.cancel().catch(() => undefined);
     return { ok: false, reason: "over_cap" };
   }
@@ -78,21 +185,20 @@ export async function fetchGuardedJson(
   if (!reader) return { ok: false, reason: "network_error" };
   let total = 0;
   const chunks: Uint8Array[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > JOB_SOURCE_MAX_BYTES) {
-      await reader.cancel().catch(() => undefined);
-      return { ok: false, reason: "over_cap" };
-    }
-    chunks.push(value);
-  }
-  let payload: unknown;
   try {
-    payload = JSON.parse(Buffer.concat(chunks).toString("utf8"));
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > opts.maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: "over_cap" };
+      }
+      chunks.push(value);
+    }
   } catch {
-    return { ok: false, reason: "invalid_json" };
+    await reader.cancel().catch(() => undefined);
+    return { ok: false, reason: "network_error" };
   }
-  return { ok: true, payload, bytes: total };
+  return { ok: true, body: Buffer.concat(chunks), bytes: total, etag: parseJobSourceEtag(response.headers.get("etag")) };
 }

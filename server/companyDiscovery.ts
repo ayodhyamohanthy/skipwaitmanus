@@ -9,12 +9,13 @@
 import { z } from "zod";
 import { workDomainFor } from "./companyWorkDomain";
 import { discoveredCompanySchema, type DiscoveredCompany } from "../shared/companies";
+import { articleCompanyDomain, COMPANY_DISCOVERY_TIMEOUT_MS, normalizeCompanyName, readDiscoveryEntities, searchCompanyEntityIds, type DiscoveryEntity } from "./companyDiscoverySources";
+export { COMPANY_DISCOVERY_TIMEOUT_MS } from "./companyDiscoverySources";
 
 export const COMPANY_DISCOVERY_ENABLED = true;
 export const COMPANY_DISCOVERY_LIMIT = 5;
 export const COMPANY_DISCOVERY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const COMPANY_DISCOVERY_CACHE_MAX_KEYS = 500;
-export const COMPANY_DISCOVERY_TIMEOUT_MS = 4_000;
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const WIKIPEDIA_OPENSEARCH = "https://en.wikipedia.org/w/api.php";
 const COMMONS_FILE_PATH = "https://commons.wikimedia.org/wiki/Special:FilePath/";
@@ -26,17 +27,6 @@ export type DiscoveryDeps = { fetchImpl?: DiscoveryFetch; nowMs?: number; client
 
 const searchSchema = z.object({
   search: z.array(z.object({ id: z.string().regex(/^Q\d+$/), label: z.string().optional() })).catch([]),
-});
-const entitiesSchema = z.object({
-  entities: z.record(z.string(), z.object({
-    labels: z.record(z.string(), z.object({ value: z.string() })).optional(),
-    descriptions: z.record(z.string(), z.object({ value: z.string() })).optional(),
-    claims: z.object({
-      P31: z.array(z.object({ mainsnak: z.object({ datavalue: z.object({ value: z.object({ id: z.string() }).passthrough().optional() }) }) })).optional(),
-      P856: z.array(z.object({ mainsnak: z.object({ datavalue: z.object({ value: z.string() }).optional() }) })).optional(),
-      P154: z.array(z.object({ mainsnak: z.object({ datavalue: z.object({ value: z.string() }).optional() }) })).optional(),
-    }).optional(),
-  })),
 });
 // The real OpenSearch answer is a 4-element array [term, titles, descriptions, urls];
 // an exact-length tuple would throw on it, and the throw surfaced every true no-match
@@ -219,39 +209,48 @@ export function discoverCompanies(query: string, deps: DiscoveryDeps = {}): Prom
 
 async function discoverUncached(q: string, key: string, now: number, fetchImpl: DiscoveryFetch): Promise<DiscoveryOutcome> {
   const fresh = cache.get(key);
+  let results: DiscoveredCompany[] = [];
+  const exactName = (name: string) => normalizeCompanyName(name) === normalizeCompanyName(q);
+  let articleReads = 0;
+  const addEntities = async (hits: { id: string; label?: string }[], exactOnly: boolean) => {
+    const boundedHits = hits.slice(0, 8);
+    if (!boundedHits.length) return;
+    const entities = await readDiscoveryEntities(fetchImpl, boundedHits.map(hit => hit.id));
+    for (const hit of boundedHits) {
+      const entity: DiscoveryEntity | undefined = entities[hit.id];
+      if (!entity || !isCompanyCandidate(entity)) continue;
+      const name = entity.labels?.en?.value ?? hit.label ?? "";
+      if (!name || (exactOnly && !exactName(name))) continue;
+      const official = entity.claims?.P856?.map(claim => claim.mainsnak.datavalue?.value)
+        .map(value => value ? domainFromOfficialUrl(value) : undefined).find(Boolean);
+      let host = official ? workDomainFor(official) : undefined;
+      const title = entity.sitelinks?.enwiki?.title;
+      const typedCompany = entity.claims?.P31?.some(claim => COMPANY_TYPE_QIDS.has(claim.mainsnak.datavalue?.value?.id ?? ""));
+      if (!host && exactName(name) && typedCompany && title && articleReads < 1) {
+        articleReads += 1;
+        const domain = await articleCompanyDomain(fetchImpl, name, title);
+        host = domain ? workDomainFor(domain) : undefined;
+      }
+      if (!host) continue;
+      const logo = entity.claims?.P154?.[0]?.mainsnak.datavalue?.value;
+      const candidate = discoveredCompanySchema.safeParse({ name, domain: host, ...(logo ? { logoUrl: `${COMMONS_FILE_PATH}${encodeURIComponent(logo)}?width=64` } : {}), source: "wikidata" });
+      if (!candidate.success) continue;
+      const duplicate = results.findIndex(held => held.domain === host || host.endsWith(`.${held.domain}`) || held.domain.endsWith(`.${host}`));
+      if (duplicate === -1) results.push(candidate.data);
+      else if (exactName(name) && !exactName(results[duplicate]?.name ?? "")) results[duplicate] = candidate.data;
+    }
+    results.sort((a, b) => Number(exactName(b.name)) - Number(exactName(a.name)));
+    results = results.slice(0, COMPANY_DISCOVERY_LIMIT);
+  };
   try {
     let hits = await wikidataSearchIds(fetchImpl, q);
     if (hits.length === 0) {
       const repaired = await wikipediaSuggestion(fetchImpl, q);
       if (repaired) hits = await wikidataSearchIds(fetchImpl, repaired);
     }
-    let results: DiscoveredCompany[] = [];
-    if (hits.length > 0) {
-      const url = `${WIKIDATA_API}?action=wbgetentities&ids=${hits.map(hit => hit.id).join("|")}&props=claims|labels|descriptions&languages=en&format=json`;
-      const response = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json" }, signal: AbortSignal.timeout(COMPANY_DISCOVERY_TIMEOUT_MS) });
-      if (!response.ok) throw httpFailure("wikidata entities", response.status);
-      const { entities } = entitiesSchema.parse(await response.json());
-      const seen: string[] = [];
-      results = hits.flatMap((hit, index) => {
-        const entity = entities[hit.id];
-        if (!entity || !isCompanyCandidate(entity)) return [];
-        const name = entity.labels?.en?.value ?? hit.label ?? "";
-        const domain = entity.claims?.P856?.map(claim => claim.mainsnak.datavalue?.value).find(value => value && domainFromOfficialUrl(value));
-        // SEARCH-work-domain (D-394): the domain employees' work email uses, not the official-site host
-        // (about.google is Google's site; its employees verify with @google.com).
-        const official = domain ? domainFromOfficialUrl(domain) : undefined;
-        const host = official ? workDomainFor(official) : undefined;
-        // Domain identity, subdomain-aware: play.example.com after example.com is the same door.
-        if (!name || !host || seen.some(held => held === host || host.endsWith(`.${held}`) || held.endsWith(`.${host}`))) return [];
-        const logo = entity.claims?.P154?.[0]?.mainsnak.datavalue?.value;
-        const candidate = { name, domain: host, ...(logo ? { logoUrl: `${COMMONS_FILE_PATH}${encodeURIComponent(logo)}?width=64` } : {}), source: "wikidata" as const };
-        // Nothing malformed crosses the boundary: an entry the response schema rejects is dropped,
-        // never allowed to fail the whole search response.
-        const parsed = discoveredCompanySchema.safeParse(candidate);
-        if (!parsed.success) return [];
-        seen.push(host);
-        return [{ ...parsed.data, _rank: index }];
-      }).map(({ _rank, ...company }) => company).slice(0, COMPANY_DISCOVERY_LIMIT);
+    await addEntities(hits, false);
+    if (!results.some(candidate => exactName(candidate.name))) {
+      await addEntities(await searchCompanyEntityIds(fetchImpl, q), true);
     }
     // Only real answers are cached; failures and empty reads are never remembered (no 6h poison).
     if (results.length > 0) remember(key, now, results);
@@ -272,7 +271,7 @@ async function discoverUncached(q: string, key: string, now: number, fetchImpl: 
     }
     // Provider failure answers the stale cache when we have one, else nothing - and says so: degraded,
     // never publicly cached, never indistinguishable from "no such company".
-    return { companies: fresh?.results ?? [], degraded: true, reason: status === 429 ? "rate_limited" : "upstream" };
+    return { companies: results.length ? results : fresh?.results ?? [], degraded: true, reason: status === 429 ? "rate_limited" : "upstream" };
   }
 }
 

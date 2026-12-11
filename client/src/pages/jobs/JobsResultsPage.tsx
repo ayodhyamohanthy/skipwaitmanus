@@ -1,0 +1,86 @@
+import { useEffect, useState } from "react";
+import { useInfiniteQuery } from "@tanstack/react-query";
+import { useLocation } from "wouter";
+import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
+import { useAuth } from "@/_core/auth";
+import type { JobsResultsFilters as Filters, JobsResultsJob } from "@shared/jobsResults";
+import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
+import { JobsResultsFilters } from "./JobsResultsFilters";
+import { JobsResultsDetail } from "./JobsResultsDetail";
+import { JobsResultsList } from "./JobsResultsList";
+import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
+import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
+import { applySeo } from "@/lib/seo";
+
+export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+export default function JobsResultsPage() {
+  const { isSignedIn, openSignIn } = useAuth();
+  const [, go] = useLocation();
+  const nav = useJobsResultsNavigation();
+  const desktop = useIsDesktop();
+  const online = useOnlineStatus();
+  const [notice, setNotice] = useState("");
+  useEffect(() => {
+    applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
+  }, []);
+  const results = useInfiniteQuery({
+    queryKey: ["jobs-results", nav.filters],
+    initialPageParam: 0,
+    queryFn: ({ signal, pageParam }) => fetchJobsResultsPage({ ...nav.filters, offset: pageParam }, signal),
+    getNextPageParam: page => page.nextOffset ?? undefined,
+    enabled: !nav.error && online,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 30 * 60_000,
+  });
+  const first = results.data?.pages[0];
+  const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
+  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : jobs.find(job => job.id === nav.selectedId);
+  const changeFilters = (filters: Filters) => {
+    try { nav.filter(filters); setNotice(""); }
+    catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
+  };
+  const paste = () => {
+    try { localStorage.setItem("skipwait-job-source", "sample"); go("/start"); }
+    catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
+  };
+  const request = (job: JobsResultsJob) => {
+    try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
+    catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
+  };
+  const retry = () => { if (online) void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch()); };
+  const reset = () => changeFilters({ q: "", location: undefined });
+  const paused = !online || results.fetchStatus === "paused";
+  const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
+
+  return (
+    <DiscoveryFrame screen="job-explorer" page="discovery-jobs-results" current="/jobs" account={account}>
+      <header className="min-w-0 max-w-2xl">
+        <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
+        <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
+      </header>
+      <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
+      {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
+      {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
+        {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
+        {!paused && results.isPending ? <div role="status" aria-label="Loading job results"><GoalSkeletonRows density="queue" count={5} className="mt-5" /></div> : null}
+        {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
+        {first ? <>
+          <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "role" : "roles"} match this search.</p>
+          {jobs.length === 0 ? <>
+            <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
+            <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
+          </> : <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] items-start gdesk:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+            <div className="min-w-0 gdesk:pr-3">
+              <JobsResultsList jobs={jobs} selectedId={selected?.id ?? null} onSelect={id => { setNotice(""); nav.select(id, !desktop); }} />
+              {results.hasNextPage ? <GoalButton variant="outline" touch="large" className="mt-4 w-full" disabledReason={paused ? "Connect to load more roles" : results.isFetching ? "Loading more roles" : undefined} onClick={() => { void results.fetchNextPage(); }}>Load more roles</GoalButton> : null}
+              {results.isFetchingNextPage && !paused ? <div role="status" aria-label="Loading more roles"><GoalSkeletonRows density="queue" count={3} /></div> : null}
+            </div>
+            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">{results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search."}</div> : null}
+          </div>}
+        </> : null}
+      </>}
+    </DiscoveryFrame>
+  );
+}

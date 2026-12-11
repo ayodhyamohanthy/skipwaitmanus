@@ -1,0 +1,254 @@
+{
+  "schemaVersion": 1,
+  "task": "D-048-K-inplace",
+  "recordedDate": "2026-11-29",
+  "retirementComplete": false,
+  "scope": "Local synthetic evidence and primary-reported completed command results; not final-integrated CI, full-suite or live acceptance.",
+  "originalBuildProvenance": {
+    "baselineSHA": "a71286d89da4858c82faf6006e4cc655f3418343",
+    "candidateHEAD": "6bf8c7de2c350b1347548a9d68f347ee4af786ea",
+    "candidateIsDirtyQAHarness": true,
+    "bakedCommitMetas": {
+      "baseline": "a71286d89da4858c82faf6006e4cc655f3418343",
+      "candidate": "6bf8c7de2c350b1347548a9d68f347ee4af786ea"
+    },
+    "applicationSourceEqual": true,
+    "unchangedTrackedFilesCompared": 5971
+  },
+  "hashContinuity": {
+    "sourceCheckpoint": "69cf8265b95f83e6416ea06ba0d73c4ba4a91f14",
+    "integratedSource": "8c9622e4ca261ad463482462d3e5a1319a92dfcc",
+    "integratedMain": "d3512c419ac9dc70c75f6bcbf433975de5ba84ee",
+    "codeHashesVerifiedAtBothCommits": 9,
+    "artifactHashesVerifiedAgainstActualFiles": 50,
+    "taskApplicationDeltaAgainstIntegratedMain": [],
+    "integrationPathsTouchClientPackageOrLock": false,
+    "qualification": "Application equality in the original verification is scoped to that original build. Later Group-contract integration changes server/shared code. Unchanged tested code/artifact hashes do not assert those builds ran on the later integration.",
+    "finalIntegratedRequiredCI": "pending/unverified",
+    "finalIntegratedBuildSupplied": false
+  },
+  "commandResults": {
+    "exitCodeProvenance": "Exit 0 for these completed commands is reported by the primary command-result evidence in the handoff. Supplied logs are independently hash-checked and inspected; they do not themselves store shell exit-code fields.",
+    "typecheck": {
+      "command": "pnpm check",
+      "exitCode": 0,
+      "log": "pnpm-check.log"
+    },
+    "focusedTests": {
+      "commandFamily": "vitest run",
+      "exactFileArgumentsRetainedInSummaryLog": false,
+      "exitCode": 0,
+      "testFilesPassed": 8,
+      "testsPassed": 327,
+      "durationSeconds": 60.66,
+      "log": "focused-eight.log",
+      "fullSuite": false
+    },
+    "productionBuilds": [
+      {
+        "phase": "baseline",
+        "command": "pnpm build",
+        "exitCode": 0,
+        "log": "baseline-build.log",
+        "postbuildPresentInInspectedLog": true,
+        "testedCommit": "a71286d89da4858c82faf6006e4cc655f3418343",
+        "dirtyQAHarness": false
+      },
+      {
+        "phase": "candidate",
+        "command": "pnpm build",
+        "exitCode": 0,
+        "log": "candidate-build.log",
+        "postbuildPresentInInspectedLog": true,
+        "testedCommit": "6bf8c7de2c350b1347548a9d68f347ee4af786ea",
+        "dirtyQAHarness": true
+      }
+    ]
+  },
+  "syntheticComparison": {
+    "captures": 48,
+    "pairs": 24,
+    "textAndAPICountsEqualPairs": 24,
+    "apiSequenceEqualPairs": 18,
+    "pngByteIdenticalPairs": 20,
+    "mobilePairs": 12,
+    "mobilePNGByteIdenticalPairs": 12,
+    "horizontalOverflowCaptures": 0,
+    "pageErrors": 0,
+    "unmatchedAPIRequests": 0,
+    "productionRequests": 0,
+    "viewports": [
+      {
+        "width": 1280,
+        "height": 900,
+        "deviceScaleFactor": 1
+      },
+      {
+        "width": 390,
+        "height": 844,
+        "deviceScaleFactor": 2
+      }
+    ],
+    "runtime": "Separate baseline/candidate local production bundles; all APIs and external telemetry intercepted",
+    "pixelMeasurements": "pixel-differences.json",
+    "realAccountOrProviderProof": false
+  },
+  "nativeVisualReview": {
+    "source": "Primary session report; this docs worker independently hash-checked files and decoded the four unequal PNG pairs, not all-image native viewing.",
+    "openedPNGCount": 11,
+    "openedPNGs": [
+      "before/requests-populated-1280.png",
+      "after/requests-populated-1280.png",
+      "before/conversation-seeker-pending-1280.png",
+      "after/conversation-seeker-pending-1280.png",
+      "after/company-390.png",
+      "after/conversation-seeker-accepted-1280.png",
+      "after/conversation-seeker-accepted-390.png",
+      "after/landed-success-1280.png",
+      "after/landed-success-390.png",
+      "after/landed-empty-390.png",
+      "after/landed-error-390.png"
+    ],
+    "observation": "No observed layout change in the reviewed pairs/states.",
+    "all48NativelyInspected": false,
+    "all24PairsByteIdentical": false,
+    "landedErrorStyling": "Existing Kit error styling retained, not redesigned."
+  },
+  "historicalFullLocal": {
+    "receipt": "../local-gate.json",
+    "result": "failed",
+    "exitCode": 1,
+    "testFiles": {
+      "failed": 2,
+      "passed": 736,
+      "skipped": 5,
+      "total": 743
+    },
+    "tests": {
+      "failed": 2,
+      "passed": 7750,
+      "skipped": 18,
+      "total": 7770
+    },
+    "qualification": "Historical RED remains unchanged; focused evidence does not convert it to a full-suite pass or establish its timeout causes. No fresh full-local-suite result supplied."
+  },
+  "repositorySHA256": {
+    "testedCodeAndDependencyFiles": {
+      "docs/evidence/D-048-K-inplace/capture.mjs": "41338df97506c9075d2082cb831c4168c637185dfa3f292f6a85c859afdee8b7",
+      "docs/evidence/D-048-K-inplace/captureFixtures.mjs": "d5b15914f584d530138eeba7c6a318404132b07f0b03b454c028d2899ed462df",
+      "scripts/inplaceRetirementCapture.test.ts": "a2fb6daeaabe0737d2b5fdf86564330680e2933b13a98db91b0baa9f018a2d70",
+      "scripts/live-qa-journeys.mjs": "f35bb570f0257af206d334eb4559daef855483e9a531cea78cd4dc630a69fe01",
+      "scripts/liveQaJourneyBrowser.mjs": "a2a3bf400148bb24e8765cfa8082da35eda45a3284511d3248c1d3f2a645d6ca",
+      "scripts/liveQaJourneyBrowser.test.ts": "3c7b1d3344902fdc3c9ff4203d15f30d0b41de706e0827170eefb69763309c47",
+      "scripts/liveQaJourneys.test.ts": "f7f1f3e94b2fdeacbf9b664c8c1b8c89e7e0e01ba54544bf463de7fcf967cbdf",
+      "package.json": "c8a9dcb4fb3a964037ec3c821560e91fa6ef2cb9b458bb3ece13dd8ea5687dbe",
+      "pnpm-lock.yaml": "cb3e3eaa67ff06e540001cc2128e638338a2784a7ad9fbad80d1e48f473e5d17"
+    },
+    "freshCaptureArtifacts": {
+      "docs/evidence/D-048-K-inplace/current-5706/after/ask-1280.png": "34e0f0431804aba78882aa46317af90fccc0797820566bebabbdb6785918a72c",
+      "docs/evidence/D-048-K-inplace/current-5706/after/ask-390.png": "89a42f3511ab8389a33bb8924a1275637319e6c703c60ac0325ef7470eb4fc6b",
+      "docs/evidence/D-048-K-inplace/current-5706/after/company-1280.png": "35472cb9e8494bfb53a7b459f1cf4469d4e6961f8640fae031ad0a0b916a74fc",
+      "docs/evidence/D-048-K-inplace/current-5706/after/company-390.png": "c53b35b0c20af716191ffadccba30925701cc763cb04102148dfe622c6d992ca",
+      "docs/evidence/D-048-K-inplace/current-5706/after/conversation-seeker-accepted-1280.png": "36e7cb8b840a8e9e165407475a069d07a0e66bccf3f9cda8c0db949fb8ca15fa",
+      "docs/evidence/D-048-K-inplace/current-5706/after/conversation-seeker-accepted-390.png": "80b4f102316b2c5eb95730e25eb7059ab3e319d72fd4176dfe9a5e38be091d1a",
+      "docs/evidence/D-048-K-inplace/current-5706/after/conversation-seeker-pending-1280.png": "76e61dba8f42852ccff2f3ac1f39162c7d112265ca96f02e4e774e90f7143c26",
+      "docs/evidence/D-048-K-inplace/current-5706/after/conversation-seeker-pending-390.png": "47f480c4bf5359afabeb1dfde6519b740d068d6871e2bd934108b32090abf1e8",
+      "docs/evidence/D-048-K-inplace/current-5706/after/explore-1280.png": "95dbfe67af603f618ed13961f63cf94327b0c30558960607bd996e04ae816114",
+      "docs/evidence/D-048-K-inplace/current-5706/after/explore-390.png": "ab6876b55688a07c08da76870928b3eb9327b7fdbad52e88af90a4f5b1b806d2",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-empty-1280.png": "45c2e63524175a97fe88bcf37e9abdbf4f7d0d754f64c6c2b8663b145bb5d5a9",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-empty-390.png": "7ba017c278f3cc10fdb7fd94946d3d437b093c0548fc171581e3e04d8fc34006",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-error-1280.png": "745487492b7491f0a34685f3f7a0a8eab7d06a586c92cb82d4a9a062b82694c1",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-error-390.png": "b319b22e853ca9b1ab39377fb316a5d1f4e47b24a042602739ac967ff9842f31",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-success-1280.png": "07a718e3788708dec1505827c1c26b48362ce291f93c73c8af44402f0f605452",
+      "docs/evidence/D-048-K-inplace/current-5706/after/landed-success-390.png": "188062428dc6369faedff4984a40b2bbdb86f5be0b4e197dca49b531ced3b826",
+      "docs/evidence/D-048-K-inplace/current-5706/after/queue-gate-1280.png": "ed47f16acc34e4617b2f9b55d14d2edb246d45c54fed35c6da1d7be3166a70da",
+      "docs/evidence/D-048-K-inplace/current-5706/after/queue-gate-390.png": "9c9b05e45ef477fc33bc521f8aafa3ded0079fecd97b34d71d54b5dee32d8adf",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-empty-1280.png": "f878fbad0b97a94b02dbcdd604099325ccced6af8e4d271dc2668ee269703b44",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-empty-390.png": "f5138b5dd3d965f5225ba72e093df1ec668ce2422ca6d053ad58a6f74337e2e9",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-error-1280.png": "3691651d878dec0428a1936db38075324f63c9012844740dae709572ccf3dd85",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-error-390.png": "28c4f16d1cd75b37465ca012b20db8864a0d3433599ecee114bcf1d9758d9678",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-populated-1280.png": "f2176ab629a15abd1800f9482c01cb9b4b18e14f7182c51bc84c75141926984a",
+      "docs/evidence/D-048-K-inplace/current-5706/after/requests-populated-390.png": "ad4f4672bef897c1491e833d1100bdba4e4ed79722d26f244851bf98efc50f2d",
+      "docs/evidence/D-048-K-inplace/current-5706/before/ask-1280.png": "34e0f0431804aba78882aa46317af90fccc0797820566bebabbdb6785918a72c",
+      "docs/evidence/D-048-K-inplace/current-5706/before/ask-390.png": "89a42f3511ab8389a33bb8924a1275637319e6c703c60ac0325ef7470eb4fc6b",
+      "docs/evidence/D-048-K-inplace/current-5706/before/company-1280.png": "35472cb9e8494bfb53a7b459f1cf4469d4e6961f8640fae031ad0a0b916a74fc",
+      "docs/evidence/D-048-K-inplace/current-5706/before/company-390.png": "c53b35b0c20af716191ffadccba30925701cc763cb04102148dfe622c6d992ca",
+      "docs/evidence/D-048-K-inplace/current-5706/before/conversation-seeker-accepted-1280.png": "36e7cb8b840a8e9e165407475a069d07a0e66bccf3f9cda8c0db949fb8ca15fa",
+      "docs/evidence/D-048-K-inplace/current-5706/before/conversation-seeker-accepted-390.png": "80b4f102316b2c5eb95730e25eb7059ab3e319d72fd4176dfe9a5e38be091d1a",
+      "docs/evidence/D-048-K-inplace/current-5706/before/conversation-seeker-pending-1280.png": "6dce3ae6753d8c1dfaeff18ecff61f896190a42c4b877aaa8e27f3d92240c2ac",
+      "docs/evidence/D-048-K-inplace/current-5706/before/conversation-seeker-pending-390.png": "47f480c4bf5359afabeb1dfde6519b740d068d6871e2bd934108b32090abf1e8",
+      "docs/evidence/D-048-K-inplace/current-5706/before/explore-1280.png": "95dbfe67af603f618ed13961f63cf94327b0c30558960607bd996e04ae816114",
+      "docs/evidence/D-048-K-inplace/current-5706/before/explore-390.png": "ab6876b55688a07c08da76870928b3eb9327b7fdbad52e88af90a4f5b1b806d2",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-empty-1280.png": "45c2e63524175a97fe88bcf37e9abdbf4f7d0d754f64c6c2b8663b145bb5d5a9",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-empty-390.png": "7ba017c278f3cc10fdb7fd94946d3d437b093c0548fc171581e3e04d8fc34006",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-error-1280.png": "745487492b7491f0a34685f3f7a0a8eab7d06a586c92cb82d4a9a062b82694c1",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-error-390.png": "b319b22e853ca9b1ab39377fb316a5d1f4e47b24a042602739ac967ff9842f31",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-success-1280.png": "07a718e3788708dec1505827c1c26b48362ce291f93c73c8af44402f0f605452",
+      "docs/evidence/D-048-K-inplace/current-5706/before/landed-success-390.png": "188062428dc6369faedff4984a40b2bbdb86f5be0b4e197dca49b531ced3b826",
+      "docs/evidence/D-048-K-inplace/current-5706/before/queue-gate-1280.png": "ed47f16acc34e4617b2f9b55d14d2edb246d45c54fed35c6da1d7be3166a70da",
+      "docs/evidence/D-048-K-inplace/current-5706/before/queue-gate-390.png": "9c9b05e45ef477fc33bc521f8aafa3ded0079fecd97b34d71d54b5dee32d8adf",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-empty-1280.png": "617e49d88791ad630011d9c49f74f11f2450ec689ceb9fe2ac8b674a15b10cf9",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-empty-390.png": "f5138b5dd3d965f5225ba72e093df1ec668ce2422ca6d053ad58a6f74337e2e9",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-error-1280.png": "d76f6c7dd44a3d8b3b822010a2fcbb737efda8c287a834340f83d8d4628c6ae8",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-error-390.png": "28c4f16d1cd75b37465ca012b20db8864a0d3433599ecee114bcf1d9758d9678",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-populated-1280.png": "edcf55049e16f2ff4cdf4768479e57e6bccecc615a584ba444ee69df88bd74e5",
+      "docs/evidence/D-048-K-inplace/current-5706/before/requests-populated-390.png": "ad4f4672bef897c1491e833d1100bdba4e4ed79722d26f244851bf98efc50f2d",
+      "docs/evidence/D-048-K-inplace/current-5706/capture.json": "8549ec968c6b1e3c94d8586a321e741cd0b7a189f5ce86797bd49510b3265268",
+      "docs/evidence/D-048-K-inplace/current-5706/parity.json": "ec1105569e92da2d854fa467b4af8e513e9aa9765bb15bd8cf241e970d4b2370"
+    },
+    "preservedHistoricalArtifacts": {
+      "docs/evidence/D-048-K-inplace/audit.json": "89d920a806406228af9755aa134d5a1339fbb181e52d894f8d2a50e3cd6adbee",
+      "docs/evidence/D-048-K-inplace/audit.mjs": "ffd8151a373e5f85becef8b26797e4ec2f94375c4a839b17d7fd05c5a2f804f0",
+      "docs/evidence/D-048-K-inplace/local-gate.json": "9c9026b25b43c7abc00f408cde3bc0cfa043842b622fa25f2190cc610b934e8a",
+      "docs/evidence/D-048-K-inplace/local-gate.mjs": "56442827cf7a1f94615be2beeb43df4f05965a8ec22ce8f5a043b6e07e3d5189",
+      "docs/evidence/D-048-K-inplace/verified/after/ask-1280.png": "da11abacb31441cf0a138d578312519c742426329be19d91b91c75ea5b8816e7",
+      "docs/evidence/D-048-K-inplace/verified/after/ask-390.png": "65acb83c44fe601f1af5fe69eb0b54077b6143590af978f237a7c2d03d7e66ed",
+      "docs/evidence/D-048-K-inplace/verified/after/company-1280.png": "d7ae32c34abe484b81c351b05414b44928b91666473b0ef1a905f850247f84fc",
+      "docs/evidence/D-048-K-inplace/verified/after/company-390.png": "c07ec4c298c8e20e98200c90542f2981ab9b6f636e62ea4b4c254455c5dbfec6",
+      "docs/evidence/D-048-K-inplace/verified/after/explore-1280.png": "30b94a20020844a83fdfabc63e82e031d037a277215ccb0e9d78575eee1020bd",
+      "docs/evidence/D-048-K-inplace/verified/after/explore-390.png": "f3cc518f5b097e6fa3bb16116662252ed732ea8a028bbc17d410279a147e6d81",
+      "docs/evidence/D-048-K-inplace/verified/after/landed-error-1280.png": "745487492b7491f0a34685f3f7a0a8eab7d06a586c92cb82d4a9a062b82694c1",
+      "docs/evidence/D-048-K-inplace/verified/after/landed-error-390.png": "b319b22e853ca9b1ab39377fb316a5d1f4e47b24a042602739ac967ff9842f31",
+      "docs/evidence/D-048-K-inplace/verified/after/queue-gate-1280.png": "b3d52ef14789ae621343d82ffa126c655fc4ae791b3c6c2f2fa55d20099b62fb",
+      "docs/evidence/D-048-K-inplace/verified/after/queue-gate-390.png": "3818f9715bf5f776ef28a12d1a4b6b9a31e6c9c785c01956d0b53cfb9684e2b7",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-empty-1280.png": "b2ec82c0a810a80f77d8ade915e9696816f21442750d36f658aa81ec5c17184b",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-empty-390.png": "e292dd7cfa1e043539ad0d83be9fa24cde00f36f932a4a76b02d4556a67d7ea2",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-error-1280.png": "a04b2e569fc4b2d47447c4861397f00794c51c94ad9518accdfa357ebceea3f2",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-error-390.png": "7bb4cdb9b668dc0a5379536b01429902e8713a50412e54c65564f714eb03a9c9",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-populated-1280.png": "b532942156a67521027a4cc8c28da61a2b8fb4a640a27d80ae02895fa570b611",
+      "docs/evidence/D-048-K-inplace/verified/after/requests-populated-390.png": "2f9d05cee7ad1dcc788183e6a723b2b965f10ce00a48bc85821aae085cef5d84",
+      "docs/evidence/D-048-K-inplace/verified/before/ask-1280.png": "da11abacb31441cf0a138d578312519c742426329be19d91b91c75ea5b8816e7",
+      "docs/evidence/D-048-K-inplace/verified/before/ask-390.png": "65acb83c44fe601f1af5fe69eb0b54077b6143590af978f237a7c2d03d7e66ed",
+      "docs/evidence/D-048-K-inplace/verified/before/company-1280.png": "d7ae32c34abe484b81c351b05414b44928b91666473b0ef1a905f850247f84fc",
+      "docs/evidence/D-048-K-inplace/verified/before/company-390.png": "c07ec4c298c8e20e98200c90542f2981ab9b6f636e62ea4b4c254455c5dbfec6",
+      "docs/evidence/D-048-K-inplace/verified/before/explore-1280.png": "30b94a20020844a83fdfabc63e82e031d037a277215ccb0e9d78575eee1020bd",
+      "docs/evidence/D-048-K-inplace/verified/before/explore-390.png": "f3cc518f5b097e6fa3bb16116662252ed732ea8a028bbc17d410279a147e6d81",
+      "docs/evidence/D-048-K-inplace/verified/before/landed-error-1280.png": "745487492b7491f0a34685f3f7a0a8eab7d06a586c92cb82d4a9a062b82694c1",
+      "docs/evidence/D-048-K-inplace/verified/before/landed-error-390.png": "b319b22e853ca9b1ab39377fb316a5d1f4e47b24a042602739ac967ff9842f31",
+      "docs/evidence/D-048-K-inplace/verified/before/queue-gate-1280.png": "b3d52ef14789ae621343d82ffa126c655fc4ae791b3c6c2f2fa55d20099b62fb",
+      "docs/evidence/D-048-K-inplace/verified/before/queue-gate-390.png": "3818f9715bf5f776ef28a12d1a4b6b9a31e6c9c785c01956d0b53cfb9684e2b7",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-empty-1280.png": "b2ec82c0a810a80f77d8ade915e9696816f21442750d36f658aa81ec5c17184b",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-empty-390.png": "e292dd7cfa1e043539ad0d83be9fa24cde00f36f932a4a76b02d4556a67d7ea2",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-error-1280.png": "a04b2e569fc4b2d47447c4861397f00794c51c94ad9518accdfa357ebceea3f2",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-error-390.png": "7bb4cdb9b668dc0a5379536b01429902e8713a50412e54c65564f714eb03a9c9",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-populated-1280.png": "b532942156a67521027a4cc8c28da61a2b8fb4a640a27d80ae02895fa570b611",
+      "docs/evidence/D-048-K-inplace/verified/before/requests-populated-390.png": "2f9d05cee7ad1dcc788183e6a723b2b965f10ce00a48bc85821aae085cef5d84",
+      "docs/evidence/D-048-K-inplace/verified/capture.json": "e5060dfb3725a2e257511a518731c954021b079486369021f4e855b47955f79d",
+      "docs/evidence/D-048-K-inplace/verified/parity.json": "5d0767235315112cdff362a708bfe7cb12fbe7f9791ef4e6125ce47b89924ae3"
+    }
+  },
+  "uncommittedInputSHA256": {
+    "verification.json": "16b76121e185ebdeb0bfc9b2ff8fa9ee37b98661b86cb6abcc817915a43bf809",
+    "pixel-differences.json": "0322584bacfecd917c934d29de8ce9ff11cf63a4a7a5e9335481804bc56f0f76",
+    "historical-before.json": "80908db12fde27c5932f9b2e0483801c14c924db3f241fddd82003344f57dd74",
+    "live-summary.json": "8cc55ed9c289128b80b6ae7dec5c83030de951c454d2e49bb6e0312cc72ef188"
+  },
+  "localLogSHA256": {
+    "pnpm-check.log": "9fec986605cb5bfe88d3c20cb0ed565f841b5f870a1fbea6842278d04546ee3a",
+    "focused-eight.log": "4da9408974bef45f295fc401ccd8da2cbc1c22ec5a0007d5a437ed4a539665d9",
+    "baseline-build.log": "3aa05e6b8b302ee5bb9001e1c7618976faa136e2f880c9b0a420830663cce8ec",
+    "candidate-build.log": "ab0779c7d54a545a6ad49371d1597d903f6c54f2dd9c8b92e5d8730f0642d21d",
+    "capture-attempt-1.log": "aa6f81356a4c8f0026537719f861f826260a489dfece1cd3069b6e9355ab05ef"
+  },
+  "privacy": "Raw local logs, absolute local paths, usernames, full live archive and account payloads are not copied into this receipt."
+}
