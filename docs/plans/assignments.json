@@ -954,7 +954,7 @@
       "lane": "search-careers-site-release",
       "branch": "agent/queue/search-careers-site-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-512",
+      "syncedTo": "D-513",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
