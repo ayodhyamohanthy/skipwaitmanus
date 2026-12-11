@@ -1,0 +1,25 @@
+{
+  "phase": "local preview lifecycle only; no authentication proof",
+  "script": "design/goal-ui/captures/mobile-v2-release/serve.mjs",
+  "original": {
+    "pid": 68126,
+    "commandVerified": true,
+    "cwdMatchesTaskWorktree": true,
+    "port": 4311,
+    "signal": "SIGTERM",
+    "status": "stopped",
+    "processAbsentVerified": true
+  },
+  "switchOff": {
+    "pid": 19304,
+    "commandVerified": true,
+    "cwdMatchesTaskWorktree": true,
+    "port": 4311,
+    "mode": "production",
+    "candidate": false,
+    "status": "stopped",
+    "signal": "SIGTERM",
+    "processAbsentVerified": true
+  },
+  "port4311HasListener": false
+}

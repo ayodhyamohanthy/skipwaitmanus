@@ -15,8 +15,8 @@ import {
 } from "./requestInboxLink";
 
 describe("D-089.server: the request-inbox link switch (D-327 §4.1)", () => {
-  it("starts off, so every payload and route is unchanged until the release row flips it", () => {
-    expect(REQUEST_INBOX_LINK_ENABLED).toBe(false);
+  it("is on: released by the owner (D-421), after starting off until the release (D-327 §4.1)", () => {
+    expect(REQUEST_INBOX_LINK_ENABLED).toBe(true);
   });
 });
 

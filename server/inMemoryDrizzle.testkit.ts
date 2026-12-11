@@ -54,6 +54,14 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   if (is(chunk, Column)) return cellOf(chunk, joined);
   if (is(chunk, Param)) return Array.isArray(chunk.value) ? chunk.value.map(item => toCell(item)) : toCell(chunk.value);
   if (Array.isArray(chunk)) return chunk.map(item => { const value = operandOf(item, joined); return Array.isArray(value) ? fail("nested list") : value; });
+  if (is(chunk, SQL)) {
+    const [open, value, close, ...rest] = significant(chunk);
+    if (textOf(open)?.trim().toUpperCase() === "CAST(" && value !== undefined && textOf(close)?.trim().toUpperCase() === "AS CHAR)" && rest.length === 0) {
+      const cell = operandOf(value, joined);
+      if (Array.isArray(cell)) return fail("CAST list");
+      return cell === null ? null : String(cell);
+    }
+  }
   return fail("operand");
 }
 
@@ -120,6 +128,13 @@ function setValue(value: Cell | Column | SQL, row: Row, table: string): Cell {
   return /^\s*-?\d+\s*$/.test(expression) ? Number(expression) : fail(`set expression ${expression}`);
 }
 
+/** The column of a MySQL `values(col)` reference in an upsert's SET clause; undefined for any other value. */
+function incomingColumn(value: Cell | Column | SQL): Column | undefined {
+  if (!is(value, SQL)) return undefined;
+  const [open, column, close, ...rest] = significant(value);
+  return textOf(open)?.trim().toLowerCase() === "values(" && is(column, Column) && textOf(close)?.trim() === ")" && rest.length === 0 ? column : undefined;
+}
+
 /** The target of a `count(col)` or `count(*)` field as drizzle renders it; undefined for any other SQL. */
 function countTarget(field: SQL): Column | "*" | undefined {
   const chunks = significant(field);
@@ -135,6 +150,18 @@ function minTarget(field: SQL): Column | undefined {
   const [open, target, close] = chunks;
   if (chunks.length !== 3 || textOf(open) !== "min(" || textOf(close) !== ")") return undefined;
   return is(target, Column) ? target : undefined;
+}
+
+/** Scalar COALESCE(NULLIF(TRIM(column), ''), fallback), with MySQL's space-only TRIM. */
+function textProjection(field: SQL, joined: Joined): Cell {
+  const chunks = significant(field);
+  const [open, valueColumn, middle, fallbackColumn, close] = chunks;
+  if (chunks.length !== 5 || textOf(open)?.toLowerCase() !== "coalesce(nullif(trim("
+    || textOf(middle) !== "), ''), " || textOf(close) !== ")"
+    || !is(valueColumn, Column) || !is(fallbackColumn, Column)) return fail("scalar projection");
+  const value = cellOf(valueColumn, joined);
+  if (value !== null && typeof value !== "string") return fail("TRIM of non-text column");
+  return value?.replace(/^ +| +$/g, "") || cellOf(fallbackColumn, joined);
 }
 
 /** One output row per GROUP BY group (one group over every row for a bare count, as MySQL does). */
@@ -154,6 +181,7 @@ function aggregate(projection: Projection, groups: readonly Column[] | undefined
       if (target) out[key] = target === "*" ? members.length : members.filter((member: Joined) => cellOf(target, member) !== null).length;
       else if (minColumn) { const values = members.map((member: Joined) => cellOf(minColumn, member)).filter((value): value is NonNullable<Cell> => value !== null); if (values.length === 0) out[key] = null; else { let lowest = values[0]; for (const value of values) { const a = comparable(value); const b = comparable(lowest); if (a !== null && b !== null && a < b) lowest = value; } out[key] = lowest; } }
       else if (is(field, Column)) out[key] = members[0] ? structuredClone(cellOf(field, members[0])) : null;
+      else if (is(field, SQL)) out[key] = members[0] ? textProjection(field, members[0]) : null;
       else return fail(`computed projection ${key}`);
     }
     return out;
@@ -207,6 +235,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
         for (const [key, field] of Object.entries(projection)) {
           if (is(field, Column)) out[key] = structuredClone(cellOf(field, candidate));
           else if (is(field, Table)) out[key] = structuredClone(candidate.get(getTableName(field)) ?? null);
+          else if (is(field, SQL)) out[key] = textProjection(field, candidate);
           else return fail(`computed projection ${key}`);
         }
         return out;
@@ -241,7 +270,11 @@ export function createInMemoryDrizzle(seed: Seed = []) {
           const driverError = Object.assign(new Error(`Duplicate entry for ${name}`), { code: "ER_DUP_ENTRY", errno: 1062, sqlState: "23000" });
           throw new DrizzleQueryError(`insert into \`${name}\``, [], driverError);
         }
-        if (duplicate && set) { for (const [key, cell] of Object.entries(set)) duplicate[key] = setValue(cell, duplicate, name); affectedRows += 2; continue; }
+        if (duplicate && set) {
+          // `values(col)` reads the row this statement tried to insert, so one multi-row upsert updates each duplicate to its own values.
+          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name); }
+          affectedRows += 2; continue;
+        }
         rows.push(row); insertId = id; affectedRows += 1;
       }
       return [{ insertId, affectedRows }];

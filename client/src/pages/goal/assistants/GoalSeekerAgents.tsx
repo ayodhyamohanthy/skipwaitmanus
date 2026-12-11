@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
+import { seekerAgentAccessSchema } from "@shared/seekerAgents";
 import { GoalButton, GoalField, GoalTextInput, GoalNum, GoalStatus, useOnlineStatus } from "@/components/goal";
 import { AssistantLayout, NetworkButton, NextStep, Section } from "./AssistantLayout";
 
@@ -56,7 +57,13 @@ export default function GoalSeekerAgents() {
     if (!isSignedIn) { setLoading(false); return; }
     setLoading(true); setLoadError("");
     try {
-      const res = await fetch("/api/seeker/agents", { headers: await headers(), credentials: "include" });
+      const request = { headers: await headers(), credentials: "include" as const };
+      const accessResponse = await fetch("/api/seeker/agents/access", request);
+      if (accessResponse.status === 404) { setLoadError("Agent access is not turned on yet."); return; }
+      const access = seekerAgentAccessSchema.parse(await readApiJson(accessResponse, "Could not load agent access"));
+      if (!accessResponse.ok) throw new Error();
+      if (!access.available) { setLoadError("Agent access is not turned on yet."); return; }
+      const res = await fetch("/api/seeker/agents", request);
       if (res.status === 404) { setLoadError("Agent access is not turned on yet."); return; }
       const body = await readApiJson<{ agents: Agent[]; paused: boolean; autoSendAvailable?: boolean }>(res, "Could not load your agents");
       if (!res.ok || !Array.isArray(body.agents)) throw new Error();

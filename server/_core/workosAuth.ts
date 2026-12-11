@@ -17,7 +17,7 @@ import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthMethod } from "../authEvents";
 import { getSessionCookieOptions } from "./cookies";
 import { ENV } from "./env";
-import { completeWorkosLogin, resolveWorkosOpenId } from "./workosSession";
+import { completeContinuityGoogleLink, completeWorkosLogin, isContinuityLinkCallbackState, resolveWorkosOpenId, type ContinuityGoogleLinkDispatch } from "./workosSession";
 import { registerPasswordAuthRoutes, type PasswordRouteOptions } from "./passwordAuthRoutes";
 import { createPasswordWorkosClient } from "./passwordWorkosClient";
 import { passwordEmailStanding } from "../passwordAccountLookup";
@@ -47,6 +47,29 @@ export { resolveWorkosOpenId };
 const WORKOS_ISSUER = "https://api.workos.com";
 const CLIENT_ID_PATTERN = /^client_[A-Za-z0-9]+$/;
 const workosJwksByClient = new Map<string, ReturnType<typeof createRemoteJWKSet>>();
+
+/** The callback stages that can fail (this file and server/_core/workosSession.ts). */
+export const CALLBACK_STAGES = ["authenticate", "authorize", "standing", "resolve", "session"] as const;
+/** The error types the callback names on its 502; anything else reads "Error". */
+export const CALLBACK_ERROR_NAMES = [
+  "AuthenticationException", "OauthException", "GenericServerException", "BadRequestException", "UnauthorizedException",
+  "NotFoundException", "ConflictException", "UnprocessableEntityException", "RateLimitExceededException",
+  "NoApiKeyProvidedException", "SignatureVerificationException", "Error", "TypeError", "RangeError",
+] as const;
+
+/** The reasons WorkOS raises AuthenticationException for (@workos-inc/node AuthenticationErrorCode, plus sso_required). */
+export const WORKOS_REFUSAL_REASONS = [
+  "email_verification_required", "organization_selection_required", "mfa_enrollment", "mfa_challenge",
+  "mfa_verification", "radar_email_challenge", "radar_sms_challenge", "sso_required",
+] as const;
+
+/** The WorkOS AuthenticationException reason as one of our own constants; never the value the error carried. */
+export function workosRefusalReasonOf(error: unknown): (typeof WORKOS_REFUSAL_REASONS)[number] | null {
+  if (!(error instanceof Error) || error.name !== "AuthenticationException") return null;
+  const shaped = error as Error & { code?: unknown; rawData?: { code?: unknown; error?: unknown } };
+  const candidates = [shaped.code, shaped.rawData?.code, shaped.rawData?.error];
+  return WORKOS_REFUSAL_REASONS.find(reason => candidates.includes(reason)) ?? null;
+}
 
 export function configuredWorkosClientId(): string {
   const clientId = (process.env.WORKOS_CLIENT_ID || "").trim();
@@ -247,7 +270,7 @@ export const CALLBACK_REFUSED_METHODS: ReadonlySet<string> = new Set(["Password"
 
 export const SOCIAL_PROVIDERS: Record<string, "GoogleOAuth" | "MicrosoftOAuth" | "GitHubOAuth" | "LinkedInOAuth" | "SlackOAuth"> = { google: "GoogleOAuth", microsoft: "MicrosoftOAuth", github: "GitHubOAuth", linkedin: "LinkedInOAuth", slack: "SlackOAuth" };
 
-export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; password?: PasswordRouteOptions } = {}) {
+export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; password?: PasswordRouteOptions; continuity?: ContinuityGoogleLinkDispatch } = {}) {
   return function registerWorkosAuthRoutes(app: Express) {
     if (!workosConfigured()) return;
     const clientId = configuredWorkosClientId();
@@ -326,6 +349,9 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
     app.get("/api/auth/workos/callback", async (req, res) => {
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
+      // D-057 (.google-callback): a linking-purpose state goes to the linking proof before the return cookie, the code
+      // exchange and ordinary login, including a provider cancellation without a code. It never signs anyone in.
+      if (isContinuityLinkCallbackState(state)) return completeContinuityGoogleLink(req, res, deps.continuity, { state, code, error: typeof req.query.error === "string" ? req.query.error : undefined });
       const adminState = state === "skipwait-admin" || state === "skipwait-admin-bootstrap";
       // ADMIN-activity-log (D-393): every callback outcome is one auth row; the WorkOS code and tokens never are.
       const action = adminState ? "auth.admin_sign_in" as const : "auth.social_sign_in" as const;
@@ -407,8 +433,15 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
         authDiagnostics.set(correlationId,{stage,errorName,safeMessage,timestamp:new Date().toISOString()},15*60_000);
         console.error("[workos-callback]", { stage, code:errorName, correlationId });
         event("failure", { reason: "provider_error" });
-        const bootstrapDiagnostic = process.env.ENABLE_ADMIN_BOOTSTRAP === "true" && state === "skipwait-admin-bootstrap" ? ` (${stage}:${errorName}; ${correlationId})` : "";
-        res.status(502).send(`Authentication could not be completed${bootstrapDiagnostic}`);
+        // FIX-founder-admin-role: name the step and error type (never the message, email, code or token) so a failed
+        // sign-in can be reported and matched to the server log. Every word shown comes from a fixed list in this file.
+        const safeStage = CALLBACK_STAGES.find(known => known === stage) ?? "unknown";
+        const safeName = CALLBACK_ERROR_NAMES.find(known => known === errorName) ?? "Error";
+        const bootstrapDiagnostic = process.env.ENABLE_ADMIN_BOOTSTRAP === "true" && state === "skipwait-admin-bootstrap" ? ` (${safeStage}:${safeName}; ${correlationId})` : "";
+        // WorkOS's AuthenticationException carries a fixed reason (email_verification_required, sso_required, ...):
+        // a closed vocabulary word, never personal data, and the one fact needed to fix the sign-in path.
+        const refusalReason = workosRefusalReasonOf(error);
+        res.status(502).type("text/plain").send(`Authentication could not be completed (step ${safeStage}, ${safeName}${refusalReason ? `: ${refusalReason}` : ""}). Please try again.${bootstrapDiagnostic}`);
       }
     });
     // Retired by D-049 (each code was a paid email): send answers 410, verify finishes an emailed code until SEEKER_CODE_VERIFY_UNTIL.

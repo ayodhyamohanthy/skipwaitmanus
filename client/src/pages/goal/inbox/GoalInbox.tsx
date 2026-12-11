@@ -21,7 +21,7 @@ import {
 import {
   buildInboxThreads,
   fetchAskingRows,
-  fetchReferringRows,
+  fetchReferringRowsWithVerdict,
   filterInboxThreads,
   type InboxSide,
   type InboxThread,
@@ -30,6 +30,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { ThreadRow, splitByOwner } from "./inboxRows";
+import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
@@ -92,13 +93,16 @@ export default function GoalInbox() {
 
   // The referring side follows the server's verified-referrer verdict (shared predicate), never the
   // sign-in account's emails: an SSO account verified by one-time code is a referrer too.
+  // BUG-2178: the bundle index.html started at page load answers that verdict first, so the referring side does not wait.
+  useStartedInboxVerdict();
   const access = useReferrerAccess();
   const isReferrer = access.status === "verified";
 
   const asking = useQuery({ queryKey: ["inbox", "asking", user?.id ?? null], queryFn: () => fetchAskingRows(fetchToken), enabled: Boolean(isSignedIn), retry: 1, refetchOnWindowFocus: false });
-  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRows(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
+  // The bundle is protected by the work-email session gate; check access before requesting it.
+  const referring = useQuery({ queryKey: ["inbox", "referring", user?.id ?? null], queryFn: () => fetchReferringRowsWithVerdict(fetchToken), enabled: Boolean(isSignedIn) && isReferrer, retry: 1, refetchOnWindowFocus: false });
 
-  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, referring.data]);
+  const threads = useMemo(() => buildInboxThreads(asking.data ?? [], isReferrer && referring.data ? [...referring.data.fresh, ...referring.data.completed] : []), [asking.data, isReferrer, referring.data]);
   const visible = useMemo(() => filterInboxThreads(threads, side, query), [threads, side, query]);
 
   // Every hook runs before the early returns, so the hook order never changes between renders.
@@ -130,7 +134,7 @@ export default function GoalInbox() {
   // A failed verification check is a failed source, not "not a referrer".
   const failed = [asking.isError ? asking.error : null, access.status === "error" ? access.error : null, isReferrer && referring.isError ? referring.error : null].filter(error => error !== null);
   const retrying = asking.isFetching || referring.isFetching || (access.status === "error" && access.retrying);
-  const retry = () => { if (asking.isError) void asking.refetch(); if (access.status === "error") access.retry(); if (referring.isError) void referring.refetch(); };
+  const retry = () => { if (asking.isError) void asking.refetch(); if (access.status === "error") access.retry(); if (isReferrer && referring.isError) void referring.refetch(); };
   // Rows that did load stay visible; a failed source is never shown as an empty inbox.
   const partial = failed.length > 0 && threads.length > 0;
   // Sections come from the filtered list, so a search narrows what is rendered (review finding 1).

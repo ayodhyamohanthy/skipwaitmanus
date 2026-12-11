@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { SQL, getTableColumns, getTableName, type SQL as SQLQuery } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import {
@@ -16,6 +22,7 @@ import {
   referrerReviewEmailLinks,
 } from "../drizzle/schema";
 import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-021: a decline by a verified employee reopens the ask for the rest of that
@@ -136,7 +143,10 @@ function fixtureDatabase() {
       for (const [key, value] of Object.entries(projection)) {
         const selectedTable = [...TABLE_BY_NAME.values()].find(table => table === value);
         if (selectedTable) out[key] = structuredClone(combo.find(part => part.table === tableNameOf(selectedTable))?.row ?? null);
-        else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
+        else if (value === referralDisplayTitle) {
+          const title = flat["jobs.referralRoleTitle"];
+          out[key] = typeof title === "string" && title.trim() ? title.trim() : flat["jobs.title"];
+        } else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
       }
       return out;
     };

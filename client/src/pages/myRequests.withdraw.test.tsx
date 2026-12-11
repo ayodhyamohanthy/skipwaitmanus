@@ -51,7 +51,7 @@ describe("My asks withdraw entry point", () => {
     expect(screen.queryByRole("button", { name: "Withdraw" })).toBeNull();
     expect(screen.queryByRole("alertdialog")).toBeNull();
     expect(row?.textContent).not.toContain("Ref-1012");
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open asks 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
   });
 
   it("shows a claimed ask's review state and still offers no list-level Withdraw", async () => {

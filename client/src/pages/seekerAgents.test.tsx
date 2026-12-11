@@ -35,6 +35,7 @@ function stubServer(options: { agents?: unknown[]; firstRead?: "fail" | "not-ena
   let reads = 0;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     if (init?.method === "POST") return response({ key: "fixture-key-not-real" });
+    if (url.endsWith("/agents/access")) return response({ available: true });
     reads += 1;
     if (options.firstRead === "fail" && reads === 1) return response({ error: "Server error" }, 500);
     if (options.firstRead === "not-enabled") return response({ error: "Not found" }, 404);
@@ -122,6 +123,7 @@ describe("goal /agents", () => {
   it("shows the audit trail for one agent and failed activity stays recoverable", async () => {
     let detailFails = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (url.endsWith("/agents/access")) return response({ available: true });
       if (url.includes("/drafts")) return detailFails ? response({ error: "Server error" }, 500) : response({ drafts: [{ id: 3, companySlug: "fictional", targetRoleUrl: "https://jobs.fictional.invalid/role", note: "Fictional draft", jobLevel: 1, creditCost: 1, status: "draft", createdAt: new Date().toISOString() }] });
       if (url.includes("/events")) return response({ events: [{ id: 5, agentName: "Fictional draft helper", action: "agent.draft", outcome: "success", detail: null, createdAt: new Date().toISOString() }] });
       return response({ agents: [agent], paused: false });

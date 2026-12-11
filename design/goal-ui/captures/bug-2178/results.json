@@ -1,0 +1,101 @@
+{
+  "schemaVersion": 1,
+  "capturedOn": "2026-12-06",
+  "scope": "credentials-free synthetic local production-bundle reproduction",
+  "canonicalComparable": false,
+  "runtimeChanged": false,
+  "source": {
+    "head": "8b492e5ae76e0a337a0145c1073198a62a7565c4",
+    "trackedDiffEmpty": true,
+    "manifestSha256": "0c03155950b8668e7abe8421a9dda283b33fcdd6cf12823b1240ccc386697fd1"
+  },
+  "environment": {
+    "node": "v22.23.2",
+    "pnpm": "10.34.7",
+    "playwright": "1.62.1"
+  },
+  "profile": {
+    "viewport": { "width": 390, "height": 844 },
+    "compression": "brotli quality 5",
+    "apiDelayMs": 700,
+    "latencyMs": 150,
+    "downloadBytesPerSecond": 200000,
+    "uploadBytesPerSecond": 93750,
+    "connectionType": "cellular4g",
+    "cpuSlowdown": 4,
+    "freshBrowserAndContextPerSample": true,
+    "cacheDisabled": true,
+    "serviceWorkersBlocked": true,
+    "externalBrowserTrafficBlocked": true,
+    "writesBlocked": true
+  },
+  "budgets": { "lcpMs": 4000, "commitMs": 5000 },
+  "samples": [
+    {
+      "sample": 1,
+      "fixtureValid": true,
+      "timingVerdict": "RED",
+      "lcpMs": 12444,
+      "commitMs": 14959,
+      "reviewMs": 14959,
+      "primaryLabel": "Review the request",
+      "blockedWrites": 0,
+      "pageErrors": 0,
+      "protectedReads": 1,
+      "protectedReadsAfterAccess": true,
+      "privacyAndAccessPassed": true,
+      "noHorizontalOverflow": true,
+      "sourceUnchanged": true,
+      "rawResultSha256": "46ae81b5f3529508110ce01ba8cf34f8279720f3e8a32fcafca54153856041b8"
+    },
+    {
+      "sample": 2,
+      "fixtureValid": true,
+      "timingVerdict": "RED",
+      "lcpMs": 12936,
+      "commitMs": 15926,
+      "reviewMs": 15926,
+      "primaryLabel": "Review the request",
+      "blockedWrites": 0,
+      "pageErrors": 0,
+      "protectedReads": 1,
+      "protectedReadsAfterAccess": true,
+      "privacyAndAccessPassed": true,
+      "noHorizontalOverflow": true,
+      "sourceUnchanged": true,
+      "rawResultSha256": "5bcdabf705e8dbfce2c144ae2848231dc6ada1f1241e49d30c1fe486a513c766"
+    }
+  ],
+  "curatedCapture": {
+    "file": "inbox-390.png",
+    "sourceSample": 1,
+    "synthetic": true,
+    "sha256": "c26ab009711d3762d8a305216afa87a559400a59b27a485899d645238cda5160"
+  },
+  "excludedInitialSamples": {
+    "samples": [1, 2],
+    "classification": "INVALID",
+    "reason": "Incomplete language fixture attempted signup-language POST, refused by strict write guard",
+    "rawEvidencePreserved": true
+  },
+  "canonicalEvidence": {
+    "checkedOn": "2026-12-06",
+    "runs": [
+      {
+        "url": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47676803781",
+        "inboxCommitMs": 5027,
+        "routeOutcome": "FAIL",
+        "workflowConclusion": "failure"
+      },
+      {
+        "url": "https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47677619539",
+        "inboxCommitMs": 4958,
+        "routeOutcome": "PASS",
+        "workflowConclusion": "failure",
+        "overallFailure": "release identity drift"
+      }
+    ],
+    "issueBotClosure": "https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2178#issuecomment-7461425957",
+    "issueBotClosureAt": "2026-12-06T17:14:10Z"
+  }
+}

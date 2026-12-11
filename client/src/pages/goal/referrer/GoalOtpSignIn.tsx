@@ -19,9 +19,11 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
 
   const send = async () => {
     if (busy) return;
+    const normalizedEmail = email.trim().toLowerCase();
+    if (!normalizedEmail) { setError("Enter your work email first."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
-      const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase() }) });
+      const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.sent) { setError(body.error || "We could not send the code. Try again shortly."); return; }
       setNotice("Code sent to your company email.");
@@ -44,10 +46,18 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
   if (stage === "email") {
     return (
       <div className="w-full">
-        <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
-        <p className="mt-2 text-g-meta text-g-ink-3">Work email verifies company access; it stays private.</p>
+        <p className="text-g-small leading-[1.6] text-g-ink">We'll send a code to confirm you work there. We use it only for that.</p>
+        <p className="mt-2 text-g-meta text-g-ink-3">Always free. Referrers are never paid.</p>
+        <details className="mt-3 text-g-meta text-g-ink-3">
+          <summary className="w-fit cursor-pointer font-semibold text-g-ink underline underline-offset-2">How it works</summary>
+          <div className="mt-2 grid gap-2 text-g-small leading-[1.6] text-g-ink-2">
+            <p>You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
+            <p>Work email verifies company access; it stays private.</p>
+            <p>This confirms access to a company email address - not employment or employer endorsement.</p>
+          </div>
+        </details>
         <div className="mt-4">
-          <GoalField label="Company email" htmlFor="goal-otp-referrer-email">
+          <GoalField label="Work email" htmlFor="goal-otp-referrer-email">
             <GoalTextInput id="goal-otp-referrer-email" type="email" autoComplete="email" autoCapitalize="none" spellCheck={false} inputMode="email" placeholder="you@company.com" value={email}
               onChange={event => { setEmail(event.target.value); setError(""); }}
               onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void send(); } }} />
@@ -55,7 +65,7 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
         </div>
         {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
-        <div className="mt-4"><GoalButton variant="primary" busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>Send sign-in code</GoalButton></div>
+        <div className="mt-4"><GoalButton variant="primary" busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
       </div>
     );
   }

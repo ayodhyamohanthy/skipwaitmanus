@@ -70,7 +70,7 @@ Availability is internal routing only (D-176), not a visible directory status, l
 ## Layout
 - Breakpoint: phone `max-gdesk:` (width < 641px), desktop `gdesk:` (width ≥ 641px). Do not use Tailwind `sm:` for goal UI. Verify every screen at 1280 and 390.
 - Spacing: 4px base; Tailwind's default spacing scale (4, 8, 12, 16, 20, 24, 32, 40px …).
-- Shell (desktop): rail 104px (`--g-rail-w`; tiles 88×56, radius 8px) on `#fafafa` with a right hairline; top bar 56px with a bottom hairline (page name left; credits pill on seeker pages and the bell right). Phone: top bar 56px (avatar and "Give a referral" left; compact credits and bell right), no wordmark, a 56px bottom bar of three or four items that hides on an opened request and under sheets.
+- Shell (desktop): labeled 240px sidebar (`--g-rail-w`; updated from 104px rail under `D-477` / `SHELL-sidebar-240`; wordmark + `BETA` badge header, full-width nav rows for `Find`, `Ask`, `Refer` via `referrerSignInHref()`/`/queue`, `My Referrals`, verified `Queue` and `Inbox`, plus flagged `Warm Paths` / `Agents` only when enabled per `D-153`, and bottom-left utility stack for `Claim offer BETA` when enabled, `Give Feedback` when enabled, `More`, and bordered `AccountSlot`/`Sign in`) on `#fafafa` with a right hairline; active item uses `--g-ink` fill (never `data-g-primary`); top bar 56px with a bottom hairline (page name left; credits pill on seeker pages and the bell right). Phone: top bar 56px (avatar and "Give a referral" left; compact credits and bell right), no wordmark, a 56px bottom bar of three or four items that hides on an opened request and under sheets.
 - Find a referral: rail | directory | 480px ask drawer docked flush under the top bar, no scrim (desktop); full-height sheet with an 8px top inset on phones.
 - Referral queue: rail | 360px queue list | opened ask capped at 680px, with the 72px decision bar pinned at the bottom (`position: sticky`). Phone: the opened ask under the app top bar with a 48px sub-header (back, "n / N", previous/next) and the 72px decision bar; the pass reasons open in a medium sheet.
 - My asks: rail | 440px list (three-line rows) | detail capped at 680px. Phone: the list only.
@@ -124,3 +124,13 @@ Import only from `@/components/goal`. Screens add layout utilities, never new co
 - `node scripts/design-token-audit.mjs` enforces the token rules (no hex in goal components, `g-trust` only in `GoalVerifiedMark`, status hues only in goal primitives, no Kit/shadcn tokens in goal files, no comp sample data in `client/src`, index.css tokens match this file).
 - Primitive behaviour tests live beside the primitives (`client/src/components/goal/*.test.tsx`).
 - Captures at 1280 and 390: phase 2 from the dev-only gallery (`/components#goal-ui`, the existing DEV-only route, compiled out of production builds); phase 3 from each moved surface, compared with `design/goal-ui/pick/*.png`.
+
+## Mobile app rules (D-414, owner, Nov 27 2026)
+On phones skipwait.me is an app, not a website. Every mobile screen follows these:
+1. **One goal per screen.** The screen fits one viewport (check 390x664 and 320x568) with one primary action in thumb reach. Anything longer moves to a sheet or the next screen; never a long scroll.
+2. **Signed-in people never see the marketing landing.** `/` and the installed app open their home (seeker home, or Queue for a verified referrer).
+3. **Installed app stays full screen** (`display: standalone`, `start_url` `/`).
+4. **Notices are slim.** The cookie notice is a one-line bottom bar; it never covers the primary action.
+5. **Copy states the benefit in a few words.** Proof and detail live on "How it works", linked once.
+6. **Both roles are offered up front.** Entry points let a person choose "I want a referral" or "I can refer someone", and that choice carries through sign-in.
+Packet: `docs/plans/MOBILE-app-flow.md`.

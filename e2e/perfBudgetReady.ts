@@ -1,0 +1,130 @@
+import { z } from "zod";
+import { companyDirectoryResponseSchema } from "../shared/companies";
+import { isVerifiedReferrer, referrerAccessResponseSchema } from "../shared/referrerAccess";
+
+export const PERF_ROUTES = [
+  { id: "home", audience: "public", path: "/", readiness: "home" },
+  { id: "explore", audience: "public", path: "/explore", readiness: "explore" },
+  { id: "requests", audience: "seeker", path: "/requests", readiness: "requests" },
+  { id: "referrer-home", audience: "referrer", path: "/referrer-home", readiness: "referrer-home" },
+  { id: "queue", audience: "referrer", path: "/queue", readiness: "queue" },
+  { id: "inbox", audience: "referrer", path: "/inbox", readiness: "inbox" },
+] as const;
+export type PerfRouteId = typeof PERF_ROUTES[number]["id"];
+export type PerfRoute = typeof PERF_ROUTES[number];
+export type PerfEvidence = ReturnType<typeof newPerfEvidence>;
+export function newPerfEvidence() {
+  return { authMatched: false, identityMatched: false, access: false, companies: false, mine: false,
+    inboxNew: false, inboxSaved: false, inboxCompleted: false, inboxBundle: false, homeBundle: false, preferences: false };
+}
+
+const identitySchema = z.object({ id: z.union([z.number().int().positive(), z.string().min(1)]), email: z.string().nullish() });
+const authSchema = z.array(z.object({ result: z.object({ data: z.object({ json: identitySchema.nullable() }) }) }));
+const listSchema = z.object({ requests: z.array(z.object({ id: z.number().int().positive() })) });
+const preferencesSchema = z.object({ referralCapacity: z.number().int().min(1).max(15).optional(), paused: z.boolean().optional() });
+const bundleSchema = z.object({ access: referrerAccessResponseSchema, inboxNew: listSchema.nullable(),
+  inboxCompleted: listSchema.nullable(), preferences: preferencesSchema.nullish() });
+
+/** Private identities are compared only in memory; callers must never persist them. */
+export function readPerfIdentity(body: string, index = 0): z.infer<typeof identitySchema> | null | undefined {
+  try { const parsed = authSchema.safeParse(JSON.parse(body)); return parsed.success ? parsed.data[index]?.result.data.json : undefined; }
+  catch { return undefined; }
+}
+export function perfAccessMatches(body: string, expectedDomain: string): boolean {
+  try {
+    const parsed = referrerAccessResponseSchema.safeParse(JSON.parse(body));
+    return parsed.success && isVerifiedReferrer(parsed.data) && parsed.data.codeRequired !== true && parsed.data.workEmailDomain === expectedDomain;
+  } catch { return false; }
+}
+
+/** Called only for GET responses belonging to the current document navigation. No body survives this call. */
+export function recordPerfResponse(evidence: PerfEvidence, response: { path: string; status: number; body: string }, expectedId: string | null, expectedDomain: string): void {
+  const url = new URL(response.path, "http://local.invalid");
+  const ok = response.status >= 200 && response.status < 300;
+  if (url.pathname.startsWith("/api/trpc/")) {
+    const index = decodeURIComponent(url.pathname.slice("/api/trpc/".length)).split(",").indexOf("auth.me");
+    if (index < 0) return;
+    const identity = ok ? readPerfIdentity(response.body, index) : undefined;
+    evidence.authMatched = identity !== undefined && (expectedId === null ? identity === null : identity !== null);
+    evidence.identityMatched = evidence.authMatched && (identity === null ? expectedId === null : identity !== undefined && String(identity.id) === expectedId);
+    return;
+  }
+  if (url.pathname === "/api/company-referrals/access") {
+    evidence.access = ok && perfAccessMatches(response.body, expectedDomain); return;
+  }
+  try {
+    const payload = JSON.parse(response.body);
+    if (url.pathname === "/api/companies") evidence.companies = ok && companyDirectoryResponseSchema.safeParse(payload).success;
+    if (url.pathname === "/api/company-referrals/mine") evidence.mine = ok && listSchema.safeParse(payload).success;
+    if (url.pathname === "/api/referrer-preferences") evidence.preferences = ok && z.object({ preferences: preferencesSchema }).safeParse(payload).success;
+    if (url.pathname === "/api/company-referrals/inbox") {
+      const valid = ok && listSchema.safeParse(payload).success;
+      switch (url.searchParams.get("scope")) {
+        case "new": evidence.inboxNew = valid; break;
+        case "saved": evidence.inboxSaved = valid; break;
+        case "completed": evidence.inboxCompleted = valid; break;
+      }
+    }
+    if (url.pathname === "/api/referrer/home-bundle") {
+      const parsed = bundleSchema.safeParse(payload);
+      const verified = ok && parsed.success && perfAccessMatches(JSON.stringify(parsed.data.access), expectedDomain);
+      evidence.access = verified;
+      const lists = verified && parsed.success && parsed.data.inboxNew !== null && parsed.data.inboxCompleted !== null;
+      if (url.searchParams.get("parts") === "inbox") evidence.inboxBundle = lists;
+      else evidence.homeBundle = lists && parsed.success && parsed.data.preferences != null;
+    }
+  } catch { /* An unreadable response supplies no readiness evidence. */ }
+}
+
+export function perfDataReady(id: PerfRouteId, evidence: PerfEvidence): boolean {
+  if (!evidence.authMatched || !evidence.identityMatched) return false;
+  switch (id) {
+    case "home": return true;
+    case "explore": return evidence.companies;
+    case "requests": return evidence.mine;
+    case "queue": return evidence.access && evidence.inboxNew && evidence.inboxSaved;
+    case "inbox": return evidence.access && evidence.mine && (evidence.inboxBundle || (evidence.inboxNew && evidence.inboxCompleted));
+    case "referrer-home": return evidence.access && (evidence.homeBundle || (evidence.preferences && evidence.inboxNew && evidence.inboxCompleted));
+  }
+}
+
+/** Self-contained so Playwright can serialize it directly into the browser. */
+export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading: string }): boolean {
+  const visible = (element: Element | null, inViewport = true): element is HTMLElement => {
+    if (!(element instanceof HTMLElement)) return false;
+    for (let node: HTMLElement | null = element; node; node = node.parentElement) {
+      const style = getComputedStyle(node);
+      if (node.hidden || node.hasAttribute("inert") || node.getAttribute("aria-hidden") === "true" || style.display === "none" || style.visibility === "hidden" || style.visibility === "collapse" || style.opacity === "0") return false;
+    }
+    const box = element.getBoundingClientRect();
+    return box.width > 0 && box.height > 0 && (!inViewport || (box.bottom > 0 && box.right > 0 && box.top < innerHeight && box.left < innerWidth));
+  };
+  const screen = (name: string) => document.querySelector(`[data-skipwait-screen="${name}"]`);
+  const root = id === "home" ? document.querySelector('[data-testid="goal-mobile-landing"]')
+    : id === "explore" ? screen("find-a-referral") : id === "requests" ? screen("my-requests")
+    : id === "queue" ? document.querySelector("main") : screen(id);
+  if (!visible(root, false) || !navigator.onLine) return false;
+  const blockers = '[data-testid="goal-error-state"],[data-testid="asks-slots-error"],[data-testid="goal-skeleton-rows"],[data-testid="goal-offline-state"],[data-skipwait-loading="true"],[aria-busy="true"],[data-skipwait-screen$="sign-in"],[data-skipwait-screen="referrer-step-up"],[role="alert"]';
+  if ([...document.querySelectorAll(blockers)].some(element => visible(element, false))) return false;
+  const paragraphs = [...root.querySelectorAll("p")];
+  if (paragraphs.some(element => visible(element, false) && /offline|still checking for replies|Some conversations could not load/i.test(element.textContent ?? ""))) return false;
+  // A partial-source loading sentence can be outside <main> in a fixture or portal.
+  if ([...document.querySelectorAll('[role="status"]')].some(element => visible(element, false) && /offline|still checking for replies/i.test(element.textContent ?? ""))) return false;
+  const has = (selector: string) => [...root.querySelectorAll(selector)].some(element => visible(element));
+  const exactParagraph = (selector: string, text: string) => [...root.querySelectorAll(selector)].some(element => visible(element) && element.textContent?.trim() === text);
+  const emptyTitle = (titles: string[]) => [...root.querySelectorAll('[data-testid="goal-empty-state"]')].some(element => {
+    const title = element.querySelector("p"); return visible(title) && titles.includes(title.textContent?.trim() ?? "");
+  });
+  switch (id) {
+    case "home": {
+      const submit = root.querySelector('form[role="search"] button[type="submit"]');
+      return exactParagraph("h1", homeHeading) && has('form[role="search"] input[name="q"]')
+        && visible(submit) && !submit.hasAttribute("disabled") && submit.getAttribute("aria-disabled") !== "true" && submit.textContent?.trim() === "Search";
+    }
+    case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);
+    case "requests": return has('section[aria-labelledby="requests-next-step"] [data-g-primary="true"]');
+    case "referrer-home": return has('section[aria-labelledby="referrer-requests-heading"]') && has('[role="progressbar"][aria-label$="monthly referral capacity remaining"]');
+    case "queue": return has('section[aria-labelledby="queue-h"] [data-testid="goal-list-row"]') || emptyTitle(["New requests are paused", "No requests right now.", "Ready to help?"]);
+    case "inbox": return has('[data-testid="goal-list-row"]') || exactParagraph('section[aria-labelledby="goal-next-step-heading"] p', "No conversations yet.");
+  }
+}

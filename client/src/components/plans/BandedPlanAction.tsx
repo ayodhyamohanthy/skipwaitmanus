@@ -4,6 +4,7 @@
 // cap-full state, or the member's own plan. Places left come only from the
 // offer's real count.
 import type { ReactNode } from "react";
+import { EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { planFamilyEntry, type PlanFamilyId } from "@shared/planFamily";
 import type { BandedSales } from "./bandedSales";
 import { planKey } from "./bandedSales";
@@ -55,7 +56,7 @@ export function bandedPrimaryTarget(sales: BandedSales | undefined): PlanFamilyI
 }
 
 /** The action area of one plan card. `primary` marks the page's one black commit. */
-export function BandedPlanAction({ planId, sales, primary, offPrimary }: { planId: PlanFamilyId; sales?: BandedSales; primary: boolean; offPrimary: boolean }) {
+export function BandedPlanAction({ planId, sales, primary, offPrimary, earlyBirdEnabled = EARLY_BIRD_OFFER_ENABLED }: { planId: PlanFamilyId; sales?: BandedSales; primary: boolean; offPrimary: boolean; earlyBirdEnabled?: boolean }) {
   const entry = planFamilyEntry(planId);
   if (!sales) return <OffState primary={offPrimary} />;
   const { offer } = sales;
@@ -95,7 +96,7 @@ export function BandedPlanAction({ planId, sales, primary, offPrimary }: { planI
         onClick={() => { if (!blocked) void sales.buyPlan(planId); }}
         className={blocked ? inertButton : primary ? primaryButton : outlineButton}
       >
-        {opening ? "Opening secure checkout…" : `Buy ${entry.label}`}
+        {opening ? "Opening secure checkout…" : earlyBirdEnabled ? `Claim ${entry.label}` : `Buy ${entry.label}`}
       </button>
       <PlacesLeft planId={planId} count={row.foundingPlacesLeft} />
       {failure ? <p role="alert" className="mt-2 text-g-small text-g-ink">{failure}</p> : null}

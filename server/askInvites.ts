@@ -28,6 +28,7 @@ import { blockedCounterpartsFailOpen } from "./blockedPairs";
 import { getDb, tryDeliverWaitingAsk } from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { captureServerError } from "./sentry";
+import { referralDisplayTitle } from "./referralTitle";
 
 export const BYOR_LINK_FLAG = "BYOR_LINK_ENABLED";
 export const byorLinkEnabled = (): boolean => process.env[BYOR_LINK_FLAG] === "true";
@@ -257,7 +258,7 @@ export async function getAskInviteLanding(token: string, viewerUserId?: number, 
   if (!ASK_INVITE_TOKEN_PATTERN.test(token)) return undefined;
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const [row] = await db.select({ link: askInviteLinks, ask: referralRequests, companyDomain: jobs.company, roleTitle: jobs.title, jobFunction: jobs.jobFunction, workMode: jobs.workMode, location: jobs.location })
+  const [row] = await db.select({ link: askInviteLinks, ask: referralRequests, companyDomain: jobs.company, roleTitle: referralDisplayTitle, jobFunction: jobs.jobFunction, workMode: jobs.workMode, location: jobs.location })
     .from(askInviteLinks).innerJoin(referralRequests, eq(referralRequests.id, askInviteLinks.referralRequestId)).innerJoin(jobs, eq(jobs.id, referralRequests.jobId))
     .where(eq(askInviteLinks.linkTokenHash, hashAskInviteToken(token))).limit(1);
   if (!row) return undefined;

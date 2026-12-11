@@ -82,6 +82,17 @@ describe("My asks status help (D-094 item 3)", () => {
     expect(screen.queryByText(STATUS_HELP["waiting:waiting_for_coverage"].body)).toBeNull();
   });
 
+  // BUG-2436: live axe at 390px flagged each disclosure as a serious target-size failure (a ~16px text line).
+  // DESIGN.md §15 asks 44px targets on phones; the desktop box keeps the 24px WCAG 2.5.8 minimum.
+  it("gives every disclosure a 44px phone target and a 24px desktop target", async () => {
+    renderPage();
+    await waitFor(() => expect(screen.getByText("Design Lead")).toBeTruthy());
+    for (const button of screen.getAllByRole("button", { name: "What this means" })) {
+      const classes = button.className.split(/\s+/);
+      expect(classes).toEqual(expect.arrayContaining(["inline-flex", "items-center", "min-h-11", "gdesk:min-h-6"]));
+    }
+  });
+
   it("gives a held_for_credit row no disclosure", async () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Platform Engineer")).toBeTruthy());
@@ -94,7 +105,7 @@ describe("My asks status help (D-094 item 3)", () => {
     renderPage();
     await waitFor(() => expect(screen.getByText("Design Lead")).toBeTruthy());
     expect(screen.getByText("Your referrer submits it through Acme’s process, then marks it Referred.")).toBeTruthy();
-    expect(screen.getByText("The referrer declined this ask.")).toBeTruthy();
+    expect(screen.getByText("The referrer declined this request.")).toBeTruthy();
     expect(screen.getByText("Waiting for coverage")).toBeTruthy();
   });
 
