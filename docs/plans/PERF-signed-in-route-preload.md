@@ -52,3 +52,4 @@ merges main and keeps both changes (D-314).
 
 - Dec 11 2026: registered by Claude Code · db76 under the hourly supervision (D-415 (1), D-200). This is a docs-only
   pull request.
+- PERF-signed-in-route-preload: in progress — Claude Code · db76 — 2026-12-11 — branch agent/queue/perf-signed-in-route-preload
