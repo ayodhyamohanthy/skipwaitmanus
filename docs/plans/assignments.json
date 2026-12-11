@@ -5391,8 +5391,8 @@
    "tier": 2,
    "lane": "flywheel-supply-ui",
    "branch": "agent/queue/flywheel-supply-ui",
-   "status": "todo",
-   "syncedTo": "D-473",
+   "status": "done",
+   "syncedTo": "D-506",
    "dependsOn": [
     "FLYWHEEL-supply-contracts"
    ],
@@ -5403,7 +5403,7 @@
     "docs/plans/FLYWHEEL.md",
     "docs/plans/assignments.json"
    ],
-   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched."
+   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched. Done (Claude Code · db76, Dec 10): make-green takeover merged current main; the earlier red e2e was the 0137 prerequisite fixed on main (BUG-2366)."
   },
   {
    "id": "FLYWHEEL-supply-reward",
