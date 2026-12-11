@@ -22,7 +22,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { normalizeCompanyName, searchCompanies } from "./companySearch";
+import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
@@ -250,7 +250,12 @@ export function companiesNamedBy(matched: readonly AdminCompany[], text: string)
  * companies, worldwide candidates and open catalog jobs. Every branch parses
  * with the shared strict schema before it leaves.
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false): Promise<SearchResponse> {
+/**
+ * `correctTypos` (SEARCH-company-typos, D-498; GET /api/search?typos=1, the public MCP): when the words name no
+ * directory company, find no job and hold no job-title word, a clear company-name typo answers as a search for that
+ * company (`correctedQuery`), and an unclear one adds up to three `suggestions`. Off, the answer is unchanged.
+ */
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
@@ -305,15 +310,33 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // location box already says where. A company whose own name ends with a place still matches whole.
   const whole = matchedFor(query);
   const split = location || whole.length > 0 ? null : await splitTrailingLocation(query);
-  const matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
-  const companies = matched.map(company => companyHit(company, snapshot.presentIds));
-  const searchText = split && whole.length === 0 ? split.query : query;
+  let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
+  let searchText = split && whole.length === 0 ? split.query : query;
   const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
+  // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
+  // candidate; the jobs read for that check is reused when nothing is corrected.
+  let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
+  let uncorrectedJobs: CatalogJobRow[] | undefined;
+  if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
+    uncorrectedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation) : [];
+    if (uncorrectedJobs.length === 0) {
+      const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+      if (forgiven.correctedQuery) {
+        matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
+        searchText = forgiven.correctedQuery;
+        uncorrectedJobs = undefined;
+        typo = { correctedQuery: forgiven.correctedQuery };
+      } else if (forgiven.suggestions) {
+        typo = { suggestions: forgiven.suggestions };
+      }
+    }
+  }
+  const companies = matched.map(company => companyHit(company, snapshot.presentIds));
   const outcome = await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
-  const rankedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation, own) : [];
+  const rankedJobs = catalogState === "ok" ? uncorrectedJobs ?? await rankedSearchJobs(deps, searchText, effectiveLocation, own) : [];
   const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
   const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
     location: effectiveLocation,
@@ -330,6 +353,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     jobs,
     catalogState,
     ...(locationResult ? { locationResult } : {}),
+    ...typo,
   });
 }
 
@@ -499,5 +523,5 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
 
 export function createUniversalSearch(resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>) {
   const deps = createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl);
-  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails);
+  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails, correctTypos);
 }
