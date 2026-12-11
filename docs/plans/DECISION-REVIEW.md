@@ -2476,6 +2476,39 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
   repeated UI checks cannot repair the shared scratch-schema generator, so this
   checkpoint supplies no completion or release claim. No policy, D-ID, money,
   migration, dependency, legal, price, provider or switch change. Cursor D-312.
+
+### 2026-12-08, Codex GPT-6 · b314 (supply migration execution)
+
+- Receipt: main `2241271122`, official takeover `12b3402471`, existing #2357 and its three latest comments, current entry instructions, packet §8 and D-473–D-480 read. This is empty additive storage for private, duplicate-safe earned requests; no reward activation, balance write or production receipt is claimed. Strongest counterargument: SQL success cannot prove later canonical admission, spending or runtime readiness; preserve the staged model/reconcile prerequisite and separate release.
+- Newest decisions: D-473/D-475/D-480 execution 9/10 (split builds and unblock them while retaining actual CI/application evidence); D-474/D-477 presentation 9/10 (orthogonal to this no-UI migration); D-476 network growth 9/10 (voluntary person-owned sharing only); D-478 trust 9/10 (private scores, no inferred outcome). All remain unchanged.
+- First five open-row foundations: PROCESS-git-stdout-bounds D-480/D-370/D-437, 9/10 (retain bounded transport and exact CI); FEEDBACK-migration/API/UI/admin D-472/D-019(e)/D-200, 9/10 (private consent, durable recovery and truthful failure states). Their holders and scopes remain intact. Human: autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`, Ryan & Deci 2000; Hirsh, Mar & Peterson 2012) require a reward record to survive replay without exposing or paying the employee. A person would thank us for preserving their existing allowance and control.
+
+Next active review entries after cursor D-258 (historical routing dispositions are evaluated under their current amendments, never revived):
+
+| Decision | Rating | Scoped action/evidence |
+|---|---|---|
+| D-259 | 9/10 | Preserve audited CSP ownership; no header change. |
+| D-260 | 10/10 constraint | Keep private findings private; no false audit clearance. |
+| D-263 | 9/10 | Workflow evidence belongs in summaries; no main log writer. |
+| D-264 | 9/10 | Preserve deterministic helper slices, no model or provider call. |
+| D-265 | 9/10 | Exact test ownership remains; no blanket glob expansion. |
+| D-269 | 10/10 constraint | Preserve genuine release prerequisites and proof. |
+| D-270 | 9/10 | Correct truthful request copy only within its own task. |
+| D-271 | 9/10 | Keep scoped boundary tests and combined integration checks. |
+| D-272 | 9/10 | Merged implementation cannot hide unfinished acceptance. |
+| D-275 | 9/10 | Preserve current review routing under D-370, no revived model gate. |
+| D-276 | 9/10 | Referrer work-email restrictions remain unchanged. |
+| D-277 | 9/10 | Runtime ownership and evidence remain bounded to their rows. |
+| D-279 | 9/10 | Keep exact-head required CI; historical review rules use D-370. |
+| D-280 | 9/10 | No fresh feature or duplicate dependency is introduced. |
+| D-283 | 9/10 | Scratch reference cleanup retains primary database safety. |
+| D-284 | 9/10 | Existing technical ownership is no new merge authority. |
+| D-286 | 9/10 | Keep tested routing; no manual claim or false verdict. |
+| D-288 | 9/10 | Current exact-head CI decides landability under D-370. |
+| D-290 | 10/10 constraint | Agent transports retain grants and approval for every send. |
+| D-291 | 9/10 | Runtime wiring and proof must exist beyond a schema-only proposal. |
+
+- Evidence: 56 focused tests and 19 real-MySQL scenarios pass; typecheck/build and migration/token/deploy-trigger checks pass. The known ENOBUFS scope command provides no proof; bounded ownership and queue validation pass separately. No policy or D-ID is added. Cursor D-292, skipping superseded historical holds; no platform-wide 10/10 or production claim.
 ### 2026-12-09, Cline GPT-6 · 28e3 (offer make-green evidence handoff)
 
 - Receipt: official MAKE GREEN takeover `bf17c639b`, current main `2241271122`, retained draft #2361 and prior checkpoint `53333263f` inspected. Read current BRIEF/PRD/AGENTS, CLAUDE entry instructions (current main no longer tracks `instructions.md`), continuity/collaboration/build/gate/delegation, D-474/D-477/D-480 and the existing packet/captures. A clean independent clone avoids the original metadata `EPERM`; its task worktree immediately links the existing shared dependencies. No install, manifest, runtime, schema, switch or production change.

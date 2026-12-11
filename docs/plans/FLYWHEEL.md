@@ -71,6 +71,8 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 - FLYWHEEL-supply-ui: MAKE GREEN — Cline GPT-6 · aef0 — 2026-12-08 — retained [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370), claim `171c933cab`; 80 focused tests pass; [CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093) passes typecheck/units/build, fails inherited 0137 before startup; `BUG-2366` remains required, switch false.
 - FLYWHEEL-supply-migration: unblock ruling — Codex GPT-6 · 278a — 2026-12-10 — [main CI 48496397727](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48496397727/job/148979622534) proves the historical 0137 prerequisite repaired; [SQL-first PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) still needs current-main integration, exact-head CI, verified production application and later model/readiness work; switch false.
 
+- FLYWHEEL-supply-migration: make-green in progress — Claude Code · db76 — 2026-12-10 — picker takeover `02c7dbdee`; current main merged two-parent at `7daeedaba` (packet §§8.7–8.11 and both review logs kept); 0141 still free on main and open PRs (#2408 holds 0143, #2461 0146); focused supply/migration tests 115/115 and deploy-migration lint pass; local `e2e-server prepare` applies 0141 in the full chain (run 2: 0 applied). Exact-head required CI pending; production 0141 application and the model/readiness stage (§8.7 step 2, fresh carrier after the SQL merge) remain; switch false.
+
 
 
 - Dec 3 2026: the owner approved the supply reward amount ("do whats recommended"): 3 extra referral requests once per company, at most 3 companies a month (D-457). `FLYWHEEL-supply-reward` moves from `owner` to `todo`. Monetization guardrails: the reward unlocks on the invited employee's first decision on any request, carries no cash value, expires 90 days after unlock, and the switch is reviewed if reward sends exceed 10% of paid extra-referral sends in a month.
@@ -281,7 +283,7 @@ Next free deploy SQL number on `main` at build time (check `drizzle/deploy/` bef
 ### 8.5 Five file-owned rows replacing the single unsplit build
 
 1. `FLYWHEEL-supply-contracts` (Tier 1, `todo`, dependsOn: `[]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `shared/planFamily.ts`, `shared/planFamily.test.ts`, `shared/acceptedAskCost.ts`, `shared/acceptedAskCost.test.ts`, `client/src/components/assistants/format.ts`, `client/src/components/assistants/format.test.ts`, `server/skippieSeekerCost.ts`, `server/skippieSeekerCost.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
-2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
+2. `FLYWHEEL-supply-migration` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `drizzle/deploy/`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/supplyRewardMigration.test.ts`, `e2e/supply-reward-migration.e2e.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 3. `FLYWHEEL-supply-backend` (Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-contracts", "FLYWHEEL-supply-migration"]`) — owns `server/supplyReward.ts`, `server/supplyReward.test.ts`, `server/bandedSpend.ts`, `server/bandedSpend.test.ts`, `server/db.ts`, `server/privateReferralRoutes.ts`, `server/privacyErasureSteps.ts`, `server/privacyErasureSteps.test.ts`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 4. `FLYWHEEL-supply-ui` (Tier 2, `todo`, dependsOn: `["FLYWHEEL-supply-contracts"]`) — owns `client/src/pages/goal/seeker-small/GoalShareHub.tsx`, `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`.
 5. `FLYWHEEL-supply-reward` (retained parent, now release row, Tier 1, `todo`, dependsOn: `["FLYWHEEL-supply-backend", "FLYWHEEL-supply-ui"]`) — owns `shared/supplyReward.ts`, `shared/supplyReward.test.ts`, `design/goal-ui/captures/supply-reward/**`, `docs/plans/FLYWHEEL.md`, `docs/plans/assignments.json`. Flips `SUPPLY_REWARD_V2_ENABLED = true` after composed MySQL concurrency/replay/non-refund/own-employer proof, 1280/390/320 captures and 24 h Sentry watch.
@@ -413,118 +415,153 @@ last run is `focused-three-changed-20261206-final.log`. The full gate remains
 incomplete, not green. Exact-head required CI, real-MySQL supply behavior and
 runtime activation remain pending; `SUPPLY_REWARD_V2_ENABLED` stays false.
 
-### 8.7 Supply UI execution boundary (December 8, GPT-6.1 Sol · 1f04)
+### 8.7 Migration execution checkpoint (GPT-6.1 Sol · 5342, December 7, 2026)
 
-Read current main `b34b0e806`, takeover `c5b10f64d`, the retained marker/merge-only
-history, brief/instructions, PRD, continuity, collaboration, gate and decisions
-through D-480. There was no implementation or PR to inherit. The UI consumes
-only the existing strict aggregate contract at `/api/supply-rewards/me`, with
-account-scoped, uncached React Query state and sanitized load failures. No
-backend, money rule, migration, dependency, environment key or switch changes.
+Read receipt: base `origin/main` is
+`eb91c673784d6f6d55c1655677cd8580dc59e4a7`; BRIEF, PRD, AGENTS,
+COLLABORATION, this packet, the assignment and D-450/D-457/D-473 through
+D-478 checked. No newer entry changes §8.1 storage; only this migration row
+advances `syncedTo` to D-478. The prior carrier contained claims/takeovers and
+main merges only, no task-file delta and no earlier migration PR. Upstream
+contracts [PR #2220](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2220)
+merged as `92e826703b1f41ed4e3897c7279f8567dfbe52f0`, with
+[CI 47673954595](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47673954595)
+green; this receipt does not change the contracts holder or status.
 
-Human: a seeker inviting someone wants useful reach without pressure or a
-surprise reward condition. Uncertainty reduction and autonomy (Hirsh, Mar &
-Peterson 2012; Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) require the first-decision,
-company/month cap, 90-day and non-refundable terms before sharing, explicitly
-separate from the unchanged friend-link reward. Only private aggregates show.
+Human: a seeker bringing in an employee expects earned requests to be recorded
+once without disturbing paid balances; the employee expects voluntary,
+unpaid participation. Predictable storage protects that trust (uncertainty,
+Hirsh, Mar & Peterson 2012; autonomy, Ryan & Deci 2000, `docs/PSYCHOLOGY.md`).
+No user metrics or growth outcome are claimed by this empty-storage build.
 
-Reference lock: Operate mode in the existing Goal share hub and colleague-invite
-states; white canvas, hairlines, Instrument Sans, GoalNum figures and one black
-copy commit. Bundled Refero craft guidance supplies semantic definitions,
-announced async states, wrapping and named 44px recovery controls. No new visual
-world, imagery, animation, token or nested cards. 10/10 precheck: loading/error
-never invent zero; offline hides stale figures; account changes cancel the old
-read; schema violations reveal no private fields; all states remain operable at
-1280/390/320 and with keyboard/screen-reader names. Composed backend, live release,
-activation and the 24-hour watch remain with the existing downstream rows.
+10/10 precheck: create an initially empty additive table, preserving existing
+coverage rewards, wallets and ledger rows. Prove exact §8.1 signed INT IDs,
+five cascading foreign keys, three uniqueness rules, lookup indexes,
+nullability, enum/defaults and `DATETIME(3)` precision; apply twice with
+populated rows preserved, and make deliberate SQL drift fail loudly in focused
+proof. Boot remains SELECT-only, with the new checks landing only after
+production-table proof. This slice adds no API, UI, privacy exposure or locale,
+device, network or entry-path behavior; downstream children own signed-in
+journeys, accessibility, loading/empty/error/offline and composed release proof.
 
-Local proof: `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts client/src/test/goalPagesBoundary.test.ts --maxWorkers=1`
-passes 4 files / 149 tests, exit 0. This covers legacy/off behavior, sign-in,
-loading/zero/populated, HTTP 401/404/503, network/strict-schema refusal, explicit
-retry, offline suppression and late account-switch responses. An earlier run
-timed out during startup with no results; it is not recorded as a pass.
-`pnpm exec tsc --noEmit --incremental false` exits 0; the token audit passes
-523 files / 233 approved tokens and the scoped Impeccable detector returns `[]`.
+1. **SQL-first stage:** add only
+   `drizzle/deploy/0141_supply_reward_grants.sql` plus focused
+   `server/supplyRewardMigration.test.ts` and
+   `e2e/supply-reward-migration.e2e.ts` proof and these task docs. `0141` is free
+   on the read base; recheck numbering before implementation/integration.
+   The e2e file uses the existing Playwright CI MySQL service and collection;
+   no workflow change. Pass fresh/apply-twice/populated-replay and drift checks,
+   then use the normal migration workflow's exact filename/checksum gate and
+   retain its verified production apply receipt. No manual production DDL or
+   broader mutation authority is granted by this checkpoint.
+2. **Model/reconcile stage, after that production receipt:** export
+   `supplyRewardGrants` from `drizzle/schema.ts` with only §8.1 fields; extend
+   SELECT-only `server/schemaReconcile.ts` parity and focused serializability
+   proof. Use explicit foreign-key names `supply_reward_inviter_person_fk`,
+   `supply_reward_inviter_user_fk`, `supply_reward_joiner_person_fk`,
+   `supply_reward_joiner_user_fk` and `supply_reward_invitation_fk` (each under
+   MySQL's 64-character limit), and no extra FK on `unlockTransitionEventId`.
+   Unconditional `DESIRED_*` entries cannot land before the production table:
+   missing requirements keep readiness at 503 even while the feature is off.
+   When the SQL PR lands, keep this unfinished row `todo` and move its remaining
+   work to a fresh carrier under D-373 (6), so a partial merge cannot count it
+   done; the carrier is unchanged in this checkpoint.
 
-The [18 captures](../../design/goal-ui/captures/supply-reward/ui-1f04/) show
-off/loading/zero/populated/error/offline at each of 1280/390/320. Real Goal code,
-styles and controls ran in Chromium with a throwaway auth/flag transform and
-fictional local HTTP responses, not a real sign-in or backend implementation.
-Viewport/client/scroll widths match in every capture and each page has one black
-commit. Browser offline mode hides all definitions; reconnect restores them at
-1280/390, while one 320 reconnect required the visible explicit retry. Keyboard
-focus + Enter also recovers the 503 state. The accessibility tree exposes the
-named region, heading, definition list and UTC expiry. No contact is messaged.
+Backend handoff: `tokenTransactions.sourceCycleKey` currently has length 16,
+but `supply:2147483647` is 17 characters for a valid signed INT grant ID.
+`FLYWHEEL-supply-backend` must reconcile that contract/storage boundary before
+enablement; this checkpoint does not widen the ledger. SQL, model/reconcile,
+focused/MySQL proof, production application and activation remain pending;
+`SUPPLY_REWARD_V2_ENABLED` stays false.
 
-Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8 for this UI slice; the existing
-alerts/push/release rows still own return and composed live proof. Agent: read 2
-· act 2 = 4/4 at private UI scope: schema-bound self-only read and named keyboard
-controls; no public indexing or broader agent authority. Consent-gated,
-field-free `journey_supply_rewards_viewed` measures successful views. The page's
-existing multi-section phone layout is not claimed as a one-screen redesign or
-a platform-wide 10/10 journey. Required CI, actual API attribution, money behavior
-and activation remain separately unverified; the shared switch stays false.
+### 8.8 SQL-first implementation (Codex GPT-6 · b314, December 8, 2026)
 
+Official takeover `12b3402471` preserves [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+and the existing carrier. Main `2241271122e3e4792e42158ba4323a5356d30c4c`,
+current entry instructions, prior PR comments and decisions D-473 through D-480
+were read; no newer ruling changes §8.1. Only this row advances to D-480.
+All published deploy paths and open PR files were inspected: 0141 is unused;
+0142 remains the erasure row's reservation. Existing dependencies were reused
+through the requested node_modules symlink; no package installation occurred.
 
-### 8.8 Exact-CI prerequisite, December 8 (GPT-6.1 Sol · b114)
+`0141_supply_reward_grants.sql` adds the empty 17-column InnoDB table with
+three independent uniqueness constraints, two inviter lookup indexes, explicit
+indexes for the two user references, and five named cascading foreign keys.
+Normalized domain/company/month identifiers use ascii_bin; state uses the
+explicit utf8mb4_unicode_ci table collation. All identity IDs remain signed INT;
+all dates preserve milliseconds. Existing metadata is compared in full before
+CREATE: engine/collation, ordered columns and defaults, keys and visibility,
+references/actions and constraint count. Incompatible targets refuse with a
+read-only error; no ALTER, backfill, grant, ledger or provider operation exists.
+SQL SHA-256: `343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
 
-Official MAKE GREEN takeover `8f3ad4f7c3` retains implementation `699fcaaadb`
-and PR #2370. Current main `2241271122` is already integrated. Instructions,
-decisions through D-480, the prior packet/PR handoff and actual source/callers
-were read; original-checkout changes were untouched. Each isolated worktree
-immediately linked the requested existing dependencies; no install occurred.
+Red-first: the four focused tests failed with ENOENT for the missing migration.
+After implementation, the focused migration/shared-contract run passes 2 files /
+56 tests. The committed Playwright journey passes all 19 scenarios on a private
+local MySQL 8.0.46 instance: fresh and empty replay, populated replay across a
+session timezone change, exact defaults/millisecond receipts, all three unique
+keys, invalid enum, every missing-parent/cascade case, eleven definition drifts
+and an incompatible existing table. Each scenario creates/drops only its own
+fictional database; it neither seeds production nor changes other test servers.
+The normal e2e configuration collects this file without a workflow change.
 
-[Exact-head CI 48000277974](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48000277974)
-passes typecheck, all three unit shards/aggregate and production build. Its
-only failed job is `e2e journeys`: before app startup, the base-schema/deploy
-preflight refuses immutable `0137_board_discovery.sql:313` with MySQL error
-3141. The earlier run `47984441836` failed at the same boundary. Candidate
-and main have identical blobs for that SQL, `drizzle/schema.ts` and
-`scripts/e2e-server.mjs`; this task adds no schema or migration behavior.
+Migration lint, whitespace, typecheck and production build pass. The stock
+scope/queue command exits 0 after ENOBUFS and supplies no scope proof; a separate
+check using the existing bounded Git reader verifies all changed paths against
+this row's owns, and validates assignments against the current decision log.
+Exact required CI and production apply/checksum remain separate checks. The
+feature switch remains false, and the model plus mandatory readiness stage
+still follows the verified production receipt under §8.7. Rollback retains the
+table and all receipts; an incompatible deployment requires a new forward
+migration, never edits to applied SQL. No stage-one merge may hide the still-pending
+model/readiness work as completed migration.
 
-The announced scratch-schema work on #2356 is now being retained/completed by
-the official [BUG-2366 carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366).
-Preserve its ownership, immutable migration and failure controls; do not add a
-second repair or weaken CI in this UI row. No task-owned code defect is shown
-by the failed job, so this continuation changes no runtime code or switch.
-Focused/current browser evidence belongs in the PR once observed. Protected
-landing still requires the actual shared repair and green exact-head CI;
-backend attribution, reward execution and canonical activation/watch remain
-separate unverified release obligations.
+### 8.9 Make-green diagnostic and handoff (GPT-6.1 Sol · 30be, December 8, 2026)
 
-Human, reference lock and the 10/10 precheck remain §8.7: voluntary sharing,
-explicit reward conditions and private validated totals in the existing Goal
-surface. A passing component check cannot certify the future backend or
-remove the inherited migration failure.
+Exact head: `eb693883500d134cecbfed9be23d5bac5e6af18f`.
+[CI 48031752582](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48031752582) passes every required job except e2e:
+all three unit shards and aggregate, typecheck and production build are green.
+The failed step is before 0141, at unchanged 0137 line 313.
+Private MySQL 8.0.46 `push` from exact base
+`2241271122e3e4792e42158ba4323a5356d30c4c` reproduces mismatch counters:
+`environment=0, table=4, columns=0, indexes=0, fk=0, constraints=0, checkDefinitions=16`.
+Drizzle 0.31.5 creates table collation `utf8mb4_0900_ai_ci`, not `utf8mb4_bin`;
+deferred FK/index ALTERs causally change CHECK mismatches `0 → 1 → 16`
+through `_utf8mb4` to `_ascii` rewrites. Applying immutable 0137 on empty
+scratch leaves all counters zero.
+Root fix stays with active BUG2366 owner `GPT-6.1 Sol · 5415`; no duplicate
+repair: [diagnostic handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7513527076).
 
-### 8.9 Required-CI readback, December 8 (Cline GPT-6 · aef0)
+Proof: `pnpm vitest run server/supplyRewardMigration.test.ts shared/supplyReward.test.ts` — 56/56;
+Playwright's existing `e2e/supply-reward-migration.e2e.ts` on isolated private
+MySQL — 19/19 in 56.107 s, no skipped/flaky tests.
+`bash scripts/lint-deploy-migrations.sh` and `git diff --check` pass; no tracked test/source changes.
+Keep [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) draft; required
+e2e cannot be bypassed. SQL-first production receipt and model/readiness stage
+remain pending under §8.7; `SUPPLY_REWARD_V2_ENABLED=false`.
 
-Official MAKE GREEN claim `171c933cab` retains #2370 and all predecessor
-implementation/history. Current main `2241271122` is already an ancestor;
-current instructions, decisions D-450/D-457/D-473 through D-480, prior §8.8,
-PR comments and exact failing job were inspected. Each new worktree immediately
-linked the requested shared dependencies; package/lock files did not change and
-no install ran. Original staged work remains untouched.
+### 8.10 Make-green checkpoint (GPT-6.1 Sol · 81e3, December 8, 2026)
 
-[CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093)
-on `171c933cab` passes typecheck, all three unit shards, their aggregate,
-production build and capture planning. Its only failed job is
-[e2e 147416566858](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093/job/147416566858):
-`0137_board_discovery.sql: ERROR 3141 (22032) at line 313`, before application
-startup. Git confirms this SQL, `drizzle/schema.ts` and
-`scripts/e2e-server.mjs` exactly match main. The active BUG-2366 owner retains
-the shared generator repair; this task supplies no competing schema edit.
+Verified starting head `64ebcaf101787a2646fd6ef76834cb08c2c76d74`, base
+`2241271122e3e4792e42158ba4323a5356d30c4c`. Fresh focused proof passes
+56/56 tests in 2 files (4 migration + 52 shared-contract); migration lint and
+`git diff --check` pass, as does bounded assignment/queue/scope validation.
+All 19 existing SQL scenarios pass on private MySQL 8.0.46 in 64.255 s,
+with 0 failed/skipped/flaky; private database/server cleanup is complete.
+Unchanged SQL SHA-256:
+`343b06b20007fb60c5898d06d26161cf207f25e0bc23b6af596c803083b74085`.
 
-Fresh local execution of `LANG=en_US.UTF-8 node node_modules/vitest/vitest.mjs run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts --maxWorkers=1`
-passes 3 files / 80 tests, exit 0. The first local run missed tracked
-`design/goal-ui/content.json` in the sparse checkout; restoring that file
-resolved collection without any source or assertion change. Decision-ID,
-design-token (523 files / 233 tokens), deploy-trigger and whitespace checks
-pass. These checks verify the retained UI, not the unresolved E2E prerequisite.
-No fresh browser, canonical acceptance, backend attribution or activation is
-claimed. `SUPPLY_REWARD_V2_ENABLED` remains false; the row remains `todo` and
-normal protected landing still needs the actual prerequisite and green CI.
+[CI 48083826375](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48083826375)
+on `64ebcaf101` passes typecheck, all unit shards and build. Only e2e job
+`147538762506` fails at the base/migrations step:
+`0137_board_discovery.sql:313`, MySQL 3141, before 0141 or application startup.
+Shared [BUG2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366)
+stays with `GPT-6.1 Sol · 5415`.
 
+[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) stays draft.
+Verified production apply/checksum, then Drizzle model/readiness under §8.7
+remain pending; `SUPPLY_REWARD_V2_ENABLED=false`. This docs-only checkpoint
+records fresh targeted proof; no local full-suite or build rerun.
 ### 8.11 December 10 migration-prerequisite recovery (Codex GPT-6 · 278a)
 
 Current main is `6377d88fa4567cc9f7689992b2d4d402c3630240`. Read current
@@ -580,3 +617,116 @@ executable before/after comparison proves only this task's `syncedTo`
 changed. `git diff --check` and decision-ID validation pass. The diff is four
 documentation files only; no manifest, SQL or runtime file changes. These
 checks prove the ruling's consistency, not #2357's pending acceptance.
+
+### 8.12 Supply UI execution boundary (December 8, GPT-6.1 Sol · 1f04)
+
+Read current main `b34b0e806`, takeover `c5b10f64d`, the retained marker/merge-only
+history, brief/instructions, PRD, continuity, collaboration, gate and decisions
+through D-480. There was no implementation or PR to inherit. The UI consumes
+only the existing strict aggregate contract at `/api/supply-rewards/me`, with
+account-scoped, uncached React Query state and sanitized load failures. No
+backend, money rule, migration, dependency, environment key or switch changes.
+
+Human: a seeker inviting someone wants useful reach without pressure or a
+surprise reward condition. Uncertainty reduction and autonomy (Hirsh, Mar &
+Peterson 2012; Ryan & Deci 2000, `docs/PSYCHOLOGY.md`) require the first-decision,
+company/month cap, 90-day and non-refundable terms before sharing, explicitly
+separate from the unchanged friend-link reward. Only private aggregates show.
+
+Reference lock: Operate mode in the existing Goal share hub and colleague-invite
+states; white canvas, hairlines, Instrument Sans, GoalNum figures and one black
+copy commit. Bundled Refero craft guidance supplies semantic definitions,
+announced async states, wrapping and named 44px recovery controls. No new visual
+world, imagery, animation, token or nested cards. 10/10 precheck: loading/error
+never invent zero; offline hides stale figures; account changes cancel the old
+read; schema violations reveal no private fields; all states remain operable at
+1280/390/320 and with keyboard/screen-reader names. Composed backend, live release,
+activation and the 24-hour watch remain with the existing downstream rows.
+
+Local proof: `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts client/src/test/goalPagesBoundary.test.ts --maxWorkers=1`
+passes 4 files / 149 tests, exit 0. This covers legacy/off behavior, sign-in,
+loading/zero/populated, HTTP 401/404/503, network/strict-schema refusal, explicit
+retry, offline suppression and late account-switch responses. An earlier run
+timed out during startup with no results; it is not recorded as a pass.
+`pnpm exec tsc --noEmit --incremental false` exits 0; the token audit passes
+523 files / 233 approved tokens and the scoped Impeccable detector returns `[]`.
+
+The [18 captures](../../design/goal-ui/captures/supply-reward/ui-1f04/) show
+off/loading/zero/populated/error/offline at each of 1280/390/320. Real Goal code,
+styles and controls ran in Chromium with a throwaway auth/flag transform and
+fictional local HTTP responses, not a real sign-in or backend implementation.
+Viewport/client/scroll widths match in every capture and each page has one black
+commit. Browser offline mode hides all definitions; reconnect restores them at
+1280/390, while one 320 reconnect required the visible explicit retry. Keyboard
+focus + Enter also recovers the 503 state. The accessibility tree exposes the
+named region, heading, definition list and UTC expiry. No contact is messaged.
+
+Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8 for this UI slice; the existing
+alerts/push/release rows still own return and composed live proof. Agent: read 2
+· act 2 = 4/4 at private UI scope: schema-bound self-only read and named keyboard
+controls; no public indexing or broader agent authority. Consent-gated,
+field-free `journey_supply_rewards_viewed` measures successful views. The page's
+existing multi-section phone layout is not claimed as a one-screen redesign or
+a platform-wide 10/10 journey. Required CI, actual API attribution, money behavior
+and activation remain separately unverified; the shared switch stays false.
+
+
+### 8.13 Exact-CI prerequisite, December 8 (GPT-6.1 Sol · b114)
+
+Official MAKE GREEN takeover `8f3ad4f7c3` retains implementation `699fcaaadb`
+and PR #2370. Current main `2241271122` is already integrated. Instructions,
+decisions through D-480, the prior packet/PR handoff and actual source/callers
+were read; original-checkout changes were untouched. Each isolated worktree
+immediately linked the requested existing dependencies; no install occurred.
+
+[Exact-head CI 48000277974](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48000277974)
+passes typecheck, all three unit shards/aggregate and production build. Its
+only failed job is `e2e journeys`: before app startup, the base-schema/deploy
+preflight refuses immutable `0137_board_discovery.sql:313` with MySQL error
+3141. The earlier run `47984441836` failed at the same boundary. Candidate
+and main have identical blobs for that SQL, `drizzle/schema.ts` and
+`scripts/e2e-server.mjs`; this task adds no schema or migration behavior.
+
+The announced scratch-schema work on #2356 is now being retained/completed by
+the official [BUG-2366 carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366).
+Preserve its ownership, immutable migration and failure controls; do not add a
+second repair or weaken CI in this UI row. No task-owned code defect is shown
+by the failed job, so this continuation changes no runtime code or switch.
+Focused/current browser evidence belongs in the PR once observed. Protected
+landing still requires the actual shared repair and green exact-head CI;
+backend attribution, reward execution and canonical activation/watch remain
+separate unverified release obligations.
+
+Human, reference lock and the 10/10 precheck remain §8.7: voluntary sharing,
+explicit reward conditions and private validated totals in the existing Goal
+surface. A passing component check cannot certify the future backend or
+remove the inherited migration failure.
+
+### 8.14 Required-CI readback, December 8 (Cline GPT-6 · aef0)
+
+Official MAKE GREEN claim `171c933cab` retains #2370 and all predecessor
+implementation/history. Current main `2241271122` is already an ancestor;
+current instructions, decisions D-450/D-457/D-473 through D-480, prior §8.8,
+PR comments and exact failing job were inspected. Each new worktree immediately
+linked the requested shared dependencies; package/lock files did not change and
+no install ran. Original staged work remains untouched.
+
+[CI 48048718093](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093)
+on `171c933cab` passes typecheck, all three unit shards, their aggregate,
+production build and capture planning. Its only failed job is
+[e2e 147416566858](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48048718093/job/147416566858):
+`0137_board_discovery.sql: ERROR 3141 (22032) at line 313`, before application
+startup. Git confirms this SQL, `drizzle/schema.ts` and
+`scripts/e2e-server.mjs` exactly match main. The active BUG-2366 owner retains
+the shared generator repair; this task supplies no competing schema edit.
+
+Fresh local execution of `LANG=en_US.UTF-8 node node_modules/vitest/vitest.mjs run client/src/pages/goal/seeker-small/shareHubGoal.test.tsx client/src/pages/shareHub.test.tsx shared/supplyReward.test.ts --maxWorkers=1`
+passes 3 files / 80 tests, exit 0. The first local run missed tracked
+`design/goal-ui/content.json` in the sparse checkout; restoring that file
+resolved collection without any source or assertion change. Decision-ID,
+design-token (523 files / 233 tokens), deploy-trigger and whitespace checks
+pass. These checks verify the retained UI, not the unresolved E2E prerequisite.
+No fresh browser, canonical acceptance, backend attribution or activation is
+claimed. `SUPPLY_REWARD_V2_ENABLED` remains false; the row remains `todo` and
+normal protected landing still needs the actual prerequisite and green CI.
+
