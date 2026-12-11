@@ -2,6 +2,7 @@
 // cookies and auth headers, or query strings. This boots the real Sentry SDK over the real seeker password
 // routes, with a capturing transport so nothing leaves the process: the SDK records incoming request bodies by
 // default, and the route tests mock Sentry out, so only a test like this one can see what is actually sent.
+import { randomUUID } from "node:crypto";
 import http from "node:http";
 import type { AddressInfo } from "node:net";
 import * as Sentry from "@sentry/node";
@@ -131,5 +132,15 @@ describe("server Sentry privacy (real SDK, real password routes)", () => {
     const everything = wire.join("\n");
     for (const [name, secret] of Object.entries(SECRETS)) expect(everything, name).not.toContain(secret);
     for (const email of [SECRETS.email, SECRETS.forgotEmail]) expect(everything).not.toContain(encodeURIComponent(email));
+  });
+
+  it("redacts unfurl descriptors from captured messages and exceptions", async () => {
+    const { captureServerError, flushServerSentry } = await import("./sentry");
+    const secret = randomUUID();
+    const descriptor = `/api/invite-unfurl?kind=invite&token=${secret}`;
+    captureServerError(new Error(`Unfurl dependency ${descriptor} failed`), { area: "invite_unfurl", dependency: descriptor });
+    expect(await flushServerSentry(5000)).toBe(true);
+    expect(wire.join("\n")).toContain("invite_unfurl");
+    expect(wire.join("\n")).not.toContain(secret);
   });
 });

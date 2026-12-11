@@ -5,6 +5,7 @@ import { randomUUID } from "node:crypto";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
+import { captureServerError } from "../sentry";
 
 /**
  * Local development authentication.
@@ -147,8 +148,13 @@ export function registerDevAuthRoutes(app: Express) {
   });
 
   app.post("/api/dev-auth/logout", async (req: Request, res: Response) => {
-    await sdk.revokeSession(readSessionToken(req));
-    res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
-    res.json({ signedIn: false });
+    try {
+      await sdk.revokeSession(readSessionToken(req));
+      res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
+      res.json({ signedIn: false });
+    } catch {
+      captureServerError(new Error("SIGN_OUT_FAILED"), { route: "/api/dev-auth/logout", code: "sign_out_failed" });
+      res.status(503).json({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+    }
   });
 }
