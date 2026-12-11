@@ -23,6 +23,7 @@ import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
 import { registerCompanyDemandRoutes } from "./companyDemandRoutes";
 import { listCompanyOpportunityPosts } from "./db";
+import { retiredCompanySlugTarget } from "./companySlugAliases";
 import type { CompanyResponseSignal } from "../shared/companyResponseSignal";
 import { withReachWitnesses, type ReachWitnessIssuer } from "./reachTelemetry";
 
@@ -36,6 +37,8 @@ export type CompanyDirectoryRouteDeps = {
   getCompanyDirectoryEntry?: (slug: string) => Promise<PublicCompany | undefined>;
   /** Worldwide discovery (D-174-worldwide-discovery); defaults to the Wikidata adapter. The client key feeds its per-client upstream budget. */
   discoverCompanies?: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
+  /** EXPLORE-clean-slugs: the current slug a retired company address now answers to (defaults to the alias table). */
+  retiredSlugTarget?: (slug: string) => Promise<string | undefined>;
   /** A company's live posts for the given domains (defaults to server/db.ts). */
   listCompanyOpportunities?: (domains: readonly string[], nowMs?: number) => Promise<unknown[]>;
   listAdminCompanies?: (query?: string) => Promise<AdminCompany[]>;
@@ -68,6 +71,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
   const list = deps.listCompanyDirectory ?? listCompanyDirectory;
   const discover = deps.discoverCompanies ?? ((query: string, clientKey?: string) => discoverCompanies(query, { clientKey }));
   const getOne = deps.getCompanyDirectoryEntry ?? getCompanyDirectoryEntry;
+  const retiredTarget = deps.retiredSlugTarget ?? retiredCompanySlugTarget;
   const listOpportunities = deps.listCompanyOpportunities ?? listCompanyOpportunityPosts;
   const adminList = deps.listAdminCompanies ?? listAdminCompanies;
   const create = deps.createCompany ?? createCompany;
@@ -130,8 +134,27 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
     try {
       const company = await getOne(slug);
-      if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      // EXPLORE-clean-slugs: an address that was renamed still answers its company, so an old link keeps
+      // reading as a real page until the edge redirects it.
+      if (!company) {
+        const current = await retiredTarget(slug);
+        const renamed = current && current !== slug ? await getOne(current) : undefined;
+        if (renamed) return res.set("Cache-Control", PUBLIC_CACHE).json({ company: renamed });
+        return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      }
       res.set("Cache-Control", PUBLIC_CACHE).json({ company });
+    } catch (error) { failure(res, error, "We could not load this company"); }
+  });
+
+  // EXPLORE-clean-slugs: the address a retired company slug now answers to. The edge renderer reads this to
+  // answer a 301 instead of the home-page fallback, so a link shared or indexed before the rename still lands.
+  app.get("/api/companies/:slug/alias", async (req, res) => {
+    const slug = req.params.slug ?? "";
+    if (!COMPANY_SLUG_PATTERN.test(slug)) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid company link" });
+    try {
+      const current = await retiredTarget(slug);
+      if (!current || current === slug) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
+      res.set("Cache-Control", PUBLIC_CACHE).json({ slug: current });
     } catch (error) { failure(res, error, "We could not load this company"); }
   });
 
