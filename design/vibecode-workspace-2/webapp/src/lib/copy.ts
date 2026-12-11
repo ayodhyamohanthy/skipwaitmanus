@@ -5,6 +5,8 @@
 // The voice is SkipWait's: calm, short, true today. Lines marked "product" are
 // the live product's own words, kept as written there.
 
+import type { Side } from "@/lib/sides";
+
 export const copy = {
   brand: {
     name: "skipwait.me",
@@ -136,6 +138,20 @@ export const copy = {
     ],
   },
 
+  // The fears section, under the black band on both pages. The fears and
+  // their answers are in `fearSets` at the end of this file; these are the
+  // few words around them.
+  fears: {
+    heading: ["We tell you which", "fears are true."],
+    sidesLabel: "Whose fears",
+    sides: { seeker: "I need a referral", referrer: "I can refer at my company" }, // the second is the product's
+    answerLabel: (fear: string) => `The answer to “${fear}”`,
+    limitsLabel: "What we can’t promise",
+    policyAction: "Answer the policy question",
+    // The few words drawn inside the pictures.
+    art: { yourCall: "Your call", introduction: "An introduction.", promise: "A promise." },
+  },
+
   footer: {
     madeWithCare: "Made with care, in beta.", // product
     links: {
@@ -184,3 +200,172 @@ export const copy = {
     action: "Paste a job link",
   },
 } as const;
+
+// ---------------------------------------------------------------------------
+// The fears, in each person's own words, and what is true about each one.
+//
+// The rule (the product's docs/TRUST.md): say the true part of a fear first,
+// even when it costs a sign-up. Never call a real policy a myth, never say an
+// employee is safe from their employer's rules, never name an employer, never
+// promise an interview, a job, a speed or odds, never invent a number, a
+// person or a quote. Money sentences are only ever the product's own.
+// ---------------------------------------------------------------------------
+
+/** How true a fear is. Shown as a dot and its words, never as a badge. */
+export type FearTone = "done" | "pending" | "ink";
+
+export type FearId =
+  | "s-ignored"
+  | "s-real"
+  | "s-resume"
+  | "s-public"
+  | "s-promise"
+  | "s-money"
+  | "s-catch"
+  | "r-fired"
+  | "r-know"
+  | "r-paid"
+  | "r-gain"
+  | "r-flood"
+  | "r-seen"
+  | "r-name";
+
+export interface Fear {
+  id: FearId;
+  /** The fear, as the person would say it. */
+  fear: string;
+  verdict: { tone: FearTone; label: string };
+  /** The answer in one line: the true part first. */
+  line: string;
+  /** Smaller, under the line: a limit we admit, or the product's exact words. */
+  small?: readonly string[];
+}
+
+export interface FearSet {
+  /** The fear that stops most people on this side: drawn first and larger, with its answer already said. */
+  lead: Fear;
+  fears: readonly Fear[];
+  /** What nobody here can promise this person. Shown struck through. */
+  limits: readonly string[];
+}
+
+export const fearSets: Record<Side, FearSet> = {
+  seeker: {
+    lead: {
+      id: "s-ignored",
+      fear: "I’ll pay and get ignored.",
+      verdict: { tone: "pending", label: "Partly true" },
+      line: "A request can wait, and an employee can pass. You see the cost before you send.",
+      small: [
+        // product (shared/moneyCopy.ts): each a whole sentence of its own there
+        "A referral is used only when a verified employee can see your request.",
+        "Once picked up, it stays charged, even if they pass.",
+      ],
+    },
+    fears: [
+      {
+        id: "s-real",
+        fear: "It’s a scam. Nobody real is there.",
+        verdict: { tone: "done", label: "Not here" },
+        line: "Only employees who verified a company email at that employer can see your request.", // product
+        small: ["The limit: verification shows control of a company address. It does not prove current employment."],
+      },
+      {
+        id: "s-resume",
+        fear: "My resume will get passed around.",
+        verdict: { tone: "done", label: "Not here" },
+        line: "Your name and resume stay hidden until an employee accepts. Then they open for that employee.",
+      },
+      {
+        id: "s-public",
+        fear: "Everyone will see I’m looking.",
+        verdict: { tone: "done", label: "Not here" },
+        // product (the landing's own answer to "Is skipwait.me a public job board?")
+        line: "A referral request is visible only to verified employees at the company behind the role link you paste, and your resume stays private.",
+      },
+      {
+        id: "s-promise",
+        fear: "Another site promising me a job.",
+        verdict: { tone: "done", label: "Not here" },
+        line: "A referral is an introduction, never a promise of an interview or a job.", // product
+      },
+      {
+        id: "s-money",
+        fear: "The insider will ask me for money.",
+        verdict: { tone: "done", label: "Not here" },
+        line: "Referrers are never paid and never ask you for money.", // product
+        small: ["No money moves between you and a referrer. If one asks, report it."],
+      },
+      {
+        id: "s-catch",
+        fear: "What’s the catch?",
+        verdict: { tone: "ink", label: "Fair question" },
+        line: "You pay to send a verified, private request, never for a yes.",
+        small: ["3 free referrals every month; extra referral requests use your balance."], // product
+      },
+    ],
+    limits: ["A yes", "A fast answer", "An interview or a job", "That they still work there"],
+  },
+
+  referrer: {
+    lead: {
+      id: "r-fired",
+      fear: "My company will fire me for referring a stranger.",
+      verdict: { tone: "pending", label: "True at some companies" },
+      line: "Some employers only allow referring people you know or have worked with. Many have no such rule. We don’t know yours, and it wins.",
+      small: ["If your policy says no, pass. That is the product working as intended."],
+    },
+    fears: [
+      {
+        id: "r-know",
+        fear: "Only refer people you know.",
+        verdict: { tone: "pending", label: "A rule at some, a habit at the rest" },
+        line: "Where it is a rule, pass. Where it is only a habit, good people stay in the pile because nobody inside has met them.",
+        // product (shared/employerRulesCopy.ts), word for word
+        small: ["If your company's form asks whether you know the candidate personally or have worked with them, answer honestly."],
+      },
+      {
+        id: "r-paid",
+        fear: "This is selling referrals.",
+        verdict: { tone: "done", label: "Not here" },
+        // product (shared/employerRulesCopy.ts), word for word
+        line: "SkipWait never pays for a referral, and a job seeker must never pay you or offer anything. If one does, report it.",
+        small: ["Once you pick a request up, the job seeker is charged the same whether you accept or pass."],
+      },
+      {
+        // The one place an employer's own referral bonus is mentioned: behind a
+        // question, in the product's own neutral words, never as a headline or
+        // a reason to refer (the owner's ruling D-374).
+        id: "r-gain",
+        fear: "What’s in it for me?",
+        verdict: { tone: "ink", label: "Nothing from us" },
+        line: "No money moves to you from SkipWait or from a job seeker, ever.",
+        // product (shared/moneyCopy.ts REFERRAL_BONUS_HONESTY), word for word
+        small: ["Most companies pay their own referral bonus when a referral they make is hired. That programme is your employer's and they pay it - skipwait.me never pays referrers."],
+      },
+      {
+        id: "r-flood",
+        fear: "I’ll be flooded with strangers.",
+        verdict: { tone: "done", label: "Not here" },
+        line: "One request is one role, with a resume and a note. Only verified employees at your company see it, and you pick.",
+        small: ["At most one email a day."], // the product's rule (D-060)
+      },
+      {
+        id: "r-seen",
+        fear: "My employer will see I’m on this.",
+        verdict: { tone: "done", label: "Not from us" },
+        // product (D-511), with "this address" said in full because no field is beside it here
+        line: "What your employer sees: nothing from us. We send one code to your work email and never contact your employer.",
+        small: ["Seekers never see your name or work email."], // product
+      },
+      {
+        id: "r-name",
+        fear: "What if they’re weak? It’s my name.",
+        verdict: { tone: "pending", label: "True, so you decide" },
+        // product (shared/employerRulesCopy.ts), word for word
+        line: "You read the role and the candidate's note first. Their name and resume open only if you accept. Passing is always fine.",
+      },
+    ],
+    limits: ["That your company allows it", "Your employer’s approval", "A strong candidate every time", "A reward"],
+  },
+};

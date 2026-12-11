@@ -134,6 +134,8 @@ export default {
         "sw-hero": ["clamp(45px, 5.28vw, 76px)", { lineHeight: "1.053", letterSpacing: "-0.0474em", fontWeight: "500" }],
         "sw-story": ["clamp(34px, 4.4vw, 56px)", { lineHeight: "1.05", letterSpacing: "-0.038em", fontWeight: "500" }],
         "sw-step": ["19px", { lineHeight: "26px", letterSpacing: "-0.01em", fontWeight: "500" }],
+        // The one fear that is set larger than the rest.
+        "sw-quote": ["clamp(22px, 2.3vw, 30px)", { lineHeight: "1.2", letterSpacing: "-0.02em", fontWeight: "500" }],
         "sw-input": ["17px", { lineHeight: "24px", letterSpacing: "0", fontWeight: "400" }],
         // The plain BETA tag: letterspaced, never a pill.
         "sw-tag": ["12px", { lineHeight: "16px", letterSpacing: "0.12em", fontWeight: "500" }],

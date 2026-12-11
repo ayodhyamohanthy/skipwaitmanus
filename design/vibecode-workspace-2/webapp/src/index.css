@@ -371,6 +371,52 @@
   .sw-fit-md { font-size: 0.74em; }
   .sw-fit-sm { font-size: 0.56em; }
 
+  /*
+   * A fear's drawing is made once, at one size, and scaled to its frame: small
+   * in a phone's two columns, larger as the frames grow. The lead drawing has
+   * a full-width frame on a phone, so it starts larger there.
+   */
+  .sw-art {
+    display: grid;
+    place-items: center;
+    zoom: 0.8;
+  }
+
+  .sw-art-lead {
+    zoom: 1.1;
+  }
+
+  @media (max-width: 359px) {
+    .sw-art {
+      zoom: 0.66;
+    }
+
+    .sw-art-lead {
+      zoom: 1;
+    }
+  }
+
+  @media (min-width: 641px) {
+    .sw-art,
+    .sw-art-lead {
+      zoom: 1;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .sw-art,
+    .sw-art-lead {
+      zoom: 1.2;
+    }
+  }
+
+  @media (min-width: 1280px) {
+    .sw-art,
+    .sw-art-lead {
+      zoom: 1.45;
+    }
+  }
+
   /* The static placeholder block of a loading row. Skeletons do not pulse. */
   .g-skeleton {
     @apply rounded-g-keycap bg-g-surface-hover;

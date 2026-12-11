@@ -11,7 +11,7 @@ const twMerge = extendTailwindMerge({
         {
           text: [
             "g-display", "g-heading", "g-body", "g-label", "g-meta", "g-badge", "g-mono",
-            "sw-hero-sm", "sw-hero-md", "sw-hero", "sw-story", "sw-step", "sw-input", "sw-tag",
+            "sw-hero-sm", "sw-hero-md", "sw-hero", "sw-story", "sw-step", "sw-quote", "sw-input", "sw-tag",
           ],
         },
       ],
