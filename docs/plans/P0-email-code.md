@@ -65,7 +65,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server` — GPT-6.1 Sol · 639f — 2026-12-11 — corrected the completion claim for [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460), continuing merged repair [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); the production `otp_send` sample and timed D-393 seeker/referrer sandbox code/link sign-ins remain unverified.
+- `P0-email-code-server` — GPT-6.1 Sol · f7b2 — 2026-12-11 — integrated main `82f16f0f82`, continuing merged repair [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459) and inherited docs/queue correction [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460); the actual production `otp_send` sample and timed D-393 sandbox seeker/referrer code/link inbox proof remain unverified; canonical API readiness returned 503 at `82f16f0f82` ([incident #2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509)), holding landing.
 
 ## Remaining acceptance (D-491)
 
