@@ -34,6 +34,9 @@ const SHELL = [
   "</head><body><div id=\"root\"></div></body></html>",
 ].join("");
 
+/** Refs #2344: index.html preloads the landing's headline font; the company shell leaves it out. */
+const LANDING_FONT_PRELOAD = '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />';
+
 /** The one non-route file the step writes: the pristine shell (D-443). */
 const APP_SHELL_FILE = "app-shell.html";
 
@@ -124,6 +127,18 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
+  it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-fonts-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`));
+      await main(scratch);
+      expect(readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+      for (const route of PUBLIC_ROUTES) {
+        expect(readFileSync(path.join(scratch, fileFor(route.route)), "utf8"), route.route).toContain(LANDING_FONT_PRELOAD);
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
     try {
@@ -153,7 +168,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
     try {
-      const shell = SHELL.replace("</head>", [
+      const shell = SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`).replace("</head>", [
         '<script type="module" crossorigin src="/assets/index-123.js"></script>',
         '<link rel="modulepreload" crossorigin href="/assets/shell-shared-123.js" />',
         '<link rel="stylesheet" href="/assets/index-123.css" />',
@@ -234,6 +249,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
+          // Refs #2344: only the company shell leaves out the landing's headline font; every other page keeps it.
+          const html = readFileSync(path.join(scratch, expected.file), "utf8");
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE);
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, withPagePreloads, type ViteManifest } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
 const manifest: ViteManifest = {
@@ -188,5 +188,24 @@ describe("SIGNED_IN_ROUTE_MODULES", () => {
     expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
     expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+  });
+});
+
+describe("withoutLandingFontPreloads (Refs #2344)", () => {
+  const template = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
+
+  it("drops exactly the landing headline font preloads from the real template and nothing else", () => {
+    const html = withoutLandingFontPreloads(template);
+    expect(template).toContain('href="/brand/landing/fonts/sw-instrument-sans-500.woff2"');
+    expect(html).not.toContain("/brand/landing/fonts/");
+    const tags = (value: string) => [...value.matchAll(/<(?:link|meta|script)\b[^>]*>/gi)].map(match => match[0]);
+    expect(tags(template).filter(tag => !tag.includes("/brand/landing/fonts/"))).toEqual(tags(html));
+    expect(html.replace(/\s+/g, "")).toBe(template.replace(/[ \t]*<link\b[^>]*\/brand\/landing\/fonts\/[^>]*>/g, "").replace(/\s+/g, ""));
+  });
+
+  it("matches either attribute order and leaves other preloads and a shell without them unchanged", () => {
+    const shell = '<head><link rel="preload" href="/brand/landing/fonts/a.woff2" as="font" crossorigin><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>';
+    expect(withoutLandingFontPreloads(shell)).toBe('<head><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>');
+    expect(withoutLandingFontPreloads("<head><title>x</title></head>")).toBe("<head><title>x</title></head>");
   });
 });
