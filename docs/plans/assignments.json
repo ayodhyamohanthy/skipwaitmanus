@@ -372,6 +372,30 @@
       "epic": "JOBS-engine"
     },
     {
+      "id": "P0-queue-json-canonical",
+      "title": "P0: the task list flips between 1-space and 2-space JSON indentation, so every open branch that touches it conflicts on the whole file and cannot land; make CI refuse any non-canonical docs/plans/assignments.json",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUEUE-json-canonical.md",
+      "tier": 2,
+      "lane": "queue-json-canonical",
+      "branch": "agent/queue/queue-json-canonical",
+      "status": "todo",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "scripts/queue-gate.mjs",
+        "scripts/queueJsonCanonical.mjs",
+        "scripts/queueJsonCanonical.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        ".github/workflows/ci.yml",
+        "docs/plans/QUEUE-json-canonical.md",
+        "AGENTS.md"
+      ],
+      "note": "Packet docs/plans/QUEUE-json-canonical.md. Canonical form is the one on main at registration: JSON.stringify(list, null, 2) + a trailing newline, non-ASCII kept as written. On Dec 10-11 main switched format several times (Instinct and Claude commits), so whole-file conflicts blocked #2497 (LANDING-link-first, the globe homepage) and the conflicted PRs #2470, #2296, #2408, #2346. Add a check every PR runs that fails with the one-line fix command, and a 'node scripts/queueJsonCanonical.mjs --write' that rewrites the file canonically. Never reformat any other file.",
+      "epic": "PICKER-priority"
+    },
+    {
       "id": "SEARCH-universal",
       "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
       "row": "D-174",
