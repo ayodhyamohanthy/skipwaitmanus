@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { FearSection } from "@/components/fears/FearSection";
 import { HowItGoes } from "@/components/landing/HowItGoes";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
@@ -76,6 +77,7 @@ const Index = () => {
       <main>
         <LandingHero bar={bar} pick={pick} motion={motion} />
         <HowItGoes />
+        <FearSection side="seeker" />
       </main>
       <LandingFooter />
     </div>

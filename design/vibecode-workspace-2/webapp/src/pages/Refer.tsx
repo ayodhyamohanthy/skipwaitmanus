@@ -1,3 +1,6 @@
+import { useEffect } from "react";
+import { useLocation } from "react-router-dom";
+import { FearSection } from "@/components/fears/FearSection";
 import { LandingFooter } from "@/components/landing/LandingFooter";
 import { LandingHeader } from "@/components/landing/LandingHeader";
 import { PolicyCheck } from "@/components/refer/PolicyCheck";
@@ -16,6 +19,13 @@ const text = copy.refer;
  */
 const Refer = () => {
   useDocumentTitle(text.documentTitle);
+
+  // A link to a part of this page ("/refer#policy" from the fears) scrolls to it once the page has drawn.
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (!hash) return;
+    document.getElementById(hash.slice(1))?.scrollIntoView();
+  }, [hash]);
   return (
     <div className="flex min-h-dvh flex-col bg-g-canvas">
       <LandingHeader onLanding={false} />
@@ -29,7 +39,7 @@ const Refer = () => {
                 </span>
               ))}
             </h1>
-            <div className="g-delay-2 mt-8 animate-g-rise glap:mt-10">
+            <div id="policy" className="g-delay-2 mt-8 scroll-mt-6 animate-g-rise glap:mt-10">
               <PolicyCheck />
             </div>
           </div>
@@ -38,6 +48,7 @@ const Refer = () => {
           </div>
         </section>
         <ReferBand />
+        <FearSection side="referrer" />
       </main>
       <LandingFooter />
     </div>
