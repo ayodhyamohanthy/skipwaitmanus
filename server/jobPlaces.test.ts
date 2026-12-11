@@ -62,6 +62,11 @@ const fixture = () => ({
     city(5814616, "Vancouver", "Vancouver", "US", "US.WA"),
     city(2964574, "Dublin", "Dublin", "IE", "IE.L"),
     city(5344157, "Dublin", "Dublin", "US", "US.CA"),
+    country(1835841, "South Korea", "KR", 51_000_000),
+    region(1835847, "Seoul", "KR.11", "KR"),
+    city(1835848, "Seoul", "Seoul", "KR", "KR.11"),
+    region(6269131, "England", "GB.ENG", "GB"),
+    city(2643743, "London", "London", "GB", "GB.ENG"),
   ],
 });
 
@@ -182,6 +187,33 @@ describe("job place resolution", () => {
     expect(places.resolve(["Paris, Germany"]).placeIds).toEqual([]);
     expect(places.resolve(["Remote - EMEA"])).toEqual({ placeIds: [], remote: true });
     expect(places.matcher("India - Bengaluru")(["Bengaluru, Karnataka, India"])).toBe(true);
+  });
+
+  it("reads a country written after a place without a comma, and everyday country names", () => {
+    const places = resolver();
+    for (const source of ["London UK", "London-UK", "London, UK", "UK - London", "London, England, United Kingdom", "London, Great Britain"]) {
+      expect(places.resolve([source]).placeIds).toContain(2643743);
+    }
+    expect(places.resolve(["Atlanta Georgia"]).placeIds).toContain(4180439);
+    expect(places.resolve(["San Francisco, CA United States"]).placeIds).toContain(5391959);
+    expect(places.resolve(["San Francisco, CA United States"]).placeIds).not.toContain(1690019);
+    expect(places.resolve(["Amsterdam-Netherlands"]).placeIds).toContain(2759794);
+    expect(places.resolve(["Seoul, Korea"]).placeIds).toContain(1835847);
+    expect(places.resolve(["Korea"]).placeIds).toEqual([1835841]);
+    // A known whole name is never cut, and a split never invents a place the country does not hold.
+    expect(places.resolve(["Usa River"]).placeIds).toContain(149155);
+    expect(places.resolve(["Paris Brazil"]).placeIds).toEqual([]);
+    expect(places.matcher("London, United Kingdom")(["London UK"])).toBe(true);
+  });
+
+  it("treats a city inside its own same-named region as one place", () => {
+    const places = resolver();
+    expect(places.option("Seoul")).toEqual({ label: "Seoul, South Korea", kind: "place", name: "seoul", city: false });
+    expect(places.option("Seoul, Korea")?.label).toBe("Seoul, South Korea");
+    expect(places.compile("Seoul").placeIds).toEqual([1835847]);
+    expect(places.matcher("Seoul, South Korea")(["Seoul"])).toBe(true);
+    expect(places.matcher("Seoul")(["Seoul, Korea"])).toBe(true);
+    expect(places.matcher("Seoul")(["Busan"])).toBe(false);
   });
 
   it("names one filter option per source location and drops placeholders", () => {

@@ -62,9 +62,16 @@ const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>>
   AU: { "New South Wales": "NSW", "Victoria": "VIC", "Queensland": "QLD", "Western Australia": "WA", "South Australia": "SA",
     "Tasmania": "TAS", "Australian Capital Territory": "ACT", "Northern Territory": "NT" },
 };
-/** Names a place also answers to: a region's postal code, a country without its leading "The". */
+// The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
+const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
+  GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
+  US: ["United States of America"], TR: ["Türkiye"],
+};
+/** Names a place also answers to: a region's postal code, a country's everyday name or name without "The". */
 function extraNames(place: Place): readonly string[] {
-  if (place.kind === "country") return /^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : [];
+  if (place.kind === "country") {
+    return [...(/^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : []), ...(COUNTRY_NAMES[place.countryCode] ?? [])];
+  }
   if (place.kind !== "region") return [];
   if (place.countryCode === "US") return [place.regionCode.slice(3)];
   const codes = PROVINCE_CODES[place.countryCode];
@@ -133,8 +140,18 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     }
     // "India - Bengaluru": a spaced dash separates parts the way a comma does.
     const parts = text.split(",").flatMap(part => part.split(/\s+in\s+/i)).flatMap(part => part.split(/\s+[-–—]\s+/))
-      .map(part => part.trim()).filter(Boolean);
+      .map(part => part.trim()).filter(Boolean).flatMap(splitTrailingCountry);
     return { remote, parts };
+  };
+  /** "London UK", "Bengaluru-India", "CA United States": a country written after a known name without a comma. */
+  const splitTrailingCountry = (part: string): readonly string[] => {
+    if (byTerm.has(fold(part))) return [part];
+    for (const cut of part.matchAll(/[\s-]+/g)) {
+      const head = part.slice(0, cut.index).trim();
+      const tail = part.slice(cut.index + cut[0].length).trim();
+      if (head && byTerm.has(fold(head)) && (byTerm.get(fold(tail)) ?? []).some(place => place.kind === "country")) return [head, tail];
+    }
+    return [part];
   };
 
   const candidatesFor = (part: string): Place[] => {
@@ -164,6 +181,9 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     return forward.length || parts.length < 2 ? forward : narrowedOnce([...parts].reverse());
   };
   const idsOf = (place: Place): number[] => [place.id, ...ancestorsOf(place).map(ancestor => ancestor.id)];
+  /** The match every other match lies inside ("Seoul": the city in the region of the same name), if any. */
+  const outermost = (matches: readonly Place[]): Place | undefined =>
+    matches.find(outer => matches.every(place => idsOf(place).includes(outer.id)));
   const sourceIdsOnce = (parts: readonly string[]): readonly number[] => {
     if (candidatesFor(parts[0] ?? "").length > 0) {
       const matches = narrowedOnce(parts);
@@ -210,7 +230,8 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
   const compile = (query: string): CompiledPlaceQuery => {
     const { remote, parts } = parseLocation(query);
     const matches = narrowed(parts);
-    const placeIds = matches.length === 1 || matches.every(place => place.kind === "city") ? matches.map(place => place.id) : [];
+    const outer = outermost(matches);
+    const placeIds = outer ? [outer.id] : matches.every(place => place.kind === "city") ? matches.map(place => place.id) : [];
     const rawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
     return Object.freeze({
       remoteOnly: remote && parts.length === 0, requireRemote: remote,
@@ -236,7 +257,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
     const { remote, parts } = parseLocation(location);
     if (parts.length === 0) return remote ? { label: "Remote", kind: "remote", name: null, city: false } : null;
     const matches = parts.length === 1 ? narrowed(parts) : [];
-    if (matches.length > 1) {
+    if (matches.length > 1 && !outermost(matches)) {
       // Several real places share this name and the source names none of them: one option, no guessed parent.
       const largest = matches.reduce((best, place) => place.population > best.population ? place : best);
       return { label: largest.name, kind: "name", name: fold(largest.name), city: matches.every(place => place.kind === "city") };
