@@ -53,6 +53,16 @@ export const onRequest: PagesFunction<Env> = async context => {
   // for every company and turned real company pages into 404s. Anything but a parsed company serves today's page.
   const company = z.object({ company: companyPageCompanySchema }).safeParse(companyRead?.body);
   if (!shellResponse?.ok || !company.success || company.data.company.slug !== slug) {
+    // EXPLORE-clean-slugs (0149): a company address that was renamed answers 301 to the address that
+    // replaced it, so a link indexed or shared before the rename still lands on the company.
+    const aliasRead = await readJson(context.env.API, `${apiOrigin}/api/companies/${encodeURIComponent(slug)}/alias`);
+    const alias = z.object({ slug: COMPANY_PAGE_SLUG }).safeParse(aliasRead?.body);
+    if (alias.success && alias.data.slug !== slug) {
+      return new Response(null, {
+        status: 301,
+        headers: { location: new URL(`/explore/${alias.data.slug}`, context.request.url).toString(), "cache-control": "public, max-age=300" },
+      });
+    }
     console.error(`[company-page] fell back for ${slug}: shell=${shellResponse?.status ?? "error"} company=${companyRead?.status ?? "error"}`);
     return context.next();
   }
