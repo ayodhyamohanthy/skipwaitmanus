@@ -3181,3 +3181,46 @@ Those newer entries do not change the D-473 storage contract. D-497 removes
 calendar/watch waits, never migration compatibility or proof requirements.
 No new D-ID or owner-reserved decision is introduced.
 Affects task: FLYWHEEL-supply-migration.
+
+## December 11 Neutrinos source and careers-release recovery (D-496/D-452/D-373 (6))
+
+Official takeover `GPT-6.1 Sol · 8d77` (`e097dccff`) checked main
+`b44e83928204efc46bc72a74bb45518537b93d55`, retained `560f25b8e`, current
+instructions/board and D-496–D-512. The [Neutrinos packet](plans/JOBS-neutrinos.md#december-11-source-investigation-and-remaining-acceptance)
+records primary sources, dates and actual canonical 1280/390 failure captures.
+
+The employer page proves tenant `neutrinos.keka.com`. Its robots permits
+`/careers` but disallows everything else; the HTTP 200 careers shell has no
+jobs and fetches its list from disallowed `/ats/documents/...`. The source
+probe did not request that data-bearing path. The employer publishes no
+`JobPosting` JSON-LD and some linked titles are already unavailable/renamed,
+so its four rows are not a current-jobs seed. Keka's subscriber terms establish
+no affirmative public-feed permission; no general legal ban is inferred.
+Execute existing packet steps 3–4: no Keka adapter or seed; the official
+employer careers link is the permitted answer under D-452.
+
+That fallback is not delivered. Canonical API
+`2b367a766d34b2deeb13795e402cd417e7100b7d` answers careers-route 404 and the
+company page has no careers link. [PR #2145](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2145)
+merged as `ede804342b3d00e76031d0f8791f902431087080` with its body explicitly
+keeping `CAREERS_SITE_ENABLED=false` and matrix/release proof unfinished. Its
+merged carrier makes the picker count that release done despite these facts.
+
+Apply D-373 (6) to existing rows: `SEARCH-careers-site-release` keeps its
+`todo` status, ID, lane, owns, output dependency and FIFO position, with
+checked-absent carrier `agent/queue/search-careers-site-acceptance-20261211`.
+`JOBS-neutrinos-board` keeps its ID/status/lane/owns/position, moving remaining
+fallback acceptance to checked-absent
+`agent/queue/jobs-neutrinos-fallback-acceptance-20261211`, dependent on the real
+careers-link release. Preserve prior carriers/contributions; check both
+packets through D-512. No owner parking or completed release. Source/runtime,
+required CI, sandbox, activation and canonical proof remain separate; D-497
+makes the watch post-flip monitoring, never another release wait.
+
+Rating 9/10: routing restores actionable acceptance but supplies no working
+fallback. Strongest counterargument: a link is weaker than indexed jobs; an
+incomplete or prohibited list would mislead seekers and violate D-452.
+Human: reduce effort/uncertainty without inventing jobs or changing referrer
+access (`docs/PSYCHOLOGY.md`). No new D-ID/policy, source permission, code,
+switch, schema, legal, price, payment, sign-in, identity, dependency or spend.
+Affects tasks: JOBS-neutrinos-board, SEARCH-careers-site-release. Loop L1.
