@@ -21592,7 +21592,7 @@
       "tier": 2,
       "lane": "explore-apply-link",
       "branch": "agent/fix/explore-apply-link-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
