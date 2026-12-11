@@ -18806,7 +18806,7 @@
       "lane": "alerts-ui",
       "branch": "agent/queue/alerts-ui",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-506",
       "dependsOn": [
         "ALERTS-contracts",
         "D-048-K-kit-saved-alerts"
@@ -18818,11 +18818,22 @@
         "client/src/pages/goal/alerts/GoalAlerts.tsx",
         "client/src/pages/explore/SaveSearchAlertButton.tsx",
         "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/alertsGoal.test.tsx",
+        "shared/seekerJobAlerts.ts",
+        "shared/seekerJobAlertsWire.test.ts",
+        "client/src/components/alerts/savedJobAlertsApi.ts",
+        "client/src/components/alerts/savedJobAlertsApi.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/ALERTS-referrer-joins.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false."
+      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false. Owns the exact /explore and /jobs mounts and their tests (a component alone mounts nothing); the CRUD wire envelope it calls is pinned in shared/seekerJobAlerts.ts for ALERTS-backend."
     },
     {
       "id": "ALERTS-referrer-joins",
