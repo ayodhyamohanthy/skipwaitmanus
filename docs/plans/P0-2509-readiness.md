@@ -1,0 +1,164 @@
+# P0-2509-readiness: restore truthful API readiness
+
+> Read `docs/BRIEF.md`, `AGENTS.md` and `COLLABORATION.md` first. This is incident
+> repair registration under D-019/D-200, not a new product decision or a runtime fix.
+
+| Field | Value |
+|---|---|
+| Task / status location | `P0-2509-readiness`; this packet's Status section |
+| Risk / lane | Tier 1: boot identity/schema validation; `release-readiness` |
+| Runtime carrier | `agent/queue/p0-2509-readiness`, absent on origin at registration |
+| Dependencies | None; secure diagnosis is a repair prerequisite, not a queue dependency |
+| Checked against | `590e0bf78dc66aae39fa4994a053eb41250fbc60`, 2026-12-11; decisions through D-513 |
+| Authority | D-019 restoration, D-200 packet registration, D-212 incident repair, D-370 required CI, D-497 release proof without date gates, D-509 computed P0 |
+
+## 1. Human moment and 10/10 precheck
+
+A seeker returns to saved work, a verified referrer opens a private request, and
+an administrator checks the service. They want continuity and accurate access;
+they fear lost progress, exposed identity and a service falsely called healthy.
+Human: reduce uncertainty (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) by
+restoring the existing readiness contract and preserving their saved state.
+They would thank us for a repair whose safety checks remain effective.
+
+10/10 means repeatable startup on the actual supported MySQL schema, truthful
+validating/failed/ready states, and correct retry/recovery without schema writes.
+Every audience, keyboard/screen-reader user, supported language, desktop/phone,
+country and direct/saved-link entry keeps the existing flow. Empty, error, slow
+and offline states never imply successful authentication or healthy readiness.
+No UI changes are registered. If diagnosis requires auth changes, amend scope
+first and prove each affected signed-in journey at 1280/390 with captures.
+This repairs the foundations supporting L6 saved progress; no new funnel event
+is needed. Measure failed boot checks, canonical readiness and auth/admin smoke.
+
+## 2. Evidence and uncertainty
+
+Evidence as of 2026-12-11, approximately 12:00 UTC; [public diagnostic update](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509#issuecomment-7620147381).
+
+- Canonical `https://skipwait.me/api/health/ready` returned HTTP 503,
+  `state: failed`, on `82f16f0f82bda20b288bf3a02408d9160fb7973c`.
+- Failure started after `40faf837f87b1a15a6df226754ad7b2f8243bf7f`
+  ([#2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151), per-device
+  sign-out): [failed deploy 48753644610](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48753644610).
+  The `82f16f0f` deploy and retry also failed:
+  [48757073131](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48757073131),
+  [48765503696](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48765503696).
+  This sequence does not identify the failing validation or its root cause.
+- Main `590e0bf78d` has [green CI 48775079616](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48775079616),
+  but its delta from `82f16f0f` is docs-only and contains no readiness repair.
+- `/api/health/latency` completed SELECT round trips and reported
+  `lowerCaseTableNames: 1`. Connectivity is not application-schema readiness.
+- The reserved-alias `CURRENT_SCHEMA` theory is **disproven as a general MySQL 8
+  parse issue**: the exact SELECT parsed on existing localhost MySQL 8.0.43.
+  Its metadata read against `information_schema` returned zero rows; this proves
+  parsing only, not the application schema or production-version compatibility.
+- With application DB environment variables cleared, the existing
+  `server/schemaReconcile.test.ts` run passed 109 tests. Execution is stubbed;
+  this is not a real-MySQL schema proof. An alias-only guess is unsupported.
+- Later Dec 11 read-only production [db-rehearsal 48780628176](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48780628176)
+  succeeded on main `590e0bf78d`; visible engine, columns, indexes, named checks
+  and FK match. Batch `CHECK_CLAUSE` displays escaped quote delimiters, e.g.
+  `_utf8mb4\\'logout\\'`; batch transport also escapes backslashes, so raw driver
+  bytes remain unconfirmed. `normalizeCheckClause()` (`server/schemaReconcile.ts:1287`)
+  accepts `_utf8mb4` immediately before a quote, not a backslash before that
+  delimiter; immutable migration 0135 removes `CHAR(92)` before check comparison.
+  A normalization mismatch is a candidate, **not a confirmed root cause**:
+  establish the exact admin failed check or raw driver values before choosing a fix.
+- Incident #2509 remains open and unassigned. Registration claims no runtime
+  owner, implementation, fix, recovery dispatch or restored readiness.
+
+Read-only source boundaries at this base: `validateSessionRevocationsSchema`
+and `reconcileSchema` in `server/schemaReconcile.ts`; the latter checks the full
+schema and catches validation errors without marking readiness true.
+`server/healthRoutes.ts` projects those states; no health-response defect is
+established. Existing migration tests do not by themselves prove boot reconcile.
+
+## 3. Prerequisites and bounded target scope
+
+Before choosing a patch, obtain the sanitized `firstError` and failed result keys
+from existing protected `GET /api/admin/schema/reconcile`, or a closed driver
+code from the existing safe `[schema-validation]` diagnostics. Confirm the
+release SHA; obtain production MySQL version and `sql_mode` if material.
+Keep credentials, raw SQL errors, database/customer data and private captures
+out of public comments. Use established secure operator diagnostics; create no
+public diagnostic endpoint, secret, account or authentication bypass.
+
+Initial editable runtime-task paths, and no others:
+
+- `@server/schemaReconcile.ts`: the proven validation boundary only.
+- `@server/schemaReconcile.test.ts`: focused regressions and existing controls.
+- `@e2e/session-readiness.e2e.ts`: new real-MySQL boot-reconcile regression.
+- `@docs/plans/P0-2509-readiness.md`: status, diagnosis, commands and proof.
+- `@docs/BUGFREE_GATE.md`: current incident and verified recovery truth.
+
+Read only: `server/healthRoutes.ts`, `server/privateReferralRoutes.ts`,
+`server/_core/index.ts`, `server/_core/sdk.ts`, `drizzle/schema.ts`,
+`drizzle/deploy/0135_session_revocations.sql`,
+`e2e/session-revocation-schema.e2e.ts`, `e2e/playwright.config.ts` and
+`docs/DEPLOY.md`. Applied migrations, including 0135, are immutable.
+
+If exact diagnosis needs any different target or mandated current-doc update,
+inspect it, document the reason and explicitly amend packet/row scope before
+editing; no speculative broad ownership is granted here. If schema truly
+drifts, use a separately scoped new additive migration through the authorized
+migration-first path and verify it before schema-dependent code lands.
+
+## 4. Repair plan and controls
+
+1. Recheck current main, incident evidence and ownership through the normal
+   picker. Securely identify the failed validation/closed code before a fix.
+2. Reproduce that exact root cause red first in `e2e/session-readiness.e2e.ts`
+   using isolated local MySQL with the matching application schema, production
+   case mode (`lower_case_table_names=1`) and material version/SQL-mode behavior.
+   Execute the actual boot reconciler and SQL; do not replace execution with
+   fixtures, inspect only migration metadata, or accept a skipped test as proof.
+3. Make the smallest evidence-supported repair in `server/schemaReconcile.ts`.
+   Preserve SELECT-only startup, complete strict validation, same-schema owner
+   FK and exact target/actions, indexes, enforced CHECK expressions, columns,
+   identity/session-revocation behavior and immutable migration 0135.
+4. Prove valid deployed schema passes, intentional schema drift still fails,
+   driver errors cannot mark readiness true, and retry/recovery remains sound.
+   Preserve uniqueness/ownership, cross-schema rejection and revocation controls.
+   No blanket bypass, swallowed errors, weakened tests, boot DDL or forced-ready
+   health response. No legal, pricing, secret, account or sign-in-policy change.
+5. Record sanitized before/after evidence and update only affected current-doc
+   truth after the final scope is established. Missing diagnosis or real-MySQL
+   reproduction leaves the repair unverified; report that exact prerequisite.
+
+## 5. Verification, deployment and rollback
+
+For this docs-only registration: parse JSON, `parseDecisionRegister` plus
+`validateAssignments`, compute the new row's P0, prove `releaseFixTasks`
+recognizes #2509, preserve existing row content/order and canonical two-space
+JSON, and run `git diff --check`. No runtime suite/build is registration proof.
+
+For the later runtime repair, retain red/green outputs and run:
+
+- `pnpm vitest run server/schemaReconcile.test.ts` and affected existing
+  auth/admin/schema suites without weakening any assertion.
+- `pnpm exec playwright test --config=e2e/playwright.config.ts session-readiness.e2e.ts session-revocation-schema.e2e.ts`
+  against the isolated prepared local MySQL; record version/case mode/SQL mode.
+- `pnpm check`, `pnpm build`, and the applicable required gate from
+  `docs/BRIEF.md` after latest-main integration.
+
+Land through a protected PR with exact-head required CI and green main CI
+(D-370); no independent review/model gate or direct-main push. Keep incident
+repair association in the row note; registration neither closes #2509 nor
+waives the red-release hold. Runtime deploy follows `docs/DEPLOY.md` and the
+target's own green-main release gate, serialized writers and migration checks.
+
+Done requires canonical exact-SHA HTTP 200 `state: ready`, expected active
+Worker/container identity, direct Worker `workers.dev` HTTP 404, and appropriate
+no-money seeker/referrer authentication and admin smoke. If auth is affected,
+include affected signed-in desktop/phone journeys and captures. Then record
+proof in this packet/BUGFREE_GATE and close #2509. Never close at registration.
+No calendar date, watch period or second release word gates completion (D-497);
+post-release Sentry/watchdog monitoring continues afterward.
+
+Rollback uses the existing `rollback.yml`/`docs/DEPLOY.md` path with an exact
+known-good schema-compatible target and its CI/identity checks; no readiness
+bypass, destructive DDL, migration edit or Container application deletion.
+
+## Status
+
+`P0-2509-readiness`: unverified — docs-only registration; no runtime owner or fix; secure diagnosis, real-MySQL reproduction, protected CI and canonical recovery proof remain.

@@ -65,16 +65,29 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server` — GPT-6.1 Sol · f7b2 — 2026-12-11 — integrated main `82f16f0f82`, continuing merged repair [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459) and inherited docs/queue correction [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460); the actual production `otp_send` sample and timed D-393 sandbox seeker/referrer code/link inbox proof remain unverified; canonical API readiness returned 503 at `82f16f0f82` ([incident #2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509)), holding landing.
+- `P0-email-code-server` — GPT-6.1 Sol · fb9f — 2026-12-11 — integrated main `0c925eeadb` for inherited docs/queue continuation [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) after merged repair [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); the production `otp_send` sample and timed D-393 sandbox seeker/referrer code/link inbox proof remain unverified; canonical readiness was still 503/failed at 12:53:57 UTC ([incident #2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509)), holding landing.
 
 ## Remaining acceptance (D-491)
 
 The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues the following unverified acceptance.
 
-- **Canonical readiness:** the primary session recorded `GET https://skipwait.me/api/health/ready` returning `ready`, service `skipwait-api`, commitSha `0843b18bdde0033dfb6092e08b9fb89e9045f5ca`, a descendant of the merged repair. Readiness does not prove email delivery.
-- **Production send log:** a sanitized real production `otp_send` sample remains unverified. No approved read-only log-tail route was found; the owner must supply the sample from Workers Logs.
-- **Inbox prerequisite:** [`QA-test-inbox` (packet §4.2)](FINAL-open-all.md#42-qa-test-inbox-tier-2) remains `todo` on `agent/queue/qa-test-inbox` and must supply the inbox runner before timed D-393 sandbox acceptance. GitHub secret names `TESTMAIL_API_KEY` and `TESTMAIL_NAMESPACE` are configured, but main has no inbox mode or runner yet; this is not delivery or sign-in proof.
-- **Inbox and sign-in:** D-393-authorized seeker and referrer sandbox code/link sign-ins with measured send-to-inbox times remain unverified. The existing sender suppresses demo reviewer addresses, so those accounts cannot supply inbox-arrival proof. Provider acceptance does not prove inbox arrival. No email was sent by this session.
+- **Canonical readiness:** an earlier primary-session read returned `ready`, service `skipwait-api`, commitSha `0843b18bdde0033dfb6092e08b9fb89e9045f5ca`, a descendant of the merged repair. The primary's later `GET https://skipwait.me/api/health/ready` at 12:53:57 UTC on Dec 11 returned 503, `state: failed`, on `82f16f0f82bda20b288bf3a02408d9160fb7973c`. Incident [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509) holds landing; the primary reports repair holder `4042` and diagnostics by `16d8`. Neither readiness reading proves email timing.
+- **Production send log:** a sanitized real production `otp_send` sample remains unverified. Obtain it through an existing authorized Workers Logs reader; involve the owner only if that read truly needs his account. This checkpoint supplies no log access or production sample.
+- **Inbox prerequisite:** [`QA-test-inbox` (packet §4.2)](FINAL-open-all.md#42-qa-test-inbox-tier-2) remains `todo` on `agent/queue/qa-test-inbox`. Main has no inbox mode or runner. Only the presence of the GitHub secret names `TESTMAIL_API_KEY` and `TESTMAIL_NAMESPACE` was verified; their values and delivery were not. The approved runner scope covers a seeker only. Referrer inbox coverage and a deliverable mailbox's D-393 sandbox identity require an explicit bounded contract before a live run.
+- **Inbox and sign-in:** both roles' sandbox code/link sign-ins and send-to-inbox times remain unverified. `server/emailDelivery.ts` suppresses the fixed reviewer addresses, and `shared/sandboxRequests.ts` does not make an arbitrary testmail address a sandbox account. Do not invent a work email or account, bypass suppression or infer sign-in from provider acceptance. No email was sent by this session.
+
+### 10/10 acceptance checkpoint (all live proof pending)
+
+Use the existing sign-in methods only after canonical recovery and the mailbox/sandbox prerequisites above are proven. Capture each journey at 1280 and 390, including the authenticated account's own destination, without exposing an address, code, link or session credential.
+
+| Authorized sandbox role | Code entry | Emailed link |
+| --- | --- | --- |
+| Seeker | Actual inbox email → existing seeker verify → own destination | Separate send → actual inbox link → explicit confirmation → own destination |
+| Referrer | Actual work-email inbox → existing referrer verify → own destination | Separate work-email send → actual inbox link → explicit confirmation → own destination |
+
+- **Resend and replay:** for each role and path, respect the 30-second cooldown, resend, then use an older one of the last three live codes (or its link). Success consumes all live codes; subsequent code and link replays must be rejected. Keep the existing wrong-code, expiry, 429, failed-send, slow/offline and retry regressions green; an error never counts as completed sign-in.
+- **Separate clocks:** record request start, response end, actual inbox arrival and completed sign-in for each send. `otp_send.latencyMs` measures the provider leg only; report it separately from request duration and send-to-inbox time. A provider's accepted response is not inbox delivery.
+- **Sanitized proof:** retain the exact API/web release identities and run/capture references, role/path, UTC timestamps and elapsed milliseconds. The production send sample contains only `event`, `plane`, `latencyMs`, `outcome` and a safe provider `requestId`; publish no mailbox, body, code, link, token or secret. Missing permission, runner, mailbox identity, arrival or capture leaves that matrix cell unverified.
 
 ### Earlier reported live-limit evidence
 
