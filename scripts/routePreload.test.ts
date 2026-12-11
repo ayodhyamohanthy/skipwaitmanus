@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, shellAssetFiles, withPagePreloads, type ViteManifest } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, withPagePreloads, type ViteManifest } from "./routePreload";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
 const manifest: ViteManifest = {
@@ -140,5 +140,53 @@ describe("ROUTE_PAGE_MODULES", () => {
       expect(app).toMatch(new RegExp(`const ${page} = lazy\\(\\(\\) => import\\("\\./pages/${page}"\\)\\)`));
       expect(app).toMatch(new RegExp(`<Route path="${route}" component=\\{${page}\\} />`));
     }
+  });
+});
+
+// Refs #2178: /inbox loaded entry -> UnifiedInbox -> GoalInbox one slow-4G round trip after another.
+describe("routePreloadFiles for a route with more than one lazy level", () => {
+  const levels: ViteManifest = {
+    "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true, imports: ["_vendor-shared.js"], dynamicImports: ["src/pages/Outer.tsx"], css: ["assets/index-main.css"] },
+    "_vendor-shared.js": { file: "assets/vendor-shared.js" },
+    "src/pages/Outer.tsx": { file: "assets/Outer-a.js", src: "src/pages/Outer.tsx", isDynamicEntry: true, imports: ["index.html"], dynamicImports: ["src/pages/Inner.tsx"] },
+    "src/pages/Inner.tsx": { file: "assets/Inner-b.js", src: "src/pages/Inner.tsx", isDynamicEntry: true, imports: ["index.html", "_shared.js", "_vendor-shared.js"], css: ["assets/inner.css"], dynamicImports: ["src/pages/Later.tsx"] },
+    "_shared.js": { file: "assets/shared-c.js", css: ["assets/shared.css"] },
+    "src/pages/Later.tsx": { file: "assets/Later-d.js", isDynamicEntry: true },
+  };
+  const shell = new Set(["assets/index-main.js", "assets/vendor-shared.js", "assets/index-main.css"]);
+
+  it("joins every level's static graph in load order, once per asset, without the shell or later dynamic imports", () => {
+    expect(routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Inner.tsx"], shell)).toEqual({
+      modules: ["assets/Outer-a.js", "assets/Inner-b.js", "assets/shared-c.js"],
+      styles: ["assets/inner.css", "assets/shared.css"],
+    });
+    expect(routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Inner.tsx", "src/pages/Inner.tsx"], shell).modules).toHaveLength(3);
+  });
+
+  it("refuses an empty route and any level that is not a matching lazy page chunk", () => {
+    expect(() => routePreloadFiles(levels, [], shell)).toThrow("names no page module");
+    expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
+    expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
+  });
+});
+
+describe("SIGNED_IN_ROUTE_MODULES", () => {
+  const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
+  const app = read("src/App.tsx");
+
+  it("names /inbox with both of its lazy levels and /referrer-home, none of them a public route", () => {
+    expect(SIGNED_IN_ROUTE_MODULES).toEqual({
+      "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
+      "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+    });
+    for (const route of Object.keys(SIGNED_IN_ROUTE_MODULES)) expect(publicRoute(route), route).toBeFalsy();
+  });
+
+  it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
+    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => import\("\.\/pages\/UnifiedInbox"\)\)/);
+    expect(app).toMatch(/<Route path="\/inbox">\s*<AppShell><UnifiedInbox \/><\/AppShell>/);
+    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
+    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
+    expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
   });
 });
