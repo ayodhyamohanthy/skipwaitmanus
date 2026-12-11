@@ -1029,8 +1029,8 @@
    "tier": 2,
    "lane": "search-company-typos",
    "branch": "agent/queue/search-company-typos",
-   "status": "todo",
-   "syncedTo": "D-498",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/companySearch.ts",
@@ -1043,6 +1043,13 @@
     "server/companyDirectoryRoutes.ts",
     "shared/search.ts",
     "client/src/pages/explore/",
+    "client/src/pages/Explore.tsx",
+    "server/publicMcp.ts",
+    "server/publicMcp.test.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "shared/companies.ts",
+    "client/public/llms.txt",
+    "docs/AGENT_READY.md",
     "docs/plans/SEARCH-company-typos.md"
    ],
    "note": "Packet docs/plans/SEARCH-company-typos.md (D-498). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
@@ -3311,7 +3318,7 @@
    "tier": 1,
    "lane": "ops-ai-durable-caps",
    "branch": "agent/queue/ops-ai-durable-caps",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-481",
    "dependsOn": [],
    "epic": "ROADMAP",
@@ -3325,7 +3332,13 @@
     "server/_core/llm.ts",
     "server/_core/llm.test.ts",
     "server/routers.ai.test.ts",
-    "server/privateReferralRoutes.integration.test.ts"
+    "server/privateReferralRoutes.integration.test.ts",
+    "server/routers.ts",
+    "server/privateReferralRoutes.ts",
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "AGENTS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
   },
