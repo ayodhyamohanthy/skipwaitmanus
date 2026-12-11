@@ -6,7 +6,7 @@ import { reverifyDaysLeft } from "@shared/reverify";
 import { z } from "zod";
 import { getAskShelfLifeEndsAtMs, referralStatuses } from "@shared/referral";
 import { companyIdentityOf, type CompanyIdentity } from "@shared/companies";
-import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
+import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema, type ReferrerAccessResponse } from "@shared/referrerAccess";
 import { impactCardPayloadSchema, type ImpactCardPayload } from "@shared/shareImpactCard";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { referrerThankYouWallSchema, type ReferrerThankYouWall } from "@shared/landedJourney";
@@ -136,7 +136,11 @@ export async function sendJson<T>(path: string, method: "PUT" | "POST", body: un
 
 /** The server's verified-referrer verdict, judged by the one shared predicate. A failed or malformed check throws; it never reads as "not verified". */
 export async function fetchCompanyAccess(getToken: TokenSource): Promise<CompanyAccess> {
-  const access = await getJson(REFERRER_ACCESS_PATH, getToken, referrerAccessResponseSchema, "We could not check your work-email verification.");
+  return toCompanyAccess(await getJson(REFERRER_ACCESS_PATH, getToken, referrerAccessResponseSchema, "We could not check your work-email verification."));
+}
+
+/** The server's access answer as every referrer surface reads it (also the inbox's early verdict, BUG-2178). */
+export function toCompanyAccess(access: ReferrerAccessResponse): CompanyAccess {
   return { verified: isVerifiedReferrer(access), domain: access.workEmailDomain ?? "", companyName: access.companyName, companyInitials: access.companyInitials, ...(access.codeRequired ? { codeRequired: true } : {}) };
 }
 
@@ -185,7 +189,7 @@ type PrefetchedBundle = { at: number; response: Promise<Response> };
 
 /** index.html only starts the home-bundle prefetch when this browser has loaded the bundle before, so signed-out visitors never trigger a 401 (the session cookie is httpOnly, so the page cannot see it directly). */
 export const HOME_PREFETCH_HINT_KEY = "sw-home-prefetch-ok";
-function setPrefetchHint(on: boolean) { try { if (on) localStorage.setItem(HOME_PREFETCH_HINT_KEY, "1"); else localStorage.removeItem(HOME_PREFETCH_HINT_KEY); } catch { /* storage unavailable */ } }
+export function setPrefetchHint(on: boolean) { try { if (on) localStorage.setItem(HOME_PREFETCH_HINT_KEY, "1"); else localStorage.removeItem(HOME_PREFETCH_HINT_KEY); } catch { /* storage unavailable */ } }
 
 /** The request index.html started at page load, used once and only while fresh. Any problem means "ask again". */
 async function takePrefetchedBundle(): Promise<z.infer<typeof bundleSchema> | null> {
