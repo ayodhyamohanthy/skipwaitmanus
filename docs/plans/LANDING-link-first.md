@@ -51,7 +51,30 @@ The owner, Dec 11 2026: "i want the globe design on main. i want the design to b
 - `owns` gain the files the bar changes with it: `client/src/index.css` (the landing's styles), the landing copy tests, the prerender tests, `e2e/mobile-v2-release.e2e.ts` and `e2e/mobile-app-shell-release.e2e.ts` (both press the landing's "Search" button, which becomes "Request a referral" on the default tab), `client/public/llms.txt`, and the real name of `client/src/pages/GoalLandingV9.test.tsx`.
 - No runtime, copy, route, money or switch change in the recovery itself; a normal picker claim builds it.
 
+## December 11 build record (`LANDING-link-first`, Claude Code · 9d6c)
+
+**Built (§1).**
+
+| Item | Where |
+|---|---|
+| 1. The approved globe hero kept | `GlobalLandingHero.tsx`: header, heading, wordmark slot, globe, small print and motion control unchanged. The eyebrow, the two support lines and "Explore before signing in." are gone, as in the approved reference ("next to 0 text"). |
+| 2. One bar, two tabs | `client/src/components/landing/LandingBar.tsx`, `useLandingBar.ts`. Job link is the default ("Paste job link", Ctrl/⌘ V keys on a keyboard, a Paste button on a touch screen). Search carries BETA and, only while chosen, "Beta: can be buggy. A job link always works." The commit is "Request a referral" or "Search". |
+| 3. A link read from its address | `client/src/lib/jobLink/`. Reuses `completeTargetRoleUrl`; a link is ready only when `extensionJobUrlSchema` admits it. A paste anywhere on the page, a drop on the bar and a link inside other words are taken. Up to 2,048 characters, whole. No package added. |
+| 4. The handover | A same-tab move to `/ask?jobUrl=<https link>`, through a real GET form, so it also works before the bundle loads. There is no new tab, so no "new tab refused" state. Search goes to `/explore?q=`. |
+| 5. The company in the heading | `HeroLogoSlot.tsx`, `linkPick.ts`. Text by default; a wordmark only for one of the landing's illustrative companies and only on that company's own domain. |
+| 6. The six cards as links | `LandingGlobe.tsx` wraps each drawn card in a link to `/explore/<slug>` named "<Company> jobs". `shared/landingGlobalTrust.test.ts` pins the six to the directory seed. |
+| 7. The band in pictures, FAQ closed | `GlobalLandingTrust.tsx`, `StepArt.tsx`, `FairRuleMarks.tsx`, `LandingFaq.tsx`. Marks and questions are native `<details>`: closed, in the HTML, usable without the bundle. |
+| 8. Kept | The prerendered snapshot (typed text, focus and the picked tab carry into the mounted page), es and pt-BR, the cookie notice, the language consent and the claim pill. |
+
+**Two wording choices, both to keep an existing guard as it is.** The fifth mark reads "Not guaranteed" and opens on "Employees choose whether to refer. A request is not a guaranteed referral.", and the careers-page hint ends "works better": `shared/landingGlobalTrust.test.ts` forbids "guarantee" (other than "guaranteed") and "best" anywhere in the landing copy, and the reference's "No guarantee" and "works best" would have needed that guard loosened. Every mark's line is a sentence the landing or its FAQ already said; the money line is `REFERRER_MONEY_SENTENCE`.
+
+**Not built, on purpose.** The reference asks the live preview route for a company's proper name and the role after a paste. Here the address alone decides what is shown, so a Greenhouse link for Stripe finishes the heading as "stripe", not "Stripe". The ask form still resolves the employer. `client/public/llms.txt` is unchanged: its test allows only public pages, and `/ask` is not one.
+
+**Checked on this branch.** Captures and measurements: `design/goal-ui/captures/landing-link-first/README.md` (1280, 390 and 320, motion on and reduced; first screen, pasted links, a refusal, Search, the whole page, Spanish). In the same run: axe found no violations; the Tab order, the arrow keys on the tabs and Enter on a link, a search and a card were walked; the accessibility tree's names for the hero were read. Unit and component tests: the link reader, the bar, the heading slot, the card links, the band, snapshot parity and the copy in three languages. `pnpm check`, the design-token audit and `scope-check` pass.
+
+**Not checked.** Safari, Firefox and a physical phone. The two phone journeys that press the landing's bar (`e2e/mobile-v2-release.e2e.ts`, `e2e/mobile-app-shell-release.e2e.ts`) were changed to the new bar and were not run locally; CI's `e2e journeys` job runs them.
+
 ## Status
 
-- `LANDING-link-first`: in progress — Claude Code · 9d6c — 2026-12-11 — branch agent/queue/front-door-link-first-runtime-20261211 (carrier recovered by D-513 after #2482/`f743ca32` merged the reference export only; nothing of §1 is built, captured or accepted yet)
+- `LANDING-link-first`: built, landing with this pull request — Claude Code · 9d6c — 2026-12-11 — branch agent/queue/front-door-link-first-runtime-20261211. §1 items 1 to 8 are built for desktop and phone in en, es and pt-BR; what was checked is in "December 11 build record" above. Open until the deploy: the live check (paste a Greenhouse link on skipwait.me, land on `/ask` with the link filled in), reported with `--report landed`.
 - `REFER-door`: todo
