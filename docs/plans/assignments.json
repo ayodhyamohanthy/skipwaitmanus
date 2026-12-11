@@ -841,7 +841,14 @@
         "AGENTS.md",
         "client/src/pages/referrer.otp.test.tsx",
         "client/src/test/goalPagesBoundary.test.ts",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/referral-title.e2e.ts",
+        "scripts/live-qa-journeys.mjs",
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.mjs",
+        "scripts/liveQaJourneyHarness.ts",
+        "scripts/liveQaSeekerJourney.test.ts",
+        "scripts/liveQaJourneys.test.ts"
       ],
       "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512). Migration 0148 applied in production (Deploy API run 48720042461, ready on c11f89dc9). Runtime on agent/queue/refer-honest-vouch-runtime: shared contract, nullable referralTransitionEvents.vouchBasis model + readiness, every acceptance entry (queue one-click, conversation, email review link, claimed /review) validates the explicit answer before any state change and stores it atomically on the genuine pending->approved event; same-answer replay returns the stored answer, a different answer is 409 vouch_conflict, legacy null stays null; accepting-account-only detail and referral packet field; field-free consent-gated counts only for a confirmed new acceptance; conflict/uncertain responses reread the authorized acceptance before claiming success. Live proof owed after deploy: referrer-journey Live QA at 1280/390 (scripts/live-qa-referrer-journey.mjs now answers the question). FIRSTVISIT-accept-confirm and ethics confirmation stay; extends VOUCH-evidence.",
       "epic": "REFER-concerns"
