@@ -18572,7 +18572,7 @@
    "lane": "alerts-migration",
    "branch": "agent/queue/alerts-migration",
    "status": "todo",
-   "syncedTo": "D-475",
+   "syncedTo": "D-511",
    "dependsOn": [
     "ALERTS-contracts"
    ],
@@ -18580,6 +18580,7 @@
    "owns": [
     "drizzle/deploy/*_seeker_job_alerts.sql",
     "e2e/seeker-job-alerts-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/ALERTS-referrer-joins.md",
     "docs/plans/assignments.json"
    ],
