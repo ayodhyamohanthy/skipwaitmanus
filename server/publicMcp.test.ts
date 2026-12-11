@@ -38,6 +38,22 @@ const call = async (app: express.Express, name: string, args?: unknown) => {
   return { response, result, text: result.content[0].text };
 };
 
+describe("search_referrals company-name typos (SEARCH-company-typos, D-498)", () => {
+  it("says which company the results are for, or offers the names it may mean, each with its request page", async () => {
+    const corrected = appWith({ search: vi.fn(async () => ({ ...answer, query: "opnai", correctedQuery: "OpenAI" })) });
+    const one = JSON.parse((await call(corrected.app, "search_referrals", { query: "opnai" })).text);
+    expect(one.showingResultsFor).toBe("OpenAI");
+    expect(one.searchedFor).toBe("opnai");
+    expect(one.didYouMean).toBeUndefined();
+    const unclear = appWith({ search: vi.fn(async () => ({ ...answer, companies: [], query: "acmz", suggestions: [{ slug: "acmd", name: "Acmd" }, { slug: "acmf", name: "Acmf" }] })) });
+    const two = JSON.parse((await call(unclear.app, "search_referrals", { query: "acmz" })).text);
+    expect(two.showingResultsFor).toBeUndefined();
+    expect(two.didYouMean).toEqual([{ name: "Acmd", slug: "acmd", requestPage: "https://skipwait.me/explore/acmd" }, { name: "Acmf", slug: "acmf", requestPage: "https://skipwait.me/explore/acmf" }]);
+    const plain = JSON.parse((await call(appWith().app, "search_referrals", { query: "openai" })).text);
+    expect("showingResultsFor" in plain || "didYouMean" in plain).toBe(false);
+  });
+});
+
 describe("public MCP protocol", () => {
   it("initializes without any token and lists exactly three read-only tools", async () => {
     const { app } = appWith();
@@ -81,7 +97,8 @@ describe("public MCP tools", () => {
     const { app, deps } = appWith();
     const { result, text } = await call(app, "search_referrals", { query: "openai", location: "Bengaluru" });
     expect(result.isError).toBeUndefined();
-    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), "Bengaluru");
+    // SEARCH-company-typos (D-498): agents get the same typo help as the search box.
+    expect(deps.search).toHaveBeenCalledWith("openai", expect.any(String), "Bengaluru", false, true);
     const body = JSON.parse(text);
     expect(body.companies[0]).toEqual({ name: "OpenAI", slug: "openai", industry: "AI research", insiders: "Request now · goes to OpenAI employees as they join", requestPage: "https://skipwait.me/explore/openai" });
     expect(body.worldwideCompanies[0]).toEqual({ name: "OpenAIRE", domain: "openaire.eu", requestPage: "https://skipwait.me/explore?q=OpenAIRE" });
