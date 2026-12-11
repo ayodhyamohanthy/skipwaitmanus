@@ -17,7 +17,8 @@ export function FearSides({ side, onChange }: { side: Side; onChange: (side: Sid
         if (isSide(next)) onChange(next);
       }}
       aria-label={copy.fears.sidesLabel}
-      className="justify-start"
+      // On the narrowest phones the two do not fit on one line, so the second goes under the first.
+      className="flex-wrap justify-start"
       data-testid="fear-sides"
     >
       {SIDES.map((option) => (

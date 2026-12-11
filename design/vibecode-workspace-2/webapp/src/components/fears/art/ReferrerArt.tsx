@@ -85,18 +85,18 @@ export function GainArt() {
   );
 }
 
-/** "I'll be flooded with strangers": at most one a day. */
+/** "I'll be flooded with strangers": not a pile of messages, crossed out here, but one request at a time. */
 export function FloodArt() {
   return (
-    <span className="grid justify-items-center gap-3">
-      <Mail className="size-8 text-g-ink" strokeWidth={1.25} />
-      <span className="flex gap-1">
-        {[0, 1, 2, 3, 4, 5, 6].map((day) => (
-          <span key={day} className="grid size-[18px] place-items-center rounded-[3px] border border-g-soft-edge bg-g-surface">
-            <span className="size-1.5 rounded-full bg-g-ink" />
-          </span>
+    <span className="flex items-center gap-4">
+      <span className="relative block h-[50px] w-[62px]">
+        {[0, 1, 2, 3].map((index) => (
+          <Mail key={index} style={{ left: index * 10, top: index * 6 }} className="absolute size-8 fill-g-surface text-g-control-edge" strokeWidth={1.25} />
         ))}
+        <span className="absolute -left-1 top-1/2 h-px w-[70px] -rotate-[32deg] bg-g-ink" />
       </span>
+      <Dash />
+      <Mail className="size-9 shrink-0 fill-g-surface text-g-ink" strokeWidth={1.25} />
     </span>
   );
 }
