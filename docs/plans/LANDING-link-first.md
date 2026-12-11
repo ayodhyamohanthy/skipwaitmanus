@@ -79,4 +79,4 @@ The owner, Dec 11 2026: "i want the globe design on main. i want the design to b
 ## Status
 
 - `LANDING-link-first`: takeover GPT-6.1 Sol · 0639 2026-12-11, home perf readiness corrected to actual GET /ask jobUrl form; red-first 152 focused tests/typecheck passed; PR #2497; current-main integration, final CI, canonical paste-to-/ask still unverified.
-- `REFER-door`: todo
+- `REFER-door`: in progress — GPT-6.1 Sol · c12a — 2026-12-11 — branch `agent/queue/refer-door`; implementation, checks and canonical proof unverified.
