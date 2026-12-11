@@ -37,10 +37,11 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`, do only its task. Use only its session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. See `docs/DELEGATION.md` §4a.
 - [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
-- [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first, no Wikidata enumeration; off/planning.
+- [Board discovery](plans/SEARCH-board-discovery.md): +4 rows, migration first; no Wikidata; off/planning.
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
-- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; source off; runtime/CI/activation unverified.
-- D-074/D-235: packet paths only; push each commit; preflight/pick after handoff. D-370/D-373: protected PR auto-merge, green required CI, no review/model gate. QA passwords: Actions secrets only.
+- [Best bets](plans/TOP-features.md): saved-profile fit, capacity tie-break; off/unverified (D-456/D-475).
+- [Prep](plans/NETWORK-growth-and-zero-begging.md): off.
+- D-074/D-235: packet paths; push each commit; preflight/pick after handoff. D-370/D-373: PR auto-merge on green required CI, no review/model gate; QA passwords in Actions secrets.
 - [Candidate contracts](plans/REFERRER-search.md): off.
 
 ## How to ship
