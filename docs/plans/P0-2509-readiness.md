@@ -83,13 +83,64 @@ Keep credentials, raw SQL errors, database/customer data and private captures
 out of public comments. Use established secure operator diagnostics; create no
 public diagnostic endpoint, secret, account or authentication bypass.
 
-Initial editable runtime-task paths, and no others:
+**Technical execution scope amendment under D-200, 2026-12-11 (before
+implementation).** The existing workflows cannot return production reconciler
+failed result keys or call the protected admin GET: `live-qa.yml` explicitly
+excludes `/admin`, while `db-rehearsal.yml`'s `session-revocations-check` runs
+metadata SQL without the actual `reconcileSchema()`. The successful rehearsal
+in §2 therefore leaves both the failed validation and raw CHECK bytes unproven.
+Extend the existing DB rehearsal workflow with a metadata-only
+`schema-reconcile-check` mode using only its current NEW DB repository
+configuration and secrets. This reversible, read-only incident tooling is an
+execution amendment, not a new numbered owner decision. Its guarded runner
+fulfills the protected-diagnosis prerequisite above by obtaining the actual
+failed statement keys or a closed driver code **before choosing any patch**;
+scope registration alone does not fulfill it.
+
+The diagnostic implementation must enforce all of these controls:
+
+- Execute the current actual reconciler from the exact pushed commit in an
+  isolated process. Acquire one mysql2 connection and run
+  `START TRANSACTION READ ONLY`; route all reconciler SQL through that connection
+  via the wrapped singleton database handle's `execute`. Apply a bounded metadata
+  SELECT guard on a database-enforced read-only transaction, supporting the
+  current queries with bounded allowlists of metadata catalogs and known SQL
+  routines, plus source-known table-name parameters. Retain query-count and time
+  limits without copying each current query into a separate SQL template. Reject
+  non-SELECT statements, multi-statements, comments, file operations, locking
+  reads, unapproved routines and application tables before calling the driver,
+  with only the exact singleton-read exception below. The four harmless
+  `getDb()` `SELECT 1` warmups occur before the wrapper and are not intercepted.
+- Read schema metadata only, except for the existing reconciler's bounded
+  `reasonsCoachControl LIMIT 2` singleton validation when its current checks
+  require it. That is the sole application-row read exception; never print its
+  values. Never read session receipts, users, customer records or other app rows.
+- Emit only a strictly validated report: `ready`/`failed`, statement keys and
+  closed allowlisted error codes, `VERSION()`, `sql_mode`,
+  `lower_case_table_names`, and `HEX(CHECK_CLAUSE)` for exactly
+  `session_revocations_user_ck`, `session_revocations_uuid_ck` and
+  `session_revocations_reason_ck`. Suppress raw module/driver logs and errors,
+  stacks, CHECK text, singleton values, secrets, hosts and the database name.
+  Unrecognized failures map to a fixed closed code, never an error message.
+- Prove the finite query guard and output redaction with focused tests before a
+  manual branch dispatch. A read-only dispatch may run this mode on that exact
+  tested, pushed commit using the existing secret transport. Production mutation
+  release gates remain unchanged; this mode cannot migrate, deploy or alter
+  readiness. No new public route, account, auth method, key, environment binding,
+  schema, setting, payment or dependency change is authorized. Original migration
+  0135 remains immutable.
+
+Editable runtime-task paths after this amendment, and no others:
 
 - `@server/schemaReconcile.ts`: the proven validation boundary only.
 - `@server/schemaReconcile.test.ts`: focused regressions and existing controls.
 - `@e2e/session-readiness.e2e.ts`: new real-MySQL boot-reconcile regression.
 - `@docs/plans/P0-2509-readiness.md`: status, diagnosis, commands and proof.
 - `@docs/BUGFREE_GATE.md`: current incident and verified recovery truth.
+- `@.github/workflows/db-rehearsal.yml`: the guarded read-only diagnostic mode.
+- `@scripts/schemaReconcileDiagnostic.ts`: finite SELECT-only execution and safe report.
+- `@scripts/schemaReconcileDiagnostic.test.ts`: query-guard and redaction proofs.
+- `@docs/plans/assignments.json`: this row's scope/status only; preserve every other row.
 
 Read only: `server/healthRoutes.ts`, `server/privateReferralRoutes.ts`,
 `server/_core/index.ts`, `server/_core/sdk.ts`, `drizzle/schema.ts`,
