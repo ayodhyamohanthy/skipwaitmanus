@@ -31,12 +31,15 @@ describe("client Sentry privacy (real SDK)", () => {
     window.history.replaceState(window.history.state, "", "/reset-password");
     await window.fetch("/api/example?email=asha%40gmail.com&token=" + TOKEN);
     captureClientError(new Error("Reset page privacy probe"));
+    const inviteSecret = "INVITE_DESCRIPTOR_SECRET_29c8";
+    captureClientError(new Error(`Unfurl failed /api/invite-unfurl?kind=invite&token=${inviteSecret}`));
     expect(await Sentry.flush(2000)).toBe(true);
 
     const everything = wire.join("\n");
     expect(everything).toContain("Reset page privacy probe");
     expect(everything).toContain('"category":"navigation"');
     expect(everything).not.toContain(TOKEN);
+    expect(everything).not.toContain(inviteSecret);
     expect(everything).not.toContain("asha%40gmail.com");
     expect(everything).not.toContain("#section");
   });
