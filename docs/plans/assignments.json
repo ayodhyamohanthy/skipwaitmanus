@@ -21360,7 +21360,9 @@
         "server/db.ts",
         "server/_core/index.ts",
         "drizzle/schema.ts",
-        "drizzle/deploy/0149_company_slug_aliases.sql"
+        "drizzle/deploy/0149_company_slug_aliases.sql",
+        "server/discoveredCompanyAdd.test.ts",
+        "server/jobsIndex.test.ts"
       ],
       "note": "SEO: 102 of 141 /explore slugs carry a sha256 tail from domainSlug(); clean rename plus 301 aliases.",
       "syncedTo": "D-513"
