@@ -247,7 +247,8 @@ describe("home snapshot trust and matching copy (D-323)", () => {
   it("contains the new fair rules and none of the retired phrases", () => {
     const html = landingSnapshot(policyLinks);
     // The fair rules as five marks (D-508 (4)), each with its line in the HTML; the detailed rules moved to /how-it-works with the proof sections.
-    for (const rule of GLOBAL_LANDING.rules) expect(html).toContain(rule.label.replace("'", "&#x27;"));
+    // React writes an apostrophe as &#x27; in the static HTML ("Referrers aren't paid").
+    for (const rule of GLOBAL_LANDING.rules) expect(html).toContain(rule.label.replace(/'/g, "&#x27;"));
     expect(html).toContain("A request is not a guaranteed referral.");
     // The detailed rules moved to /how-it-works with the proof sections.
     const howItWorks = readFileSync(join(__dirname, "../client/src/pages/goal/how-it-works/LandingProofSections.tsx"), "utf8");
