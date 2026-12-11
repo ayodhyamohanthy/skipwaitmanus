@@ -2,6 +2,7 @@ import { useEffect, useId, useState } from "react";
 import * as Dialog from "@radix-ui/react-dialog";
 import { GoalButton, GoalNum, GoalSearchInput } from "@/components/goal";
 import { jobsResultsQuerySchema, type JobsResultsFacets, type JobsResultsFilters as Filters } from "@shared/jobsResults";
+import { LocationPicker } from "@/components/location/LocationPicker";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 
@@ -49,7 +50,10 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
   const fields = (
       <div role="group" aria-label="Filter jobs" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 gdesk:grid-cols-[repeat(5,minmax(0,1fr))]">
         <FacetSelect label="Date posted" value={filters.posted} choices={POSTED_LABELS} counts={facets?.posted} onChange={value => update("posted", value)} />
-        <FacetSelect label="Location" value={filters.location} choices={Object.fromEntries(Object.keys(facets?.locations ?? {}).sort((a, b) => a.localeCompare(b)).map(key => [key, key]))} counts={facets?.locations} onChange={value => update("location", value)} />
+        <div className="min-w-0"><label className="mb-1 block min-h-5 text-g-meta text-g-ink-2" htmlFor="jobs-location-filter">Location</label>
+          <LocationPicker id="jobs-location-filter" value={filters.location ?? ""} counts={facets?.locations} onChange={value => update("location", value)} />
+          {filters.location && facets?.locations[filters.location] !== undefined ? <p className="mt-1 text-g-meta text-g-ink-2"><GoalNum>{facets.locations[filters.location]}</GoalNum> matches with other filters applied</p> : null}
+        </div>
         <FacetSelect label="Work mode" value={filters.workMode} choices={WORK_MODE_LABELS} counts={facets?.workModes} onChange={value => update("workMode", value)} />
         <FacetSelect label="Level" value={filters.level === undefined ? undefined : String(filters.level)} choices={JOB_LEVEL_LABELS} counts={facets?.levels} onChange={value => update("level", value)} />
         <FacetSelect label="Job function" value={filters.function} choices={Object.fromEntries(JOB_FUNCTIONS.map(key => [key, key]))} counts={facets?.functions} onChange={value => update("function", value)} />
