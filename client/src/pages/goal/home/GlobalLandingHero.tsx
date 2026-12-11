@@ -2,15 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
-import { LandingBar } from "@/components/landing/LandingBar";
-import { pickForLink } from "@/components/landing/linkPick";
-import { useGlobalPaste } from "@/components/landing/useGlobalPaste";
-import { requestFormHref, searchHref, useLandingBar } from "@/components/landing/useLandingBar";
 import { readJobLink } from "@/lib/jobLink/readJobLink";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot } from "./HeroLogoSlot";
+import { LandingBar } from "./LandingBar";
 import { LandingGlobe } from "./LandingGlobe";
+import { pickForLink } from "./linkPick";
+import { useGlobalPaste } from "./useGlobalPaste";
+import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
 
 /**
  * The global landing's header and hero, matching the owner's approved concept (Dec 7 2026): the 101px
