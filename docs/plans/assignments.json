@@ -3,7 +3,7 @@
  "repo": "ayodhyamohanthy/skipwaitmanus",
  "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
  "updated": "2026-12-10",
- "rules": "Order is priority. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
+ "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
  "tasks": [
   {
    "id": "P0-ask-link-signin",
@@ -350,6 +350,28 @@
    "epic": "JOBS-engine"
   },
   {
+   "id": "P0-catalog-field-clamp",
+   "title": "P0: a provider field longer than its catalogJobs column (Databricks: three locations of 349, 415 and 381 characters) fails the whole board every hour; fit every provider field to its column so the board refreshes again",
+   "row": "ROADMAP",
+   "packet": "docs/plans/JOBS-engine.md",
+   "tier": 2,
+   "lane": "p0-catalog-field-clamp",
+   "branch": "agent/queue/p0-catalog-field-clamp",
+   "status": "done",
+   "syncedTo": "D-512",
+   "dependsOn": [
+    "P0-catalog-sync-overdue"
+   ],
+   "owns": [
+    "server/jobSources/",
+    "drizzle/schema.ts",
+    "e2e/job-catalog-sync.e2e.ts",
+    "docs/plans/JOBS-engine.md"
+   ],
+   "note": "Packet docs/plans/JOBS-engine.md §3.5. P0-catalog-sync-overdue (#2478) stopped one bad board from failing the run, but the Databricks Greenhouse board still fails each hour with ER_DATA_TOO_LONG on catalogJobs.rawLocation VARCHAR(300), so its jobs stay hidden as a failing source. Fit title (300), rawLocation (300) and department (200) at the one place provider rows become catalog rows, by code point on a word boundary with an ellipsis; never change a column, never drop the posting.",
+   "epic": "JOBS-engine"
+  },
+  {
    "id": "SEARCH-universal",
    "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
    "row": "D-174",
@@ -535,7 +557,7 @@
    "tier": 2,
    "lane": "picker-priority",
    "branch": "agent/queue/picker-priority",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-511",
    "dependsOn": [],
    "owns": [
@@ -561,9 +583,9 @@
    "packet": "docs/plans/LANDING-link-first.md",
    "tier": 2,
    "lane": "front-door-link-first",
-   "branch": "agent/queue/front-door-link-first",
+   "branch": "agent/queue/front-door-link-first-runtime-20261211",
    "status": "todo",
-   "syncedTo": "D-508",
+   "syncedTo": "D-513",
    "dependsOn": [],
    "owns": [
     "client/src/pages/goal/home/GlobalLandingHero.tsx",
@@ -573,7 +595,7 @@
     "client/src/pages/landingMobileChoice.test.tsx",
     "shared/landingGlobalTrust.test.ts",
     "client/src/pages/GoalLandingV9.tsx",
-    "client/src/pages/goalLandingV9.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
     "shared/landingContent.ts",
     "client/src/pages/GoalLanding.test.tsx",
     "client/src/pages/home.snapshotParity.test.tsx",
@@ -588,10 +610,22 @@
     "client/src/components/landing/**",
     "design/goal-ui/captures/**",
     "docs/plans/LANDING-link-first.md",
-    "design/vibecode-front-door/**"
+    "design/vibecode-front-door/**",
+    "client/src/index.css",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/prerenderOutput.test.ts",
+    "e2e/mobile-v2-release.e2e.ts",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "client/public/llms.txt"
    ],
-   "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
-   "epic": "LANDING-link-first"
+   "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+   "epic": "LANDING-link-first",
+   "priority": "P0",
+   "priorityBy": "D-513"
   },
   {
    "id": "REFER-door",
@@ -734,9 +768,9 @@
    "packet": "docs/plans/REFER-concerns.md",
    "tier": 1,
    "lane": "refer-honest-vouch",
-   "branch": "agent/queue/refer-honest-vouch",
+   "branch": "agent/queue/refer-honest-vouch-runtime",
    "status": "todo",
-   "syncedTo": "D-511",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "client/src/components/goal/GoalDecisionBar.tsx",
@@ -750,9 +784,27 @@
     "server/referralVouch.test.ts",
     "drizzle/",
     "server/schemaReconcile.ts",
-    "docs/plans/REFER-concerns.md"
+    "docs/plans/REFER-concerns.md",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "server/referrerAskView.ts",
+    "client/src/pages/MyCompanyInbox.vouch.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+    "client/src/pages/ReferralConversation.vouch.test.tsx",
+    "client/src/lib/threadApi.vouch.test.ts",
+    "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+    "client/src/components/referrer/ReferralPacket.test.tsx",
+    "shared/referralPacket.test.ts",
+    "server/referrerAskView.test.ts",
+    "server/privateReferralRoutes.integration.test.ts",
+    "e2e/referral-vouch-migration.e2e.ts",
+    "docs/plans/assignments.json",
+    "docs/KIT_V4_BUILD_PLAN.md"
    ],
-   "note": "Packet docs/plans/REFER-concerns.md §3 (D-511, docs/TRUST.md). Extends VOUCH-evidence, does not replace it. If a column is needed, the migration ships first and additive; FIRSTVISIT-accept-confirm's confirm step stays.",
+   "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0148_referral_acceptance_vouch.sql (0147 went to ALERTS-migration) plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
    "epic": "REFER-concerns"
   },
   {
@@ -810,9 +862,9 @@
    "packet": "docs/plans/SEARCH-every-company.md",
    "tier": 2,
    "lane": "search-careers-site-release",
-   "branch": "agent/queue/search-careers-site-release",
+   "branch": "agent/queue/search-careers-site-acceptance-20261211",
    "status": "todo",
-   "syncedTo": "D-500",
+   "syncedTo": "D-512",
    "dependsOn": [
     "SEARCH-careers-site-detect"
    ],
@@ -825,7 +877,7 @@
     "docs/plans/SEARCH-every-company.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false); D-459: a built switch with no release row stays off. Flip only after the sandbox check in the packet. Rollback: CAREERS_SITE_ENABLED = false. D-496: moved to the top; the sandbox proof includes go-neutrinos (Neutrinos) at 1280 and 390. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-500: moved up behind P0-discovered-empty-board and P0-title-search.",
+   "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged.",
    "epic": "ROADMAP"
   },
   {
@@ -893,8 +945,8 @@
    "tier": 2,
    "lane": "jobs-index-seed-global",
    "branch": "agent/queue/jobs-index-seed-global",
-   "status": "todo",
-   "syncedTo": "D-503",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/jobsIndexSeed.ts",
@@ -985,10 +1037,12 @@
    "packet": "docs/plans/JOBS-neutrinos.md",
    "tier": 2,
    "lane": "jobs-neutrinos-board",
-   "branch": "agent/queue/jobs-neutrinos-board",
+   "branch": "agent/queue/jobs-neutrinos-fallback-acceptance-20261211",
    "status": "todo",
-   "syncedTo": "D-496",
-   "dependsOn": [],
+   "syncedTo": "D-512",
+   "dependsOn": [
+    "SEARCH-careers-site-release"
+   ],
    "owns": [
     "shared/jobSourceSeed.ts",
     "server/jobSources/seed.test.ts",
@@ -996,7 +1050,7 @@
     "shared/jobCatalog.ts",
     "docs/plans/JOBS-neutrinos.md"
    ],
-   "note": "Packet docs/plans/JOBS-neutrinos.md (D-496). Needs network access to neutrinos.com (the cloud egress proxy refused it for the registering session; the live-QA Actions runner can read it). Respect robots and board terms (D-452).",
+   "note": "D-496 packet's Dec 11 source evidence proves neutrinos.keka.com; its careers shell loads robots-disallowed /ats/documents data, so no adapter/seed. Steps 3-4 select the official careers-link fallback. D-373 (6): preserve original source-policy carrier/history; this fresh carrier owns remaining Neutrinos canonical link/request proof after SEARCH-careers-site-release really activates. No invented current jobs, workaround fetch, owner hold or completed-release claim.",
    "epic": "JOBS-neutrinos"
   },
   {
@@ -1007,8 +1061,8 @@
    "tier": 2,
    "lane": "search-company-typos",
    "branch": "agent/queue/search-company-typos",
-   "status": "todo",
-   "syncedTo": "D-498",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/companySearch.ts",
@@ -1021,6 +1075,13 @@
     "server/companyDirectoryRoutes.ts",
     "shared/search.ts",
     "client/src/pages/explore/",
+    "client/src/pages/Explore.tsx",
+    "server/publicMcp.ts",
+    "server/publicMcp.test.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "shared/companies.ts",
+    "client/public/llms.txt",
+    "docs/AGENT_READY.md",
     "docs/plans/SEARCH-company-typos.md"
    ],
    "note": "Packet docs/plans/SEARCH-company-typos.md (D-498). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
@@ -1156,8 +1217,8 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/FIRSTVISIT-fixes.md",
-   "syncedTo": "D-501",
-   "status": "todo",
+   "syncedTo": "D-512",
+   "status": "done",
    "epic": "FIRSTVISIT-fixes",
    "id": "FIRSTVISIT-directory-top-employers",
    "title": "List the employers people search first, with official domains and verified boards, through the existing admin/add-once paths (no guessed data)",
@@ -1171,7 +1232,9 @@
     "docs/DECISIONS.md",
     "docs/KIT_V4_BUILD_PLAN.md",
     "AGENTS.md",
-    "scripts/firstvisit-directory-check.mjs"
+    "scripts/firstvisit-directory-check.mjs",
+    "scripts/firstvisitDirectoryCheck.test.ts",
+    "docs/qa/firstvisit-top-employers.md"
    ],
    "note": "Packet §2.3. The directory holds 39 companies; none of Amazon, Google, Meta, Microsoft, Nvidia. D-501: widen to a curated global seed of the most-searched employers (India and global; names and official domains, public facts only), each domain proven by the D-423 lookup and admitted through the jobs-index candidate path; no guessed domain, no bulk Wikidata enumeration (D-465)."
   },
@@ -3287,7 +3350,7 @@
    "tier": 1,
    "lane": "ops-ai-durable-caps",
    "branch": "agent/queue/ops-ai-durable-caps",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-481",
    "dependsOn": [],
    "epic": "ROADMAP",
@@ -3301,7 +3364,13 @@
     "server/_core/llm.ts",
     "server/_core/llm.test.ts",
     "server/routers.ai.test.ts",
-    "server/privateReferralRoutes.integration.test.ts"
+    "server/privateReferralRoutes.integration.test.ts",
+    "server/routers.ts",
+    "server/privateReferralRoutes.ts",
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "AGENTS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
   },
@@ -4246,6 +4315,55 @@
    "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
   },
   {
+   "id": "PERF-signed-in-route-preload",
+   "title": "Referrer /inbox and /referrer-home start their page code with the HTML on slow 4G: #2178 still fails /inbox LCP 4168 ms > 4000 ms after #2479 fixed usable",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PERF-signed-in-route-preload.md",
+   "tier": 2,
+   "lane": "perf-signed-in-route-preload",
+   "branch": "agent/queue/perf-signed-in-route-preload",
+   "status": "done",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/PERF-signed-in-route-preload.md",
+    "docs/qa/perf-signed-in-route-preload.md",
+    "design/goal-ui/captures/perf-signed-in-route-preload/**"
+   ],
+   "note": "Packet docs/plans/PERF-signed-in-route-preload.md. Refs #2178 (never a closing keyword): only the QA filer closes it on a matching live pass (D-409). Prerender writes inbox.html and referrer-home.html from the app shell with each route static graph preloaded (both lazy levels for /inbox), as explore.html does. Shares routePreload.ts and prerender-public-pages.tsx with BUG-2344 (#2466): the second lander merges main and keeps both (D-314).",
+   "epic": "ROADMAP"
+  },
+  {
+   "id": "PICKER-bug-post-fix-failure",
+   "title": "Picker: a bug issue whose merged fix still fails matching live QA on a release containing the fix is handed out again (QA-automated-testers table row; #2178 reads done while still failing)",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PICKER-bug-post-fix-failure.md",
+   "tier": 2,
+   "lane": "picker-bug-post-fix-failure",
+   "branch": "agent/queue/picker-bug-post-fix-failure",
+   "status": "todo",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskBugPostFix.test.ts",
+    "scripts/nextTaskBugIssues.test.ts",
+    "scripts/queue-gate.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/scope-check.mjs",
+    "docs/plans/PICKER-bug-post-fix-failure.md",
+    "docs/plans/QA-automated-testers.md"
+   ],
+   "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour.",
+   "epic": "ROADMAP"
+  },
+  {
    "row": "ROADMAP",
    "packet": "docs/plans/GROWTH-playbook.md",
    "syncedTo": "D-475",
@@ -4255,7 +4373,8 @@
     "JOURNEY-ref-signin-footer",
     "JOURNEY-ref-allowance-pill",
     "JOURNEY-ref-label-spacing",
-    "QA-referrer-journey-live"
+    "QA-referrer-journey-live",
+    "PERF-signed-in-route-preload"
    ],
    "tier": 2,
    "id": "JOURNEY-referrer-10",
@@ -4394,18 +4513,21 @@
    "lane": "push-migration",
    "branch": "agent/queue/push-migration",
    "status": "todo",
-   "syncedTo": "D-438",
+   "syncedTo": "D-480",
    "dependsOn": [
     "PUSH-contracts"
    ],
    "owns": [
-    "drizzle/deploy/*_browser_push.sql",
+    "drizzle/deploy/0143_browser_push.sql",
     "e2e/push-migration.e2e.ts",
+    "e2e/push-migration.fixture.ts",
+    "e2e/push-migration.metadata.ts",
+    "e2e/push-migration.cases.ts",
     "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/PUSH-notifications.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Allocate the next free number against current main/open reservations only at build time; no number reserved by planning. Guarded additive SQL, complete drift checks, real-MySQL apply/replay, exact checksum and production migration proof before schema-dependent runtime. No notification backfill or activation.",
+   "note": "Built: Claude Code · db76, December 10, 2026, takeover 36821d2f7. December 7 reservation 31aba4b00 of 0143_browser_push.sql kept; main records PUSH 0143, OUTCOME 0145, ALERTS 0144, and the open RSEARCH-migration 0143 file must renumber (coordination #2363). D-438..D-480 re-read: no storage-shape change; D-475 caps apply. 0143 creates the four section 4.4 tables plus the three supplemental ENUM CHECK guards, refuses before any DDL on an incompatible parent or any non-identical existing table, and never ALTERs. The Playwright entrypoint and its fixture, metadata and constraint-case helpers (each under 300 lines) use the shared blueprint as the oracle: 34 expected red, then 34/34 green on MySQL 8.0.46; the real base prepare applies 74 then 0. Required CI and production application/checksum/schema proof remain pending before schema-dependent runtime; PUSH-backend must add the four tables to DEPLOY_OWNED_TABLES with its models. WEB_PUSH_ENABLED=false; no notification backfill, runtime change or activation.",
    "epic": "PUSH-notifications"
   },
   {
@@ -5227,6 +5349,8 @@
     "drizzle/schema.ts",
     "server/schemaReconcile.ts",
     "server/supplyRewardMigration.test.ts",
+    "e2e/supply-reward-migration.e2e.ts",
+    "docs/plans/DECISION-REVIEW.md",
     "docs/plans/FLYWHEEL.md",
     "docs/plans/assignments.json"
    ],
@@ -5269,8 +5393,8 @@
    "tier": 2,
    "lane": "flywheel-supply-ui",
    "branch": "agent/queue/flywheel-supply-ui",
-   "status": "todo",
-   "syncedTo": "D-473",
+   "status": "done",
+   "syncedTo": "D-506",
    "dependsOn": [
     "FLYWHEEL-supply-contracts"
    ],
@@ -5281,7 +5405,7 @@
     "docs/plans/FLYWHEEL.md",
     "docs/plans/assignments.json"
    ],
-   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched."
+   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched. Done (Claude Code · db76, Dec 10): make-green takeover merged current main; the earlier red e2e was the 0137 prerequisite fixed on main (BUG-2366)."
   },
   {
    "id": "FLYWHEEL-supply-reward",
@@ -6441,6 +6565,29 @@
    "epic": "ROADMAP"
   },
   {
+   "id": "SHARE-publication-migration",
+   "title": "Add the additive request-share publication receipt table",
+   "row": "ROADMAP",
+   "packet": "docs/plans/SHARE-waiting-request.md",
+   "tier": 1,
+   "lane": "share-migration",
+   "branch": "agent/queue/share-publication-migration",
+   "status": "todo",
+   "syncedTo": "D-507",
+   "dependsOn": [
+    "SHARE-migration"
+   ],
+   "owns": [
+    "drizzle/deploy/*_request_share_publications.sql",
+    "e2e/request-share-publications-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "D-507 (Dec 10): add only the requestSharePublications table locked in packet §3.1.3 (linkId INT UNSIGNED PK FK to requestShareLinks RESTRICT, companyId INT NOT NULL with no FK, publicationDigest CHAR(64) ascii_bin, createdAt DATETIME(3)). Allocate the next free migration number against main and open reservations. Guarded creation, incompatible-definition refusal, real MySQL apply-twice and populated replay, then production checksum/application proof before SHARE-storage lands schema-dependent code. Leave 0134 and its exact-column check untouched. No runtime, model, flag or data change.",
+   "epic": "ROADMAP"
+  },
+  {
    "id": "SHARE-storage",
    "title": "Persist canonical-owner quotas and hash-only revocable links",
    "row": "ROADMAP",
@@ -6449,9 +6596,10 @@
    "lane": "share-storage",
    "branch": "agent/queue/share-storage-runtime",
    "status": "todo",
-   "syncedTo": "D-480",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-migration",
+    "SHARE-publication-migration",
     "XP-request-role-title"
    ],
    "owns": [
@@ -6468,7 +6616,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. Exact pre-create preview and durable original-publication binding remain unresolved per packet 3.1.2 / #2158 comment 7482803021; obtain a compatibility-safe contract/migration ruling before relaxing that acceptance. No routing, grants, money, notification, rank or activation change.",
+   "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. D-507 (Dec 10) resolves the exact-preview/original-publication gap (packet §3.1.3): add requestSharePreviewSchema, the versioned publicationDigest, create body {operationId, publicationDigest} with 409 preview_changed (no cap slot) and 400 invalid_input for a same-operation different digest, and publicationCurrent on active owner metadata; write the requestSharePublications row with its link in create's transaction and require it plus an equal current digest on every public read/resolve. Lands after SHARE-publication-migration; may build ahead on its branch. No routing, grants, money, notification, rank or activation change.",
    "epic": "ROADMAP"
   },
   {
@@ -6480,7 +6628,7 @@
    "lane": "share-api",
    "branch": "agent/queue/share-api",
    "status": "todo",
-   "syncedTo": "D-480",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-storage"
    ],
@@ -6499,7 +6647,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; exact preview/original-publication binding must be resolved before composed implementation. Token never grants review rights; no delivery, claim, charge or notification fork.",
+   "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; D-507 (packet §3.1.3) resolves exact preview and publication binding: serve owner-only GET /api/company-referrals/:id/share-link/preview with the storage digest, accept create {operationId, publicationDigest} and map preview_changed (409) and the same-operation mismatch (400). Token never grants review rights; no delivery, claim, charge or notification fork.",
    "epic": "ROADMAP"
   },
   {
@@ -6511,7 +6659,7 @@
    "lane": "share-ui",
    "branch": "agent/queue/share-ui",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-api"
    ],
@@ -6537,7 +6685,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures.",
+   "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures. D-507: the preview shown before Create share link comes from GET …/share-link/preview and Create sends its publicationDigest; mint a fresh operationId per preview and keep it across that preview's retries; preview_changed shows the new preview; active metadata with publicationCurrent:false explains the company or role details changed and offers revoke, then a new preview.",
    "epic": "ROADMAP"
   },
   {
@@ -6549,7 +6697,7 @@
    "lane": "share-qa",
    "branch": "agent/queue/share-qa",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-ui"
    ],
@@ -6562,7 +6710,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA.",
+   "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA. D-507: prove a company rename or secondary-domain move after publication closes the token page and shows publicationCurrent:false to the owner, preview_changed takes no cap slot, and the previewed text is byte-for-byte the created post.",
    "epic": "ROADMAP"
   },
   {
@@ -7302,6 +7450,29 @@
     "docs/plans/PICKER-landed-scan-depth.md"
    ],
    "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+  },
+  {
+   "id": "PICKER-empty-landing",
+   "title": "A merged pull request whose own commits change no file is no landing, and auto-land never merges a branch with no file change (PR #2418 made D-057 .routes look landed)",
+   "row": "D-212",
+   "packet": "docs/plans/PICKER-empty-landing.md",
+   "tier": 2,
+   "lane": "picker-empty-landing",
+   "branch": "agent/queue/picker-empty-landing",
+   "status": "done",
+   "syncedTo": "D-511",
+   "dependsOn": [],
+   "epic": "D-212",
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/autoLand.mjs",
+    "scripts/nextTaskEmptyLanding.test.ts",
+    "docs/plans/PICKER-empty-landing.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+   ],
+   "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Registered by PR #2475; built by Claude Code · db76 on this branch (PR #2474), done when it lands."
   },
   {
    "id": "QA-account-menu-wait",
@@ -18113,17 +18284,118 @@
    "note": "Packet step 5: a proved work alias attaches to the existing canonical user and the code session is minted for that account with the alias as its credential; retired credentials and recycled inboxes refuse neutrally; seeker entry still refuses work-email credentials."
   },
   {
-   "id": "D-057-referrer-continuity.employment-access",
-   "title": "Current employment gates step-up, code sessions, passkeys, delivery, dispatch and documents, with the D-433 hand-back wired (cutover step 6)",
+   "id": "D-057-referrer-continuity.employment-access.guard",
+   "title": "Transaction-local current-employment assertion (readCurrentReferrerEmploymentTx, assertReferrerEmploymentAccessTx), unwired, for the employment-access callers",
    "row": "D-057-referrer-continuity",
    "packet": "docs/plans/D-057-referrer-continuity-integration.md",
    "tier": 1,
    "lane": "d057-continuity-employment-access",
    "branch": "agent/queue/d057-continuity-employment-access",
    "status": "todo",
-   "syncedTo": "D-480",
+   "syncedTo": "D-511",
    "dependsOn": [
     "D-057-referrer-continuity.session-provenance"
+   ],
+   "epic": "D-057",
+   "owns": [
+    "server/referrerEmploymentAccess.ts",
+    "server/referrerEmploymentAccess.test.ts",
+    "AGENTS.md",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "Dec 10 split of employment-access (D-223, D-373 (6)): PR #2127's existing work. Under the owner lock, read the person's current employment and refuse stale_employment unless it is verified at the exact company domain (and version when given). Unwired: no caller changes, both creation switches stay off. Landing it leaves the parent row todo on its fresh carrier."
+  },
+  {
+   "id": "D-057-referrer-continuity.employment-access.sessions",
+   "title": "After an employment change, earlier step-up proofs, work-code sessions and work-email passkeys cannot act for the new employer, and a gap has no referrer powers (cutover step 6, sessions)",
+   "row": "D-057-referrer-continuity",
+   "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+   "tier": 1,
+   "lane": "d057-continuity-employment-sessions",
+   "branch": "agent/queue/d057-continuity-employment-sessions",
+   "status": "todo",
+   "syncedTo": "D-511",
+   "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+   ],
+   "epic": "D-057",
+   "owns": [
+    "server/referrerSessionGate.ts",
+    "server/referrerSessionGate.test.ts",
+    "server/referrerSessionGate.requestId.test.ts",
+    "server/referrerStepUp.ts",
+    "server/referrerStepUp.test.ts",
+    "server/_core/passkeyLogin.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "Packet step 6, session half: the session gate and D-245 step-up compare the selected session's employment version with the current one through the guard; uses the actual D-408 passkey code, never a second one; D-245 stays separate from the standalone code login. Red-first: gap/retired OTP/passkey/step-up refusal (packet acceptance)."
+  },
+  {
+   "id": "D-057-referrer-continuity.employment-access.callers",
+   "title": "Delivery, review dispatch, document access and the claim/allocation/accept paths assert current employment before their request locks (cutover step 6, callers)",
+   "row": "D-057-referrer-continuity",
+   "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+   "tier": 1,
+   "lane": "d057-continuity-employment-callers",
+   "branch": "agent/queue/d057-continuity-employment-callers",
+   "status": "todo",
+   "syncedTo": "D-511",
+   "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+   ],
+   "epic": "D-057",
+   "owns": [
+    "server/coverageDelivery.ts",
+    "server/referralReviewDispatch.ts",
+    "server/referrerDocumentAccess.ts",
+    "server/db.ts",
+    "server/referrerEmploymentCallers.test.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "Packet step 6 and employment handoff: assertCurrentEmploymentTx precedes request locks in claim/allocation/accept/grant/dispatch; no new referrer notification, email/Slack link, queue allocation or share-card access derives from ended employment. server/db.ts: the lock order of those transitions only (shared file, D-309/D-314). Preserve delivery, privacy and recovery logic; no money rule changes."
+  },
+  {
+   "id": "D-057-referrer-continuity.employment-access.handback",
+   "title": "The D-433 old-company hand-back inside the employment transaction: open claims and allocations lapse to colleagues, grants revoked, pending review sends cancelled, reopened requests redelivered by key; notices after commit",
+   "row": "D-057-referrer-continuity",
+   "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+   "tier": 1,
+   "lane": "d057-continuity-employment-handback",
+   "branch": "agent/queue/d057-continuity-employment-handback",
+   "status": "todo",
+   "syncedTo": "D-511",
+   "dependsOn": [
+    "D-057-referrer-continuity.employment-access.guard"
+   ],
+   "epic": "D-057",
+   "owns": [
+    "server/referrerEmploymentHandBack.ts",
+    "server/referrerEmploymentHandBack.test.ts",
+    "server/db.ts",
+    "docs/plans/D-057-referrer-continuity-integration.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "Packet 'Old-company hand-back (D-433)' and D-480 (2)(d): handBackOldWorkTx returns the strict count-only EmploymentDisposition; reuse the D-038 lapse/referred-lapse transitions in server/db.ts (credit stays with the reopened request, D-076 (1)), grant revocation, cancel-before-send and keyed redelivery; same lock order, one transaction, no network call inside it; in-app notifications in the transaction and the D-060-capped email after commit via the operationalActivityLogs daily key (no migration). Wiring into referrerDocumentAccess/referralReviewDispatch/coverageDelivery is shared with .callers."
+  },
+  {
+   "id": "D-057-referrer-continuity.employment-access",
+   "title": "Current employment gates step-up, code sessions, passkeys, delivery, dispatch and documents, with the D-433 hand-back wired (cutover step 6)",
+   "row": "D-057-referrer-continuity",
+   "packet": "docs/plans/D-057-referrer-continuity-integration.md",
+   "tier": 1,
+   "lane": "d057-continuity-employment-access",
+   "branch": "agent/queue/d057-continuity-employment-access-compose",
+   "status": "todo",
+   "syncedTo": "D-511",
+   "dependsOn": [
+    "D-057-referrer-continuity.session-provenance",
+    "D-057-referrer-continuity.employment-access.guard",
+    "D-057-referrer-continuity.employment-access.sessions",
+    "D-057-referrer-continuity.employment-access.callers",
+    "D-057-referrer-continuity.employment-access.handback"
    ],
    "epic": "D-057",
    "owns": [
@@ -18144,7 +18416,7 @@
     "AGENTS.md",
     "server/referrerEmploymentAccess.test.ts"
    ],
-   "note": "Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed)."
+   "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed)."
   },
   {
    "id": "D-057-referrer-continuity.enrollment-cutover",
@@ -18444,7 +18716,7 @@
    "lane": "alerts-migration",
    "branch": "agent/queue/alerts-migration",
    "status": "todo",
-   "syncedTo": "D-475",
+   "syncedTo": "D-511",
    "dependsOn": [
     "ALERTS-contracts"
    ],
@@ -18452,6 +18724,7 @@
    "owns": [
     "drizzle/deploy/*_seeker_job_alerts.sql",
     "e2e/seeker-job-alerts-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/ALERTS-referrer-joins.md",
     "docs/plans/assignments.json"
    ],
@@ -18572,8 +18845,8 @@
    "tier": 1,
    "lane": "trust-scoring-migration",
    "branch": "agent/queue/trust-scoring-migration",
-   "status": "todo",
-   "syncedTo": "D-478",
+   "status": "done",
+   "syncedTo": "D-506",
    "dependsOn": [
     "TRUST-scoring-contracts"
    ],

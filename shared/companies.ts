@@ -9,6 +9,7 @@
 // carry referrer counts, ids or names. Every client and server boundary parses
 // with these schemas; nothing else defines a company shape.
 import { z } from "zod";
+import { companyTypoFields } from "./companyTypos";
 import { isCorporateEmailDomain } from "./const";
 
 export const COMPANY_SLUG_PATTERN = /^[a-z0-9-]{1,48}$/;
@@ -157,7 +158,8 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 }
 
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
-export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
+/** `exact=1` (SEARCH-company-typos, D-498): the typed words exactly, no typo correction. */
+export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80), exact: z.literal("1").optional() });
 
 /** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
  * Kept with discovery contracts so both search responses share it without an import cycle. */
@@ -188,4 +190,6 @@ export const companySearchResponseSchema = z.object({
   /** Present whenever discovery ran: "degraded" means the discovery portion is incomplete (rate limit, budget, saturation or an upstream failure) and the answer must not be publicly cached; directory results are unaffected either way. */
   discoveryState: z.enum(["ok", "degraded"]).optional(),
   discoveryDegradedReason: z.enum(["rate_limited", "busy", "unavailable"]).optional(),
+  /** SEARCH-company-typos (D-498): only when no company matched; older readers strip these unknown keys. */
+  ...companyTypoFields,
 });
