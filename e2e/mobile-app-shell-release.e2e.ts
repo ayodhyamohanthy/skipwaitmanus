@@ -57,6 +57,13 @@ async function isolate(context: BrowserContext) {
   });
 }
 
+// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
+// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
+async function searchFromLanding(page: Page, words: string): Promise<void> {
+  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
+  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+}
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
@@ -181,9 +188,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
-      const search = page.getByRole("searchbox").first();
-      await search.fill(companyName);
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await searchFromLanding(page, companyName);
       await expect(page).toHaveURL(/\/explore/);
       await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
