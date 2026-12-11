@@ -2,7 +2,7 @@ import { cn } from "@/lib/utils";
 
 /**
  * Status is a dot plus text in one hue, never a fill or a badge (DESIGN.md
- * rule 5). `quiet` is for something not started; `ink` for something plain.
+ * rule 5). `quiet` is for something not started; `ink` for something ready.
  */
 export type GoalStatusTone = "quiet" | "ink" | "pending" | "done" | "ended";
 
@@ -16,9 +16,9 @@ const TONES: Record<GoalStatusTone, string> = {
 
 export function GoalStatus({ tone, label, className }: { tone: GoalStatusTone; label: string; className?: string }) {
   return (
-    <span data-testid="goal-status" className={cn("inline-flex items-center gap-2 text-g-meta", TONES[tone], className)}>
+    <p data-testid="goal-status" className={cn("inline-flex items-center gap-2 text-g-meta", TONES[tone], className)}>
       <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
       {label}
-    </span>
+    </p>
   );
 }

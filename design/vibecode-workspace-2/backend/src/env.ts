@@ -8,6 +8,8 @@ const envSchema = z.object({
   // Server Configuration
   PORT: z.string().optional().default("3000"),
   NODE_ENV: z.string().optional(),
+  // The live SkipWait site whose public search and job-link lookups we read.
+  SKIPWAIT_API_BASE: z.string().url().optional().default("https://skipwait.me"),
 });
 
 /**

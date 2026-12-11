@@ -3,11 +3,14 @@
 
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Get referred by a verified employee · skipwait.me</title>
-  <meta name="description" content="Job referrals on merit. A private request goes only to verified employees at that company, names stay hidden until one accepts, and the employee always decides." />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Get referred by people who work there · skipwait.me</title>
+  <meta name="description" content="Paste the link to the job you want. A verified employee at that company can refer you. Your name and resume stay private until one accepts." />
   <meta name="author" content="skipwait.me" />
   <meta name="theme-color" content="#ffffff" />
+  <meta name="color-scheme" content="light" />
+  <!-- A preview of skipwait.me's front door: keep it out of search results so it never competes with the live site. -->
+  <meta name="robots" content="noindex, nofollow" />
 
   <link rel="icon" type="image/svg+xml" href="/brand/favicon.svg" />
   <link rel="icon" type="image/png" sizes="32x32" href="/brand/favicon-32.png" />
@@ -16,19 +19,34 @@
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap" rel="stylesheet" />
 
-  <meta property="og:title" content="Get referred by a verified employee · skipwait.me" />
-  <meta property="og:description" content="Job referrals on merit. Private until an employee says yes, and the employee always decides." />
+  <meta property="og:title" content="Get referred by people who work there" />
+  <meta property="og:description" content="Paste the link to the job you want. A verified employee at that company can refer you. Your name and resume stay private until one accepts." />
   <meta property="og:type" content="website" />
+  <meta property="og:site_name" content="skipwait.me" />
   <meta property="og:image" content="/brand/og.png" />
 
   <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="Get referred by people who work there" />
+  <meta name="twitter:description" content="Paste the link to the job you want. A verified employee at that company can refer you." />
   <meta name="twitter:image" content="/brand/og.png" />
 </head>
 
 <body>
   <div id="root"></div>
+
+  <!-- Without scripts the page still does its one job: a plain form that opens the live request form with the link in it. -->
+  <noscript>
+    <main style="max-width:560px;margin:48px auto;padding:0 20px;font-family:system-ui,sans-serif;color:#0a0a0a;line-height:1.5">
+      <h1 style="font-size:40px;line-height:1.08;letter-spacing:-0.04em;font-weight:500;margin:0 0 24px">Get referred by people who work there.</h1>
+      <form action="https://skipwait.me/ask" method="get" style="display:flex;gap:8px">
+        <label for="noscript-job-link" style="position:absolute;left:-9999px">Job link</label>
+        <input id="noscript-job-link" name="jobUrl" type="url" required placeholder="Paste job link" style="box-sizing:border-box;flex:1;min-width:0;height:48px;padding:0 12px;border:1px solid #8a8a8a;border-radius:8px;font-size:16px" />
+        <button type="submit" style="height:48px;padding:0 20px;border:0;border-radius:6px;background:#0a0a0a;color:#ffffff;font-size:16px;font-weight:500">Request a referral</button>
+      </form>
+    </main>
+  </noscript>
+
   <script type="module" src="/src/main.tsx"></script>
 </body>
 

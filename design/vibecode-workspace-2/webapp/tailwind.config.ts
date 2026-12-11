@@ -112,6 +112,8 @@ export default {
         "g-control": "6px",
         "g-tile": "8px",
         "g-popover": "12px",
+        // A card on the globe: its corner grows and shrinks with the globe.
+        "sw-card": "var(--sw-card-radius)",
       },
       fontFamily: {
         "g-sans": ['"Instrument Sans"', "system-ui", "sans-serif"],
@@ -124,14 +126,17 @@ export default {
         "g-body": ["16px", { lineHeight: "24px", letterSpacing: "0", fontWeight: "400" }],
         "g-label": ["14px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "600" }],
         "g-meta": ["13px", { lineHeight: "20px", letterSpacing: "0.01em", fontWeight: "500" }],
+        "g-badge": ["12px", { lineHeight: "16px", letterSpacing: "0.02em", fontWeight: "500" }],
         "g-mono": ["13px", { lineHeight: "20px", letterSpacing: "0", fontWeight: "500" }],
         // Landing scale: the owner-approved Dec 7 concept's own values, phone to desktop.
         "sw-hero-sm": ["clamp(32px, 10.26vw, 54px)", { lineHeight: "1.125", letterSpacing: "-0.045em", fontWeight: "500" }],
         "sw-hero-md": ["clamp(40px, 7.2vw, 62px)", { lineHeight: "1.053", letterSpacing: "-0.0474em", fontWeight: "500" }],
         "sw-hero": ["clamp(45px, 5.28vw, 76px)", { lineHeight: "1.053", letterSpacing: "-0.0474em", fontWeight: "500" }],
-        "sw-story": ["clamp(30px, 4.4vw, 56px)", { lineHeight: "1.07", letterSpacing: "-0.038em", fontWeight: "500" }],
+        "sw-story": ["clamp(34px, 4.4vw, 56px)", { lineHeight: "1.05", letterSpacing: "-0.038em", fontWeight: "500" }],
         "sw-step": ["19px", { lineHeight: "26px", letterSpacing: "-0.01em", fontWeight: "500" }],
         "sw-input": ["17px", { lineHeight: "24px", letterSpacing: "0", fontWeight: "400" }],
+        // The plain BETA tag: letterspaced, never a pill.
+        "sw-tag": ["12px", { lineHeight: "16px", letterSpacing: "0.12em", fontWeight: "500" }],
       },
       spacing: {
         "sw-gutter": "var(--sw-gutter)",
@@ -141,6 +146,11 @@ export default {
       maxWidth: {
         "sw-page": "1296px",
         "sw-read": "720px",
+        // The link's own card at the middle of the globe.
+        "sw-pick": "76%",
+      },
+      transitionProperty: {
+        "sw-card": "transform, opacity, border-color",
       },
       boxShadow: {
         "g-focus": "var(--g-focus-ring)",
@@ -148,6 +158,7 @@ export default {
       },
       transitionTimingFunction: {
         "g-out": "cubic-bezier(0, 0, 0.2, 1)",
+        "g-in": "cubic-bezier(0.4, 0, 1, 1)",
         // A quick settle for things a person just moved or pressed.
         "sw-settle": "cubic-bezier(0.22, 1, 0.36, 1)",
       },
@@ -177,6 +188,10 @@ export default {
           from: { opacity: "0", transform: "translateY(4px)" },
           to: { opacity: "1", transform: "none" },
         },
+        // Only a start: a card arrives at whatever it should be then, full or stepped back.
+        "sw-card-in": {
+          from: { opacity: "0", transform: "scale(0.9)" },
+        },
       },
       animation: {
         "accordion-down": "accordion-down var(--g-dur-drawer) cubic-bezier(0, 0, 0.2, 1)",
@@ -184,6 +199,10 @@ export default {
         "g-rise": "g-rise var(--g-dur-page) cubic-bezier(0, 0, 0.2, 1) both",
         "g-fade-in": "g-fade-in var(--g-dur-menu) cubic-bezier(0, 0, 0.2, 1) both",
         "g-settle": "g-settle var(--g-dur-drawer) cubic-bezier(0, 0, 0.2, 1) both",
+        // "backwards": hidden until its turn, then its own hover and dim states apply again.
+        "sw-card-in": "sw-card-in var(--g-dur-page) cubic-bezier(0.22, 1, 0.36, 1) backwards",
+        // The globe art arrives after first paint and fades in over the outline that held its place.
+        "sw-globe-in": "g-fade-in var(--sw-dur-globe) cubic-bezier(0, 0, 0.2, 1) both",
       },
     },
   },

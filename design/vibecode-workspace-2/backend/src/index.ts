@@ -2,7 +2,9 @@ import "@vibecodeapp/proxy"; // DO NOT REMOVE OTHERWISE VIBECODE PROXY WILL NOT 
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import "./env";
-import { sampleRouter } from "./routes/sample";
+import { searchRouter } from "./routes/search";
+import { jobLinkRouter } from "./routes/jobLink";
+import { rateLimit } from "./lib/rateLimit";
 import { logger } from "hono/logger";
 import { checkDatabase } from "./health";
 
@@ -40,8 +42,10 @@ app.get("/health", async (c) => {
   }
 });
 
-// Routes
-app.route("/api/sample", sampleRouter);
+// Routes. Both read the live SkipWait site, so one client gets a modest shared budget.
+app.use("/api/*", rateLimit({ limit: 40, windowMs: 60_000 }));
+app.route("/api/search", searchRouter);
+app.route("/api/job-link", jobLinkRouter);
 
 const port = Number(process.env.PORT) || 3000;
 

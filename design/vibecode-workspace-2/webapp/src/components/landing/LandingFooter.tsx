@@ -1,39 +1,36 @@
-import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
+import { GoalBrandMark } from "@/components/goal";
 import { copy } from "@/lib/copy";
 import { skipwaitLinks } from "@/lib/skipwait";
 
-const text = copy.footer;
-
-const LINKS: ReadonlyArray<readonly [label: string, href: string]> = [
-  [text.links.howItWorks, skipwaitLinks.howItWorks],
-  [text.links.pricing, skipwaitLinks.pricing],
-  [text.links.help, skipwaitLinks.help],
-  [text.links.terms, skipwaitLinks.terms],
-  [text.links.privacy, skipwaitLinks.privacy],
-  [text.links.refunds, skipwaitLinks.refunds],
+const LINKS: ReadonlyArray<{ href: string; label: string }> = [
+  { href: skipwaitLinks.howItWorks, label: copy.footer.links.howItWorks },
+  { href: skipwaitLinks.pricing, label: copy.footer.links.pricing },
+  { href: skipwaitLinks.help, label: copy.footer.links.help },
+  { href: skipwaitLinks.terms, label: copy.footer.links.terms },
+  { href: skipwaitLinks.privacy, label: copy.footer.links.privacy },
 ];
 
-/** The foot of the page: the mark, two true lines, and the live site's own pages. */
+/** One quiet line to close: the lockup and the live site's own pages, where the detail lives. */
 export function LandingFooter() {
   return (
-    <footer className="border-t border-g-hairline">
-      <div className="sw-width flex flex-col gap-8 py-10 glap:flex-row glap:items-end glap:justify-between">
-        <div>
-          <GoalBrandMark className="w-32 gdesk:w-36" />
-          <p className="mt-4 text-g-meta text-g-ink-3">
-            {text.madeWithCare} {text.qualifier}
-          </p>
-        </div>
-        <ul className="flex flex-wrap gap-x-6 gap-y-1">
-          {LINKS.map(([label, href]) => (
-            <li key={href}>
-              <a href={href} target="_blank" rel="noopener" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 transition-colors duration-g-hover ease-g-out hover:text-g-ink">
-                {label}
-                <span className="sr-only">{copy.nav.newTab}</span>
-              </a>
-            </li>
+    <footer className="border-t border-g-hairline" data-testid="landing-footer">
+      <div className="sw-width flex flex-col gap-3 py-7 gdesk:flex-row gdesk:items-center gdesk:justify-between gdesk:gap-8">
+        <GoalBrandMark className="w-32 gdesk:w-32" />
+        <nav aria-label={copy.brand.name} className="flex flex-wrap gap-x-6">
+          {LINKS.map((link) => (
+            <a
+              key={link.label}
+              href={link.href}
+              target="_blank"
+              rel="noopener"
+              className="inline-flex min-h-11 items-center rounded-g-keycap text-g-label font-normal text-g-ink-2 underline-offset-4 hover:text-g-ink hover:underline"
+            >
+              {link.label}
+              <span className="sr-only">{copy.nav.newTab}</span>
+            </a>
           ))}
-        </ul>
+        </nav>
+        <p className="text-g-meta font-normal text-g-ink-3">{copy.footer.madeWithCare}</p>
       </div>
     </footer>
   );

@@ -1,47 +1,53 @@
+import { Plus, type LucideIcon } from "lucide-react";
 import { useState } from "react";
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 
-import { RuleMark } from "@/components/landing/RuleMark";
-import { copy, sideCopy } from "@/lib/copy";
-import type { Side } from "@/lib/sides";
-import { cn } from "@/lib/utils";
+export interface Mark {
+  id: string;
+  icon: LucideIcon;
+  label: string;
+  /** The one line behind the mark. */
+  line: string;
+}
 
 /**
- * The fair rules as five marks. A mark is pressed to read its one line, so the
- * page stays a row of pictures until someone asks for the words.
+ * A row of marks on the black band. Each is a picture and two or three words;
+ * pressing one shows the single line behind it, so the page stays quiet until
+ * someone wants the detail. The line's place is kept, so nothing jumps.
  */
-export function MarkList({ side }: { side: Side }) {
-  const rules = sideCopy[side].rules;
-  const [activeId, setActiveId] = useState<string>(rules[0].id);
-  const active = rules.find((rule) => rule.id === activeId) ?? rules[0];
+export function MarkList({ label, marks, testId }: { label: string; marks: readonly Mark[]; testId: string }) {
+  const [openId, setOpenId] = useState<string>("");
+  const open = marks.find((mark) => mark.id === openId) ?? null;
 
   return (
-    <div className="mt-8 glap:mt-10">
-      <div role="group" aria-label={copy.rules.heading} className="grid grid-cols-5 gap-2 gdesk:gap-4">
-        {rules.map((rule) => {
-          const current = rule.id === active.id;
-          return (
-            <button key={rule.id} type="button" aria-pressed={current} data-testid={`rule-${rule.id}`} onClick={() => setActiveId(rule.id)} className="group flex flex-col items-start gap-3 rounded-g-tile text-left">
-              <span
-                className={cn(
-                  "flex aspect-square w-full max-w-[76px] items-center justify-center rounded-g-tile border bg-g-surface transition-colors duration-g-hover ease-g-out",
-                  current ? "border-g-ink" : "border-g-hairline group-hover:border-g-control-edge",
-                )}
-              >
-                <RuleMark id={rule.id} />
-              </span>
-              <span className={cn("hidden pr-1 text-g-meta transition-colors duration-g-hover ease-g-out gdesk:block", current ? "text-g-ink" : "text-g-ink-3 group-hover:text-g-ink")}>{rule.title}</span>
-              <span className="sr-only gdesk:hidden">{rule.title}</span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div aria-live="polite" className="mt-6 border-t border-g-hairline pt-5" data-testid="rule-line">
-        <div key={active.id} className="animate-g-settle">
-          <p className="text-sw-step text-g-ink">{active.title}</p>
-          <p className="mt-1.5 max-w-[58ch] text-g-body text-g-ink-2">{active.line}</p>
-        </div>
-      </div>
+    <div data-testid={testId}>
+      <ToggleGroup
+        type="single"
+        value={openId}
+        onValueChange={setOpenId}
+        aria-label={label}
+        className="grid grid-cols-1 justify-stretch gap-x-6 gap-y-1 min-[420px]:grid-cols-2 gdesk:grid-cols-3 glap:grid-cols-5"
+      >
+        {marks.map(({ id, icon: Icon, label: name }) => (
+          <ToggleGroupItem
+            key={id}
+            value={id}
+            data-testid={`${testId}-${id}`}
+            className="group h-auto min-h-11 justify-start gap-2.5 whitespace-normal px-0 py-2 text-left text-g-label font-normal text-g-inverse-muted hover:text-g-ink-inverse data-[state=on]:bg-transparent data-[state=on]:text-g-ink-inverse gdesk:h-auto"
+          >
+            <Icon aria-hidden="true" className="size-5 shrink-0 text-g-ink-inverse" strokeWidth={1.5} />
+            <span className="min-w-0">{name}</span>
+            <Plus aria-hidden="true" className="size-3.5 shrink-0 transition-transform duration-g-menu ease-g-out group-data-[state=on]:rotate-45" strokeWidth={1.75} />
+          </ToggleGroupItem>
+        ))}
+      </ToggleGroup>
+      <p aria-live="polite" data-testid={`${testId}-line`} className="mt-4 min-h-20 max-w-sw-read text-g-body text-g-ink-inverse gdesk:min-h-12">
+        {open ? (
+          <span key={open.id} className="block animate-g-settle">
+            {open.line}
+          </span>
+        ) : null}
+      </p>
     </div>
   );
 }
