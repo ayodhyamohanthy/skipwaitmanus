@@ -9,7 +9,7 @@
 | Risk / lane | Tier 1: boot identity/schema validation; `release-readiness` |
 | Runtime carrier | `agent/queue/p0-2509-readiness`, absent on origin at registration |
 | Dependencies | None; secure diagnosis is a repair prerequisite, not a queue dependency |
-| Checked against | `590e0bf78dc66aae39fa4994a053eb41250fbc60`, 2026-12-11; decisions through D-513 |
+| Checked against | `aad762a7fbe38aea9de61a87c880f628668f80c1`, 2026-12-11; decisions through D-513 |
 | Authority | D-019 restoration, D-200 packet registration, D-212 incident repair, D-370 required CI, D-497 release proof without date gates, D-509 computed P0 |
 
 ## 1. Human moment and 10/10 precheck
@@ -66,6 +66,19 @@ Evidence as of 2026-12-11, approximately 12:00 UTC; [public diagnostic update](h
   establish the exact admin failed check or raw driver values before choosing a fix.
 - Incident #2509 remains open and unassigned. Registration claims no runtime
   owner, implementation, fix, recovery dispatch or restored readiness.
+- Registered-carrier contributions by GPT-6.1 Sol · 16d8 are retained in claim
+  `954e0d4f9`, ownership record `4db7e70c2` and diagnostic scope amendment
+  `86a418e8e`. GPT-6.1 Sol · d91e took over in `74b5a941d`; this does not
+  discard the prior diagnosis or controls.
+- Accepted [#2516](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2516)
+  predecessor work by GPT-6.1 Sol · 4042 is published on
+  `agent/bug/2509-p0-api-readiness-fails-during-session-revocation-schema-validation`
+  at `0b128659e3918563c24d4ff9cd3fb44b1e285316`. Its incident evidence records
+  the repair, unit regressions and actual-validator MySQL E2E results, with
+  `lower_case_table_names=2` locally. Preserve that source and evidence through
+  a separate history-preserving merge after the main merge is committed.
+  Those recorded results do not prove the newly integrated tree, production
+  case mode 1, protected reconciler diagnosis or canonical restoration.
 
 Read-only source boundaries at this base: `validateSessionRevocationsSchema`
 and `reconcileSchema` in `server/schemaReconcile.ts`; the latter checks the full
@@ -83,18 +96,92 @@ Keep credentials, raw SQL errors, database/customer data and private captures
 out of public comments. Use established secure operator diagnostics; create no
 public diagnostic endpoint, secret, account or authentication bypass.
 
-Initial editable runtime-task paths, and no others:
+**Technical execution scope amendment under D-200, 2026-12-11 (before
+implementation).** The existing workflows cannot return production reconciler
+failed result keys or call the protected admin GET: `live-qa.yml` explicitly
+excludes `/admin`, while `db-rehearsal.yml`'s `session-revocations-check` runs
+metadata SQL without the actual `reconcileSchema()`. The successful rehearsal
+in §2 therefore leaves both the failed validation and raw CHECK bytes unproven.
+Extend the existing DB rehearsal workflow with a metadata-only
+`schema-reconcile-check` mode using only its current NEW DB repository
+configuration and secrets. This reversible, read-only incident tooling is an
+execution amendment, not a new numbered owner decision. Its guarded runner
+fulfills the protected-diagnosis prerequisite above by obtaining the actual
+failed statement keys or a closed driver code **before choosing any patch**;
+scope registration alone does not fulfill it.
+
+The diagnostic implementation must enforce all of these controls:
+
+- Execute the current actual reconciler from the exact pushed commit in an
+  isolated process. Acquire one mysql2 connection and run
+  `START TRANSACTION READ ONLY`; route all reconciler SQL through that connection
+  via the wrapped singleton database handle's `execute`. Apply a bounded metadata
+  SELECT guard on a database-enforced read-only transaction, supporting the
+  current queries with bounded allowlists of metadata catalogs and known SQL
+  routines, plus source-known table-name parameters. Retain query-count and time
+  limits without copying each current query into a separate SQL template. Reject
+  non-SELECT statements, multi-statements, comments, file operations, locking
+  reads, unapproved routines and application tables before calling the driver,
+  with only the exact singleton-read exception below. The four harmless
+  `getDb()` `SELECT 1` warmups occur before the wrapper and are not intercepted.
+- Read schema metadata only, except for the existing reconciler's bounded
+  `reasonsCoachControl LIMIT 2` singleton validation when its current checks
+  require it. That is the sole application-row read exception; never print its
+  values. Never read session receipts, users, customer records or other app rows.
+- Emit only a strictly validated report: `ready`/`failed`, statement keys and
+  closed allowlisted error codes, `VERSION()`, `sql_mode`,
+  `lower_case_table_names`, and `HEX(CHECK_CLAUSE)` for exactly
+  `session_revocations_user_ck`, `session_revocations_uuid_ck` and
+  `session_revocations_reason_ck`. Suppress raw module/driver logs and errors,
+  stacks, CHECK text, singleton values, secrets, hosts and the database name.
+  Unrecognized failures map to a fixed closed code, never an error message.
+- Prove the finite query guard and output redaction with focused tests before a
+  manual branch dispatch. A read-only dispatch may run this mode on that exact
+  tested, pushed commit using the existing secret transport. Production mutation
+  release gates remain unchanged; this mode cannot migrate, deploy or alter
+  readiness. No new public route, account, auth method, key, environment binding,
+  schema, setting, payment or dependency change is authorized. Original migration
+  0135 remains immutable.
+
+**Predecessor integration scope amendment under D-200, 2026-12-11 (before
+integration).** Add the published `e2e/session-revocation-schema.e2e.ts` and
+`docs/qa/incident-2509.md` to integrate accepted #2516 source and evidence on
+this registered carrier. Retain the diagnostic paths and controls above.
+Merge main `aad762a7fbe38aea9de61a87c880f628668f80c1` first without rewriting
+history, commit it, then merge predecessor head
+`0b128659e3918563c24d4ff9cd3fb44b1e285316` separately. This scope amendment
+itself edits no runtime source and claims no new test or release result.
+
+**Diagnostic helper scope amendment under D-200, 2026-12-11 (before
+implementation).** Add only `scripts/schemaReconcileDiagnosticGuard.ts` for
+the bounded SQL lexer/allowlist, `scripts/schemaReconcileDiagnosticGuard.test.ts`
+for rejection/acceptance proof and `scripts/schemaReconcileDiagnosticReport.ts`
+for the strict closed safe report. Keep guarded execution, SQL admission and
+report contracts individually below 300 lines under AGENTS.md; the existing
+`schemaReconcileDiagnostic.ts` and its test remain the runner and runner tests.
+All helpers implement only the existing read-only mode and controls above;
+this split grants no additional authority or broader file ownership.
+
+Editable runtime-task paths after these amendments, and no others:
 
 - `@server/schemaReconcile.ts`: the proven validation boundary only.
 - `@server/schemaReconcile.test.ts`: focused regressions and existing controls.
 - `@e2e/session-readiness.e2e.ts`: new real-MySQL boot-reconcile regression.
+- `@e2e/session-revocation-schema.e2e.ts`: published actual-validator regression from #2516.
+- `@docs/qa/incident-2509.md`: published predecessor diagnosis, contributions and proof.
 - `@docs/plans/P0-2509-readiness.md`: status, diagnosis, commands and proof.
 - `@docs/BUGFREE_GATE.md`: current incident and verified recovery truth.
+- `@.github/workflows/db-rehearsal.yml`: the guarded read-only diagnostic mode.
+- `@scripts/schemaReconcileDiagnostic.ts`: guarded read-only diagnostic runner.
+- `@scripts/schemaReconcileDiagnostic.test.ts`: runner and output-redaction proofs.
+- `@scripts/schemaReconcileDiagnosticGuard.ts`: bounded SQL lexer and SELECT allowlist.
+- `@scripts/schemaReconcileDiagnosticGuard.test.ts`: SQL rejection/acceptance proof.
+- `@scripts/schemaReconcileDiagnosticReport.ts`: strict closed safe report contract.
+- `@docs/plans/assignments.json`: this row's scope/status only; preserve every other row.
 
 Read only: `server/healthRoutes.ts`, `server/privateReferralRoutes.ts`,
 `server/_core/index.ts`, `server/_core/sdk.ts`, `drizzle/schema.ts`,
-`drizzle/deploy/0135_session_revocations.sql`,
-`e2e/session-revocation-schema.e2e.ts`, `e2e/playwright.config.ts` and
+`drizzle/deploy/0135_session_revocations.sql`, `e2e/playwright.config.ts` and
 `docs/DEPLOY.md`. Applied migrations, including 0135, are immutable.
 
 If exact diagnosis needs any different target or mandated current-doc update,
@@ -161,4 +248,4 @@ bypass, destructive DDL, migration edit or Container application deletion.
 
 ## Status
 
-`P0-2509-readiness`: unverified — docs-only registration; no runtime owner or fix; secure diagnosis, real-MySQL reproduction, protected CI and canonical recovery proof remain.
+`P0-2509-readiness`: in progress — takeover by GPT-6.1 Sol · d91e — 2026-12-11 — branch agent/queue/p0-2509-readiness; main aad762a7 integrated in 0f8b5e3a1, published #2516 source 0b128659 integrated in staged history-preserving merge pending primary commit; focused five-file suite passed 193 tests (69.46 s), typecheck exited 2 on out-of-scope goal-ui/content.json imports and CompanyClaim.tsx implicit-any; protected diagnosis, integrated real-MySQL regression, global typecheck and release proof pending.
