@@ -46,7 +46,13 @@ describe("classifySearch", () => {
 
   it("missing: nothing listed and nothing discovered; a failed request is unknown, never missing", () => {
     expect(classifySearch(amazon, answer({})).verdict).toBe("missing");
+    expect(classifySearch(amazon, answer({ discoveryState: "ok" })).verdict).toBe("missing");
     expect(classifySearch(amazon, null).verdict).toBe("unknown");
+  });
+
+  it("degraded: a worldwide lookup that did not finish says nothing about the employer, so it is never missing", () => {
+    expect(classifySearch(amazon, answer({ discoveryState: "degraded" })).verdict).toBe("degraded");
+    expect(classifySearch(amazon, answer({ discoveryState: "degraded", discovered: [{ name: "Amazon", domain: "amazon.com" }] })).verdict).toBe("discovered-official");
   });
 });
 
