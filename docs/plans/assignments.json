@@ -1287,8 +1287,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-513",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-location-facets",
       "title": "One filter option per place (Dublin), no 'LOCATION' placeholder",
@@ -1305,9 +1305,41 @@
         "server/jobPlaces.ts",
         "server/jobPlaceFilter.ts",
         "server/jobExplorerStore.ts",
-        "server/jobSources/sync.ts"
+        "server/jobSources/sync.ts",
+        "server/jobPlaceFacets.ts",
+        "server/jobPlaceFacets.test.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/jobs-results.e2e.ts"
       ],
-      "note": "Packet §2.18. Coordinate with LOC-job-places."
+      "note": "Packet §2.18. Coordinate with LOC-job-places. Done: options group by gazetteer place on /jobs and company pages (server/jobPlaceFacets.ts), counted as choosing them filters; placeholders dropped at sync. The worldwide company page follows as FIRSTVISIT-location-facets-worldwide."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-location-facets-worldwide",
+      "title": "The worldwide company page's location filter: one option per place and place-aware matching, as on /jobs and listed company pages",
+      "tier": 2,
+      "lane": "firstvisit-location",
+      "branch": "agent/queue/firstvisit-location-facets-worldwide",
+      "dependsOn": [
+        "FIRSTVISIT-location-facets"
+      ],
+      "owns": [
+        "server/discoveredJobsPage.ts",
+        "server/discoveredJobsRoutes.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §2.18a. server/discoveredJobsPage.ts still counts raw location text and filters by exact string; reuse jobPlaceFacets and the resolver's matcher (server/jobPlaceFacets.ts, server/jobPlaces.ts)."
     },
     {
       "row": "ROADMAP",
@@ -19886,13 +19918,15 @@
       "tier": 2,
       "lane": "dm-kit-contracts-ui",
       "branch": "agent/queue/dm-kit-contracts-ui",
-      "status": "todo",
-      "syncedTo": "D-480",
+      "status": "done",
+      "syncedTo": "D-506",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "shared/qrCode.ts",
+        "shared/qrCode.test.ts",
         "client/src/components/referrer-home/ReferrerDmKit.tsx",
         "client/src/components/referrer-home/referrerDmKit.test.tsx",
         "client/src/test/goalPagesBoundary.test.ts",
@@ -19901,7 +19935,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land."
+      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land. Done (Claude Code · db76, Dec 10): the fake matrix is replaced by a real ISO/IEC 18004 QR code encoded on the device (shared/qrCode.ts, added to owns), scanned by zxing-cpp across versions 1-10."
     },
     {
       "id": "DM-KIT-release",
