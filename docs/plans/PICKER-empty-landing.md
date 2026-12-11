@@ -46,7 +46,10 @@ Nothing else changes: real landings, squash merges, unknown reads, done rows and
 
 ## Status
 
-- Dec 10 2026: registered by Claude Code · db76 under the hourly supervision authorized in D-415 (1). This
-  docs-only pull request adds the row (D-166, D-200). The fix is built on the row's branch in PR #2474: red first,
-  7 of 10 new tests failed; after the change, 50 picker suites (795 tests) pass. On the live board from that
-  branch, `.routes` is no longer landed. Both pull requests wait while D-212 light 6 is red.
+- Dec 10 2026: registered and built by Claude Code · db76 under the hourly supervision authorized in D-415 (1).
+  The first pass ran red, then green: 7 of 10 failed before the change, and 243/243 picker, continuity and auto-land
+  tests passed after it. Live board from this branch: `.routes` is no longer landed. While D-212 light 6 is red
+  (job-catalog-sync overdue), this pull request waits like every non-fix landing.
+- Dec 10 2026: the queue gate (D-166) refuses code on a branch whose row is not on main. The row is therefore
+  registered docs-only in PR #2475, and this pull request (#2474) carries the fix and sets the row done. #2475
+  lands first.
