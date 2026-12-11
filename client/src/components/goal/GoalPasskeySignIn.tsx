@@ -65,12 +65,13 @@ type PasskeyApiResponse = {
   [key: string]: unknown;
 };
 
-async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; status: number; data: PasskeyApiResponse | null }> {
+async function postJSON(url: string, body: unknown, signal?: AbortSignal): Promise<{ ok: boolean; status: number; data: PasskeyApiResponse | null }> {
   const res = await fetch(url, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     credentials: "same-origin",
     body: JSON.stringify(body),
+    ...(signal ? { signal } : {}),
   });
   let data: PasskeyApiResponse | null = null;
   try {
@@ -81,12 +82,29 @@ async function postJSON(url: string, body: unknown): Promise<{ ok: boolean; stat
   return { ok: res.ok, status: res.status, data };
 }
 
+class RegistrationTimeoutError extends Error {
+  constructor() { super("Passkey setup is taking too long. We could not confirm whether it was saved. You can continue and check your passkeys in Settings."); }
+}
+
+async function postRegistrationJSON(url: string, body: unknown) {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      postJSON(url, body, controller.signal),
+      new Promise<never>((_resolve, reject) => {
+        timer = setTimeout(() => { reject(new RegistrationTimeoutError()); controller.abort(); }, 15_000);
+      }),
+    ]);
+  } finally { clearTimeout(timer); }
+}
+
 export type AddPasskeyResult = { ok: true } | { ok: false; error: string; reason?: "cancelled" | "unavailable" | "failed" };
 
 /** D-437 (3): saves a passkey on this device for the signed-in seeker, whatever way they signed in. */
 export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
   try {
-    const optionsRes = await postJSON("/api/auth/passkey/register/options", {});
+    const optionsRes = await postRegistrationJSON("/api/auth/passkey/register/options", {});
     if (optionsRes.status === 401) return { ok: false, reason: "failed", error: "Sign in first, then add a passkey." };
     if (optionsRes.status === 403) return { ok: false, error: "Referrers sign in with their work-email code, so passkeys here are for job seekers." };
     if (!optionsRes.ok || !optionsRes.data) return { ok: false, reason: optionsRes.status === 404 ? "unavailable" : "failed", error: optionsRes.data?.error ?? "Passkey setup is not available right now." };
@@ -97,12 +115,12 @@ export async function addPasskeyOnThisDevice(): Promise<AddPasskeyResult> {
       if (passkeyErrorName(error) === "InvalidStateError") return { ok: false, error: "This device already has a passkey for your account." };
       return { ok: false, reason: dismissed(error) ? "cancelled" : ["NotSupportedError", "SecurityError"].includes(passkeyErrorName(error) ?? "") ? "unavailable" : "failed", error: dismissed(error) ? "Passkey setup was dismissed. You can try again any time." : "Your device could not create a passkey. Try again or keep using your current sign-in." };
     }
-    const verifyRes = await postJSON("/api/auth/passkey/register/verify", attestation);
+    const verifyRes = await postRegistrationJSON("/api/auth/passkey/register/verify", attestation);
     if (!verifyRes.ok || !registrationConfirmationSchema.safeParse(verifyRes.data).success) return { ok: false, reason: "failed", error: verifyRes.data?.error ?? "That passkey could not be saved. Try again." };
     recordSavedPasskey(attestation.id);
     return { ok: true };
-  } catch {
-    return { ok: false, reason: "failed", error: "We could not connect. Check your connection and try again." };
+  } catch (error) {
+    return { ok: false, reason: "failed", error: error instanceof RegistrationTimeoutError ? error.message : "We could not connect. Check your connection and try again." };
   }
 }
 
@@ -226,7 +244,7 @@ export function PasskeyAutofill({ returnTo, enabled = false }: { returnTo: strin
   return enabled && error ? <p role="alert" className="text-g-meta text-g-ink-2">{error}</p> : null;
 }
 
-export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: string; enabled?: boolean }) {
+export function PasskeySignInButton({ returnTo, enabled = false, primary = false }: { returnTo: string; enabled?: boolean; primary?: boolean }) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   if (!enabled || !browserSupportsWebAuthn()) return null;
@@ -234,7 +252,7 @@ export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: s
     <div>
       <GoalButton
         type="button"
-        variant="outline"
+        variant={primary ? "primary" : "outline"}
         className="w-full rounded-full!"
         leadingIcon={KeyRound}
         busy={busy}
@@ -246,7 +264,7 @@ export function PasskeySignInButton({ returnTo, enabled = false }: { returnTo: s
             if (!result.signedIn && result.error) setError(result.error);
           } finally { setBusy(false); }
         }}
-      >Use a saved passkey</GoalButton>
+      >{primary ? "Sign in with Face ID / fingerprint" : "Use a saved passkey"}</GoalButton>
       {error && <p role="alert" className="mt-2 text-[13px] leading-[1.5] text-g-ink-3">{error}</p>}
     </div>
   );

@@ -117,5 +117,4 @@ Only this packet was edited during recovery. Prior-session reports described 13 
 
 ## Status
 
-- AUTH-passkey-first: in progress — takeover ZCode GPT-6.1 Sol · 80d5 — 2026-12-11 — prior claim/status work preserved; integrated head 4a120f72d; implementation/tests/virtual-authenticator/captures/live acceptance remain unverified.
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · 0521 — 2026-12-11 — device-policy/unmounted-step working checkpoint on base `be660458`; fresh 105 focused tests, typecheck, build, token audit and whitespace checks pass; destination integration, virtual-authenticator, real-device and canonical acceptance remain unverified.
+- AUTH-passkey-first: in progress — GPT-6.1 Sol · a0c0 — 2026-12-11 — takeover `87b593c23` preserves the foundation; registration HTTP deadlines and confirmed-method button policy pass 80 focused tests, earlier network repair typecheck passed; completion integration, combined checks, virtual-authenticator/captures and canonical acceptance remain unverified.

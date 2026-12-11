@@ -102,6 +102,12 @@ export function recordSuccessfulSignIn(hint: SignInHint, storage = browserStorag
   const parsed = signInHintSchema.safeParse({ ...hint, at: now });
   return parsed.success && changePolicy(policy => ({ ...policy, lastSignIn: parsed.data }), storage);
 }
+/** Presentation only: a confirmed passkey sign-in leads until an equal or later confirmed removal. */
+export function shouldLeadWithPasskey(plane: SignInPlane = "seeker", storage = browserStorage("localStorage")): boolean {
+  const policy = readPasskeyDevicePolicy(storage);
+  if (!policy || policy.lastSignIn?.method !== "passkey" || policy.lastSignIn.plane !== plane) return false;
+  return policy.lastRemovedAt === null || policy.lastRemovedAt < policy.lastSignIn.at;
+}
 /** currentAccountCredentialIds must come from the authenticated /list response (its id is c.credentialId). */
 export function hasCurrentDevicePasskey(currentAccountCredentialIds: readonly string[], storage = browserStorage("localStorage")): boolean {
   const saved = readPasskeyDevicePolicy(storage)?.credentialIds;

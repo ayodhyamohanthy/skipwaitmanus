@@ -5,7 +5,7 @@ import {
   hasSignInPromptThisVisit, isPasskeyOfferEligible, markSignInPromptShown,
   passkeyDevicePolicySchema, readPasskeyDevicePolicy, readPendingPostSignIn,
   recordConfirmedPasskeyRemoval, recordPasskeyDecline, recordSavedPasskey,
-  recordSuccessfulSignIn, signInPresentationSessionSchema, writePasskeyDevicePolicy,
+  recordSuccessfulSignIn, shouldLeadWithPasskey, signInPresentationSessionSchema, writePasskeyDevicePolicy,
   type PresentationStorage,
 } from "./passkeyOfferPolicy";
 
@@ -125,6 +125,56 @@ describe("device-only passkey offer policy", () => {
     readOnly.setItem = () => { throw new DOMException("full", "QuotaExceededError"); };
     expect(recordPasskeyDecline(readOnly, NOW)).toBe(false);
     expect(markSignInPromptShown("passkey", readOnly, NOW)).toBe(false);
+  });
+});
+
+describe("confirmed passkey sign-in presentation", () => {
+  it.each(["seeker", "referrer"] as const)("leads only in the confirmed %s plane without requiring enrollment hints", plane => {
+    const local = new MemoryStorage();
+    expect(shouldLeadWithPasskey(plane, local)).toBe(false);
+    recordSavedPasskey("credential-A", local);
+    expect(shouldLeadWithPasskey(plane, local)).toBe(false);
+    recordSuccessfulSignIn({ plane, method: "passkey" }, local, NOW);
+    expect(shouldLeadWithPasskey(plane, local)).toBe(true);
+    expect(shouldLeadWithPasskey(plane === "seeker" ? "referrer" : "seeker", local)).toBe(false);
+    expect(shouldLeadWithPasskey(undefined, local)).toBe(plane === "seeker");
+  });
+  it.each(["code", "link", "password", "social"] as const)("does not lead after the last confirmed method becomes %s", method => {
+    const local = new MemoryStorage();
+    recordSuccessfulSignIn({ plane: "seeker", method: "passkey" }, local, NOW);
+    recordSuccessfulSignIn({ plane: "seeker", method }, local, NOW + 1);
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(false);
+  });
+  it.each([-1, 0, 1])("suppresses a hint only when confirmed removal is equal or later: offset %s", offset => {
+    const local = new MemoryStorage();
+    recordSuccessfulSignIn({ plane: "seeker", method: "passkey" }, local, NOW);
+    recordConfirmedPasskeyRemoval("credential-A", local, NOW + offset);
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(offset < 0);
+    recordSuccessfulSignIn({ plane: "seeker", method: "passkey" }, local, NOW + 2);
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(true);
+  });
+  it.each(["{", "null", '{"version":2}', '{"version":1,"email":"seeker@example.com"}'])("never leads from corrupt or incompatible storage: %s", raw => {
+    const local = new MemoryStorage();
+    local.setItem(PASSKEY_DEVICE_POLICY_KEY, raw);
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(false);
+    expect(local.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(raw);
+  });
+  it("returns false with missing or unreadable storage", () => {
+    const local = new MemoryStorage();
+    local.getItem = () => { throw new Error("blocked"); };
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(false);
+    expect(shouldLeadWithPasskey("seeker", null)).toBe(false);
+    expect(shouldLeadWithPasskey()).toBe(false);
+  });
+  it("reads the hint without writing policy or starting a sign-in visit", () => {
+    const local = new MemoryStorage();
+    recordSuccessfulSignIn({ plane: "seeker", method: "passkey" }, local, NOW);
+    const original = local.getItem(PASSKEY_DEVICE_POLICY_KEY);
+    local.setItem = () => { throw new Error("unexpected write"); };
+    local.removeItem = () => { throw new Error("unexpected removal"); };
+    expect(shouldLeadWithPasskey("seeker", local)).toBe(true);
+    expect(local.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(original);
+    expect(local.getItem(SIGN_IN_PRESENTATION_SESSION_KEY)).toBeNull();
   });
 });
 
