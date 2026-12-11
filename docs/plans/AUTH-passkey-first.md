@@ -91,4 +91,4 @@ No server, schema or money change. The passkey server routes exist.
 
 ## Status
 
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · bb47 — 2026-12-11 — branch agent/queue/auth-passkey-first.
+- AUTH-passkey-first: in progress — takeover GPT-6.1 Sol · 1382 — 2026-12-11 — prior claim/status-only work preserved; integrated head e9931c058; implementation/tests/virtual-authenticator/captures/live proof still unverified.
