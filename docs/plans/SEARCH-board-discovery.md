@@ -435,6 +435,8 @@ required CI must decide its final result.
 
 ## Status
 
+SEARCH-board-discovery-runtime: in progress — GPT-6.1 Sol · 74f6 — 2026-12-12 — branch agent/queue/search-board-discovery-runtime; runtime/concurrency/transport proof remains unverified.
+
 D-504 unblock ruling — Claude Code · db76 — 2026-12-10: PR #2170 closed the original row at its model/readiness and row/store-contract checkpoint; the store runtime moves to `SEARCH-board-discovery-runtime`. Providers (#2378) consume only `shared/boardDiscovery.ts` and may land on green required CI after restoring every original `shared/jobCatalog.test.ts` assertion and keeping the live sweep (`JOBS_INDEX_ENABLED` true since `56b55fa1c`) on Greenhouse/Ashby/Lever unless a discovery target is explicit or `BOARD_DISCOVERY_ENABLED` is on, pinned by a focused test.
 
 SEARCH-board-discovery: GPT-6.1 Sol · 4b51 — 2026-12-07 — 0137 model/readiness + strict Rows/StoreContracts checkpoint: 209/209 focused parser/contract tests, 153/153 schema/regressions, scoped ES5 TypeScript and whitespace checks passed. SQL runtime/concurrency, transport composition/latest edge-fix validation, full gate, required CI and release remain unverified; switch off.
