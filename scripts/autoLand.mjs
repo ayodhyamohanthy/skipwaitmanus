@@ -17,6 +17,9 @@
 import { releaseFixTasks, releaseLandingHold } from "./nextTaskCore.mjs";
 
 const PR_NUMBER = /\/pull\/([1-9][0-9]*)$/;
+/** PICKER-priority (D-509): a board row's level as a place in the landing order; a row without one comes after. */
+const LEVELS = ["P0", "P1", "P2", "P3"];
+const levelRank = level => (LEVELS.includes(level) ? LEVELS.indexOf(level) : LEVELS.length);
 
 /** A draft says its holder is not finished; it lands only once the claim is free (D-085: 2 hours quiet). */
 export const DRAFT_QUIET_HOURS = 2;
@@ -48,9 +51,10 @@ export function autoLandCandidates({ rows, tasks, prCi, release = null, branches
     const ci = prCi?.get?.(task.branch);
     if (ci?.state !== "green" || !/^[0-9a-f]{40}$/.test(ci.sha ?? "")) continue;
     if (branches && branches.get(task.branch)?.work !== true) continue;
-    out.push({ id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null });
+    out.push({ rank: levelRank(row.priority), candidate: { id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null } });
   }
-  return out;
+  // PICKER-priority (D-509): the highest level lands first; board order is kept inside a level and for rows with none.
+  return out.map((entry, at) => ({ ...entry, at })).sort((a, b) => a.rank - b.rank || a.at - b.at).map(entry => entry.candidate);
 }
 
 /** Why auto-land must not run at all now, or null. */

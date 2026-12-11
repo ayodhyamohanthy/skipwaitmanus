@@ -364,6 +364,36 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`
+(reserved December 7, 2026, `31aba4b00`; built December 10, 2026). Four empty
+additive tables and three supplemental ENUM guards, exactly the
+[push blueprint](plans/PUSH-notifications.md#44-persistence-blueprint-four-additive-tables-migration-0143-reserved):
+parents must be InnoDB with a signed INT `id` key and existing tables must match
+byte for byte, or the file refuses before any DDL. MySQL 8.0.46 passes 34
+scenarios (latin1, `NO_BACKSLASH_ESCAPES`, interrupted-install resume, drift)
+and the real base-schema prepare run (74 applied, then 0). SQL SHA-256
+`9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. The open
+RSEARCH-migration branch also names a 0143 file and must renumber. No backfill,
+runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
+application/checksum follows the Deploy API `migrate-db` job after merge.
+
+**0147 `seeker_job_alerts`** is `ALERTS-migration` on `agent/queue/alerts-migration`
+(December 10, 2026, Claude Code · db76 takeover). It replaces the December 8 `0143`
+reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
+`0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
+([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) still carries a second
+`0143` that must renumber before it lands. Two empty additive tables,
+exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
+`seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
+`ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,
+no foreign key); InnoDB, `utf8mb4_bin`, no CHECK. A read-only preflight checks both parents and
+every existing target before any DDL. MySQL 8.0.46 passes 43 scenarios and the real base-schema
+prepare run (74 applied, then 0). SQL SHA-256 `eae7f8c0e76511016d630b0f10b2d4b4d9682453d5dbaa9667ebcda7e5bc90b1`.
+Rollback retains both tables and all rows; no runtime reader, `schema.ts` change or activation, and
+`ALERTS_DIGEST_ENABLED` stays `false`. Production application/checksum follows the Deploy API
+`migrate-db` job after merge.
+
 **0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
 (December 10, 2026), per the published OUTCOME reconciliation that released its
 earlier 0143 claim; PUSH keeps 0143 and ALERTS 0144. One empty additive table,

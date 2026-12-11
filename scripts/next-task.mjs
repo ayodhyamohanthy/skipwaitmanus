@@ -41,6 +41,7 @@ import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, releaseH
 import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
+import { ROADMAP_VERSIONS, laterRowsOf } from "./nextTaskPriority.mjs";
 
 // Cloud sandboxes reach GitHub only through HTTPS_PROXY, which Node's fetch
 // ignores unless NODE_USE_ENV_PROXY=1 (Node >= 22.21); without it the CI read
@@ -1302,6 +1303,9 @@ async function state({ withRelease = false } = {}) {
   try { register = parseDecisionRegister(registerRaw); } catch (e) { fail(`${e.message}; fix the register before any work is picked`); }
   const errors = validateAssignments(doc, packetExistsAt(listCommit), register);
   if (errors.length) fail(`${LIST} is invalid; tell Claude Code:\n- ${errors.join("\n- ")}`);
+  // PICKER-priority (D-509): the roadmap's v1.1 and v2 tables name the later rows (P3). It is read with the list, from
+  // the same pinned commit; a missing file names none, so no row is called later on a guess.
+  const later = laterRowsOf(tryGit("show", `${listCommit}:${ROADMAP_VERSIONS}`));
   let liveBugTasks = [];
   try { liveBugTasks = await loadBugIssueTasks(doc.repo); }
   catch (error) { console.error(`next-task: ${error.message}; bug-issue dispatch is unavailable until GitHub answers completely`); }
@@ -1409,7 +1413,7 @@ async function state({ withRelease = false } = {}) {
       release = await readLiveRelease({ repo: doc.repo, github, mainCi, tryGit });
     } catch { console.error("next-task: release reader unavailable; live release is unknown, no added landing hold"); }
   }
-  return { doc: effectiveDoc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
+  return { doc: effectiveDoc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks: loadLandedUnblocks(), prCi, prFacts, prBehind, branches, release, reports: loadReports({ tasks: effectiveDoc.tasks }) };
 }
 
 function claim(pick, who, branches, provenanceBody) {
@@ -1579,19 +1583,19 @@ async function runCommand(args) {
     return;
   }
   if (args.autoLand) {
-    const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
-    const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later });
     await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
     return;
   }
   if (args.status) {
-    const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const newest = register.at(-1);
     console.log(`Register: ${newest.id}, ${newest.date} — ${newest.title}`);
     console.log(`main CI: ${mainCi.state}${mainCi.url ? ` (${mainCi.url})` : ""}${openPrs === null || mergedHeads === null ? " · pull requests: UNKNOWN (GitHub read failed; the board may be wrong)" : ""}`);
     console.log(`${renderReadAllowanceStatus(githubReadStatsSnapshot())}\n`);
     console.log(release ? renderReleaseLights(release) : "LIVE RELEASE: unknown (reader unavailable; no added landing hold)\n");
-    console.log(renderBoard(statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register })));
+    console.log(renderBoard(statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later })));
     return;
   }
   if (args.report) {
@@ -1640,7 +1644,7 @@ async function runCommand(args) {
   let who = args.claim ?? args.as ?? null;
   // D-324: many sessions start at once and race for the same top pick; six tries let each fall through to its own.
   for (let attempt = 1; attempt <= 6; attempt++) {
-    const { doc, register, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
+    const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const now = Date.now();
     // PICKER-short-session (D-401): chosen once per run, on the first loaded state; every retry keeps that name.
     // An agent loop's own name (PICKER-durable-session) was already taken in main, so it is never replaced here.
@@ -1658,10 +1662,10 @@ async function runCommand(args) {
     const avoid = avoidSetOf(args.avoid);
     const provenance = { ...loadTrustedProvenance(tryGit), git: tryGit, routeId: args.provenance };
     // PICKER-claim-task (D-353 (2)): --task restricts the pick to that one task.
-    const pick = pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, ...(args.task ? { only: args.task } : {}) });
+    const pick = pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) });
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
-    const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register });
+    const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register, later });
     // PICKER-auto-land (D-371): every claim first lands the green, in-sync task pull requests the board shows.
     if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
     if (pick.kind === "ceo") pick.board = board;

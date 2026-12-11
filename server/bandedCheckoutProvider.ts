@@ -8,6 +8,7 @@
  */
 import { z } from "zod";
 import { chargebeeRequest, type ChargebeeCredentials } from "./chargebeeApi";
+import { publicCheckoutUrl } from "./chargebeeCheckoutHost";
 import type { CheckoutCustomer, HostedPageResult } from "./chargebeeSubscriptionApi";
 
 const hostedPageSchema = z.object({ hosted_page: z.object({ id: z.string().min(1).max(80), url: z.string().url() }) });
@@ -35,7 +36,8 @@ function setCommon(form: URLSearchParams, input: PageBase) {
 async function open(credentials: ChargebeeCredentials, path: string, form: URLSearchParams, idempotencyKey: string): Promise<HostedPageResult> {
   // Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts).
   const body = await chargebeeRequest(credentials, { method: "POST", path, form, timeoutMs: 25_000, idempotencyKey }, hostedPageSchema);
-  return { checkoutUrl: body.hosted_page.url, hostedPageId: body.hosted_page.id };
+  // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
+  return { checkoutUrl: publicCheckoutUrl(body.hosted_page.url), hostedPageId: body.hosted_page.id };
 }
 
 /** A new monthly subscription to one banded plan item price; it renews until cancelled (no fixed cycle count). */
