@@ -5,6 +5,8 @@
 #   scripts/github-sync.sh "what changed"
 #   scripts/github-sync.sh --dry-run            # show what would be pushed, push nothing
 #   scripts/github-sync.sh --if-changed "..."   # do nothing when no file changed since the last sync
+#   scripts/github-sync.sh --mark "a name"      # push; and when the every-minute push already sent it all,
+#                                               # still add a named commit, so the history has a point to find
 #
 # Where it goes: branch $GH_BRANCH of $GH_REPO, folder $GH_FOLDER, the same
 # layout the earlier export used (vibecode/<name> branch, design/vibecode-<name>/).
@@ -39,10 +41,12 @@ ENV_FILE="$WORKSPACE/backend/.env"
 
 DRY_RUN=0
 IF_CHANGED=0
+MARK=0
 while [ $# -gt 0 ]; do
   case "$1" in
     --dry-run) DRY_RUN=1; shift ;;
     --if-changed) IF_CHANGED=1; shift ;;
+    --mark) MARK=1; shift ;;
     *) break ;;
   esac
 done
@@ -178,10 +182,16 @@ sync_once() {
   { g ls-files --others --ignored --exclude-standard --directory -- "$GH_FOLDER" 2>/dev/null \
       | sed "s#^$GH_FOLDER/##" | head -10 | tr '\n' ' ' > "$TMP/left-out"; } || true
 
+  local unchanged=0
   if g diff --cached --quiet; then
-    echo "github-sync: nothing new to push ($GH_BRANCH is up to date)"
-    if [ "$DRY_RUN" != 1 ]; then echo "$tip" > "$LAST_PUSHED_FILE"; fi
-    return 0
+    if [ "$MARK" != 1 ] || [ "$DRY_RUN" = 1 ]; then
+      echo "github-sync: nothing new to push ($GH_BRANCH is up to date)"
+      if [ "$DRY_RUN" != 1 ]; then echo "$tip" > "$LAST_PUSHED_FILE"; fi
+      return 0
+    fi
+    # --mark: GitHub already has every file. Add a named commit with the same
+    # files, so this point in the history can be found by its name.
+    unchanged=1
   fi
 
   # Refuse to publish secrets. The staged changes are written to a file first:
@@ -211,8 +221,13 @@ sync_once() {
     return 0
   fi
 
-  g commit -q -m "$MESSAGE" -m "Synced from the Vibecode workspace into $GH_FOLDER." \
-    -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+  if [ "$unchanged" = 1 ]; then
+    g commit -q --allow-empty -m "$MESSAGE" -m "A named point in the history of $GH_FOLDER: its files are the same as in the commit before this one." \
+      -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+  else
+    g commit -q -m "$MESSAGE" -m "Synced from the Vibecode workspace into $GH_FOLDER." \
+      -m "Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>"
+  fi
   if ! g push -q origin "HEAD:refs/heads/$GH_BRANCH" 2>"$TMP/err"; then
     echo "github-sync: push not accepted: $(grep -v '^hint:' "$TMP/err" | head -5)" >&2
     return 10
