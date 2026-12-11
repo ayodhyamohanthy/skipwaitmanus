@@ -88,7 +88,10 @@ describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
 
   it("corrects a clear typo to the company, which leads the answer", () => {
     expect(searchCompaniesForgiving([infosysBpm, infor, infosys], "infosis")).toEqual({ companies: [infosys, infosysBpm], correctedQuery: "Infosys Ltd", correctedSlug: "infosys" });
-    expect(searchCompaniesForgiving([neutrinos], "goneutrinos").correctedQuery).toBe("Go Neutrinos");
+    // Joined words: "Acme Labs" has no listed other name, so "acmelabs" needs the correction.
+    expect(searchCompaniesForgiving([make("acme-labs", "Acme Labs")], "acmelabs").correctedQuery).toBe("Acme Labs");
+    // "goneutrinos" is a listed other name of Go Neutrinos, so it is a real match, not a correction.
+    expect(searchCompaniesForgiving([neutrinos], "goneutrinos")).toEqual({ companies: [neutrinos] });
   });
 
   it("offers up to three names when no one company is clearly meant, and changes no result", () => {
