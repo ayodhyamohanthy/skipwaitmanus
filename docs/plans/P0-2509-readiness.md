@@ -9,7 +9,7 @@
 | Risk / lane | Tier 1: boot identity/schema validation; `release-readiness` |
 | Runtime carrier | `agent/queue/p0-2509-readiness`, absent on origin at registration |
 | Dependencies | None; secure diagnosis is a repair prerequisite, not a queue dependency |
-| Checked against | `590e0bf78dc66aae39fa4994a053eb41250fbc60`, 2026-12-11; decisions through D-513 |
+| Checked against | `aad762a7fbe38aea9de61a87c880f628668f80c1`, 2026-12-11; decisions through D-513 |
 | Authority | D-019 restoration, D-200 packet registration, D-212 incident repair, D-370 required CI, D-497 release proof without date gates, D-509 computed P0 |
 
 ## 1. Human moment and 10/10 precheck
@@ -66,6 +66,19 @@ Evidence as of 2026-12-11, approximately 12:00 UTC; [public diagnostic update](h
   establish the exact admin failed check or raw driver values before choosing a fix.
 - Incident #2509 remains open and unassigned. Registration claims no runtime
   owner, implementation, fix, recovery dispatch or restored readiness.
+- Registered-carrier contributions by GPT-6.1 Sol · 16d8 are retained in claim
+  `954e0d4f9`, ownership record `4db7e70c2` and diagnostic scope amendment
+  `86a418e8e`. GPT-6.1 Sol · d91e took over in `74b5a941d`; this does not
+  discard the prior diagnosis or controls.
+- Accepted [#2516](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2516)
+  predecessor work by GPT-6.1 Sol · 4042 is published on
+  `agent/bug/2509-p0-api-readiness-fails-during-session-revocation-schema-validation`
+  at `0b128659e3918563c24d4ff9cd3fb44b1e285316`. Its incident evidence records
+  the repair, unit regressions and actual-validator MySQL E2E results, with
+  `lower_case_table_names=2` locally. Preserve that source and evidence through
+  a separate history-preserving merge after the main merge is committed.
+  Those recorded results do not prove the newly integrated tree, production
+  case mode 1, protected reconciler diagnosis or canonical restoration.
 
 Read-only source boundaries at this base: `validateSessionRevocationsSchema`
 and `reconcileSchema` in `server/schemaReconcile.ts`; the latter checks the full
@@ -130,22 +143,45 @@ The diagnostic implementation must enforce all of these controls:
   schema, setting, payment or dependency change is authorized. Original migration
   0135 remains immutable.
 
-Editable runtime-task paths after this amendment, and no others:
+**Predecessor integration scope amendment under D-200, 2026-12-11 (before
+integration).** Add the published `e2e/session-revocation-schema.e2e.ts` and
+`docs/qa/incident-2509.md` to integrate accepted #2516 source and evidence on
+this registered carrier. Retain the diagnostic paths and controls above.
+Merge main `aad762a7fbe38aea9de61a87c880f628668f80c1` first without rewriting
+history, commit it, then merge predecessor head
+`0b128659e3918563c24d4ff9cd3fb44b1e285316` separately. This scope amendment
+itself edits no runtime source and claims no new test or release result.
+
+**Diagnostic helper scope amendment under D-200, 2026-12-11 (before
+implementation).** Add only `scripts/schemaReconcileDiagnosticGuard.ts` for
+the bounded SQL lexer/allowlist, `scripts/schemaReconcileDiagnosticGuard.test.ts`
+for rejection/acceptance proof and `scripts/schemaReconcileDiagnosticReport.ts`
+for the strict closed safe report. Keep guarded execution, SQL admission and
+report contracts individually below 300 lines under AGENTS.md; the existing
+`schemaReconcileDiagnostic.ts` and its test remain the runner and runner tests.
+All helpers implement only the existing read-only mode and controls above;
+this split grants no additional authority or broader file ownership.
+
+Editable runtime-task paths after these amendments, and no others:
 
 - `@server/schemaReconcile.ts`: the proven validation boundary only.
 - `@server/schemaReconcile.test.ts`: focused regressions and existing controls.
 - `@e2e/session-readiness.e2e.ts`: new real-MySQL boot-reconcile regression.
+- `@e2e/session-revocation-schema.e2e.ts`: published actual-validator regression from #2516.
+- `@docs/qa/incident-2509.md`: published predecessor diagnosis, contributions and proof.
 - `@docs/plans/P0-2509-readiness.md`: status, diagnosis, commands and proof.
 - `@docs/BUGFREE_GATE.md`: current incident and verified recovery truth.
 - `@.github/workflows/db-rehearsal.yml`: the guarded read-only diagnostic mode.
-- `@scripts/schemaReconcileDiagnostic.ts`: finite SELECT-only execution and safe report.
-- `@scripts/schemaReconcileDiagnostic.test.ts`: query-guard and redaction proofs.
+- `@scripts/schemaReconcileDiagnostic.ts`: guarded read-only diagnostic runner.
+- `@scripts/schemaReconcileDiagnostic.test.ts`: runner and output-redaction proofs.
+- `@scripts/schemaReconcileDiagnosticGuard.ts`: bounded SQL lexer and SELECT allowlist.
+- `@scripts/schemaReconcileDiagnosticGuard.test.ts`: SQL rejection/acceptance proof.
+- `@scripts/schemaReconcileDiagnosticReport.ts`: strict closed safe report contract.
 - `@docs/plans/assignments.json`: this row's scope/status only; preserve every other row.
 
 Read only: `server/healthRoutes.ts`, `server/privateReferralRoutes.ts`,
 `server/_core/index.ts`, `server/_core/sdk.ts`, `drizzle/schema.ts`,
-`drizzle/deploy/0135_session_revocations.sql`,
-`e2e/session-revocation-schema.e2e.ts`, `e2e/playwright.config.ts` and
+`drizzle/deploy/0135_session_revocations.sql`, `e2e/playwright.config.ts` and
 `docs/DEPLOY.md`. Applied migrations, including 0135, are immutable.
 
 If exact diagnosis needs any different target or mandated current-doc update,
@@ -212,4 +248,4 @@ bypass, destructive DDL, migration edit or Container application deletion.
 
 ## Status
 
-`P0-2509-readiness`: in progress — GPT-6.1 Sol · 16d8 — 2026-12-11 — branch agent/queue/p0-2509-readiness; protected diagnosis, real-MySQL regression and release proof pending.
+`P0-2509-readiness`: in progress — takeover by GPT-6.1 Sol · d91e — 2026-12-11 — branch agent/queue/p0-2509-readiness; main aad762a7 integration staged awaiting primary commit, then published #2516 predecessor merge; protected diagnosis, integrated real-MySQL regression and release proof pending.

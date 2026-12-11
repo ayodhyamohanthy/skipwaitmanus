@@ -44,7 +44,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
   it("released default: the cold snapshot carries the phone entry", () => {
@@ -56,7 +56,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(true);
     render(<HomeView mobileLandingEnabled={false} />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
   it("on: a phone visitor gets the one-screen landing; desktop keeps the current one", () => {
@@ -67,7 +67,7 @@ describe("MOBILE_LANDING_V2 switch", () => {
     setPhone(false);
     render(<HomeView mobileLandingEnabled />);
     expect(screen.queryByTestId("goal-mobile-landing")).toBeNull();
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
   });
 
   it("on: signed-in people never see a landing (rule 2)", () => {
@@ -87,17 +87,19 @@ describe("the phone landing", () => {
     expect((h1s[0].textContent ?? "").replace(/\s+/g, " ").trim()).toBe(GOAL_LANDING_H1);
     const primaries = container.querySelectorAll('[data-g-primary="true"]');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
-    expect(container.textContent).toContain(GLOBAL_LANDING.eyebrow);
-    expect(container.textContent).toContain(GLOBAL_LANDING.support);
-    expect(container.textContent).toContain(GLOBAL_LANDING.fairH3);
-    expect(screen.getByPlaceholderText("Search companies")).toBeTruthy();
+    // LANDING-link-first (D-508): the commit on the opening tab asks for a referral; the band is told in pictures.
+    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
+    expect(container.textContent).toContain(GLOBAL_LANDING.barSearchTab);
+    expect(container.textContent).toContain(GLOBAL_LANDING.storySteps[2]);
+    expect(container.textContent).toContain(GLOBAL_LANDING.rules[0].label);
+    expect(screen.getByPlaceholderText(GLOBAL_LANDING.barLinkPlaceholder)).toBeTruthy();
   });
 
-  it("sends a search to /explore with the typed company, title or job link", () => {
+  it("sends a search to /explore with the typed company or job title", () => {
     const memory = memoryLocation({ path: "/", record: true });
     render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-    fireEvent.change(screen.getByPlaceholderText("Search companies"), { target: { value: "  Wipro data analyst " } });
+    // Plain words move the bar to its Beta search by themselves; the commit becomes Search.
+    fireEvent.change(screen.getByPlaceholderText(GLOBAL_LANDING.barLinkPlaceholder), { target: { value: "  Wipro data analyst " } });
     fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
     expect(memory.history?.at(-1)).toBe("/explore?q=Wipro%20data%20analyst");
   });
@@ -109,7 +111,7 @@ describe("the phone landing", () => {
     try {
       const memory = memoryLocation({ path: "/", record: true });
       render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-      const input = screen.getByRole("searchbox", { name: "Search companies" });
+      const input = screen.getByRole("textbox", { name: GLOBAL_LANDING.barSearchPlaceholder });
       expect((input as HTMLInputElement).value).toBe("Stripe analyst");
       expect(document.activeElement).toBe(input);
       fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
@@ -120,15 +122,16 @@ describe("the phone landing", () => {
     }
   });
 
-  it("cold renders the same phone entry with a native search form and the referrer path", () => {
+  it("cold renders the same phone entry with a native request form and the referrer path", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([], true), "text/html");
     const mobile = doc.querySelector('[data-skipwait-snapshot="landing-mobile"]');
     expect(mobile?.querySelector("h1")).toBeNull();
     expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    const form = mobile?.querySelector('form[action="/explore"][method="get"]');
-    expect(form?.querySelector('input[name="q"][type="search"]')).toBeTruthy();
-    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
+    // Before the bundle loads the bar is a native GET to the request form, with the pasted link as jobUrl.
+    const form = mobile?.querySelector('form[action="/ask"][method="get"]');
+    expect(form?.querySelector('input[name="jobUrl"][type="text"]')).toBeTruthy();
+    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
     expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
   });
 
