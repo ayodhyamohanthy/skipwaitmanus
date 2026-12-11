@@ -21501,6 +21501,25 @@
         "functions/explore/[slug].ts"
       ],
       "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
+    },
+    {
+      "row": "EXPLORE-slug-leftovers",
+      "packet": "docs/plans/EXPLORE-slug-leftovers.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "EXPLORE-slug-leftovers",
+      "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
+      "tier": 2,
+      "lane": "explore-slug-leftovers",
+      "branch": "agent/instinct/explore-slug-leftovers",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/EXPLORE-slug-leftovers.md",
+        "docs/plans/assignments.json",
+        "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
+      ],
+      "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
     }
   ]
 }
