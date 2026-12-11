@@ -490,6 +490,25 @@ describe("canonical WorkOS callback session", () => {
     } finally { restore(); }
   });
 
+  it("limits sign-out to a generous per-network allowance before any session or provider work", { timeout: 20000 }, async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      const { sdk } = await import("./sdk");
+      const token = await sdk.createSessionToken(account.openId, { sid: "session_DEVICEA" });
+      for (let call = 0; call < 60; call += 1) {
+        expect((await request(app).post("/api/auth/workos/logout").set("Cookie", "app_session_id=invalid")).status).toBe(200);
+      }
+      hosted.revoke.mockClear();
+      const limited = await request(app).post("/api/auth/workos/logout").set("Cookie", `app_session_id=${token}`);
+      expect(limited.status).toBe(429);
+      expect(limited.headers["cache-control"]).toBe("no-store");
+      expect(limited.body).toEqual({ error: "Too many sign-out attempts from this network. Wait a minute and try again.", code: "sign_out_rate_limited" });
+      expect(limited.headers["set-cookie"]).toBeUndefined();
+      expect(hosted.revoke).not.toHaveBeenCalled();
+      expect(await sdk.verifySession(token)).toMatchObject({ openId: account.openId, sid: "session_DEVICEA" });
+    } finally { restore(); }
+  });
+
   it("starts a listed social provider and sends anything else to the skipwait.me sign-in", { timeout: 20000 }, async () => {
     const { app, restore } = await buildApp({ ...baseEnv });
     authUrl.mockClear();

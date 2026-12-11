@@ -17,6 +17,7 @@ import { resolveDevIdentity, type DevIdentity, type DevEmailAddress } from "./de
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthMethod } from "../authEvents";
 import { getSessionCookieOptions } from "./cookies";
+import { requestIp } from "./passwordLimits";
 import { ENV } from "./env";
 import { completeContinuityGoogleLink, completeWorkosLogin, isContinuityLinkCallbackState, resolveWorkosOpenId, type ContinuityGoogleLinkDispatch } from "./workosSession";
 import { registerPasswordAuthRoutes, type PasswordRouteOptions } from "./passwordAuthRoutes";
@@ -460,6 +461,12 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
     app.post("/api/auth/workos/logout", async (req, res) => {
       const token = req.headers.cookie?.match(/(?:^|;\s*)app_session_id=([^;]+)/)?.[1];
       res.set("Cache-Control", "no-store");
+      // The visitor's own address (D-491 (2)); an unreadable one gets no shared bucket. Spent before any session or provider work.
+      const clientIp = requestIp(req);
+      if (clientIp !== "unknown" && !allowSignOut(clientIp)) {
+        res.status(429).json({ error: "Too many sign-out attempts from this network. Wait a minute and try again.", code: "sign_out_rate_limited" });
+        return;
+      }
       try {
         const { sdk } = await import("./sdk");
         await revokeReferrerStepUpsForSessionToken(token);
@@ -482,6 +489,27 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
       }
     });
   };
+}
+
+// Sign-out allowance per client address (60 a minute, in process). Mobile carriers put many people behind one
+// address, so it is generous; it only bounds how fast one network can drive session and WorkOS revocations.
+const SIGN_OUT_WINDOW_MS = 60_000;
+const SIGN_OUT_MAX_PER_WINDOW = 60;
+const SIGN_OUT_PRUNE_AT = 10_000;
+const signOutCalls = new Map<string, { count: number; windowStart: number }>();
+
+function allowSignOut(ip: string, nowMs = Date.now()): boolean {
+  if (signOutCalls.size >= SIGN_OUT_PRUNE_AT) {
+    for (const [key, entry] of Array.from(signOutCalls)) if (nowMs - entry.windowStart > SIGN_OUT_WINDOW_MS) signOutCalls.delete(key);
+  }
+  const current = signOutCalls.get(ip);
+  if (!current || nowMs - current.windowStart > SIGN_OUT_WINDOW_MS) {
+    signOutCalls.set(ip, { count: 1, windowStart: nowMs });
+    return true;
+  }
+  if (current.count >= SIGN_OUT_MAX_PER_WINDOW) return false;
+  current.count += 1;
+  return true;
 }
 
 /** ADMIN-activity-log (D-393): WorkOS's authenticationMethod as a closed method name for the activity log. */
