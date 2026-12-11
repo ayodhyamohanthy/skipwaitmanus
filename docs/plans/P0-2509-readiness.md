@@ -161,4 +161,4 @@ bypass, destructive DDL, migration edit or Container application deletion.
 
 ## Status
 
-`P0-2509-readiness`: unverified — docs-only registration; no runtime owner or fix; secure diagnosis, real-MySQL reproduction, protected CI and canonical recovery proof remain.
+`P0-2509-readiness`: in progress — GPT-6.1 Sol · 16d8 — 2026-12-11 — branch agent/queue/p0-2509-readiness; protected diagnosis, real-MySQL regression and release proof pending.
