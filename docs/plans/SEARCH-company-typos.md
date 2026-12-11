@@ -55,3 +55,10 @@ Gauge to write in the PR:
 - win: results instead of nothing
 - trust: the correction is shown and undoable
 - return: search that forgives typos is the one people come back to
+
+## Status
+
+- `SEARCH-company-typos`: in progress — GPT-6.1 Sol · 0c9c — 2026-12-11 — branch `agent/queue/search-company-typos`
+- Goal: forgive a clear company-name typo without inventing a company, while keeping the correction visible and undoable.
+- Gauge: intent pending · win pending · trust pending · return pending = pending/8
+- Agent: read pending · act pending = pending/4
