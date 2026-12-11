@@ -372,6 +372,30 @@
       "epic": "JOBS-engine"
     },
     {
+      "id": "P0-queue-json-canonical",
+      "title": "P0: the task list flips between 1-space and 2-space JSON indentation, so every open branch that touches it conflicts on the whole file and cannot land; make CI refuse any non-canonical docs/plans/assignments.json",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUEUE-json-canonical.md",
+      "tier": 2,
+      "lane": "queue-json-canonical",
+      "branch": "agent/queue/queue-json-canonical",
+      "status": "todo",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "scripts/queue-gate.mjs",
+        "scripts/queueJsonCanonical.mjs",
+        "scripts/queueJsonCanonical.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        ".github/workflows/ci.yml",
+        "docs/plans/QUEUE-json-canonical.md",
+        "AGENTS.md"
+      ],
+      "note": "Packet docs/plans/QUEUE-json-canonical.md. Canonical form is the one on main at registration: JSON.stringify(list, null, 2) + a trailing newline, non-ASCII kept as written. On Dec 10-11 main switched format several times (Instinct and Claude commits), so whole-file conflicts blocked #2497 (LANDING-link-first, the globe homepage) and the conflicted PRs #2470, #2296, #2408, #2346. Add a check every PR runs that fails with the one-line fix command, and a 'node scripts/queueJsonCanonical.mjs --write' that rewrites the file canonically. Never reformat any other file.",
+      "epic": "PICKER-priority"
+    },
+    {
       "id": "SEARCH-universal",
       "title": "P0: One search box takes a job title, a job link, a company name or a website and answers with careers job links, referrer presence, Apply on the careers site and Ask for a referral (D-394)",
       "row": "D-174",
@@ -584,7 +608,7 @@
       "tier": 2,
       "lane": "front-door-link-first",
       "branch": "agent/queue/front-door-link-first-runtime-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -622,10 +646,39 @@
         "e2e/mobile-app-shell-release.e2e.ts",
         "client/public/llms.txt"
       ],
-      "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+      "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=. HANDOFF (Dec 11, 13:05 UTC): the build is finished and the phone performance-readiness fix is pushed (ca9048c1e). Three takeovers (0639, f7b2, de7f) pushed only a takeover marker. The ONE step left: on agent/queue/front-door-link-first-runtime-20261211 run `git merge origin/main`; resolve docs/plans/assignments.json by taking main's file (`git checkout origin/main -- docs/plans/assignments.json`) and setting only this row's status to done, written as JSON.stringify(list, null, 2) plus a newline (main's format, P0-queue-json-canonical); commit, push, then watch required CI (e2e journeys) on PR #2497, which has auto-merge on. Do not rebuild anything.",
       "epic": "LANDING-link-first",
       "priority": "P0",
       "priorityBy": "D-513"
+    },
+    {
+      "id": "P0-2509-readiness",
+      "title": "P0: restore API readiness after the session-revocation schema validation failure (incident #2509)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2509-readiness.md",
+      "tier": 1,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2509-readiness",
+      "status": "todo",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "e2e/session-readiness.e2e.ts",
+        "e2e/session-revocation-schema.e2e.ts",
+        "docs/qa/incident-2509.md",
+        "docs/plans/P0-2509-readiness.md",
+        "docs/BUGFREE_GATE.md",
+        ".github/workflows/db-rehearsal.yml",
+        "scripts/schemaReconcileDiagnostic.ts",
+        "scripts/schemaReconcileDiagnostic.test.ts",
+        "scripts/schemaReconcileDiagnosticGuard.ts",
+        "scripts/schemaReconcileDiagnosticGuard.test.ts",
+        "scripts/schemaReconcileDiagnosticReport.ts",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association. Execution scope retains the read-only diagnostic amendment and adds the published session-revocation E2E and incident evidence to integrate accepted #2516 head 0b128659e3918563c24d4ff9cd3fb44b1e285316 with predecessor history preserved. GPT-6.1 Sol · d91e takeover: main aad762a7 merge first, then a separately committed source merge; prior 16d8 and 4042 contributions remain evidence, with integrated proof and restoration unverified."
     },
     {
       "id": "REFER-door",
@@ -21530,6 +21583,25 @@
         "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
       ],
       "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
+    },
+    {
+      "id": "EXPLORE-apply-link",
+      "title": "Explore company jobs: each row offers Apply on the careers site (owner ask, Dec 11 2026)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-apply-link.md",
+      "tier": 2,
+      "lane": "explore-apply-link",
+      "branch": "agent/fix/explore-apply-link-20261211",
+      "status": "done",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "docs/plans/EXPLORE-apply-link.md"
+      ],
+      "epic": "SEARCH-universal",
+      "note": "Owner, Dec 11 2026: 'in explore Apply on the careers site should be there'. Registered because SEARCH-universal (whose packet names the apply link) answered NOT ELIGIBLE at claim time. UI-only; no switch, route, money, sign-in or privacy change."
     }
   ]
 }
