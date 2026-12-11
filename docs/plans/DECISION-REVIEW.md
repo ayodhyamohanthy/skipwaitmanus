@@ -2785,6 +2785,44 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 - Action: execute D-373 (6) on the existing build row, retain the release dependency and source false flag, and clear only the obsolete dependency report through the official route. Human: a seeker/referrer opening a job wants original duties and fears stale or mismatched text; effort reduction (Fogg B = MAP) and uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) require actual readable content and honest fallback. Strongest counterargument: a fresh carrier supplies no missing runtime; source, provider, UI, exact CI and canonical acceptance remain explicit unfinished work. No new policy, D-ID, price, money, identity, schema, dependency, legal, provider setting or activation.
 - Cursor: D-278; historical qualifications and prior review debt remain. This is not a platform-wide or full-description 10/10 acceptance claim.
 
+## December 9, 2026 — RSEARCH-migration, Codex GPT-6 · f089
+
+Receipt: main `464147b669` through integrated `6402db2e4f`; D-460/D-475 and
+D-476–D-490, current AGENTS/BRIEF/PRD/BUILD_CONTINUITY and the prior claim-only
+carrier checked. PR #2408 source `aa03a26a42`; integrated `681a52df36` passed
+[CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091):
+372 journeys, including ten new MySQL migration cases and apply-twice (zero on
+run 2), all unit shards, typecheck and build. Final docs-head CI and production
+migration/checksum/readiness remain unverified; discovery stays off.
+
+Latest window: D-481–D-490 each **8/10** as an execution direction, pending its
+own named release proof; D-485's actual provider request and D-486's limited
+phone evidence are not expanded here. D-460/D-475 **9/10**, requiring explicit
+consent, current exclusions/blocks, native request charging and private interests.
+No new policy or owner-reserved choice. Top five current rows checked:
+PROCESS-git-stdout-bounds (D-480), AUDIT-domain-family-routing,
+AUDIT-talent-own-employer, AUDIT-upload-active-content and its release (D-490).
+The former is **9/10** pending actual bounded-reader proof; the four audit rows
+are **9/10** pending red-first repairs and their release checks. None is complete
+because it is registered. The migration's measured ENOBUFS is not a task block.
+
+Twenty oldest extant entries at cursor D-278 reviewed under current amendments:
+D-278, D-279, D-281–D-286, D-288, D-290–D-300. Each is **9/10** as a bounded
+source/history constraint, with obsolete model/review/owner-routing holds
+superseded by D-348/D-370/D-434/D-475. D-278's accepted-context privacy,
+D-281's coverage-neutral cost, D-283's scratch cleanup, D-290's user grant,
+D-293/D-298's exact-head CI, and D-297's time-bounded OTP safety remain active
+verification duties. Do not revive historical role gates, refund copy or a
+stale carrier. No decision is reopened or owner approval inferred.
+
+Human: an employed seeker fears discovery by their employer; explicit consent,
+opaque grants and current-access checks serve autonomy and uncertainty reduction
+(Ryan & Deci 2000; Hirsh, Mar & Peterson 2012, docs/PSYCHOLOGY.md). Strongest
+counterargument: a correct table does not prove anonymity or an API journey.
+Action: persist only empty additive storage, retain false switch, require actual
+production SQL proof before runtime consumers. No price, legal, login, spending,
+provider, dependency or public-copy change. Cursor: D-301.
+
 ### 2026-12-09, Cline · e9c7 (offer phone-action continuation)
 
 - Receipt: current main `54d0525916` and subsequent `f81e12ab9b`, official resumed MAKE GREEN on #2361 at `d31545db0f`, inherited checkpoint `249bd2e74c`, current instructions/BRIEF/PRD/AGENTS/continuity/collaboration/gate and D-474/D-477/D-480 inspected. Fresh task worktree immediately links the specified shared node_modules; no install. Integration `af0615a318` retains both review histories. No newer numbered entry; December 9 jobs-index, feedback-settlement and description rulings checked and orthogonal.

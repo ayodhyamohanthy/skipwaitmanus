@@ -364,6 +364,30 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**Reserved December 11, 2026:** `0153_referrer_candidate_search.sql` for
+`RSEARCH-migration`, takeover `GPT-6.1 Sol · cd0a`, carrier `agent/queue/rsearch-migration`.
+Replaces the December 9 reservation of 0143, now used by PUSH. The integration
+handoff checked main `6b36b73110` (deploy migrations end at 0151) and 62 distinct
+published `origin/agent/*` deploy trees with no prefix at or above 0153;
+`0152_feedback_upload_settlement.sql` remains reserved at blob
+`b9d8ff48fbb514b4867bf21d5cf706baff08b72e`. Five empty,
+additive consent/exclusion/card-grant/daily-limit/interest tables; no backfill,
+activation, business-row or identity change. The [candidate-search contract](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+requires apply-twice/partial/drift/constraint proof before runtime consumers.
+Regenerated SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`;
+byte-identical to staged 0143 except the header/refusal number, and reproduced
+by a second local MySQL generation (five tables, 162 exact metadata records).
+MySQL 8.0.46 passes all 10 migration scenarios (4.0 s); shared contracts pass
+38/38 (0.967 s) and migration lint passes (3.413 s).
+Recorded CI-style prepare with `MIGRATION_BASE_SHA=6b36b73110` passed with warnings
+(exit 0, 99.794 s): 82 applied, then 0; the 0153 ledger SHA-256 matches the SQL above.
+Warnings: two existing enum-definition differences at `reasonsCoachFundingPools.state`
+and `reasonsCoachReceipts.state`, 20 migration-only tables and 130 migration-only keys;
+zero missing head tables, columns or keys. RSEARCH's five tables are modelled later
+by `RSEARCH-api`. The [packet receipt](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+records the logs; the subsequent main `22a3b7328` integration is docs-only.
+Required CI, production apply/checksum/readiness and feature acceptance remain unverified.
+
 **0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`
 (reserved December 7, 2026, `31aba4b00`; built December 10, 2026). Four empty
 additive tables and three supplemental ENUM guards, exactly the
@@ -373,7 +397,8 @@ byte for byte, or the file refuses before any DDL. MySQL 8.0.46 passes 34
 scenarios (latin1, `NO_BACKSLASH_ESCAPES`, interrupted-install resume, drift)
 and the real base-schema prepare run (74 applied, then 0). SQL SHA-256
 `9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. The open
-RSEARCH-migration branch also names a 0143 file and must renumber. No backfill,
+RSEARCH-migration branch moved its former 0143 file to 0153 in the December 11
+takeover. No backfill,
 runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
 application/checksum follows the Deploy API `migrate-db` job after merge.
 
@@ -382,8 +407,8 @@ application/checksum follows the Deploy API `migrate-db` job after merge.
 reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
 `0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
 ([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
-[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) still carries a second
-`0143` that must renumber before it lands. Two empty additive tables,
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) moved its former
+`0143` to `0153` in the December 11 takeover. Two empty additive tables,
 exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
 `seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
 `ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,

@@ -128,6 +128,93 @@ the founder's legal approval. `RSEARCH-release` still depends on that owner row
 and all current runtime/CI/24-hour-watch gates. No switch, live legal text,
 retention period, price, payment, identity or processor configuration changes here.
 
+## RSEARCH-migration storage contract (D-460/D-475)
+
+Read receipt: `Codex GPT-6 · f089`, December 9, 2026; current main
+`464147b6690ea405d2ccb07319d85a6d52a096d3`, AGENTS/BRIEF/PRD,
+BUILD_CONTINUITY, D-460/D-475 and newer entries through D-489 checked.
+Prior carrier `09ff4bc7ad` contains a claim only; takeover `c14f116b4c`
+and main integration `94c384f780` preserve it. Growth loops L1/L4/L6.
+
+**10/10 bar:** opting in must be explicit and reversible; stale cards cannot
+bypass the latest consent, own-employer/company exclusions or blocks. A seeker
+must not become visible because a migration ran. An interest cannot duplicate,
+exceed the daily cap or become an accepted request without the ordinary creator.
+This slice proves storage, including Unicode facts, UTC millisecond timestamps,
+replay, partial installation and refusal of incompatible schemas. It does not
+prove anonymous prose, authorization, runtime transitions or the composed journey.
+
+Reserve `0153_referrer_candidate_search.sql` in the December 11 takeover
+(`GPT-6.1 Sol · cd0a`), replacing the earlier 0143 allocation now used by PUSH.
+The integration handoff checked main `6b36b73110` (deploy migrations end at 0151)
+and 62 distinct published `origin/agent/*` deploy trees with no prefix at or above
+0153; `0152_feedback_upload_settlement.sql` is reserved at blob
+`b9d8ff48fbb514b4867bf21d5cf706baff08b72e`. New tables are empty and additive:
+
+- `referrerSearchConsents`: append-only canonical-person/actor receipts, versioned
+  policy, unique person/operation key and payload digest, explicit opt-in/revoke,
+  approved profile JSON only while opted in, and application-sampled `createdAt`.
+  Highest consent id for the person is authoritative; the API locks that person's
+  row and validates exact shared-contract bytes before inserting.
+- `referrerSearchExclusions`: unique consent/company pairs; consent revocation
+  never rewrites historical receipts. Current verified employers and blocks are
+  rechecked live by the API and are never inferred from this table.
+- `referrerSearchCardGrants`: opaque random card UUID bound by composite FK to
+  consent/seeker and by restrictive FKs to viewer/company. Its finite validity
+  is at most one hour. It is internal authorization evidence, never a public
+  person id, page-view notification or a substitute for current access checks.
+- `referrerSearchDailyCounts`: canonical referrer/UTC-date counter, 0–5, locked
+  and incremented in the send transaction. Retries replay the existing interest.
+- `referrerSearchInterests`: opaque interest UUID, bound card/seeker/referrer/
+  company, original safe job JSON, role/note, unique sender/operation digest,
+  seven-day expiry, and strict state/request/decision/withdraw receipts. A
+  generated live-seeker key enforces one sent interest per canonical pair.
+  Declines retain `closedAt` for the API's 90-day quiet check. Request acceptance
+  references an existing referral request uniquely and runs only in the ordinary
+  creator transaction; this table grants neither name nor document access.
+
+All FKs restrict deletion/update, with no cascade into identity or business rows.
+Rollback retains tables/receipts and leaves `REFERRER_SEARCH_ENABLED=false`.
+No seed, backfill, email, flag, money, legal, provider or dependency change.
+Strict profile/job JSON shape and scalar bounds are storage checks; ownership,
+semantic anonymity, canonical replay serialization, state transitions and live
+source validation remain API obligations under the shared contracts.
+
+Exact target set: `docs/plans/REFERRER-search.md`, the 0153 reservation in
+`docs/KIT_V4_BUILD_PLAN.md`, `drizzle/deploy/0153_referrer_candidate_search.sql`,
+`e2e/referrer-search-migration.{config,fixture,e2e}.ts`,
+`scripts/referrerSearchMigration.mjs`, `scripts/referrerSearchMigrationGuard.sql`
+and `scripts/generate-referrer-search-migration.mjs`. The existing SQL source
+pattern uses local MySQL's canonical metadata and Zod-validated records; generation
+is reproducible and never runs at runtime. No package/lockfile changes or install.
+The SQL source and database tests extend the row's short `owns` list under D-370
+full edit rights; this is migration verification, not a separate feature.
+
+The SQL preflights every existing target before any create, refuses disabled
+integrity checks and schema drift, and supports compatible partial installs.
+Run `E2E_DATABASE_URL=<local MySQL URL> pnpm exec playwright test -c e2e/referrer-search-migration.config.ts`
+plus shared contract Vitest, `pnpm check`, migration lint and required CI. The
+config has no web server and uses only throwaway local databases. Production
+migration/checksum proof must precede runtime model/reconcile consumers; this
+first carrier deliberately adds no schema-dependent server logic. The API child
+adds those consumers only after that verified migration. Live privacy text and
+release remain separate gates.
+
+**Recorded CI-style prepare proof (December 11, 2026):**
+`MIGRATION_BASE_SHA=6b36b73110 node scripts/e2e-server.mjs prepare` passed with
+warnings on the owned local MySQL 8.0.46 (exit 0, 99.794 s): 82 migrations applied,
+then 0 on replay. The 0153 ledger SHA-256
+`e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d` matches the SQL.
+Drift warnings remain: two existing enum-definition differences at
+`reasonsCoachFundingPools.state` and `reasonsCoachReceipts.state`, 20 migration-only
+tables and 130 migration-only keys; zero missing head tables, columns or keys.
+The five RSEARCH additive tables are intentionally modelled later by `RSEARCH-api`.
+Evidence: `/tmp/skipwait-rsearch-cd0a-mysql-sWV0Qp/schema-prepare-20261211T183138Z/`
+(`prepare.log`, `summary.log`, `drift-counts.json`). The subsequent merge of main
+`22a3b7328` onto checkpoint `e5cbe4956d` changes only docs/assignments; current
+required CI and production application/checksum/schema/readiness remain unverified.
+
+
 ## Rows (each behind `REFERRER_SEARCH_ENABLED`, off)
 
 1. `RSEARCH-contracts` (Tier 1 privacy): Zod contracts for opt-in visibility, the anonymous card (allow-listed fields), the filter allow-list, and the interest state machine (sent, accepted, declined, expired, withdrawn). Red-first tests: no protected field can enter a card or filter; the own-employer exclusion; acceptance goes through the existing creator.
@@ -141,6 +228,10 @@ retention period, price, payment, identity or processor configuration changes he
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
 
 ## Status
+
+RSEARCH-migration: GPT-6.1 Sol · cd0a — 2026-12-11 — 0153; MySQL 10/10, prepare 82 then 0 (warnings), contracts 38/38 and lint pass; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; current CI/production unverified, switch off.
+
+Prior outcome — RSEARCH-migration: Codex GPT-6 · f089 — 2026-12-09 — [PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408), source `aa03a26a42`; integrated `681a52df36` passed [CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091), 372 journeys including 10 migration scenarios and apply-twice; local contracts 38/38/build/static/reproducibility pass; final docs-head `2f248c636c3440b180845f3944625b049df75e55` passed [CI 48321643270](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48321643270), as verified through GitHub API. Production checksum/readiness remain unverified, switch off.
 
 - Dec 9 2026 (D-497): no `RSEARCH-*` row is parked behind the go-live gate (D-475 (4) had reopened D-461 (4); the stale sentence left the row notes). `RSEARCH-privacy-text` waits only for the owner's approval of the exact Privacy line. The 24-hour watch in `RSEARCH-release` follows the flip and keeps nothing open. — Claude Fable 5.2 · c904
 
