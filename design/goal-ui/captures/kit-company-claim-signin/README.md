@@ -154,4 +154,3 @@ is environment evidence, not a proven cause of a product defect. Candidate
 remain **UNVERIFIED**. The separate required-E2E prerequisite is tracked by
 [issue #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), not by a
 second migration repair in this presentation task.
-

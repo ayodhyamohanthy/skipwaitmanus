@@ -3,13 +3,13 @@
 Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT_V4_BUILD_PLAN.md` §3b. Fix drift in this push (D-073).
 
 ## What SkipWait is
-- skipwait.me: seeker sends an official careers/ATS job link, resume and short note; only the employer's work-email-verified employees can review, accept and refer.
+- skipwait.me: a job seeker sends one ask (an official careers-site or ATS job link, a resume, a short note); only that employer's work-email-verified employees can see, accept and refer.
 - Goal (D-010, D-026): the go-to global referral site; get people referred faster. Referrals are the product; credits drive revenue; quality is the moat; never risk money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
 - **Frozen (D-059; P0s, new data or newer owner rulings only):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
 - **Login (D-030, D-049, D-057, D-406).** Seekers: email link+code (D-406, switch off until released), Google, Microsoft, GitHub, LinkedIn, Slack, email + password; skipwait.me only. Referrers: work-email code (+link, D-406) only on every visit/surface; never password/social (D-081); use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: seekers; referrers on the work-email account only (D-408); no Apple (D-333). Pinned by `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx`.
-- **Identity.** One canonical person + verified aliases: exact alias first; never link/merge on unverified email or combine people's credits, asks or referrals. Suspension/sign-out covers every alias.
+- **Identity.** One canonical person plus verified login aliases: match the exact alias first, never link or merge on an unverified email, never combine two people's credits, asks or referrals; a suspension or sign-out covers every alias.
 - **Money.**
   - Never choose an option that spends the owner's money (D-031). Referrers are never paid; basic referring is free (D-055). Referrer priority plans (D-219 (7)) charge nothing until their routing is designed and tested.
   - Fairness (D-006, D-040): never sell referrals, a ranking of people, priority (except that unlaunched plan), visibility or seeker-to-referrer payments; company plans charge nothing until built and tested; employers buy only labeled ads and tooling; referrers never see a seeker's plan; at most 2 open asks per company.
@@ -20,9 +20,9 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
   - Pricing (D-219, docs/PRICING.md): frozen banded seeker plans and per-level extras are on sale (#1664, D-370); D-132's credit model stays off. Release readbacks are not complete checkout/payment proof. Writing rule (D-153, frozen): intent first; promise only what works.
   - Seeker payments run only through Chargebee; banded INR/USD use Razorpay (D-367), legacy USD recovery may use PayPal. Never make a real payment (D-065): use test modes, mocks and fixtures. Read `docs/PAYMENTS_TEST_RUNBOOK.md` before touching payments, refunds or credits.
 - **Privacy and trust.** A referrer sees no seeker name or resume, and no seeker can message a verified referrer, until that referrer accepts (D-019(e), D-012(3)). A block hides two people from each other everywhere, including delivery. No public per-referrer metrics, invented numbers, sample data, dark patterns, false urgency or pressure on referrers. Agents never reword Terms, Privacy, Refund or Cancellation (live legal text); list those lines for the owner in plan §6.
-- **Basics (D-019).** Payments/logins/seeker/referrer/admin flows always work. Broken basic = P0: restore, verify live, report. Behavior changes need the owner.
+- **Basics always work (D-019).** Payments, logins and the seeker, referrer and admin flows. A broken basic is a P0: restore it, verify live, report. Changing how a basic works needs the owner.
 - **No half-baked flows.** Ship end-to-end: log/alert/explain failures plainly; every screen handles loading/empty/error/offline. Money changes: idempotent, reconciled, recoverable. Pending action: one idempotent email + direct link, max one/person/day (D-060).
-- **Design (D-120/D-150).** All screens: goal UI/UX, goal line, one next step, one black commit (`design/goal-ui/DOCTRINE.md`); never recolor old layouts. Keep tokens until migration.
+- **Design (D-120, D-150).** All screens, landing to admin: goal UI/UX, goal line, one next step, one black commit (`design/goal-ui/DOCTRINE.md`); never recolor old layouts black. Keep tokens until each surface moves.
 - [Company sign-in](plans/D-048-retire.md) §5d: Goal port retains exports/auth/copy. Both claim flags off; CI/live proof pending.
 - **Public repo (D-059).** Never commit a secret or put one in a `VITE_*` key; no business numbers or personal data in docs, fixtures or commits.
 
@@ -31,7 +31,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 ## Working with the owner
 
 - **Roles (D-348):** Any capable session builds; ownership/required CI apply, no review (D-347).
-- D-023: risks/counterargument first; rate ideas 1–10; say "I don't know" over guessing. Each session: fetch `main`, read decisions, report log/rated ideas (D-026). D-123/D-126: research, decide on merit, ship flagged, report deviations.
+- Be brutally honest (D-023): risks first, strongest counter-argument, rate ideas 1–10, "I don't know" over guessing. Each session: fetch `main`, read new decisions, report log/rated ideas (D-026). D-123/D-126: research, decide on merit, ship flagged, report deviations.
 - Never override decisions; evidence-backed recommendations only. Value-adding features pre-approved (D-091). Owner approval: real cash, posts in his name, live prices/credit rules, new charges, anything upsetting users (D-123). Register once at highest ID + 1 across main/open branches; sync affected docs in the same push (D-068).
 
 ## How to pick work
@@ -52,7 +52,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - **Release proof.** Path-filtered deploys need target main CI before migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
-- [Landing](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; retain exact concept. Existing FIFO row `todo`, D-478; carrier `agent/queue/global-trust-landing-acceptance-20261207`. Packet repairs + canonical demo `/`→own-home proof pending; deployment/46 tests certify baseline only, no repair/activation pass.
+- [Landing continuation](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; keep its later exact concept. Existing FIFO row `todo`, D-478; fresh/uncreated `agent/queue/global-trust-landing-acceptance-20261207`. Packet repairs + canonical demo `/`→own-home proof pending. Deployment/46 tests are baseline, not repaired acceptance; registration grants no runtime pass/approval.
 
 ## Group Plan
 

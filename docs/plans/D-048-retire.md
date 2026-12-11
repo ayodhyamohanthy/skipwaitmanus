@@ -724,7 +724,7 @@ acceptance remain **UNVERIFIED**. Both company-claim switches stay off.
 
 ## Status
 
-- D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · 0aa1 — 2026-12-11 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `d14efdde8`; merged main `8d67b2f82` as `ca719019d`, with `49bd720e2` integrated next; candidate 1280/390/320, keyboard, canonical dark-route and exact-head required CI remain unverified; both company-claim switches stay off.
+- D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · c54b — 2026-12-11 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrates main `0af14c230b`; inherited baseline 49 tests / 5 suites passed before integration; candidate captures, integrated checks, exact-head required CI and canonical acceptance pending; live readiness 503 release hold; registry `todo`, both company-claim switches stay off.
 
 - D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
