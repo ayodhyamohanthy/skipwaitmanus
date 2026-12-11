@@ -11,8 +11,16 @@ import { JobsResultsList } from "./JobsResultsList";
 import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
+import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+/** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
+export function jobsAlertFilters(filters: Filters) {
+  const omitted = [filters.level ? "level" : null, filters.function ? "function" : null, filters.posted ? "date posted" : null]
+    .filter((name): name is string => name !== null);
+  return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
 
 export default function JobsResultsPage() {
   const { isSignedIn, openSignIn } = useAuth();
@@ -68,6 +76,7 @@ export default function JobsResultsPage() {
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "role" : "roles"} match this search.</p>
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
           {jobs.length === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>

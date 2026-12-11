@@ -55,4 +55,4 @@ No schema, money or sign-in change.
 In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. If there is a server issue, paste its title and first stack line to any session. It names the exact failing part.
 
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · 18d9 — 2026-12-11 — takeover `8edf7471`; test-first reproductions underway. Runtime, release and live Sentry acceptance unverified.
+P0-search-500: in progress — GPT-6.1 Sol · 4d02 — 2026-12-11 — takeover `85f8c9089`; inherited test-first regressions `7307129d2`. Runtime, release and live Sentry proof pending.

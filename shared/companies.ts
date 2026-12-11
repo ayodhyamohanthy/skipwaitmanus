@@ -9,6 +9,7 @@
 // carry referrer counts, ids or names. Every client and server boundary parses
 // with these schemas; nothing else defines a company shape.
 import { z } from "zod";
+import { companyTypoFields } from "./companyTypos";
 import { isCorporateEmailDomain } from "./const";
 
 export const COMPANY_SLUG_PATTERN = /^[a-z0-9-]{1,48}$/;
@@ -128,6 +129,24 @@ export function deriveCompanySlug(name: string): string {
   return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
 }
 
+/**
+ * The readable slug a company's own page uses: its name, or the domain's base label when the name
+ * slugifies empty. Never carries a machine hash; uniqueness is resolved by the caller with
+ * `suffixedCompanySlug`, because a duplicate slug is a directory fact only the database knows.
+ */
+export function cleanCompanySlug(name: string, domain = ""): string {
+  const fromName = deriveCompanySlug(name);
+  if (fromName) return fromName;
+  return deriveCompanySlug(domain.split(".")[0] ?? "") || "company";
+}
+
+/** `base` for n <= 1, else `base-2`, `base-3`, ... kept inside the 48-character column. */
+export function suffixedCompanySlug(base: string, n: number): string {
+  if (n <= 1) return base;
+  const suffix = `-${n}`;
+  return `${base.slice(0, 48 - suffix.length).replace(/-+$/, "")}${suffix}`;
+}
+
 /** "Go Neutrinos" -> "GN", "Merkle" -> "M". Admins may override (skipwait.me is "SW"). */
 export function deriveCompanyInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(word => /[a-z0-9]/i.test(word));
@@ -157,7 +176,8 @@ export function isUnknownCompany(source: CompanyIdentitySource): boolean {
 }
 
 /** D-174 search: one `q`, no other keys; results carry no availability field (D-176). */
-export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80) });
+/** `exact=1` (SEARCH-company-typos, D-498): the typed words exactly, no typo correction. */
+export const companySearchQuerySchema = z.strictObject({ q: z.string().trim().max(80), exact: z.literal("1").optional() });
 
 /** Opaque reach proof: base64url payload and lowercase HMAC-SHA256; verification is server-only.
  * Kept with discovery contracts so both search responses share it without an import cycle. */
@@ -188,4 +208,6 @@ export const companySearchResponseSchema = z.object({
   /** Present whenever discovery ran: "degraded" means the discovery portion is incomplete (rate limit, budget, saturation or an upstream failure) and the answer must not be publicly cached; directory results are unaffected either way. */
   discoveryState: z.enum(["ok", "degraded"]).optional(),
   discoveryDegradedReason: z.enum(["rate_limited", "busy", "unavailable"]).optional(),
+  /** SEARCH-company-typos (D-498): only when no company matched; older readers strip these unknown keys. */
+  ...companyTypoFields,
 });

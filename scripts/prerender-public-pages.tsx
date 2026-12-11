@@ -42,7 +42,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -254,11 +254,20 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // writing any output; manifest-free fixtures retain their plain-shell contract.
   const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
   const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
-  const preloads = manifest ? companyPagePreloads(manifest, template) : "";
+  // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
+  const companyTemplate = withoutLandingFontPreloads(template);
+  const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
   const exploreTemplate = manifest
     ? withPagePreloads(template, pagePreloadFiles(manifest, ROUTE_PAGE_MODULES["/explore"], shellAssetFiles(template)))
     : template;
-  writeFileSync(path.join(dist, "app-shell.html"), template.replace("</head>", () => `${preloads}</head>`));
+  // Refs #2178: each signed-in route gets its own bare shell (no landing snapshot) that starts its lazy page levels with
+  // the HTML. Built before any write, so a broken graph leaves dist untouched.
+  const signedInShells = Object.entries(SIGNED_IN_ROUTE_MODULES).map(([routePath, modules]) => ({
+    file: outputFileFor(dist, routePath),
+    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, shellAssetFiles(template))) : template,
+  }));
+  writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
+  for (const shell of signedInShells) writeFileSync(shell.file, shell.html);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.

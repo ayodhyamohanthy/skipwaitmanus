@@ -814,3 +814,68 @@ describe("GET /api/search", () => {
     });
   });
 });
+
+describe("company-name typos in the universal search (SEARCH-company-typos, D-498)", () => {
+  const stripeJob = job({ id: 41, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it("answers a clear typo as a search for that company, its own jobs first, only when asked", async () => {
+    const discover = vi.fn(async () => ({ companies: [], degraded: false }));
+    const searchJobs = vi.fn(async (_q: string, _limit: number, _loc?: string, own?: readonly number[]) => own?.includes(stripe.id) ? [stripeJob] : []);
+    const result = await runUniversalSearch("stirpe", deps({ discover, searchJobs }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe");
+    expect(result.suggestions).toBeUndefined();
+    expect(result.query).toBe("stirpe");
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([41]);
+    expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
+  });
+
+  it("leaves the answer byte-identical when the caller did not ask, or asked for the exact words", async () => {
+    for (const run of [() => runUniversalSearch("stirpe", deps()), () => runUniversalSearch("stirpe", deps(), undefined, undefined, false, false)]) {
+      const result = await run();
+      expect(result.companies).toEqual([]);
+      expect("correctedQuery" in result || "suggestions" in result).toBe(false);
+    }
+  });
+
+  it("offers up to three names when no one company is clearly meant, results unchanged", async () => {
+    const acmd = company({ id: 5, slug: "acmd", name: "Acmd" });
+    const acmf = company({ id: 6, slug: "acmf", name: "Acmf" });
+    const result = await runUniversalSearch("acmz", deps({ loadDirectory: async () => ({ companies: [acmd, acmf], presentIds: new Set() }) }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.suggestions).toEqual([{ slug: "acmd", name: "Acmd" }, { slug: "acmf", name: "Acmf" }]);
+    expect(result.companies).toEqual([]);
+  });
+
+  it("never corrects a search whose words find jobs, or that holds a job-title word", async () => {
+    const titled = job({ id: 7, title: "Stirpe Analyst" });
+    const withJobs = await runUniversalSearch("stirpe", deps({ searchJobs: async () => [titled] }), undefined, undefined, false, true);
+    expect(withJobs.correctedQuery).toBeUndefined();
+    expect(withJobs.jobs.map(hit => hit.id)).toEqual([7]);
+    const engineer = await runUniversalSearch("stirpe engineer", deps(), undefined, undefined, false, true);
+    expect(engineer.correctedQuery).toBeUndefined();
+  });
+
+  it("never replaces a real company match", async () => {
+    const result = await runUniversalSearch("Stripe", deps(), undefined, undefined, false, true);
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.correctedQuery).toBeUndefined();
+  });
+
+  it("is asked for with typos=1 and switched off again with exact=1 on GET /api/search", async () => {
+    const app = express();
+    const search = vi.fn(async (q: string, key?: string, location?: string, details?: boolean, typos?: boolean) => runUniversalSearch(q, deps(), key, location, details, typos));
+    registerSearchRoutes(app, { search });
+    const corrected = await request(app).get("/api/search").query({ q: "stirpe", typos: "1" });
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe("Stripe");
+    const exact = await request(app).get("/api/search").query({ q: "stirpe", typos: "1", exact: "1" });
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.companies).toEqual([]);
+    await request(app).get("/api/search").query({ q: "stirpe" });
+    expect(search).toHaveBeenLastCalledWith("stirpe", expect.anything(), undefined);
+    expect((await request(app).get("/api/search").query({ q: "stirpe", typos: "yes" })).status).toBe(400);
+    expect((await request(app).get("/api/search").query({ q: "stirpe", exact: "0" })).status).toBe(400);
+  });
+});
