@@ -608,7 +608,7 @@
       "tier": 2,
       "lane": "front-door-link-first",
       "branch": "agent/queue/front-door-link-first-runtime-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -666,10 +666,19 @@
         "server/schemaReconcile.ts",
         "server/schemaReconcile.test.ts",
         "e2e/session-readiness.e2e.ts",
+        "e2e/session-revocation-schema.e2e.ts",
+        "docs/qa/incident-2509.md",
         "docs/plans/P0-2509-readiness.md",
-        "docs/BUGFREE_GATE.md"
+        "docs/BUGFREE_GATE.md",
+        ".github/workflows/db-rehearsal.yml",
+        "scripts/schemaReconcileDiagnostic.ts",
+        "scripts/schemaReconcileDiagnostic.test.ts",
+        "scripts/schemaReconcileDiagnosticGuard.ts",
+        "scripts/schemaReconcileDiagnosticGuard.test.ts",
+        "scripts/schemaReconcileDiagnosticReport.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association."
+      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association. Execution scope retains the read-only diagnostic amendment and adds the published session-revocation E2E and incident evidence to integrate accepted #2516 head 0b128659e3918563c24d4ff9cd3fb44b1e285316 with predecessor history preserved. GPT-6.1 Sol · d91e takeover: main aad762a7 merge first, then a separately committed source merge; prior 16d8 and 4042 contributions remain evidence, with integrated proof and restoration unverified."
     },
     {
       "id": "REFER-door",
@@ -21574,6 +21583,25 @@
         "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
       ],
       "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
+    },
+    {
+      "id": "EXPLORE-apply-link",
+      "title": "Explore company jobs: each row offers Apply on the careers site (owner ask, Dec 11 2026)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-apply-link.md",
+      "tier": 2,
+      "lane": "explore-apply-link",
+      "branch": "agent/fix/explore-apply-link-20261211",
+      "status": "done",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "docs/plans/EXPLORE-apply-link.md"
+      ],
+      "epic": "SEARCH-universal",
+      "note": "Owner, Dec 11 2026: 'in explore Apply on the careers site should be there'. Registered because SEARCH-universal (whose packet names the apply link) answered NOT ELIGIBLE at claim time. UI-only; no switch, route, money, sign-in or privacy change."
     }
   ]
 }

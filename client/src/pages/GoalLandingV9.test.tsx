@@ -14,11 +14,12 @@ describe("GoalLandingV9", () => {
     expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
   });
 
-  it("renders the owner-approved concept copy (Dec 7 2026)", () => {
-    render(<GoalLandingV9 />);
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
-    expect(screen.getByText(GLOBAL_LANDING.support)).toBeTruthy();
-    expect(screen.getByText(GLOBAL_LANDING.fairH3)).toBeTruthy();
+  it("renders the owner-approved globe hero with the link-first bar and the band in pictures (Dec 7 concept, D-508)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    expect(container.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(screen.getByRole("button", { name: GLOBAL_LANDING.barCommitLink })).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.rules[0].label)).toBeTruthy();
   });
 
   it.each(["", "false", "true"])("explains current referral allowances on /how-it-works regardless of the retired level switch (%s)", async flag => {
