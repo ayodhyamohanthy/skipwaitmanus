@@ -652,6 +652,26 @@
       "priorityBy": "D-513"
     },
     {
+      "id": "P0-2509-readiness",
+      "title": "P0: restore API readiness after the session-revocation schema validation failure (incident #2509)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2509-readiness.md",
+      "tier": 1,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2509-readiness",
+      "status": "todo",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "server/schemaReconcile.ts",
+        "server/schemaReconcile.test.ts",
+        "e2e/session-readiness.e2e.ts",
+        "docs/plans/P0-2509-readiness.md",
+        "docs/BUGFREE_GATE.md"
+      ],
+      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association."
+    },
+    {
       "id": "REFER-door",
       "title": "/refer: the referrer's door before the work email (drawn Accept/Pass, the employer-policy question where No is told to pass, the five employer-rules points), then the existing work-email sign-in",
       "row": "ROADMAP",
