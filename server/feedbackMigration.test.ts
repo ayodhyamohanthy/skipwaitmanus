@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { FEEDBACK_TYPES, feedbackStatusSchema } from "../shared/feedback";
 import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites } from "../drizzle/schema";
 import { FEEDBACK_SCHEMA, validateFeedbackSchema, DESIRED_COLUMNS, DESIRED_INDEXES, DESIRED_TABLES, DESIRED_FOREIGN_KEYS } from "./schemaReconcile";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 
 const dialect = new MySqlDialect();
 const migration = () => readFileSync(new URL("../drizzle/deploy/0140_user_feedback.sql", import.meta.url), "utf8").replace(/--.*$/gm, "");
@@ -49,6 +50,8 @@ async function reconcile(rows: Fixture, enabled = false) {
   vi.doMock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql; calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows !== null) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [[
       ...DESIRED_COLUMNS.map(item => ({ TABLE_NAME: item.table, COLUMN_NAME: item.column, INDEX_NAME: null, NON_UNIQUE: null })),
       ...DESIRED_TABLES.map(item => ({ TABLE_NAME: item.table, COLUMN_NAME: "id", INDEX_NAME: null, NON_UNIQUE: null })),
@@ -131,7 +134,12 @@ describe("feedback group SELECT-only readiness", () => {
     expect(await validateFeedbackSchema(reader(absent()), true)).toContainEqual({ key: "table:userFeedback", ok: false });
     const { module, calls } = await reconcile(absent());
     expect(module.isSchemaReconciled()).toBe(true);
-    expect(calls).toHaveLength(2);
+    expect(calls).toHaveLength(8);
+    expect(calls.every(text => text.startsWith("SELECT"))).toBe(true);
+    expect(calls.filter(text => healthySessionRevocationRows(text) !== null)).toHaveLength(6);
+    for (const key of ["table-engine", "columns", "indexes", "constraints", "checks", "user-fk"]) {
+      expect(module.getLastReconcileResults()).toContainEqual({ statement: `sessionRevocations:${key}`, ok: true });
+    }
     expect((await reconcile(absent(), true)).module.isSchemaReconciled()).toBe(false);
   });
   it.each(["userFeedback", "feedbackScreenshotUploads", "feedbackStatusWrites"])("refuses a partial install containing only %s", async name => {

@@ -2371,6 +2371,38 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
 - Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
 
+### 2026-12-08, GPT-6.1 Sol · b3e0 (activation report completion)
+
+- Receipt: main `b34b0e806`, official make-green `5c3974908`, retained PR #2251/core `39c7b60c0` and green historical CI 47672855172 inspected. Current brief/instructions/PRD, continuity/collaboration/gate, queue/roadmap, psychology, D-475–D-480 and prior repo-only reports read. Preserve both activation and performance/journey packet histories. Shared package links pointed to a removed temporary tree; reuse the original installed `.pnpm` store through session-local links, without installation or changes to shared dependencies.
+- No numbered entry newer than the prior review. D-480 is active, 9/10: its bounded consented aggregator/read-only interface is executable, but the zero-blocker direction is not proof of complete source or release acceptance. Top-five open-row constraints: D-031/D-204 10/10 (free-only), D-436 10/10 (confirmed erasure), D-048/D-150 9/10 (actual surface proof), D-472 9/10 (separate identity/diagnostic consent and composed anonymity proof). No founder-reserved change is proposed.
+- Next twenty entries from cursor D-236; historical review/model/manual-routing clauses are superseded by D-370, never revived. Ratings apply only to surviving ownership, truth and safety constraints:
+
+| Decision | Status · rating | Existing proof obligation |
+| --- | --- | --- |
+| D-236 | Historical routing, CI constraint active · 9/10 | Exact current-head required CI, not the old passing source. |
+| D-237 | Scope principle active, serialization amended · 9/10 | Declare the actual reader/test paths; retain carrier and output dependencies. |
+| D-238 | Active, amended by D-240 · 9/10 | Existing release smoke owns partial-deploy proof; this CLI has no production effects. |
+| D-239 | Active CI integrity principle · 10/10 | No skipped required job, weakened assertion or migration bypass. |
+| D-240 | Active · 9/10 | Existing canonical verifier owns exact expected API/web identities. |
+| D-241 | Active, Goal boundary · 9/10 | No frontend change; existing UI rows retain full import-graph/viewport proof. |
+| D-243 | Historical review routing · 9/10 | Current D-370 CI replaces model/review gates; no false green claim. |
+| D-244 | Historical review routing · 9/10 | Existing current-head evidence remains mandatory. |
+| D-245 | Active, authentication methods amended · 10/10 | No work-email proof, identity linking or session change. |
+| D-246 | Historical sequencing; scope principle active · 9/10 | Preserve every published source commit and main's unrelated task evidence. |
+| D-247 | Historical review routing · 9/10 | An actual failing check is diagnosed, never removed to land. |
+| D-248 | Active release-leg isolation · 9/10 | No release workflow/gate change or new provider authority. |
+| D-251 | Corrective truth constraint active · 10/10 | A routing ruling supplies neither a product pass nor fabricated evidence. |
+| D-253 | Corrective truth constraint active · 10/10 | Missing source history remains unavailable, not completed measurement. |
+| D-259 | Historical handoff; telemetry privacy active · 10/10 | No private event, identifier, path or provider error reaches output. |
+| D-260 | Private-security evidence constraint active · 10/10 | Do not publish private snapshot rows or raw diagnostic exceptions. |
+| D-261 | Active acceptance distinction · 9/10 | Historical CI proves its source only; current reader needs executable proof. |
+| D-263 | Active · 10/10 | This command never pushes main or sends delivery email. |
+| D-264 | Active, AI execution amended · 9/10 | No new model/provider, budget or feature switch. |
+| D-265 | Historical narrow scope ruling · 9/10 | Keep the registry change limited to this task's paths/note. |
+
+- Action: implement D-480's local consented-export interface and explicit history states, with complete/partial/missing/invalid/replay/consent/UTC/privacy and file-limit proof. Human: first-time seekers/referrers want quick progress without covert tracking; Fogg effort reduction and autonomy (`docs/PSYCHOLOGY.md`) justify aggregate friction measurement only from consented evidence. Strongest counterargument: an operator-supplied complete-history declaration is not verified Clarity coverage; no real baseline, automated collection or scheduled delivery is claimed. No new policy/D-ID, dependency, schema, money, legal, identity or activation change.
+- Cursor: D-266; skip superseded historical gates on the next review. Local and exact required CI proof are recorded separately once observed.
+
 ### 2026-12-08, GPT-6.1 Sol · 1f04 (supply-reward UI)
 
 - Receipt: main `b34b0e806`, official takeover `c5b10f64d`, the retained

@@ -4555,7 +4555,9 @@
         "server/_core/workosAuth.test.ts",
         "e2e/session-multi-device.e2e.ts",
         "docs/plans/SESSION-per-device.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/schemaReconcile.test.ts",
+        "server/_core/signOutLimit.ts"
       ],
       "note": "Logout revokes only the caller's session chain (and only its own WorkOS hosted sid), never sessionsValidAfter for the person. Password reset, suspension, admin and revoke-others still end all. ACCESS_TTL_MS 365 days. Journey: sign in on two browser contexts, sign out one, the other stays signed in; revoke-others signs out the other. Owns the sessionRevocations export (drizzle/schema.ts, matching frozen 0135 SQL) and SELECT-only readiness contract (server/schemaReconcile.ts), implemented only after recorded production migration proof; keep unused declarations with their consumer to avoid two-PR churn (D-200/D-314/D-370 scope only).",
       "epic": "ROADMAP"
@@ -19080,17 +19082,20 @@
       "lane": "growth-activation-metric",
       "branch": "agent/queue/growth-activation-metric",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "shared/activationMetric.ts",
         "shared/activationMetric.test.ts",
         "server/activationMetric.ts",
         "server/activationMetric.test.ts",
+        "scripts/activation-metric.ts",
+        "scripts/activationMetricCli.test.ts",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/GROWTH-playbook.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e) remains the implementation contract: pure consent-respecting cohort history may be partial when no consented first-visit export is configured. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys); PR #2251 remains draft on an older head and must merge current main and pass exact required CI. Preserve todo status and no activation/done claim.",
+      "note": "D-451/D-480 (2)(e): consent-respecting weekly cohort aggregator plus local read-only JSON/Monday-summary CLI over explicitly supplied snapshots; reports declare complete/partial/unavailable history and missing evidence is never zero. No SDK, operational tracking, provider, email, database or activation. Current PR #2251 and protected exact CI retain the carrier; real Clarity export/baseline is outside this bounded completion. Checked through D-513; no scope change. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys). PR #2251 integrates main e9cdb37f1 in c990 (2026-12-11); 116 focused tests / 5 files pass; exact required CI and protected landing remain pending. Preserve todo status and no activation/done claim.",
       "epic": "ROADMAP"
     },
     {
@@ -19728,12 +19733,15 @@
       "lane": "unfurl-invite-links",
       "branch": "agent/queue/unfurl-invite-links",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-480",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
+        "server/inviteUnfurlStore.ts",
+        "server/inviteUnfurlStore.test.ts",
         "server/inviteUnfurlRoutes.ts",
         "server/inviteUnfurlRoutes.test.ts",
         "server/_core/index.ts",
@@ -19741,6 +19749,11 @@
         "functions/fast/[linkCode].ts",
         "functions/r/[token].ts",
         "scripts/inviteUnfurlEdge.test.ts",
+        "functions/_middleware.ts",
+        "server/sentry.ts",
+        "server/sentryPrivacy.test.ts",
+        "client/src/lib/sentry.ts",
+        "client/src/lib/sentryPrivacy.test.ts",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
@@ -21498,6 +21511,25 @@
         "functions/explore/[slug].ts"
       ],
       "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
+    },
+    {
+      "row": "EXPLORE-slug-leftovers",
+      "packet": "docs/plans/EXPLORE-slug-leftovers.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "EXPLORE-slug-leftovers",
+      "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
+      "tier": 2,
+      "lane": "explore-slug-leftovers",
+      "branch": "agent/instinct/explore-slug-leftovers",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/EXPLORE-slug-leftovers.md",
+        "docs/plans/assignments.json",
+        "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
+      ],
+      "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
     }
   ]
 }
