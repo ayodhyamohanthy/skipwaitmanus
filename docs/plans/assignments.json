@@ -536,7 +536,7 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-492",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
@@ -544,10 +544,14 @@
         "client/src/components/referrer-home/referrerData.ts",
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home confirmation/edit, setup Ready summary and verify finish preserve notification truth and retry on failed reads. Sign-in destination and referrerSignIn.ts unchanged (D-030). Two exact same-directory focused tests and bounded existing demo-referrer navigate/capture support add home-to-setup 1280/390 proof paths; no new task or policy. Implementation built and focused tests green; typecheck/build, captures, required PR CI and canonical acceptance pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {

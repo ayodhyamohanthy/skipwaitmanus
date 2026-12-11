@@ -2,7 +2,7 @@
 
 **Owner report, Dec 9 2026:** "referral preferences are already saved but it is not saved. it is again asking user". The screenshot shows the referrer home for a referrer verified at a company. It has a "Your next step" block saying "Set your roles and monthly capacity so people can find the right referrer" with a black **Set referral preferences** button, and the figures 0 waiting, 0 expiring and **8 / 8** monthly capacity.
 
-## What the code does
+## Original cause — baseline before repair
 
 - **The save works.** "8 / 8" is the saved `profiles.referralCapacity`; the default would be 3 (`server/db.ts:6615`). GET and PUT `/api/referrer-preferences` read and write the same `profiles` row by `identity.account.id` (`server/profileRoutes.ts:118,144`, `server/db.ts:423-467`), and the wizard refreshes `["referrer-home"]` and `["referrer-setup"]` after saving (`GoalReferrerSetup.tsx:219`).
 - **The home never checks for saved preferences.** `client/src/pages/goal/referrer-home/GoalReferrerHome.tsx:207-213` picks the next step in this order:
@@ -22,24 +22,53 @@
 - `client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx`
 - `client/src/components/referrer-home/referrerData.ts`
 - `client/src/pages/goal/verify/GoalVerify.tsx` (the finish step only)
-- `client/src/pages/referrerHomeGoal.test.tsx` and any new focused test beside them
+- `client/src/pages/referrerHomeGoal.test.tsx`, `client/src/pages/referrerSetup.test.tsx` and `client/src/pages/verifyGoal.test.tsx`, with focused tests beside the owned pages
+- `scripts/live-qa-signed-in.mjs` and `scripts/liveQaSignedIn.test.ts` (bounded existing demo-referrer navigate/capture support)
 - this packet
 
-1. **Reproduce first.** Add a failing page test: a verified referrer with saved areas, nothing waiting, not paused and not at capacity. Today it shows "Set referral preferences".
-2. **One definition of "set up".** `deriveReferrerHome` (`referrerData.ts:313-344`) returns `hasPreferences`: true when the saved preferences have at least one area. Both save paths always write at least one.
-3. **Home.** Show "Set referral preferences" only when `hasPreferences` is false. When it is true and nothing else applies, the next step tells the truth, for example "You're set up. We'll email you when a referral request for <Company> arrives." Add an "Edit referral settings" text link to `/referrer-setup`. There is still one black commit at most (D-150). When there is nothing to do, the block may have no black button.
-4. **Setup page.** When `hasPreferences` is true, open on a summary: roles, levels, monthly capacity and paused or open, each as plain text. Include an **Edit** button that starts the wizard and a **Go to referrer home** link. A referrer without preferences still gets the wizard at step 1. Do not change the sign-in destination or anything in `referrerSignIn.ts`; the login rule pins stay untouched (D-030).
-5. **`/verify` finish.** With saved preferences, the finish step links to the referrer home instead of "Set up referring".
-6. **Loading and errors.** While preferences load, show neither prompt. If loading fails, show the existing retry state, never "Set referral preferences" (D-153: no untrue sentence).
+The primary announced the supporting live-QA scope: extend the existing referrer navigate journey from home to the setup summary for 1280/390 captures. A separate worker owns those two runner files. This supports the existing acceptance criteria; it creates no task or policy, and adding a route to the runner is not capture proof.
+
+1. **Reproduce first.** Add a failing page test: a verified referrer with saved areas, nothing waiting, not paused and not at capacity. The baseline above shows "Set referral preferences".
+2. **One definition of "set up".** The shared `hasReferrerPreferences` helper in `referrerData.ts` checks for at least one saved area; verification or capacity alone does not mean preferences are saved. `deriveReferrerHome` projects that result as `hasPreferences`; home, setup and `/verify` use the same saved-area definition. Both save paths always write at least one area.
+3. **Home.** Show "Set referral preferences" only after a successful read with no saved areas. With saved preferences and no higher-priority capacity, waiting or paused action, confirm that preferences are saved and provide an "Edit referral settings" text link to `/referrer-setup`. Notification wording must match the saved setting and pause state; never promise email when notifications are off or referring is paused. There is still one black commit at most (D-150). When there is nothing to do, the block may have no black button.
+4. **Setup page.** With saved preferences, open on a **Ready** summary: roles, levels, monthly capacity, paused or open status and truthful notification information, each as plain text. Include an **Edit** button that starts the pre-filled wizard and a **Go to referrer home** link. A referrer without preferences still gets the wizard at step 1. Do not change the sign-in destination or anything in `referrerSignIn.ts`; the login rule pins stay untouched (D-030).
+5. **`/verify` finish.** Saved preferences lead to referrer home; a successful empty read leads to setup. Pending or failed reads show neither completion prompt; an error offers retry instead of suggesting that saved preferences are missing.
+6. **Loading and errors.** While preferences load, show neither prompt. If loading fails, show the existing retry state, never "Set referral preferences" (D-153: no untrue sentence). Apply this distinction to home, setup and the `/verify` finish.
 7. **Proof:**
-   - Focused Vitest for each state: no preferences, saved preferences, paused, waiting, at capacity, loading, and error.
+   - Focused Vitest for each state: no preferences, saved preferences, paused, waiting, at capacity, loading, and error with retry.
    - `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx` stay green.
    - Captures at 1280 and 390 of the home and the setup summary, signed in as the demo referrer with saved preferences.
 
 No server, schema or money change.
 
-Gauge for the fixed home: intent (knows they are set up) · win (no repeated wizard) · trust (no untrue next step) · return (the email promise is real under D-060).
+**Human:** A returning referrer wants confirmation that their work was saved, fears losing settings and expects to edit only when needed. Fogg's effort reduction and Hirsh's uncertainty reduction ([psychology sources](../PSYCHOLOGY.md)) support saved-state confirmation and explicit retry rather than repeating setup; loops L4/L6 preserve participation and saved progress.
+
+**10/10 target (D-437):** On the first and every returning visit, any referrer, supported language, device or entry path gets the right saved/empty state, can review and edit without repeating setup, and understands actual notification and pause settings. Keyboard and screen-reader users must complete the same journey; slow, offline, empty and failed reads must preserve trust and offer recovery. Saved-state confirmation within 30 seconds and an effortless return are targets, not measured outcomes. Timings, accessibility journeys and desktop/phone screenshots remain pending.
+
+Gauge target: intent 2 · win 2 · trust 2 · return 2 = 8/8 (recognize saved work, avoid repeating setup, state notification truth, preserve a useful return). Measured timings and visual/journey proof are pending; this is not a verified score.
+
+## Read and integration receipt
+
+Primary receipt, 2026-12-12: main `f8d59f2608` and D-492 through D-513 actually read/current. Prior inherited `be94f444f` was docs-only; official takeover `378beba55`; integration `92b88bcac` pushed on `agent/queue/p0-referrer-prefs-prompt`. No prior task PR. The registry sync to D-513 records that read receipt; it does not complete acceptance.
+
+## Local evidence and remaining proof
+
+Primary-reported local evidence, 2026-12-12; these runs are recorded here, not rerun in this docs/registry step:
+
+| Check | Exact final command | Observed result |
+| --- | --- | --- |
+| Home and setup | `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/referrerHomeGoal.test.tsx client/src/pages/referrerSetup.test.tsx --maxWorkers=1` | Corrected meaningful filtered reproduction before runtime repair: 4 failed, 7 passed, 35 filtered. Final full run: 49/49 passed. |
+| Verify finish | `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/verifyGoal.test.tsx --maxWorkers=1` | Meaningful red before repair: 24 passed, 4 failed. Final: 28/28 passed. |
+| Auth and regressions | `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/loginRule.test.tsx client/src/pages/signIn.test.tsx client/src/pages/referrerHome.test.tsx client/src/pages/referrerHomeCapacityTruth.test.tsx --maxWorkers=1` | 42/42 passed: login rule 9, sign-in 10, referrer home 17, capacity truth 6. |
+
+Total: **119 distinct tests across 7 files**. The separate capacity command `LANG=en_US.UTF-8 pnpm vitest run client/src/pages/referrerHomeCapacityTruth.test.tsx --maxWorkers=1` passed 6/6; those are the same six included in the 42/42 run and add no distinct tests.
+
+Observed passing static checks: `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `git diff --check`. Typecheck (`pnpm check`), build (`pnpm build`) and required PR CI remain pending; no outcome is claimed for them.
+
+**Local visual acceptance: UNVERIFIED.** Existing fixture previews at loopback port 3176 (frozen `92b88bcac`) and 3177 (candidate) are synthetic only. IAB failed twice with `browser guest not attached (webview not ready)`; zero screenshots were obtained. Canonical demo-referrer home/setup captures at 1280/390 remain pending. QA runner support adds the route, but future capture is not present proof.
+
+**Canonical and landing:** Canonical readiness HTTP 200 at `25aa3cf3d7` was observed; it does not prove this repair. Production readiness incident [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509) remains open and holds routine landing. Canonical acceptance, captures and exact required CI remain pending.
 
 ## Status
 
-P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 192f — 2026-12-11 — inherited checkpoint `9898952c0`; official takeover `d257e7bf6` on `agent/queue/p0-referrer-prefs-prompt`; source, tests, browser and canonical acceptance under inspection; production readiness incident #2509 holds routine landing.
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 16ed — 2026-12-12 — implementation built; focused tests green; typecheck/build, captures, required PR CI and canonical acceptance pending; open incident #2509 holds routine landing.

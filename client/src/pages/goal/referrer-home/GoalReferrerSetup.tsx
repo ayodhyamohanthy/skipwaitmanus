@@ -8,7 +8,7 @@ import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 
@@ -78,7 +78,7 @@ function StepProgress({ current }: { current: number }) {
 }
 
 function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSaved, online }: { initial: ReferrerPreferences; companyName: string; profileHandle: string | null; fetchToken: TokenSource; onSaved: () => void; online: boolean }) {
-  const [step, setStep] = useState(0);
+  const [step, setStep] = useState(() => hasReferrerPreferences(initial) ? 3 : 0);
   const [areas, setAreas] = useState<string[]>(initial.preferAreas);
   const [levels, setLevels] = useState<string[]>(initial.preferLevels);
   const [capacity, setCapacity] = useState(initial.referralCapacity);
@@ -150,7 +150,9 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
             <p className="flex items-center gap-2 text-g-meta text-g-ink"><Check className="size-4" aria-hidden="true" />Saved</p>
             <h3 className="mt-3 text-g-heading text-g-ink">{paused ? "Your setup is saved. New referral requests are paused." : "You’re ready to review referral requests."}</h3>
             <p className="mt-2 text-g-meta text-g-ink-2">{areas.join(", ") || "No areas yet"} · {levels.join(", ") || "All levels"} · <GoalNum>{capacity}</GoalNum> per month</p>
+            <p className="mt-2 text-g-meta text-g-ink-2">{!notifyEmail ? "New referral-request emails are off." : paused ? "New referral-request emails are paused." : "New referral-request emails are on."}</p>
             <div className="mt-5 flex flex-wrap gap-2">
+              <GoalButton variant="ghost" onClick={() => setStep(0)}>Edit</GoalButton>
               <GoalButton variant="outline" asChild><Link href={profileHandle ? `/p/${encodeURIComponent(profileHandle)}` : "/profile?focus=handle"}>Share my profile</Link></GoalButton>
               <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-home">Go to referrer home<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
             </div>
