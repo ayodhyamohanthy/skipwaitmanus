@@ -43,5 +43,5 @@ Point the landing's "Give a referral" and "I can refer at my company" at `/refer
 
 ## Status
 
-- `LANDING-link-first`: todo
+- `LANDING-link-first`: in progress — GPT-6.1 Sol · 324a — 2026-12-11 — branch agent/queue/front-door-link-first; approved reference imported; implementation and browser/live acceptance unverified
 - `REFER-door`: todo
