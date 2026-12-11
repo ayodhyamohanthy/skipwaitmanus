@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 // Keep banded definition fixtures independent of Group's separately tested reads.
 vi.mock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
 
@@ -34,6 +35,8 @@ async function reconcile(overrides: { columns?: ReturnType<typeof columns>; inde
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: Parameters<MySqlDialect["sqlToQuery"]>[0]) => {
     const text = new MySqlDialect().sqlToQuery(query).sql;
     calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows !== null) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [baseRows(), []];
     if (text.includes("KEY_COLUMN_USAGE")) return [foreignKeys, []];
     if (text.includes("TABLE_CONSTRAINTS")) return [overrides.constraints ?? constraints(), []];

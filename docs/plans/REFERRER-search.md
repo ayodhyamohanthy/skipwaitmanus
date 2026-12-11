@@ -144,9 +144,12 @@ This slice proves storage, including Unicode facts, UTC millisecond timestamps,
 replay, partial installation and refusal of incompatible schemas. It does not
 prove anonymous prose, authorization, runtime transitions or the composed journey.
 
-Reserve `0143_referrer_candidate_search.sql` after checking current main,
-119 open PRs and the published migration carriers (0141 supply rewards and
-0142 erasure recovery are already allocated). New tables are empty and additive:
+Reserve `0153_referrer_candidate_search.sql` in the December 11 takeover
+(`GPT-6.1 Sol · cd0a`), replacing the earlier 0143 allocation now used by PUSH.
+The integration handoff checked main `6b36b73110` (deploy migrations end at 0151)
+and 62 distinct published `origin/agent/*` deploy trees with no prefix at or above
+0153; `0152_feedback_upload_settlement.sql` is reserved at blob
+`b9d8ff48fbb514b4867bf21d5cf706baff08b72e`. New tables are empty and additive:
 
 - `referrerSearchConsents`: append-only canonical-person/actor receipts, versioned
   policy, unique person/operation key and payload digest, explicit opt-in/revoke,
@@ -177,8 +180,8 @@ Strict profile/job JSON shape and scalar bounds are storage checks; ownership,
 semantic anonymity, canonical replay serialization, state transitions and live
 source validation remain API obligations under the shared contracts.
 
-Exact target set: `docs/plans/REFERRER-search.md`, the 0143 reservation in
-`docs/KIT_V4_BUILD_PLAN.md`, `drizzle/deploy/0143_referrer_candidate_search.sql`,
+Exact target set: `docs/plans/REFERRER-search.md`, the 0153 reservation in
+`docs/KIT_V4_BUILD_PLAN.md`, `drizzle/deploy/0153_referrer_candidate_search.sql`,
 `e2e/referrer-search-migration.{config,fixture,e2e}.ts`,
 `scripts/referrerSearchMigration.mjs`, `scripts/referrerSearchMigrationGuard.sql`
 and `scripts/generate-referrer-search-migration.mjs`. The existing SQL source
@@ -212,7 +215,11 @@ release remain separate gates.
 
 ## Status
 
-RSEARCH-migration: Codex GPT-6 · f089 — 2026-12-09 — [PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408), source `aa03a26a42`; integrated `681a52df36` passed [CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091), 372 journeys including 10 migration scenarios and apply-twice; local contracts 38/38/build/static/reproducibility pass; final docs-head CI and production checksum/readiness remain pending, switch off.
+RSEARCH-migration: GPT-6.1 Sol · cd0a — 2026-12-11 — 0153; MySQL 10/10, contracts 38/38 and lint pass; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; current CI/production unverified, switch off.
+
+Prior outcome — RSEARCH-migration: Codex GPT-6 · f089 — 2026-12-09 — [PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408), source `aa03a26a42`; integrated `681a52df36` passed [CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091), 372 journeys including 10 migration scenarios and apply-twice; local contracts 38/38/build/static/reproducibility pass; final docs-head `2f248c636c3440b180845f3944625b049df75e55` passed [CI 48321643270](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48321643270), as verified through GitHub API. Production checksum/readiness remain unverified, switch off.
+
+- Dec 9 2026 (D-497): no `RSEARCH-*` row is parked behind the go-live gate (D-475 (4) had reopened D-461 (4); the stale sentence left the row notes). `RSEARCH-privacy-text` waits only for the owner's approval of the exact Privacy line. The 24-hour watch in `RSEARCH-release` follows the flip and keeps nothing open. — Claude Fable 5.2 · c904
 
 RSEARCH-contracts: GPT-6.1 Sol · 1560 — 2026-12-07 — [PR #2154](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2154): source contracts complete at pushed `47cf783ac` ([required CI passed](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47807268536)); main `7b3f60e91` integrated; all 213 focused tests plus full local typecheck and design-token/migration/deploy-trigger checks pass; final documentation-merge CI and composed runtime/release acceptance unverified; `REFERRER_SEARCH_ENABLED=false`.
 RSEARCH-privacy-draft: done, preparation only — GPT-6.1 Sol · 9369 — 2026-12-09 — [PR #2376](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2376) merged as `187b427fc`; integrated head `958c290ad` passed [complete CI 48197230710](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48197230710), local registry/decision/hash/Markdown checks and bounded scope/queue predicates. [Approval batch](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7535926909) remains owner-reserved; no live policy, runtime or release acceptance claimed.

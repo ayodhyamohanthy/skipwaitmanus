@@ -260,3 +260,83 @@ for (const [label, change] of sourceChanges) {
     }
   });
 }
+
+// P0-catalog-field-clamp (JOBS-engine §3.5): MySQL refuses a value longer than its column (ER_DATA_TOO_LONG), which
+// failed the whole board every hour and hid it from search (Databricks: locations of 349, 415 and 381 characters
+// against VARCHAR(300)). A title, location and department longer than their columns must publish, fitted to the
+// column, while `locations` keeps every place read from the provider's full text.
+interface FittedRow extends RowDataPacket {
+  externalId: string; title: string; rawLocation: string | null; department: string | null; locations: string;
+  titleLength: number; locationLength: number | null; departmentLength: number | null;
+}
+/** Whole words, exactly `length` characters. */
+function wordsOf(length: number, word: string): string {
+  let text = word;
+  while (text.length + 1 + word.length <= length) text += ` ${word}`;
+  return text.padEnd(length, "s");
+}
+/** Distinct fictional places, joined the way a multi-office posting lists them, exactly `length` characters. */
+function placesOf(length: number): { text: string; places: string[] } {
+  const places: string[] = [];
+  let text = "";
+  for (let i = 1; ; i += 1) {
+    const next = `Fictional Harbor ${i}`;
+    const joined = text ? `${text}; ${next}` : next;
+    if (joined.length > length) break;
+    places.push(next);
+    text = joined;
+  }
+  const pad = "a".repeat(length - text.length);
+  places[places.length - 1] += pad;
+  return { text: text + pad, places };
+}
+const LONG = { title: wordsOf(350, "Engineer"), department: wordsOf(250, "Platform"), location: placesOf(400) };
+const longBoards = [
+  { provider: "greenhouse", boardToken: "fictional-atomic", ids: ["31", "32"], payload: () => ({ jobs: [
+    { id: 31, title: LONG.title, absolute_url: "https://careers.example.test/jobs/31", location: { name: LONG.location.text }, departments: [{ name: LONG.department }] },
+    { id: 32, title: "Short role", absolute_url: "https://careers.example.test/jobs/32" },
+  ] }) },
+  { provider: "ashby", boardToken: "fictional-ashby", ids: ["a-31", "a-32"], payload: () => ({ jobs: [
+    { id: "a-31", title: LONG.title, jobUrl: "https://careers.example.test/jobs/a-31", location: LONG.location.text, department: LONG.department },
+    { id: "a-32", title: "Short role", jobUrl: "https://careers.example.test/jobs/a-32" },
+  ] }) },
+  { provider: "lever", boardToken: "fictional-lever", ids: ["l-31", "l-32"], payload: () => [
+    { id: "l-31", text: LONG.title, hostedUrl: "https://careers.example.test/jobs/l-31", categories: { location: LONG.location.text, department: LONG.department } },
+    { id: "l-32", text: "Short role", hostedUrl: "https://careers.example.test/jobs/l-32" },
+  ] },
+] as const;
+for (const board of longBoards) {
+  test(`a ${board.provider} posting whose title, location and department are longer than their columns publishes, fitted`, async ({ catalog }) => {
+    expect([LONG.title.length, LONG.location.text.length, LONG.department.length], "the fixture is over every column").toEqual([350, 400, 250]);
+    await catalog.pool.query("UPDATE companyJobSources SET provider=?, boardToken=? WHERE id=7", [board.provider, board.boardToken]);
+    const source = await catalog.source();
+    const outcome = await syncOneSource(source, catalog.cron, NOW, async () => new Response(JSON.stringify(board.payload()), { headers: { etag: '"long-fields"' } }));
+    expect(outcome, "the board publishes instead of failing on ER_DATA_TOO_LONG").toEqual({ ok: true, closed: 2, count: 2 });
+    const [rows] = await catalog.pool.query<FittedRow[]>(`SELECT externalId, title, rawLocation, department, locations,
+        CHAR_LENGTH(title) AS titleLength, CHAR_LENGTH(rawLocation) AS locationLength, CHAR_LENGTH(department) AS departmentLength
+      FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId`);
+    expect(rows.map(row => row.externalId)).toEqual([...board.ids]);
+    const [long, short] = rows;
+    if (!long || !short) throw new Error("Missing published catalog rows");
+    for (const [stored, storedLength, original, limit] of [
+      [long.title, long.titleLength, LONG.title, 300],
+      [long.rawLocation, long.locationLength, LONG.location.text, 300],
+      [long.department, long.departmentLength, LONG.department, 200],
+    ] as const) {
+      expect(storedLength, "the stored text fits its column").toBeLessThanOrEqual(limit);
+      expect(storedLength, "and uses the room it has").toBeGreaterThan(limit - 30);
+      expect(stored?.endsWith("…"), "it says it was cut").toBe(true);
+      expect(original.startsWith(stored?.slice(0, -1) ?? "\u0000"), "what is kept is the provider's own text").toBe(true);
+    }
+    expect(JSON.parse(long.locations), "filters keep every place: the list is read before the cut").toEqual(LONG.location.places);
+    expect(short).toMatchObject({ title: "Short role", rawLocation: null, department: null });
+    const after = await snapshot(catalog.pool);
+    expect(after.sources).toEqual([expect.objectContaining({ status: "verified", etag: '"long-fields"', lastCount: 2, lastFetchedAt: NOW })]);
+    // The next hourly read returns the same long posting. Its fitted text is what is stored, so nothing is rewritten.
+    const nextHour = new Date(NOW.getTime() + 3_600_000);
+    const replay = await syncOneSource(await catalog.source(), catalog.cron, nextHour, async () => new Response(JSON.stringify(board.payload()), { headers: { etag: '"long-fields-again"' } }));
+    expect(replay).toEqual({ ok: true, closed: 0, count: 2 });
+    const [again] = await catalog.pool.query<JobRow[]>("SELECT externalId, title, closedAt, lastSeenAt FROM catalogJobs WHERE sourceId=7 AND closedAt IS NULL ORDER BY externalId");
+    expect(again.map(row => row.lastSeenAt), "an unchanged long posting costs nothing on the next read").toEqual([NOW, NOW]);
+  });
+}

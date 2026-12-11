@@ -1,4 +1,4 @@
--- 0143: RSEARCH-migration, D-460/D-475. Five empty additive tables.
+-- 0153: RSEARCH-migration, D-460/D-475. Five empty additive tables.
 -- Generated from scripts/referrerSearchMigration.mjs and its exact metadata guard.
 -- No seed/backfill, identity, business, money, notification or switch changes.
 -- Application-sampled UTC DATETIME(3). Rollback retains receipts; feature stays off.
@@ -232,7 +232,7 @@ SELECT (SELECT COUNT(*) FROM expected e LEFT JOIN scoped a
     WHERE e.record_key IS NULL)
 INTO @rs_mismatch;
 SET @rs_ddl=IF(DATABASE() IS NOT NULL AND @@foreign_key_checks=1 AND @@unique_checks=1 AND COALESCE(@rs_mismatch,1)=0,
-  'SELECT 1','SELECT JSON_EXTRACT(''referrerSearch schema incompatible with migration 0143'',''$'')');
+  'SELECT 1','SELECT JSON_EXTRACT(''referrerSearch schema incompatible with migration 0153'',''$'')');
 PREPARE rs_stmt FROM @rs_ddl;
 EXECUTE rs_stmt;
 DEALLOCATE PREPARE rs_stmt;

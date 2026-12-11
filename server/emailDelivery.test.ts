@@ -58,3 +58,29 @@ describe("undeliverable recipients are never sent to", () => {
     expect(fetchImpl).toHaveBeenCalledTimes(6);
   });
 });
+
+// P0-email-code-server (D-491 (6)): the provider's request id rides back on a sent email so the send line can name it.
+describe("provider request id on a sent email", () => {
+  const saved = { key: process.env.ZEPTOMAIL_API_KEY, from: process.env.ZEPTOMAIL_FROM_EMAIL, resend: process.env.RESEND_API_KEY, alertFrom: process.env.ERROR_ALERT_FROM_EMAIL };
+  afterEach(() => { for (const [name, value] of [["ZEPTOMAIL_API_KEY", saved.key], ["ZEPTOMAIL_FROM_EMAIL", saved.from], ["RESEND_API_KEY", saved.resend], ["ERROR_ALERT_FROM_EMAIL", saved.alertFrom]] as const) { if (value === undefined) delete process.env[name]; else process.env[name] = value; } });
+
+  it("returns ZeptoMail's request_id", async () => {
+    process.env.ZEPTOMAIL_API_KEY = "test-key"; process.env.ZEPTOMAIL_FROM_EMAIL = "noreply@skipwait.me"; delete process.env.RESEND_API_KEY;
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: [{ code: "EM_104", message: "Email request received" }], message: "OK", request_id: "2d6f.1a2b3c-4d5e", object: "email" }), { status: 201 }));
+    expect(await createTransactionalEmailSender({ fetchImpl: fetchImpl as unknown as typeof fetch })({ to: "a@acme.com", subject: "s", text: "t" })).toEqual({ sent: true, reason: "sent", requestId: "2d6f.1a2b3c-4d5e" });
+  });
+
+  it("returns Resend's id when Resend sent it", async () => {
+    delete process.env.ZEPTOMAIL_API_KEY; delete process.env.ZEPTOMAIL_FROM_EMAIL; process.env.RESEND_API_KEY = "test-key"; process.env.ERROR_ALERT_FROM_EMAIL = "alerts@skipwait.me";
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ id: "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" }), { status: 200 }));
+    expect(await createTransactionalEmailSender({ fetchImpl: fetchImpl as unknown as typeof fetch })({ to: "a@acme.com", subject: "s", text: "t" })).toEqual({ sent: true, reason: "sent", requestId: "49a3999c-0ce1-4ea6-ab68-afcd6dc2e794" });
+  });
+
+  it("drops an id that is not a plain token, and a body that is not JSON never turns a sent email into a failure", async () => {
+    process.env.ZEPTOMAIL_API_KEY = "test-key"; process.env.ZEPTOMAIL_FROM_EMAIL = "noreply@skipwait.me"; delete process.env.RESEND_API_KEY;
+    for (const body of [JSON.stringify({ request_id: "a@acme.com" }), JSON.stringify({ request_id: "x".repeat(200) }), JSON.stringify({ request_id: 42 }), "not json"]) {
+      const fetchImpl = vi.fn(async () => new Response(body, { status: 200 }));
+      expect(await createTransactionalEmailSender({ fetchImpl: fetchImpl as unknown as typeof fetch })({ to: "a@acme.com", subject: "s", text: "t" })).toEqual({ sent: true, reason: "sent" });
+    }
+  });
+});

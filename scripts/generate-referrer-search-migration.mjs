@@ -29,7 +29,7 @@ try {
   if (new Set(metadata.map(row => row.table)).size !== names.length) throw new Error("Metadata missing a table");
   const quote = value => "'" + JSON.stringify(value).replaceAll("\\", "\\\\").replaceAll("'", "''") + "'";
   const records = metadata.map(record => `  CAST(${quote(record)} AS JSON)`).join(",\n");
-  const output = `-- 0143: RSEARCH-migration, D-460/D-475. Five empty additive tables.\n-- Generated from scripts/referrerSearchMigration.mjs and its exact metadata guard.\n-- No seed/backfill, identity, business, money, notification or switch changes.\n-- Application-sampled UTC DATETIME(3). Rollback retains receipts; feature stays off.\n-- Regenerate with local MySQL before first publication; applied SQL is immutable.\n\nSET @rs_names = CAST(${quote(names)} AS JSON);\nSET @rs_schema = JSON_ARRAY(\n${records}\n);\n\n${guard}\n${REFERRER_SEARCH_TABLES.map(table => table.ddl).join("\n\n")}\n`;
+  const output = `-- 0153: RSEARCH-migration, D-460/D-475. Five empty additive tables.\n-- Generated from scripts/referrerSearchMigration.mjs and its exact metadata guard.\n-- No seed/backfill, identity, business, money, notification or switch changes.\n-- Application-sampled UTC DATETIME(3). Rollback retains receipts; feature stays off.\n-- Regenerate with local MySQL before first publication; applied SQL is immutable.\n\nSET @rs_names = CAST(${quote(names)} AS JSON);\nSET @rs_schema = JSON_ARRAY(\n${records}\n);\n\n${guard}\n${REFERRER_SEARCH_TABLES.map(table => table.ddl).join("\n\n")}\n`;
   const path = new URL(`../drizzle/deploy/${REFERRER_SEARCH_MIGRATION}`, import.meta.url);
   writeFileSync(path, output);
   console.log(`Generated ${fileURLToPath(path)}: ${names.length} tables, ${metadata.length} exact metadata records`);

@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 
-export const migration = () => readFileSync(new URL("../drizzle/deploy/0143_referrer_candidate_search.sql", import.meta.url), "utf8");
+export const migration = () => readFileSync(new URL("../drizzle/deploy/0153_referrer_candidate_search.sql", import.meta.url), "utf8");
 export const tables = ["referrerSearchConsents", "referrerSearchExclusions", "referrerSearchCardGrants", "referrerSearchDailyCounts", "referrerSearchInterests"] as const;
 export const at = "2026-12-09 10:00:00.123";
 export const expires = "2026-12-16 10:00:00.123";

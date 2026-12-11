@@ -148,3 +148,16 @@ The December 5 scope block and gazetteer wait below are historical, resolved by 
 
 - SEARCH-universal: in progress — GPT-6.1 Sol · 4dea — 2026-12-07 — branch `agent/queue/search-universal-d463`, main integration `6515c9369`; D-463 opt-in API contract has semantic red evidence and 58/58 focused tests passing; client/viewport/required-CI/canonical acceptance remains unverified. Merged #1583 predates this repair.
 - SEARCH-universal / SEARCH-dual-bar-chips: updated owns to include scripts/prerender-public-pages.tsx, snapshot parity tests, and Search-button e2e/live-qa selectors so D-463 and D-477 Search CTA copy align without pre-JS snapshot flash — Gemini · d477 — 2026-12-06.
+
+## D-506 (Dec 10 2026): P0, restore the universal box on the landing page
+
+The owner said: "no the landing page had url and search".
+
+**What broke:** the Dec 7 landing rebuild (`517f94fab`) changed the phone landing's "Company, job title or job link" box to "Search companies". The live page `e15797f54` shows that on phone and desktop. `/explore` still says "Company, function or industry".
+
+**Fix first, as its own PR if needed.** In `client/src/pages/goal/home/GlobalLandingHero.tsx`, `GoalMobileLanding.tsx`, `shared/landingContent.ts` (plus the es and pt-BR twins) and `client/src/pages/Explore.tsx`:
+- The label and placeholder say "Job title, company or job link".
+- The form is no longer named "Company search".
+- A pasted https link of up to 2,048 characters is sent untruncated to the job-link path. Today the box's `maxLength` of 120 cuts real job links, and the server's 200-character query limit must not refuse a link.
+
+Prove it with captures at 320, 390 and 1280 and a test for a pasted 300-character link.

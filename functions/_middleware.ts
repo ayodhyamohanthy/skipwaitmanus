@@ -115,6 +115,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/skipwait-vs-job-boards",
   "/what-is-skipwait",
   "/wallet",
+  "/warm-paths",
   "/work",
   "/admin",
   "/admin/activity",
@@ -217,7 +218,7 @@ export const onRequest: PagesFunction = async context => {
   headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", referrerPolicyFor(url.pathname));
+  headers.set("Referrer-Policy", response.headers.get("Referrer-Policy") === "no-referrer" ? "no-referrer" : referrerPolicyFor(url.pathname));
   headers.delete("Content-Security-Policy-Report-Only");
   headers.set("Content-Security-Policy", CSP_POLICY);
   const contentType = headers.get("content-type") || "";

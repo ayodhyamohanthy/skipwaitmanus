@@ -19,6 +19,11 @@ catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
 let classifyTier = null;
 try { ({ classifyTier } = await import("./tierClassifyCore.mjs")); }
 catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
+// PICKER-priority (D-509): the P0/P1/P2/P3 rules. A standalone copy of this core without scripts/nextTaskPriority.mjs
+// has no levels: it hands out in list order, as it did before D-509, and shows none on the board.
+let priorityRules = null;
+try { priorityRules = await import("./nextTaskPriority.mjs"); }
+catch (error) { if (error.code !== "ERR_MODULE_NOT_FOUND") throw error; }
 // D-083: the queue picker's pure logic. `scripts/next-task.mjs` does the git
 // and GitHub I/O and passes plain data in; everything here is deterministic,
 // so `scripts/nextTask.test.ts` can pin each decision.
@@ -43,7 +48,8 @@ export const REFRESH_BEHIND = 20;
 /** A holder whose claim has been quiet this long re-takes it on the takeover ref instead of a side heartbeat. */
 export const RECLAIM_MS = 90 * 60 * 1000;
 export const STATUSES = ["todo", "in-review", "done", "architect", "owner"];
-const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo"];
+// D-509 (3): `priority` (P0 to P3) is an override and needs `priorityBy`, the decision that set it.
+const TASK_KEYS = ["id", "title", "row", "packet", "tier", "lane", "branch", "status", "dependsOn", "note", "epic", "owns", "syncedTo", "priority", "priorityBy"];
 
 /** D-134 / PICKER-owns-scope: a task may declare the files it will touch, so two lanes cannot edit the same file unseen. */
 const SWITCH_ONLY_SUFFIX = " (switch only)";
@@ -314,7 +320,28 @@ export function verifyMergedPull(pull, { repo, tryGit, mainRef = "origin/main" }
   const parents = (tryGit("rev-list", "--parents", "-n", "1", mergeSha) ?? "").split(/\s+/).filter(Boolean).slice(1);
   if (parents.length >= 2 && !parents.slice(1).includes(pull.head.sha)) return none;
   if (!parents.length) return none;
+  // PICKER-empty-landing: a merge that carried only markers and merges of main landed nothing.
+  if (emptyLandingOf({ mergeSha, headSha: pull.head.sha }, tryGit)) return none;
   return { state: "merged", number: pull.number, mergeSha };
+}
+
+/**
+ * PICKER-empty-landing: a merged pull request whose own commits change no file is no landing. PR #2418 (Dec 9 2026)
+ * merged ten picker markers and a merge of main from the D-057 `.routes` branch with 0 files, and the board read
+ * `.routes` as landed while its runtime was never built. Empty only when provable from local git: the merge commit's
+ * tree equals its first parent's (main before the merge) AND no non-merge commit the head adds beyond that parent
+ * changes a file. A file-changing commit whose change main already had stays a landing (the work landed another way).
+ * Anything unreadable is not proven empty, so the existing evidence stands. tryGit(...args) returns output or null.
+ */
+export function emptyLandingOf({ mergeSha, headSha }, tryGit) {
+  const sha = /^[0-9a-f]{40}$/;
+  if (!sha.test(String(mergeSha ?? "")) || !sha.test(String(headSha ?? ""))) return false;
+  const tree = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^{tree}`);
+  const before = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^1^{tree}`);
+  if (!tree || !before || tree.trim() !== before.trim()) return false;
+  if (tryGit("cat-file", "-e", `${headSha}^{commit}`) === null) return false;
+  const files = tryGit("log", "--no-merges", "--format=", "--name-only", `${mergeSha}^1..${headSha}`);
+  return files !== null && files.trim() === "";
 }
 
 const PAGE_SIZE = 100;
@@ -792,6 +819,8 @@ export function validateAssignments(doc, packetExists, register = null) {
       if (!Array.isArray(t.owns) || t.owns.length === 0) errors.push(`${at}: owns must be a non-empty array of paths`);
       else if (t.owns.some(o => typeof o !== "string" || !o.trim())) errors.push(`${at}: owns must hold path strings`);
     }
+    // D-509 (3): an override without the decision that set it is refused.
+    if (priorityRules) errors.push(...priorityRules.priorityOverrideErrors(t, register));
   }
   for (const t of doc.tasks) for (const d of t.dependsOn ?? []) {
     if (!ids.has(d)) errors.push(`task ${t.id}: depends on unknown task ${d}`);
@@ -1065,7 +1094,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const packetFinding = packet && pr ? latestFindings(lock, id) : null;
     const ci = pr ? ciOnTip(prCi.get(work) ?? { state: "unknown" }, info?.tipSha) : { state: "unknown" };
     // A squash merge leaves the branch unmerged in git; GitHub's merged pull request says it landed.
-    const landedBefore = info ? Boolean(info.merged) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
+    // PICKER-empty-landing: a tip that reached main only through an empty landing (the loader's emptyLanding) is no
+    // landing; the loader also leaves empty landings out of mergedHeads and the verified older read.
+    const landedBefore = info ? (Boolean(info.merged) && info.emptyLanding !== true) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
     // PICKER-landed-marker-continuity: a verified merged pull request from the row's branch keeps it landed when the
     // branch is gone (S1) or was recreated with only this row's empty picker markers (S2). Unknown is never landed.
     const continuity = landedEvidence?.get?.(task.branch)?.state === "merged"
@@ -1155,7 +1186,7 @@ export function decisionsSince(register, syncedTo) {
 }
 
 /** D-085: the one thing the next agent should do (D-083). */
-function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, claimant, avoid = new Set(), register = null, provenance = null, only = null }) {
+function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, claimant, avoid = new Set(), register = null, provenance = null, only = null, noAhead = false }) {
   // PICKER-claim-task (D-353 (2)): `--task <id>` restricts the pick to that one task; anything it cannot be handed is refused.
   const target = only ? tasks.find(t => t.id === only) ?? null : null;
   if (only && !target) return { kind: "ineligible", task: null, id: only, reason: `no task ${only} in docs/plans/assignments.json` };
@@ -1597,7 +1628,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
   // branch, so nobody idles. Nothing lands early: review, fix and landing stay withheld until every dependency is done
   // (D-134 holds those stages in actionFor). A Claude Code session keeps its CEO review instead (D-225).
   // D-370: every session builds ahead before any CEO review.
-  if (!ceo || !MODEL_ROUTES_ENFORCED) {
+  // PICKER-priority (D-509): `noAhead` asks for ready work only; work ahead of a hold is then picked level by level.
+  if ((!ceo || !MODEL_ROUTES_ENFORCED) && !noAhead) {
     const ahead = aheadPick();
     if (ahead) return withHold(ahead);
   }
@@ -1826,9 +1858,11 @@ export function mayReport({ task, branches, claimant, landedUnblocks = new Map()
  * state, holder, quiet time and the latest report its team sent.
  * reports: [{ id, status, who, at, note }] from agent/reports/log, newest first.
  */
-export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, register = null }) {
+export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFacts = new Map(), prBehind = new Map(), mergedHeads = new Map(), landedEvidence = new Map(), landedUnblocks = new Map(), reports = [], now, register = null, later = null }) {
   const HOUR = 60 * 60 * 1000;
   const view = buildView({ tasks, branches, openPrs: openPrs ?? new Map(), prCi, prFacts, mergedHeads: mergedHeads ?? new Map(), reports, landedEvidence, landedUnblocks, register, now });
+  // PICKER-priority (D-509): the level the picker computes for every open row on this run, and the rule that set it.
+  const levels = levelsOf(view, { register, later, now });
   const byTask = reportsByTask(reports);
   const { workAt, archAt } = clock(branches, now);
   const doneIds = new Set(view.filter(v => v.done).map(v => v.task.id));
@@ -1867,8 +1901,10 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       : ["todo", "waiting", "architect"].includes(state) ? "open" : "progress";
     const behind = prBehind.get(v.work);
     const holder = archHeld ? holderOf(v.arch, task.id) : v.open ? v.owner : null;
+    const level = state === "done" ? null : levels.get(task.id) ?? null;
     return {
       id: task.id, title: task.title, tier: task.tier, lane: task.lane, role: roleOf(task), state, health,
+      ...(level ? { priority: level.level, priorityRule: level.rule } : {}),
       ...(v.said?.status === "blocked" ? { blockAgeHours: Math.max(0, Math.floor((now - v.said.at) / HOUR)), blockWaitingForEvidence: v.blockWaitingForEvidence } : {}),
       ...(task.epic ? { epic: task.epic } : {}),
       ...(pr && state !== "done" ? { behindMain: Number.isSafeInteger(behind) && behind >= 0 ? behind : null } : {}),
@@ -1925,7 +1961,7 @@ export function releaseFixTasks(tasks, hold) {
   }).map(task => task.id);
 }
 
-export function pickNextTask(input) {
+function pickWithin(input) {
   // D-315: a review or landing held by external provenance is passed over for this session (as --avoid would), so the
   // next eligible task is handed out instead of a WAIT; the held stage itself is never handed out or waived.
   const avoid = new Set(input.avoid ?? []);
@@ -1935,7 +1971,7 @@ export function pickNextTask(input) {
   if (releaseHold && !input.only && !mainRedNow) {
     for (const id of repairIds) {
       if (avoid.has(id)) continue;
-      const repair = pickNextTask({ ...input, only: id });
+      const repair = pickWithin({ ...input, only: id });
       if (repair.task?.id === id && !repair.ahead?.length
         && ["build", "takeover", "green", "fix", "review", "land", "continue", "resync", "architect", "unblock"].includes(repair.kind)) return repair;
     }
@@ -1992,4 +2028,79 @@ export function pickNextTask(input) {
     avoid.add(pick.task.id);
   }
   return firstHeld;
+}
+
+/** The picks that hand a session something to do; anything else is an answer (a wait, a stop, the CEO review, nothing). */
+const WORK_KINDS = new Set(["build", "takeover", "fix-main", "review", "fix", "green", "land", "architect", "resync", "unblock", "continue"]);
+
+/** PICKER-priority (D-509): every open row's level, judged against the board's own view of which rows are done. */
+function levelsOf(view, { register = null, later = null, now = null }) {
+  if (!priorityRules) return new Map();
+  return priorityRules.computePriorities({
+    tasks: view.map(v => v.task), doneIds: new Set(view.filter(v => v.done).map(v => v.task.id)), register, later, now,
+  });
+}
+
+/** The level and its rule on a pick that names a row. The red-main fix is P0 by definition; it is not a row. */
+function withPriority(pick, levels) {
+  if (!pick || !priorityRules) return pick;
+  if ((pick.kind === "continue" ? pick.of : pick.kind) === "fix-main") return { ...pick, priority: { level: "P0", rule: "red main" } };
+  const found = pick.task ? levels.get(pick.task.id) : null;
+  return found ? { ...pick, priority: { level: found.level, rule: found.rule } } : pick;
+}
+
+/**
+ * D-085: the one thing the next agent should do (D-083).
+ *
+ * PICKER-priority (D-509, owner, Dec 10 2026: "agents should always pick by priority only p0 then p1 then p2"; and,
+ * to a second session the same day, "all agents should finish p0 tasks then only should go to p1 or p2 or the
+ * next"). Every open row gets a level on this run (scripts/nextTaskPriority.mjs) and the highest level with eligible
+ * work is handed out first:
+ *
+ * 1. Rows are judged in hand-out order, P0 first and list order inside a level, so a red or blocked row holds only
+ *    rows ranked below it (D-109), never a row of a higher level that happens to sit lower in the list.
+ * 2. Each level in turn is asked for its ready work. Inside a level the order of work kinds is unchanged: pending
+ *    work ranked above your own, your own unfinished work, bug issues, then new builds (`pickWithin`).
+ * 3. A lower level is handed out only when nothing above it is eligible: every row there is claimed, waiting on a
+ *    dependency, out of sync or blocked.
+ * 4. Work ahead of a hold (D-315, D-399, D-407) comes after every level's ready work, level by level, except that a
+ *    held P0 row's build-ahead counts as P0.
+ * 5. `--task` names one row and hands only that row, under the normal rules; the pick says the row's level.
+ */
+export function pickNextTask(input) {
+  if (!priorityRules) return pickWithin(input);
+  const view = buildView({
+    ...input, prCi: input.prCi ?? new Map(), mergedHeads: input.mergedHeads ?? new Map(),
+    reports: input.reports ?? [], openPrs: input.openPrs ?? new Map(),
+  });
+  const levels = levelsOf(view, input);
+  const ordered = { ...input, tasks: priorityRules.byPriority(input.tasks, levels) };
+  if (input.only) return withPriority(pickWithin(ordered), levels);
+  const asked = [...(input.avoid ?? [])];
+  const levelOf = id => levels.get(id)?.level ?? null;
+  const rankOf = id => priorityRules.priorityRank(levelOf(id));
+  const present = new Set([...levels.values()].map(p => p.level));
+  // What this session still holds, in list order. A higher level handed out first says so (D-085: it stays yours).
+  const own = input.claimant
+    ? ownWorkList(view, input.claimant).found.filter(h => h.kind === "continue" && h.task && !asked.includes(h.task.id))
+    : [];
+  const holding = pick => {
+    if (pick.kind === "continue" || pick.holds || !pick.task) return pick;
+    const held = own.find(h => rankOf(h.task.id) > rankOf(pick.task.id));
+    return held ? { ...pick, holds: { id: held.task.id, branch: held.work ?? held.lock } } : pick;
+  };
+  for (const ahead of [false, true]) {
+    for (const level of priorityRules.PRIORITY_LEVELS) {
+      // A held P0 row's build-ahead counts as P0, so P0 is asked once, with it.
+      if (!present.has(level) || (ahead && level === "P0")) continue;
+      const avoid = new Set([...asked, ...[...levels.keys()].filter(id => levelOf(id) !== level)]);
+      const pick = pickWithin({ ...ordered, avoid, noAhead: !ahead && level !== "P0" });
+      if (pick?.kind === "stop") return pick;
+      if (pick && WORK_KINDS.has(pick.kind)) return withPriority(holding(pick), levels);
+      // Your own landing at this level waits for the landing slot: that wait is the answer, as it was, not lower work.
+      if (pick?.kind === "wait" && pick.landing && own.find(h => levelOf(h.task.id) === level)?.of === "land") return pick;
+    }
+  }
+  // Nothing to hand out: the honest answer over the whole queue (a wait, a stop, the CEO review or nothing to pick).
+  return withPriority(pickWithin(ordered), levels);
 }

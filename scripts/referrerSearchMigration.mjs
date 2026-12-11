@@ -19,7 +19,7 @@ const job = { oneOf: [object({ kind: { enum: ["catalog"] }, catalogJobId: { type
 const schemaLiteral = value => JSON.stringify(value).replaceAll("'", "''");
 const table = (name, columns, keys) => ({ name, ddl: `CREATE TABLE IF NOT EXISTS ${name} (\n  ${[...columns, ...keys].join(",\n  ")}\n) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_bin;` });
 
-export const REFERRER_SEARCH_MIGRATION = "0143_referrer_candidate_search.sql";
+export const REFERRER_SEARCH_MIGRATION = "0153_referrer_candidate_search.sql";
 export const REFERRER_SEARCH_TABLES = [
   table("referrerSearchConsents", [
     "id INT NOT NULL AUTO_INCREMENT", "canonicalPersonId INT NOT NULL", "actorUserId INT NOT NULL",

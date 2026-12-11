@@ -18,6 +18,7 @@ const greenhouseBoardResponseSchema = z.object({
       absolute_url: z.string().url(),
       location: z.object({ name: z.string() }).nullable().optional(),
       content: z.string().optional(),
+      first_published: z.string().nullable().optional(),
       updated_at: z.string().optional(),
       departments: z.array(z.object({ name: z.string() })).optional(),
       offices: z.array(z.object({ name: z.string() })).optional(),
@@ -72,6 +73,10 @@ export async function fetchJobBoard(
   if (source.provider === "lever") {
     const { fetchLeverJobBoard } = await import("./lever");
     return fetchLeverJobBoard(source, opts);
+  }
+  if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
+    const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
+    return fetchDiscoveryJobBoard(source, opts);
   }
   return { ok: false, reason: "invalid_input" };
 }
@@ -196,7 +201,9 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       ? Array.from(new Set(job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)))
       : parsed.locations;
     const workMode = parsed.workMode;
-    const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
+    // "Posted" is the day the employer first published the job; an edit must not make an old job look new (D-503 (5)).
+    const firstPublished = job.first_published ? new Date(job.first_published) : null;
+    const updatedAt = firstPublished && !Number.isNaN(firstPublished.getTime()) ? firstPublished : job.updated_at ? new Date(job.updated_at) : null;
     return {
       externalId: String(job.id),
       title: job.title,
