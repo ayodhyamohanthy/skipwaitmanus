@@ -12,7 +12,7 @@
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
 import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
-import { searchCompanies } from "./companySearch";
+import { searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
@@ -99,7 +99,11 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     if (!parsed.success) return res.status(400).set("Cache-Control", "no-store").json({ error: "Invalid search" });
     try {
       const { companies } = await list();
-      const results = searchCompanies(companies, parsed.data.q).map(({ openToReferrals: _open, ...rest }) => rest);
+      // SEARCH-company-typos (D-498): only an empty answer is forgiven, unless exact=1 asks for the typed words.
+      const forgiven = searchCompaniesForgiving(companies, parsed.data.q, { exact: parsed.data.exact === "1" });
+      const results = forgiven.companies.map(({ openToReferrals: _open, ...rest }) => rest);
+      const typo = forgiven.correctedQuery ? { correctedQuery: forgiven.correctedQuery } : forgiven.suggestions ? { suggestions: forgiven.suggestions } : {};
+      const worldwideQuery = forgiven.correctedQuery ?? parsed.data.q;
       // Worldwide discovery (D-174-worldwide-discovery): candidates the directory does not hold,
       // deduped by official domain. A discovery failure costs the directory answer nothing - but a
       // degraded discovery portion (rate limit, budget, saturation, upstream failure) is said out loud
@@ -110,14 +114,14 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       if (COMPANY_DISCOVERY_ENABLED) {
         try {
           const held = companies.flatMap(company => company.domains);
-          const outcome = await discover(parsed.data.q, req.ip);
+          const outcome = await discover(worldwideQuery, req.ip);
           // Domain identity, subdomain-aware in both directions: careers.acme.com held means acme.com is not a discovery.
           discovered = withReachWitnesses(outcome.companies.filter(candidate => !held.some(heldDomain => heldDomain === candidate.domain || candidate.domain.endsWith(`.${heldDomain}`) || heldDomain.endsWith(`.${candidate.domain}`))).slice(0, COMPANY_DISCOVERY_LIMIT), deps.reachWitness);
           discoveryState = outcome.degraded ? "degraded" : "ok";
           discoveryDegradedReason = outcome.reason === "rate_limited" ? "rate_limited" : outcome.reason === "budget" || outcome.reason === "saturated" ? "busy" : outcome.reason === "upstream" ? "unavailable" : undefined;
         } catch { discovered = []; discoveryState = "degraded"; discoveryDegradedReason = "unavailable"; }
       }
-      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }) }));
+      res.set("Cache-Control", discoveryState === "degraded" ? "private, no-store" : PUBLIC_CACHE).json(companySearchResponseSchema.parse({ companies: results, ...(discovered === undefined ? {} : { discovered, discoveryState, ...(discoveryDegradedReason ? { discoveryDegradedReason } : {}) }), ...typo }));
     } catch (error) { failure(res, error, "We could not search companies"); }
   });
 
