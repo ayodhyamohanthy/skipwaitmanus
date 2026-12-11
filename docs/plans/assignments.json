@@ -583,9 +583,9 @@
    "packet": "docs/plans/LANDING-link-first.md",
    "tier": 2,
    "lane": "front-door-link-first",
-   "branch": "agent/queue/front-door-link-first",
+   "branch": "agent/queue/front-door-link-first-runtime-20261211",
    "status": "todo",
-   "syncedTo": "D-508",
+   "syncedTo": "D-513",
    "dependsOn": [],
    "owns": [
     "client/src/pages/goal/home/GlobalLandingHero.tsx",
@@ -595,7 +595,7 @@
     "client/src/pages/landingMobileChoice.test.tsx",
     "shared/landingGlobalTrust.test.ts",
     "client/src/pages/GoalLandingV9.tsx",
-    "client/src/pages/goalLandingV9.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
     "shared/landingContent.ts",
     "client/src/pages/GoalLanding.test.tsx",
     "client/src/pages/home.snapshotParity.test.tsx",
@@ -610,10 +610,22 @@
     "client/src/components/landing/**",
     "design/goal-ui/captures/**",
     "docs/plans/LANDING-link-first.md",
-    "design/vibecode-front-door/**"
+    "design/vibecode-front-door/**",
+    "client/src/index.css",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/prerenderOutput.test.ts",
+    "e2e/mobile-v2-release.e2e.ts",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "client/public/llms.txt"
    ],
-   "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
-   "epic": "LANDING-link-first"
+   "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+   "epic": "LANDING-link-first",
+   "priority": "P0",
+   "priorityBy": "D-513"
   },
   {
    "id": "REFER-door",
