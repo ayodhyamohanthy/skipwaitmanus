@@ -2,12 +2,14 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  verifyCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(), revokeStepUps: vi.fn(), capture: vi.fn(),
+  verifyCode: vi.fn(), checkCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(), revokeStepUps: vi.fn(), capture: vi.fn(),
 }));
 vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../authEvents", () => ({ recordAuthEvent: mocks.recordAuthEvent }));
 vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: mocks.revokeStepUps }));
-vi.mock("../workEmailOtp", () => ({ workEmailOtpService: { verifyCode: mocks.verifyCode, sendCode: mocks.sendCode } }));
+vi.mock("../workEmailOtp", () => ({ workEmailOtpService: { verifyCode: mocks.verifyCode, checkCode: mocks.checkCode, sendCode: mocks.sendCode } }));
+/** The typed check answers from the boolean mock, so each test still sets only verifyCode. */
+const checkFromVerify = () => mocks.checkCode.mockImplementation(async (...args: unknown[]) => ((await mocks.verifyCode(...args)) ? { status: "ok" } : { status: "wrong" }));
 vi.mock("../db", () => ({ isWorkEmailDomain: () => true, getUserByOpenId: mocks.getUserByOpenId, upsertUser: mocks.upsertUser, resolveLoginIdentity: mocks.resolveLoginIdentity, getVerifiedWorkEmailAccess: mocks.getVerifiedWorkEmailAccess, saveVerifiedWorkEmail: mocks.saveVerifiedWorkEmail }));
 vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 30 * 24 * 60 * 60_000, sdk: { createSessionToken: mocks.createSessionToken, revokeSession: mocks.revokeSession, verifySession: mocks.verifySession } }));
 vi.mock("./cookies", () => ({ getSessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", secure: false, path: "/" }) }));
@@ -15,7 +17,7 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 
 function app() { const value = express(); value.use(express.json()); registerReferrerOtpLoginRoutes(value); return value; }
 describe("referrer OTP login completion", () => {
-  beforeEach(() => { Object.values(mocks).forEach(mock => mock.mockReset()); mocks.verifyCode.mockResolvedValue(true); mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workemail_employee@acme.com", name: "Employee", role: "user", suspended: false }); mocks.getVerifiedWorkEmailAccess.mockResolvedValue(undefined); mocks.saveVerifiedWorkEmail.mockResolvedValue(undefined); mocks.createSessionToken.mockResolvedValue("signed-session"); });
+  beforeEach(() => { Object.values(mocks).forEach(mock => mock.mockReset()); checkFromVerify(); mocks.verifyCode.mockResolvedValue(true); mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workemail_employee@acme.com", name: "Employee", role: "user", suspended: false }); mocks.getVerifiedWorkEmailAccess.mockResolvedValue(undefined); mocks.saveVerifiedWorkEmail.mockResolvedValue(undefined); mocks.createSessionToken.mockResolvedValue("signed-session"); });
   it("turns the newest valid code into a provisioned account, profile, and session cookie", async () => {
     const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
     expect(response.status).toBe(200); expect(response.body).toMatchObject({ signedIn: true, email: "employee@acme.com" });
@@ -98,7 +100,7 @@ describe("referrer OTP per-device logout", () => {
 
 // ADMIN-activity-log (D-393): every work-email code send, verify and sign-out leaves one auth row, with no code in it.
 describe("referrer OTP sign-in events", () => {
-  beforeEach(() => { Object.values(mocks).forEach(mock => mock.mockReset()); mocks.verifyCode.mockResolvedValue(true); mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workemail_employee@acme.com", name: null, role: "user", suspended: false }); mocks.getVerifiedWorkEmailAccess.mockResolvedValue({ workEmailDomain: "acme.com" }); mocks.createSessionToken.mockResolvedValue("signed-session"); });
+  beforeEach(() => { Object.values(mocks).forEach(mock => mock.mockReset()); checkFromVerify(); mocks.verifyCode.mockResolvedValue(true); mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workemail_employee@acme.com", name: null, role: "user", suspended: false }); mocks.getVerifiedWorkEmailAccess.mockResolvedValue({ workEmailDomain: "acme.com" }); mocks.createSessionToken.mockResolvedValue("signed-session"); });
   const events = () => mocks.recordAuthEvent.mock.calls.map(call => call[1]);
   it("records a verified code as a referrer sign-in for that account and company", async () => {
     await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
@@ -129,5 +131,52 @@ describe("referrer OTP sign-in events", () => {
     mocks.getUserByOpenId.mockResolvedValue({ id: 7 });
     await request(app()).post("/api/auth/otp/logout").set("Cookie", "app_session_id=signed-session").send();
     expect(events()).toEqual([{ action: "auth.sign_out", outcome: "success", userId: 7, method: "work_email_code", plane: "referrer" }]);
+  });
+});
+
+// P0-email-code-server (D-491): every per-IP code limit read the container's socket address, so the whole site
+// shared five code emails per ten minutes. The Worker writes each visitor's CF-Connecting-IP as X-Forwarded-For.
+describe("referrer code limits per real visitor (P0-email-code-server)", () => {
+  beforeEach(() => { Object.values(mocks).forEach(mock => mock.mockReset()); checkFromVerify(); mocks.verifyCode.mockResolvedValue(true); mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workemail_employee@acme.com", name: null, role: "user", suspended: false }); mocks.getVerifiedWorkEmailAccess.mockResolvedValue({ workEmailDomain: "acme.com" }); mocks.createSessionToken.mockResolvedValue("signed-session"); });
+  const proxied = () => { const value = express(); value.set("trust proxy", true); value.use(express.json()); registerReferrerOtpLoginRoutes(value); return value; };
+
+  it("six people behind one container each get their code: five per ten minutes is per visitor, not site-wide", async () => {
+    const perIp = new Map<string, number>();
+    mocks.sendCode.mockImplementation(async (_email: string, context: { ip?: string }) => {
+      const key = context.ip ?? "unknown"; const used = (perIp.get(key) ?? 0) + 1; perIp.set(key, used);
+      return used > 5 ? { sent: false, reason: "rate_limited", retryAfterSeconds: 540 } : { sent: true, reason: "sent" };
+    });
+    const server = proxied();
+    const statuses: number[] = [];
+    for (let person = 1; person <= 6; person += 1) {
+      const response = await request(server).post("/api/auth/otp/send").set("X-Forwarded-For", `198.51.100.${person}`).send({ email: `person${person}@acme.com` });
+      statuses.push(response.status);
+    }
+    expect(statuses).toEqual([200, 200, 200, 200, 200, 200]);
+    expect(mocks.sendCode.mock.calls.map(call => (call[1] as { ip?: string }).ip)).toEqual(["198.51.100.1", "198.51.100.2", "198.51.100.3", "198.51.100.4", "198.51.100.5", "198.51.100.6"]);
+  });
+
+  it("checks a code against the visitor's own address", async () => {
+    await request(proxied()).post("/api/auth/otp/verify").set("X-Forwarded-For", "203.0.113.44").send({ email: "employee@acme.com", code: "123456" });
+    expect(mocks.checkCode).toHaveBeenCalledWith("employee@acme.com", "123456", expect.objectContaining({ ip: "203.0.113.44" }));
+  });
+
+  it("a rate-limited check answers 429 with its wait in plain words, never 'wrong code', and records no wrong code", async () => {
+    mocks.checkCode.mockResolvedValue({ status: "rate_limited", retryAfterSeconds: 42 });
+    const response = await request(proxied()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(429);
+    expect(response.headers["retry-after"]).toBe("42");
+    expect(response.body).toEqual({ error: "Too many tries. Wait 42 seconds, then enter the code again.", retryAfterSeconds: 42 });
+    expect(mocks.resolveLoginIdentity).not.toHaveBeenCalled();
+    expect(mocks.recordAuthEvent.mock.calls.map(call => call[1])).toEqual([expect.objectContaining({ action: "auth.work_email_code_verified", outcome: "denied", reason: "rate_limited" })]);
+  });
+
+  it("a locked address answers 429 with the time it ends", async () => {
+    const lockedUntil = new Date(Date.now() + 600_000);
+    mocks.checkCode.mockResolvedValue({ status: "locked", retryAfterSeconds: 600, lockedUntil });
+    const response = await request(proxied()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(429);
+    expect(response.headers["retry-after"]).toBe("600");
+    expect(response.body).toEqual({ error: "Too many tries. Try again later.", retryAfterSeconds: 600, lockedUntil: lockedUntil.toISOString() });
   });
 });

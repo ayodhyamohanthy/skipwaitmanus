@@ -8,6 +8,8 @@ import { validateBandedSchema } from "./bandedSchemaValidation";
 import { validateGroupPlanSchema } from "./groupPlanSchema";
 import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_PLAN_TABLES } from "./groupPlanSchemaMetadata";
 import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
+import { REASONS_COACH_ENABLED } from "../shared/reasonsCoach";
+import { REASONS_COACH_SCHEMA, validateReasonsCoachSchema } from "./reasonsCoachSchemaValidation";
 
 const feedbackDialect = new MySqlDialect();
 const feedbackSql = (value: SQL) => {
@@ -1483,6 +1485,9 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       checks.push(...await validateGroupPlanSchema(db));
       if (GIVE_FEEDBACK_ENABLED || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         checks.push(...await validateFeedbackSchema(db));
+      }
+      if (REASONS_COACH_ENABLED || REASONS_COACH_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
+        checks.push(...await validateReasonsCoachSchema(db));
       }
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);

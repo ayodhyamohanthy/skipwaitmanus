@@ -64,13 +64,13 @@ vi.mock("@workos-inc/node", () => {
   };
 });
 
-async function buildApp(env: Record<string, string | undefined>) {
+async function buildApp(env: Record<string, string | undefined>, extra: { continuity?: import("./workosSession").ContinuityGoogleLinkDispatch } = {}) {
   vi.resetModules();
   const previous = Object.entries(env).map(([key, value]) => [key, process.env[key]] as const);
   Object.entries(env).forEach(([key, value]) => { if (value === undefined) delete process.env[key]; else process.env[key] = value; });
   const { createWorkosAuthRoutesRegistrar } = await import("./workosAuth");
   const app = express();
-  registrarFactory.registrar = createWorkosAuthRoutesRegistrar({ workos: undefined, password: { emailStanding: async (email, lookup) => { standings.calls.push([email, lookup?.workosUserId]); const exact = standings.byEmail.get(email.trim().toLowerCase()); if (!exact && lookup?.rule !== "social" && standings.referrerDomains.has(email.trim().toLowerCase().split("@")[1] ?? "")) return "referrer_work_email"; return (exact ?? "unknown") as never; } } });
+  registrarFactory.registrar = createWorkosAuthRoutesRegistrar({ workos: undefined, password: { emailStanding: async (email, lookup) => { standings.calls.push([email, lookup?.workosUserId]); const exact = standings.byEmail.get(email.trim().toLowerCase()); if (!exact && lookup?.rule !== "social" && standings.referrerDomains.has(email.trim().toLowerCase().split("@")[1] ?? "")) return "referrer_work_email"; return (exact ?? "unknown") as never; } }, ...extra });
   registrarFactory.registrar(app);
   app.get("/session-proof", async (req, res) => {
     const { resolveWorkosIdentity } = await import("./workosAuth");
@@ -575,6 +575,129 @@ describe("WorkOS sign-in events", () => {
         { action: "auth.admin_sign_in", outcome: "denied", reason: "not_allowed", plane: "admin", email: "someone@gmail.com" },
         { action: "auth.admin_sign_in", outcome: "denied", reason: "not_allowed", plane: "admin", method: "unknown", email: "intruder@gmail.com" },
       ]);
+    } finally { restore(); }
+  });
+});
+
+describe("D-057 Google linking callback dispatch (.google-callback)", () => {
+  const source = { source: { canonicalPersonId: 7 }, assertSessionTx: async () => undefined } as never;
+  const proven = (state: "proven" | "committed" | "cancelled" | "expired" = "proven") => ({ version: 1 as const, operationId: "11111111-1111-4111-8111-111111111111", intentId: "22222222-2222-4222-8222-222222222222", expiresAt: "2026-12-10T20:00:00.000Z", state });
+  const linkState = async () => { const { continuityLinkState, newContinuityLinkChallenge } = await import("./workosLinkProof"); return continuityLinkState(newContinuityLinkChallenge().challenge); };
+  const fragment = (location: string) => { const url = new URL(location, "https://skipwait.me"); return { path: url.pathname, query: url.search, hash: Object.fromEntries(new URLSearchParams(url.hash.slice(1))) }; };
+  beforeEach(() => { authenticate.mockClear(); resolveLoginIdentity.mockClear(); authEvents.record.mockClear(); });
+
+  it("refuses a linking state as not available while no linking service is wired, before any sign-in work", async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      const callback = await request(app).get("/api/auth/workos/callback").query({ code: "provider-code", state: await linkState() });
+      expect(callback.status).toBe(302);
+      expect(callback.headers["cache-control"]).toBe("no-store");
+      expect(fragment(callback.headers.location)).toEqual({ path: "/settings", query: "", hash: { purpose: "continuity-link", refused: "not_available" } });
+      expect(authenticate).not.toHaveBeenCalled();
+      expect(resolveLoginIdentity).not.toHaveBeenCalled();
+      expect(callback.headers["set-cookie"] ?? []).toEqual([]);
+      expect(authEvents.record).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it("hands the state, code and the server-selected source to the linking proof, and signs nobody in", async () => {
+    const resolveSource = vi.fn(async () => source);
+    const completeGoogleLinkProof = vi.fn(async () => proven());
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource, completeGoogleLinkProof } });
+    try {
+      const state = await linkState();
+      const callback = await request(app).get("/api/auth/workos/callback").set("Cookie", "app_session_id=source-session").query({ code: "provider-code", state, returnTo: "https://other.example/" });
+      expect(resolveSource).toHaveBeenCalledTimes(1);
+      expect(completeGoogleLinkProof).toHaveBeenCalledWith(source, { state, code: "provider-code" });
+      expect(callback.status).toBe(302);
+      expect(callback.headers["cache-control"]).toBe("no-store");
+      expect(fragment(callback.headers.location)).toEqual({ path: "/settings", query: "", hash: { purpose: "continuity-link", result: "proven" } });
+      expect(authenticate).not.toHaveBeenCalled();
+      expect(resolveLoginIdentity).not.toHaveBeenCalled();
+      expect(callback.headers["set-cookie"] ?? []).toEqual([]);
+    } finally { restore(); }
+  });
+
+  it.each(["committed", "cancelled", "expired"] as const)("reports a %s operation as its own result", async state => {
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => source, completeGoogleLinkProof: async () => proven(state) } });
+    try {
+      const callback = await request(app).get("/api/auth/workos/callback").query({ code: "provider-code", state: await linkState() });
+      expect(fragment(callback.headers.location).hash).toEqual({ purpose: "continuity-link", result: state });
+    } finally { restore(); }
+  });
+
+  it("dispatches a provider cancellation (no code) to the linking proof instead of the sign-in error page", async () => {
+    const completeGoogleLinkProof = vi.fn(async () => { const { ContinuityRefusalError } = await import("../referrerContinuityState"); throw new ContinuityRefusalError("proof_invalid"); });
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => source, completeGoogleLinkProof } });
+    try {
+      const state = await linkState();
+      const callback = await request(app).get("/api/auth/workos/callback").query({ error: "access_denied", error_description: "user cancelled", state });
+      expect(completeGoogleLinkProof).toHaveBeenCalledWith(source, { state, error: "access_denied" });
+      expect(callback.status).toBe(302);
+      expect(fragment(callback.headers.location).hash).toEqual({ purpose: "continuity-link", refused: "proof_invalid" });
+      expect(authenticate).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it.each(["reauth_required", "session_mismatch", "proof_expired", "alias_conflict", "not_available", "rate_limited"] as const)("passes the closed refusal %s through without account detail", async code => {
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => null, completeGoogleLinkProof: async () => { const { ContinuityRefusalError } = await import("../referrerContinuityState"); throw new ContinuityRefusalError(code); } } });
+    try {
+      const callback = await request(app).get("/api/auth/workos/callback").query({ code: "provider-code", state: await linkState() });
+      expect(fragment(callback.headers.location)).toEqual({ path: "/settings", query: "", hash: { purpose: "continuity-link", refused: code } });
+    } finally { restore(); }
+  });
+
+  it("answers an unexpected failure as provider_unavailable without echoing its message", async () => {
+    const error = vi.spyOn(console, "error").mockImplementation(() => undefined);
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => { throw new Error("db down for person@example.com"); }, completeGoogleLinkProof: vi.fn() } });
+    try {
+      const callback = await request(app).get("/api/auth/workos/callback").query({ code: "provider-code", state: await linkState() });
+      expect(fragment(callback.headers.location).hash).toEqual({ purpose: "continuity-link", refused: "provider_unavailable" });
+      expect(JSON.stringify(error.mock.calls)).not.toContain("person@example.com");
+      expect(JSON.stringify(callback.headers)).not.toContain("person@example.com");
+    } finally { restore(); error.mockRestore(); }
+  });
+
+  it("refuses an oversized linking callback as proof_invalid", async () => {
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => source, completeGoogleLinkProof: async (_from, value) => { const { z } = await import("zod"); z.strictObject({ state: z.string().max(512), code: z.string().max(2048).optional() }).parse(value); return proven(); } } });
+    try {
+      const callback = await request(app).get("/api/auth/workos/callback").query({ code: "x".repeat(3000), state: await linkState() });
+      expect(fragment(callback.headers.location).hash).toEqual({ purpose: "continuity-link", refused: "proof_invalid" });
+    } finally { restore(); }
+  });
+
+  it("never lets a linking-purpose state reach ordinary login, even beside a valid sign-in return cookie", async () => {
+    const completeGoogleLinkProof = vi.fn(async () => proven());
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource: async () => source, completeGoogleLinkProof } });
+    try {
+      const agent = request.agent(app);
+      await agent.get("/api/auth/workos/sign-in").query({ returnTo: "/premium", provider: "google" });
+      const prefixed = (await linkState()).replace(/\.[^.]*$/, ".not-a-challenge");
+      const callback = await agent.get("/api/auth/workos/callback").query({ code: "provider-code", state: prefixed });
+      expect(callback.status).toBe(302);
+      expect(fragment(callback.headers.location).path).toBe("/settings");
+      expect(authenticate).not.toHaveBeenCalled();
+      expect(resolveLoginIdentity).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it("keeps ordinary and administrator callbacks unchanged when the linking service is wired", async () => {
+    const completeGoogleLinkProof = vi.fn(async () => proven());
+    const resolveSource = vi.fn(async () => source);
+    const { app, restore } = await buildApp(baseEnv, { continuity: { resolveSource, completeGoogleLinkProof } });
+    try {
+      const agent = request.agent(app);
+      await agent.get("/api/auth/workos/sign-in").query({ returnTo: "/premium", provider: "google" });
+      const state = authUrl.mock.calls.at(-1)![0].state;
+      const ordinary = await agent.get("/api/auth/workos/callback").query({ code: "provider-code", state });
+      expect(ordinary.status).toBe(302);
+      expect(ordinary.headers.location).toBe("/premium");
+      expect(ordinary.headers["set-cookie"].some((value: string) => value.startsWith("app_session_id="))).toBe(true);
+      authenticate.mockResolvedValueOnce({ user: { id: "user_admin", email: baseEnv.SKIPWAIT_ADMIN_EMAIL, firstName: "Admin", lastName: "User" } });
+      const admin = await request(app).get("/api/auth/workos/callback").query({ code: "provider-code", state: "skipwait-admin" });
+      expect(admin.headers.location).toBe("/admin/users");
+      expect(resolveSource).not.toHaveBeenCalled();
+      expect(completeGoogleLinkProof).not.toHaveBeenCalled();
     } finally { restore(); }
   });
 });

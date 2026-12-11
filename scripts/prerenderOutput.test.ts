@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
+import { SIGNED_IN_ROUTE_MODULES } from "./routePreload";
 import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
@@ -33,11 +34,36 @@ const SHELL = [
   "</head><body><div id=\"root\"></div></body></html>",
 ].join("");
 
+/** Refs #2344: index.html preloads the landing's headline font; the company shell leaves it out. */
+const LANDING_FONT_PRELOAD = '<link rel="preload" as="font" href="/brand/landing/fonts/sw-instrument-sans-500.woff2" type="font/woff2" crossorigin />';
+
 /** The one non-route file the step writes: the pristine shell (D-443). */
 const APP_SHELL_FILE = "app-shell.html";
 
 /** Cloudflare Pages serves `/` from index.html and `/about` from about.html. */
 const fileFor = (routePath: string): string => (routePath === "/" ? "index.html" : `${routePath.slice(1)}.html`);
+
+/** Refs #2178: the signed-in routes Pages serves from their own bare shell instead of the landing's index.html. */
+const SIGNED_IN_FILES = Object.keys(SIGNED_IN_ROUTE_MODULES).map(fileFor);
+const isShellFile = (name: string): boolean => name === APP_SHELL_FILE || SIGNED_IN_FILES.includes(name);
+
+/** The lazy page chunks of /inbox (two levels) and /referrer-home, for manifest fixtures. */
+const SIGNED_IN_MANIFEST = {
+  "src/pages/UnifiedInbox.tsx": {
+    file: "assets/UnifiedInbox-123.js", src: "src/pages/UnifiedInbox.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/inbox/GoalInbox.tsx"],
+  },
+  "src/pages/goal/inbox/GoalInbox.tsx": {
+    file: "assets/GoalInbox-123.js", src: "src/pages/goal/inbox/GoalInbox.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_inbox-data.js"], css: ["assets/inbox-123.css"], dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_inbox-data.js": { file: "assets/inbox-data-123.js" },
+  "src/pages/ReferrerHome.tsx": {
+    file: "assets/ReferrerHome-123.js", src: "src/pages/ReferrerHome.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_inbox-data.js", "_referrer-home-data.js"],
+  },
+  "_referrer-home-data.js": { file: "assets/referrer-home-data-123.js" },
+};
 
 let dist: string;
 
@@ -67,7 +93,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     // AGENT-READ-company-pages (D-443): app-shell.html is the one deliberate extra, the untouched shell the
     // company-page function fills; it is not a route and is checked on its own below.
     const written = [
-      ...readdirSync(dist).filter(name => name.endsWith(".html") && name !== APP_SHELL_FILE),
+      ...readdirSync(dist).filter(name => name.endsWith(".html") && !isShellFile(name)),
       ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
     ].sort();
     expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
@@ -92,25 +118,141 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     expect(readFileSync(path.join(dist, APP_SHELL_FILE), "utf8")).toBe(SHELL);
   });
 
+  // Refs #2178: with no file of their own, Pages served these signed-in routes the landing's index.html.
+  it("writes a bare shell for each signed-in route, with no landing snapshot and no public route of the same name", () => {
+    expect(SIGNED_IN_FILES).toEqual(["inbox.html", "referrer-home.html"]);
+    for (const file of SIGNED_IN_FILES) {
+      expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
+      expect(PUBLIC_ROUTES.map(route => fileFor(route.route)), file).not.toContain(file);
+    }
+  });
+
+  it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-fonts-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`));
+      await main(scratch);
+      expect(readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+      for (const route of PUBLIC_ROUTES) {
+        expect(readFileSync(path.join(scratch, fileFor(route.route)), "utf8"), route.route).toContain(LANDING_FONT_PRELOAD);
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
   it("adds the company static graph only to app-shell, never landing or other public routes", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-preloads-"));
     try {
       writeFileSync(path.join(scratch, "index.html"), SHELL);
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
         "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
         shared: { file: "assets/shared-123.js" },
         admin: { file: "assets/Admin-123.js" },
+        ...SIGNED_IN_MANIFEST,
+        "index.html": { file: "assets/index-123.js", src: "index.html", isEntry: true },
       }));
       await main(scratch);
       const companyShell = readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8");
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/ExploreCompany-123.js"');
       expect(companyShell).toContain('rel="modulepreload" crossorigin href="/assets/shared-123.js"');
       expect(companyShell).not.toContain("Admin-123.js");
-      for (const route of PUBLIC_ROUTES) {
-        const html = readFileSync(path.join(scratch, fileFor(route.route)), "utf8");
-        expect(html).not.toContain("ExploreCompany-123.js");
-        expect(html).not.toContain("shared-123.js");
+      for (const file of [...PUBLIC_ROUTES.map(route => fileFor(route.route)), ...SIGNED_IN_FILES]) {
+        const html = readFileSync(path.join(scratch, file), "utf8");
+        expect(html, file).not.toContain("ExploreCompany-123.js");
+        expect(html, file).not.toContain("/assets/shared-123.js");
+      }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it("preloads Explore's static graph only on explore.html while keeping the company graph in app-shell", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-preloads-"));
+    try {
+      const shell = SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`).replace("</head>", [
+        '<script type="module" crossorigin src="/assets/index-123.js"></script>',
+        '<link rel="modulepreload" crossorigin href="/assets/shell-shared-123.js" />',
+        '<link rel="stylesheet" href="/assets/index-123.css" />',
+        "</head>",
+      ].join(""));
+      writeFileSync(path.join(scratch, "index.html"), shell);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "index.html": {
+          file: "assets/index-123.js", src: "index.html", isEntry: true,
+          imports: ["_shell-shared.js"], css: ["assets/index-123.css"],
+          dynamicImports: ["src/pages/Explore.tsx", "src/pages/ExploreCompany.tsx", "src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/Explore.tsx": {
+          file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_explore-search.js", "_directory-shared.js"], css: ["assets/explore-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx", "src/pages/JobExplorer.tsx"],
+        },
+        "src/pages/ExploreCompany.tsx": {
+          file: "assets/ExploreCompany-123.js", src: "src/pages/ExploreCompany.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_company-data.js", "_directory-shared.js"], css: ["assets/company-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx"],
+        },
+        "_shell-shared.js": { file: "assets/shell-shared-123.js" },
+        "_explore-search.js": {
+          file: "assets/explore-search-123.js", imports: ["_directory-shared.js"], css: ["assets/explore-search-123.css"],
+        },
+        "_company-data.js": { file: "assets/company-data-123.js", imports: ["_directory-shared.js"] },
+        "_directory-shared.js": {
+          file: "assets/directory-shared-123.js", imports: ["_shell-shared.js"], css: ["assets/directory-shared-123.css"],
+        },
+        "src/pages/Admin.tsx": {
+          file: "assets/Admin-123.js", src: "src/pages/Admin.tsx", isDynamicEntry: true, css: ["assets/admin-123.css"],
+        },
+        "src/pages/JobExplorer.tsx": {
+          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true, css: ["assets/jobs-123.css"],
+        },
+        ...SIGNED_IN_MANIFEST,
+      }));
+      await main(scratch);
+      const expectedGraphs = [
+        {
+          file: "explore.html",
+          modules: ["/assets/Explore-123.js", "/assets/explore-search-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/explore-123.css", "/assets/explore-search-123.css", "/assets/directory-shared-123.css"],
+        },
+        {
+          file: APP_SHELL_FILE,
+          modules: ["/assets/ExploreCompany-123.js", "/assets/company-data-123.js", "/assets/directory-shared-123.js"],
+          styles: ["/assets/company-123.css", "/assets/directory-shared-123.css"],
+        },
+        // Refs #2178: both lazy levels of /inbox start with the HTML; the admin page GoalInbox may open later does not.
+        {
+          file: "inbox.html",
+          modules: ["/assets/UnifiedInbox-123.js", "/assets/GoalInbox-123.js", "/assets/inbox-data-123.js"],
+          styles: ["/assets/inbox-123.css"],
+        },
+        {
+          file: "referrer-home.html",
+          modules: ["/assets/ReferrerHome-123.js", "/assets/inbox-data-123.js", "/assets/referrer-home-data-123.js"],
+          styles: [],
+        },
+        ...PUBLIC_ROUTES.filter(route => route.route !== "/explore").map(route => ({
+          file: fileFor(route.route), modules: [], styles: [],
+        })),
+      ];
+      for (const expected of expectedGraphs) {
+        const dom = new JSDOM(readFileSync(path.join(scratch, expected.file), "utf8"));
+        try {
+          const document = dom.window.document;
+          const modules = [...document.querySelectorAll('link[rel="modulepreload"]')].map(link => link.getAttribute("href")).sort();
+          const styles = [...document.querySelectorAll('link[rel="stylesheet"]')].map(link => link.getAttribute("href")).sort();
+          const scripts = [...document.querySelectorAll('script[type="module"][src]')].map(script => script.getAttribute("src"));
+          expect(modules, `${expected.file} preloads only its static route graph, without shell duplicates`).toEqual([
+            "/assets/shell-shared-123.js", ...expected.modules,
+          ].sort());
+          expect(styles, `${expected.file} styles belong only to its static route graph`).toEqual([
+            "/assets/index-123.css", ...expected.styles,
+          ].sort());
+          expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
+          // Refs #2344: only the company shell leaves out the landing's headline font; every other page keeps it.
+          const html = readFileSync(path.join(scratch, expected.file), "utf8");
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE);
+        } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
@@ -126,8 +268,30 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   });
 
+  it.each([
+    undefined,
+    { file: "assets/Explore-123.js", isDynamicEntry: false },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, src: "src/pages/Wrong.tsx" },
+    { file: "assets/Explore-123.css", isDynamicEntry: true },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, imports: ["missing"] },
+    { file: "assets/Explore-123.js", isDynamicEntry: true, css: ["assets/../outside.css"] },
+  ])("rejects a broken Explore graph before writing even a valid company shell (%#)", async explore => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-explore-bad-manifest-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": explore,
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js" },
+      }));
+      await expect(main(scratch)).rejects.toThrow();
+      expect(readdirSync(scratch).filter(file => file.endsWith(".html"))).toEqual(["index.html"]);
+      expect(readFileSync(path.join(scratch, "index.html"), "utf8")).toBe(SHELL);
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  });
+
   it("replaces the empty shell placeholder in every route file", () => {
-    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html") && entry !== APP_SHELL_FILE)) {
+    for (const name of readdirSync(dist).filter(entry => entry.endsWith(".html") && !isShellFile(entry))) {
       const html = readFileSync(path.join(dist, name), "utf8");
       expect(html, `${name} still has the empty SPA shell`).not.toMatch(/<div id="root">\s*<\/div>/);
     }

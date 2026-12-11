@@ -6,6 +6,7 @@ import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
 import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
 import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
 import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
+import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -35,6 +36,94 @@ export const users = mysqlTable("users", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 }, table => [index("users_canonical_person_idx").on(table.canonicalPersonId)]);
+
+// 0138: binary identifiers, lossless micro-USD and application-sampled UTC.
+const coachAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const coachPrincipal = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(18) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const coachFundingState = customType<{ data: "disabled" | "unfunded" | "authorized" | "expired" | "revoked"; driverData: string }>({
+  dataType: () => "enum('disabled','unfunded','authorized','expired','revoked') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const coachReceiptState = customType<{ data: "reserved" | "succeeded" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('reserved','succeeded','failed','unknown') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const reasonsCoachFundingPools = mysqlTable("reasonsCoachFundingPools", {
+  id: coachAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  fundingAccountRef: coachAsciiChar("fundingAccountRef", { length: 64 }).notNull(),
+  state: coachFundingState("state").notNull().default("disabled"),
+  lifetimeCeilingMicros: bigint("lifetimeCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  dailyCeilingMicros: bigint("dailyCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull().default(0),
+  policyJson: json("policyJson").$type<ReasonsCoachPolicy>().default(sql`NULL`),
+  fundingEvidenceRef: coachAsciiChar("fundingEvidenceRef", { length: 64 }).default(sql`NULL`),
+  hardStopEvidenceRef: coachAsciiChar("hardStopEvidenceRef", { length: 64 }).default(sql`NULL`),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  uniqueIndex("coach_funding_account_unique").on(table.fundingAccountRef),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachFundingPools.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachControl = mysqlTable("reasonsCoachControl", {
+  id: tinyint("id", { unsigned: true }).notNull().primaryKey(),
+  enabled: tinyint("enabled", { unsigned: true }).notNull().default(0),
+  activePoolId: coachAsciiChar("activePoolId", { length: 36 }).default(sql`NULL`),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull().default(0),
+  rootKeyCheck: coachAsciiChar("rootKeyCheck", { length: 64 }).default(sql`NULL`),
+  highWaterAt: datetime("highWaterAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  index("coach_control_pool_idx").on(table.activePoolId),
+  foreignKey({ name: "coach_control_pool_fk", columns: [table.activePoolId], foreignColumns: [reasonsCoachFundingPools.id] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachControl.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachGlobalDays = mysqlTable("reasonsCoachGlobalDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull().primaryKey(),
+  requestCount: smallint("requestCount", { unsigned: true }).notNull().default(0),
+  ceilingMicros: bigint("ceilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+}, () => Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachGlobalDays.checks).map(([name, expression]) => check(name, sql.raw(expression))));
+
+export const reasonsCoachUserDays = mysqlTable("reasonsCoachUserDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  principal: coachPrincipal("principal").notNull(),
+  requestCount: tinyint("requestCount", { unsigned: true }).notNull().default(0),
+}, table => [
+  primaryKey({ columns: [table.dayUtc, table.principal] }),
+  index("coach_user_principal_day_idx").on(table.principal, table.dayUtc),
+  foreignKey({ name: "coach_user_day_fk", columns: [table.dayUtc], foreignColumns: [reasonsCoachGlobalDays.dayUtc] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachUserDays.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachReceipts = mysqlTable("reasonsCoachReceipts", {
+  principal: coachPrincipal("principal").notNull(),
+  keyDigest: coachAsciiChar("keyDigest", { length: 64 }).notNull(),
+  accountId: int("accountId").notNull(),
+  inputHmac: coachAsciiChar("inputHmac", { length: 64 }).notNull(),
+  inputVersion: smallint("inputVersion", { unsigned: true }).notNull(),
+  hmacVersion: smallint("hmacVersion", { unsigned: true }).notNull(),
+  poolId: coachAsciiChar("poolId", { length: 36 }).notNull(),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  liabilityMicros: bigint("liabilityMicros", { mode: "bigint", unsigned: true }).notNull(),
+  state: coachReceiptState("state").notNull().default("reserved"),
+  reservedAt: datetime("reservedAt", { mode: "date", fsp: 3 }).notNull(),
+  dispatchedAt: datetime("dispatchedAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+  completedAt: datetime("completedAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  primaryKey({ columns: [table.principal, table.keyDigest] }),
+  index("coach_receipt_account_principal_idx").on(table.accountId, table.principal),
+  index("coach_receipt_pool_idx").on(table.poolId),
+  index("coach_receipt_day_principal_idx").on(table.dayUtc, table.principal),
+  foreignKey({ name: "coach_receipt_account_fk", columns: [table.accountId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "coach_receipt_pool_fk", columns: [table.poolId], foreignColumns: [reasonsCoachFundingPools.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "coach_receipt_user_day_fk", columns: [table.dayUtc, table.principal], foreignColumns: [reasonsCoachUserDays.dayUtc, reasonsCoachUserDays.principal] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachReceipts.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
 
 // DEVICE-SIGNIN-passkeys: passkey credentials for seeker sign-in (owner, Oct 26).
 // A credential belongs to exactly one account (openId). Public key and counter are
@@ -451,19 +540,27 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
 
+/**
+ * The catalogJobs text columns a provider fills, and how many characters each holds (P0-catalog-field-clamp,
+ * JOBS-engine §3.5). The catalog sync fits provider text to these lengths (server/jobSources/catalogText.ts), so the
+ * limit always follows the column. A longer value makes MySQL refuse the whole board (ER_DATA_TOO_LONG). Changing a
+ * length here is a column change and still needs its own additive migration.
+ */
+export const CATALOG_JOB_TEXT_LIMITS = { externalId: 190, title: 300, rawLocation: 300, department: 200, applyUrl: 2048 } as const;
+
 export const catalogJobs = mysqlTable("catalogJobs", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
   sourceId: int("sourceId").notNull().references(() => companyJobSources.id, { onDelete: "cascade" }),
-  externalId: varchar("externalId", { length: 190 }).notNull(),
-  title: varchar("title", { length: 300 }).notNull(),
-  rawLocation: varchar("rawLocation", { length: 300 }),
+  externalId: varchar("externalId", { length: CATALOG_JOB_TEXT_LIMITS.externalId }).notNull(),
+  title: varchar("title", { length: CATALOG_JOB_TEXT_LIMITS.title }).notNull(),
+  rawLocation: varchar("rawLocation", { length: CATALOG_JOB_TEXT_LIMITS.rawLocation }),
   locations: text("locations").notNull(), // JSON array of normalized location labels
   workMode: mysqlEnum("workMode", ["onsite", "hybrid", "remote", "unknown"]).default("unknown").notNull(),
-  department: varchar("department", { length: 200 }),
+  department: varchar("department", { length: CATALOG_JOB_TEXT_LIMITS.department }),
   jobFunction: varchar("jobFunction", { length: 60 }), // classifyJobFunction; null when unknown
   level: int("level").notNull(), // 1-10 per packet section 4.3 (assignJobLevel)
-  applyUrl: varchar("applyUrl", { length: 2048 }).notNull(),
+  applyUrl: varchar("applyUrl", { length: CATALOG_JOB_TEXT_LIMITS.applyUrl }).notNull(),
   snippet: varchar("snippet", { length: 400 }).notNull().default(""),
   publishedAt: timestamp("publishedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),

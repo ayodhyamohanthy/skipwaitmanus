@@ -41,6 +41,11 @@ const EMAIL = "asha@gmail.com";
 const PASSWORD = "correct horse 1";
 const IP = "203.0.113.9";
 const UA = "Mozilla/5.0 (test)";
+// BUG-2249: every limit, failure count and lock in these routes sits in a window on the clock grid
+// (fixedWindowStart in durableRateLimit.ts). On the wall clock, a test that counts up to a limit can cross a
+// quarter-hour or an hour part-way, leave its count split over two windows and never reach the limit: CI saw 401
+// for the sixth wrong password at 15:30:00Z. Every app here answers on this one instant unless a test passes its own clock.
+const PINNED_NOW = Date.UTC(2026, 9, 18, 10, 5, 0);
 const baseEnv: Record<string, string | undefined> = {
   WORKOS_CLIENT_ID: "client_test", WORKOS_API_KEY: "sk_test_key", WORKOS_COOKIE_PASSWORD: "c".repeat(32), JWT_SECRET: "test-secret-at-least-32-characters-long",
   VITE_APP_ID: "skipwait", WORKOS_REDIRECT_URI: "https://skipwait.me/api/auth/workos/callback", PUBLIC_BASE_URL: "https://skipwait.me",
@@ -72,7 +77,7 @@ async function buildApp(options: { store?: DurableLimitStore | null; now?: () =>
   app.use(express.json());
   app.use(express.urlencoded({ extended: true }));
   const store = options.store === undefined ? createMemoryDurableLimitStore() : options.store;
-  createWorkosAuthRoutesRegistrar({ workos: { userManagement: hosted } as never, password: { client: wos, store, now: options.now, responseFloorMs: options.responseFloorMs ?? 0, defer: task => { queued.push(task); }, sendEmail: mail, witness: { has: async id => state.witnesses.has(id), record: async ({ workosUserId }) => { state.witnesses.add(workosUserId); } }, emailStanding: async (email, lookup) => { state.standingCalls.push([email, lookup?.workosUserId]); state.standingRules.push(lookup?.rule); const standing = state.standings.get(email); if (standing === "throw") throw new Error("Database unavailable"); if (!standing && lookup?.rule !== "social" && state.referrerDomains.has(email.slice(email.indexOf("@") + 1))) return "referrer_work_email"; return (standing ?? "unknown") as never; } } })(app);
+  createWorkosAuthRoutesRegistrar({ workos: { userManagement: hosted } as never, password: { client: wos, store, now: options.now ?? (() => PINNED_NOW), responseFloorMs: options.responseFloorMs ?? 0, defer: task => { queued.push(task); }, sendEmail: mail, witness: { has: async id => state.witnesses.has(id), record: async ({ workosUserId }) => { state.witnesses.add(workosUserId); } }, emailStanding: async (email, lookup) => { state.standingCalls.push([email, lookup?.workosUserId]); state.standingRules.push(lookup?.rule); const standing = state.standings.get(email); if (standing === "throw") throw new Error("Database unavailable"); if (!standing && lookup?.rule !== "social" && state.referrerDomains.has(email.slice(email.indexOf("@") + 1))) return "referrer_work_email"; return (standing ?? "unknown") as never; } } })(app);
   app.get("/session-proof", async (req, res) => {
     const { resolveWorkosIdentity } = await import("./workosAuth");
     const identity = await resolveWorkosIdentity(req);
@@ -331,6 +336,24 @@ describe("seeker password sign-in", () => {
     expect(limited.status).toBe(429);
     expect(limited.headers["retry-after"]).toBe("42");
     expect(limited.body).toEqual(expect.objectContaining({ code: "rate_limited", retryAfterSeconds: 42 }));
+  });
+
+  // BUG-2249: CI job 146137837984 started this file four seconds before 15:30:00Z. The wall clock then put the wrong
+  // passwords in two 15-minute windows, neither count reached five, and the sixth attempt was answered 401. The same
+  // crossing is replayed here on the wall clock; the lock must hold because no app in this file counts on it.
+  it("the lock does not depend on where the wall clock sits in a limiter window", async () => {
+    const boundary = Date.UTC(2026, 11, 6, 15, 30, 0);
+    vi.useFakeTimers({ toFake: ["Date"], now: boundary - 1_000 });
+    const app = await buildApp();
+    wos.authenticateWithPassword.mockRejectedValue(wrongPassword());
+    for (let attempt = 0; attempt < 5; attempt++) {
+      if (attempt === 2) vi.setSystemTime(boundary + 1_000);
+      expect((await post(app, SIGN_IN, { email: EMAIL, password: `wrong-${attempt}` })).status).toBe(401);
+    }
+    const locked = await post(app, SIGN_IN, { email: EMAIL, password: PASSWORD });
+    expect(locked.status).toBe(429);
+    expect(locked.body.code).toBe("rate_limited");
+    expect(wos.authenticateWithPassword).toHaveBeenCalledTimes(5);
   });
 
   // S-6 (D-078 ruling 7): how long sign-in and sign-up take must not say what the server found for an email.

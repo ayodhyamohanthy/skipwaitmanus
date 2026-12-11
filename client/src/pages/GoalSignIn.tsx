@@ -6,7 +6,7 @@ import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { ReferrerOtpSignIn } from "@/components/ReferrerOtpSignIn";
 import { GoalSeekerSignIn } from "@/components/goal/GoalSeekerSignIn";
 import { safeReturnTo } from "@/lib/referrerSignIn";
-import { ONE_TAP_PAY_SIGNIN } from "@/lib/oneTap";
+import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
 import { QueryClient, useQuery } from "@tanstack/react-query";
@@ -140,7 +140,7 @@ export default function GoalSignIn() {
   const [intent, setIntent] = useState<Intent>(() => (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("intent") === "referrer" ? "referrer" : "seeker"));
   const referrerReturnTo = typeof window !== "undefined" ? safeReturnTo(new URLSearchParams(window.location.search).get("returnTo"), INTENT_RETURN_TO.referrer) : INTENT_RETURN_TO.referrer;
   const requestedReturnTo = typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("returnTo") : null;
-  const seekerReturnTo = (ONE_TAP_PAY_SIGNIN || requestedReturnTo?.startsWith("/admin") || requestedReturnTo === "/sign-in?passkeys=manage") && typeof window !== "undefined" ? safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.seeker) : INTENT_RETURN_TO.seeker;
+  const seekerReturnTo = typeof window !== "undefined" ? seekerSignInReturnTo(requestedReturnTo, window.location.origin) : INTENT_RETURN_TO.seeker;
   if (intent === "seeker" && new URLSearchParams(search).get("passkeys") === "manage") return <div data-skipwait-screen="passkey-management" className="g-scope min-h-screen bg-g-canvas px-5 py-12 font-g-sans text-g-ink"><main className="mx-auto max-w-[520px]"><PasskeyManagement /></main></div>;
   const copy = INTENT_COPY[intent];
   return (

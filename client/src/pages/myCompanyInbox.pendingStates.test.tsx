@@ -4,7 +4,7 @@
 // reason in one click, load-failure recovery, the accept race, the mono
 // countdown and the honest slow-load caption.
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
@@ -44,6 +44,13 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
 }
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
+
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Tick the open step's official-process line, press its Accept. */
+function confirmOpenAcceptStep() {
+  const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("checkbox"));
+  fireEvent.click(within(step).getByRole("button", { name: "Accept" }));
+}
 
 describe("My Company Inbox pending states", () => {
   it("passes privately with one reason click, and Cancel records nothing", async () => {
@@ -101,7 +108,10 @@ describe("My Company Inbox pending states", () => {
     });
     render(<Queue />);
     fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
-    fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    const opener = await screen.findByRole("button", { name: /Accept & connect/ });
+    await waitFor(() => expect(opener.getAttribute("aria-disabled")).not.toBe("true"));
+    fireEvent.click(opener);
+    confirmOpenAcceptStep();
     const alert = await screen.findByRole("alert");
     expect(alert.textContent).toContain("Accept failed");
     expect(alert.textContent).toContain("Another employee accepted this request a moment earlier. Nothing was charged to your credits.");
@@ -202,7 +212,7 @@ describe("queue empty state follows routing state", () => {
       expect(acceptBtn.getAttribute("title")).toBe("By accepting, you confirm you'll refer only through Acme's official process.");
     });
 
-    it("Accept button and 'a' key post ethicsConfirmed: true, while pass path never posts it", async () => {
+    it("the accept step opened by the button posts ethicsConfirmed: true only after the official-process line is ticked", async () => {
       const fetchMock = stubFetch((url) => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
@@ -214,7 +224,11 @@ describe("queue empty state follows routing state", () => {
       fireEvent.click(await screen.findByRole("button", { name: /Private referral request/ }));
 
       const acceptBtn = await screen.findByRole("button", { name: /Accept & connect/ });
+      await waitFor(() => expect(acceptBtn.getAttribute("aria-disabled")).not.toBe("true"));
       fireEvent.click(acceptBtn);
+      // The button only opens the step: nothing is decided, and nothing is confirmed on the referrer's behalf.
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
@@ -224,7 +238,7 @@ describe("queue empty state follows routing state", () => {
       ));
     });
 
-    it("pressing 'a' key posts ethicsConfirmed: true", async () => {
+    it("pressing 'a' opens the accept step and posts nothing; its ticked Accept posts ethicsConfirmed: true", async () => {
       const fetchMock = stubFetch((url) => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
@@ -238,6 +252,11 @@ describe("queue empty state follows routing state", () => {
 
       await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
       fireEvent.keyDown(window, { key: "a" });
+      fireEvent.keyDown(window, { key: "a" });
+      // Keys open confirm steps and never commit (DESIGN.md rule 15).
+      expect(screen.getByRole("group", { name: "Accept this request" })).toBeTruthy();
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
@@ -268,7 +287,10 @@ describe("queue empty state follows routing state", () => {
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
       expect(screen.queryByTestId("goal-sheet")).toBeNull();
       await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
+      // The shortcut is back: it opens the accept step, and still decides nothing by itself.
       fireEvent.keyDown(window, { key: "a" });
+      expect(fetchMock.mock.calls.filter(([url]) => String(url).includes("/one-click-review"))).toHaveLength(0);
+      confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) })

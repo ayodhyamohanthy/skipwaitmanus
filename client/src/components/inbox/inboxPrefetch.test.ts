@@ -1,0 +1,193 @@
+// @vitest-environment jsdom
+// BUG-2178: on slow 4G the inbox waited for the app, then sign-in, then the access check, then the referring bundle, one
+// after another (commit usable 5305 ms, budget 5000). index.html now starts the inbox bundle at page load in a browser
+// that loaded a referrer bundle before, and the inbox reads it once instead of asking again.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { JSDOM } from "jsdom";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const TEMPLATE = readFileSync(path.resolve(__dirname, "../../../index.html"), "utf8");
+const HINT = "sw-home-prefetch-ok";
+const SIGNED_IN = "sw-signed-in";
+const ACCESS = "/api/company-referrals/access";
+const INBOX_BUNDLE = "/api/referrer/home-bundle?parts=inbox";
+
+type Answer = { status: number; body?: unknown } | "network-error";
+type Started = { at: number; response: Promise<{ status: number } | null> };
+const opened: JSDOM[] = [];
+afterEach(() => { while (opened.length) opened.pop()?.window.close(); });
+
+/**
+ * Runs index.html's inline boot script at `url` with the device's marks (the home hint, the signed-in mark) and records
+ * every request it starts. `answer` replies to a request; with no reply the request never settles.
+ */
+function boot(url: string, marks: { hint?: boolean; signedIn?: boolean } = {}, answer: (target: string) => Answer | undefined = () => undefined) {
+  const calls: Array<{ url: string; credentials: unknown }> = [];
+  const dom = new JSDOM(TEMPLATE.replace(/<script type="module"[\s\S]*?<\/script>/g, ""), {
+    url,
+    runScripts: "dangerously",
+    beforeParse(window) {
+      if (marks.hint) window.localStorage.setItem(HINT, "1");
+      if (marks.signedIn) window.localStorage.setItem(SIGNED_IN, "1");
+      Object.assign(window, { fetch: (target: string, init?: { credentials?: unknown }) => {
+        calls.push({ url: target, credentials: init?.credentials });
+        const reply = answer(target);
+        if (reply === undefined) return new Promise(() => {});
+        if (reply === "network-error") return Promise.reject(new TypeError("Failed to fetch"));
+        return Promise.resolve({ ok: reply.status >= 200 && reply.status < 300, status: reply.status, json: async () => reply.body });
+      } });
+    },
+  });
+  opened.push(dom);
+  const started = dom.window as unknown as { __swInboxBundle?: Started; __swHomeBundle?: { at: number } };
+  return { calls, started };
+}
+
+const verifiedAccess = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
+
+describe("index.html starts the inbox bundle early (BUG-2178)", () => {
+  it("starts the inbox-only bundle with the session cookie on /inbox when this browser loaded a referrer bundle before", () => {
+    const { calls, started } = boot("https://skipwait.me/inbox", { hint: true, signedIn: true });
+    expect(calls).toEqual([{ url: INBOX_BUNDLE, credentials: "include" }]);
+    expect(typeof started.__swInboxBundle?.at).toBe("number");
+    expect(started.__swHomeBundle).toBeUndefined();
+  });
+
+  it("starts nothing on /inbox on a device where nobody signed in, so a signed-out visitor sends no request", () => {
+    const { calls, started } = boot("https://skipwait.me/inbox");
+    expect(calls).toEqual([]);
+    expect(started.__swInboxBundle).toBeUndefined();
+  });
+
+  it("on a signed-in device with no referrer bundle yet, asks the access check first and starts the bundle only once it says verified", async () => {
+    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === ACCESS ? { status: 200, body: verifiedAccess } : { status: 200, body: { from: "bundle" } });
+    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }]);
+    const answer = await started.__swInboxBundle?.response;
+    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }, { url: INBOX_BUNDLE, credentials: "include" }]);
+    expect(answer?.status).toBe(200);
+  });
+
+  it.each([
+    ["a seeker (not verified)", { status: 200, body: { ...verifiedAccess, verifiedCompanyAccess: false, workEmailDomain: null } }],
+    ["a verified referrer whose session needs the work-email code (D-057)", { status: 200, body: { ...verifiedAccess, codeRequired: true } }],
+    ["a session that ended (401)", { status: 401, body: { error: "unauthorized" } }],
+    ["a failed access check (500)", { status: 500, body: {} }],
+    ["a network failure", "network-error" as const],
+  ])("never sends the gated bundle for %s (BUG-2089)", async (_label, reply) => {
+    const { calls, started } = boot("https://skipwait.me/inbox", { signedIn: true }, target => target === ACCESS ? reply : { status: 200, body: {} });
+    await expect(started.__swInboxBundle?.response).resolves.toBeNull();
+    expect(calls).toEqual([{ url: ACCESS, credentials: "include" }]);
+  });
+
+  it("keeps the referrer home's own early request unchanged", () => {
+    const { calls, started } = boot("https://skipwait.me/referrer-home", { hint: true, signedIn: true });
+    expect(calls).toEqual([{ url: "/api/referrer/home-bundle", credentials: "include" }]);
+    expect(started.__swInboxBundle).toBeUndefined();
+  });
+
+  it("starts nothing on any other page", () => {
+    expect(boot("https://skipwait.me/requests", { hint: true, signedIn: true }).calls).toEqual([]);
+    expect(boot("https://skipwait.me/referrer-home", { signedIn: true }).calls).toEqual([]);
+  });
+});
+
+const row = (id: number) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", unreadMessageCount: 0, updatedAt: "2026-12-04T03:30:00.000Z" });
+const verified = { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" };
+const bundle = (ids: number[]) => ({ access: verified, inboxNew: { requests: ids.map(row) }, inboxCompleted: { requests: [] }, failed: [] });
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+const cookieOnly = async () => null;
+const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };
+
+function stubFetch(answer: (url: string) => Response) {
+  const calls: string[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: string) => { calls.push(url); return answer(url); }));
+  return calls;
+}
+
+async function load() {
+  vi.resetModules();
+  return import("./inboxThreads");
+}
+
+describe("the inbox reads the early bundle (BUG-2178)", () => {
+  beforeEach(() => { localStorage.clear(); });
+  afterEach(() => { vi.unstubAllGlobals(); holder.__swInboxBundle = undefined; });
+
+  it("uses the bundle index.html started for a cookie-only session, then asks the server on the next read", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(json(bundle([1, 2]))) };
+    const calls = stubFetch(() => json(bundle([9])));
+    expect((await fetchReferringRowsWithVerdict(cookieOnly)).fresh.map(r => r.id)).toEqual([1, 2]);
+    expect(calls).toEqual([]);
+    // A later read (a refetch after accepting a request) never sees the page-load answer again.
+    expect((await fetchReferringRowsWithVerdict(cookieOnly)).fresh.map(r => r.id)).toEqual([9]);
+    expect(calls).toEqual([INBOX_BUNDLE]);
+  });
+
+  it("ignores the early bundle when the session carries a WorkOS token, whose account the cookie may not be", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(json(bundle([1]))) };
+    const calls = stubFetch(() => json(bundle([7])));
+    expect((await fetchReferringRowsWithVerdict(async () => "t")).fresh.map(r => r.id)).toEqual([7]);
+    expect(calls).toEqual([INBOX_BUNDLE]);
+  });
+
+  it("ignores an early bundle older than 15 seconds", async () => {
+    const { fetchReferringRowsWithVerdict, INBOX_PREFETCH_MAX_AGE_MS } = await load();
+    expect(INBOX_PREFETCH_MAX_AGE_MS).toBe(15_000);
+    holder.__swInboxBundle = { at: Date.now() - 16_000, response: Promise.resolve(json(bundle([1]))) };
+    const calls = stubFetch(() => json(bundle([7])));
+    expect((await fetchReferringRowsWithVerdict(cookieOnly)).fresh.map(r => r.id)).toEqual([7]);
+    expect(calls).toEqual([INBOX_BUNDLE]);
+  });
+
+  it("forgets the hint when the early bundle is refused, and asks normally so the page shows the server's words", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    localStorage.setItem(HINT, "1");
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(json({ error: "Enter the code" }, 403)) };
+    const calls = stubFetch(() => json({ error: "Enter the code we sent to your work email to continue" }, 403));
+    await expect(fetchReferringRowsWithVerdict(cookieOnly)).rejects.toThrow("Enter the code we sent to your work email to continue");
+    expect(calls).toEqual([INBOX_BUNDLE]);
+    expect(localStorage.getItem(HINT)).toBeNull();
+  });
+
+  it("asks normally, with the hint untouched, when the early access check stopped before the bundle", async () => {
+    const { fetchReferringRowsWithVerdict, peekStartedInboxBundle } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(null) };
+    const calls = stubFetch(() => json(bundle([5])));
+    expect(await peekStartedInboxBundle(cookieOnly)).toBeNull();
+    expect((await fetchReferringRowsWithVerdict(cookieOnly)).fresh.map(r => r.id)).toEqual([5]);
+    expect(calls).toEqual([INBOX_BUNDLE]);
+  });
+
+  it("shares the early bundle's verdict with the access check without using up the rows", async () => {
+    const { peekStartedInboxBundle, fetchReferringRowsWithVerdict } = await load();
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(json(bundle([3]))) };
+    const calls = stubFetch(() => json(bundle([9])));
+    expect((await peekStartedInboxBundle(cookieOnly))?.access).toEqual(verified);
+    expect((await fetchReferringRowsWithVerdict(cookieOnly)).fresh.map(r => r.id)).toEqual([3]);
+    expect(calls).toEqual([]);
+  });
+
+  it("gives no verdict for a WorkOS-token session or when nothing was started", async () => {
+    const { peekStartedInboxBundle } = await load();
+    expect(await peekStartedInboxBundle(cookieOnly)).toBeNull();
+    holder.__swInboxBundle = { at: Date.now(), response: Promise.resolve(json(bundle([3]))) };
+    expect(await peekStartedInboxBundle(async () => "t")).toBeNull();
+  });
+
+  it("sets the hint after a verified inbox bundle, so the next visit to /inbox starts it early", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    stubFetch(() => json(bundle([1])));
+    await fetchReferringRowsWithVerdict(cookieOnly);
+    expect(localStorage.getItem(HINT)).toBe("1");
+  });
+
+  it("never sets the hint for an account that is not a verified referrer", async () => {
+    const { fetchReferringRowsWithVerdict } = await load();
+    stubFetch(() => json({ access: { verifiedCompanyAccess: false, workEmailDomain: null }, inboxNew: null, inboxCompleted: null, failed: [] }));
+    await fetchReferringRowsWithVerdict(cookieOnly);
+    expect(localStorage.getItem(HINT)).toBeNull();
+  });
+});
