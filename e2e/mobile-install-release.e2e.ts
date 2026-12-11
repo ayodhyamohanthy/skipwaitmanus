@@ -218,6 +218,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         // The install offer waits while the confirmation and attestation are pending.
         await settled(referrerPage);
         await expect(installSheet(referrerPage)).toHaveCount(0);
+        // REFER-honest-vouch: the referrer answers how they know the person; neither answer is preselected.
+        await acceptStep.getByRole("radio", { name: "I know their work" }).check();
         await attestation.check();
         await settled(referrerPage);
         await expect(installSheet(referrerPage)).toHaveCount(0);
