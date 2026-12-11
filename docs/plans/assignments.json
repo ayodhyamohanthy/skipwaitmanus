@@ -18851,7 +18851,7 @@
       "tier": 2,
       "lane": "alerts-ui",
       "branch": "agent/queue/alerts-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-506",
       "dependsOn": [
         "ALERTS-contracts",
@@ -18879,7 +18879,7 @@
         "client/src/components/goal/goalBoundary.test.ts",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false. Owns the exact /explore and /jobs mounts and their tests (a component alone mounts nothing); the CRUD wire envelope it calls is pinned in shared/seekerJobAlerts.ts for ALERTS-backend."
+      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false. Owns the exact /explore and /jobs mounts and their tests (a component alone mounts nothing); the CRUD wire envelope it calls is pinned in shared/seekerJobAlerts.ts for ALERTS-backend. Landed: PR #2463 merged as a5270bf22 on green required CI (Claude Code · db76, 2026-12-11); the switch stays off until its release row."
     },
     {
       "id": "ALERTS-referrer-joins",
