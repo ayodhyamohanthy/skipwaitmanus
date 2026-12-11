@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext } from "playwright/test";
+import type { BrowserContext, Page } from "playwright/test";
 import { createServer, type ViteDevServer } from "vite";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
@@ -14,6 +14,14 @@ import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
 import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
+
+// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
+// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
+async function searchFromLanding(page: Page, words: string): Promise<void> {
+  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
+  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+}
 
 const ORIGIN = "http://127.0.0.1:4312";
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -132,12 +140,12 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
     };
     try {
       await page.goto("/");
-      const search = page.getByRole("searchbox").first();
+      const jobLinkField = page.getByRole("textbox", { name: "Job link", exact: true });
       const referrerEntry = page.getByTestId("landing-referrer-link");
-      // The owner-approved concept (Dec 7) puts the search field and its commit on the first screen at
-      // 320x568 and 390x664; the referrer entry follows just below the fold at 320 (bottom 597 of 568),
-      // so it keeps the strict visible and horizontal checks without the first-screen ratio.
-      await capture(page, info, "landing", [search, page.getByRole("button", { name: "Search", exact: true })], true);
+      // The owner-approved front door (Dec 7 concept, D-508) puts the bar's field and its commit on the first
+      // screen at 320x568 and 390x664, under the globe; the referrer entry follows just below the fold, so it
+      // keeps the strict visible and horizontal checks without the first-screen ratio.
+      await capture(page, info, "landing", [jobLinkField, page.getByRole("button", { name: "Request a referral", exact: true })], true);
       await capture(page, info, "landing-referrer", [referrerEntry]);
       await referrerEntry.click();
       expect(new URL(page.url()).searchParams.get("intent")).toBe("referrer");
@@ -172,8 +180,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await expect(page.getByRole("heading", { level: 1, name: "What brings you here?", exact: true })).toBeVisible();
       await capture(page, info, "sign-in-role", [page.getByRole("button", { name: /I want a referral/ }), page.getByRole("button", { name: /I can refer someone/ })], true);
       await page.goto("/");
-      await search.fill("acme.example");
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await searchFromLanding(page, "acme.example");
       await openCompany();
       await capture(page, info, "signed-out-company");
       await page.getByTestId("goal-drawer").getByRole("button", { name: "Close", exact: true }).click();
@@ -302,7 +309,7 @@ test("desktop 1280x800 keeps the incumbent landing and sign-in with both switche
   await page.goto("/");
   await expect(page.getByRole("heading", { level: 1, name: GOAL_LANDING_H1, exact: true })).toBeVisible();
   await expect(page.getByTestId("goal-mobile-landing")).toHaveCount(0);
-  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Search", exact: true }).first()], true);
+  await capture(page, info, "desktop-landing", [page.getByRole("button", { name: "Request a referral", exact: true }).first()], true);
   await page.goto("/sign-in");
   await expect(page.getByRole("heading", { level: 1, name: "Sign in to find or give a referral.", exact: true })).toBeVisible();
   await expect(page.getByRole("group", { name: "I am here to" })).toBeVisible();
