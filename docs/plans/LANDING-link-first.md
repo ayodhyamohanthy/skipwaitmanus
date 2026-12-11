@@ -41,7 +41,17 @@ Point the landing's "Give a referral" and "I can refer at my company" at `/refer
 
 **Proof.** Tests for each answer's path and for the sign-in link going through `referrerSignInHref()`. The login-rule pins (`client/src/pages/loginRule.test.tsx`) stay green and gain `/refer`. Captures at 320, 390 and 1280. `Gauge:` and `Human:` lines.
 
+## December 11 carrier recovery (D-513; D-373 (6), D-504 precedent)
+
+The owner, Dec 11 2026: "i want the globe design on main. i want the design to be live immediately".
+
+[#2482](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2482) (merge `f743ca32`) landed only the reference export under `design/vibecode-front-door/` and a status line; its body leaves the runtime, its checks, the captures and the live check open. Because its carrier merged, the board read `LANDING-link-first` as done, yet `client/src/pages/goal/home/GlobalLandingHero.tsx` on main still renders the "Search companies" form and the live page shows it. The remaining output, which is all of §1, moves to the fresh carrier `agent/queue/front-door-link-first-runtime-20261211` (checked absent on origin). The row's ID, order, lane, tier, `todo`, dependencies and every acceptance item above are unchanged. It is P0 by D-513 (`D-509` (3)).
+
+- The export is already on `main`: port from `design/vibecode-front-door/webapp/`, never re-import it.
+- `owns` gain the files the bar changes with it: `client/src/index.css` (the landing's styles), the landing copy tests, the prerender tests, `e2e/mobile-v2-release.e2e.ts` and `e2e/mobile-app-shell-release.e2e.ts` (both press the landing's "Search" button, which becomes "Request a referral" on the default tab), `client/public/llms.txt`, and the real name of `client/src/pages/GoalLandingV9.test.tsx`.
+- No runtime, copy, route, money or switch change in the recovery itself; a normal picker claim builds it.
+
 ## Status
 
-- `LANDING-link-first`: in progress — GPT-6.1 Sol · 324a — 2026-12-11 — branch agent/queue/front-door-link-first; approved reference imported; implementation and browser/live acceptance unverified
+- `LANDING-link-first`: in progress — Claude Code · 9d6c — 2026-12-11 — branch agent/queue/front-door-link-first-runtime-20261211 (carrier recovered by D-513 after #2482/`f743ca32` merged the reference export only; nothing of §1 is built, captured or accepted yet)
 - `REFER-door`: todo
