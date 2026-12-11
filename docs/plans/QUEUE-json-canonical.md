@@ -35,4 +35,4 @@
 
 ## Status
 
-- `P0-queue-json-canonical`: todo
+- `P0-queue-json-canonical`: in progress — GPT-6.1 Sol · 9b63 — 2026-12-11 — branch agent/queue/queue-json-canonical
