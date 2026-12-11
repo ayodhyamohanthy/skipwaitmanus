@@ -728,6 +728,8 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "profiles", column: "preferLevels", definition: "TEXT NULL" },
   { table: "profiles", column: "openTo", definition: "TEXT NULL" },
   { table: "referralTransitionEvents", column: "referenceId", definition: "VARCHAR(64) NULL" },
+  // 0148 (REFER-honest-vouch, D-511): the acceptance's honest answer; read-only readiness, never DDL here.
+  { table: "referralTransitionEvents", column: "vouchBasis", definition: "VARCHAR(32) NULL" },
   { table: "referralRequestPasses", column: "reasonCode", definition: "VARCHAR(32) NULL" },
   { table: "profiles", column: "experienceLevel", definition: "VARCHAR(40) NULL" },
   { table: "profiles", column: "seekerGoal", definition: "VARCHAR(60) NULL" },

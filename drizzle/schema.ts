@@ -1144,6 +1144,10 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   resultingRevision: int("resultingRevision").notNull(),
   // Optional portal reference recorded on mark-as-referred (queue task 16).
   referenceId: varchar("referenceId", { length: 64 }),
+  // REFER-honest-vouch (0148, D-511): the accepting referrer's answer to "How do you know this person?" on a
+  // genuine pending -> approved acceptance (shared/referralVouch.ts admits known_work | profile_match). NULL is
+  // unanswered: every older event, and every non-acceptance event.
+  vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
 

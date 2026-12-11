@@ -23,6 +23,15 @@ export async function retiredCompanySlugMap(now = Date.now()): Promise<Map<strin
   return aliases;
 }
 
+/** The company a retired slug now belongs to, or undefined when the slug was never retired. */
+export async function retiredCompanySlugTarget(slug: string): Promise<string | undefined> {
+  try {
+    return (await retiredCompanySlugMap()).get(slug.toLowerCase());
+  } catch {
+    return undefined;
+  }
+}
+
 /** Test seam: forget the cached map. */
 export function resetCompanySlugAliasCache(): void {
   cached = null;

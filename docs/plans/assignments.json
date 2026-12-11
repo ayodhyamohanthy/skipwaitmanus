@@ -769,7 +769,7 @@
       "tier": 1,
       "lane": "refer-honest-vouch",
       "branch": "agent/queue/refer-honest-vouch-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [],
       "owns": [
@@ -790,10 +790,8 @@
         "client/src/lib/threadApi.ts",
         "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
         "server/referrerAskView.ts",
-        "client/src/pages/MyCompanyInbox.vouch.test.tsx",
         "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
         "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
-        "client/src/pages/ReferralConversation.vouch.test.tsx",
         "client/src/lib/threadApi.vouch.test.ts",
         "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
         "client/src/components/referrer/ReferralPacket.test.tsx",
@@ -802,9 +800,57 @@
         "server/privateReferralRoutes.integration.test.ts",
         "e2e/referral-vouch-migration.e2e.ts",
         "docs/plans/assignments.json",
-        "docs/KIT_V4_BUILD_PLAN.md"
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "client/src/pages/myCompanyInbox.vouch.test.tsx",
+        "client/src/pages/referralConversation.vouch.test.tsx",
+        "client/src/lib/vouchAcceptance.ts",
+        "client/src/lib/vouchAcceptance.test.ts",
+        "client/src/components/referrer/VouchChoice.tsx",
+        "client/src/components/referrer/VouchChoice.test.tsx",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrer.tsx",
+        "client/src/pages/goal/referrer/goalReferrer.vouch.test.tsx",
+        "client/src/pages/myCompanyInbox.acceptStep.test.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "client/src/pages/referralConversation.test.tsx",
+        "client/src/pages/emailReviewAction.test.tsx",
+        "client/src/pages/emailReviewAction.stepUp.test.tsx",
+        "server/documentAccess.testkit.ts",
+        "server/schemaReconcile.test.ts",
+        "server/blockEnforcement.test.ts",
+        "server/db.coverageDelivery.test.ts",
+        "server/db.personalLinkAsk.test.ts",
+        "server/db.referredExtensionScope.test.ts",
+        "server/db.referrerAcceptReward.test.ts",
+        "server/documentAccessLifecycle.test.ts",
+        "server/documentGrantLifecycle.test.ts",
+        "server/heldAsk.test.ts",
+        "server/hiredEnding.test.ts",
+        "server/referralBlockAvailability.test.ts",
+        "server/referralOperatingSystemRoutes.test.ts",
+        "server/referrerOneClickReview.test.ts",
+        "server/statusNotifications.test.ts",
+        "e2e/queue-attestation.e2e.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "e2e/report-from-conversation.e2e.ts",
+        "scripts/live-qa-referrer-journey.mjs",
+        "AGENTS.md",
+        "client/src/pages/referrer.otp.test.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/referral-title.e2e.ts",
+        "scripts/live-qa-journeys.mjs",
+        "scripts/live-qa-seeker-journey.mjs",
+        "scripts/liveQaSeekerJourney.mjs",
+        "scripts/liveQaJourneyHarness.ts",
+        "scripts/liveQaSeekerJourney.test.ts",
+        "scripts/liveQaJourneys.test.ts"
       ],
-      "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0148_referral_acceptance_vouch.sql (0147 went to ALERTS-migration) plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
+      "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512). Migration 0148 applied in production (Deploy API run 48720042461, ready on c11f89dc9). Runtime on agent/queue/refer-honest-vouch-runtime: shared contract, nullable referralTransitionEvents.vouchBasis model + readiness, every acceptance entry (queue one-click, conversation, email review link, claimed /review) validates the explicit answer before any state change and stores it atomically on the genuine pending->approved event; same-answer replay returns the stored answer, a different answer is 409 vouch_conflict, legacy null stays null; accepting-account-only detail and referral packet field; field-free consent-gated counts only for a confirmed new acceptance; conflict/uncertain responses reread the authorized acceptance before claiming success. Live proof owed after deploy: referrer-journey Live QA at 1280/390 (scripts/live-qa-referrer-journey.mjs now answers the question). FIRSTVISIT-accept-confirm and ethics confirmation stay; extends VOUCH-evidence.",
       "epic": "REFER-concerns"
     },
     {
@@ -1241,8 +1287,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-513",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-location-facets",
       "title": "One filter option per place (Dublin), no 'LOCATION' placeholder",
@@ -1259,9 +1305,41 @@
         "server/jobPlaces.ts",
         "server/jobPlaceFilter.ts",
         "server/jobExplorerStore.ts",
-        "server/jobSources/sync.ts"
+        "server/jobSources/sync.ts",
+        "server/jobPlaceFacets.ts",
+        "server/jobPlaceFacets.test.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/jobs-results.e2e.ts"
       ],
-      "note": "Packet §2.18. Coordinate with LOC-job-places."
+      "note": "Packet §2.18. Coordinate with LOC-job-places. Done: options group by gazetteer place on /jobs and company pages (server/jobPlaceFacets.ts), counted as choosing them filters; placeholders dropped at sync. The worldwide company page follows as FIRSTVISIT-location-facets-worldwide."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-location-facets-worldwide",
+      "title": "The worldwide company page's location filter: one option per place and place-aware matching, as on /jobs and listed company pages",
+      "tier": 2,
+      "lane": "firstvisit-location",
+      "branch": "agent/queue/firstvisit-location-facets-worldwide",
+      "dependsOn": [
+        "FIRSTVISIT-location-facets"
+      ],
+      "owns": [
+        "server/discoveredJobsPage.ts",
+        "server/discoveredJobsRoutes.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §2.18a. server/discoveredJobsPage.ts still counts raw location text and filters by exact string; reuse jobPlaceFacets and the resolver's matcher (server/jobPlaceFacets.ts, server/jobPlaces.ts)."
     },
     {
       "row": "ROADMAP",
@@ -18775,8 +18853,8 @@
       "tier": 2,
       "lane": "alerts-ui",
       "branch": "agent/queue/alerts-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-506",
       "dependsOn": [
         "ALERTS-contracts",
         "D-048-K-kit-saved-alerts"
@@ -18788,11 +18866,22 @@
         "client/src/pages/goal/alerts/GoalAlerts.tsx",
         "client/src/pages/explore/SaveSearchAlertButton.tsx",
         "client/src/pages/explore/saveSearchAlertButton.test.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "client/src/pages/alertsGoal.test.tsx",
+        "shared/seekerJobAlerts.ts",
+        "shared/seekerJobAlertsWire.test.ts",
+        "client/src/components/alerts/savedJobAlertsApi.ts",
+        "client/src/components/alerts/savedJobAlertsApi.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/ALERTS-referrer-joins.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false."
+      "note": "D-475 (3), packet §4. Goal primitives only, 44px phone tap targets, 0px overflow at 320/390/1280; hidden while ALERTS_DIGEST_ENABLED is false. Owns the exact /explore and /jobs mounts and their tests (a component alone mounts nothing); the CRUD wire envelope it calls is pinned in shared/seekerJobAlerts.ts for ALERTS-backend. Landed: PR #2463 merged as a5270bf22 on green required CI (Claude Code · db76, 2026-12-11); the switch stays off until its release row."
     },
     {
       "id": "ALERTS-referrer-joins",
@@ -19842,13 +19931,15 @@
       "tier": 2,
       "lane": "dm-kit-contracts-ui",
       "branch": "agent/queue/dm-kit-contracts-ui",
-      "status": "todo",
-      "syncedTo": "D-480",
+      "status": "done",
+      "syncedTo": "D-506",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "shared/qrCode.ts",
+        "shared/qrCode.test.ts",
         "client/src/components/referrer-home/ReferrerDmKit.tsx",
         "client/src/components/referrer-home/referrerDmKit.test.tsx",
         "client/src/test/goalPagesBoundary.test.ts",
@@ -19857,7 +19948,7 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land."
+      "note": "D-476 (2)(b). Converts incoming LinkedIn/WhatsApp DMs into SkipWait users via the referrer's /refer/<company>/<alias> link; pure local SVG QR with zero third-party requests. D-480 (3): re-synced with D-477/D-478 (private trust scoring is orthogonal; goalPagesBoundary.test.ts in owns); merge origin/main into PR #2233 and land. Done (Claude Code · db76, Dec 10): the fake matrix is replaced by a real ISO/IEC 18004 QR code encoded on the device (shared/qrCode.ts, added to owns), scanned by zxing-cpp across versions 1-10."
     },
     {
       "id": "DM-KIT-release",
@@ -21409,6 +21500,25 @@
         "functions/explore/[slug].ts"
       ],
       "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
+    },
+    {
+      "row": "EXPLORE-slug-leftovers",
+      "packet": "docs/plans/EXPLORE-slug-leftovers.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "EXPLORE-slug-leftovers",
+      "title": "Rename the twenty company slugs that kept a hash suffix in the window before the clean-slug deploy",
+      "tier": 2,
+      "lane": "explore-slug-leftovers",
+      "branch": "agent/instinct/explore-slug-leftovers",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/EXPLORE-slug-leftovers.md",
+        "docs/plans/assignments.json",
+        "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
+      ],
+      "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
     }
   ]
 }

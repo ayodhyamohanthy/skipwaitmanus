@@ -280,7 +280,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
   it("an accepted delivered ask never expires", async () => {
     const spendId = await deliver();
     vi.setSystemTime(VISIBLE + DAY_MS);
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     expect(askById(REQUEST_ID)?.status).toBe("approved");
     expect(await expire(VISIBLE + 8 * DAY_MS)).toMatchObject({ expired: false, status: "approved" });
     expect(reversalsOf(spendId)).toEqual([]);
