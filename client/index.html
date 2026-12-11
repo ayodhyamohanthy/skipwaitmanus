@@ -65,9 +65,22 @@
       setTimeout(window.__swReveal, 12000);
       // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
       // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.
+      // BUG-2178: /inbox starts its own inbox-only bundle the same way (read by fetchReferringRowsWithVerdict). On a device
+      // where someone signed in (the app's sw-signed-in mark) but no referrer bundle loaded yet, it asks the ungated access
+      // check first and starts the gated bundle only when the server says a verified referrer whose session needs no
+      // work-email code (D-057), so a seeker never sends it (BUG-2089) and a signed-out device sends nothing.
       try {
-        if (location.pathname === "/referrer-home" && localStorage.getItem("sw-home-prefetch-ok") === "1") {
+        var homeHint = localStorage.getItem("sw-home-prefetch-ok") === "1";
+        var inboxBundle = "/api/referrer/home-bundle?parts=inbox";
+        if (homeHint && location.pathname === "/referrer-home") {
           window.__swHomeBundle = { at: Date.now(), response: fetch("/api/referrer/home-bundle", { credentials: "include" }) };
+        } else if (homeHint && location.pathname === "/inbox") {
+          window.__swInboxBundle = { at: Date.now(), response: fetch(inboxBundle, { credentials: "include" }) };
+        } else if (location.pathname === "/inbox" && localStorage.getItem("sw-signed-in") === "1") {
+          window.__swInboxBundle = { at: Date.now(), response: fetch("/api/company-referrals/access", { credentials: "include" })
+            .then(function (r) { return r.ok ? r.json() : null; })
+            .then(function (a) { return a && a.verifiedCompanyAccess === true && a.workEmailDomain && a.codeRequired !== true ? fetch(inboxBundle, { credentials: "include" }) : null; })
+            .catch(function () { return null; }) };
         }
       } catch (e) {}
     </script>
