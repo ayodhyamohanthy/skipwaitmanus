@@ -2371,6 +2371,57 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-189 and D-373 (6), 10/10 constraints: a merged partial carrier must not hide its remaining output or make a downstream dependency look complete. Apply only the fresh storage carrier, retain every ID/order/lane/owns/dependency and keep the API's claim/branch. D-480 remains 9/10: removing queue dead ends never waives current storage or consent proof. Same-session review on [#2361](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2361) already covers D-213–D-235 and the first-five open-row constraints; retain cursor D-236 without repeating or reopening historical holds.
 - Human: the seeker wants network reach without changing what they agreed to publish; the employee expects a voluntary native review. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable consent and honest unavailable states, not a mocked store or a kind tag treated as authorization. Strongest counterargument: a fresh branch alone cannot implement the missing store or resolve original-publication binding; both remain explicit build/acceptance obligations. No new policy, D-ID, schema, API, legal, price, spending, identity or activation change.
 
+### 2026-12-08, GPT-6.1 Sol · 1f04 (supply-reward UI)
+
+- Receipt: main `b34b0e806`, official takeover `c5b10f64d`, the retained
+  `FLYWHEEL-supply-ui` carrier and its marker/merge-only history; current brief,
+  instructions, continuity/collaboration/delegation, PRD/gate, actual board,
+  roadmap, FLYWHEEL packet, shared contract, psychology and design/gauges read.
+  Dependencies are symlinked. No install or package change.
+- D-480 is the only numbered entry newer than the prior ledger coverage:
+  adopted, 9/10. Actual origin claims and bounded retries avoid dead ends;
+  contention and unfinished output remain evidence obligations, not waived gates.
+  D-478 remains 9/10 with its private corroboration floors and own release proof.
+- First five open registry rows: PROCESS-git-stdout-bounds / D-480, 9/10
+  (bounded output must still expose real violations); FEEDBACK migration/API/UI/
+  admin-UI / D-472/D-480, 9/10 (identity/diagnostics consent, durable erasure,
+  accessible failure recovery and real private-storage proof remain mandatory).
+  Registry order is not a claim that all those rows are unbuilt.
+- Next twenty entries from D-236, rated only for surviving constraints after
+  current amendments, not obsolete review/model gates, pricing or pauses:
+
+| Decision | Rating | Remaining constraint and existing proof owner |
+| --- | --- | --- |
+| D-236 | 9/10 | Status text is not a product verdict; current required CI owns landing proof. |
+| D-237 | 9/10 | Preserve carrier output and explicit targets; shared files no longer invent dependencies. |
+| D-238 | 9/10 | Runtime verification conditions stay aligned with production-write safety checks. |
+| D-239 | 9/10 | Required jobs execute their own commands; rename-based runtime changes cannot become docs-only. |
+| D-240 | 9/10 | Partial deployments are checked against each surface's actual expected release. |
+| D-241 | 10/10 constraint | Goal styling remains transitive and audited; this UI uses existing primitives only. |
+| D-245 | 10/10 constraint | Personal sessions need account/session-bound work proof; supply statistics grant no referrer access. |
+| D-246 | 9/10 | Preserve published predecessor work and real ownership; historical sequencing is not reintroduced. |
+| D-248 | 9/10 | Recovery gates retain per-surface checks and exact inventories, never a bypass. |
+| D-251 | 10/10 constraint | A routing receipt proves no product acceptance; D-370 replaces the historical review requirement. |
+| D-253 | 10/10 constraint | Retain genuine privacy findings; no preselected product pass or owner-hold fabrication. |
+| D-255 | 9/10 | Durable capped delivery and retryable owner alerts remain reliability obligations; old pauses are superseded. |
+| D-259 | 9/10 | Endpoint readiness is not page-header release or an observed collection period. |
+| D-260 | 10/10 constraint | Unfixed private findings stay private; coordination cannot publish them as proof. |
+| D-261 | 9/10 | A partial build is not a completed flow; keep actual viewport/error acceptance. |
+| D-263 | 10/10 constraint | Deployment summaries never become an unprotected main writer. |
+| D-264 | 9/10 | Optional coaching stays independently budgeted and released; this UI makes no model call. |
+| D-265 | 9/10 | Current terminology assertions follow the frozen book without changing money behavior. |
+| D-266 | 9/10 | Green empty changes do not prove a deliverable; preserve implementation and exact-CI evidence. |
+| D-267 | 9/10 | Keep genuine binding findings separate from historic routing; present UI earns no backend pass. |
+
+- Action: implement only the existing default-off UI contract. Human autonomy
+  and uncertainty reduction (`docs/PSYCHOLOGY.md`) require accurate unlock/cap/
+  expiry terms, no pressure, no fabricated zeros and no employee identities.
+  Strongest counterargument: a polished dark summary cannot prove first-decision
+  attribution, charging or availability of the future API; existing backend and
+  release rows still own composed MySQL/live proof. No new policy, D-ID, owner
+  call, queue order, price, legal text, money rule or activation. Cursor D-268;
+  earlier review debt remains, not platform-wide 10/10 acceptance.
+
 ### 2026-12-08, GPT-6.1 Sol · 29b8 (AI admission make-green integration)
 
 - Receipt: main `b34b0e806`, official takeover `fa7bdcb41`, retained [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296), current instructions/brief/PRD/gate, continuity and packet inspected. Prior source `7c1ff212a` has green typecheck/unit/build in [CI 47944652293](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47944652293); E2E refuses inherited 0137 schema drift before startup. Preserve both append-only histories and the announced scratch-generator repair on #2356; do not change the immutable migration or weaken CI.
@@ -2448,6 +2499,81 @@ The bounded November 30 proposal in [#1761](https://github.com/ayodhyamohanthy/s
 - D-373 (6), 10/10 correctness constraint: a merged partial carrier must not hide unfinished output. Restore `.routes`' carrier and give `.revocation` a fresh runtime carrier so this docs-only recovery cannot itself be mistaken for completed implementation; retain IDs/order/lanes/owns, existing dependencies and claim history. D-245/D-437, 10/10 identity/session constraints: selected-session authority must come from its real producer; add the genuine per-device output dependency to `.revocation`, never a guessed digest, no-op assertion or competing ledger. D-200/D-223/D-480, 9/10 execution requirements: independently runnable work remains eligible; build-ahead never proves dependencies complete.
 - Human: a referrer changing jobs wants control of their private record and fears a signed-out or recycled inbox retaining authority. Autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) require durable source/session checks and truthful recovery. Strongest counterargument: a fresh carrier does not implement the missing service, so the runtime tests and actual source/producer integration remain explicit unfinished work, not a queue-only all-clear. No new policy, D-ID, price, money, migration, legal, provider or activation change.
 - Same-session [PREP #2265](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2265) contains the first-five board foundations and D-236–D-257 review at `7f9d04ea7`; preserve those provisional ratings without repeating or importing them as merged main. Cursor D-258; this bounded recovery makes no platform-wide acceptance claim.
+
+### 2026-12-08, GPT-6.1 Sol · b114 (supply UI exact-CI continuation)
+
+- Receipt: main `2241271122`, official MAKE GREEN claim `8f3ad4f7c3`, retained #2370/source `699fcaaadb`; current instructions/BRIEF/PRD, continuity/collaboration/delegation/gate, board/queue, FLYWHEEL packet, shared contract, psychology/gauges and decisions through D-480 read. No numbered entry is newer than the prior review. D-480 remains active, 9/10: claim eligibility does not prove prerequisites or remove real failed CI. D-478 remains 9/10 with its own corroboration floors and release proof.
+- First five open registry rows: PROCESS-git-stdout-bounds / D-480, 9/10 (bounded reads must preserve real violations); FEEDBACK migration/API/UI/admin-UI / D-472/D-480, 9/10 (separate identity/diagnostics consent, durable erasure and private-storage/accessibility proof). D-031/D-204 free-only and D-436 confirmed erasure remain 10/10 constraints; no founder-reserved change is proposed. Registry stamps are not product acceptance.
+- Next twenty surviving constraints from D-258, skipping obsolete review/model deadlocks and withdrawn blanket pauses; prior provisional reviews remain preserved:
+
+| Decision | Status · rating | Missing point and existing closure |
+| --- | --- | --- |
+| D-259 | Active, sequencing amended · 9/10 | Endpoint proof is not page-level CSP collection/release proof; retain its existing release. |
+| D-260 | Active privacy constraint · 10/10 | Unfixed private findings never become public handoff evidence. |
+| D-261 | Active completion principle · 9/10 | Preserve real viewport/error acceptance; a partial build is not a finished flow. |
+| D-263 | Active · 10/10 | Deploy summaries never become an unprotected main writer. |
+| D-264 | Active, execution split · 9/10 | Optional coaching retains its durable budget/provider/release proof; this UI calls no model. |
+| D-265 | Active terminology principle · 9/10 | Current output assertions follow current referral language without changing billing. |
+| D-266 | Active preservation principle · 9/10 | An empty green change cannot certify a deliverable; keep source and exact-head evidence. |
+| D-267 | Active binding principle · 9/10 | Keep actual job-binding/privacy findings separate from historical routing holds. |
+| D-269 | Active release principle · 9/10 | A release requires its real collection window and acceptance, not an empty carrier. |
+| D-270 | Active wording/scope principle · 9/10 | Existing caller assertions track current honest wording; no money-path change. |
+| D-271 | Active boundary principle · 10/10 | Behavior-only reuse must not hide legacy styling in a Goal import graph. |
+| D-272 | Active mutable-contract principle · 10/10 | Structural queue invariants replace pins to whichever task happens to be first. |
+| D-276 | Active boundary principle · 10/10 | Shared behavior contracts are reused only under the actual audited boundary. |
+| D-277 | Active, surface migrated · 10/10 | No unsupported support response or staffing promise is introduced. |
+| D-278 | Active privacy principle · 10/10 | A non-null assignee never substitutes for acceptance before exposing a pair. |
+| D-281 | Active, search/pricing amended · 9/10 | Preserve explicit pre-send cost and current request/privacy rules; no old availability gate. |
+| D-283 | Active cleanup principle · 9/10 | Existing scratch-generator repair retains cleanup and primary-failure controls. |
+| D-284 | Active boundary principle, gates amended · 9/10 | Current required CI remains authoritative; historical generic review messages prove no review. |
+| D-288 | Active evidence principle, gates amended · 10/10 | Reports and marker-only commits cannot replace actual landed-source evidence. |
+| D-290 | Active, grant/payment scope amended · 10/10 | A private reward summary supplies no agent grant, session or spending authority. |
+
+- Action: preserve the complete dark UI and route its inherited 0137 pre-start failure to the already owned BUG-2366 repair, not a duplicate migration patch. Exact CI 48000277974 passes typecheck, all unit shards/aggregate and build; e2e remains red. Human: a seeker wants truthful terms and control, not surprise reward conditions; autonomy and uncertainty reduction (`docs/PSYCHOLOGY.md`) remain the basis. Strongest counterargument: polishing or retesting UI cannot fix an unrelated scratch-schema generator; protected landing stays held on that actual repair. No new policy, D-ID, price, legal, money, dependency, schema, provider, setting or activation change.
+- Cursor: D-291. Ratings describe surviving rules, not platform-wide 10/10 or release acceptance; runtime code is unchanged by this continuation.
+
+### 2026-12-08, Cline GPT-6 · aef0 (supply UI required-CI readback)
+
+- Receipt: main `2241271122`, official MAKE GREEN `171c933cab`, retained #2370,
+  prior §8.8 and actual source/failing job read. No newer numbered decision.
+  D-480 remains 9/10: local contention must not become a task block, while
+  exact-head required CI and genuine ownership remain mandatory. First-five
+  queue foundations D-472/D-480 remain 9/10 pending their own privacy, erasure,
+  accessibility and runtime proof; D-031/D-204 free-only constraints remain 10/10.
+- Next twenty surviving entries from the prior D-291 cursor, assessed under
+  current D-370 review/model policy:
+
+| Decision | Rating | Surviving constraint / existing proof |
+| --- | --- | --- |
+| D-291 | 9/10 | A gate classifier needs actual loader evidence; historical review routing is superseded. |
+| D-292 | 9/10 | Required checks must fetch authoritative inputs before judging a branch. |
+| D-293 | 10/10 | Green CI must name the current origin tip before landing. |
+| D-294 | 9/10 | Docs and runtime stages retain actual output; obsolete review deadlocks stay removed. |
+| D-295 | 9/10 | Release dependencies describe landed outputs, not broad historical groups. |
+| D-296 | 10/10 | Goal boundaries retain explicit behavior-only import checks. |
+| D-297 | 9/10 | Compatibility cutoffs must match actual release timing; current protected CI still applies. |
+| D-298 | 10/10 | Exact-tip CI checks keep real failures visible; fixtures never justify a production carve-out. |
+| D-299 | 9/10 | Same-session ownership and heartbeats remain meaningful after review-policy changes. |
+| D-300 | 9/10 | Shared bookkeeping overlap is not a runtime defect; preserve both histories. |
+| D-301 | 9/10 | Marker or landing-routing state never substitutes for a product verdict. |
+| D-302 | 10/10 | An independently owned real prerequisite must pass before dependent landing. |
+| D-303 | 9/10 | Diagnose the actual producer/parser boundary before editing unrelated code. |
+| D-304 | 9/10 | Bounded test-oracle repairs retain structural contract assertions. |
+| D-306 | 9/10 | Empty markers cannot establish a new runtime defect or a completed fix. |
+| D-307 | 9/10 | Historical review recovery never waives current exact-head required CI. |
+| D-308 | 10/10 | Unsupported pause attribution grants no authority; ordinary current gates apply. |
+| D-309 | 10/10 | Isolate parallel work and preserve the active owner of each actual repair. |
+| D-310 | 9/10 | Read the existing authorized wording correction before proposing another. |
+| D-311 | 10/10 | Provenance labels must describe actual contribution; current policy controls eligibility. |
+
+- Action: retain the dark UI and record CI 48048718093's inherited 0137 failure
+  with BUG-2366, whose active repair remains independently owned. Fresh focused
+  execution passes 80 tests; no runtime edit is justified by this E2E failure.
+  Human: voluntary sharing, explicit terms and private totals preserve autonomy
+  and uncertainty reduction (`docs/PSYCHOLOGY.md`). Strongest counterargument:
+  repeated UI checks cannot repair the shared scratch-schema generator, so this
+  checkpoint supplies no completion or release claim. No policy, D-ID, money,
+  migration, dependency, legal, price, provider or switch change. Cursor D-312.
 
 ### 2026-12-09, GPT-6.1 Sol · 8c8e (AI admission verification)
 
