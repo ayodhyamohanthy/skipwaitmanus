@@ -146,7 +146,7 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
   /** "London UK", "Bengaluru-India", "CA United States": a country written after a known name without a comma. */
   const splitTrailingCountry = (part: string): readonly string[] => {
     if (byTerm.has(fold(part))) return [part];
-    for (const cut of part.matchAll(/[\s-]+/g)) {
+    for (const cut of Array.from(part.matchAll(/[\s-]+/g))) {
       const head = part.slice(0, cut.index).trim();
       const tail = part.slice(cut.index + cut[0].length).trim();
       if (head && byTerm.has(fold(head)) && (byTerm.get(fold(tail)) ?? []).some(place => place.kind === "country")) return [head, tail];

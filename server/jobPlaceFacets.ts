@@ -31,7 +31,7 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
     const haystacks = entry.locations.map(location => ` ${foldPlaceText(location)} `);
     indexed.push({ remote: resolved.remote, haystacks, count: entry.count });
     for (const id of resolved.placeIds) push(byPlace, id, at);
-    for (const word of new Set(haystacks.flatMap(haystack => haystack.split(" ")).filter(Boolean))) push(byWord, word, at);
+    for (const word of Array.from(new Set(haystacks.flatMap(haystack => haystack.split(" ")).filter(Boolean)))) push(byWord, word, at);
     for (const location of entry.locations) {
       const option = resolver.option(location);
       if (option && option.label.length <= JOB_PLACE_FACET_LABEL_MAX && !options.has(option.label)) options.set(option.label, option);
@@ -57,7 +57,7 @@ export function jobPlaceFacets(entries: readonly JobPlaceFacetEntry[], resolver:
       if (query.requireRemote) for (const at of Array.from(hits)) if (!indexed[at]?.remote) hits.delete(at);
     }
     let total = 0;
-    for (const at of hits) total += indexed[at]?.count ?? 0;
+    for (const at of Array.from(hits)) total += indexed[at]?.count ?? 0;
     if (total > 0) counts.push([option.label, total]);
   }
   counts.sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
