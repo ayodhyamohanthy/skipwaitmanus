@@ -17,7 +17,7 @@ import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthMethod } from "../authEvents";
 import { getSessionCookieOptions } from "./cookies";
 import { ENV } from "./env";
-import { completeWorkosLogin, resolveWorkosOpenId } from "./workosSession";
+import { completeContinuityGoogleLink, completeWorkosLogin, isContinuityLinkCallbackState, resolveWorkosOpenId, type ContinuityGoogleLinkDispatch } from "./workosSession";
 import { registerPasswordAuthRoutes, type PasswordRouteOptions } from "./passwordAuthRoutes";
 import { createPasswordWorkosClient } from "./passwordWorkosClient";
 import { passwordEmailStanding } from "../passwordAccountLookup";
@@ -270,7 +270,7 @@ export const CALLBACK_REFUSED_METHODS: ReadonlySet<string> = new Set(["Password"
 
 export const SOCIAL_PROVIDERS: Record<string, "GoogleOAuth" | "MicrosoftOAuth" | "GitHubOAuth" | "LinkedInOAuth" | "SlackOAuth"> = { google: "GoogleOAuth", microsoft: "MicrosoftOAuth", github: "GitHubOAuth", linkedin: "LinkedInOAuth", slack: "SlackOAuth" };
 
-export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; password?: PasswordRouteOptions } = {}) {
+export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; password?: PasswordRouteOptions; continuity?: ContinuityGoogleLinkDispatch } = {}) {
   return function registerWorkosAuthRoutes(app: Express) {
     if (!workosConfigured()) return;
     const clientId = configuredWorkosClientId();
@@ -349,6 +349,9 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
     app.get("/api/auth/workos/callback", async (req, res) => {
       const code = typeof req.query.code === "string" ? req.query.code : "";
       const state = typeof req.query.state === "string" ? req.query.state : "";
+      // D-057 (.google-callback): a linking-purpose state goes to the linking proof before the return cookie, the code
+      // exchange and ordinary login, including a provider cancellation without a code. It never signs anyone in.
+      if (isContinuityLinkCallbackState(state)) return completeContinuityGoogleLink(req, res, deps.continuity, { state, code, error: typeof req.query.error === "string" ? req.query.error : undefined });
       const adminState = state === "skipwait-admin" || state === "skipwait-admin-bootstrap";
       // ADMIN-activity-log (D-393): every callback outcome is one auth row; the WorkOS code and tokens never are.
       const action = adminState ? "auth.admin_sign_in" as const : "auth.social_sign_in" as const;
