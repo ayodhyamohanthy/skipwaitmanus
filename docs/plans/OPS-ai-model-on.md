@@ -74,7 +74,8 @@ Row `OPS-ai-model-build` (Tier 2) does everything up to the flip without a real 
 
 ## Status
 
-- ZCode GPT-6.1 Sol · efb8 — 2026-12-09 — docs-only current-main integration (`6402db2e4f`) for [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296); the prior 0137 migration-preparation failure is repaired on main. Focused checks, new exact-head CI and native-MySQL evidence pending; `AI_MODEL` stays empty.
+- OPS-ai-durable-caps: done — Claude Code · db76 (takeover from the quiet GPT-6.1 Sol claim) — 2026-12-11 — lands with [PR #2296](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2296) after main `95211b13e` was merged at `741b0049b`. The only red was E2E refusing 0137, which is fixed on main by BUG-2366 (#2383, #2378). Results: 6 focused files / 143 tests pass, `tsc` exit 0, assignment validation clean. Landing waits for green required CI on the exact head. `AI_MODEL` stays empty, and live activation remains `OPS-ai-model-on`'s.
+- ZCode GPT-6.1 Sol · efb8 — 2026-12-09 — docs-only current-main integration (`6402db2e4f`); superseded by the line above.
 
 ### Owner setup chronology — newest first; earlier pending steps are superseded
 

@@ -3309,7 +3309,7 @@
    "tier": 1,
    "lane": "ops-ai-durable-caps",
    "branch": "agent/queue/ops-ai-durable-caps",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-481",
    "dependsOn": [],
    "epic": "ROADMAP",
