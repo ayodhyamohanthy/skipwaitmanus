@@ -3,6 +3,7 @@
 **Owner, Dec 9 2026:** "end goal: i want all global jobs to be able to be fetched freely be it by search through company name or job title or url. like linkedin job search and filters".
 
 **Status:** registered by D-501. Order: after the P0 search rows (`docs/plans/P0-search-coverage.md`) and the P0 sign-in rows, ahead of the password and passkey rows.
+- JOBS-sources-review: in progress — GPT-6.1 Sol · 7f9c — 2026-12-11 — branch `agent/queue/jobs-sources-review`; provider ruling evidence and focused validation remain unverified.
 
 ## 1. The person and the moment
 
