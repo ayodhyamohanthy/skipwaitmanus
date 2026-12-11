@@ -5,7 +5,7 @@
 // public route (signed out, length cap, rate limit).
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
@@ -16,6 +16,14 @@ import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import type { DiscoveryOutcome } from "./companyDiscovery";
 import type { JobLinkPreview } from "./jobLinkPreview";
+import * as jobPlaces from "./jobPlaces";
+import { captureServerError } from "./sentry";
+
+vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(captureServerError).mockClear();
+});
 
 const company = (over: Partial<AdminCompany> & Pick<AdminCompany, "id" | "slug" | "name">): AdminCompany => ({
   initials: over.name.slice(0, 2).toUpperCase(),
@@ -187,6 +195,34 @@ describe("runUniversalSearch", () => {
     const result = await runUniversalSearch("product designer", deps({ catalogEnabled: () => false, searchJobs: async () => { throw new Error("must not read"); } }));
     expect(result.jobs).toEqual([]);
     expect(result.catalogState).toBe("unavailable");
+  });
+
+  it("P0-search-500: a failed preview returns no job link, keeps the host's company and reports one closed reason", async () => {
+    const failure = new Error("preview failed");
+    const result = await runUniversalSearch("https://acme.com/careers/123", deps({
+      preview: async () => { throw failure; },
+    }));
+    expect(result.kind).toBe("job-link");
+    expect(result.jobLink).toBeNull();
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(result.companies[0]?.referrerPresence).toBe("present");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      route: "/api/search", failure: expect.stringMatching(/^[a-z_]{1,48}$/),
+    });
+    expect(vi.mocked(captureServerError).mock.calls[0]?.[0]).not.toBe(failure);
+  });
+
+  it("P0-search-500: drops one malformed catalog row while retaining the valid job and company", async () => {
+    const valid = job({ id: 71, title: "Product Designer" });
+    const malformed = job({ id: 72, title: "Product Designer", locations: [""] });
+    const result = await runUniversalSearch("Acme", deps({ searchJobs: async () => [malformed, valid] }));
+    expect(result.catalogState).toBe("ok");
+    expect(result.jobs.map(hit => hit.id)).toEqual([valid.id]);
+    expect(result.jobs[0]).toMatchObject({ title: valid.title, locations: valid.locations });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledTimes(1);
   });
 
   it("keeps a degraded discovery portion out of a public cache and never calls it a no-match", async () => {
@@ -438,12 +474,32 @@ describe("D-463 location result contract", () => {
     expect(reads).toHaveBeenCalledTimes(enabled ? 2 : 0);
   });
 
-  it.each(["general", "local"])("propagates a thrown %s catalog read instead of declaring none", async failingRead => {
+  // Transient retry policy belongs to the catalog-read helper; these reads stay failed through every attempt.
+  it.each(["general", "local"])("P0-search-500: a failed %s catalog read returns unavailable catalog and location verdicts", async failingRead => {
     const source = deps({ searchJobs: async (_q, _limit, location) => {
       if (Boolean(location) === (failingRead === "local")) throw new Error("catalog read failed");
       return [elsewhere];
     } });
-    await expect(runUniversalSearch("product manager bengaluru", source, undefined, undefined, true)).rejects.toThrow("catalog read failed");
+    const result = await runUniversalSearch("product manager bengaluru", source, undefined, undefined, true);
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("P0-search-500: a failed place resolver preserves companies with unavailable catalog and location verdicts", async () => {
+    const resolver = vi.spyOn(jobPlaces, "loadJobPlaceResolver").mockRejectedValue(new Error("place resolver failed"));
+    try {
+      const result = await runUniversalSearch("Acme", deps({ searchJobs: async () => [local] }), undefined, "Bengaluru", true);
+      expect(resolver).toHaveBeenCalled();
+      expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.jobs).toEqual([]);
+      expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "unavailable" });
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+    } finally {
+      resolver.mockRestore();
+    }
   });
 
   it("omits location metadata for text without a location even when details are requested", async () => {
@@ -509,13 +565,18 @@ describe("D-463 location result contract", () => {
     expect(search).toHaveBeenLastCalledWith("product manager bengaluru", expect.anything(), undefined);
   });
 
-  it("the route preserves errors when an opted-in catalog read fails", async () => {
+  it("P0-search-500: the route returns 200 with company data when an opted-in catalog read fails", async () => {
     const app = express();
     registerSearchRoutes(app, { search: (q, key, location, details) => runUniversalSearch(q, deps({ searchJobs: async () => { throw new Error("catalog read failed"); } }), key, location, details) });
-    const result = await request(app).get("/api/search").query({ q: "product manager bengaluru", locationDetails: "1" });
-    expect(result.status).toBe(500);
-    expect(result.headers["cache-control"]).toBe("no-store");
-    expect(result.body).toEqual({ error: "We could not search right now" });
+    const result = await request(app).get("/api/search").query({ q: "Acme", loc: "Bengaluru", locationDetails: "1" });
+    expect(result.status).toBe(200);
+    const body = searchResponseSchema.parse(result.body);
+    expect(body.kind).toBe("company-name");
+    expect(body.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(body.companies[0]?.referrerPresence).toBe("present");
+    expect(body.catalogState).toBe("unavailable");
+    expect(body.jobs).toEqual([]);
+    expect(body).toHaveProperty("locationResult", { location: "Bengaluru", state: "unavailable" });
   });
 });
 
