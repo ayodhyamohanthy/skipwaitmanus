@@ -1,6 +1,6 @@
 # EXPLORE-clean-slugs: /explore company pages carry clean slugs, and the hashed ones redirect
 
-Status: queued. Registered 2026-12-11 by the SkipWait build session under D-200 (2), from the manicule SEO
+Status: todo. Registered 2026-12-11 by the SkipWait build session under D-200 (2), from the manicule SEO
 pass that found machine hashes on the public company directory.
 
 ## What is wrong

@@ -1,6 +1,6 @@
 # EXPLORE-big-employers: /explore/google, /explore/amazon and /explore/microsoft serve real pages
 
-Status: queued. Registered 2026-12-11 by the SkipWait build session under D-200 (2), from the same SEO pass.
+Status: todo. Registered 2026-12-11 by the SkipWait build session under D-200 (2), from the same SEO pass.
 
 ## What is wrong
 
