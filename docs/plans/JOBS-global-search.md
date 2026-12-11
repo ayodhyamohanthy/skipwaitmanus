@@ -223,5 +223,6 @@ Then the password and passkey rows.
 
 ## Status
 
+- JOBS-search-scale-migration: in progress — GPT-6.1 Sol · 5db7 — 2026-12-12 — branch agent/queue/jobs-search-scale-migration
 - D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
