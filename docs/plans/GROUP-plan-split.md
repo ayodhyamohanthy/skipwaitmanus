@@ -393,6 +393,49 @@ binding before returning it; response loss reconciles the same component inside 
 never silently open another chargeable page. Tests assert zero provider calls on every refusal, cross-buyer
 recovery 404 before lookup, changed-body conflicts, provider timeout and uncertain-bind recovery.
 
+#### December 7 checkout integration boundary
+
+Read receipt: official takeover `559cba7f3` retains `cf2167a7d` and draft #1646;
+current main `27afc941d`, BRIEF/PRD/instructions, continuity/collaboration/gate,
+the Group packets, payments runbook and decisions through D-480 were inspected.
+The previous claim that all dependency modules are absent is obsolete: orders,
+shared contracts and the provider adapter now exist. No dependency is taken over.
+
+Three current contracts must compose before a payable checkout can be implemented:
+
+- `shared/groupPlanQuote.ts` requires one `banded_plan` line per recipient.
+  `server/groupPlanProvider.ts` `validatedOrder` refuses every `plan`/`recurring`
+  component before HTTP. The existing adapter therefore cannot create a hosted
+  checkout for any valid initial or added-seat plan quote. Keep that refusal;
+  the December 7 provider ruling requires actual claim-start funding, reservation
+  isolation and buyer recurring consent, not a new funding DTO or mocked support.
+- `planGroupCheckout` returns a single page containing all one-time components,
+  and `createGroupCheckoutPages` returns every component ID on that page.
+  `groupPlanPaymentComponents` has a unique `(site, environment, providerPageId)`
+  index and one item/amount per row. Binding that page to multiple rows violates
+  the migrated contract; binding it to only one loses exact component recognition.
+  Do not drop the index, collapse distinct items or silently split payment pages.
+  GROUP-provider must establish its supported page/component mapping; any needed
+  additive storage contract follows the normal migration-first route.
+- `server/groupPlanQuote.ts` currently exports only `priceGroupPlanLine` and
+  `allocateGroupPlanDiscount`, not the §6.4 server-authorized `quoteGroupPlan`
+  policy/catalog/eligibility boundary. The strict quote parser and
+  `confirmDraft` explicitly do not establish that authority. Checkout cannot
+  accept a buyer's parsed snapshot as an approved quote or silently choose the
+  missing eligibility evidence.
+
+These are bounded integration dependencies, not a new founder/settings block or
+permission to park the whole Group chain. GROUP-checkout remains incomplete on
+its existing carrier while the provider/quote owners establish those contracts.
+Independent authorized work proceeds. No runtime, SQL, provider call, payment,
+email, grant, money rule, commercial term or flag is changed by this receipt.
+Human/10-of-10 bar: a buyer gets the exact confirmed bill and recoverable payment
+progress without duplicate pages; a candidate retains a full term starting at
+their own claim. Uncertainty reduction and autonomy (`docs/PSYCHOLOGY.md`) justify
+showing the unsupported boundary rather than inventing activation. Composed
+audience/device/accessibility/offline and canonical proof remain unverified.
+
+
 Payments owns `server/groupPlanPayments.ts`, `server/groupPlanPaymentStore.ts`, their tests and the
 `server/chargebeeRoutes.ts` group dispatch hunk plus tests. Export one typed settlement function for webhook,
 return and reconcile. Preserve existing webhook auth and independent non-group obligations. Group invoice
@@ -558,9 +601,9 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-schema: in progress — GPT-6.1 Sol · 6383 — 2026-12-06 — [#1649](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1649): nine exact-0128 Drizzle models, SELECT-only definition/key/FK/CHECK readiness and lossless MySQL BIGINT transport; local focused 265/265, all seven MySQL 8.0.46 scenarios, application/static-test typechecks, build and migration lint pass; production 0128 checksum/apply accepted by [46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119). Required CI and canonical runtime acceptance remain unverified; Group switches stay off.
 - GROUP-orders: implemented locally — GPT-6.1 Sol · 5dee — 2026-12-06 — [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634), takeover `98a52d669`, integration `e5c03709f`; 198 focused tests, six MySQL journeys, focused source/test typecheck and build pass; full local typecheck timed out without diagnostics, exact-head CI/composed acceptance pending, Group switches off.
 - GROUP-quote: build-ahead checkpoint — Cline GPT-6 · 73d8 — 2026-11-25 — branch `agent/queue/group-quote`, claim `0fd637d10`, main `3a5499212`, decisions through D-402. Read BRIEF, AGENTS, BUILD_CONTINUITY, COLLABORATION, PRD, DECISIONS, PRICING, PAYMENTS_TEST_RUNBOOK, this packet and GROUP-bulk-oct31. Parser #1606 and split #1609 merged; GROUP-contracts draft #1629 has no shared schema yet. Catalog-derived integer pricing and deterministic largest-remainder allocation implemented; red-first missing-module reproduction, then 45/45 focused tests passed. Token audit, migration lint, deploy-trigger check and diff check passed. Typecheck/build pending (BigInt literal target error repaired using constructors). Full `quoteGroupPlan`, approved-policy/fingerprint boundary, recipient and stale-policy/application tests await shared contracts. No commercial default, payable intent, provider call or activation. Local disk exhaustion reproduced; own partial clone removed, sparse checkout retained. Draft only; row remains todo.
-- GROUP-checkout: todo — §6.5; disabled.
+- GROUP-checkout: integration checkpoint — GPT-6.1 Sol · 9fd9 — 2026-12-09 — [draft #1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646) retains prior work and integrates main `1d7f4f0ee6`; §6.5 quote-authority/provider/store-binding outputs remain incomplete; checkout and activation unverified.
 - GROUP-payments: todo — §6.5.
-- GROUP-claim: todo — §6.6.
+- GROUP-claim: in progress — Qoder · d3c4 — 2026-11-25 — branch agent/queue/group-claim. AHEAD build (D-315): GROUP-payments is not done, so this stays a draft and never lands until it is. Claim contract and routes built against an injected store: exact verified alias plus canonical person, payment alone binds nothing, token is a locator never authority, GET resolves without consuming, POST binds once and consumes. 20/20 red-first tests.
 - GROUP-grants: todo — §6.6.
 - GROUP-notifications: todo — §6.7; no real recipients.
 - GROUP-recovery: todo — §6.7.
