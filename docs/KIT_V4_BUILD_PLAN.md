@@ -364,6 +364,19 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
+**0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`
+(reserved December 7, 2026, `31aba4b00`; built December 10, 2026). Four empty
+additive tables and three supplemental ENUM guards, exactly the
+[push blueprint](plans/PUSH-notifications.md#44-persistence-blueprint-four-additive-tables-migration-0143-reserved):
+parents must be InnoDB with a signed INT `id` key and existing tables must match
+byte for byte, or the file refuses before any DDL. MySQL 8.0.46 passes 34
+scenarios (latin1, `NO_BACKSLASH_ESCAPES`, interrupted-install resume, drift)
+and the real base-schema prepare run (74 applied, then 0). SQL SHA-256
+`9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. The open
+RSEARCH-migration branch also names a 0143 file and must renumber. No backfill,
+runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
+application/checksum follows the Deploy API `migrate-db` job after merge.
+
 **0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
 (December 10, 2026), per the published OUTCOME reconciliation that released its
 earlier 0143 claim; PUSH keeps 0143 and ALERTS 0144. One empty additive table,
