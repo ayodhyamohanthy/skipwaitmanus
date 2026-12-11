@@ -5,7 +5,8 @@ Status: production metadata comparison is confirmed; protected reconcile failure
 
 ## Ownership and source state
 
-- Primary: `BUG2509 GPT-6.1 Sol ·4042`.
+- Primary: `GPT-6.1 Sol · 4042`.
+- Task: `BUG-2509`.
 - Source branch: `agent/bug/2509-p0-api-readiness-fails-during-session-revocation-schema-validation`.
 - Claim: `77d614f79a13e65e211eb749cc7d7af8e4507938`.
 - Base main: `590e0bf78dc66aae39fa4994a053eb41250fbc60`.
@@ -61,7 +62,9 @@ guards the expected parse against null, retains all six metadata checks, and
 exports the validator for real E2E verification. Unit regressions accept the valid
 escaped representation and reject literal case drift, regex drift, a missing end
 anchor, charset drift, malformed syntax, enforcement drift and foreign-key drift.
-Actual MySQL E2E edits and verification remain pending with the implementation worker.
+The MySQL E2E calls the actual exported validator and executes all six metadata
+SELECTs on empty, replayed and populated 0135 schemas. It covers all 13 drift
+cases and preserves all 37 original assertion lines.
 
 ## Recorded local verification
 
@@ -80,11 +83,17 @@ env -u DATABASE_URL -u TEST_DATABASE_URL pnpm vitest run server/schemaReconcile.
 | `pnpm build` | Exit 0; 234.461 s |
 | Design-token audit | Exit 0; 544 files |
 | Migration lint; deploy-trigger check | Both exit 0 |
+| `E2E_DATABASE_URL` set to the local fixture URL at `localhost:43306`; `pnpm exec playwright test --config "$PROOF/playwright.config.mts" session-revocation-schema.e2e.ts` | 22 passed; 31.0 s |
+| Standalone E2E TypeScript check using a temporary alias-aware project | Passed |
+| Full startup `session-readiness.e2e.ts` | 1 test discovered; not yet executed |
+
+The MySQL E2E ran on local MySQL 8.0.43 with `lower_case_table_names=2`;
+production mode `lower_case_table_names=1` remains unproven.
 
 Red logs `red-unit-1.log` and `red-unit-2.log` are retained outside the repository in the local `bug-2509-proof-4042` directory, not as public durable evidence links.
 The command and observed results are recorded above. The build had no production environment;
 warnings concerned missing optional build variables, JSON attributes and chunk sizes. Success is not configuration proof.
 
-Pending: actual MySQL E2E, full startup, `lower_case_tables` and E2E typecheck;
+Pending: full prepared-database validation and full startup execution; production `lower_case_table_names=1` proof;
 required full CI; registered carrier handoff; canonical exact-SHA and direct-origin verification; signed-in smoke checks.
 No completion or release proof is claimed. Issue #2509 stays open for matching later QA.
