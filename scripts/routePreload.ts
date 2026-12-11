@@ -1,0 +1,126 @@
+/**
+ * Refs #2087, #2326: start Explore's static page graph beside the app entry, avoiding a second download
+ * waterfall on slow networks. Adapted from unpublished PR #2102, head a40b911e, with CSS and path validation.
+ * Vite's manifest owns the graph; dynamic imports, fonts and images never become route preload hints.
+ * Refs #2344: the company shell also leaves out the landing-only font preloads.
+ */
+import { z } from "zod";
+
+export const VITE_MANIFEST_PATH = ".vite/manifest.json";
+
+/** Each module must match the public route's lazy import in client/src/App.tsx. */
+export const ROUTE_PAGE_MODULES = Object.freeze({
+  "/explore": "src/pages/Explore.tsx",
+});
+
+/**
+ * Refs #2178: signed-in routes have no file of their own, so Cloudflare Pages served them the landing's index.html with
+ * no page hint, and on slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox, one round trip after another
+ * before its heading painted. Each route lists its lazy page modules in load order; App.tsx and each page's own lazy
+ * import must match (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
+ */
+export const SIGNED_IN_ROUTE_MODULES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
+  "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
+});
+
+const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
+const moduleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/);
+const styleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.css$/);
+const manifestChunkSchema = z.object({
+  file: assetFile,
+  src: z.string().optional(),
+  isEntry: z.boolean().optional(),
+  isDynamicEntry: z.boolean().optional(),
+  imports: z.array(z.string().min(1)).optional(),
+  dynamicImports: z.array(z.string().min(1)).optional(),
+  css: z.array(styleAsset).optional(),
+  assets: z.array(assetFile).optional(),
+  name: z.string().optional(),
+});
+export const viteManifestSchema = z.record(z.string(), manifestChunkSchema);
+export type ViteManifest = z.infer<typeof viteManifestSchema>;
+export type PagePreloadFiles = { readonly modules: readonly string[]; readonly styles: readonly string[] };
+
+/** An existing broken manifest must fail before prerender writes any HTML. */
+export function parseViteManifest(text: string): ViteManifest {
+  try {
+    const parsed = viteManifestSchema.safeParse(JSON.parse(text));
+    if (!parsed.success) {
+      throw new Error(`routePreload: the Vite manifest does not match its schema (${parsed.error.issues[0]?.path.join(".") ?? "root"})`);
+    }
+    return parsed.data;
+  } catch (error) {
+    if (error instanceof SyntaxError) throw new Error("routePreload: the Vite manifest is not valid JSON");
+    throw error;
+  }
+}
+
+/** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
+export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+  const page = Object.hasOwn(manifest, pageModule) ? manifest[pageModule] : undefined;
+  if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
+  if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)) {
+    throw new Error(`routePreload: ${pageModule} is not a matching lazy page chunk`);
+  }
+  const seen = new Set<string>();
+  const modules = new Set<string>();
+  const styles = new Set<string>();
+  const visit = (key: string): void => {
+    if (seen.has(key)) return;
+    const chunk = Object.hasOwn(manifest, key) ? manifest[key] : undefined;
+    if (!chunk) throw new Error(`routePreload: ${pageModule} imports ${key}, which is not in the Vite manifest`);
+    seen.add(key);
+    const file = moduleAsset.parse(chunk.file);
+    if (chunk.isEntry) return;
+    modules.add(file);
+    for (const css of chunk.css ?? []) styles.add(styleAsset.parse(css));
+    for (const imported of chunk.imports ?? []) visit(imported);
+  };
+  visit(pageModule);
+  return {
+    modules: Array.from(modules).filter(file => !alreadyLoaded.has(file)),
+    styles: Array.from(styles).filter(file => !alreadyLoaded.has(file)),
+  };
+}
+
+/** A route with several lazy levels: each level's static graph in load order, once per asset. */
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+  if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
+  const modules = new Set<string>();
+  const styles = new Set<string>();
+  for (const pageModule of pageModules) {
+    const files = pagePreloadFiles(manifest, pageModule, alreadyLoaded);
+    for (const file of files.modules) modules.add(file);
+    for (const file of files.styles) styles.add(file);
+  }
+  return { modules: Array.from(modules), styles: Array.from(styles) };
+}
+
+/** Vite emits double-quoted absolute asset URLs for the entry script, modulepreloads and stylesheets. */
+export function shellAssetFiles(html: string): Set<string> {
+  return new Set(Array.from(html.matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g), match => match[1]));
+}
+
+/** Validate again at the HTML boundary, deduplicate shell assets, and append only script/style hints. */
+export function withPagePreloads(html: string, files: PagePreloadFiles): string {
+  const loaded = shellAssetFiles(html);
+  const modules = Array.from(new Set(files.modules.map(file => moduleAsset.parse(file)))).filter(file => !loaded.has(file));
+  const styles = Array.from(new Set(files.styles.map(file => styleAsset.parse(file)))).filter(file => !loaded.has(file));
+  if (modules.length === 0 && styles.length === 0) return html;
+  if (!html.includes("</head>")) throw new Error("routePreload: the page has no </head> to add its preloads to");
+  const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
+    + styles.map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
+  return html.replace("</head>", () => `${links}</head>`);
+}
+
+/**
+ * Refs #2344: index.html preloads the landing's headline font for the landing's own LCP. Only the landing pages
+ * use it (`.sw-landing` in client/src/index.css), so on a company page those two files only take a slow phone's
+ * bandwidth from the stylesheet and the app script that every first paint waits for.
+ */
+const LANDING_FONT_PRELOAD = /[ \t]*<link\b[^>]*\brel="preload"[^>]*\bhref="\/brand\/landing\/fonts\/[^"]+"[^>]*>[ \t]*\r?\n?/g;
+
+export function withoutLandingFontPreloads(html: string): string {
+  return html.replace(LANDING_FONT_PRELOAD, "");
+}

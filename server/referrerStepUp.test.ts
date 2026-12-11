@@ -454,3 +454,37 @@ describe("§0b.7 item 8 / §0 item 8: the same-account code cookie still passes"
     expect((await w.as("Q-code").post("/api/company-referrals/701/claim")).status).toBe(200);
   });
 });
+
+// P0-email-code-server (D-491): the step-up code counts the visitor's own address, and a send that fails gives back
+// the address's own 10-minute and cooldown counts.
+describe("step-up code limits per real visitor (P0-email-code-server)", () => {
+  it("passes the visitor's own address to the limits and to the lock", async () => {
+    const w = world();
+    const seen: string[] = [];
+    w.deps.consumeLimits = async keys => { seen.push(keys.ip); };
+    w.app.set("trust proxy", true);
+    const sentRes = await request(w.app).post("/api/referrer/step-up/send").set("x-test-user", "P-S1").set("X-Forwarded-For", "198.51.100.31").send({ email: "ref@acme.com" });
+    expect(sentRes.status).toBe(200);
+    expect(seen).toEqual(["198.51.100.31"]);
+    const locks: string[] = [];
+    w.deps.lock = { activeUntil: async (_key, ip) => { locks.push(ip); return null; }, recordFailure: async () => undefined };
+    const code = w.sent.at(-1)?.code ?? "";
+    await request(w.app).post("/api/referrer/step-up/verify").set("x-test-user", "P-S1").set("X-Forwarded-For", "198.51.100.32").send({ challengeId: sentRes.body.challengeId, code });
+    expect(locks[0]).toBe("198.51.100.32");
+  });
+
+  it("gives back the address's counts when the email is not sent, and only then", async () => {
+    const w = world();
+    const refundLimits = vi.fn(async () => undefined);
+    w.deps.refundLimits = refundLimits;
+    w.deps.sendCode = async () => ({ sent: false, reason: "delivery_failed" });
+    const failed = await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" });
+    expect(failed.status).toBe(502);
+    expect(refundLimits).toHaveBeenCalledTimes(1);
+    expect(refundLimits.mock.calls[0][0]).toEqual({ email: expect.any(String) });
+    w.deps.sendCode = async () => ({ sent: true, reason: "sent" });
+    w.advance(31_000);
+    expect((await w.as("P-S1").post("/api/referrer/step-up/send", { email: "ref@acme.com" })).status).toBe(200);
+    expect(refundLimits).toHaveBeenCalledTimes(1);
+  });
+});

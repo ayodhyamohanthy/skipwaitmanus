@@ -341,6 +341,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await phoneScreen(referrerPage, info, `referrer-request-${viewport.width}`, [accept], { tabs: false });
         const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
         await accept.click();
+        // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
+        const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+        await acceptStep.getByRole("radio", { name: "I know their work" }).check();
+        await acceptStep.getByRole("checkbox").check();
+        await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
         await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));

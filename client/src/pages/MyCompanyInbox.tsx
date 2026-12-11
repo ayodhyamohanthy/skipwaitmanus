@@ -7,7 +7,7 @@
 // supplies the pitch and document count. Public refs are the server's HMAC
 // R-XXXXX, never the sequential id.
 import { ChevronDown, ChevronUp, HandHelping, Settings } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation, useSearch } from "wouter";
 import { useAuth } from "@/_core/auth";
 import {
@@ -37,6 +37,9 @@ import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
 import { notifyInstallSuccess } from "@/lib/appBadge";
 import { hapticTick } from "@/lib/deviceNative";
+import { acceptedNotice, countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "@/lib/vouchAcceptance";
+import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
+import type { VouchBasis } from "@shared/referralVouch";
 import { cn } from "@/lib/utils";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
@@ -116,6 +119,12 @@ export default function MyCompanyInbox() {
   const [previewAttempt, setPreviewAttempt] = useState(0);
   const [working, setWorking] = useState(false);
   const [passOpen, setPassOpen] = useState(false);
+  // FIRSTVISIT-accept-confirm (DESIGN.md rule 15): accepting is two steps. The button and the A key open this
+  // step; only its own Accept, after the official-process line is ticked, shares names and the resume.
+  const [acceptOpen, setAcceptOpen] = useState(false);
+  const [attested, setAttested] = useState(false);
+  // REFER-honest-vouch (D-511): every new acceptance starts unanswered; a retry after an error keeps the choice.
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [openingCapacity, setOpeningCapacity] = useState(false);
   const [routingState, setRoutingState] = useState<RoutingState | null>(null);
   const [notifyNewAsk, setNotifyNewAsk] = useState<boolean | null>(null);
@@ -187,17 +196,34 @@ export default function MyCompanyInbox() {
 
   const review = async (requestId: number, decision: "approved" | "declined", passReason?: PassReasonCode) => {
     if (working || !verified || !preview || previewLoading || previewError) return;
+    // The server asks for this confirmation; it is sent only when the referrer has given it.
+    if (decision === "approved" && !(acceptOpen && attested && vouch)) return;
     if (decision === "approved") hapticTick();
     setWorking(true); setError("");
+    const accepted = (outcome: ConfirmedAcceptance) => {
+      setPassOpen(false); setAcceptOpen(false); setAttested(false); setVouch(null); setSelectedId(null); setPreview(null);
+      setNotice(acceptedNotice(outcome, vouch));
+      // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
+      notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`);
+    };
     try {
       const option = passReason ? PASS_REASON_OPTIONS.find(entry => entry.code === passReason) : null;
-      await companyFetch(`/api/company-referrals/${requestId}/one-click-review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision === "approved" ? { decision, ethicsConfirmed: true } : { decision, declineReason: option?.legacy, passReason }) });
+      const payload = await companyFetch(`/api/company-referrals/${requestId}/one-click-review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision === "approved" ? { decision, ethicsConfirmed: true, vouchBasis: vouch } : { decision, declineReason: option?.legacy, passReason }) });
+      if (decision === "approved") {
+        const confirmed = readConfirmedAcceptance(payload);
+        if (confirmed) { countConfirmedVouch(confirmed); accepted(confirmed); return; }
+        // A success the queue cannot read is uncertain: only the reread below may say it was saved.
+        throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
+      }
       setPassOpen(false); setSelectedId(null); setPreview(null);
-      setNotice(decision === "approved" ? "Request accepted. You can now message the job seeker privately." : "Passed privately. The job seeker gets a short private note - never your name.");
-      // Acceptance hands off at once; a slow inbox refresh must not strand the referrer.
-      if (decision === "approved") { notifyInstallSuccess(); void loadInbox(); go(`/conversation/${requestId}?from=inbox`); }
-      else await loadInbox();
-    } catch (reason) { const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message); }
+      setNotice("Passed privately. The job seeker gets a short private note - never your name.");
+      await loadInbox();
+    } catch (reason) {
+      // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
+      const recovered = decision === "approved" ? await recoverAcceptance(requestId, path => companyFetch(path)) : null;
+      if (recovered) { accepted(recovered); return; }
+      const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message);
+    }
     finally { setWorking(false); }
   };
 
@@ -212,11 +238,21 @@ export default function MyCompanyInbox() {
     finally { setOpeningCapacity(false); }
   };
 
-  // Keyboard: K previous, J next, P pass sheet, A accept (comp decision-dock hints).
+  const openAccept = () => { if (working || previewLoading || !preview || previewError) return; setError(""); setAttested(false); setVouch(null); setAcceptOpen(true); };
+  const closeAccept = () => { setAcceptOpen(false); setAttested(false); setVouch(null); };
+  // Another request is another decision: the step, its answer and its tick never carry over.
+  useEffect(() => { setAcceptOpen(false); setAttested(false); setVouch(null); }, [selectedId]);
+
+  // Keyboard: K previous, J next, P pass sheet, A opens the accept step (keys never commit, DESIGN.md rule 15).
   const openIndex = selected ? requests.findIndex(row => row.id === selected.id) : -1;
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.defaultPrevented || working || passOpen) return;
+      if (acceptOpen) {
+        // The open accept step pauses every shortcut; Escape closes it without accepting.
+        if (event.key === "Escape") { event.preventDefault(); closeAccept(); }
+        return;
+      }
       const target = event.target as HTMLElement | null;
       if (target && (target.tagName === "INPUT" || target.tagName === "TEXTAREA" || target.tagName === "SELECT" || target.isContentEditable)) return;
       if (event.metaKey || event.ctrlKey || event.altKey) return;
@@ -229,7 +265,7 @@ export default function MyCompanyInbox() {
         if (nextAsk && (nextAsk.status !== "pending" || nextAsk.isClaimedByYou)) go(`/conversation/${nextAsk.id}?from=inbox`);
         else setSelectedId(nextAsk?.id ?? null);
       } else if (key === "p" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); setPassOpen(true); }
-      else if (key === "a" && selected?.status === "pending" && !working && !passOpen) { event.preventDefault(); void review(selected.id, "approved"); }
+      else if (key === "a" && selected?.status === "pending" && preview && !previewLoading && !previewError) { event.preventDefault(); openAccept(); }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -357,7 +393,13 @@ export default function MyCompanyInbox() {
                 else setSelectedId(nextAsk.id);
               }
             }}
-            onPassOpen={open => { if (!working && !previewLoading && preview) setPassOpen(open); }}
+            onPassOpen={open => { if (!working && !previewLoading && preview) { closeAccept(); setPassOpen(open); } }}
+            acceptOpen={acceptOpen}
+            attested={attested}
+            vouch={vouch}
+            onVouch={setVouch}
+            onAcceptOpen={open => { if (open) openAccept(); else closeAccept(); }}
+            onAttest={setAttested}
             onAccept={() => { void review(selected.id, "approved"); }}
             onPass={reason => { void review(selected.id, "declined", reason); }}
             onBack={() => setSelectedId(null)}
@@ -382,11 +424,26 @@ function DirectMarker() {
   );
 }
 
-function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, onMove, onPassOpen, onAccept, onPass, onBack }: {
+function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onBack }: {
   item: QueueItem; index: number; count: number; preview: Preview | null; previewLoading: boolean; nowMs: number;
   previewError: string; onRetryPreview(): void;
-  working: boolean; passOpen: boolean; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onBack(): void;
+  working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; vouch: VouchBasis | null; onVouch(next: VouchBasis): void; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onBack(): void;
 }) {
+  // Opening the accept step moves focus into it, so a keyboard or screen-reader user lands on its first control,
+  // and brings the whole step into view: it opens under the buttons, which often sit at the bottom edge of the
+  // window. Closing it without accepting hands focus back to the button that opened it.
+  const attestRef = useRef<HTMLInputElement | null>(null);
+  const stepRef = useRef<HTMLDivElement | null>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const stepWasOpen = useRef(false);
+  useEffect(() => {
+    if (acceptOpen) {
+      // The step's first control is the unanswered "How do you know this person?" (focus never selects an answer).
+      (stepRef.current?.querySelector<HTMLInputElement>('input[type="radio"]') ?? attestRef.current)?.focus({ preventScroll: true });
+      stepRef.current?.scrollIntoView?.({ block: "nearest" });
+    } else if (stepWasOpen.current) openerRef.current?.focus();
+    stepWasOpen.current = acceptOpen;
+  }, [acceptOpen]);
   const left = daysLeft(item, nowMs);
   const reasons = splitWhyMe(preview?.candidateMessage ?? "");
   // Task 13: the send-time snapshot, parsed once here. Ordered as the seeker chose it.
@@ -429,20 +486,40 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
             <span className="ml-auto max-gdesk:hidden" />
             <GoalButton variant="ghost" keys={["P"]} disabledReason={working ? "Working…" : previewLoading || !preview ? "Read the request first" : undefined} aria-keyshortcuts="p" onClick={() => onPassOpen(true)} className="max-gdesk:flex-1">Pass privately</GoalButton>
             <GoalButton
+              ref={openerRef}
               variant="primary"
               keys={["A"]}
               disabledReason={previewLoading || !preview ? "Read the request first" : undefined}
               busy={working}
               busyLabel="Working…"
-              onClick={onAccept}
+              onClick={() => onAcceptOpen(true)}
               className="max-gdesk:flex-1"
               title={`By accepting, you confirm you'll refer only through ${company}'s official process.`}
               aria-keyshortcuts="a"
+              aria-expanded={acceptOpen}
+              aria-controls={acceptOpen ? "queue-accept-step" : undefined}
             >
               Accept &amp; connect
             </GoalButton>
           </div>
-          <p className="mt-2 text-g-meta text-g-ink-3">Keyboard: J next request, K previous request, P pass privately, A accept and connect. Shortcuts pause while a dialog is open or a decision is saving.</p>
+          {acceptOpen ? (
+            // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
+            // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.
+            <div id="queue-accept-step" ref={stepRef} className="mt-4 scroll-mb-3" role="group" aria-label="Accept this request">
+              <p className="text-g-label text-g-ink">Accept this request?</p>
+              <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
+              <VouchChoice name={`queue-vouch-${item.id}`} value={vouch} onChange={onVouch} />
+              <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
+                <input ref={attestRef} type="checkbox" checked={attested} onChange={event => onAttest(event.target.checked)} className="mt-1 size-4" />
+                I’ll refer only through {company}’s official process and won’t accept anything in return.
+              </label>
+              <div className="mt-3 flex items-center gap-2">
+                <GoalButton variant="ghost" flush size="sm" onClick={() => onAcceptOpen(false)}>Cancel</GoalButton>
+                <GoalButton variant="outline" size="sm" busy={working} busyLabel="Accepting…" disabledReason={!vouch ? VOUCH_CHOICE_REQUIRED : !attested ? "Confirm the official process first" : undefined} onClick={onAccept}>Accept</GoalButton>
+              </div>
+            </div>
+          ) : null}
+          <p className="mt-2 text-g-meta text-g-ink-3">Keyboard: J next request, K previous request, P pass privately, A opens the accept step. Shortcuts pause while a dialog or the accept step is open, or a decision is saving.</p>
         </section>
       ) : undefined}
     >

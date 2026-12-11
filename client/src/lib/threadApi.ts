@@ -4,8 +4,10 @@ import { companyIdentityFieldsSchema } from "@shared/companies";
 import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
 import { isOpenAskAttachment, referrerAskAttachmentSchema, type ReferrerAskAttachment } from "@shared/referrerAskView";
+import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
+import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance, type ConfirmedAcceptance } from "./vouchAcceptance";
 
 /*
  * Private referral thread API. Every response is parsed with Zod at this
@@ -77,6 +79,8 @@ const detailSchema = z.object({
     decisionDueAt: z.string().nullish(),
     referredDueAt: z.string().nullish(),
     extensionUsed: z.boolean().nullish(),
+    // REFER-honest-vouch: the accepting account's own answer, sent only once it accepted; legacy null is unanswered.
+    vouchBasis: vouchBasisSchema.nullish(),
   }),
 });
 
@@ -120,6 +124,8 @@ export type ThreadRequest = {
   referredDueAt?: string | null;
   /** Referrer side only: whether the one 3-day extension was already used (D-038-B). */
   extensionUsed?: boolean;
+  /** Accepting referrer only: their own answer to "How do you know this person?" (D-511); null when unanswered. */
+  vouchBasis?: VouchBasis | null;
 };
 export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
@@ -193,12 +199,14 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       id: request.id, title: request.title ?? null, pitch: request.candidateMessage ?? null, candidateName: accepted ? request.candidateName ?? null : null,
       targetRoleUrl: request.targetRoleUrl ?? null, companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: request.status, referrerId: request.referrerId ?? null,
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
+      vouchBasis: accepted ? request.vouchBasis ?? null : null,
     },
   };
 }
 
-export async function loadConversation(requestId: number, getToken: TokenGetter): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
-  const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken));
+/** `poll` marks the open page's periodic refresh (FIRSTVISIT-chat-live): the same read, not logged as a fresh view. */
+export async function loadConversation(requestId: number, getToken: TokenGetter, options: { poll?: boolean } = {}): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
+  const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation${options.poll ? "?poll=1" : ""}`, getToken));
   return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt })), referenceId: payload.referenceId ?? null };
 }
 
@@ -206,14 +214,34 @@ export async function sendConversationMessage(requestId: number, body: string, g
   await authedFetch(`/api/company-referrals/${requestId}/conversation`, getToken, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ body }) });
 }
 
-export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string) {
+export async function decideReview(requestId: number, decision: "approved" | "declined", declineReason: string | undefined, getToken: TokenGetter, passReason?: string, vouchBasis?: VouchBasis) {
   const result = await authedFetch(`/api/company-referrals/${requestId}/one-click-review`, getToken, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true } : { decision }),
+    body: JSON.stringify(declineReason ? { decision, declineReason, ...(passReason ? { passReason } : {}) } : decision === "approved" ? { decision, ethicsConfirmed: true, ...(vouchBasis ? { vouchBasis } : {}) } : { decision }),
   });
   if (decision === "approved") notifyInstallSuccess();
   return result;
+}
+
+/**
+ * REFER-honest-vouch: accept with the referrer's explicit answer. A confirmed new acceptance is counted once; a
+ * conflict or an uncertain response rereads the authorized acceptance and returns what was actually saved, or
+ * rethrows the original error when this account holds no acceptance.
+ */
+export async function acceptReview(requestId: number, vouchBasis: VouchBasis, getToken: TokenGetter): Promise<ConfirmedAcceptance> {
+  try {
+    const confirmed = readConfirmedAcceptance(await decideReview(requestId, "approved", undefined, getToken, undefined, vouchBasis));
+    if (confirmed) { countConfirmedVouch(confirmed); return confirmed; }
+  } catch (reason) {
+    const recovered = await recoverAcceptance(requestId, path => authedFetch(path, getToken));
+    if (recovered) return recovered;
+    throw reason;
+  }
+  // A success the client cannot read is uncertain: report only what the reread proves.
+  const recovered = await recoverAcceptance(requestId, path => authedFetch(path, getToken));
+  if (recovered) return recovered;
+  throw new Error(MALFORMED_ERROR);
 }
 
 export async function recordProgress(requestId: number, status: string, getToken: TokenGetter, referenceId?: string) {

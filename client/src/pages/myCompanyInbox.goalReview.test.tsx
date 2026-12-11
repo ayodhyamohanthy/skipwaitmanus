@@ -133,7 +133,7 @@ function stubFetch(
         );
       }
       reviewSettled = true;
-      return response(options.review ?? { status: "approved" });
+      return response(options.review ?? { status: "approved", vouchBasis: "known_work", replayed: false });
     }
     if (url.includes("/preview")) {
       if (options.previewAttempts) {
@@ -188,6 +188,16 @@ async function openFirstAsk(waitForPreview = true) {
   if (waitForPreview) await waitFor(() => expect(accept.getAttribute("aria-disabled")).not.toBe("true"));
 }
 
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Open the step, tick the official-process line, press its Accept. */
+function acceptThroughStep(presses = 1) {
+  fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+  const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
+  fireEvent.click(within(step).getByRole("checkbox"));
+  const accept = within(step).getByRole("button", { name: "Accept" });
+  for (let press = 0; press < presses; press += 1) fireEvent.click(accept);
+}
+
 const originalVibrate = navigator.vibrate;
 function nativeHaptics(enabled = true, phone = true) {
   setDeviceNativeForTests(enabled);
@@ -239,8 +249,9 @@ describe("Quillmint company inbox goal review", () => {
     const accept = screen.getByRole("button", { name: /Accept & connect/ });
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(document.querySelectorAll("#ask-role")).toHaveLength(1);
-    fireEvent.click(accept);
-    fireEvent.click(accept);
+    // Two presses on the accept step's own Accept still decide once; the opener stays the one black commit.
+    acceptThroughStep(2);
+    expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(
       fetchMock.mock.calls.filter(
@@ -250,7 +261,7 @@ describe("Quillmint company inbox goal review", () => {
     ).toHaveLength(1));
     expect(accept.getAttribute("aria-disabled")).toBe("true");
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(([url]) =>
@@ -264,7 +275,7 @@ describe("Quillmint company inbox goal review", () => {
     const vibrate = nativeHaptics(enabled, phone);
     stubFetch();
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
     expect(vibrate).not.toHaveBeenCalled();
   });
@@ -294,7 +305,7 @@ describe("Quillmint company inbox goal review", () => {
     const fetchMock = stubFetch({ reviewPromise });
     await openFirstAsk();
 
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
     expect(screen.queryByTestId("goal-sheet")).toBeNull();
     fireEvent.keyDown(window, { key: "p" });
     expect(screen.queryByTestId("goal-sheet")).toBeNull();
@@ -304,7 +315,7 @@ describe("Quillmint company inbox goal review", () => {
       )
     ).toHaveLength(1));
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
   });
 
   it("announces a one-click-review error in the selected detail, not only in the hidden mobile list", async () => {
@@ -312,7 +323,7 @@ describe("Quillmint company inbox goal review", () => {
       review: { __error: "Quillmint review service is unavailable" },
     });
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
 
     const detail = screen.getByRole("region", { name: "Request detail" });
     await waitFor(() =>
@@ -339,14 +350,14 @@ describe("Quillmint company inbox goal review", () => {
   it("hands a successful acceptance directly to its private conversation", async () => {
     stubFetch();
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
     await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
   });
 
   it("hands a successful acceptance to its private conversation even while the inbox refresh is still pending", async () => {
     const fetchMock = stubFetch({ holdInboxRefreshAfterReview: true });
     await openFirstAsk();
-    fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
+    acceptThroughStep();
 
     await waitFor(() =>
       expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox")

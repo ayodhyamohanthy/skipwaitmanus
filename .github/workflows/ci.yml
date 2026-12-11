@@ -270,7 +270,8 @@ jobs:
   # request for a reason that is not a breach.
   e2e:
     name: e2e journeys
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     timeout-minutes: 15
     services:
       mysql:
@@ -432,7 +433,8 @@ jobs:
   # upload every route's PNGs as the artifact `release-captures-<id>`.
   capture:
     name: release captures (${{ matrix.id }})
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     needs: capture-plan
     if: ${{ needs.capture-plan.outputs.capture == 'true' }}
     timeout-minutes: 20
