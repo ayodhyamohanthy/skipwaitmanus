@@ -62,7 +62,7 @@ describe("ReferrerHome", () => {
     const wall = screen.getByRole("region", { name: "Your private thank-you notes" });
     expect(within(wall).getByText("Notes from people you help will appear here. Only you can see them.")).toBeTruthy();
     expect(screen.queryByText(/DESIGN PREVIEW|EXAMPLE ASKS/)).toBeNull();
-    expect((await screen.findByRole("link", { name: /Private referral request · Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
+    expect((await screen.findByRole("link", { name: /^Private referral request\s*Ref-1031/ })).getAttribute("href")).toBe("/queue?request=31");
     expect(screen.queryByRole("link", { name: "Become a referrer" })).toBeNull();
     expect(screen.getAllByTestId("goal-referrer-row-meta").map(row => row.textContent)).toEqual([
       "Ref-1031 · Wipro · 1 attached file",

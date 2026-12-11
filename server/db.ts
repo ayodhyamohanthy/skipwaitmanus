@@ -11,12 +11,14 @@ import { checkPostingAllowance, opportunityLimits } from "./opportunityLimits";
 import { and, asc, count, desc, eq, gt, gte, inArray, isNotNull, isNull, like, lt, lte, ne, notInArray, or, sql } from "drizzle-orm";
 import { workEmailStorageKeys } from "./workEmailKey";
 import { publicDisplayName } from "../shared/publicDisplayName";
+import { normalizeVerifiedEmail } from "../shared/loginIdentity";
 import { REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, isSafeFastTrackAlias, publicScreenName, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { passReasonSeekerLabel } from "../shared/passReasons";
 import { CREDIT_ENDED_CAVEAT } from "../shared/moneyCopy";
 import { alias } from "drizzle-orm/mysql-core";
 import { drizzle } from "drizzle-orm/mysql2";
 import * as mysql from "mysql2/promise";
+import { MYSQL_INTEGER_OPTIONS } from "./mysqlDriverOptions";
 import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels, seekerAgentGrants, askWorkItems, moderationEvents, moderationEvidence, adminTokenAdjustments, bandedCheckoutIntents, canonicalPeople, catalogJobs, companies, companyDomains, verifiedLoginAliases, identityLinkAudits, companyCoverageInvitations, companyCoverageRewards, companyOpportunities, employerAccounts, employerPaymentFulfillments, employerPaymentRefunds, employerTalentIntroRequests, employerTalentRefs, partnerModules, paymentFulfillments, personalReferralInvites, personalReferralRewards, privacyRequests, planCreditGrants, promoCreditGrants, userFollows, profileUnlocks, referralAvailabilitySlots, safetyReports, companySuggestions, seekerAlerts, assistantConnections, assistantTokens, developerApps, assistantApprovals, referralRequestSaves, referralRequestPasses, referralTransitionEvents, referralDocumentAccessGrants, referralShareCards, referrerFastTrackLinks, referrerReviewEmailLinks, referralReviewDeliveries, referralReviewGrantRotations, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, subscriptionCheckoutIntents, subscriptionEvents, giftSubscriptionFulfillments, tokenBalances, tokenTransactions, workEmailOtpReceipts, workItems, talentDiscoveryConsents, type PartnerModuleCategory, type InsertUser, jobs, landedJourney, messages, directMessageQuotaWindows, directMessageNotificationOutbox, notifications, operationalActivityLogs, opportunitySponsorshipPurchases, profiles, referralAttachments, referralRequests, savedRoles, userBlocks, users } from "../drizzle/schema";
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
@@ -46,10 +48,15 @@ import {
 import { FREE_MONTHLY_ALLOWANCE, currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { isBillablePlanId, isRetiredPlanId, isRetiredPlanItemPrice, type BillablePlanId, type BillingPeriod, type RetiredPlanId, type WalletPlanId } from "../shared/billingCatalog";
 import { PLAN_RETIRED_CODE } from "../shared/subscriptionManagement";
+import { parseVouchBasis, VOUCH_REQUIRED_ERROR, readStoredVouchBasis, type VouchBasis } from "../shared/referralVouch";
 import { ASK_TTL_MS, COVERAGE_WAIT_DAYS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, isAskExpired, isPostApprovalReferralStatus, referralProgressUpdateStatuses, referralStatusLabels, referredDueAtMs, referredReminderAtMs, referredExtensionOperationKey, REFERRED_DEADLINE_ENABLED, REFERRED_REMINDER_DAYS, claimLapseAtMs, allocationLapseAtMs, reminderAtMs, MAX_ACTIVE_CLAIMS, type ReferralProgressUpdateStatus, type ReferralStatus } from "../shared/referral";
 import { firstLookUntilFrom, isOpportunityExpired, ownerOpportunityPostSchema, publicOpportunityPostSchema, OPPORTUNITY_TTL_MS, type OpportunityPoster, type OwnerOpportunityPost, type PublicOpportunityPost } from "../shared/companyOpportunities";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
+import { normalizeReferralRoleTitle } from "../shared/referralTitle";
+import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
+import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
+export { isPrivateReferralJob } from "./privateReferralJob";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionSchema, parseJobFunction, type JobFunction } from "../shared/jobFunctions";
 import { PAY_FORWARD_CHOICES, THANK_YOU_MAX_LENGTH, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { resolveAskJobFunction } from "../shared/jobFunctionClassifier";
@@ -62,6 +69,7 @@ import { agentPortalAllowed } from "./agentPortalAccess";
 import { MAX_OPEN_ASKS_PER_COMPANY } from "../shared/planCatalog";
 import { HELD_ASK_RECONCILE_LIMIT, isHeldCandidate, isPastAskWindow, listHeldForReferrerIds, listStaleHeldForViewer, readQueueAllocationTx, recordHeldAskReleaseTx, selectStaleHeldAsks, type UnclaimedAssignmentKind, type UnclaimedAssignments } from "./heldAsk";
 import { BlockedPersonalLinkError, PERSONAL_LINK_UNAVAILABLE, blockedCounterpartsFailOpen } from "./blockedPairs";
+import { assertNotOwnEmployer, drizzleOwnEmployerStore } from "./ownEmployerGuard";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
 import { notifyColleaguesOfReleasedRequest } from "./poolNudges";
 import { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referralCapacityRemaining } from "./referrerAvailability";
@@ -73,8 +81,8 @@ import { askInviteActiveRequestKey } from "../shared/askInvites";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
 // these from ./db); the definitions live in server/referrerAvailability.ts.
 export { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referralCapacityRemaining } from "./referrerAvailability";
-import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
-import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
+import { CreditSpendConflictError, InsufficientCreditsError, creditsLedgerTx, freshWalletCycle, isDuplicateKey, readGrantsTx, spendAlreadyRecordedTx, spendCreditsTx, writeLedgerRow, type CyclePatch, type GrantRow, type LedgerTx, type PromoHolding } from "./creditLedger";
+import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { MCP_GRANT_PROVIDER } from "../shared/seekerAgents";
 import { freeCreditsRequireCardValidation } from "./billingSettings";
 import { grantFreeCycleOnValidationTx, openCycleTx, reconcileSeekerWalletTx, rollCycleTx, seekerCycleDue, termOpeningCycle } from "./creditCycles";
@@ -111,6 +119,7 @@ export async function getDb() {
       // honored by mysql2, so parse the URI and pass ssl explicitly.
       const parsed = new URL(process.env.DATABASE_URL);
       const connection = await mysql.createPool({
+        ...MYSQL_INTEGER_OPTIONS,
         host: parsed.hostname,
         port: Number(parsed.port || 3306),
         user: parsed.username,
@@ -152,7 +161,7 @@ export function resolveSyncedUserRole(input: { openId: string; email?: string | 
   return input.requestedRole ?? input.existingRole ?? (ownerMatches ? "admin" : "user");
 }
 
-export function normalizeVerifiedEmail(email: string) { return email.trim().normalize("NFKC").toLowerCase(); }
+export { normalizeVerifiedEmail };
 
 /** Resolve a login subject to a canonical account. Provider+subject aliases win.
  * A verified email may claim an existing unique account. Unverified email never
@@ -1352,13 +1361,18 @@ export async function getPrivateReferrerImpactSummary(userId: number): Promise<P
   const access = await getVerifiedWorkEmailAccess(userId);
   if (!access) throw new Error("Verify your company email to view your private impact");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const rows = await db.select({ status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.referrerId, userId));
+  const rows = await db.select({ id: referralRequests.id, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.referrerId, userId));
   const statusCount = (status: ReferralStatus) => rows.filter(row => row.status === status).length;
   // Reply latency from the append-only transition log: claim instant vs the
   // referrer's first decision (approve, review, or pass) on the same ask.
   // Computed in JS from stored timestamps; null when nothing decided yet.
   const DECISION_ACTIONS = new Set(["approve", "review", "pass"]);
-  const trail = await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, at: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId));
+  const trail = await db.select({ requestId: referralTransitionEvents.referralRequestId, action: referralTransitionEvents.action, resultingStatus: referralTransitionEvents.resultingStatus, at: referralTransitionEvents.createdAt }).from(referralTransitionEvents).where(eq(referralTransitionEvents.actorUserId, userId));
+  // FIRSTVISIT-hired-ending: a request this referrer accepted themselves and that has since closed is a hire (an
+  // accepted request closes only at the Hired milestone). It stays in their record instead of dropping out of every
+  // count; a closed request they only held, or a colleague accepted, counts nowhere (same rule as getPublicReferralImpact).
+  const acceptedByThisReferrer = new Set(trail.filter(event => event.resultingStatus === "approved").map(event => event.requestId));
+  const hired = rows.filter(row => row.status === "closed" && acceptedByThisReferrer.has(row.id)).length;
   const claimedAt = new Map<number, number>();
   const decidedAt = new Map<number, number>();
   for (const event of trail) {
@@ -1377,10 +1391,10 @@ export async function getPrivateReferrerImpactSummary(userId: number): Promise<P
   }
   return {
     reviewed: rows.length,
-    approved: statusCount("approved") + statusCount("intro_made") + statusCount("interview") + statusCount("offer"),
-    introductions: statusCount("intro_made") + statusCount("interview") + statusCount("offer"),
-    interviews: statusCount("interview") + statusCount("offer"),
-    offers: statusCount("offer"),
+    approved: statusCount("approved") + statusCount("intro_made") + statusCount("interview") + statusCount("offer") + hired,
+    introductions: statusCount("intro_made") + statusCount("interview") + statusCount("offer") + hired,
+    interviews: statusCount("interview") + statusCount("offer") + hired,
+    offers: statusCount("offer") + hired,
     repliedWithin3DaysPct: decided === 0 ? null : Math.round((within3Days / decided) * 100),
   };
 }
@@ -1944,8 +1958,6 @@ async function resolveAskFirstLookTx(tx: any, input: { posterUserId: number; see
   return { referrerId: input.posterUserId, until: firstLookUntilFrom(new Date(input.nowMs)) };
 }
 
-export const isPrivateReferralJob = (row: { title?: string | null; description?: string | null }) =>
-  row.title === "Role from shared job link" || row.description === "Private referral request routed from a Target Role URL.";
 
 // ---- D-022 referrer-posted roles: the poster's write controls, deliberately
 // outside the read-only region above (the public-read guard proves that region
@@ -1979,10 +1991,9 @@ export async function listJobs(input: { query?: string; company?: string; locati
   const db = await getDb(); if (!db) return [];
   const rows = await db.select().from(jobs).orderBy(desc(jobs.publishedAt));
   const term = input.query?.trim().toLowerCase();
-  // Private referral targets currently share the jobs table with the public
-  // catalog. Keep both legacy and newly-created sentinel rows out of every
-  // public listing until catalog visibility is a first-class schema field.
-  return rows.filter(row => !isPrivateReferralJob(row) && (!term || `${row.title} ${row.company} ${row.description}`.toLowerCase().includes(term)) && (!input.company || row.company === input.company) && (!input.location || row.location.includes(input.location)) && (!input.seniority || row.seniority === input.seniority));
+  // Explicit visibility is independent of the display title; retain the legacy witnesses as well.
+  return rows.filter(row => !isPrivateReferralJob(row) && (!term || `${row.title} ${row.company} ${row.description}`.toLowerCase().includes(term)) && (!input.company || row.company === input.company) && (!input.location || row.location.includes(input.location)) && (!input.seniority || row.seniority === input.seniority))
+    .map(omitPrivateReferralFields);
 }
 
 export async function listReferrers(input: { query?: string; company?: string; role?: string }) {
@@ -1994,14 +2005,15 @@ export async function listReferrers(input: { query?: string; company?: string; r
 
 export async function listSavedRoles(userId: number) {
   const db = await getDb(); if (!db) return [];
-  return db.select({ savedId: savedRoles.id, createdAt: savedRoles.createdAt, jobId: jobs.id, title: jobs.title, company: jobs.company, location: jobs.location, seniority: jobs.seniority, workMode: jobs.workMode }).from(savedRoles).innerJoin(jobs, eq(savedRoles.jobId, jobs.id)).where(eq(savedRoles.jobSeekerId, userId)).orderBy(desc(savedRoles.createdAt));
+  const rows = await db.select({ savedId: savedRoles.id, createdAt: savedRoles.createdAt, jobId: jobs.id, title: jobs.title, description: jobs.description, isPrivateReferral: jobs.isPrivateReferral, company: jobs.company, location: jobs.location, seniority: jobs.seniority, workMode: jobs.workMode }).from(savedRoles).innerJoin(jobs, eq(savedRoles.jobId, jobs.id)).where(eq(savedRoles.jobSeekerId, userId)).orderBy(desc(savedRoles.createdAt));
+  return rows.filter(row => !isPrivateReferralJob(row)).map(({ description, isPrivateReferral, ...job }) => job);
 }
 
 export async function setSavedRole(userId: number, jobId: number, saved: boolean) {
   const db=await getDb();if(!db)throw new Error("Database unavailable");
   return db.transaction(async tx=>{
-    const job=(await tx.select({id:jobs.id,title:jobs.title,description:jobs.description,publishedAt:jobs.publishedAt}).from(jobs).where(eq(jobs.id,jobId)).limit(1).for("update"))[0];
-    if(!job||!job.publishedAt||job.title==="Role from shared job link"||job.description==="Private referral request routed from a Target Role URL.")throw new Error("This role is unavailable");
+    const job=(await tx.select({id:jobs.id,title:jobs.title,description:jobs.description,isPrivateReferral:jobs.isPrivateReferral,publishedAt:jobs.publishedAt}).from(jobs).where(eq(jobs.id,jobId)).limit(1).for("update"))[0];
+    if(!job||!job.publishedAt||isPrivateReferralJob(job))throw new Error("This role is unavailable");
     if(saved)await tx.insert(savedRoles).values({jobSeekerId:userId,jobId}).onDuplicateKeyUpdate({set:{jobId}});else await tx.delete(savedRoles).where(and(eq(savedRoles.jobSeekerId,userId),eq(savedRoles.jobId,jobId)));
     const stored=(await tx.select({id:savedRoles.id}).from(savedRoles).where(and(eq(savedRoles.jobSeekerId,userId),eq(savedRoles.jobId,jobId))).limit(1))[0];
     return {saved:Boolean(stored)};
@@ -2011,7 +2023,7 @@ export async function setSavedRole(userId: number, jobId: number, saved: boolean
 
 export async function listReferralRequests(userId: number) {
   const db = await getDb(); if (!db) return [];
-  return db.select({ id: referralRequests.id, jobId: jobs.id, jobTitle: jobs.title, company: jobs.company, jobLocation: jobs.location, compensation: jobs.compensation, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, personalPitch: referralRequests.personalPitch, status: referralRequests.status, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(or(eq(referralRequests.jobSeekerId, userId), eq(referralRequests.referrerId, userId))).orderBy(desc(referralRequests.updatedAt));
+  return db.select({ id: referralRequests.id, jobId: jobs.id, jobTitle: referralDisplayTitle, company: jobs.company, jobLocation: jobs.location, compensation: jobs.compensation, jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, personalPitch: referralRequests.personalPitch, status: referralRequests.status, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(or(eq(referralRequests.jobSeekerId, userId), eq(referralRequests.referrerId, userId))).orderBy(desc(referralRequests.updatedAt));
 }
 
 export async function createReferralRequest(userId: number, input: { jobId: number; referrerId: number; personalPitch: string; attachmentIds?: number[] }) {
@@ -2023,7 +2035,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage" };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage" };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -2041,7 +2053,7 @@ export class AskWorkItemNotInShowcaseError extends Error { constructor() { super
 export class ReferralIdempotencyConflictError extends Error { constructor() { super("This submission key was already used for a different referral request"); this.name="ReferralIdempotencyConflictError"; } }
 /** Idempotency fingerprint. An explicit job function is part of it only when sent, so retries from before 0077 still match. A post selection is part of it only when sent, so a retry that drops it can never silently become a different ask. Pinned work follows the same rule (0095), deduplicated so an order-only or repeated-id retry replays instead of conflicting. */
 export function companyReferralFingerprint(input: CreateCompanyReferralInput, companyDomain: string) {
-  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{})};
+  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.openCompanyRequest?{openCompanyRequest:true}:{}),...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{})};
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
@@ -2050,6 +2062,7 @@ export type AskJobResolutionInput = {
   catalogJobId?: number;
   opportunityId?: number;
   selectedCompany?: { name: string; domains: string[] };
+  openCompanyRequest?: boolean;
   confirmedCompanyDomain?: string;
   compensation?: string | null;
   jobFunction?: JobFunction;
@@ -2184,6 +2197,19 @@ export async function resolveAskJobContext(db: any, input: AskJobResolutionInput
     return { companyDomain, targetRoleUrl, jobRow, level, opportunity };
   }
 
+  // A discovery-admitted company request is not an invented job posting. Its empty URL and explicit title
+  // retain the existing linkless-opening contract; ordinary request callers still require a real job link.
+  if (input.openCompanyRequest && !input.targetRoleUrl && input.selectedCompany) {
+    const companyDomain = input.selectedCompany.domains[0];
+    if (!companyDomain) throw new Error("Choose a company with an official domain");
+    const jobRow = {
+      ...companyAskJobRow({ companyDomain, targetRoleUrl: "", compensation: null, jobFunction: input.jobFunction, publishedAt: input.publishedAt ?? new Date() }),
+      title: "Open referral request",
+      description: "Private referral request to this company, with no specific job selected.",
+    };
+    return { companyDomain, targetRoleUrl: "", jobRow, level: assignJobLevel({}).level };
+  }
+
   if (!input.targetRoleUrl) {
     throw new Error("A Target Role URL and at least one resume document are required");
   }
@@ -2279,11 +2305,24 @@ export async function createCompanyReferralRequest(userId: number, input: Create
   const fingerprint = companyReferralFingerprint(input, companyDomain);
   const realDb = db ?? (await getDb());
   if (!realDb) throw new Error("Database unavailable");
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a request never reaches the requester's own employer. Checked
+  // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
   if (input.opportunityId && (input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   if (input.fastTrackCode && (input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   const fastTrackLink = input.fastTrackCode ? await getActiveReferrerFastTrackLink(input.fastTrackCode) : input.fastTrackCompanySlug && input.fastTrackAlias ? await getActiveReferrerFastTrackVanityLink(input.fastTrackCompanySlug, input.fastTrackAlias) : undefined;
   if ((input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias) && !fastTrackLink) throw new Error(PERSONAL_LINK_UNAVAILABLE);
   if (fastTrackLink && !fastTrackLinkMatchesCompany(fastTrackLink.companyDomain, companyDomain)) throw new Error("Use a job link for the same company as this private referral link");
+  let referralRoleTitle: string | null;
+  if (input.catalogJobId || input.opportunityId || !targetRoleUrl) {
+    referralRoleTitle = normalizeReferralRoleTitle(jobRow.title);
+  } else {
+    // This read only avoids optional enrichment on a known replay. The locked duplicate/fingerprint check below
+    // remains authoritative, including concurrent creates and keys reused with different input.
+    const knownRequest = await realDb.select({ id: referralRequests.id }).from(referralRequests)
+      .where(and(eq(referralRequests.jobSeekerId, userId), eq(referralRequests.idempotencyKey, input.idempotencyKey))).limit(1);
+    referralRoleTitle = knownRequest.length ? null : await resolveReferralRoleTitle({ targetRoleUrl, companyDomain }, resolveEmployerDomainFromTargetUrl);
+  }
   if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
   return realDb.transaction(async tx=>{
     // The wallet lock is the per-seeker serialization point for both same-key
@@ -2327,7 +2366,10 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     // whatever company the request names, for sandbox requests only, so the company-domain and capacity rules
     // that pick real employees do not apply to it — and a missing demo referrer reaches nobody, never a real one.
     const sandboxReferrer=sandbox?(await tx.select({userId:profiles.userId,accountType:profiles.accountType,workEmailDomain:profiles.workEmailDomain,workEmailVerifiedAt:profiles.workEmailVerifiedAt,paused:profiles.paused,referralCapacity:profiles.referralCapacity,userSuspended:users.suspended,personSuspended:canonicalPeople.suspended,email:users.email}).from(profiles).innerJoin(users,eq(users.id,profiles.userId)).leftJoin(canonicalPeople,eq(canonicalPeople.id,users.canonicalPersonId)).where(eq(users.email,SANDBOX_REFERRER_EMAIL)).limit(1))[0]:undefined;
-    const eligible=sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,companyDomain)));
+    // SEARCH-worldwide-request-release (D-431): a discovered-company request is composed as free-waiting, so the demo
+    // seeker's one reaches nobody, exactly as a real one at a company with no referrer: it waits free instead of being
+    // refused as "coverage opened up", and delivery never hands a sandbox request to a real employee (deliverWaitingAskTx).
+    const eligible=sandbox&&input.openCompanyRequest?[]:sandboxReachableReferrers(sandbox,sandboxReferrer,eligibleCandidates.filter(profile=>isVerifiedEmployeeOfCompany(profile,companyDomain)));
     // D-034/D-062: coverage means an *available* referrer (verified, unpaused, under monthly
     // capacity — the directory's own predicate), never merely a verified employee. A personal
     // link is covered by its owner alone and keeps today's single-step lifecycle.
@@ -2339,7 +2381,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
       if (!sameAcceptedAskCost(input.expectedCost, currentCost)) throw new AskPriceChangedError(currentCost);
     }
     // D-132 item 3: a composer that promised free waiting never commits a charge because coverage flipped. Thrown before the slot-cap check, the spend and every write; the retry after re-pricing carries no expectation. Guarded by the same server flag as the quote: review F2 (55e5aa3a) - with ASK_LEVEL_COST off the promise does not exist, so today's create-and-charge is unchanged even if a body carries the field.
-    if((bandedSalesEnabled()||askLevelCostEnabled())&&input.expectedCoverage==="waiting_for_company_coverage"&&!isWaiting)throw new CoverageOpenedUpError(companyDomain);
+    if((input.openCompanyRequest||bandedSalesEnabled()||askLevelCostEnabled())&&input.expectedCoverage==="waiting_for_company_coverage"&&!isWaiting)throw new CoverageOpenedUpError(companyDomain);
     // D-061: a waiting ask uses no open slot and bypasses the cap until it can reach a referrer.
     // The cap refusal stays ahead of the attachment read, as before, so it needs no document lock.
     // D-393 (a): the demo seeker has no monthly, slot or per-company limit, so a sandbox request skips both caps.
@@ -2381,7 +2423,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     const firstLookCandidate=sandbox||!opportunity?null:await resolveAskFirstLookTx(tx,{posterUserId:opportunity.ownerId,seekerUserId:userId,companyDomain,nowMs});
     const firstLook=firstLookCandidate?reachable.find(employee=>employee.userId===firstLookCandidate.referrerId)??null:null;
     const firstLookUntil=firstLook&&firstLookCandidate?firstLookCandidate.until:null;
-    const jobResult=await tx.insert(jobs).values(jobRow);const jobId=Number(jobResult[0].insertId);
+    const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
     const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLook?.userId??null,firstLookUntil});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
     // here, in this transaction and under the wallet lock, through the credit ledger (soonest-expiring bucket
@@ -2396,12 +2438,12 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     if(isWaiting){
       remaining=await creditSummaryTx(tx,{wallet:reconciled.wallet,grants:reconciled.grants,promo:promoState,now:summaryNow});
     }else{
-      // D-393 (a): a sandbox request's free referrals still move through the normal ledger with keyed rows, so
-      // free/withdraw/refund behaviour is exercised; the free allowance simply never runs out. The top-up is a
-      // wallet reconciliation, not a grant: the spend below still writes its own keyed debit row.
+      // D-393/D-458: replenish only the sandbox seeker's free bucket. Record the exact addition separately
+      // from the cycle-opening grant and request debit so the unchanged money audit can reconcile it.
       let spendWallet=reconciled.wallet;
       const askCost=sandbox?1:bandedSalesEnabled()?1:askCreditCost({title:jobRow.title,description:jobRow.description,url:jobRow.targetRoleUrl});
       if(sandbox&&(spendWallet.monthlyCreditsRemaining??0)<FREE_MONTHLY_ALLOWANCE){
+        await writeLedgerRow(tx,{userId,role:"job_seeker",tokenCount:FREE_MONTHLY_ALLOWANCE-spendWallet.monthlyCreditsRemaining,kind:"admin_adjustment",source:BUCKET_SOURCES.cycle,sourceCycleKey:spendWallet.monthlyCycleKey,referenceType:"sandbox_topup",referenceId:String(requestId),idempotencyKey:`sandbox-topup:${requestId}`,balanceAfter:spendWallet.balance,monthlyCreditsAfter:FREE_MONTHLY_ALLOWANCE,createdAt:summaryNow});
         await tx.update(tokenBalances).set({monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE}).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker")));
         spendWallet={...spendWallet,monthlyCreditsRemaining:FREE_MONTHLY_ALLOWANCE};
       }
@@ -2472,7 +2514,7 @@ export async function createReferrerReviewEmailLinks(requestId: number, recipien
 }
 
 export async function claimReferralReviewDelivery(requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string){const db=await getDb();if(!db)throw new Error("Database unavailable");const grant=(await db.select({version:referrerReviewEmailLinks.grantVersion}).from(referrerReviewEmailLinks).where(and(eq(referrerReviewEmailLinks.referralRequestId,requestId),eq(referrerReviewEmailLinks.referrerId,referrerId))).limit(1))[0];if(!grant)return undefined;if(channel==="slack")await db.insert(referralReviewDeliveries).values({referralRequestId:requestId,referrerId,channel,grantVersion:grant.version,status:"pending"}).onDuplicateKeyUpdate({set:{referrerId}});const now=new Date(),leaseExpiresAt=new Date(now.getTime()+60_000);const row=(await db.select().from(referralReviewDeliveries).where(and(eq(referralReviewDeliveries.referralRequestId,requestId),eq(referralReviewDeliveries.referrerId,referrerId),eq(referralReviewDeliveries.channel,channel),eq(referralReviewDeliveries.grantVersion,grant.version))).limit(1))[0];if(!row||row.status==="sent"||row.status==="revoked"||row.attemptCount>=5||row.nextAttemptAt&&row.nextAttemptAt>now)return undefined;const claimed=await db.update(referralReviewDeliveries).set({status:"leased",leaseOwner,leaseExpiresAt,attemptCount:row.attemptCount+1}).where(and(eq(referralReviewDeliveries.id,row.id),eq(referralReviewDeliveries.attemptCount,row.attemptCount),lt(referralReviewDeliveries.attemptCount,5),or(isNull(referralReviewDeliveries.nextAttemptAt),lte(referralReviewDeliveries.nextAttemptAt,now)),or(inArray(referralReviewDeliveries.status,["pending","failed","unknown"]),and(eq(referralReviewDeliveries.status,"leased"),lt(referralReviewDeliveries.leaseExpiresAt,now)))));return Number(claimed[0]?.affectedRows??0)===1?{...row,leaseOwner,leaseExpiresAt}:undefined;}
-export async function completeReferralReviewDelivery(id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown";providerMessageId?:string;error?:string}){const db=await getDb();if(!db)throw new Error("Database unavailable");const current=(await db.select().from(referralReviewDeliveries).where(and(eq(referralReviewDeliveries.id,id),eq(referralReviewDeliveries.status,"leased"),eq(referralReviewDeliveries.leaseOwner,leaseOwner))).limit(1))[0];if(!current)return{recorded:false};const delay=Math.min(3600_000,30_000*2**Math.min(current.attemptCount,6));const alertOwed=current.channel==="email"&&current.attemptCount>=5&&result.status!=="sent"&&current.ownerAlertStatus===null;const updated=await db.update(referralReviewDeliveries).set({status:result.status,providerMessageId:result.providerMessageId??null,lastError:result.error?.slice(0,255)??null,sentAt:result.status==="sent"?new Date():null,nextAttemptAt:result.status==="sent"?null:new Date(Date.now()+delay),leaseOwner:null,leaseExpiresAt:null,...(alertOwed?{ownerAlertStatus:"pending" as const,ownerAlertLeaseOwner:null,ownerAlertLeaseExpiresAt:null,ownerAlertSentAt:null}:{})}).where(and(eq(referralReviewDeliveries.id,id),eq(referralReviewDeliveries.status,"leased"),eq(referralReviewDeliveries.leaseOwner,leaseOwner),eq(referralReviewDeliveries.attemptCount,current.attemptCount)));return{recorded:Number(updated[0]?.affectedRows??0)===1};}
+export async function completeReferralReviewDelivery(id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown"|"suppressed";providerMessageId?:string;error?:string}){const db=await getDb();if(!db)throw new Error("Database unavailable");const current=(await db.select().from(referralReviewDeliveries).where(and(eq(referralReviewDeliveries.id,id),eq(referralReviewDeliveries.status,"leased"),eq(referralReviewDeliveries.leaseOwner,leaseOwner))).limit(1))[0];if(!current)return{recorded:false};const delay=Math.min(3600_000,30_000*2**Math.min(current.attemptCount,6));const terminal=result.status==="suppressed";const alertOwed=!terminal&&current.channel==="email"&&current.attemptCount>=5&&result.status!=="sent"&&current.ownerAlertStatus===null;const updated=await db.update(referralReviewDeliveries).set({status:result.status==="suppressed"?"revoked":result.status,providerMessageId:result.providerMessageId??null,lastError:result.error?.slice(0,255)??null,sentAt:result.status==="sent"?new Date():null,nextAttemptAt:result.status==="sent"||terminal?null:new Date(Date.now()+delay),leaseOwner:null,leaseExpiresAt:null,...(alertOwed?{ownerAlertStatus:"pending" as const,ownerAlertLeaseOwner:null,ownerAlertLeaseExpiresAt:null,ownerAlertSentAt:null}:{})}).where(and(eq(referralReviewDeliveries.id,id),eq(referralReviewDeliveries.status,"leased"),eq(referralReviewDeliveries.leaseOwner,leaseOwner),eq(referralReviewDeliveries.attemptCount,current.attemptCount)));return{recorded:Number(updated[0]?.affectedRows??0)===1};}
 
 /** Explicit operator action only: atomically revoke the old token, advance the
  * grant version, audit why, and queue replacement channels. Creation replay
@@ -2557,7 +2599,14 @@ export async function prepareReferrerReviewEmailNotifications(requestId: number)
   const blockedWithSeeker = await blockedCounterpartsFailOpen(db, current.jobSeekerId, eligible.map(recipient => recipient.userId), "review_email_delivery");
   const links=await createReferrerReviewEmailLinks(requestId, eligible.filter(recipient => !blockedWithSeeker.has(recipient.userId)).map(recipient => ({ userId: recipient.userId, email: recipient.email, companyDomain: current.companyDomain })));
   const pending=await db.select({referrerId:referralReviewDeliveries.referrerId,status:referralReviewDeliveries.status}).from(referralReviewDeliveries).where(and(eq(referralReviewDeliveries.referralRequestId,requestId),eq(referralReviewDeliveries.channel,"email"),eq(referralReviewDeliveries.grantVersion,1)));
-  const deliverable=new Set(pending.filter(row=>row.status!=="sent"&&row.status!=="revoked").map(row=>row.referrerId));return links.filter(link=>deliverable.has(link.referrerId));
+  const deliverable=new Set(pending.filter(row=>row.status!=="sent"&&row.status!=="revoked").map(row=>row.referrerId));
+  const prepared = links.filter(link => deliverable.has(link.referrerId));
+  if (!prepared.length) return prepared;
+  // Title reads follow every eligibility/sandbox refusal; no metadata fetch or extra email is created here.
+  const [display] = await db.select({ roleTitle: referralDisplayTitle }).from(referralRequests)
+    .innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, requestId)).limit(1);
+  const roleTitle = normalizeReferralRoleTitle(display?.roleTitle);
+  return roleTitle ? prepared.map(link => ({ ...link, roleTitle })) : prepared;
 }
 
 export async function resolveReferrerReviewEmailLink(userId: number, linkToken: string) {
@@ -2575,7 +2624,9 @@ const oneClickDeclineMessages = {
 
 export type OneClickDeclineReason = keyof typeof oneClickDeclineMessages;
 
-export async function oneClickReviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: OneClickDeclineReason; passReason?: string | null; reviewLinkToken?: string }) {
+export async function oneClickReviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: OneClickDeclineReason; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis }) {
+  const vouchBasis = input.decision === "approved" ? parseVouchBasis(input.vouchBasis) : null;
+  if (input.decision === "approved" && !vouchBasis) throw new VouchAnswerRequired();
   const profile = await getProfileByUserId(userId);
   if (!profile?.workEmailDomain || !profile.workEmailVerifiedAt) throw new Error("Verify your work email before reviewing referrals");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
@@ -2601,7 +2652,7 @@ export async function oneClickReviewReferralRequest(userId: number, input: { req
       const result = await passReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: current.companyDomain, jobSeekerId: current.request.jobSeekerId, reason, reasonCode: input.passReason ?? null, operationKey, reviewLinkToken: input.reviewLinkToken, releasedClaim: current.request.referrerId === userId });
       return { ...result, status: "passed" as const, companyDomain: current.companyDomain, declineReason: reason, jobSeekerId: current.request.jobSeekerId };
     }
-    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "approve", operationKey, toStatus: "approved", allowedFrom: ["pending"], authorize: row => { if (row.referrerId !== null && row.referrerId !== userId) throw new Error("Another verified employee already claimed this request"); }, patch: { referrerId: userId, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null }, notification: { userId: current.request.jobSeekerId, title: "Referral Request approved", body: "A verified employee accepted your private referral request." }, beforeCommit: async tx => { if (input.reviewLinkToken) { const consumed = await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.linkToken,input.reviewLinkToken),eq(referrerReviewEmailLinks.referrerId,userId),isNull(referrerReviewEmailLinks.consumedAt))); if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("This private review link is unavailable"); } const previousPass = await tx.select({ id: referralRequestPasses.id }).from(referralRequestPasses).where(and(eq(referralRequestPasses.referralRequestId, input.requestId), eq(referralRequestPasses.referrerId, userId))).limit(1); if (previousPass[0]) throw new Error("You already passed on this referral request"); /* D-055: accepting an ask pays the referrer nothing. */ if (REFERRER_ACCEPT_REWARDS_ENABLED) await grantPendingActionRewardsTx(tx, userId, "referrer", "referral_approval", String(input.requestId)); } });
+    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "approve", operationKey, toStatus: "approved", allowedFrom: ["pending"], vouchBasis: vouchBasis ?? undefined, authorize: row => { if (row.referrerId !== null && row.referrerId !== userId) throw new Error("Another verified employee already claimed this request"); }, patch: { referrerId: userId, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null }, notification: { userId: current.request.jobSeekerId, title: "Referral Request approved", body: "A verified employee accepted your private referral request." }, beforeCommit: async tx => { if (input.reviewLinkToken) { const consumed = await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.linkToken,input.reviewLinkToken),eq(referrerReviewEmailLinks.referrerId,userId),isNull(referrerReviewEmailLinks.consumedAt))); if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("This private review link is unavailable"); } const previousPass = await tx.select({ id: referralRequestPasses.id }).from(referralRequestPasses).where(and(eq(referralRequestPasses.referralRequestId, input.requestId), eq(referralRequestPasses.referrerId, userId))).limit(1); if (previousPass[0]) throw new Error("You already passed on this referral request"); /* D-055: accepting an ask pays the referrer nothing. */ if (REFERRER_ACCEPT_REWARDS_ENABLED) await grantPendingActionRewardsTx(tx, userId, "referrer", "referral_approval", String(input.requestId)); } });
     return { ...result, status: "approved" as const, companyDomain: current.companyDomain, jobSeekerId: current.request.jobSeekerId };
   });
 }
@@ -2693,8 +2744,8 @@ export async function listCompanyReferralInboxByState(userId: number, state: Com
   const extra = new Map<number, { title: string | null; pitch: string | null }>();
   if (scopedRows.length) {
     try {
-      const detail = await db.select({ id: referralRequests.id, title: jobs.title, pitch: referralRequests.personalPitch }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(inArray(referralRequests.id, scopedRows.map(row => row.id)));
-      for (const item of detail) extra.set(item.id, { title: item.title, pitch: item.pitch });
+      const detail = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, pitch: referralRequests.personalPitch }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(inArray(referralRequests.id, scopedRows.map(row => row.id)));
+      for (const item of detail) extra.set(item.id, { title: item.referralRoleTitle?.trim() || item.title, pitch: item.pitch });
     } catch (error) { console.warn("[inbox] enrichment skipped", { name: error instanceof Error ? error.name : "unknown" }); }
   }
   // D-038-A (§4.10): the viewer's own claimed or allocated pending ask says when their decision is due.
@@ -2769,7 +2820,7 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   const companyScope = isSandboxReferrer(viewerEmail)
     ? or(eq(jobs.company, profile.workEmailDomain), eq(seekerUsers.email, SANDBOX_SEEKER_EMAIL))
     : and(eq(jobs.company, profile.workEmailDomain), or(isNull(seekerUsers.email), ne(seekerUsers.email, SANDBOX_SEEKER_EMAIL)));
-  const request = await db.select({ id: referralRequests.id, title: jobs.title, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateMessage: referralRequests.personalPitch, askChannel: askOrigins.channel }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(seekerUsers, eq(seekerUsers.id, referralRequests.jobSeekerId)).leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.waitingForCoverage, false), or(isNull(referralRequests.referrerId), eq(referralRequests.referrerId, userId)), companyScope,isNull(referralRequestPasses.id),
+  const request = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateMessage: referralRequests.personalPitch, askChannel: askOrigins.channel }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(seekerUsers, eq(seekerUsers.id, referralRequests.jobSeekerId)).leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.waitingForCoverage, false), or(isNull(referralRequests.referrerId), eq(referralRequests.referrerId, userId)), companyScope,isNull(referralRequestPasses.id),
     // D-022 first look: only the poster may preview during their 48 hours (or anyone after it lapses).
     // Lapsed = firstLookUntil <= now, kept as lt-or-eq so every row-lock fixture in this repo can evaluate it.
     or(isNull(referralRequests.firstLookReferrerId), isNull(referralRequests.firstLookUntil), lt(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookReferrerId, userId)))).limit(1);
@@ -2778,7 +2829,8 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   // Task 13 (0095): the work pinned at send time, in the order the seeker chose.
   // Title, kind, source and link only — no showcase row ids, no seeker identity.
   const pinnedWork = await db.select({ title: askWorkItems.title, kind: askWorkItems.kind, source: askWorkItems.source, url: askWorkItems.url }).from(askWorkItems).where(eq(askWorkItems.referralRequestId, requestId)).orderBy(asc(askWorkItems.position));
-  return { ...request[0], sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork };
+  const { referralRoleTitle, title, ...previewRow } = request[0];
+  return { ...previewRow, title: referralRoleTitle?.trim() || title, sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork };
 }
 
 export async function saveCompanyReferralRequest(userId: number, requestId: number, saved: boolean) {
@@ -3142,7 +3194,7 @@ const REFERRER_REVEALED_STATUSES: string[] = ["approved", "intro_made", "intervi
 
 export async function listJobSeekerCompanyReferrals(userId: number) {
   const db = await getDb(); if (!db) return [];
-  const rows = await db.select({ id: referralRequests.id, title: jobs.title, pitch: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, compensation: jobs.compensation, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, coverageVisibleAt: referralRequests.coverageVisibleAt, coverageHeldAt: referralRequests.coverageHeldAt, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, attachmentCount: count(referralAttachments.id) }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(referralAttachments, eq(referralAttachments.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)).groupBy(referralRequests.id, jobs.title, referralRequests.personalPitch, jobs.targetRoleUrl, jobs.company, jobs.jobFunction, jobs.compensation, referralRequests.status, referralRequests.referrerId, referralRequests.waitingForCoverage, referralRequests.coverageVisibleAt, referralRequests.coverageHeldAt, referralRequests.referrerMessage, referralRequests.createdAt, referralRequests.updatedAt).orderBy(desc(referralRequests.updatedAt));
+  const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, pitch: referralRequests.personalPitch, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, compensation: jobs.compensation, status: referralRequests.status, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, coverageVisibleAt: referralRequests.coverageVisibleAt, coverageHeldAt: referralRequests.coverageHeldAt, referrerMessage: referralRequests.referrerMessage, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, attachmentCount: count(referralAttachments.id) }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(referralAttachments, eq(referralAttachments.referralRequestId, referralRequests.id)).where(eq(referralRequests.jobSeekerId, userId)).groupBy(referralRequests.id, jobs.title, jobs.referralRoleTitle, referralRequests.personalPitch, jobs.targetRoleUrl, jobs.company, jobs.jobFunction, jobs.compensation, referralRequests.status, referralRequests.referrerId, referralRequests.waitingForCoverage, referralRequests.coverageVisibleAt, referralRequests.coverageHeldAt, referralRequests.referrerMessage, referralRequests.createdAt, referralRequests.updatedAt).orderBy(desc(referralRequests.updatedAt));
   const unreadRows = await db.select({ requestId: messages.referralRequestId, unreadMessageCount: count(messages.id) }).from(messages).where(and(eq(messages.recipientId, userId), isNull(messages.readAt))).groupBy(messages.referralRequestId);
   const unreadByRequestId = new Map(unreadRows.map(row => [row.requestId, Number(row.unreadMessageCount)]));
   // Identity reveal (queue task 14): once a referrer has accepted, the seeker sees their name and title.
@@ -3296,6 +3348,14 @@ async function selectDeliveryCandidatesTx(tx: LedgerTx, input: { companyDomain: 
  * (the ask is no longer waiting: claimed, withdrawn, closed or already
  * delivered).
  */
+const STORED_JOB_LEVELS: readonly JobLevel[] = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+/** The L1-L10 level an askCosts row stored at creation; a corrupt value fails loudly rather than charging a guessed level. */
+function storedJobLevel(value: number, requestId: number): JobLevel {
+  const level = STORED_JOB_LEVELS.find(candidate => candidate === value);
+  if (level === undefined) throw new Error(`Stored job level ${String(value)} for request ${requestId} is not L1-L10`);
+  return level;
+}
+
 async function deliverWaitingAskTx(tx: LedgerTx, input: { requestId: number; referrerId: number; nowMs: number }): Promise<CoverageDeliveryOutcome> {
   const locked = (await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
   const request = locked?.request;
@@ -3343,13 +3403,18 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { requestId: number; ref
     // pricing was off (rows are written only while the flag is on), so it keeps the flat one-credit price:
     // delivery must never reclassify it against the flag as it stands now, or an ask that waited across the
     // activation would be repriced higher than the seeker was ever told.
-    const storedCost = (await tx.select({ creditCost: askCosts.creditCost }).from(askCosts).where(eq(askCosts.referralRequestId, input.requestId)).limit(1))[0];
+    const storedCost = (await tx.select({ creditCost: askCosts.creditCost, jobLevel: askCosts.jobLevel }).from(askCosts).where(eq(askCosts.referralRequestId, input.requestId)).limit(1))[0];
     const deliveryCost = storedCost ? storedCost.creditCost : FLAT_ASK_COST;
     try {
       if (bandedSalesEnabled() && deliveryCost === 1) {
-        const job = (await tx.select({ targetRoleUrl: jobs.targetRoleUrl }).from(jobs).where(eq(jobs.id, request.jobId)).limit(1))[0];
-        if (!job?.targetRoleUrl) throw new Error("The waiting request's job link is unavailable");
-        await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level: assignJobLevel({ url: job.targetRoleUrl }).level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
+        // P0 (Dec 9): spend at the level stored when the request was created and quoted. A company request with no
+        // job link (D-363) has no URL to re-read, and a URL-only re-read could also differ from the title-aware
+        // level the seeker was quoted. Only a request with no stored row (created before banded sales) re-reads.
+        const level = storedCost ? storedJobLevel(storedCost.jobLevel, input.requestId) : await (async () => {
+          const job = (await tx.select({ targetRoleUrl: jobs.targetRoleUrl }).from(jobs).where(eq(jobs.id, request.jobId)).limit(1))[0];
+          return assignJobLevel(job?.targetRoleUrl ? { url: job.targetRoleUrl } : {}).level;
+        })();
+        await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
       } else await spendCreditsTx(tx, { wallet: reconciled.wallet, grants: reconciled.grants, promo: promoGrantsEnabled() ? promoHolding(promo.grant) : null, credits: deliveryCost, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) }, now });
     } catch (error) {
       if (!(error instanceof InsufficientCreditsError)) throw error;
@@ -3973,29 +4038,41 @@ async function referralWasClaimedTxFromDb(db: NonNullable<Awaited<ReturnType<typ
 // (D-019(e)), so a pending ask loads on its assignment alone; an accepted ask needs this referrer's own recorded
 // acceptance, never a grant alone (isAcceptingReferrer). Only the accepting referrer gets the seeker's name, and
 // documentAccessActive is the same rule as GET /api/documents/:id. server/referrerAskView.ts builds the response.
+// FIRSTVISIT-hired-ending: after the terminal outcome ("closed", the Hired milestone) the thread stays readable for the
+// referrer whose own acceptance is recorded and who never passed. Files stay closed: documentAccessActive keeps the
+// unchanged rule above (closing revokes the grant), so the response lists file names with no link.
 export async function getClaimedCompanyReferralDetail(userId: number, requestId: number) {
   const db = await getDb(); if (!db) return undefined;
-  const rows = await db.select({ id: referralRequests.id, title: jobs.title, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateName: users.name, candidateMessage: referralRequests.personalPitch, referrerId: referralRequests.referrerId, status: referralRequests.status, revision: referralRequests.revision, coverageVisibleAt: referralRequests.coverageVisibleAt, grantId: referralDocumentAccessGrants.id, grantRevokedAt: referralDocumentAccessGrants.revokedAt, grantExpiresAt: referralDocumentAccessGrants.expiresAt, passId: referralRequestPasses.id, acceptedByActorAt: referralTransitionEvents.createdAt, acceptedByActorEventId: referralTransitionEvents.id, askChannel: askOrigins.channel })
+  const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateName: users.name, candidateMessage: referralRequests.personalPitch, referrerId: referralRequests.referrerId, status: referralRequests.status, revision: referralRequests.revision, coverageVisibleAt: referralRequests.coverageVisibleAt, grantId: referralDocumentAccessGrants.id, grantRevokedAt: referralDocumentAccessGrants.revokedAt, grantExpiresAt: referralDocumentAccessGrants.expiresAt, passId: referralRequestPasses.id, acceptedByActorAt: referralTransitionEvents.createdAt, acceptedByActorEventId: referralTransitionEvents.id, askChannel: askOrigins.channel })
     .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id))
     .leftJoin(referralDocumentAccessGrants, and(eq(referralDocumentAccessGrants.referralRequestId, referralRequests.id), eq(referralDocumentAccessGrants.referrerId, userId)))
     .leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, referralRequests.id), eq(referralRequestPasses.referrerId, userId)))
     .leftJoin(referralTransitionEvents, actorAcceptanceEventOn(userId))
     // SKIPPY-6 (D-142): the referrer sees "Sent via the seeker's assistant" only for an agent ask.
     .leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id))
-    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.referrerId, userId), inArray(referralRequests.status, ["pending", ...REFERRER_DOCUMENT_ACCESS_STATUSES]))).limit(1);
+    .where(and(eq(referralRequests.id, requestId), eq(referralRequests.referrerId, userId), inArray(referralRequests.status, ["pending", ...REFERRER_DOCUMENT_ACCESS_STATUSES, "closed"]))).limit(1);
   const row = rows[0];
   if (!row || (row.passId ?? null) !== null) return undefined;
   const access = { actorUserId: userId, referrerId: row.referrerId, requestStatus: row.status, passedByActor: false, grant: grantFromJoin(row), acceptedByActorAt: row.acceptedByActorAt, now: new Date() };
-  const accepted = isAcceptingReferrer(access);
+  const acceptedOpen = isAcceptingReferrer(access);
+  const acceptedAndClosed = row.status === "closed" && row.referrerId === userId && row.acceptedByActorAt instanceof Date && Number.isFinite(row.acceptedByActorAt.getTime());
+  const accepted = acceptedOpen || acceptedAndClosed;
   if (row.status !== "pending" && !accepted) return undefined;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
+  // REFER-honest-vouch: the accepting account's own answer, from its latest genuine acceptance (never an extension's
+  // event, never another account's). Read only once accepted; legacy null stays unanswered.
+  let vouchBasis: VouchBasis | null = null;
+  if (accepted) {
+    const acceptanceEvents = await db.select({ id: referralTransitionEvents.id, vouchBasis: referralTransitionEvents.vouchBasis }).from(referralTransitionEvents).where(genuineAcceptanceOn(requestId, userId));
+    vouchBasis = readStoredVouchBasis(latestByEventId(acceptanceEvents)?.vouchBasis);
+  }
   // D-038-B: when the Referred decision is due for an accepted ask, and whether
   // this acceptance's one 3-day extension was already used (D-038-reconcile B-1).
   // D-038-reconcile R-2: part B omits both fields while it is switched off, so no
   // client can offer its controls.
   let referredDueAt: string | null = null;
   let extensionUsed = false;
-  if (REFERRED_DEADLINE_ENABLED && accepted && row.acceptedByActorAt) {
+  if (REFERRED_DEADLINE_ENABLED && acceptedOpen && row.acceptedByActorAt) {
     const acceptedAtMs = row.acceptedByActorAt instanceof Date ? row.acceptedByActorAt.getTime() : Date.parse(String(row.acceptedByActorAt));
     const hasExtension = await db.select({ id: referralTransitionEvents.id }).from(referralTransitionEvents)
       .where(referredExtensionOn(requestId, Number(row.acceptedByActorEventId))).limit(1);
@@ -4020,7 +4097,7 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
       }
     }
   }
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt };
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis } : {}) };
 }
 
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
@@ -4069,6 +4146,25 @@ export class ReferralTransitionConflict extends Error {
   constructor(message: string, public currentState: { status: string; revision: number }) { super(message); this.name = "ReferralTransitionConflict"; }
 }
 
+/** REFER-honest-vouch (D-511): a retried acceptance named a different answer than the one stored; nothing changed. */
+export class VouchAnswerConflict extends ReferralTransitionConflict {
+  readonly code = "vouch_conflict" as const;
+  constructor(currentState: { status: string; revision: number }) { super("You already accepted this request with a different answer to “How do you know this person?”. Reload to see the answer that was saved.", currentState); this.name = "VouchAnswerConflict"; }
+}
+
+/** REFER-honest-vouch: a new acceptance reached the store without one of the two answers (the routes refuse it first). */
+export class VouchAnswerRequired extends Error {
+  constructor() { super(VOUCH_REQUIRED_ERROR); this.name = "VouchAnswerRequired"; }
+}
+
+/**
+ * The accepting account's genuine acceptance events for an ask: pending -> approved by approve or review. An
+ * approved -> approved event (a deadline extension) is never an acceptance, and another account's never matches.
+ */
+function genuineAcceptanceOn(requestId: number, actorUserId: number) {
+  return and(eq(referralTransitionEvents.referralRequestId, requestId), eq(referralTransitionEvents.actorUserId, actorUserId), eq(referralTransitionEvents.fromStatus, "pending"), eq(referralTransitionEvents.resultingStatus, "approved"), inArray(referralTransitionEvents.action, ["approve", "review"]));
+}
+
 type ReferralTransitionInput = {
   requestId: number; actorUserId: number; action: string; operationKey: string;
   toStatus: ReferralStatus; allowedFrom: ReferralStatus[];
@@ -4077,6 +4173,8 @@ type ReferralTransitionInput = {
   notification?: { userId: number; title: string; body: string };
   beforeCommit?: (tx: any, current: typeof referralRequests.$inferSelect) => Promise<void>;
   eventReferenceId?: string | null;
+  /** REFER-honest-vouch: the acceptance's answer, stored on its event; a replay with a different one is refused. */
+  vouchBasis?: VouchBasis;
 };
 
 /** Frees the allocated availability slot(s) an ask holds: one referrer's when given, otherwise every slot on the ask. */
@@ -4088,7 +4186,12 @@ async function releaseAvailabilitySlotsTx(tx: any, input: { requestId: number; r
 
 async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInput) {
   const replay = (await tx.select().from(referralTransitionEvents).where(and(eq(referralTransitionEvents.referralRequestId, input.requestId), eq(referralTransitionEvents.operationKey, input.operationKey))).limit(1))[0];
-  if (replay) return { status: replay.resultingStatus as ReferralStatus, revision: replay.resultingRevision, replayed: true as const };
+  if (replay) {
+    // A legacy (null) answer stays unanswered and is never filled by a replay; a different stored answer is a 409.
+    const storedVouch = readStoredVouchBasis(replay.vouchBasis);
+    if (input.vouchBasis !== undefined && storedVouch !== null && storedVouch !== input.vouchBasis) throw new VouchAnswerConflict({ status: replay.resultingStatus, revision: replay.resultingRevision });
+    return { status: replay.resultingStatus as ReferralStatus, revision: replay.resultingRevision, replayed: true as const, vouchBasis: storedVouch };
+  }
   const current = (await tx.select().from(referralRequests).where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
   if (!current) throw new Error("Referral Request not found");
   input.authorize(current);
@@ -4117,12 +4220,14 @@ async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInp
   // for the paths that must always return capacity: withdraw and expiry).
   if (acceptedBy !== null) await releaseAvailabilitySlotsTx(tx, { requestId: input.requestId, referrerId: acceptedBy });
   if (["declined", "withdrawn", "closed"].includes(input.toStatus)) await releaseAvailabilitySlotsTx(tx, { requestId: input.requestId });
-  await tx.insert(referralTransitionEvents).values({ referralRequestId: input.requestId, operationKey: input.operationKey, actorUserId: input.actorUserId, action: input.action, fromStatus: current.status, resultingStatus: input.toStatus, resultingRevision: nextRevision, referenceId: input.eventReferenceId ?? null, createdAt: now });
+  await tx.insert(referralTransitionEvents).values({ referralRequestId: input.requestId, operationKey: input.operationKey, actorUserId: input.actorUserId, action: input.action, fromStatus: current.status, resultingStatus: input.toStatus, resultingRevision: nextRevision, referenceId: input.eventReferenceId ?? null, vouchBasis: input.vouchBasis ?? null, createdAt: now });
   if (input.notification) await tx.insert(notifications).values({ userId: input.notification.userId, category: "status", kind: transitionNotificationKind(input.action, input.toStatus), refId: input.requestId, title: input.notification.title, body: input.notification.body, eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` }).onDuplicateKeyUpdate({ set: { eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` } });
-  return { status: input.toStatus, revision: nextRevision, replayed: false as const };
+  return { status: input.toStatus, revision: nextRevision, replayed: false as const, vouchBasis: input.vouchBasis ?? null };
 }
 
-export async function reviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string }) {
+export async function reviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis }) {
+  const vouchBasis = input.decision === "approved" ? parseVouchBasis(input.vouchBasis) : null;
+  if (input.decision === "approved" && !vouchBasis) throw new VouchAnswerRequired();
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   return db.transaction(async tx => {
     const rows = await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update");
@@ -4139,7 +4244,7 @@ export async function reviewReferralRequest(userId: number, input: { requestId: 
       const result = await passReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: rows[0]?.companyDomain ?? "", jobSeekerId: current.jobSeekerId, reason: note || oneClickDeclineMessages.cannot_support, reasonCode: null, operationKey, releasedClaim: true });
       return { ...result, status: "passed" as const };
     }
-    return transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "review", operationKey, toStatus: "approved", allowedFrom: ["pending"], authorize: row => { if (row.referrerId !== userId) throw new Error("Referral Request not found"); }, patch: { referrerMessage: input.message ?? null }, notification: { userId: current.jobSeekerId, title: "Referral Request approved", body: input.message || "Your Referrer has reviewed your Referral Request." } });
+    return transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "review", operationKey, toStatus: "approved", allowedFrom: ["pending"], vouchBasis: vouchBasis ?? undefined, authorize: row => { if (row.referrerId !== userId) throw new Error("Referral Request not found"); }, patch: { referrerMessage: input.message ?? null }, notification: { userId: current.jobSeekerId, title: "Referral Request approved", body: input.message || "Your Referrer has reviewed your Referral Request." } });
   });
 }
 
@@ -4147,6 +4252,15 @@ export function authorizeApprovedReferralConversation(userId: number, request: {
   if (!request || (request.jobSeekerId !== userId && request.referrerId !== userId)) throw new Error("This conversation is not available to you");
   if (!isPostApprovalReferralStatus(request.status) || !request.referrerId) throw new Error("Conversation is only available after the referral is accepted");
   return { jobSeekerId: request.jobSeekerId, referrerId: request.referrerId, recipientId: userId === request.jobSeekerId ? request.referrerId : request.jobSeekerId };
+}
+
+/**
+ * FIRSTVISIT-hired-ending: what the other person's alert calls a recorded milestone. An accepted request reaches
+ * "closed" through progress only at the Hired milestone (SEEKER_MILESTONES, client/src/components/thread/threadModel.ts),
+ * so the alert says "Hired", never the internal "Closed".
+ */
+export function referralProgressAlertLabel(status: ReferralProgressUpdateStatus): string {
+  return status === "closed" ? "Hired" : referralStatusLabels[status];
 }
 
 export async function updateReferralProgress(userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) {
@@ -4159,7 +4273,7 @@ export async function updateReferralProgress(userId: number, input: { requestId:
     const currentIndex = referralProgressUpdateStatuses.indexOf(existing.status as ReferralProgressUpdateStatus);
     const nextIndex = referralProgressUpdateStatuses.indexOf(input.status);
     if (!prior && (existing.status === "closed" || (input.status !== "closed" && (nextIndex < 0 || nextIndex <= currentIndex)))) throw new ReferralTransitionConflict("Choose a later real progress milestone", { status: existing.status, revision: existing.revision });
-    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "progress", operationKey, toStatus: input.status, allowedFrom: [existing.status], eventReferenceId: input.status === "intro_made" ? input.referenceId ?? null : null, authorize: row => { authorizeApprovedReferralConversation(userId, row); }, notification: { userId: recipientId, title: `Referral progress: ${referralStatusLabels[input.status]}`, body: "Your private referral partner recorded a factual progress update." } });
+    const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "progress", operationKey, toStatus: input.status, allowedFrom: [existing.status], eventReferenceId: input.status === "intro_made" ? input.referenceId ?? null : null, authorize: row => { authorizeApprovedReferralConversation(userId, row); }, notification: { userId: recipientId, title: `Referral progress: ${referralProgressAlertLabel(input.status)}`, body: "Your private referral partner recorded a factual progress update." } });
     return { ...result, status: result.status as ReferralProgressUpdateStatus, changed: !result.replayed };
   });
 }
@@ -4321,7 +4435,7 @@ export async function listReferrerThankYous(userId: number, limit = 3): Promise<
 
   const received = and(eq(landedJourney.referrerUserId, userId), isNotNull(landedJourney.deliveredAt));
   const [wallRows, allReceived] = await Promise.all([
-    db.select({ id: landedJourney.id, seekerUserId: landedJourney.seekerUserId, message: landedJourney.thankYouMessage, seekerName: users.name, roleTitle: jobs.title, createdAt: landedJourney.createdAt }).from(landedJourney).innerJoin(referralRequests, eq(landedJourney.referralRequestId, referralRequests.id)).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(landedJourney.seekerUserId, users.id)).where(and(received, eq(landedJourney.shareOnWall, true), isNotNull(landedJourney.thankYouMessage))).orderBy(desc(landedJourney.createdAt), desc(landedJourney.id)),
+    db.select({ id: landedJourney.id, seekerUserId: landedJourney.seekerUserId, message: landedJourney.thankYouMessage, seekerName: users.name, roleTitle: referralDisplayTitle, createdAt: landedJourney.createdAt }).from(landedJourney).innerJoin(referralRequests, eq(landedJourney.referralRequestId, referralRequests.id)).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(landedJourney.seekerUserId, users.id)).where(and(received, eq(landedJourney.shareOnWall, true), isNotNull(landedJourney.thankYouMessage))).orderBy(desc(landedJourney.createdAt), desc(landedJourney.id)),
     db.select({ id: landedJourney.id, seekerUserId: landedJourney.seekerUserId }).from(landedJourney).where(received),
   ]);
 
@@ -4343,7 +4457,7 @@ export async function listReferralLedger(limit = 1000): Promise<ReferralLedgerRo
   const db = await getDb(); if (!db) return [];
   const referrer = alias(users, "referrer");
   const safeLimit = Math.max(1, Math.min(limit, 5000));
-  const rows = await db.select({ id: referralRequests.id, status: referralRequests.status, company: jobs.company, jobTitle: jobs.title, jobLocation: jobs.location, seekerEmail: users.email, referrerEmail: referrer.email, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id)).leftJoin(referrer, eq(referralRequests.referrerId, referrer.id)).orderBy(desc(referralRequests.createdAt)).limit(safeLimit);
+  const rows = await db.select({ id: referralRequests.id, status: referralRequests.status, company: jobs.company, jobTitle: referralDisplayTitle, jobLocation: jobs.location, seekerEmail: users.email, referrerEmail: referrer.email, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id)).leftJoin(referrer, eq(referralRequests.referrerId, referrer.id)).orderBy(desc(referralRequests.createdAt)).limit(safeLimit);
   return rows.map(row => ({ ...row, ref: `Ref-${String(row.id).padStart(4, "0")}` }));
 }
 
@@ -6004,7 +6118,7 @@ export async function listAdminApprovalQueue(limit: number = 100) {
   const safeLimit = Math.max(1, Math.min(250, Math.floor(limit)));
   const referrerUser = alias(users, "referrerUser");
   const [requests, payments, enrollments, enrollmentDecisions, employerApplications] = await Promise.all([
-    db.select({ id: referralRequests.id, status: referralRequests.status, companyDomain: jobs.company, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, personalPitch: referralRequests.personalPitch, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, roleTitle: jobs.title, targetRoleUrl: jobs.targetRoleUrl, seekerName: users.name, seekerEmail: users.email, referrerName: referrerUser.name, referrerEmail: referrerUser.email }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id)).leftJoin(referrerUser, eq(referralRequests.referrerId, referrerUser.id)).where(inArray(referralRequests.status, ["pending", "approved", "declined"])).orderBy(desc(referralRequests.updatedAt)).limit(safeLimit),
+    db.select({ id: referralRequests.id, status: referralRequests.status, companyDomain: jobs.company, referrerId: referralRequests.referrerId, waitingForCoverage: referralRequests.waitingForCoverage, personalPitch: referralRequests.personalPitch, createdAt: referralRequests.createdAt, updatedAt: referralRequests.updatedAt, roleTitle: referralDisplayTitle, targetRoleUrl: jobs.targetRoleUrl, seekerName: users.name, seekerEmail: users.email, referrerName: referrerUser.name, referrerEmail: referrerUser.email }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id)).leftJoin(referrerUser, eq(referralRequests.referrerId, referrerUser.id)).where(inArray(referralRequests.status, ["pending", "approved", "declined"])).orderBy(desc(referralRequests.updatedAt)).limit(safeLimit),
     db.select({ id: paymentFulfillments.id, provider: paymentFulfillments.provider, amount: paymentFulfillments.amount, currency: paymentFulfillments.currency, tokenCount: paymentFulfillments.tokenCount, status: paymentFulfillments.status, reconciliationReason: paymentFulfillments.reconciliationReason, role: paymentFulfillments.role, createdAt: paymentFulfillments.createdAt, lastCheckedAt: paymentFulfillments.lastCheckedAt, creditedAt: paymentFulfillments.creditedAt, userEmail: users.email }).from(paymentFulfillments).innerJoin(users, eq(paymentFulfillments.userId, users.id)).where(inArray(paymentFulfillments.status, ["requires_review", "credited", "rejected"])).orderBy(desc(paymentFulfillments.lastCheckedAt), desc(paymentFulfillments.createdAt)).limit(safeLimit),
     listReferrerEnrollmentsAwaitingAction(),
     db.select({ resourceId: operationalActivityLogs.resourceId, action: operationalActivityLogs.action, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt }).from(operationalActivityLogs).where(and(eq(operationalActivityLogs.resourceType, "referrer_enrollment"), like(operationalActivityLogs.action, "admin.approval_%"))).orderBy(desc(operationalActivityLogs.createdAt)).limit(safeLimit),

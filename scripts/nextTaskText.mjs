@@ -13,6 +13,18 @@ export function renderReleaseLights(release) {
   ].join("\n");
 }
 
+export function renderReadAllowanceStatus(stats) {
+  const rest = Number(stats?.restCounted ?? 0);
+  const hits = Number(stats?.cacheHits304 ?? 0);
+  const gql = Number(stats?.graphqlFallbacks ?? 0);
+  const rem = stats?.remaining != null && Number.isFinite(stats.remaining) ? String(stats.remaining) : "unknown";
+  const reset = stats?.resetEpochSec && Number.isFinite(stats.resetEpochSec)
+    ? new Date(stats.resetEpochSec * 1000).toISOString().replace(/\.\d{3}Z$/, " UTC").replace("T", " ")
+    : "unknown";
+  const gqlPart = gql > 0 ? `, ${gql} via GraphQL fallback` : "";
+  return `GitHub reads: ${rest} counted REST, ${hits} from cache (304)${gqlPart} · allowance remaining: ${rem} (resets ${reset})`;
+}
+
 const CMD = "node scripts/next-task.mjs";
 const land = [
   "Run `node scripts/scope-check.mjs <id>` before you push: it reads the task's declared `owns` from origin/main and fails on any change outside them (PICKER-owns-scope).",
@@ -60,6 +72,42 @@ const refreshLines = pick => (pick.refresh ? [`KEEP A BUILT-AHEAD DRAFT CURRENT 
 const statusOnlyLines = pick => (pick.statusOnly ? [`STATUS NOTES ARE NOT THE BUILD (D-412): pull request ${pick.pr ?? "on this branch"} changes only documentation (the packet, the task list or other Markdown) while ${pick.task.id} owns code. Build the implementation the packet describes on this branch first; the picker hands out no review or landing for it until the pull request carries that code, and never mark the row done from status notes.`] : []);
 const aheadLines = pick =>(pick.ahead?.length ? [`AHEAD OF ITS DEPENDENCIES (D-315): ${pick.ahead.join(", ")} ${pick.ahead.length === 1 ? "is" : "are"} not done yet, and nothing else was free, so you start this now instead of waiting. Work only on its own branch from current origin/main and open a draft pull request; never land it, never mark it done and never edit a dependency's files to make it pass. The picker withholds its review and landing until every dependency is done; then merge origin/main into the branch and adapt to what they changed. If the packet truly needs a dependency's output to go further, push what you have, report it with \`${CMD} --report review\`, and run the picker again for your next task.`] : []);
 const holding = pick => (pick.holds ? [`You also hold ${pick.holds.id} (${pick.holds.branch}). This higher priority needs hands first (D-085): your own work is pushed (the picker checked), and it stays yours for 2 hours; come back to it with \`${CMD} --claim\` as soon as this is done.`] : []);
+const isBugTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
+const bugRef = task => `Refs #${task.issueNumber}`;
+const bugTitle = task => isBugTask(task) ? `FIX BUG #${task.issueNumber} — ${task.title}` : `BUILD ${task.id} — ${task.title}`;
+const bugAssociation = task => `This is live issue work for ${bugRef(task)}. Keep the issue open until a later matching QA run proves the merged fix; never use \`Fixes #${task.issueNumber}\`, \`Closes #${task.issueNumber}\` or another closing keyword.`;
+
+function bugWorkSteps(task, who) {
+  return [
+    bugAssociation(task),
+    `Read the issue at ${task.issueUrl ?? `https://github.com/ayodhyamohanthy/skipwaitmanus/issues/${task.issueNumber}`} and the current packet ${task.packet}; reproduce the reported behavior twice before editing. Treat the issue as evidence, not approval to change owner-reserved product rules.`,
+    `Implement the smallest root-cause fix on ${task.branch}, add a focused regression, and run the applicable checks plus the full gate after merging current origin/main.`,
+    `Open or update the pull request from ${task.branch} with the exact non-closing reference \`${bugRef(task)}\`. Do not add closing keywords, manual closing associations or a status-row edit for this synthetic issue task.`,
+    keepAlive(who),
+    report(task, who),
+  ];
+}
+
+const bugLandSteps = (pick, who) => steps([
+  bugAssociation(pick.task),
+  `Take the landing slot first: agent/queue/landing (first push wins; a quiet slot is free after 30 minutes). Keep it alive during deploys with \`${CMD} --heartbeat --as "${who}"\`.`,
+  worktree(pick.work, who),
+  `Merge the latest origin/main into ${pick.work}, rerun the applicable full gate and inspect the final pull-request body and commit messages: they must retain only the non-closing \`${bugRef(pick.task)}\` association.`,
+  `Wait for every required check on the exact head and main's CI, then merge with GitHub's merge-commit button. The issue remains open and awaiting a later matching QA run; do not close it or mark it fixed from the merge alone.`,
+  keepAlive(who),
+  `After the later QA run proves this exact check on a release containing the merged fix, the QA closure path may close ${bugRef(pick.task)} with its run, check and release evidence. If matching QA fails, the same issue returns as corrective fix work; unrelated or unreadable QA proves nothing.`,
+  `After main's CI and any deploys finish, release the landing slot: \`${CMD} --landed --task ${pick.task.id} --as "${who}"\`.`,
+  report(pick.task, who),
+]);
+
+const bugGreenSteps = (pick, who) => steps([
+  bugAssociation(pick.task),
+  worktree(pick.work, who),
+  `Read the failing checks on ${pick.pr}, fix them red-first without weakening tests, merge the latest origin/main and push the same issue branch.`,
+  `Keep the pull request body associated with the issue using only \`${bugRef(pick.task)}\`; wait for required CI on the exact head.`,
+  keepAlive(who),
+  report(pick.task, who),
+]);
 
 function workSteps(task, who) {
   return [
@@ -74,6 +122,7 @@ function workSteps(task, who) {
 }
 
 function buildSteps(task, who, date, branch) {
+  if (isBugTask(task)) return steps([worktree(branch, who), ...bugWorkSteps(task, who)]);
   return steps([
     worktree(branch, who),
     `Read docs/BRIEF.md, then ${task.packet}. Read nothing else unless the packet names it. The branch above replaces the packet's agent/<model>/... name.`,
@@ -84,6 +133,7 @@ function buildSteps(task, who, date, branch) {
 
 /** Where a half-built branch stopped: its row, its commits, its pull request. */
 function resumeSteps(task, who, branch) {
+  if (isBugTask(task)) return steps([worktree(branch, who), bugAssociation(task), `See where the fix stopped: \`git log --oneline origin/main..origin/${branch}\` and any uncommitted changes. Reproduce the issue before continuing.`, ...bugWorkSteps(task, who)]);
   return steps([
     worktree(branch, who),
     `See where it stopped before touching anything: ${statusAt(task)}, \`git log --oneline origin/main..origin/${branch}\`, and any uncommitted changes in your worktree. Read docs/BRIEF.md and ${task.packet ?? "the row"}.`,
@@ -248,9 +298,19 @@ function waitLines(pick, who) {
 
 const HEALTH = { done: "done", green: "GREEN", red: "RED", progress: "in progress", open: "not started", owner: "waits for the owner" };
 /** D-085: one board every agent reads — the priorities top down, green or not. */
+/** PICKER-priority (D-509): the open rows at each level, on one line; null when the rows carry no level. */
+const PRIORITY_ORDER = ["P0", "P1", "P2", "P3"];
+function priorityLine(rows) {
+  const counts = new Map(PRIORITY_ORDER.map(level => [level, 0]));
+  let any = false;
+  for (const r of rows) if (counts.has(r.priority)) { counts.set(r.priority, counts.get(r.priority) + 1); any = true; }
+  if (!any) return null;
+  return `Priority (D-509): ${PRIORITY_ORDER.map(level => `${level} ${counts.get(level)}`).join(" · ")} open. The highest level with eligible work is handed out first; first in, first out inside a level.`;
+}
+
 export function renderBoard(rows) {
   const lines = rows.map((r, i) => {
-    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, HEALTH[r.health] ?? r.state, r.state];
+    const bits = [`${i + 1}. ${r.id} — ${r.title}`, r.role, `Tier ${r.tier}`, ...(r.priority ? [`${r.priority}${r.priorityRule ? ` (${r.priorityRule})` : ""}`] : []), HEALTH[r.health] ?? r.state, r.state];
     if (r.review) bits.push(`review ${r.review}${r.stage ? ` by ${r.stage}` : ""}`);
     else if (r.stage) bits.push(`unblocking: ${r.stage}`);
     // D-412 (4): a claim quiet past the 2-hour lease is free (D-085); name its last holder only as history.
@@ -273,7 +333,8 @@ export function renderBoard(rows) {
     return bits.join(" · ");
   });
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, released: ${s.released.join(", ") || "none"}`);
-  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...summaries, ...lines, ""].join("\n");
+  const levels = priorityLine(rows);
+  return ["STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)", ...(levels ? [levels] : []), ...summaries, ...lines, ""].join("\n");
 }
 
 /**
@@ -284,8 +345,10 @@ export function renderBoard(rows) {
 export function renderBoardSummary(rows) {
   const done = rows.filter(r => r.state === "done").length;
   const summaries = epicSummaries(rows).map(s => `${s.epic}: ${s.done}/${s.total} done, ${s.prs} PR, ${s.red} red, ${s.released.length} released`);
+  const levels = priorityLine(rows);
   return [
     "STATUS BOARD (priorities top down; a red or blocked one holds its lane and the tasks that depend on it)",
+    ...(levels ? [levels] : []),
     ...summaries,
     `${rows.length} tasks, ${done} done. Every task, holder and report: node scripts/next-task.mjs --status`,
     "",
@@ -339,44 +402,47 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
       ...holding(pick),
       fixSteps(pick, who),
     ]) + take;
-    case "green": return head(`MAKE GREEN ${pick.task.id} — ${pick.task.title}`, [
+    case "green": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `MAKE GREEN ${pick.task.id} — ${pick.task.title}`, [
       `${pick.why ?? `Pull request ${pick.pr} has red CI`}, and nobody has pushed to ${pick.work} since ${new Date(pick.since).toISOString()} (started by ${pick.from ?? "unknown"}; D-085).`,
-      `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
+      isBugTask(pick.task) ? bugAssociation(pick.task) : `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
       ...holding(pick),
-      greenSteps(pick, who),
+      isBugTask(pick.task) ? bugGreenSteps(pick, who) : greenSteps(pick, who),
     ]) + take;
-    case "land": return head(`LAND ${pick.task.id} — ${pick.task.title}`, [
+    case "land": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `LAND ${pick.task.id} — ${pick.task.title}`, [
       pick.packet
         ? `Packet pull request ${pick.pr} on its architect lock ${pick.work} has green CI and waits for a lander (written by ${pick.from ?? "unknown"}; D-190). You must not have written this packet: its writer never lands it.`
         : pick.fixed
         ? `Pull request ${pick.pr}'s review findings were fixed by ${pick.from ?? "another session"} (a Fixed marker bound to its head), so it lands without a re-review (D-344 (7), D-353 (1)). You must not have built or fixed it.`
         : `Pull request ${pick.pr} is ${pick.tier1 ? "reviewed and passed" : "built"}, but nobody has landed it for 2 hours (last held by ${pick.from ?? "unknown"}; D-085).${pick.tier1 ? " You must not have built or fixed it." : ""}`,
       ...holding(pick),
-      landSteps(pick, who),
+      isBugTask(pick.task) ? bugLandSteps(pick, who) : landSteps(pick, who),
     ]) + take;
     case "architect": return head(`WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [
       `Any agent (D-109); Claude Code may revise it · lock ${pick.lock}${pick.from ? ` · taken over from ${pick.from}, quiet for 2 hours` : ""}`,
+      ...holding(pick),
       ...aheadLines(pick),
       architectSteps(pick, who, claimed),
     ]) + take;
     case "resync": return head(`RESYNC ${pick.task.id} — ${pick.task.title}`, [
       `A decision newer than this task's stamp (${pick.task.syncedTo ?? "none"}) names it: no build, takeover, review, fix or landing until the packet is re-synced. Lock ${pick.lock}; any capable session may take it (D-202, D-200).`,
+      ...holding(pick),
       ...aheadLines(pick),
       resyncSteps(pick, who, register),
     ]) + take;
-    case "takeover": return head(`TAKE OVER ${pick.task.id} — ${pick.task.title}`, [
+    case "takeover": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `TAKE OVER ${pick.task.id} — ${pick.task.title}`, [
       `Half-built and quiet: nobody has pushed to ${pick.work} since ${new Date(pick.since).toISOString()} (queue rule 2, D-085; started by ${pick.from ?? "unknown"}).${pick.why ? ` ${pick.why}.` : ""}`,
-      `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
+      isBugTask(pick.task) ? bugAssociation(pick.task) : `Continue on the same branch and keep every commit on it. Note the takeover in ${statusAt(pick.task)}.`,
       ...holding(pick),
       ...refreshLines(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
       resumeSteps(pick.task, who, pick.work),
     ]) + take;
-    case "build": return head(`BUILD ${pick.task.id} — ${pick.task.title}`, [
+    case "build": return head(isBugTask(pick.task) ? bugTitle(pick.task) : `BUILD ${pick.task.id} — ${pick.task.title}`, [
       `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.task.branch}`,
       ...(pick.ciRunning ? ["main's CI is still running: you may start, but push nothing to main until it is green."] : []),
       ...(pick.overlaps?.length ? [`Shares owned files with open ${pick.overlaps.join(", ")} (D-309, D-314): build on your own branch in your own worktree, never in theirs. Whoever lands second merges origin/main and resolves the overlap, keeping both changes; never overwrite or revert their work.`] : []),
+      ...holding(pick),
       ...aheadLines(pick),
       ...parkedLines(pick),
       buildSteps(pick.task, who, date, pick.task.branch),
@@ -392,7 +458,7 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
         case "architect": return head(`CONTINUE: WRITE THE PACKET FOR ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, architectSteps({ ...pick, lockExists: true }, who, true)]);
         case "resync": return head(`CONTINUE: RESYNC ${pick.task.id} — ${pick.task.title}`, [intro, `Lock ${pick.lock}.`, resyncSteps({ ...pick, lockExists: true }, who, register)]);
         case "unblock": return head(`CONTINUE: UNBLOCK ${pick.task.id} — ${pick.task.title}`, [intro, `${pick.report.who} reported it ${pick.report.status}${pick.report.note ? `: ${pick.report.note}` : ""}. Lock ${pick.lock}.`, unblockSteps(pick, who)]);
-        default: return head(`CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
+        default: return head(isBugTask(pick.task) ? `CONTINUE: ${bugTitle(pick.task)}` : `CONTINUE ${pick.task.id} — ${pick.task.title}`, [intro, `Tier ${pick.task.tier} · lane ${pick.task.lane} · packet ${pick.task.packet} · branch ${pick.work}`, ...statusOnlyLines(pick), resumeSteps(pick.task, who, pick.work)]);
       }
     }
     default: throw new Error(`unknown pick kind ${pick.kind}`);
@@ -415,8 +481,18 @@ export function renderResumeCommand(name) {
   return `If your client ends this conversation, start the next one with: node scripts/next-task.mjs --claim "${name}"`;
 }
 
+/** PICKER-priority (D-509): the level of the task a pick hands out and the rule that set it, right under its NEXT line. */
+function withPriorityLine(text, pick) {
+  if (!pick?.priority?.level) return text;
+  const lines = text.split("\n");
+  const at = lines.findIndex(line => line.startsWith("NEXT: "));
+  if (at < 0) return text;
+  lines.splice(at + 1, 0, `Priority ${pick.priority.level}${pick.priority.rule ? ` (${pick.priority.rule})` : ""}. The picker hands out the highest level with eligible work first: P0, then P1, P2, P3 (D-509).`);
+  return lines.join("\n");
+}
+
 export function renderPick(pick, context) {
-  const base = renderPickLegacy(pick, context);
+  const base = withPriorityLine(renderPickLegacy(pick, context), pick);
   // D-324: work goes on while main is red; landings do not.
   let text = pick.mainRedNote ? base + "\nmain is red right now (D-324): do this work on its own branch as usual, but land nothing and merge nothing into main until main's CI is green again. Merge origin/main into your branch once it is.\n" : base;
   if (pick.releaseHold) text += `\nLive release ${pick.releaseHold.sha.slice(0, 8)} has red lights ${pick.releaseHold.lights.join(", ")}: landings only are held (D-212), not builds, fixes or packets. ${pick.releaseFix ? "This row is a registered repair. Revert the causal commit first only if evidence proves a code-only release caused the incident; never blindly revert schema or money changes. Every required CI, ownership and release gate still applies (D-370); no review is required." : "Work on your own branch and push it, but do not follow any landing instruction above until the release recovers. Only its explicitly registered repair may land."}\n`;

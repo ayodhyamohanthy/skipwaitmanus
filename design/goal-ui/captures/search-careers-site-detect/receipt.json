@@ -1,0 +1,104 @@
+{
+ "task": "SEARCH-careers-site-detect",
+ "session": "Claude Code · abf4",
+ "date": "2026-12-03",
+ "source": "Isolated Vite client (no API server) with CAREERS_SITE_ENABLED set true in the working tree only for the capture run, then restored to false. Every /api call answered from local fixtures (company acme-example, GET /api/careers-site found / null / 500). No production, no network to any company site, no sign-in or payment.",
+ "browser": "Chrome via Playwright, 1280x900 at scale 1 and 390x844 at scale 2",
+ "states": {
+  "company-careers-link": "careers page found: \"Open Acme Example's careers page\" under the jobs section",
+  "company-careers-link-keyboard-focus": "the same link reached with Tab, focus ring visible",
+  "company-no-careers-page": "no careers page known: the line is absent, nothing else changes",
+  "company-careers-check-error": "careers check failed (500): the line is absent quietly"
+ },
+ "measured": [
+  {
+   "name": "company-careers-link",
+   "viewport": {
+    "width": 1280,
+    "height": 900
+   },
+   "linkCount": 1,
+   "link": {
+    "text": "Open Acme Example’s careers page\n(opens in a new tab)",
+    "href": "https://acme-example.com/careers",
+    "accessibleName": "Open Acme Example’s careers page (opens in a new tab)",
+    "height": 44,
+    "width": 219.3125
+   },
+   "keyboardReachable": true,
+   "scrollWidth": 1280,
+   "pageErrors": []
+  },
+  {
+   "name": "company-no-careers-page",
+   "viewport": {
+    "width": 1280,
+    "height": 900
+   },
+   "linkCount": 0,
+   "link": null,
+   "keyboardReachable": null,
+   "scrollWidth": 1280,
+   "pageErrors": []
+  },
+  {
+   "name": "company-careers-check-error",
+   "viewport": {
+    "width": 1280,
+    "height": 900
+   },
+   "linkCount": 0,
+   "link": null,
+   "keyboardReachable": null,
+   "scrollWidth": 1280,
+   "pageErrors": []
+  },
+  {
+   "name": "company-careers-link",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "linkCount": 1,
+   "link": {
+    "text": "Open Acme Example’s careers page\n(opens in a new tab)",
+    "href": "https://acme-example.com/careers",
+    "accessibleName": "Open Acme Example’s careers page (opens in a new tab)",
+    "height": 44,
+    "width": 219.3125
+   },
+   "keyboardReachable": true,
+   "scrollWidth": 390,
+   "pageErrors": []
+  },
+  {
+   "name": "company-no-careers-page",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "linkCount": 0,
+   "link": null,
+   "keyboardReachable": null,
+   "scrollWidth": 390,
+   "pageErrors": []
+  },
+  {
+   "name": "company-careers-check-error",
+   "viewport": {
+    "width": 390,
+    "height": 844
+   },
+   "linkCount": 0,
+   "link": null,
+   "keyboardReachable": null,
+   "scrollWidth": 390,
+   "pageErrors": []
+  }
+ ],
+ "unverified": [
+  "signed-in journeys",
+  "real company sites",
+  "canonical skipwait.me"
+ ]
+}

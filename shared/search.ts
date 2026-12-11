@@ -9,6 +9,8 @@
 // a count, an id or a name, and it is never availability (D-176).
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
+import { companyTypoFields } from "./companyTypos";
+import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
 export const SEARCH_QUERY_MAX = 200;
@@ -19,8 +21,16 @@ export const SEARCH_JOB_LIMIT = 20;
 /** One client's requests per minute; a person typing stays far below it. */
 export const SEARCH_RATE_LIMIT = 60;
 
-/** One `q`, no other keys; the route refuses anything else. */
-export const searchQuerySchema = z.strictObject({ q: z.string().trim().min(1).max(SEARCH_QUERY_MAX) });
+/** Public query, optional preferred location, and explicit hierarchy-verdict representation. */
+export const searchQuerySchema = z.strictObject({
+  q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
+  /** Opt-in representation: older strict clients must not receive new job fields. */
+  locationDetails: z.literal("1").optional(),
+  /** SEARCH-company-typos (D-498), opt-in for the same reason: forgive a company-name typo (correctedQuery, suggestions). */
+  typos: z.literal("1").optional(),
+  /** "Search instead for …": the typed words exactly, no correction. */
+  exact: z.literal("1").optional(),
+});
 
 /** What the server decided the input is. */
 export const searchInputKindSchema = z.enum(["job-link", "company-website", "company-name", "job-title"]);
@@ -45,6 +55,8 @@ export const searchJobHitSchema = z
     publishedAt: z.string().datetime().nullable(),
     level: z.number().int().min(1).max(10),
     referrerPresence: z.enum(["present", "none"]),
+    /** Present only when locationDetails=1 requested the server's hierarchy verdict. */
+    locationMatch: z.boolean().optional(),
   })
   .strict();
 export type SearchJobHit = z.infer<typeof searchJobHitSchema>;
@@ -62,6 +74,13 @@ export const searchJobLinkSchema = z
   .strict();
 export type SearchJobLink = z.infer<typeof searchJobLinkSchema>;
 
+/** The catalog's verdict for an effective text-search location, only when locationDetails=1. */
+export const searchLocationResultSchema = z.strictObject({
+  location: preferredLocationSchema,
+  state: z.enum(["matched", "none", "unavailable"]),
+});
+export type SearchLocationResult = z.infer<typeof searchLocationResultSchema>;
+
 export const searchResponseSchema = z
   .object({
     kind: searchInputKindSchema,
@@ -75,6 +94,10 @@ export const searchResponseSchema = z
     jobs: z.array(searchJobHitSchema).max(SEARCH_JOB_LIMIT),
     /** "unavailable" when no job source is live: an empty jobs list then says nothing about the query. */
     catalogState: z.enum(["ok", "unavailable"]),
+    /** Opt-in location verdict; absent for searches without a location and URL inputs. */
+    locationResult: searchLocationResultSchema.optional(),
+    /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
+    ...companyTypoFields,
   })
   .strict();
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

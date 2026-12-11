@@ -41,7 +41,7 @@ const expire = (nowMs = NOW) => expireStalePendingReferralRequest(SEEKER, REQUES
 const exactly = (message: string) => new RegExp(`^${message}$`);
 const metadataOf = (row: Row | undefined): unknown => JSON.parse(String(row?.metadata ?? "null"));
 const claim = async () => { await claimCompanyReferralRequest(LINK_OWNER, REQUEST_ID); };
-const approve = async () => { await oneClickReviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved" }); };
+const approve = async () => { await oneClickReviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" }); };
 const pass = async () => { await oneClickReviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "declined", declineReason: "timing" }); };
 const rejectionOf = (work: Promise<void>) => work.then(() => undefined, (reason: unknown) => reason);
 
@@ -103,7 +103,7 @@ describe("withdrawing a personal-link ask its employee has not acted on", () => 
 
   it.each([
     ["a one-click approve", approve],
-    ["a review approve", async () => { await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved" }); }],
+    ["a review approve", async () => { await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" }); }],
   ])("after %s, refuses as today and the credit stays spent", async (_label, accept) => {
     await accept();
     expect(askById()?.status).toBe("approved");

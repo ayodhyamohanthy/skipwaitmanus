@@ -3,12 +3,12 @@
 // handing a password around. Run by .github/workflows/live-qa.yml after every production release and on demand.
 //
 // It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280 and
-// 390, and records the document status, title, uncaught errors, console errors, 5xx requests, 4xx requests (method and
-// path, never the query string; D-387) and sideways scroll, with a full-page screenshot. Navigation only: no click, no
-// form, no request beyond the one sign-in, never /admin, no money.
-// Output: live-qa/<role>/<route>-<width>.png, live-qa/summary.json and a Markdown table in the step summary.
+// 390, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
+// for seekers, and the Account menu, verifying Sign out without selecting it, capturing the menu, then pressing Escape.
+// It never submits a form, visits /admin or touches money.
+// Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
 // Exit 1 when a secret is missing (on every trigger, D-387), a sign-in fails, a document answers 5xx, a page throws or
-// does not load; 0 otherwise. A 4xx request is a finding, not a failure.
+// does not load, or Saved alerts/the account-menu check fails; 0 otherwise. Other 4xx requests remain findings.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -21,24 +21,27 @@ export const ORIGIN = "https://skipwait.me";
 export const ACCOUNTS = Object.freeze({
   seeker: Object.freeze({ email: "seeker@reviewer.skipwait.me", secret: "REVIEWER_SEEKER_PASSWORD" }),
   referrer: Object.freeze({ email: "referrer@reviewer.skipwait.me", secret: "REVIEWER_REFERRER_PASSWORD" }),
+  employer: Object.freeze({ email: "employer@reviewer.skipwait.me", secret: "REVIEWER_EMPLOYER_PASSWORD" }),
 });
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]),
   referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
+  employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
 
-const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, MAX_LINE = 300;
+const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
 
-/** The workflow's `roles` input: both (default), seeker or referrer. */
+/** The workflow's roles input: both keeps the original two accounts; all adds the employer. */
 export function parseRoles(value) {
   const v = value || "both";
   if (v === "both") return ["seeker", "referrer"];
-  if (v === "seeker" || v === "referrer") return [v];
-  throw new Error(`roles must be both, seeker or referrer, not "${v}"`);
+  if (v === "all") return ["seeker", "referrer", "employer"];
+  if (v === "seeker" || v === "referrer" || v === "employer") return [v];
+  throw new Error(`roles must be both, seeker, referrer, employer or all, not "${v}"`);
 }
 
 /** A plain reason for a refused sign-in. The endpoint allows 8 tries per email in 15 minutes, so nothing retries. */
@@ -51,10 +54,46 @@ export function signInMessage(status) {
 
 export const captureName = (route, width) => `${route.replace(/^\//, "").replace(/\//g, "-") || "home"}-${width}.png`;
 
+/** Opens the account menu without activating an item; returns a stable, redacted-safe failure reason or null. */
+export async function checkAccountMenu(page, captureMenu) {
+  let button;
+  try {
+    button = page.getByRole("button", { name: "Account menu", exact: true });
+    // QA-account-menu-wait: the signed-in header can render just after network idle, and an immediate check filed bugs
+    // that closed themselves minutes later (#1771, #1794, #1830, #1866). Wait up to the same limit; a button that never
+    // appears still fails below.
+    await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
+    if (!(await button.isVisible())) return "button Account menu is not visible";
+    await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
+  } catch {
+    return "button Account menu could not be opened";
+  }
+
+  let failure = null;
+  try {
+    await page.getByRole("menuitem", { name: "Sign out", exact: true }).waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS });
+  } catch {
+    failure = "Sign out menu item did not become visible within 5000 ms";
+  }
+  try {
+    await captureMenu();
+  } catch {
+    failure ??= "open account menu screenshot could not be captured";
+  }
+  try {
+    await page.keyboard.press("Escape");
+  } catch {
+    failure ??= "account menu could not be dismissed with Escape";
+  }
+  return failure;
+}
+
 /** A page's failures (which fail the run) and findings (listed only). */
 export function judgeRoute(r) {
   const fails = [], findings = [];
   if (r.navigationError) fails.push(`navigation failed: ${r.navigationError}`);
+  if (r.accountMenuError) fails.push(`account menu: ${r.accountMenuError}`);
+  if (r.savedAlertsError) fails.push(`saved alerts: ${r.savedAlertsError}`);
   if (Number.isInteger(r.status) && r.status >= 500) fails.push(`document answered ${r.status}`);
   if (r.pageErrors.length) fails.push(`uncaught error: ${r.pageErrors[0]}`);
   if (Number.isInteger(r.status) && r.status >= 400 && r.status < 500) findings.push(`document answered ${r.status}`);
@@ -127,6 +166,29 @@ async function visit(page, role, route, viewport, current, io, redact) {
   }
 }
 
+/** Reads the seeker's real Saved view without creating, pausing or removing an alert. */
+async function captureSavedAlerts(page, viewport, current, io) {
+  try {
+    const [response] = await Promise.all([
+      page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: QUIET_TIMEOUT_MS }).catch(() => null),
+      page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS }),
+    ]);
+    current.savedAlertsStatus = response?.status() ?? null;
+    if (!response?.ok()) current.savedAlertsError = response ? `GET /api/seeker-alerts answered ${response.status()}` : "GET /api/seeker-alerts failed or timed out";
+    const saved = page.locator('[data-skipwait-saved-alerts="live"]');
+    await saved.getByRole("button", { name: "New alert", exact: true }).or(saved.getByRole("alert")).first().waitFor({ state: "visible", timeout: QUIET_TIMEOUT_MS });
+    // Give the optional directory-name read time to finish; domains remain truthful if it cannot.
+    await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
+    if (viewport.width === 390) current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    const file = path.join(io.outDir, "seeker", `alerts-saved-${viewport.width}.png`);
+    await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
+    current.savedAlertsCapture = path.relative(io.outDir, file);
+    if (await saved.getByRole("alert").isVisible()) current.savedAlertsError ??= "view shows a load error";
+  } catch {
+    current.savedAlertsError ??= "view could not settle within 10000 ms";
+  }
+}
+
 /**
  * The whole run with its I/O injected: launch() -> a Playwright-like browser, fetchText(url), mkdir, writeFile,
  * appendSummary, setOutput, log and outDir. Returns { code, summary } (summary is null when nothing ran).
@@ -175,6 +237,15 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
           for (const route of ROUTES[role]) {
             current = { route, width: viewport.width, status: null, title: null, finalPath: null, sideways: false, capture: null, navigationError: null, pageErrors: [], consoleErrors: [], failedRequests: [], clientErrors: [] };
             await visit(page, role, route, viewport, current, io, redact);
+            if (!current.navigationError) {
+              if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
+              const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
+              const menuError = await checkAccountMenu(page, async () => {
+                await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
+                current.accountMenuCapture = path.relative(io.outDir, menuFile);
+              });
+              if (menuError) current.accountMenuError = menuError;
+            }
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);
             say(`${role} ${route} @${viewport.width}: ${current.status ?? "-"} ${current.fails.length ? `FAIL ${current.fails.join("; ")}` : current.findings.join("; ") || "ok"}`);
@@ -195,7 +266,7 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const passwords = { seeker: process.env.REVIEWER_SEEKER_PASSWORD ?? "", referrer: process.env.REVIEWER_REFERRER_PASSWORD ?? "" };
+  const passwords = { seeker: process.env.REVIEWER_SEEKER_PASSWORD ?? "", referrer: process.env.REVIEWER_REFERRER_PASSWORD ?? "", employer: process.env.REVIEWER_EMPLOYER_PASSWORD ?? "" };
   try {
     const { chromium } = await import("playwright");
     const { code } = await runLiveQa({

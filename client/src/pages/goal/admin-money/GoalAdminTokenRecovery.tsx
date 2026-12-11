@@ -1,7 +1,5 @@
-// Goal /admin/token-recovery (D-048-p3-admin-money). authFetch, loadHistory,
-// searchUsers and grant are copied verbatim from AdminTokenRecovery.tsx - the
-// confirmed:true guard, the support reference and the audit history all stay.
-// Only the presentation changes (packet §4.1, §4.3).
+// Recovery grants require a selected account, support reference, reason and
+// explicit confirmation; successful grants refresh their audit history.
 import { useEffect, useState, type FormEvent } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";

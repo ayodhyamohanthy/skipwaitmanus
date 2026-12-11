@@ -35,6 +35,8 @@ type AuditEntry = { file: string; kind: AuditKind; reason: string; goalCallSites
  * named components passes tone="goal".
  */
 const AUDITED: AuditEntry[] = [
+  { file: "components/location/LocationPicker.tsx", kind: "goal-styled", reason: "LOC-typeahead editable combobox uses existing Goal controls and tokens only" },
+  { file: "components/location/useLocationSuggestions.ts", kind: "behavior-only", reason: "LOC-typeahead bounded public lookup, React Query cancellation and debounce without presentation" },
   { file: "components/BetaNotice.tsx", kind: "dual-tone", goalCallSites: ["BetaBadge", "BetaNoticeLine"], reason: "beta badge and notice line; the goal tone uses goal tokens only, the kit tone serves the legacy shell" },
   { file: "components/referrer-home/ReferrerSampleRows.tsx", kind: "goal-styled", reason: "referrer-home sample rows drawn with goal tokens only" },
   { file: "components/CookieConsent.tsx", kind: "goal-styled", reason: "cookie consent banner styled with goal tokens only" },
@@ -48,6 +50,12 @@ const AUDITED: AuditEntry[] = [
   { file: "components/profile/workItems.ts", kind: "behavior-only", reason: "work-showcase contract (types, WORK_KINDS, workKindLabel, WORK_VISIBILITY_LABELS), no JSX and no className; the goal /profile and /work pages read it read-only (D-048-p3-profile)" },
   { file: "components/profile/profileVisibility.ts", kind: "behavior-only", reason: "the visibility value and its parser extracted from the kit card so the goal pages read the same rules without reaching kit styling; no JSX and no className (D-048-p3-profile, D-319 (4))" },
   { file: "components/referrer-home/referrerData.ts", kind: "behavior-only", reason: "referrer-home data loading, no UI" },
+  { file: "components/referrer-home/GoalReferralLinkPanel.tsx", kind: "goal-styled", reason: "D-089.ui referral-link panel, new and goal-native (components/goal primitives, goal tokens only), mounted by the goal /referrer-home aside only while REQUEST_INBOX_LINK_ENABLED is on (D-414 (2))" },
+  { file: "components/referrer-home/ReferrerDmKit.tsx", kind: "goal-styled", reason: "DM-KIT-contracts-ui referrer DM snippet & scannable QR code panel, goal tokens only, mounted by GoalReferrerHome only while REFERRER_DM_KIT_ENABLED is on (D-476)" },
+  { file: "components/referrer-home/ColleagueInviteCard.tsx", kind: "goal-styled", reason: "FLYWHEEL-colleague-invite default-off company-link card; Goal primitives/tokens only, no reward, contact or private request payload" },
+  { file: "components/referrer/ReferralPacket.tsx", kind: "goal-styled", reason: "D-456 REFER-packet accepted-view component, mounted by the moved goal conversation; goal tokens and GoalButton only, no kit/ui imports" },
+  { file: "components/referrer/VouchChoice.tsx", kind: "goal-styled", reason: "REFER-honest-vouch (D-511) acceptance question: two native radios with goal tokens only, no kit/ui imports; mounted by the moved goal conversation and email-review pages" },
+  { file: "components/referrer-home/referralLinkApi.ts", kind: "behavior-only", reason: "D-089.ui referral-link REST calls through referrerData's shared fetch helpers and the shared/requestInboxLink contract, no JSX and no className" },
   { file: "components/employer/employerData.ts", kind: "behavior-only", reason: "employer REST contracts (zod schemas), fetchers and stats helpers, no UI; imported read-only by the goal employer pages (D-048-p3-employer, D-276)" },
   { file: "components/employer/employerPlans.ts", kind: "behavior-only", reason: "employer plan catalogue types and price-formatting helper, no UI; imported read-only by the goal /for-companies page (D-048-p3-for-companies, D-296)" },
   { file: "components/verify/verifyApi.ts", kind: "behavior-only", reason: "work-email verify API calls, no UI" },
@@ -58,11 +66,21 @@ const AUDITED: AuditEntry[] = [
   { file: "components/developers/consoleRoute.ts", kind: "behavior-only", reason: "developer console view and URL search query parser and serializer, no UI" },
   { file: "components/developers/mcpTools.ts", kind: "behavior-only", reason: "documented MCP tools list, endpoint constant and description pairs, no UI" },
   { file: "components/admin/UnlistedDemandView.tsx", kind: "goal-styled", reason: "D-086 admission queue, read-only, goal tokens only; rendered by the goal /admin overview below its waiting counts (D-328)" },
+  { file: "components/admin/DiscoveredCompaniesView.tsx", kind: "goal-styled", reason: "D-423 read-only discovered-company additions list, goal tokens/primitives only; mounted by the goal admin overview only while DISCOVERED_REQUEST_ENABLED is on" },
   { file: "components/admin/adminApi.ts", kind: "behavior-only", reason: "admin REST contracts (zod schemas) and fetchers, no UI; imported read-only by the goal admin pages (D-048-p3-admin, D-284)" },
   { file: "components/admin/reviewCases.ts", kind: "behavior-only", reason: "review-queue case kinds, decisions and status helpers over adminApi types, no UI; imported read-only by the goal admin review page (D-048-p3-admin, D-284)" },
   { file: "components/admin/paymentReviewCopy.ts", kind: "behavior-only", reason: "payment-review copy and formatting helpers (dates, amounts, decision labels), no UI; imported read-only by the goal money pages (D-048-p3-admin-money, packet §3)" },
   { file: "components/thread/threadModel.ts", kind: "behavior-only", reason: "pure thread stage/copy helpers (STAGES, stageOf, credit and pending copy strings), 87 lines, no JSX and no className; imported read-only by the goal conversation page (D-048-p3-conversation)" },
   { file: "components/inbox/inboxThreads.ts", kind: "behavior-only", reason: "inbox data loading and threading model (zod contracts, fetchers, split logic), no UI; the goal inbox imports it read-only for the packet-mandated shared data contract carrying the pre-acceptance privacy invariants (D-048-p3-inbox)" },
+  { file: "pages/explore/UniversalSearchResults.tsx", kind: "goal-styled", reason: "SEARCH-universal results (careers-site jobs, presence label, Apply on the careers site and Ask for a referral), goal tokens and GoalButton only; /explore renders it and goal /jobs reuses it when no posted role matches a search (FIX-jobs-catalog-search, issue 1706)" },
+  { file: "pages/explore/SaveSearchAlertButton.tsx", kind: "goal-styled", reason: "ALERTS-ui \"Alert me to new matching jobs\" offer on job-title results (moved Explore, /jobs); GoalButton and goal tokens only, no kit/ui; renders nothing while ALERTS_DIGEST_ENABLED is off" },
+  { file: "components/alerts/savedJobAlertsApi.ts", kind: "behavior-only", reason: "ALERTS-ui saved job-search REST calls parsed with the shared/seekerJobAlerts contract, no JSX and no className" },
+  { file: "pages/explore/CareersPageLink.tsx", kind: "goal-styled", reason: "SEARCH-careers-site-detect official-careers link on goal company and jobs pages; goal-token link styling only, no kit/ui imports" },
+  { file: "pages/jobs/JobDescription.tsx", kind: "goal-styled", reason: "SEARCH-full-description (D-465 (6)): the posting's own text under the summary on the /jobs detail panel, new and goal-native (goal tokens and GoalButton only), behind JOB_FULL_DESCRIPTION_ENABLED (on since SEARCH-full-description-release)" },
+  { file: "pages/jobs/JobsResultsDetail.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
 ];
 
 type Read = (file: string) => string | null;

@@ -16,9 +16,14 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { fetchCompanyAccess } from "@/components/referrer-home/referrerData";
 import { referrerAccessKey } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
+import { notifyInstallSuccess } from "@/lib/appBadge";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { captureClientError, scrubSentryUrl } from "@/lib/sentry";
+import { hapticTick } from "@/lib/deviceNative";
+import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
+import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAcceptance";
+import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 
@@ -32,6 +37,9 @@ const ReviewReadySchema = z.object({
 const ReviewDecisionSchema = z.object({
   status: z.enum(["approved", "passed"]),
   declineReason: z.string().optional().nullable(),
+  // REFER-honest-vouch: an acceptance answers with the answer actually stored (a replay keeps the first one).
+  vouchBasis: vouchBasisSchema.nullish(),
+  replayed: z.boolean().optional(),
 });
 
 type Decision = "approved" | "declined";
@@ -128,7 +136,11 @@ export default function GoalEmailReviewAction() {
   const [state, setState] = useState<State>("loading");
   const [error, setError] = useState("");
   const [ethicsConfirmed, setEthicsConfirmed] = useState(false);
-  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason } | null>(null);
+  // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry or a step-up resume keeps the choice.
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
+  const [savedVouch, setSavedVouch] = useState<VouchBasis | null>(null);
+  const [decisionFailed, setDecisionFailed] = useState(false);
+  const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis } | null>(null);
 
   useEffect(() => { getTokenRef.current = getToken; }, [getToken]);
 
@@ -198,13 +210,15 @@ export default function GoalEmailReviewAction() {
   const resumeAfterStepUp = useCallback(() => {
     const pending = pendingDecision.current;
     pendingDecision.current = null;
-    if (pending) void decide(pending.decision, pending.declineReason);
+    if (pending) void decide(pending.decision, pending.declineReason, pending.vouchBasis);
     else void loadReview();
   }, [isSignedIn, params?.linkToken]);
 
-  const decide = async (decision: Decision, declineReason?: DeclineReason) => {
+  const decide = async (decision: Decision, declineReason?: DeclineReason, vouchBasis?: VouchBasis) => {
     if (!params?.linkToken) return;
+    if (decision === "approved" && !vouchBasis) return;
     setState("loading");
+    setDecisionFailed(false);
     try {
       const token = await getTokenRef.current();
       const response = await fetch(`/api/referrer-review-links/${encodeURIComponent(params.linkToken)}/decision`, {
@@ -216,14 +230,14 @@ export default function GoalEmailReviewAction() {
         },
         body: JSON.stringify({
           decision,
-          ...(decision === "approved" ? { ethicsConfirmed: true } : {}),
+          ...(decision === "approved" ? { ethicsConfirmed: true, vouchBasis } : {}),
           ...(declineReason ? { declineReason } : {}),
         }),
       });
       const payload = await readApiJson<Record<string, unknown>>(response, "This private review link is unavailable");
       if (isWorkEmailCodeRequired(response.status, payload)) {
         notifyWorkEmailCodeRequired();
-        pendingDecision.current = { decision, declineReason };
+        pendingDecision.current = { decision, declineReason, vouchBasis };
         setState("code_required");
         return;
       }
@@ -232,8 +246,15 @@ export default function GoalEmailReviewAction() {
         const message = typeof payload.error === "string" ? payload.error : "This private review action could not be completed";
         throw new Error(message);
       }
+      if (parsed.data.status === "approved") {
+        // Counted once, only for a confirmed new acceptance; the page states the answer the server stored.
+        countConfirmedVouch(readConfirmedAcceptance(payload));
+        setSavedVouch(parsed.data.vouchBasis ?? null);
+      }
       setState(parsed.data.status === "approved" ? "approved" : "passed");
+      if (parsed.data.status === "approved") notifyInstallSuccess();
     } catch (reason) {
+      setDecisionFailed(true);
       setError(getErrorMessageAndReport(reason, "email-review-decision", reviewPath));
       setState("error");
     }
@@ -298,10 +319,19 @@ export default function GoalEmailReviewAction() {
           <X className="h-4 w-4 shrink-0" aria-hidden="true" />
           {error}
         </p>
-        <div className="mt-6">
+        {decisionFailed ? (
+          // A lost response may still have committed, and this link cannot show that: the inbox reads what was saved.
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">If your decision went through, it’s in My Company Inbox.</p>
+        ) : null}
+        <div className="mt-6 grid gap-2">
           <GoalButton variant="outline" className="w-full" onClick={() => void loadReview()}>
             Try again
           </GoalButton>
+          {decisionFailed ? (
+            <GoalButton variant="ghost" className="w-full" onClick={() => go("/inbox")}>
+              Open My Company Inbox
+            </GoalButton>
+          ) : null}
         </div>
       </GoalFrame>
     );
@@ -316,6 +346,7 @@ export default function GoalEmailReviewAction() {
         <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>
+        <VouchChoice name="email-review-vouch" value={vouch} onChange={setVouch} className="mt-4" />
         <label className="mt-4 flex items-start gap-3 text-g-small text-g-ink">
           <input
             type="checkbox"
@@ -326,13 +357,13 @@ export default function GoalEmailReviewAction() {
           I’ll refer only through my company’s official process and won’t accept anything in return.
         </label>
         <div className="mt-5">
-          <GoalNextStep reason="Confirm the official process line before accepting.">
+          <GoalNextStep reason="Answer how you know this person and confirm the official process line before accepting.">
             <div className="mt-3">
               <GoalButton
                 variant="primary"
                 className="w-full"
-                disabledReason={ethicsConfirmed ? undefined : "Confirm the referral ethics line first"}
-                onClick={() => void decide("approved")}
+                disabledReason={!vouch ? VOUCH_CHOICE_REQUIRED : ethicsConfirmed ? undefined : "Confirm the referral ethics line first"}
+                onClick={() => { if (!vouch) return; hapticTick(); void decide("approved", undefined, vouch); }}
               >
                 Accept &amp; connect
               </GoalButton>
@@ -363,6 +394,9 @@ export default function GoalEmailReviewAction() {
           {accepted ? "Recorded" : "Passed"}
         </p>
         <h1 className="mt-3 text-g-display">{accepted ? "Request accepted." : "Passed privately."}</h1>
+        {accepted && savedVouch ? (
+          <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">{VOUCH_QUESTION} <span className="text-g-ink">{vouchLabel(savedVouch)}</span> · only you see this answer.</p>
+        ) : null}
         {accepted ? null : (
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">
             This referral request remains open to other verified colleagues.

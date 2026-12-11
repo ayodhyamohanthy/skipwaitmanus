@@ -1,0 +1,693 @@
+{
+  "origin": "http://127.0.0.1",
+  "graphChecks": {
+    "companyModule": "/assets/ExploreCompany-DrCJCDb0.js",
+    "graphModules": 39,
+    "companyHeadPreloads": 38,
+    "allPreloadsWithinCompanyGraph": true,
+    "companyModulePreloaded": true,
+    "landingPreloads": [],
+    "noCompanyPreloadOnLanding": true,
+    "snapshotBytes": 11872,
+    "htmlSnapshotValidated": true
+  },
+  "fixtureOnly": true,
+  "performanceBudgetClaim": false,
+  "runs": [
+    {
+      "width": 390,
+      "status": 200,
+      "detailHeldWhileScreenshot": true,
+      "heldRequestCount": 1,
+      "heldState": {
+        "heading": "Acme",
+        "htmlSnapshotPresent": true,
+        "reactSnapshotReplaced": true,
+        "viewport": 390,
+        "scrollWidth": 390,
+        "localStorage": [],
+        "sessionStorage": [],
+        "storageWrites": [],
+        "indexedDbNames": [],
+        "headModulePreloads": [
+          "/assets/ExploreCompany-DrCJCDb0.js",
+          "/assets/GoalAppShell-B467EQCp.js",
+          "/assets/companyDemand-DslOQxbV.js",
+          "/assets/careersSite-Cr0LB6o7.js",
+          "/assets/jobCatalog-CjEIr101.js",
+          "/assets/companyDirectory-BvDVvjp9.js",
+          "/assets/companyOpportunities-40wleaWq.js",
+          "/assets/companyOpportunities-CHdz6V3q.js",
+          "/assets/iso-C0AK8WG2.js",
+          "/assets/flags-C2vlJpte.js",
+          "/assets/seo-TpiShMxE.js",
+          "/assets/useAskComposer-B6klt0QM.js",
+          "/assets/GoalField-pItMch91.js",
+          "/assets/check-CHF3CDpN.js",
+          "/assets/circle-alert-BS1ELbhA.js",
+          "/assets/GoalDrawer-CkAI0Mmc.js",
+          "/assets/x-Dj_y7f4h.js",
+          "/assets/jobLevel-CeQ9pCTE.js",
+          "/assets/whyMe-DwNvKZlB.js",
+          "/assets/GoalFilterChip-q2Xt6Xsh.js",
+          "/assets/workItems-DiCs18jj.js",
+          "/assets/info-e6qh2Uq2.js",
+          "/assets/lock-CNY-_kUu.js",
+          "/assets/openAskSlots-BMnr4Hzn.js",
+          "/assets/planEntitlements-BNdnFdKN.js",
+          "/assets/alerts-BcdseBD7.js",
+          "/assets/useOnlineStatus-DXAr9TN6.js",
+          "/assets/verifyApi-DC9g2erJ.js",
+          "/assets/referralUrl-Bfngu23u.js",
+          "/assets/askPrefill-Bg_rPRsy.js",
+          "/assets/resumeUpload-BYbuUEI_.js",
+          "/assets/plansCatalogApi-BnWS6KWI.js",
+          "/assets/billingCatalog-CDOw754-.js",
+          "/assets/planFamily-CZsNMLBf.js",
+          "/assets/referrerPresenceCopy-BMNQA5TN.js",
+          "/assets/referralBonus-D31319ss.js",
+          "/assets/lock-keyhole-DlSNvJw-.js",
+          "/assets/arrow-right-BsSuXGj_.js"
+        ]
+      },
+      "screenshot": "company-held-390.png",
+      "notFound": {
+        "visible": true,
+        "oldHeadingCount": 0,
+        "askActionCount": 0,
+        "detailRequested": 1,
+        "detailCompleted": 1
+      },
+      "pageErrors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Query Error] u: This door doesn't lead anywhere\n    at C (http://127.0.0.1/assets/companyDirectory-BvDVvjp9.js:1:855)"
+      ],
+      "blocked": [],
+      "auth": [
+        {
+          "status": 200,
+          "batched": true,
+          "jsonNull": true,
+          "signedOut": true
+        }
+      ]
+    },
+    {
+      "width": 1280,
+      "status": 200,
+      "detailHeldWhileScreenshot": true,
+      "heldRequestCount": 1,
+      "heldState": {
+        "heading": "Acme",
+        "htmlSnapshotPresent": true,
+        "reactSnapshotReplaced": true,
+        "viewport": 1280,
+        "scrollWidth": 1280,
+        "localStorage": [],
+        "sessionStorage": [],
+        "storageWrites": [],
+        "indexedDbNames": [],
+        "headModulePreloads": [
+          "/assets/ExploreCompany-DrCJCDb0.js",
+          "/assets/GoalAppShell-B467EQCp.js",
+          "/assets/companyDemand-DslOQxbV.js",
+          "/assets/careersSite-Cr0LB6o7.js",
+          "/assets/jobCatalog-CjEIr101.js",
+          "/assets/companyDirectory-BvDVvjp9.js",
+          "/assets/companyOpportunities-40wleaWq.js",
+          "/assets/companyOpportunities-CHdz6V3q.js",
+          "/assets/iso-C0AK8WG2.js",
+          "/assets/flags-C2vlJpte.js",
+          "/assets/seo-TpiShMxE.js",
+          "/assets/useAskComposer-B6klt0QM.js",
+          "/assets/GoalField-pItMch91.js",
+          "/assets/check-CHF3CDpN.js",
+          "/assets/circle-alert-BS1ELbhA.js",
+          "/assets/GoalDrawer-CkAI0Mmc.js",
+          "/assets/x-Dj_y7f4h.js",
+          "/assets/jobLevel-CeQ9pCTE.js",
+          "/assets/whyMe-DwNvKZlB.js",
+          "/assets/GoalFilterChip-q2Xt6Xsh.js",
+          "/assets/workItems-DiCs18jj.js",
+          "/assets/info-e6qh2Uq2.js",
+          "/assets/lock-CNY-_kUu.js",
+          "/assets/openAskSlots-BMnr4Hzn.js",
+          "/assets/planEntitlements-BNdnFdKN.js",
+          "/assets/alerts-BcdseBD7.js",
+          "/assets/useOnlineStatus-DXAr9TN6.js",
+          "/assets/verifyApi-DC9g2erJ.js",
+          "/assets/referralUrl-Bfngu23u.js",
+          "/assets/askPrefill-Bg_rPRsy.js",
+          "/assets/resumeUpload-BYbuUEI_.js",
+          "/assets/plansCatalogApi-BnWS6KWI.js",
+          "/assets/billingCatalog-CDOw754-.js",
+          "/assets/planFamily-CZsNMLBf.js",
+          "/assets/referrerPresenceCopy-BMNQA5TN.js",
+          "/assets/referralBonus-D31319ss.js",
+          "/assets/lock-keyhole-DlSNvJw-.js",
+          "/assets/arrow-right-BsSuXGj_.js"
+        ]
+      },
+      "screenshot": "company-held-1280.png",
+      "notFound": {
+        "visible": true,
+        "oldHeadingCount": 0,
+        "askActionCount": 0,
+        "detailRequested": 1,
+        "detailCompleted": 1
+      },
+      "pageErrors": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 404 (Not Found)",
+        "[API Query Error] u: This door doesn't lead anywhere\n    at C (http://127.0.0.1/assets/companyDirectory-BvDVvjp9.js:1:855)"
+      ],
+      "blocked": [],
+      "auth": [
+        {
+          "status": 200,
+          "batched": true,
+          "jsonNull": true,
+          "signedOut": true
+        }
+      ]
+    }
+  ],
+  "startedAt": "2026-12-04T12:00:47.678Z",
+  "pass": true,
+  "requests": [
+    {
+      "method": "GET",
+      "path": "/explore/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/index-DTIYq0bY.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/index-CkxQG6ek.css",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/ExploreCompany-DrCJCDb0.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalAppShell-B467EQCp.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jobCatalog-CjEIr101.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyDemand-DslOQxbV.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/careersSite-Cr0LB6o7.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyDirectory-BvDVvjp9.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyOpportunities-40wleaWq.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyOpportunities-CHdz6V3q.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/iso-C0AK8WG2.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/flags-C2vlJpte.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/seo-TpiShMxE.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/useAskComposer-B6klt0QM.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalField-pItMch91.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/check-CHF3CDpN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/circle-alert-BS1ELbhA.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalDrawer-CkAI0Mmc.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/x-Dj_y7f4h.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jobLevel-CeQ9pCTE.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/whyMe-DwNvKZlB.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalFilterChip-q2Xt6Xsh.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/workItems-DiCs18jj.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/info-e6qh2Uq2.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/lock-CNY-_kUu.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/openAskSlots-BMnr4Hzn.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/planEntitlements-BNdnFdKN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/alerts-BcdseBD7.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/useOnlineStatus-DXAr9TN6.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/verifyApi-DC9g2erJ.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referralUrl-Bfngu23u.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/askPrefill-Bg_rPRsy.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/resumeUpload-BYbuUEI_.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/plansCatalogApi-BnWS6KWI.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/billingCatalog-CDOw754-.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/planFamily-CZsNMLBf.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referrerPresenceCopy-BMNQA5TN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referralBonus-D31319ss.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/lock-keyhole-DlSNvJw-.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/arrow-right-BsSuXGj_.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/trpc/auth.me",
+      "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D"
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-demand/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme/opportunities",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme/jobs",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/explore/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/index-DTIYq0bY.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/index-CkxQG6ek.css",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/ExploreCompany-DrCJCDb0.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalAppShell-B467EQCp.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyDemand-DslOQxbV.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jobCatalog-CjEIr101.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/careersSite-Cr0LB6o7.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyDirectory-BvDVvjp9.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyOpportunities-40wleaWq.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/companyOpportunities-CHdz6V3q.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/iso-C0AK8WG2.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/flags-C2vlJpte.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/seo-TpiShMxE.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/useAskComposer-B6klt0QM.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalField-pItMch91.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/check-CHF3CDpN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/circle-alert-BS1ELbhA.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalDrawer-CkAI0Mmc.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/x-Dj_y7f4h.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jobLevel-CeQ9pCTE.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/whyMe-DwNvKZlB.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/GoalFilterChip-q2Xt6Xsh.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/workItems-DiCs18jj.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/info-e6qh2Uq2.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/lock-CNY-_kUu.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/openAskSlots-BMnr4Hzn.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/planEntitlements-BNdnFdKN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/alerts-BcdseBD7.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/useOnlineStatus-DXAr9TN6.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/verifyApi-DC9g2erJ.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referralUrl-Bfngu23u.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/askPrefill-Bg_rPRsy.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/resumeUpload-BYbuUEI_.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/plansCatalogApi-BnWS6KWI.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/billingCatalog-CDOw754-.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/planFamily-CZsNMLBf.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referrerPresenceCopy-BMNQA5TN.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/referralBonus-D31319ss.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/lock-keyhole-DlSNvJw-.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/arrow-right-BsSuXGj_.js",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/trpc/auth.me",
+      "query": "?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D"
+    },
+    {
+      "method": "GET",
+      "path": "/api/company-demand/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme/opportunities",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme/jobs",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/api/companies/acme",
+      "query": ""
+    },
+    {
+      "method": "GET",
+      "path": "/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+      "query": ""
+    }
+  ],
+  "finishedAt": "2026-12-04T12:01:04.294Z"
+}

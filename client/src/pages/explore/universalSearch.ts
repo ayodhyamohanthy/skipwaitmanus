@@ -5,6 +5,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { DiscoveredCompany } from "@shared/companies";
+import type { CompanyTypoSuggestion } from "@shared/companyTypos";
 import { searchQuerySchema, searchResponseSchema, type SearchJobHit, type SearchJobLink, type SearchResponse } from "@shared/search";
 import { readApiJson } from "@/lib/apiResponse";
 
@@ -19,12 +20,22 @@ export const isUniversalSearchInvalid = (error: unknown): boolean => error insta
 /** The route's own contract, read client-side so a query it would refuse is never sent (no silent truncation). */
 const acceptedByRoute = (q: string) => searchQuerySchema.safeParse({ q }).success;
 
-/** One `q`, trimmed; the response is parsed with the route's own strict schema. */
-export async function fetchUniversalSearch(query: string): Promise<SearchResponse> {
+/**
+ * SEARCH-company-typos (D-498): "correct" asks for typo help (typos=1) and "exact" for the typed words only
+ * ("Search instead for …"). Only a caller that shows the correction line asks: a correction is never silent.
+ */
+export type UniversalSearchTypos = "off" | "correct" | "exact";
+
+/** One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema. */
+export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off"): Promise<SearchResponse> {
   const q = query.trim();
+  const loc = location.trim();
+  const params: Record<string, string> = loc ? { q, loc, locationDetails: "1" } : { q };
+  if (typos !== "off") params.typos = "1";
+  if (typos === "exact") params.exact = "1";
   let response: Response;
   try {
-    response = await fetch(`/api/search?${new URLSearchParams({ q }).toString()}`, { credentials: "same-origin" });
+    response = await fetch(`/api/search?${new URLSearchParams(params).toString()}`, { credentials: "same-origin" });
   } catch {
     throw new Error(SEARCH_ERROR);
   }
@@ -53,6 +64,8 @@ export interface UniversalSearchState {
   status: UniversalSearchStatus;
   /** The trimmed query the state answers (empty while idle). */
   query: string;
+  /** D-441: the location the answer ranked first ("" for none). */
+  location?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -67,6 +80,10 @@ export interface UniversalSearchState {
   jobs: SearchJobHit[];
   /** "unavailable" when no job source is live: an empty `jobs` then says nothing about the query. */
   catalogState: "ok" | "unavailable";
+  /** D-498: the company the results are for when the server corrected a clear typo; null or absent otherwise. */
+  correctedQuery?: string | null;
+  /** D-498: up to three companies the seeker may have meant, when no one was clearly meant; absent means none. */
+  didYouMean?: readonly CompanyTypoSuggestion[];
   /** The settled query got an answer with no company, no job and no resolved link. */
   noMatch: boolean;
   /** Set only while status is "invalid". */
@@ -75,21 +92,29 @@ export interface UniversalSearchState {
   retry(): void;
 }
 
-/** Debounced 250 ms, at least one non-space character; a failed request is the error state, never a fake empty answer. */
-export function useUniversalSearch(input: string, enabled: boolean): UniversalSearchState {
+/**
+ * Debounced 250 ms, at least one non-space character; a failed request is the error state, never a fake empty answer.
+ * `typos` (D-498): `exactQuery` is the query the seeker chose to search exactly; only that query skips correction.
+ */
+export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = "", typos?: { exactQuery: string | null }): UniversalSearchState {
   const typed = input.trim();
   const query = useDebounced(typed, UNIVERSAL_SEARCH_DEBOUNCE_MS);
+  const location = preferredLocation.trim();
+  const mode: UniversalSearchTypos = !typos ? "off" : typos.exactQuery !== null && typos.exactQuery.trim() === query ? "exact" : "correct";
   const result = useQuery({
-    queryKey: ["universal-search", query] as const,
-    queryFn: () => fetchUniversalSearch(query),
+    // The key gains the mode only when a caller asks for typo help, so every other caller's cache is unchanged.
+    queryKey: (mode === "off" ? ["universal-search", query, location] : ["universal-search", query, location, mode]) as readonly string[],
+    queryFn: () => fetchUniversalSearch(query, location, mode),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
   });
   const retry = () => { void result.refetch(); };
   const empty = {
+    location,
     kind: null, suggestions: [] as SearchResponse["companies"], discovered: [] as DiscoveredCompany[],
-    jobLink: null, jobs: [] as SearchJobHit[], catalogState: "unavailable" as const, noMatch: false, retry,
+    jobLink: null, jobs: [] as SearchJobHit[], catalogState: "unavailable" as const,
+    correctedQuery: null, didYouMean: [] as CompanyTypoSuggestion[], noMatch: false, retry,
   };
   if (!enabled || typed.length === 0) return { status: "idle", query: "", ...empty };
   if (query === typed && !acceptedByRoute(query)) return { status: "invalid", invalidReason: "too-long", query, ...empty };
@@ -100,7 +125,8 @@ export function useUniversalSearch(input: string, enabled: boolean): UniversalSe
   // A degraded discovery answer is not a no-match: worldwide search was limited, so empty here says nothing.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded";
   return {
-    status: "ready", query, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
-    discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState, noMatch, retry,
+    status: "ready", query, location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
+    correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
   };
 }

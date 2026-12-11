@@ -7,9 +7,16 @@ import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GoalVerifiedMark, useOnlineStatus } from "@/components/goal";
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
+import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
+import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
+import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
+import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
+import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
+import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
+import { GoalImpactCard } from "./GoalImpactCard";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 
 export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
@@ -84,7 +91,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
             const fit = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
             return (
               <li key={item.id} className="min-w-0">
-                <Link href={`/queue?request=${item.id}`} aria-label={`Private referral request · Ref-${1000 + item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
+                <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
                   <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
@@ -124,6 +131,41 @@ function ReverifyNotice({ companyName, daysLeft }: { companyName: string; daysLe
       </span>
       <GoalButton variant="ghost" size="sm" asChild><Link href="/verify">Re-verify</Link></GoalButton>
     </div>
+  );
+}
+
+/**
+ * FIRSTVISIT-hired-ending (packet §2.22): the wall shows only the notes a seeker let this referrer keep, which is the
+ * seeker's choice, while `total` counts every note delivered (server/db.ts listReferrerThankYous). Each one is also a
+ * message in its conversation, so the rest are named here by count with the way to read them, never quoted.
+ */
+function ThankYouNotes({ wall }: { wall: ReferrerHomeData["thankYous"] }) {
+  const notes = wall?.thankYous ?? [];
+  const elsewhere = Math.max(0, (wall?.total ?? 0) - notes.length);
+  const inbox = <Link href="/inbox" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Open your inbox</Link>;
+  if (notes.length === 0) {
+    if (elsewhere === 0) return <p className="mt-3 text-g-meta text-g-ink-2">Notes from people you help will appear here. Only you can see them.</p>;
+    return (
+      <>
+        <p className="mt-3 text-g-meta text-g-ink-2">{elsewhere === 1 ? "1 thank-you is in its conversation." : `${elsewhere} thank-yous are in their conversations.`}</p>
+        {inbox}
+      </>
+    );
+  }
+  return (
+    <>
+      <ul className="mt-3 grid gap-2">
+        {notes.map(note => (
+          <li key={note.id} className="rounded-g-tile bg-g-surface-sunken p-3 text-g-meta text-g-ink">“{note.message}”<footer className="mt-2 text-g-meta text-g-ink-3">{[note.seekerName, note.roleTitle].filter(Boolean).join(" · ")}</footer></li>
+        ))}
+      </ul>
+      {elsewhere > 0 ? (
+        <>
+          <p className="mt-3 text-g-meta text-g-ink-2">{elsewhere === 1 ? "1 more is in its conversation." : `${elsewhere} more are in their conversations.`}</p>
+          {inbox}
+        </>
+      ) : null}
+    </>
   );
 }
 
@@ -234,19 +276,19 @@ export default function GoalReferrerHome() {
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private thank-you notes">
                   <h2 className="text-g-label font-semibold text-g-ink">Thank-you notes</h2>
                   <p className="mt-1 text-g-meta text-g-ink-3">Private to you</p>
-                  {(home.data?.thankYous?.thankYous ?? []).length === 0 ? <p className="mt-3 text-g-meta text-g-ink-2">Notes from people you help will appear here. Only you can see them.</p> : (
-                    <ul className="mt-3 grid gap-2">
-                      {(home.data?.thankYous?.thankYous ?? []).map(note => (
-                        <li key={note.id} className="rounded-g-tile bg-g-surface-sunken p-3 text-g-meta text-g-ink">“{note.message}”<footer className="mt-2 text-g-meta text-g-ink-3">{[note.seekerName, note.roleTitle].filter(Boolean).join(" · ")}</footer></li>
-                      ))}
-                    </ul>
-                  )}
+                  <ThankYouNotes wall={home.data?.thankYous ?? null} />
                 </section>
+                {COLLEAGUE_INVITE_ENABLED ? <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} /> : (
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
                   <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
                   <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
                   <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
                 </section>
+                )}
+                {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
+                {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
+                {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
+                {REFERRER_DM_KIT_ENABLED ? <ReferrerDmKit companyName={company?.name ?? home.data?.access.domain ?? "your company"} /> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">
                   <h2 className="text-g-label font-semibold text-g-ink">Your private record</h2>
                   <dl className="mt-3 grid grid-cols-2 gap-3">
@@ -257,6 +299,7 @@ export default function GoalReferrerHome() {
                   </dl>
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
+                <GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} />
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
                   {view.paused ? <><Play className="size-4" aria-hidden="true" />Resume referral requests</> : <><Pause className="size-4" aria-hidden="true" />Pause referral requests</>}
                 </GoalButton>

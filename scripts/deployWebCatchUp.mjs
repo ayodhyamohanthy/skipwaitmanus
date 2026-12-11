@@ -11,9 +11,9 @@
 // web's commit is readable, differs from the head and is an ancestor of it; no Deploy Web run for the
 // head is already queued or running; and a commit since the live one touches Deploy Web's own push
 // paths (read from deploy-pages.yml, never copied).
-import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
+import { boundedGitReader } from "./provenanceGitOutput.mjs";
 
 const FULL_SHA = /^[0-9a-f]{40}$/;
 const SITE = "https://skipwait.me/";
@@ -64,7 +64,7 @@ export function decideCatchUp(c) {
   return { deploy: true, notice: false, reason: `live ${c.liveSha} is behind ${c.ciHead} with ${web.length} web-path file(s) changed, e.g. ${web[0]}` };
 }
 
-const git = (...args) => execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = boundedGitReader();
 
 async function activeDeployFor(sha, env) {
   const url = `${env.GITHUB_API_URL || "https://api.github.com"}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/deploy-pages.yml/runs?head_sha=${sha}&per_page=50`;

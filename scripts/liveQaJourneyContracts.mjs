@@ -45,6 +45,9 @@ const ledgerProjection = z.object({ entries: z.array(z.object({
   reference: z.object({ type: z.string().min(1).max(40), id: z.string().min(1).max(80) }).nullable(),
   createdAt: z.iso.datetime(),
 })) });
+const seekerRequestsProjection = z.object({ requests: z.array(z.object({
+  id: positiveId, status: z.string().min(1), pitch: z.string().nullish(), companyDomain: z.string().nullish(),
+})) });
 const moneyExpectation = z.object({ spend: z.boolean(), refund: z.boolean(), walletDelta: z.number().int().optional() });
 const lockedAttachment = z.strictObject({
   mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish(), availability: z.literal("after_claim"),
@@ -108,6 +111,12 @@ export function freeWallet(body) {
   const parsed = freeWalletProjection.safeParse(body);
   if (!parsed.success) return null;
   return { total: parsed.data.summary.totalAvailable, free: parsed.data.summary.monthlyCreditsRemaining };
+}
+
+/** The demo seeker's own requests (GET /api/company-referrals/mine): only id, status, note and company are read. */
+export function seekerRequests(body) {
+  const parsed = seekerRequestsProjection.safeParse(body);
+  return parsed.success ? parsed.data.requests : null;
 }
 
 /** Parse consumed public ledger fields, never provider or internal idempotency fields. */

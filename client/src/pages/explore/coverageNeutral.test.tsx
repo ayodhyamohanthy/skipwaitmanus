@@ -164,7 +164,8 @@ describe("composer routing presentation (D-176, D-180)", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Ask for a referral" }));
     const field = await screen.findByLabelText("Job link");
     fireEvent.change(field, { target: { value: "https://careers.wipro.com/jobs/1234567-product-designer" } });
-    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe(quoteStatus === "pending" ? "Pricing this ask…" : "We could not price this ask"));
+    // BUG-2030: a 5xx is retried twice (500 ms, then 1 s) before the error shows.
+    await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe(quoteStatus === "pending" ? "Pricing this ask…" : "We could not price this ask"), { timeout: 5_000 });
     fireEvent.keyDown(field, { key: "Enter", metaKey: true });
     fireEvent.keyDown(field, { key: "Enter", ctrlKey: true });
     expect(sentPosts(fetchMock)).toHaveLength(0);

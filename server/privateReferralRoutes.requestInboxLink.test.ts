@@ -1,3 +1,5 @@
+import type * as ReferralTitleModule from "./referralTitle";
+vi.mock("./referralTitle", async original => ({ ...await original<typeof ReferralTitleModule>(), resolveReferralRoleTitle: vi.fn(async () => null) }));
 // D-089.server (packet docs/plans/D-089-request-inbox.md §5.1; rulings D-327 and D-398): the
 // request-inbox link's server half, through the real routes and real server/db.ts calls over the
 // in-memory database. The switch is forced each way with a getter mock, so one file proves both
@@ -7,10 +9,11 @@ import request from "supertest";
 import { eq, getTableColumns, getTableName, type Column } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { askInviteLinks, jobs, operationalActivityLogs, profiles, referralAvailabilitySlots, referralRequestPasses, referralRequests, referralTransitionEvents, referrerFastTrackLinks, users, verifiedLoginAliases } from "../drizzle/schema";
+import { askInviteLinks, jobs, notifications, operationalActivityLogs, profiles, referralAvailabilitySlots, referralRequestPasses, referralRequests, referralReviewDeliveries, referralTransitionEvents, referrerFastTrackLinks, tokenBalances, tokenTransactions, users, verifiedLoginAliases } from "../drizzle/schema";
 import { publicReferralLinkSchema } from "../shared/requestInboxLink";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
-import { deactivateReferrerFastTrackLink, getOrCreateReferrerFastTrackLink, getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink, listCompanyReferralInboxByState, resumeReferrerFastTrackLink } from "./db";
+import { createCompanyReferralRequest, deactivateReferrerFastTrackLink, getOrCreateReferrerFastTrackLink, getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink, listCompanyReferralInboxByState, resumeReferrerFastTrackLink } from "./db";
+import { PERSONAL_LINK_UNAVAILABLE } from "./blockedPairs";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { setReferrerScreenName } from "./referrerScreenName";
 
@@ -55,6 +58,10 @@ function seed(over: { asks?: Row[]; events?: Row[]; slots?: Row[]; invites?: Row
     [referralAvailabilitySlots, over.slots ?? []],
     [askInviteLinks, over.invites ?? []],
     [referralRequestPasses, []],
+    [tokenBalances, [full(tokenBalances, { id: 81, userId: SEEKER, role: "job_seeker", balance: 2, monthlyCreditsRemaining: 2, monthlyAllowance: 3, monthlyCycleKey: "2026-11", plan: "free" })]],
+    [tokenTransactions, []],
+    [notifications, []],
+    [referralReviewDeliveries, []],
     [operationalActivityLogs, []],
   ]);
 }
@@ -80,12 +87,13 @@ function enforceUniqueAliasOnUpdate() {
 }
 
 const activity: Array<{ action: string; metadata?: Record<string, unknown> }> = [];
-function appFor() {
+function appFor(createRequest: typeof createCompanyReferralRequest = createCompanyReferralRequest) {
   const app = express();
   app.use(express.json());
   registerPrivateReferralRoutes(app, {
     resolveIdentity: async (req: express.Request) => (req.header("x-test-user") ? { account: { id: Number(req.header("x-test-user")), openId: `person-${req.header("x-test-user")}` } } : undefined),
     getOrCreateReferrerFastTrackLink, getPublicReferrerFastTrackLink, getPublicReferrerFastTrackVanityLink, deactivateReferrerFastTrackLink, resumeReferrerFastTrackLink,
+    createCompanyReferralRequest: createRequest,
     setReferrerScreenName: (userId: number, input: { screenName: string }) => setReferrerScreenName(userId, input),
     listCompanyReferralInbox: async () => [],
     recordActivity: async (input: { action: string; metadata?: Record<string, unknown> }) => { activity.push(input); },
@@ -285,6 +293,58 @@ describe("with the switch on", () => {
     expect(moved.companyDomain).toBe("globex.com");
     expect(moved.vanityAlias).toMatch(/^ref-[0-9a-f]{10}$/);
     expect(moved.vanityAlias).not.toBe(GENERATED);
+  });
+
+  it("T11 (D-398): an already-open vanity form refuses after its recipient changes companies, without side effects", async () => {
+    const createRequest = vi.fn(createCompanyReferralRequest);
+    const app = appFor(createRequest);
+    const chosen = await request(app).put("/api/referrer-fast-track/me/screen-name").set(as(REFERRER)).send({ screenName: "skyline-dev" });
+    expect(chosen.status).toBe(200);
+
+    // The public payload is the data a seeker already has in an open vanity landing/form.
+    const openedForm = await request(app).get("/api/referrer-fast-track/vanity/acme/skyline-dev");
+    expect(openedForm.status).toBe(200);
+    expect(openedForm.body.link).toEqual({ companyDomain: "acme.com", isActive: true, screenName: "skyline-dev" });
+
+    // The same person verifies at a new company before submit. D-398 keeps their chosen name,
+    // but the old company's vanity URL must no longer resolve to them (or a different person).
+    await store.db.update(profiles).set({ workEmailDomain: "globex.com" }).where(eq(profiles.userId, REFERRER));
+    await store.db.update(verifiedLoginAliases).set({ normalizedVerifiedEmail: "riya.referrer@globex.com" }).where(eq(verifiedLoginAliases.canonicalUserId, REFERRER));
+    const moved = await getOrCreateReferrerFastTrackLink(REFERRER);
+    expect(moved).toMatchObject({ companyDomain: "globex.com", vanityAlias: "skyline-dev", isActive: true });
+    expect((await request(app).get("/api/referrer-fast-track/vanity/acme/skyline-dev")).status).toBe(404);
+
+    const beforeSubmit = {
+      jobs: store.rows(jobs),
+      requests: store.rows(referralRequests),
+      wallets: store.rows(tokenBalances),
+      ledger: store.rows(tokenTransactions),
+      notifications: store.rows(notifications),
+      deliveryOutbox: store.rows(referralReviewDeliveries),
+    };
+    const submitted = await request(app)
+      .post("/api/company-referrals")
+      .set(as(SEEKER))
+      .set("Idempotency-Key", "d089-t11-stale-link-0001")
+      .send({
+        targetRoleUrl: "https://careers.acme.com/jobs/design",
+        attachmentIds: [77],
+        candidateMessage: "A specific note about the role.",
+        fastTrackCompanySlug: "acme",
+        fastTrackAlias: openedForm.body.link.screenName,
+      });
+
+    expect(submitted.status).toBe(400);
+    expect(submitted.body).toEqual({ error: PERSONAL_LINK_UNAVAILABLE });
+    expect(createRequest).toHaveBeenCalledOnce();
+    expect(createRequest).toHaveBeenCalledWith(SEEKER, expect.objectContaining({ fastTrackCompanySlug: "acme", fastTrackAlias: "skyline-dev" }));
+    expect(store.rows(jobs)).toEqual(beforeSubmit.jobs);
+    expect(store.rows(referralRequests)).toEqual(beforeSubmit.requests);
+    expect(store.rows(tokenBalances)).toEqual(beforeSubmit.wallets);
+    expect(store.rows(tokenTransactions)).toEqual(beforeSubmit.ledger);
+    expect(store.rows(notifications)).toEqual(beforeSubmit.notifications);
+    expect(store.rows(referralReviewDeliveries)).toEqual(beforeSubmit.deliveryOutbox);
+    expect(activity.map(item => item.action)).not.toContain("company_referral.created");
   });
 
   it("T12 (regression pin): a company slug that does not match the alias's company refuses", async () => {

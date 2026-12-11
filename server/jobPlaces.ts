@@ -1,0 +1,278 @@
+import { locationTerms } from "../shared/jobLocation";
+import { loadGazetteer, type GazetteerIndex, type GazetteerPlace } from "./gazetteer";
+
+export interface ResolvedJobPlaces {
+  readonly placeIds: readonly number[];
+  readonly remote: boolean;
+}
+
+/** The one filter option a source location belongs to (FIRSTVISIT-location-facets, packet §2.18).
+ * `place`: one gazetteer place, labelled as the location box labels it. `name`: one name several real places
+ * share ("Dublin"), grouped without choosing one (D-464). `text`: unresolved source text, kept as written. */
+export interface JobPlaceOption {
+  readonly label: string;
+  readonly kind: "place" | "name" | "remote" | "text";
+  /** Folded place name, so a shared-name option can take in its own places. */
+  readonly name: string | null;
+  readonly city: boolean;
+}
+
+/** What a location query tests, exactly as `matcher` evaluates it. */
+export interface CompiledPlaceQuery {
+  readonly remoteOnly: boolean;
+  readonly requireRemote: boolean;
+  readonly placeIds: readonly number[];
+  /** Folded whole-word terms looked for in each source location (see `foldPlaceText`). */
+  readonly rawTerms: readonly string[];
+}
+
+export interface JobPlaceResolver {
+  resolve(locations: readonly string[], workMode?: string): ResolvedJobPlaces;
+  matcher(query: string): (locations: readonly string[], workMode?: string) => boolean;
+  compile(query: string): CompiledPlaceQuery;
+  option(location: string): JobPlaceOption | null;
+}
+
+type Place = Readonly<GazetteerPlace>;
+type PlaceContext = { readonly place: Place; readonly ancestors: readonly Place[]; readonly terms: ReadonlySet<string> };
+
+const marks = new RegExp("\\p{M}", "gu");
+const nonLetters = new RegExp("[^\\p{L}\\p{N}]+", "gu");
+const remoteWord = new RegExp("(^|[^\\p{L}\\p{N}])remote($|[^\\p{L}\\p{N}])", "iu");
+/** Case, accents and punctuation folded the way the matcher compares source text. */
+export const foldPlaceText = (value: string): string => value.normalize("NFKD").replace(marks, "").toLowerCase().replace(nonLetters, " ").trim();
+const fold = foldPlaceText;
+const normalizedTerms = (value: string): readonly string[] => Array.from(new Set([
+  fold(value), ...locationTerms(value).map(fold),
+].filter(Boolean)));
+
+// What boards send when they have no place at all. Dropped at sync and never offered as a filter.
+const PLACEHOLDERS = new Set(["location", "locations", "tbd", "tba", "n a", "na", "none", "null", "undefined",
+  "unknown", "not specified", "unspecified", "to be determined", "to be announced"]);
+export function isPlaceholderLocation(value: string): boolean {
+  const folded = fold(value);
+  return !folded || PLACEHOLDERS.has(folded);
+}
+
+// The province and state codes postal addresses use. GeoNames' US admin1 codes are already the USPS codes.
+const PROVINCE_CODES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
+  CA: { "Alberta": "AB", "British Columbia": "BC", "Manitoba": "MB", "New Brunswick": "NB", "Newfoundland and Labrador": "NL",
+    "Nova Scotia": "NS", "Northwest Territories": "NT", "Nunavut": "NU", "Ontario": "ON", "Prince Edward Island": "PE",
+    "Quebec": "QC", "Saskatchewan": "SK", "Yukon": "YT" },
+  AU: { "New South Wales": "NSW", "Victoria": "VIC", "Queensland": "QLD", "Western Australia": "WA", "South Australia": "SA",
+    "Tasmania": "TAS", "Australian Capital Territory": "ACT", "Northern Territory": "NT" },
+};
+// The everyday names job boards write for a country whose gazetteer name differs ("London, UK", "Seoul, Korea").
+const COUNTRY_NAMES: Readonly<Record<string, readonly string[]>> = {
+  GB: ["UK", "Great Britain"], KR: ["Korea", "Republic of Korea"], AE: ["UAE"], CZ: ["Czech Republic"],
+  US: ["United States of America"], TR: ["Türkiye"],
+};
+/** Names a place also answers to: a region's postal code, a country's everyday name or name without "The". */
+function extraNames(place: Place): readonly string[] {
+  if (place.kind === "country") {
+    return [...(/^the\s+/i.test(place.name) ? [place.name.replace(/^the\s+/i, "")] : []), ...(COUNTRY_NAMES[place.countryCode] ?? [])];
+  }
+  if (place.kind !== "region") return [];
+  if (place.countryCode === "US") return [place.regionCode.slice(3)];
+  const codes = PROVINCE_CODES[place.countryCode];
+  const code = codes?.[place.name] ?? codes?.[place.asciiName];
+  return code ? [code] : [];
+}
+
+function unique<T>(values: readonly T[], key: (value: T) => number): T[] {
+  const seen = new Set<number>();
+  return values.filter(value => {
+    const id = key(value);
+    if (seen.has(id)) return false;
+    seen.add(id);
+    return true;
+  });
+}
+
+export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver {
+  const byTerm = new Map<string, Place[]>();
+  const byCountry = new Map<string, Place>();
+  const byRegion = new Map<string, Place>();
+  for (const place of index.places) {
+    if (place.kind === "country") byCountry.set(place.countryCode, place);
+    if (place.kind === "region") byRegion.set(place.regionCode, place);
+    // Region codes only ever qualify a named place; a country's "The"-less name stands on its own.
+    const terms = [place.name, place.asciiName, ...place.aliases,
+      ...(place.kind === "country" ? [place.countryCode, ...extraNames(place)] : [])];
+    for (const term of Array.from(new Set(terms.map(fold).filter(Boolean)))) {
+      const candidates = byTerm.get(term) ?? [];
+      candidates.push(place);
+      byTerm.set(term, candidates);
+    }
+  }
+
+  const context = (place: Place): PlaceContext => {
+    const ancestors: Place[] = [];
+    if (place.kind === "city" && place.regionCode) {
+      const region = byRegion.get(place.regionCode);
+      if (region) ancestors.push(region);
+    }
+    const country = byCountry.get(place.countryCode);
+    if (country && country.id !== place.id) ancestors.push(country);
+    const terms = new Set(ancestors.flatMap(ancestor => [ancestor.name, ancestor.asciiName, ...ancestor.aliases,
+      ...extraNames(ancestor), ...(ancestor.kind === "country" ? [ancestor.countryCode] : [])].map(fold).filter(Boolean)));
+    return { place, ancestors, terms };
+  };
+  const contexts = new Map(index.places.map(place => [place.id, context(place)]));
+  const ancestorsOf = (place: Place): readonly Place[] => contexts.get(place.id)?.ancestors ?? [];
+  /** The location box's label for a place (`createGazetteer`): name, region, country. */
+  const labelOf = (place: Place): string => {
+    const region = ancestorsOf(place).find(ancestor => ancestor.kind === "region");
+    const country = ancestorsOf(place).find(ancestor => ancestor.kind === "country");
+    return Array.from(new Set([place.name, region?.name, place.kind === "country" ? undefined : country?.name]
+      .filter((part): part is string => Boolean(part)))).join(", ");
+  };
+
+  // "US-CA-Menlo Park", "GB-London": a leading country code (and region code) qualifies the rest.
+  const coded = /^([A-Z]{2})-(?:([A-Z]{2})-)?(\S.*)$/;
+  const parseLocation = (value: string): { readonly remote: boolean; readonly parts: readonly string[] } => {
+    const remote = remoteWord.test(value);
+    // "in London": a leading "in" needs a space after it, so "Inđija" and "In-Office" keep theirs.
+    const text = value.replace(remoteWord, " ").replace(/^\s*in[\s,]+/i, "").trim();
+    const code = coded.exec(text);
+    if (code?.[1] && code[3] && byCountry.has(code[1])) {
+      return { remote, parts: [code[3], code[2], code[1]].map(part => part?.trim() ?? "").filter(Boolean) };
+    }
+    // "India - Bengaluru": a spaced dash separates parts the way a comma does.
+    const parts = text.split(",").flatMap(part => part.split(/\s+in\s+/i)).flatMap(part => part.split(/\s+[-–—]\s+/))
+      .map(part => part.trim()).filter(Boolean).flatMap(splitTrailingCountry);
+    return { remote, parts };
+  };
+  /** "London UK", "Bengaluru-India", "CA United States": a country written after a known name without a comma. */
+  const splitTrailingCountry = (part: string): readonly string[] => {
+    if (byTerm.has(fold(part))) return [part];
+    for (const cut of Array.from(part.matchAll(/[\s-]+/g))) {
+      const head = part.slice(0, cut.index).trim();
+      const tail = part.slice(cut.index + cut[0].length).trim();
+      if (head && byTerm.has(fold(head)) && (byTerm.get(fold(tail)) ?? []).some(place => place.kind === "country")) return [head, tail];
+    }
+    return [part];
+  };
+
+  const candidatesFor = (part: string): Place[] => {
+    const term = fold(part);
+    const direct = byTerm.get(term) ?? [];
+    // A canonical name wins over another place's translated alias (India / Inđija).
+    // Conversely a unique alias (SF) must not widen to every city named San Francisco.
+    if (direct.length) {
+      const named = direct.filter(place => fold(place.name) === term || fold(place.asciiName) === term);
+      if (named.length) return named;
+      const countries = direct.filter(place => place.kind === "country");
+      return countries.length === 1 ? countries : direct;
+    }
+    return unique(normalizedTerms(part).flatMap(name => byTerm.get(name) ?? []), place => place.id);
+  };
+  const matchesQualifier = (candidate: Place, qualifier: string): boolean => {
+    const candidateContext = contexts.get(candidate.id);
+    return Boolean(candidateContext && normalizedTerms(qualifier).some(term => candidateContext.terms.has(term)));
+  };
+  const narrowedOnce = (parts: readonly string[]): Place[] => {
+    const candidates = candidatesFor(parts[0] ?? "");
+    return candidates.filter(candidate => parts.slice(1).every(part => matchesQualifier(candidate, part)));
+  };
+  /** Most specific part first ("Bengaluru, India"), else broadest first ("India - Bengaluru"); never a mix. */
+  const narrowed = (parts: readonly string[]): Place[] => {
+    const forward = narrowedOnce(parts);
+    return forward.length || parts.length < 2 ? forward : narrowedOnce([...parts].reverse());
+  };
+  const idsOf = (place: Place): number[] => [place.id, ...ancestorsOf(place).map(ancestor => ancestor.id)];
+  /** The match every other match lies inside ("Seoul": the city in the region of the same name), if any. */
+  const outermost = (matches: readonly Place[]): Place | undefined =>
+    matches.find(outer => matches.every(place => idsOf(place).includes(outer.id)));
+  const sourceIdsOnce = (parts: readonly string[]): readonly number[] => {
+    if (candidatesFor(parts[0] ?? "").length > 0) {
+      const matches = narrowedOnce(parts);
+      const match = matches.at(0);
+      if (!match) return [];
+      // Multiple same-named cities can still prove their common country, never a guessed city.
+      return matches.length === 1 ? idsOf(match) : idsOf(match).filter(id => matches.every(place => idsOf(place).includes(id)));
+    }
+    // Keep an independently named country/region useful when the board adds an unknown venue name.
+    return parts.slice(1).flatMap(part => {
+      const candidates = candidatesFor(part);
+      const place = candidates.length === 1 ? candidates.at(0) : undefined;
+      return place ? idsOf(place) : [];
+    });
+  };
+  const sourceIds = (parts: readonly string[]): readonly number[] => {
+    if (parts.length === 0) return [];
+    const forward = sourceIdsOnce(parts);
+    return forward.length || parts.length < 2 ? forward : sourceIdsOnce([...parts].reverse());
+  };
+
+  // Source text repeats across every request: resolve each distinct value once per process.
+  const resolvedText = new Map<string, { readonly remote: boolean; readonly ids: readonly number[] }>();
+  const resolveText = (location: string) => {
+    const known = resolvedText.get(location);
+    if (known) return known;
+    const parsed = parseLocation(location);
+    const result = { remote: parsed.remote, ids: sourceIds(parsed.parts) };
+    if (resolvedText.size >= 50_000) resolvedText.clear();
+    resolvedText.set(location, result);
+    return result;
+  };
+  const resolve = (locations: readonly string[], workMode?: string): ResolvedJobPlaces => {
+    const ids: number[] = [];
+    let remote = workMode === "remote";
+    for (const location of locations) {
+      const parsed = resolveText(location);
+      remote ||= parsed.remote;
+      ids.push(...parsed.ids);
+    }
+    return Object.freeze({ placeIds: Object.freeze(Array.from(new Set(ids))), remote });
+  };
+
+  const compile = (query: string): CompiledPlaceQuery => {
+    const { remote, parts } = parseLocation(query);
+    const matches = narrowed(parts);
+    const outer = outermost(matches);
+    const placeIds = outer ? [outer.id] : matches.every(place => place.kind === "city") ? matches.map(place => place.id) : [];
+    const rawTerms = parts.length > 1 ? [fold(parts.join(" "))].filter(Boolean) : normalizedTerms(parts[0] ?? "");
+    return Object.freeze({
+      remoteOnly: remote && parts.length === 0, requireRemote: remote,
+      placeIds: Object.freeze(placeIds), rawTerms: Object.freeze([...rawTerms]),
+    });
+  };
+  const matcher = (query: string) => {
+    const compiled = compile(query);
+    return (locations: readonly string[], workMode?: string): boolean => {
+      const resolved = resolve(locations, workMode);
+      if (compiled.remoteOnly) return resolved.remote;
+      if (compiled.requireRemote && !resolved.remote) return false;
+      if (compiled.placeIds.some(id => resolved.placeIds.includes(id))) return true;
+      return locations.some(location => {
+        const haystack = ` ${fold(location)} `;
+        return compiled.rawTerms.some(term => haystack.includes(` ${term} `));
+      });
+    };
+  };
+
+  const option = (location: string): JobPlaceOption | null => {
+    if (isPlaceholderLocation(location)) return null;
+    const { remote, parts } = parseLocation(location);
+    if (parts.length === 0) return remote ? { label: "Remote", kind: "remote", name: null, city: false } : null;
+    const matches = parts.length === 1 ? narrowed(parts) : [];
+    if (matches.length > 1 && !outermost(matches)) {
+      // Several real places share this name and the source names none of them: one option, no guessed parent.
+      const largest = matches.reduce((best, place) => place.population > best.population ? place : best);
+      return { label: largest.name, kind: "name", name: fold(largest.name), city: matches.every(place => place.kind === "city") };
+    }
+    const id = resolveText(location).ids.at(0);
+    const place = id === undefined ? null : index.get(id);
+    if (place) return { label: labelOf(place), kind: "place", name: fold(place.name), city: place.kind === "city" };
+    return { label: location.trim().replace(/\s+/g, " "), kind: "text", name: null, city: false };
+  };
+
+  return Object.freeze({ resolve, matcher, compile, option });
+}
+
+let bundledResolver: Promise<JobPlaceResolver> | undefined;
+export function loadJobPlaceResolver(): Promise<JobPlaceResolver> {
+  bundledResolver ??= loadGazetteer().then(createJobPlaceResolver);
+  return bundledResolver;
+}

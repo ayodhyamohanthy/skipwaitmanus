@@ -88,7 +88,10 @@ describe("opportunity publication integration contract", () => {
  const dbSource=readFileSync(new URL("./db.ts",import.meta.url),"utf8");
  it("enforces hiring links and complete walk-in facts before insert",()=>{expect(dbSource).toContain('input.kind === "hiring_now" && !targetRoleUrl');expect(dbSource).toContain('input.walkInEndsAt <= input.walkInAt');});
  it("keeps public reads side-effect-free and validates only before insert",()=>{
-  const publicRead=dbSource.slice(dbSource.indexOf("export async function listPublicCompanyOpportunities()"),dbSource.indexOf("export const isPrivateReferralJob"));
+  const publicStart=dbSource.indexOf("export async function listPublicCompanyOpportunities()");
+  const publicEnd=dbSource.indexOf("// ---- D-022 referrer-posted roles: projections",publicStart);
+  expect(publicStart).toBeGreaterThanOrEqual(0); expect(publicEnd).toBeGreaterThan(publicStart);
+  const publicRead=dbSource.slice(publicStart,publicEnd);
   const sponsoredRead=dbSource.slice(dbSource.indexOf("export async function listPublicCompanyOpportunitiesWithSponsorship()"),dbSource.indexOf("export async function listPartnerModules"));
   expect(publicRead).not.toContain("validateOpportunityTargetUrl"); expect(publicRead).not.toContain("db.update");
   expect(dbSource.indexOf("await validateOpportunityTargetUrl")).toBeLessThan(dbSource.indexOf("db.insert(companyOpportunities)"));

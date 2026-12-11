@@ -51,6 +51,7 @@ describe("SignIn", () => {
   // D-406 retains D-049's password fallback for seekers only.
   it("the password fallback is for seekers only (D-049, D-406)", () => {
     render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
     expect(document.querySelector("input[type=password]")).toBeTruthy();
@@ -68,6 +69,7 @@ describe("SignIn", () => {
     const seekerForm = screen.getByTestId("seeker-sign-in");
     const focusable = seekerForm.querySelectorAll<HTMLElement>("input, button");
     expect(focusable[0]).toBe(emailInput);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const name of ["Google", "GitHub", "Microsoft", "LinkedIn", "Slack"]) {
       expect(screen.getByRole("button", { name: new RegExp(`Continue with ${name}`) })).toBeTruthy();
     }
@@ -120,6 +122,7 @@ describe("SignIn", () => {
     vi.stubGlobal("location", { ...window.location, assign: vi.fn(), search: "?reason=use_password_sign_in" });
     render(<SignIn />);
     expect(screen.getByRole("status").textContent).toBe(USE_PASSWORD_SIGN_IN_COPY);
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
     cleanup();

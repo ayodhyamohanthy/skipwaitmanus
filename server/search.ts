@@ -9,19 +9,26 @@
 // companyDomains), worldwide discovery (Wikidata), the existing job-link
 // preview and the catalog jobs table. Presence is the one referrer fact a
 // public answer may carry (D-360 (5), D-363) and is never availability (D-176).
-import { and, eq, isNull, like, or } from "drizzle-orm";
+import { and, desc, eq, inArray, isNull, like, or, sql, type SQL } from "drizzle-orm";
+import { getDomainWithoutSuffix } from "tldts";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
+import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
+import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, queryHasJobTitleWords, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { searchCompanies } from "./companySearch";
+import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { getDb, likeSearchPattern } from "./db";
 import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
+import { loadJobPlaceResolver } from "./jobPlaces";
+import { jobPlaceFilter } from "./jobPlaceFilter";
+import { captureServerError } from "./sentry";
 
 /** What the input is, before any data is read. */
 export type SearchInputShape = "job-link" | "company-website" | "text";
@@ -58,19 +65,16 @@ export function hostOf(value: string): string | null {
 
 /**
  * 0 title equals the phrase, 1 title starts with it, 2 title contains it,
- * 3 a location contains it, undefined for no match. The phrase is compared
- * after case and whitespace folding, so "Product  Designer" still ranks first.
+ * 3 all words/synonyms match in order (hyphen/space folded), 4 all words/synonyms
+ * match anywhere, 5 a location contains it, undefined for no match (D-500).
+ * With `companyName`, a term the title does not say may be a whole word of that name ("stripe frontend engineer").
  */
-export function rankJobTitle(title: string, locations: readonly string[], query: string): number | undefined {
-  const q = normalize(query);
-  if (!q) return undefined;
-  const name = normalize(title);
-  if (name === q) return 0;
-  if (name.startsWith(q)) return 1;
-  if (name.includes(q)) return 2;
-  if (locations.some(location => normalize(location).includes(q))) return 3;
-  return undefined;
+export function rankJobTitle(title: string, locations: readonly string[], query: string, companyName?: string): number | undefined {
+  return rankJobTitleWithSynonyms(title, locations, query, companyName);
 }
+
+/** The rank of a job at a company the search names: its own jobs come before any other match. */
+const OWN_COMPANY_RANK = -1;
 
 /** One catalog row as the search reads it; `closedAt` is how "open only" is enforced. */
 export type CatalogJobRow = {
@@ -84,6 +88,8 @@ export type CatalogJobRow = {
   publishedAt: string | null;
   level: number;
   closedAt: string | null;
+  workMode?: string;
+  locationMatch?: boolean;
 };
 
 function publishedTime(row: CatalogJobRow): number {
@@ -92,14 +98,34 @@ function publishedTime(row: CatalogJobRow): number {
 }
 
 /** Open jobs only, ranked by rankJobTitle, newest first inside a rank, id descending as the stable tiebreak. */
-export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number): CatalogJobRow[] {
+export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string, limit: number, ownCompanyIds?: ReadonlySet<number>): CatalogJobRow[] {
+  // `ownCompanyIds` are the companies the search names: every open job of theirs matches and comes first.
   return rows
     .filter(row => row.closedAt === null)
-    .map(row => ({ row, rank: rankJobTitle(row.title, row.locations, query) }))
+    .map(row => ({ row, rank: ownCompanyIds?.has(row.companyId) ? OWN_COMPANY_RANK : rankJobTitle(row.title, row.locations, query, row.companyName) }))
     .filter((hit): hit is { row: CatalogJobRow; rank: number } => hit.rank !== undefined)
     .sort((a, b) => a.rank - b.rank || publishedTime(b.row) - publishedTime(a.row) || b.row.id - a.row.id)
     .slice(0, Math.max(0, limit))
     .map(hit => hit.row);
+}
+
+/**
+ * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
+ * so a seeker sees "none in your location" and the other locations instead of an empty list.
+ */
+export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobRow[]> {
+  // The extra argument travels only when the search names a company, so every other read is exactly as before.
+  const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
+  const read = (place?: string) => own
+    ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place, ownCompanyIds)
+    : place === undefined ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5) : deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place);
+  const candidates = await read();
+  if (!location) return searchCatalogJobs(candidates, query, SEARCH_JOB_LIMIT, own);
+  const matches = (await loadJobPlaceResolver()).matcher(location);
+  const local = searchCatalogJobs((await read(location))
+    .filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
+  const elsewhere = searchCatalogJobs(candidates.filter(row => !matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT - local.length, own);
+  return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))];
 }
 
 /** The directory rows and the presence ids one search answer needs, read once. */
@@ -112,8 +138,11 @@ export type UniversalSearchDeps = {
   loadDirectory: () => Promise<DirectorySnapshot>;
   discover: (query: string, clientKey?: string) => Promise<DiscoveryOutcome>;
   preview: (url: string) => Promise<JobLinkPreview>;
-  /** Candidate rows for a text query (bounded); ranking happens here. */
-  searchJobs: (query: string, candidateLimit: number) => Promise<CatalogJobRow[]>;
+  /**
+   * Candidate rows for a text query (bounded), only rows naming `location` when given (D-441); ranking happens here.
+   * `ownCompanyIds` (D-500 follow-up) are the companies the search names: their open jobs are candidates too, and come first.
+   */
+  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<CatalogJobRow[]>;
   catalogEnabled: () => boolean;
 };
 
@@ -145,7 +174,7 @@ function companyHit(company: AdminCompany, presentIds: ReadonlySet<number>): Sea
   };
 }
 
-function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobHit {
+function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>, locationDetails: boolean): SearchJobHit {
   return {
     id: row.id,
     companySlug: row.companySlug,
@@ -156,6 +185,7 @@ function jobHit(row: CatalogJobRow, presentIds: ReadonlySet<number>): SearchJobH
     publishedAt: row.publishedAt,
     level: row.level,
     referrerPresence: presentIds.has(row.companyId) ? "present" : "none",
+    ...(locationDetails && row.locationMatch !== undefined ? { locationMatch: row.locationMatch } : {}),
   };
 }
 
@@ -189,13 +219,43 @@ async function discoverSafely(deps: UniversalSearchDeps, query: string, clientKe
   }
 }
 
+/** The search is this company's name: its name, or one of its listed other names, after the usual folding. */
+function isExactCompanyName(text: string, name: string, aliases: readonly string[] = []): boolean {
+  const q = normalizeCompanyName(text);
+  return q.length > 0 && [name, ...aliases].some(candidate => normalizeCompanyName(candidate) === q);
+}
+
+/** The fewest characters at which a lone company whose name starts with the search is taken as the one meant. */
+const OWN_COMPANY_PREFIX_MIN = 3;
+
+/**
+ * D-500 follow-up: the directory companies a search names, whose own open jobs lead the answer. Before this, a
+ * company search listed only the jobs whose TITLE says the company's name: "coinbase" answered with 1 of its 255
+ * jobs under the heading "Jobs at Coinbase". An exact name (or listed other name) always names the company.
+ * While typing, the only company whose name starts with the search does too, unless the search holds a
+ * job-title word ("sales" is not Salesforce). Several partial matches name no one company.
+ */
+export function companiesNamedBy(matched: readonly AdminCompany[], text: string): AdminCompany[] {
+  const exact = matched.filter(company => isExactCompanyName(text, company.name, COMPANY_NAME_ALIASES[company.slug]));
+  if (exact.length > 0) return exact;
+  const q = normalizeCompanyName(text);
+  const only = matched.length === 1 ? matched[0] : undefined;
+  if (!only || q.length < OWN_COMPANY_PREFIX_MIN || queryHasJobTitleWords(text)) return [];
+  return normalizeCompanyName(only.name).startsWith(q) ? [only] : [];
+}
+
 /**
  * The one answer. A URL resolves to its company (the preview's domain first,
  * then the host after the work-domain rules); text answers with directory
  * companies, worldwide candidates and open catalog jobs. Every branch parses
  * with the shared strict schema before it leaves.
  */
-export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string): Promise<SearchResponse> {
+/**
+ * `correctTypos` (SEARCH-company-typos, D-498; GET /api/search?typos=1, the public MCP): when the words name no
+ * directory company, find no job and hold no job-title word, a clear company-name typo answers as a search for that
+ * company (`correctedQuery`), and an unclear one adds up to three `suggestions`. Off, the answer is unchanged.
+ */
+export async function runUniversalSearch(rawQuery: string, deps: UniversalSearchDeps, clientKey?: string, location?: string, locationDetails = false, correctTypos = false): Promise<SearchResponse> {
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
@@ -217,11 +277,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let discovered: DiscoveredCompany[] = [];
     let discoveryState: "ok" | "degraded" | undefined;
     if (!owner && host) {
-      const label = workDomainFor(host).split(".")[0] ?? "";
+      const workDomain = workDomainFor(host);
+      const brand = shape === "company-website" ? getDomainWithoutSuffix(workDomain) : null;
+      const label = brand ?? workDomain.split(".")[0] ?? "";
       const outcome = await discoverSafely(deps, label, clientKey);
       discoveryState = outcome.state;
-      discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" })
-        .filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomainFor(host), candidate.domain));
+      const candidates = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
+      discovered = candidates.filter(candidate => domainMatches(host, candidate.domain) || domainMatches(workDomain, candidate.domain));
+      if (!discovered.length && brand) {
+        const match = candidates.find(candidate => getDomainWithoutSuffix(candidate.domain) === brand);
+        if (match) discovered = [match];
+      }
     }
     return searchResponseSchema.parse({
       kind: shape,
@@ -236,26 +302,58 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   }
 
   const bySlug = new Map(snapshot.companies.map(company => [company.slug, company]));
-  const companies = searchCompanies(snapshot.companies, query)
+  const matchedFor = (text: string) => searchCompanies(snapshot.companies, text)
     .map(company => bySlug.get(company.slug))
     .filter((company): company is AdminCompany => company !== undefined)
-    .slice(0, SEARCH_COMPANY_LIMIT)
-    .map(company => companyHit(company, snapshot.presentIds));
-  const outcome = await discoverSafely(deps, query, clientKey);
+    .slice(0, SEARCH_COMPANY_LIMIT);
+  // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
+  // location box already says where. A company whose own name ends with a place still matches whole.
+  const whole = matchedFor(query);
+  const split = location || whole.length > 0 ? null : await splitTrailingLocation(query);
+  let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
+  let searchText = split && whole.length === 0 ? split.query : query;
+  const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
+  // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
+  // candidate; the jobs read for that check is reused when nothing is corrected.
+  let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
+  let uncorrectedJobs: CatalogJobRow[] | undefined;
+  if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
+    uncorrectedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation) : [];
+    if (uncorrectedJobs.length === 0) {
+      const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+      if (forgiven.correctedQuery) {
+        matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
+        searchText = forgiven.correctedQuery;
+        uncorrectedJobs = undefined;
+        typo = { correctedQuery: forgiven.correctedQuery };
+      } else if (forgiven.suggestions) {
+        typo = { suggestions: forgiven.suggestions };
+      }
+    }
+  }
+  const companies = matched.map(company => companyHit(company, snapshot.presentIds));
+  const outcome = await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
-  const jobs = deps.catalogEnabled()
-    ? searchCatalogJobs(await deps.searchJobs(query, SEARCH_JOB_LIMIT * 5), query, SEARCH_JOB_LIMIT).map(row => jobHit(row, snapshot.presentIds))
-    : [];
-  const kind: SearchInputKind = companies.length > 0 || discovered.length > 0 ? "company-name" : "job-title";
+  // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
+  const own = companiesNamedBy(matched, searchText).map(company => company.id);
+  const rankedJobs = catalogState === "ok" ? uncorrectedJobs ?? await rankedSearchJobs(deps, searchText, effectiveLocation, own) : [];
+  const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
+  const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
+    location: effectiveLocation,
+    state: catalogState === "unavailable" ? "unavailable" : rankedJobs.some(row => row.locationMatch === true) ? "matched" : "none",
+  } : undefined;
+  const kind: SearchInputKind = classifyTextSearchKind(searchText, companies.length, discovered);
   return searchResponseSchema.parse({
     kind,
     query,
     companies,
     discovered,
-    ...(COMPANY_DISCOVERY_ENABLED && normalize(query).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
+    ...(COMPANY_DISCOVERY_ENABLED && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
     jobLink: null,
     jobs,
     catalogState,
+    ...(locationResult ? { locationResult } : {}),
+    ...typo,
   });
 }
 
@@ -279,11 +377,111 @@ function parseLocations(value: string): string[] {
   }
 }
 
-/** Candidate rows: verified sources only, listed companies only, open jobs only, bounded before ranking. */
-async function searchCatalogJobRows(query: string, candidateLimit: number): Promise<CatalogJobRow[]> {
+/** MySQL's ICU class for "a letter or digit". Every pattern is a bound parameter, never SQL text. */
+const SQL_ALNUM = "[:alnum:]";
+
+/**
+ * D-500 follow-up: the typed terms as one predicate, reading them the way the ranking does
+ * (shared/jobTitleTerms.ts jobTitleTermPattern): whole words, compounds in any spelling, reviewed synonyms. A term
+ * the title does not say may be a whole word of the company's name. Undefined for a search with no readable term.
+ */
+export function titleTermsSql(query: string, title: SQL, companyName: SQL): SQL | undefined {
+  const patternsOf = (texts: readonly string[], whole: boolean) =>
+    Array.from(new Set(texts.map(text => jobTitleTermPattern(text, SQL_ALNUM, whole)).filter((pattern): pattern is string => pattern !== null)));
+  const plans = buildJobTitleTermPlans(query).map(plan => sql`(${sql.join(plan.map(group => {
+    const inTitle = patternsOf(group.alternatives, false).map(pattern => sql`REGEXP_LIKE(${title}, ${pattern}, 'i')`);
+    const inCompany = patternsOf(group.typed, true).map(pattern => sql`REGEXP_LIKE(${companyName}, ${pattern}, 'i')`);
+    return sql`(${sql.join([...inTitle, ...(inCompany.length > 0 ? [sql`(${sql.join(inCompany, sql` AND `)})`] : [])], sql` OR `)})`;
+  }), sql` AND `)})`);
+  return plans.length > 0 ? sql`(${sql.join(plans, sql` OR `)})` : undefined;
+}
+
+/**
+ * The term predicate is new SQL on the path every search takes. If its statement fails where the plain reading
+ * would not (a database that refuses the pattern), the failure is reported once with a closed reason and the
+ * search answers with the plain reading instead of failing for everyone (D-499). A failure both readings share
+ * (the database is down) still fails, with its own error.
+ */
+export async function withPlainFallback<T>(read: (withPatterns: boolean) => Promise<T>, hasTerms: boolean, report: (error: unknown) => void): Promise<T> {
+  if (!hasTerms) return read(false);
+  try {
+    return await read(true);
+  } catch (error) {
+    report(error);
+    return read(false);
+  }
+}
+
+/** The database's own error code (ER_...), read from the error or its cause; never its message, which can hold the search text. */
+export function sqlErrorCode(error: unknown): string {
+  for (const candidate of [error, error instanceof Error ? error.cause : undefined]) {
+    const code = typeof candidate === "object" && candidate !== null && "code" in candidate ? candidate.code : undefined;
+    if (typeof code === "string" && /^[A-Z0-9_]{1,64}$/.test(code)) return code;
+  }
+  return "unknown";
+}
+
+function reportTermsFallback(error: unknown): void {
+  // No SQL, message or search text reaches the log (D-059): a closed reason and the database's error code only.
+  const context = { route: "/api/search", failure: "title_terms", code: sqlErrorCode(error) };
+  console.error("[Search] term patterns failed; answered with the plain reading", context);
+  captureServerError(new Error("Search term patterns failed"), context);
+}
+
+/**
+ * Candidate rows: verified sources only, listed companies only, open jobs only, bounded before ranking.
+ * A row is a candidate when every typed term is in its title or its company's name, when a location holds the
+ * whole phrase, or when it belongs to a company the search names: exactly the rows rankJobTitle keeps, so the
+ * bound is never spent on rows the ranking drops ("pm" no longer fetches every "Development" title).
+ *
+ * Because the read is bounded, it is ordered the way the ranking orders it: a named company's own jobs, then
+ * whole-phrase titles, then titles that say the terms, then place-only matches, newest first. Unordered, the
+ * bound kept whichever company's rows the database happened to hold first, so "software engineer" answered
+ * with one company's jobs.
+ */
+async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobRow[]> {
   const db = await getDb();
   if (!db) return [];
+  return withPlainFallback(
+    withPatterns => readCatalogJobRows(db, query, candidateLimit, location, ownCompanyIds, withPatterns),
+    buildJobTitleTermGroups(query).length > 0, reportTermsFallback);
+}
+
+async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<CatalogJobRow[]> {
   const pattern = likeSearchPattern(query);
+  const own = ownCompanyIds.length > 0 ? inArray(catalogJobs.companyId, [...ownCompanyIds]) : undefined;
+  const terms = withPatterns ? titleTermsSql(query, sql`${catalogJobs.title}`, sql`${companiesTable.name}`) : undefined;
+  // The plain reading (P0-title-search): the whole phrase, or every word group, anywhere in the title.
+  const termGroups = buildJobTitleTermGroups(query);
+  const collapsedGroups = buildPhraseCollapsedGroups(query);
+  const groupSql = (groups: string[][]) =>
+    and(...groups.map(group => or(...group.map(term => like(catalogJobs.title, likeSearchPattern(term))))));
+  const titleWordsMatch = termGroups.length > 0
+    ? (collapsedGroups ? or(groupSql(termGroups), groupSql(collapsedGroups)) : groupSql(termGroups))
+    : undefined;
+  const queryMatch = terms
+    ? or(own, terms, like(catalogJobs.locations, pattern))
+    : or(own, like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern));
+  const eligibility = and(
+    isNull(catalogJobs.closedAt), eq(companyJobSources.status, "verified"), eq(companiesTable.status, "listed"),
+    queryMatch,
+  );
+  const order = [
+    ...(own ? [sql`(${own}) DESC`] : []),
+    sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
+    sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
+    sql`(${like(catalogJobs.title, pattern)}) DESC`,
+    // A title that says the terms comes before a row that only names the phrase as a place.
+    ...(terms ? [sql`(${terms}) DESC`] : []),
+    sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
+    desc(catalogJobs.publishedAt),
+    desc(catalogJobs.id),
+  ];
+  const placeValues = location ? await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
+    .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+    .where(eligibility) : [];
+  const placeFilter = location ? await jobPlaceFilter(location, placeValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode }) : undefined;
   const rows = await db
     .select({
       id: catalogJobs.id,
@@ -296,16 +494,13 @@ async function searchCatalogJobRows(query: string, candidateLimit: number): Prom
       publishedAt: catalogJobs.publishedAt,
       level: catalogJobs.level,
       closedAt: catalogJobs.closedAt,
+      workMode: catalogJobs.workMode,
     })
     .from(catalogJobs)
     .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
-    .innerJoin(companyJobSources, eq(companyJobSources.id, catalogJobs.sourceId))
-    .where(and(
-      isNull(catalogJobs.closedAt),
-      eq(companyJobSources.status, "verified"),
-      eq(companiesTable.status, "listed"),
-      or(like(catalogJobs.title, pattern), like(catalogJobs.locations, pattern)),
-    ))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+    .where(and(eligibility, placeFilter))
+    .orderBy(...order)
     .limit(Math.min(Math.max(candidateLimit, 1), 200));
   return rows.map(row => ({
     ...row,
@@ -328,5 +523,5 @@ export function createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl: (u
 
 export function createUniversalSearch(resolveEmployerDomainFromTargetUrl: (url: string) => Promise<string | undefined>) {
   const deps = createUniversalSearchDeps(resolveEmployerDomainFromTargetUrl);
-  return (query: string, clientKey?: string) => runUniversalSearch(query, deps, clientKey);
+  return (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => runUniversalSearch(query, deps, clientKey, location, locationDetails, correctTypos);
 }

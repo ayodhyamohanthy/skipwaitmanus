@@ -7,19 +7,24 @@ import {
   jobs, notifications, operationalActivityLogs, planCreditGrants,
   profiles, promoCreditGrants, referralAttachments, referralDocumentAccessGrants,
   referralRequestPasses, referralRequestSaves, referralRequests, referralReviewDeliveries,
-  referralTransitionEvents, referrerReviewEmailLinks, tokenBalances, tokenTransactions,
+  referralTransitionEvents, referrerReviewEmailLinks, savedRoles, tokenBalances, tokenTransactions,
   users, workItems,
 } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { sameAcceptedAskCost } from "../shared/acceptedAskCost";
 import {
-  createCompanyReferralRequest, previewBandedAskCost,
+  createCompanyReferralRequest, createReferralRequest, listJobs, listSavedRoles, previewBandedAskCost, setSavedRole,
   type CreateCompanyReferralInput,
 } from "./db";
+import type * as ReferralTitleModule from "./referralTitle";
 
-const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), resolveTitle: vi.fn<() => Promise<string | null>>() }));
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
 vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
+vi.mock("./referralTitle", async original => ({
+  ...await original<typeof ReferralTitleModule>(),
+  resolveReferralRoleTitle: mocks.resolveTitle,
+}));
 
 const dialect = new MySqlDialect();
 const NOW = Date.parse("2026-10-17T12:00:00.000Z");
@@ -35,7 +40,7 @@ const TABLES = [
   promoCreditGrants, referralAttachments, referralDocumentAccessGrants,
   referralRequestPasses, referralRequestSaves, referralRequests,
   referralReviewDeliveries, referralTransitionEvents, referrerReviewEmailLinks,
-  tokenBalances, tokenTransactions, users, workItems,
+  tokenBalances, tokenTransactions, users, workItems, savedRoles,
 ];
 const COLUMNS_BY_NAME = new Map(TABLES.map(table => [getTableName(table), Object.keys(getTableColumns(table))]));
 
@@ -400,6 +405,7 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
     vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
     mocks.createPool.mockResolvedValue({});
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.resolveTitle.mockReset().mockResolvedValue(null);
     vi.useFakeTimers({ now: NOW });
     seed();
   });
@@ -427,6 +433,8 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
       location: "San Francisco, CA",
       description: "Build resilient payment infrastructure and global API services.",
       targetRoleUrl: "https://boards.greenhouse.io/stripe/jobs/101",
+      referralRoleTitle: "Senior Backend Engineer",
+      isPrivateReferral: true,
     });
   });
 
@@ -485,5 +493,67 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
     });
     expect(oppCreated.chargedCost).toBeDefined();
     expect(sameAcceptedAskCost(oppQuote.acceptedCost, oppCreated.chargedCost!)).toBe(true);
+    expect(rows.jobs.map(job => job.referralRoleTitle)).toEqual(["Principal Infrastructure Engineer", "Staff Systems Engineer"]);
+    expect(rows.jobs.every(job => job.isPrivateReferral === true)).toBe(true);
+    expect(mocks.resolveTitle).not.toHaveBeenCalled();
+  });
+
+  it("does not let an executive display title alter the URL request's accepted band, stored cost or debit", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    const targetRoleUrl = "https://careers.acme.com/jobs/design";
+    const quote = await previewBandedAskCost(SEEKER, { targetRoleUrl });
+    mocks.resolveTitle.mockResolvedValue("Chief Executive Officer");
+    const created = await createCompanyReferralRequest(SEEKER, { targetRoleUrl, attachmentIds: [41], idempotencyKey: "title-cannot-reprice", personalPitch: "A useful design reason.", expectedCost: quote.acceptedCost });
+    expect(created.chargedCost).toEqual(quote.acceptedCost);
+    expect(rows.jobs[0]).toMatchObject({ title: "Role from shared job link", referralRoleTitle: "Chief Executive Officer" });
+    expect(rows.askCosts).toMatchObject([{ jobLevel: quote.level, creditCost: 1 }]);
+    expect(rows.tokenTransactions.filter(row => row.kind === "credit_spend")).toMatchObject([{ tokenCount: -1 }]);
+  });
+
+  it("stores a preview snapshot separately from unchanged pricing fields and replays it without re-enrichment", async () => {
+    rows.profiles = [];
+    mocks.resolveTitle.mockResolvedValue("Principal Infrastructure Engineer");
+    const input = { targetRoleUrl: "https://careers.acme.com/jobs/design", attachmentIds: [41], idempotencyKey: "title-preview-snapshot", personalPitch: "I design reliable software." };
+    const created = await createCompanyReferralRequest(SEEKER, input);
+    const originalJob = structuredClone(rows.jobs[0]);
+    expect(originalJob).toMatchObject({ title: "Role from shared job link", description: "Private referral request routed from a Target Role URL.", referralRoleTitle: "Principal Infrastructure Engineer", isPrivateReferral: true });
+    mocks.resolveTitle.mockResolvedValue("Changed source title");
+    expect(await createCompanyReferralRequest(SEEKER, input)).toMatchObject({ requestId: created.requestId, replayed: true });
+    expect(mocks.resolveTitle).toHaveBeenCalledTimes(1);
+    expect(rows.jobs).toEqual([originalJob]);
+    expect(rows.referralRequests).toHaveLength(1);
+    expect(rows.tokenTransactions).toEqual([]);
+    expect(rows.notifications).toEqual([]);
+    await expect(createCompanyReferralRequest(SEEKER, { ...input, personalPitch: "Different request" })).rejects.toThrow(/submission key/);
+  });
+
+  it("keeps unknown and linkless titles honest and skips enrichment for quote, catalog and opportunity sources", async () => {
+    rows.profiles = [];
+    await createCompanyReferralRequest(SEEKER, { targetRoleUrl: "https://careers.acme.com/jobs/unknown", attachmentIds: [41], idempotencyKey: "title-unknown", personalPitch: "A useful reason." });
+    expect(rows.jobs[0]).toMatchObject({ title: "Role from shared job link", referralRoleTitle: null, isPrivateReferral: true });
+    mocks.resolveTitle.mockClear();
+    await createCompanyReferralRequest(SEEKER, { openCompanyRequest: true, selectedCompany: { name: "Acme", domains: ["acme.com"] }, attachmentIds: [42], idempotencyKey: "title-linkless", personalPitch: "An open request." });
+    expect(rows.jobs[1]).toMatchObject({ title: "Open referral request", referralRoleTitle: "Open referral request", isPrivateReferral: true });
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    await previewBandedAskCost(SEEKER, { targetRoleUrl: "https://careers.acme.com/jobs/unknown" });
+    expect(mocks.resolveTitle).not.toHaveBeenCalled();
+  });
+
+  it("excludes a real catalog-created private clone from public and saved roles while an existing public job stays public", async () => {
+    await createCompanyReferralRequest(SEEKER, { catalogJobId: 101, attachmentIds: [41], idempotencyKey: "private-catalog-clone", personalPitch: "A useful reason." });
+    const privateJob = rows.jobs[0];
+    const publicJob = { ...privateJob, id: 900, title: "Public engineering role", referralRoleTitle: null, isPrivateReferral: false };
+    rows.jobs.push(publicJob);
+    rows.savedRoles = [{ id: 1, jobSeekerId: SEEKER, jobId: privateJob.id }, { id: 2, jobSeekerId: SEEKER, jobId: 900 }];
+    const listed = await listJobs({});
+    expect(listed.map(job => job.id)).toEqual([900]);
+    expect(listed[0]).not.toHaveProperty("referralRoleTitle");
+    expect(listed[0]).not.toHaveProperty("isPrivateReferral");
+    expect((await listSavedRoles(SEEKER)).map(job => job.jobId)).toEqual([900]);
+    await expect(setSavedRole(SEEKER, Number(privateJob.id), true)).rejects.toThrow("unavailable");
+    expect(await setSavedRole(SEEKER, 900, true)).toEqual({ saved: true });
+    await createReferralRequest(SEEKER, { jobId: 900, referrerId: REFERRER, personalPitch: "A normal published-job referral." });
+    expect((await listJobs({ query: "Public engineering" })).map(job => job.id)).toEqual([900]);
+    expect(publicJob.isPrivateReferral).toBe(false);
   });
 });

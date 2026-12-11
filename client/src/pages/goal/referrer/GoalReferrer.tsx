@@ -26,6 +26,8 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
+import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
+import type { VouchBasis } from "@shared/referralVouch";
 import { GoalOtpSignIn } from "./GoalOtpSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
@@ -56,12 +58,12 @@ export function GoalWorkspaceNav({ view }: { view?: View }) {
 
 function GoalOverview({ onPreviewAsks }: { onPreviewAsks: () => void }) {
   return (
-    <section className="mt-6 grid gap-4">
+    <section className="mt-6 grid grid-cols-1 gap-4">
       <div className="max-w-[640px]">
         <GoalNextStep>
           <p className="mt-2 text-g-body font-semibold text-g-ink">Help when the fit feels right.</p>
           <p className="mt-1 text-g-small leading-[1.6] text-g-ink-2">You decide your pace, your criteria, and every introduction. Passing is private and always okay.</p>
-          <div className="mt-4"><GoalButton variant="primary" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4" aria-hidden="true" /></GoalButton></div>
+          <div className="mt-4"><GoalButton variant="primary" className="max-w-full whitespace-normal max-gdesk:h-auto max-gdesk:min-h-11 max-gdesk:py-2" onClick={onPreviewAsks}>Preview incoming referral requests<ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" /></GoalButton></div>
         </GoalNextStep>
       </div>
       <ul className="grid max-w-[640px] gap-2">
@@ -126,8 +128,7 @@ function GoalSignInDialog({ inviteCompany, inviteCode, onClose }: { inviteCompan
         {inviteCompany ? <div className="mt-4"><ReferralCoverageInviteBanner companyDomain={inviteCompany} inviteCode={inviteCode} /></div> : null}
         <div className="mt-5">
           <MailCheck className="h-5 w-5 text-g-ink" aria-hidden="true" />
-          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify work email.</h2>
-          <p className="mb-3 mt-2 text-g-small leading-[1.6] text-g-ink-2">This confirms access to a company email address - not employment or employer endorsement.</p>
+          <h2 id="goal-referrer-sign-in-title" className="mt-3 text-[24px] font-semibold leading-[1.15] tracking-[-0.02em]">Sign in with your work email.</h2>
         </div>
         <GoalOtpSignIn />
       </section>
@@ -233,6 +234,8 @@ function GoalCapacityForm({ initial, getToken }: { initial: CapacitySettings; ge
     mutationFn: () => saveCapacitySettings(getToken, { preferAreas: orderAreas(area, savedAreas), referralCapacity: capacity, paused }),
     onSuccess: next => {
       setSavedAreas(next.areas);
+      // The select shows what the server kept, never only what was sent.
+      setArea(next.areas[0] ?? "");
       setCapacity(next.capacity);
       setPaused(next.paused);
       setSaved(true);
@@ -317,6 +320,8 @@ export default function GoalReferrer() {
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
   const [deciding, setDeciding] = useState(false);
   const [message, setMessage] = useState("");
+  // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry after an error keeps the choice.
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [activeDocument, setActiveDocument] = useState(0);
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
@@ -380,19 +385,29 @@ export default function GoalReferrer() {
   }, [claimedRequest, employeeSignInEmail, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view]);
 
   const decide = async (approved: boolean) => {
-    if (!claimedRequest || deciding) return;
+    if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      if (approved) {
+        const confirmed = readConfirmedAcceptance(result);
+        if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
+        countConfirmedVouch(confirmed);
+      }
       setDecision(approved ? "approved" : "passed");
-    } catch (error) { setInboxError(error instanceof Error ? error.message : "We could not record this referral decision"); }
+    } catch (error) {
+      // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
+      const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
+      if (recovered) setDecision("approved");
+      else setInboxError(error instanceof Error ? error.message : "We could not record this referral decision");
+    }
     finally { setDeciding(false); }
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} onDecide={approved => { void decide(approved); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">

@@ -6,6 +6,8 @@ import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { deliverWaitingAsksToReferrer, prepareReferrerReviewEmailNotifications } from "./db";
 import { createPoolReviewEmail, PoolReviewEmailOriginMissingError } from "./poolReviewEmail";
+import { createReferrerReviewEmailSender } from "./referrerReviewEmail";
+import { SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 
 /*
  * D-174-pool-nudges part 2 (D-193 §5.9, D-384): a request delivered from the
@@ -108,7 +110,7 @@ describe("D-384 (3): the hourly pool-review-email job", () => {
     const runner = job();
     expect(await runAt(new Date(NOW.getTime() + HOUR), runner)).toEqual({ processed: 1, failed: 0 });
     expect(runner.send).toHaveBeenCalledTimes(1);
-    expect(runner.send).toHaveBeenCalledWith({ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: `${ORIGIN}/email-review/${grants()[0].linkToken}` });
+    expect(runner.send).toHaveBeenCalledWith({ to: "riya@acme.com", companyDomain: "acme.com", reviewUrl: `${ORIGIN}/email-review/${grants()[0].linkToken}`, roleTitle: "Product Designer" });
     expect(deliveries()).toEqual([expect.objectContaining({ referralRequestId: 501, referrerId: REFERRER, channel: "email", status: "sent", attemptCount: 1 })]);
 
     expect(await runAt(new Date(NOW.getTime() + 2 * HOUR), runner)).toEqual({ processed: 0, failed: 0 });
@@ -176,5 +178,55 @@ describe("D-384 (3): the hourly pool-review-email job", () => {
     expect(await runAt(new Date(NOW.getTime() + HOUR), runner)).toEqual({ processed: 0, failed: 0 });
     expect(runner.send).not.toHaveBeenCalled();
     expect(deliveries()).toEqual([]);
+  });
+});
+
+describe("pool-review-email: optional role body", () => {
+  it("delivers the stored role through real preparation and transport without bypassing the daily cap", async () => {
+    seed({ asks: [waiting(501, SEEKERS[0], DAY), waiting(502, SEEKERS[1], DAY)] });
+    const roleTitle = "Staff Platform & \"Design\" 'Lead'";
+    await store.db.update(jobs).set({ referralRoleTitle: roleTitle }).where(eq(jobs.id, 11));
+    await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime());
+    vi.stubEnv("ZEPTOMAIL_API_KEY", "");
+    vi.stubEnv("RESEND_API_KEY", "fixture-key");
+    vi.stubEnv("ERROR_ALERT_FROM_EMAIL", "mail@skipwait.me");
+    const envelopes: Array<{ subject: string; text: string; html: string; to: string[] }> = [];
+    const send = createReferrerReviewEmailSender({ fetchImpl: async (_url, init) => {
+      envelopes.push(JSON.parse(String(init?.body)));
+      return new Response("{}", { status: 200 });
+    } });
+    const prepare = async (requestId: number) => {
+      const links = await prepareReferrerReviewEmailNotifications(requestId);
+      await applyColumnDefaults();
+      return links;
+    };
+    const run = createPoolReviewEmail({ send, prepare, origin: () => ORIGIN });
+    vi.setSystemTime(new Date(NOW.getTime() + HOUR));
+    const context = { nowMs: Date.now(), windowKey: "title-pool" };
+    expect(await run(context)).toEqual({ processed: 1, failed: 0 });
+    expect(await run(context)).toEqual({ processed: 0, failed: 0 });
+    expect(envelopes).toHaveLength(1);
+    expect(envelopes[0].to).toEqual(["riya@acme.com"]);
+    expect(envelopes[0].subject).toBe("Private referral review at acme.com");
+    expect(envelopes[0].text).toContain(`Role: ${roleTitle}`);
+    expect(envelopes[0].html).toContain("Role: Staff Platform &amp; &quot;Design&quot; &#39;Lead&#39;");
+    expect(envelopes[0].html.match(/href="[^"]*"/g)).toEqual([`href="${ORIGIN}/email-review/${grants()[0].linkToken}"`]);
+    expect(deliveries()).toHaveLength(1);
+    expect(deliveries()[0]).toMatchObject({ status: "sent", attemptCount: 1 });
+    expect(JSON.stringify(deliveries())).not.toContain(roleTitle);
+  });
+
+  it.each(["sandbox", "opted_out", "paused", "passed", "revoked"] as const)("a stored title does not bypass %s suppression", async mode => {
+    seed();
+    await store.db.update(jobs).set({ referralRoleTitle: "Staff Engineer" }).where(eq(jobs.id, 11));
+    await deliverWaitingAsksToReferrer(REFERRER, "acme.com", NOW.getTime());
+    if (mode === "sandbox") await store.db.update(users).set({ email: SANDBOX_SEEKER_EMAIL }).where(eq(users.id, SEEKERS[0]));
+    if (mode === "opted_out") await store.db.update(profiles).set({ notifyNewAsk: false }).where(eq(profiles.userId, REFERRER));
+    if (mode === "paused") await store.db.update(profiles).set({ paused: true }).where(eq(profiles.userId, REFERRER));
+    if (mode === "passed") await store.db.insert(referralRequestPasses).values(full(referralRequestPasses, { id: 91, referralRequestId: 501, referrerId: REFERRER, reason: "timing", createdAt: NOW }));
+    if (mode === "revoked") await store.db.insert(referralReviewDeliveries).values(full(referralReviewDeliveries, { id: 91, referralRequestId: 501, referrerId: REFERRER, channel: "email", grantVersion: 1, status: "revoked", attemptCount: 0, createdAt: new Date(NOW.getTime() - DAY) }));
+    const runner = job();
+    expect(await runAt(new Date(NOW.getTime() + HOUR), runner)).toEqual({ processed: 0, failed: 0 });
+    expect(runner.send).not.toHaveBeenCalled();
   });
 });

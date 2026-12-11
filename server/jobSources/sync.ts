@@ -4,19 +4,46 @@
 // failing; an unverified source stays unverified (a 404 board never reads as
 // "0 jobs"). While JOB_CATALOG_ENABLED is false the job does nothing (D-097).
 //
+// SEARCH-jobs-index (D-432 (3), D-452 (8)) adds verified boards every day, and every proven board is re-read
+// hourly so a closed job leaves search on the next read. The job runs hourly and reads boards that are due
+// (never fetched, or last fetched 50 minutes ago; a failing board 20 hours after its failure), oldest first,
+// within its budget, so boards left over are read first in the next run. The board's evidence URL
+// travels with it, so a Lever board on jobs.eu.lever.co is read from the EU API.
+//
+// JOBS-catalog-sync-scale (D-503 (5)): boards of different providers are read side by side, one lane a
+// provider, so no host is ever asked twice at once (D-452 (4)); requests to one host keep a short gap and
+// Lever keeps its one-second crawl delay. A read is published while the lane's next read is in flight, at most
+// three publications at a time. A 429 ends that provider's reads for the run, and so do two refusals (403) in
+// a row; neither marks a board failing. A read that fails for a passing reason (network, 5xx, a damaged
+// body) keeps the board's last good list for a day before the source is marked failing: one timeout must not
+// take a company's jobs out of search for 20 hours.
+//
 // The store operations are injectable so the refresh semantics are testable
-// without a database; the drizzle wiring lives at the bottom of the file.
+// without a database; the transaction boundary lives in catalogSyncStore.ts.
 
-import { and, eq, inArray, isNull, ne } from "drizzle-orm";
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
-import { catalogJobs, companyJobSources } from "../../drizzle/schema";
-import { getDb } from "../db";
+import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
-import { fetchJobBoard, type NormalizedCatalogJob } from "./greenhouse";
-import { seedJobSourcesIfMissing } from "./seed";
+import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
+import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
+import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
+
+export {
+  createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch,
+  JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
+  JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
+  planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+} from "./catalogSyncStore";
+
+/** A read that fails for a passing reason keeps the board's last good list this long before the source is marked failing. */
+export const JOB_CATALOG_FAILING_GRACE_MS = 24 * 60 * 60_000;
+/** The least time between two requests one run sends to the same provider. */
+export const JOB_CATALOG_HOST_GAP_MS = 250;
+/** Publications (database transactions) one run holds open at a time; the pool keeps the rest for visitors. */
+export const JOB_CATALOG_SYNC_WRITERS = 3;
 
 export type CatalogSourceRow = {
   id: number;
@@ -24,6 +51,11 @@ export type CatalogSourceRow = {
   provider: string;
   boardToken: string;
   status: "verified" | "unverified" | "failing";
+  /** The board page that proved the source; names the Lever region (jobs.eu.lever.co). */
+  evidenceUrl?: string | null;
+  lastFetchedAt?: Date | null;
+  etag?: string | null;
+  lastCount?: number | null;
 };
 
 export type CatalogJobUpsert = {
@@ -42,33 +74,41 @@ export type CatalogJobUpsert = {
   publishedAt: string | null;
 };
 
+export type CatalogFetchPublication =
+  | { notModified: true }
+  | { notModified: false; jobs: CatalogJobUpsert[]; etag: string | null };
+
+export type CatalogFetchOutcome =
+  | { applied: true; closed: number; count: number }
+  | { applied: false; closed: 0; count: 0 };
+
 export type CatalogSyncStore = {
-  loadSources(): Promise<CatalogSourceRow[]>;
-  upsertJobs(jobs: CatalogJobUpsert[], now: Date): Promise<void>;
-  closeMissing(sourceId: number, seenExternalIds: string[], now: Date): Promise<number>;
-  markFetchOk(source: CatalogSourceRow, count: number, now: Date): Promise<void>;
-  markFetchFailed(source: CatalogSourceRow): Promise<void>;
+  /** Due boards, oldest first (see JOB_CATALOG_REFRESH_MS). */
+  loadSources(now?: Date): Promise<CatalogSourceRow[]>;
+  /** Lock and compare the pre-fetch source, then publish the complete response atomically. */
+  applyFetch(expected: CatalogSourceRow, publication: CatalogFetchPublication, now: Date): Promise<CatalogFetchOutcome>;
+  /** A late failed read must not degrade a newer publication or changed source. */
+  markFetchFailed(source: CatalogSourceRow, now?: Date): Promise<void>;
 };
 
-/** A board that failed once is retried by the daily batch until it answers
- *  again; an unverified one waits for a human (review F3). */
-export const SYNCABLE_SOURCE_STATUSES = ["verified", "failing"] as const;
-
-export function statusAfterSuccessfulFetch(status: CatalogSourceRow["status"]): CatalogSourceRow["status"] {
-  return status === "failing" ? "verified" : status;
-}
-
+/**
+ * The one place a provider row becomes a catalog row, for every adapter. P0-catalog-field-clamp (JOBS-engine §3.5):
+ * the title, location and department are fitted to their columns here, so one long field can no longer make MySQL
+ * refuse the board. The places, work mode, level and function were read from the provider's full text before the cut.
+ */
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
   const level = assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl });
+  const fitted = fitCatalogFields(job);
   return {
     companyId: source.companyId,
     sourceId: source.id,
     externalId: job.externalId,
-    title: job.title,
-    rawLocation: job.rawLocation,
-    locations: job.locations,
+    title: fitted.title,
+    rawLocation: fitted.rawLocation,
+    // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
+    locations: job.locations.filter(location => !isPlaceholderLocation(location)),
     workMode: job.workMode,
-    department: job.department,
+    department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
     level: level.level,
     applyUrl: job.applyUrl,
@@ -77,137 +117,184 @@ export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): C
   };
 }
 
+type FailedBoardRead = Extract<FetchJobBoardResult, { ok: false }>;
+export type CatalogFailureKind = "throttled" | "refused" | "passing" | "lasting";
+
+/**
+ * What a failed read says about the board. `throttled` (429) and `refused` (403) are the host's answer to us,
+ * not the board's state, so nothing is written (D-452 (4)). `passing` (network, timeout, 5xx, a body that is
+ * cut short or not the board's shape) may clear by itself. Everything else is `lasting`: the board is gone or
+ * cannot be read as asked.
+ */
+export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind {
+  const status = "status" in result ? result.status : undefined;
+  if (result.reason === "http_error") {
+    if (status === 429) return "throttled";
+    if (status === 403) return "refused";
+    return status !== undefined && (status >= 500 || status === 408 || status === 425) ? "passing" : "lasting";
+  }
+  return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
+}
+
+export type CatalogBoardRead = { expected: CatalogSourceRow; result: FetchJobBoardResult };
+/** `skipped`: postings left out of a published board because their id or link is longer than its column. */
+export type CatalogSyncOutcome = { ok: boolean; closed: number; count: number; held?: Extract<CatalogFailureKind, "throttled" | "refused">; skipped?: number };
+
+/** One board's HTTP read and normalization, before any store transaction. The snapshot is copied first, so a caller's later change cannot alter it. */
+export async function readOneSource(
+  source: CatalogSourceRow,
+  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
+): Promise<CatalogBoardRead> {
+  const expected = { ...source };
+  if (source.lastFetchedAt) expected.lastFetchedAt = new Date(source.lastFetchedAt);
+  const result = await fetchJobBoard({ provider: expected.provider, boardToken: expected.boardToken, evidenceUrl: expected.evidenceUrl ?? undefined, etag: expected.etag }, { fetchImpl });
+  return { expected, result };
+}
+
+/** Publishes one read through the store: the full list or the 304 on success, the failure rule otherwise. */
+export async function publishOneRead(read: CatalogBoardRead, store: CatalogSyncStore, now: Date): Promise<CatalogSyncOutcome> {
+  const { expected, result } = read;
+  if (!result.ok) {
+    const kind = catalogFailureKind(result);
+    if (kind === "throttled" || kind === "refused") return { ok: false, closed: 0, count: 0, held: kind };
+    const lastGood = expected.lastFetchedAt?.getTime();
+    const keepsLastGoodList = kind === "passing" && expected.status === "verified" && lastGood !== undefined
+      && now.getTime() - lastGood < JOB_CATALOG_FAILING_GRACE_MS;
+    if (!keepsLastGoodList) await store.markFetchFailed(expected, now);
+    return { ok: false, closed: 0, count: 0 };
+  }
+  // P0-catalog-field-clamp: an id or a link is never cut. A posting whose id or link is over its column is left
+  // out, so MySQL does not refuse the whole board for it, and the rest of the board publishes.
+  const storable = result.notModified ? [] : result.jobs.filter(fitsCatalogIdentity);
+  const skipped = result.notModified ? 0 : result.jobs.length - storable.length;
+  const publication: CatalogFetchPublication = result.notModified
+    ? { notModified: true }
+    : { notModified: false, jobs: storable.map(job => toUpsert(expected, job)), etag: result.etag };
+  const outcome = await store.applyFetch(expected, publication, now);
+  // Superseded responses persisted nothing, including their downloaded count.
+  return { ok: outcome.applied, closed: outcome.closed, count: outcome.count, ...(outcome.applied && skipped > 0 ? { skipped } : {}) };
+}
+
 export async function syncOneSource(
   source: CatalogSourceRow,
   store: CatalogSyncStore,
   now: Date,
-  fetchImpl?: Parameters<typeof fetchJobBoard>[1] extends { fetchImpl?: infer F } ? F : never
-): Promise<{ ok: boolean; closed: number; count: number }> {
-  const result = await fetchJobBoard(source, { fetchImpl });
-  if (!result.ok) {
-    await store.markFetchFailed(source);
-    return { ok: false, closed: 0, count: 0 };
-  }
-  const upserts = result.jobs.map((job) => toUpsert(source, job));
-  await store.upsertJobs(upserts, now);
-  const closed = await store.closeMissing(source.id, upserts.map((j) => j.externalId), now);
-  await store.markFetchOk(source, upserts.length, now);
-  return { ok: true, closed, count: upserts.length };
+  fetchImpl?: NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]
+): Promise<CatalogSyncOutcome> {
+  // HTTP and normalization happen before opening the store transaction.
+  return publishOneRead(await readOneSource(source, fetchImpl), store, now);
 }
 
-export function createJobCatalogSync(store?: CatalogSyncStore, enabled: () => boolean = () => JOB_CATALOG_ENABLED) {
+/** The lane a board is read in: one per provider, so one host (and both Lever regions, which share a crawl delay) is never asked twice at once. */
+export function catalogSourceLane(source: Pick<CatalogSourceRow, "provider">): string {
+  return source.provider;
+}
+
+/** Starts at most `limit` tasks at a time; `start` returns once the task has begun. Tasks must not reject. */
+function createWriters(limit: number) {
+  const running = new Set<Promise<void>>();
+  return {
+    async start(task: () => Promise<void>): Promise<void> {
+      while (running.size >= limit) await Promise.race(running);
+      const run: Promise<void> = task().finally(() => running.delete(run));
+      running.add(run);
+    },
+    async idle(): Promise<void> { await Promise.all(running); },
+  };
+}
+
+export function createJobCatalogSync(
+  store?: CatalogSyncStore,
+  enabled: () => boolean = () => JOB_CATALOG_ENABLED,
+  deps: {
+    budgetMs?: number; clock?: () => number; gapMs?: number; writers?: number;
+    sleep?: (ms: number) => Promise<void>;
+    read?: (source: CatalogSourceRow) => Promise<CatalogBoardRead>;
+  } = {}
+) {
+  const budgetMs = deps.budgetMs ?? JOB_CATALOG_SYNC_BUDGET_MS;
+  const clock = deps.clock ?? Date.now;
+  const gapMs = deps.gapMs ?? JOB_CATALOG_HOST_GAP_MS;
+  const sleep = deps.sleep ?? ((ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms)));
+  const read = deps.read ?? ((source: CatalogSourceRow) => readOneSource(source));
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "flag_off" };
     const resolved = store ?? (await createDrizzleCatalogSyncStore());
     const now = new Date(context.nowMs);
-    const sources = await resolved.loadSources();
+    const sources = await resolved.loadSources(now);
+    const started = clock();
     let processed = 0;
     let failed = 0;
+    let attempted = 0;
+    // Postings a published board had to leave out (an id or a link over its column): item failures, never the verdict.
+    let leftOut = 0;
+    let firstError: unknown;
+    const fail = (error: unknown, source: CatalogSourceRow) => {
+      failed += 1;
+      firstError ??= error;
+      captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
+    };
+    // Due order (oldest first) is kept inside each lane.
+    const lanes = new Map<string, CatalogSourceRow[]>();
     for (const source of sources) {
-      try {
-        const outcome = await syncOneSource(source, resolved, now);
-        processed += 1;
-        if (!outcome.ok) failed += 1;
-      } catch (error) {
-        failed += 1;
-        captureServerError(error, { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
-      }
+      const lane = catalogSourceLane(source);
+      const queue = lanes.get(lane);
+      if (queue) queue.push(source); else lanes.set(lane, [source]);
     }
-    return { processed, failed };
-  };
-}
-
-export async function createDrizzleCatalogSyncStore(): Promise<CatalogSyncStore> {
-  const db = await getDb();
-  if (!db) throw new Error("database unavailable");
-  return {
-    async loadSources() {
-      try {
-        await seedJobSourcesIfMissing(db);
-      } catch (error) {
-        captureServerError(error, { lane: "job-catalog-seed" });
+    const writers = createWriters(Math.max(1, deps.writers ?? JOB_CATALOG_SYNC_WRITERS));
+    const runLane = async (queue: CatalogSourceRow[]) => {
+      let refusals = 0;
+      let lastRequestAt: number | undefined;
+      for (const source of queue) {
+        // Boards left over are still due, oldest first, in the next hourly run.
+        if (clock() - started >= budgetMs) break;
+        if (gapMs > 0 && lastRequestAt !== undefined) {
+          const wait = gapMs - (Date.now() - lastRequestAt);
+          if (wait > 0) await sleep(wait);
+        }
+        lastRequestAt = Date.now();
+        attempted += 1;
+        let board: CatalogBoardRead;
+        try {
+          board = await read(source);
+        } catch (error) {
+          fail(error, source);
+          continue;
+        }
+        processed += 1;
+        const kind = board.result.ok ? undefined : catalogFailureKind(board.result);
+        if (kind === "throttled" || kind === "refused") {
+          // The host's answer to us, not the board's state: nothing is written, and the provider is left alone.
+          failed += 1;
+          refusals += 1;
+          if (kind === "throttled" || refusals >= 2) break;
+          continue;
+        }
+        refusals = 0;
+        // Published while this lane's next read is in flight.
+        await writers.start(async () => {
+          try {
+            const outcome = await publishOneRead(board, resolved, now);
+            if (!outcome.ok) failed += 1;
+            if (outcome.skipped) {
+              leftOut += outcome.skipped;
+              captureServerError(new Error(`job-catalog-sync left out ${outcome.skipped} posting(s): id or link longer than its catalogJobs column`), { lane: "job-catalog-sync", sourceId: source.id, provider: source.provider });
+            }
+          } catch (error) {
+            fail(error, source);
+          }
+        });
       }
-      const rows = await db
-        .select({
-          id: companyJobSources.id,
-          companyId: companyJobSources.companyId,
-          provider: companyJobSources.provider,
-          boardToken: companyJobSources.boardToken,
-          status: companyJobSources.status,
-        })
-        // The daily batch fetches verified boards plus ones that failed once,
-        // so a single timeout is not permanent; an unverified source still
-        // waits for a human (a 404 board never reads as "0 jobs").
-        .from(companyJobSources)
-        .where(inArray(companyJobSources.status, [...SYNCABLE_SOURCE_STATUSES]));
-      return rows;
-    },
-    async upsertJobs(jobs, now) {
-      for (const job of jobs) {
-        await db
-          .insert(catalogJobs)
-          .values({
-            ...job,
-            locations: JSON.stringify(job.locations),
-            publishedAt: job.publishedAt ? new Date(job.publishedAt) : null,
-            level: job.level,
-            lastSeenAt: now,
-          })
-          .onDuplicateKeyUpdate({
-            set: {
-              title: job.title,
-              rawLocation: job.rawLocation,
-              locations: JSON.stringify(job.locations),
-              workMode: job.workMode,
-              department: job.department,
-              jobFunction: job.jobFunction,
-              level: job.level,
-              applyUrl: job.applyUrl,
-              snippet: job.snippet,
-              publishedAt: job.publishedAt ? new Date(job.publishedAt) : null,
-              lastSeenAt: now,
-              closedAt: null,
-            },
-          });
-      }
-    },
-    async closeMissing(sourceId, seenExternalIds, now) {
-      const open = await db
-        .select({ id: catalogJobs.id, externalId: catalogJobs.externalId })
-        .from(catalogJobs)
-        .where(and(eq(catalogJobs.sourceId, sourceId), isNull(catalogJobs.closedAt)));
-      const seen = new Set(seenExternalIds);
-      const toClose = open.filter((row) => !seen.has(row.externalId)).map((row) => row.id);
-      for (const id of toClose) {
-        await db.update(catalogJobs).set({ closedAt: now }).where(eq(catalogJobs.id, id));
-      }
-      return toClose.length;
-    },
-    async markFetchOk(source, count, now) {
-      await db
-        .update(companyJobSources)
-        .set({ lastFetchedAt: now, lastCount: count })
-        .where(eq(companyJobSources.id, source.id));
-      // Restore a source that failed once, but never promote an unverified
-      // one (review F3).
-      const restored = statusAfterSuccessfulFetch(source.status);
-      if (restored !== source.status) {
-        await db
-          .update(companyJobSources)
-          .set({ status: restored })
-          .where(and(eq(companyJobSources.id, source.id), eq(companyJobSources.status, source.status)));
-      }
-    },
-    async markFetchFailed(source) {
-      // A failed fetch changes no job. A verified source degrades to failing;
-      // an unverified one stays unverified so a 404 board never reads as
-      // "0 jobs".
-      if (source.status === "verified") {
-        await db
-          .update(companyJobSources)
-          .set({ status: "failing" })
-          .where(and(eq(companyJobSources.id, source.id), ne(companyJobSources.status, "failing")));
-      }
-    },
+    };
+    await Promise.all(Array.from(lanes.values(), runLane));
+    await writers.idle();
+    // P0-catalog-sync-overdue (JOBS-engine §3.4): each board's failure is already kept on its own source row (the last
+    // good list for a day, then failing; a 429/403 leaves the provider for the next run). Hundreds of boards are read
+    // each hour since the jobs-index release, so one bad board must not fail the run: the run fails only when every
+    // board it tried failed (nothing could be read, or every provider refused) or it throws (a store error).
+    const cause = firstError === undefined ? {} : { firstError };
+    if (attempted > 0 && failed >= attempted) return { processed, failed, ...cause };
+    const itemFailures = failed + leftOut;
+    return { processed, failed: 0, ...(itemFailures > 0 ? { itemFailures } : {}), ...cause };
   };
 }
