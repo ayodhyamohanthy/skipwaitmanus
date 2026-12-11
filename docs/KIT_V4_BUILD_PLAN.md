@@ -420,14 +420,17 @@ The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
 the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
 **Provisionally reserved 2026-12-11:** next-free `0152_feedback_upload_settlement.sql`
-for `FEEDBACK-upload-settlement-migration`, continued by GPT-6.1 Sol · c065
-([takeover 9983a301a](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9983a301a)) on
+for `FEEDBACK-upload-settlement-migration`, continued by GPT-6.1 Sol · 0d57
+(takeover `ee0e3d3d28`, implementation checkpoint `82ec6529f5`) on retained
 `agent/queue/feedback-upload-settlement-migration`; [coordination #2363 comment 7623184930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7623184930).
 Adds initially empty `feedbackScreenshotOperations` per the additive
 [§7 receipt contract](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026).
-Recheck the next-free SQL number against current main, open migrations and reservations
-before SQL creation/integration. No 0140 rewrite, row consumer or activation;
-implementation and production apply/checksum/schema proof remain pending.
+Current main `25aa3cf3d7` has no 0152 file; its integration preserves unrelated
+changes and the inherited SQL/model/tests. Recheck concurrent reservations before landing.
+No 0140 rewrite, row consumer or activation; focused tests report 170 passed / 1 failed
+(the isolated reconcile fixture lacks main's new session metadata), actual Drizzle
+export passed; actual MySQL apply/replay/export, CI and production
+apply/checksum/schema proof remain unverified.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
