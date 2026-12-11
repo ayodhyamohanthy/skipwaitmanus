@@ -3,13 +3,16 @@ import { JOB_FUNCTIONS } from "./jobFunctions";
 import { JOB_LEVEL_LABELS } from "./jobLevel";
 import {
   EMPTY_JOBS_RESULTS_FACETS,
+  JOBS_RESULTS_MAX_COMPANIES,
   JOBS_RESULTS_MAX_OFFSET,
   JOBS_RESULTS_PAGE_SIZE,
   JOBS_RESULTS_V2,
+  jobsResultsCompanyFacetSchema,
   jobsResultsFacetsSchema,
   jobsResultsJobSchema,
   jobsResultsQuerySchema,
   jobsResultsResponseSchema,
+  jobsResultsSortSchema,
 } from "./jobsResults";
 
 const job = {
@@ -29,6 +32,7 @@ const job = {
 };
 const facets = {
   locations: { Bengaluru: 4 },
+  companies: [{ slug: "example", name: "Example", count: 5 }],
   workModes: { remote: 2 },
   levels: { "5": 3 },
   functions: { Engineering: 5 },
@@ -64,9 +68,26 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     for (const posted of ["day", "week", "month"]) expect(jobsResultsQuerySchema.parse({ posted }).posted).toBe(posted);
   });
 
+  it("normalizes multi-select company slugs and sort options (JOBS-filters-company-sort, D-503)", () => {
+    expect(JOBS_RESULTS_MAX_COMPANIES).toBe(25);
+    expect(jobsResultsSortSchema.options).toEqual(["newest", "relevant"]);
+    expect(jobsResultsQuerySchema.parse({ company: "stripe", sort: "relevant" }))
+      .toEqual({ q: "", company: ["stripe"], sort: "relevant", offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ company: ["stripe", "openai", "stripe"], sort: "newest" }))
+      .toEqual({ q: "", company: ["stripe", "openai"], sort: "newest", offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ company: "stripe,openai" }))
+      .toEqual({ q: "", company: ["stripe", "openai"], offset: 0 });
+    expect(jobsResultsQuerySchema.parse({ company: "" })).toEqual({ q: "", offset: 0 });
+    expect(jobsResultsCompanyFacetSchema.parse({ slug: "openai", name: "OpenAI", count: 42 }))
+      .toEqual({ slug: "openai", name: "OpenAI", count: 42 });
+  });
+
   it.each([
     { q: "x".repeat(201) }, { q: ["engineer"] }, { q: null },
     { location: "x".repeat(201) }, { location: ["London"] },
+    { company: "UPPERCASE" }, { company: ["stripe", "bad slug"] },
+    { company: Array.from({ length: 26 }, (_, i) => `co-${i}`) },
+    { sort: "oldest" }, { sort: ["relevant"] },
     { level: "Senior" }, { level: "0" }, { level: 11 }, { level: "1.5" },
     { function: "Invented" }, { function: ["Engineering"] },
     { posted: "year" }, { workMode: "flying" }, { extra: true },
@@ -111,16 +132,21 @@ describe("jobs results contracts (SEARCH-jobs-results-page)", () => {
     expect(jobsResultsJobSchema.safeParse({ ...job, ...invalid }).success).toBe(false);
   });
 
-  it("requires all five facet dimensions, with sparse known options and safe counts", () => {
+  it("requires all facet dimensions, with optional companies list, sparse known options and safe counts", () => {
     expect(jobsResultsFacetsSchema.parse(facets)).toEqual(facets);
     expect(jobsResultsFacetsSchema.parse(EMPTY_JOBS_RESULTS_FACETS)).toEqual({
-      locations: {}, workModes: {}, levels: {}, functions: {}, posted: {},
+      locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {},
     });
+    const withoutCompanies = Object.fromEntries(Object.entries(facets).filter(([key]) => key !== "companies"));
+    expect(jobsResultsFacetsSchema.parse(withoutCompanies)).toEqual(withoutCompanies);
     for (const dimension of ["locations", "workModes", "levels", "functions", "posted"]) {
       const missing = Object.fromEntries(Object.entries(facets).filter(([key]) => key !== dimension));
       expect(jobsResultsFacetsSchema.safeParse(missing).success).toBe(false);
     }
     for (const invalid of [
+      { companies: [{ slug: "BAD_SLUG", name: "Example", count: 1 }] },
+      { companies: [{ slug: "example", name: "", count: 1 }] },
+      { companies: [{ slug: "example", name: "Example", count: -1 }] },
       { workModes: { flying: 1 } }, { levels: { "11": 1 } }, { functions: { Invented: 1 } },
       { posted: { year: 1 } }, { locations: { London: -1 } }, { locations: { London: 1.5 } },
       { locations: { London: Number.MAX_SAFE_INTEGER + 1 } }, { extra: {} },

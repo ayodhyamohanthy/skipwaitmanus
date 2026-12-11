@@ -7,17 +7,19 @@ import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 
 describe("jobs-results client boundary", () => {
-  it("carries legacy query/location, then serializes only canonical validated filter names", () => {
-    const state = readJobsResultsUrl("?query=工程師&location=London&workMode=hybrid&level=5&function=Engineering&posted=week&job=2");
+  it("carries legacy query/location, multi-select company slugs and sort, then serializes canonical validated filter names", () => {
+    const state = readJobsResultsUrl("?query=工程師&location=London&company=stripe&company=openai&workMode=hybrid&level=5&function=Engineering&posted=week&sort=relevant&job=2");
     expect(state.error).toBeNull();
-    expect(state.filters).toEqual({ q: "工程師", location: "London", workMode: "hybrid", level: 5, function: "Engineering", posted: "week" });
+    expect(state.filters).toEqual({ q: "工程師", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 5, function: "Engineering", posted: "week", sort: "relevant" });
     const params = new URLSearchParams(buildJobsResultsSearch(state.filters, state.selectedId));
     expect(params.get("q")).toBe("工程師");
+    expect(params.getAll("company")).toEqual(["stripe", "openai"]);
+    expect(params.get("sort")).toBe("relevant");
     expect(params.has("query")).toBe(false);
     expect(params.get("job")).toBe("2");
   });
 
-  it.each(["?level=11", "?level=1e0", "?posted=yesterday", "?workMode=office", "?job=-1", "?job=9007199254740992", "?q=a&q=b", "?location=a&location=b"])("does not silently broaden malformed URL %s", search => {
+  it.each(["?level=11", "?level=1e0", "?posted=yesterday", "?workMode=office", "?sort=oldest", "?sort=newest&sort=relevant", "?company=BAD_SLUG", "?job=-1", "?job=9007199254740992", "?q=a&q=b", "?location=a&location=b"])("does not silently broaden malformed URL %s", search => {
     expect(readJobsResultsUrl(search).error).toBeTruthy();
   });
 

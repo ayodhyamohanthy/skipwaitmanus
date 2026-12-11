@@ -157,6 +157,23 @@ describe("catalog jobs goal page", () => {
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
   });
 
+  it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const sortSelect = screen.getByRole("combobox", { name: /^Sort/ }) as HTMLSelectElement;
+    expect(sortSelect.value).toBe("newest");
+    fireEvent.change(sortSelect, { target: { value: "relevant" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("relevant"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Company/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Synthetic Co (14)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic"]));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Other Co (3)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic", "other"]));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company=synthetic&company=other") && String(url).includes("sort=relevant"))).toBe(true);
+  });
+
   it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
