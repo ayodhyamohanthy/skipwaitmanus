@@ -21385,6 +21385,28 @@
       ],
       "note": "SEO: the three big employers are absent from the companies table, so /explore/google serves the homepage canonical.",
       "syncedTo": "D-513"
+    },
+    {
+      "row": "EXPLORE-alias-redirect",
+      "packet": "docs/plans/EXPLORE-alias-redirect.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "EXPLORE-alias-redirect",
+      "title": "A retired /explore address answers 301 from the Pages Function instead of the home-page fallback",
+      "tier": 2,
+      "lane": "explore-alias-redirect",
+      "branch": "agent/instinct/explore-alias-redirect",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/EXPLORE-alias-redirect.md",
+        "docs/plans/assignments.json",
+        "server/companySlugAliases.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "functions/explore/[slug].ts"
+      ],
+      "note": "0149 renamed the slugs; the public page is composed by the Pages Function, which must redirect the retired address itself."
     }
   ]
 }
