@@ -29,5 +29,5 @@ Create a free Google Cloud OAuth web client ID for One Tap with authorised origi
 
 ## Status
 
-- `AUTH-device-auto-prompt`: in progress — GPT-6.1 Sol · 2c55 — 2026-12-11 — branch agent/queue/auth-device-auto-prompt
+- `AUTH-device-auto-prompt`: unverified — GPT-6.1 Sol · 52fd — 2026-12-11 — [official takeover and local-environment handoff](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7608615096); prior checkpoint `5bdc965bb` is status-only, shared Vitest execution denied (`EPERM`/126), intermittent `ENOSPC` prevented reliable edits; no runtime, tests, captures or activation claimed.
 - `AUTH-device-auto-prompt-release`: todo
