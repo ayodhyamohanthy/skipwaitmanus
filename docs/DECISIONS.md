@@ -3224,3 +3224,43 @@ Human: reduce effort/uncertainty without inventing jobs or changing referrer
 access (`docs/PSYCHOLOGY.md`). No new D-ID/policy, source permission, code,
 switch, schema, legal, price, payment, sign-in, identity, dependency or spend.
 Affects tasks: JOBS-neutrinos-board, SEARCH-careers-site-release. Loop L1.
+
+## December 8 pay-forward eligibility implementation receipt (D-476 execution)
+
+`PAYFORWARD-contracts-backend` continues PR #2254 and its existing scoped amendment:
+private eligibility only, with delayed reminder scheduling deferred and UI activation
+waiting for `D-057-referrer-continuity.employment-release`. The default-off shared
+contract and registered account GET return only a boolean after one bounded read
+matching the authenticated seeker, current closed referral, landed participants and
+explicit durable yes choice. Suspended or ambiguous canonical identity denies.
+Missing/foreign evidence stays indistinguishable; storage failures return a fixed
+retryable error and scrubbed Sentry event. No identity, employment, wallet, provider,
+email, migration or production switch changes. This is existing D-476 execution,
+not a new product ruling, activation or proof of a completed referral outcome.
+
+At integrated main `b34b0e806`, both missing-module red runs were reproduced, then
+`pnpm vitest run shared/payForwardInsider.test.ts server/payForwardInsider.test.ts
+--maxWorkers=1` passed 2 files / 44 tests after the source-switch example/ignored-env
+contract also reproduced red then green. Adjacent landed/account suites passed 58
+tests; typecheck, build, token audit, migration lint and trigger checks passed.
+The full suite has picker/tidy failures being compared with unchanged main;
+required CI and canonical acceptance remain separate on the retained PR and packet. Human: voluntary
+reciprocity (Cialdini, `docs/PSYCHOLOGY.md`), without pressure or inferred consent;
+growth loop L3 → L4. UI/release retains desktop/phone/accessibility/network and
+versioned employment proof. Affects tasks: none (no new scope or queue order).
+
+### December 11 pay-forward main-integration checkpoint (D-476 execution)
+
+Official takeover `GPT-6.1 Sol · 9a81` at `8496a5d7d` retains
+[PR #2254](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2254) and integrates
+main `0843b18bd` without changing the eligibility sources, tests or default-off
+switch. D-481 through D-513 were checked: none changes this child's private
+eligibility-only contract or deferred reminders. D-494/D-495/D-510 keep the
+versioned D-057 employment prerequisite; D-497 makes the UI release's watch
+post-flip monitoring, never a date gate. Only this backend row advances its
+`syncedTo` to D-513. Both parents' decision/review histories and route registrations
+are preserved. Focused integration validation passed: brief/register suites 61/61,
+structured assignments 891 tasks / 481 decisions with actual packet files, and
+whitespace checks against integrated main. Full gate, exact-head required CI and
+canonical acceptance remain unverified. No new decision ID,
+product scope, ownership, migration, money, login, legal or activation change.

@@ -20209,7 +20209,7 @@
       "lane": "payforward-contracts-backend",
       "branch": "agent/queue/payforward-contracts-backend",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -20220,7 +20220,12 @@
         "server/_core/index.ts",
         "AGENTS.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        ".env.example",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md"
       ],
       "note": "D-476 (2)(e). Turns hired seekers into active verified referrers at their new company via in-portal D-057 OTP or a single D-060 start-date reminder."
     },
@@ -20236,7 +20241,8 @@
       "syncedTo": "D-497",
       "dependsOn": [
         "PAYFORWARD-contracts-backend",
-        "D-048-K-kit-request-states"
+        "D-048-K-kit-request-states",
+        "D-057-referrer-continuity.employment-release"
       ],
       "epic": "ROADMAP",
       "owns": [
@@ -20251,7 +20257,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. Before flipping, D-057 employment-release must prove the versioned in-portal employment-change path; no direct profile upsert or delayed-email path is added here. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "PREP-contracts-backend",
