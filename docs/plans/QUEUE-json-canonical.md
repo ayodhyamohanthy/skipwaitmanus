@@ -35,4 +35,4 @@
 
 ## Status
 
-- `P0-queue-json-canonical`: in progress — GPT-6.1 Sol · 9b63 — 2026-12-11 — branch agent/queue/queue-json-canonical
+- `P0-queue-json-canonical`: in progress — GPT-6.1 Sol · fa24 — takeover 2026-12-12 — branch agent/queue/queue-json-canonical — canonical enforcement/CI proof pending; prior: GPT-6.1 Sol · 9b63 — 2026-12-11
