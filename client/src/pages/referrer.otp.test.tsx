@@ -212,19 +212,25 @@ describe("Referrer work-email OTP verification", () => {
 
   it("keeps the Referrer approval free and offers a direct private-message handoff after approval", async () => {
     window.history.pushState({}, "", "/referrer?request=901");
-    vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
+    const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
       const url = String(input);
       if (url.endsWith("/access")) return { ok: true, json: async () => verifiedAccess };
       if (url.endsWith("/901") && !init?.method) return { ok: true, json: async () => ({ request: { id: 901, candidateName: "Avery", companyDomain: "acme.com", targetRoleUrl: "https://careers.acme.com/jobs/design", attachments: [{ id: "doc-1", fileName: "avery-resume.pdf", mimeType: "application/pdf", fileSize: 8, key: "private/doc-1", url: "https://signed.example/avery-resume.pdf" }] } }) };
-      if (url.endsWith("/901/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "approved" }) };
+      if (url.endsWith("/901/review") && init?.method === "POST") return { ok: true, json: async () => ({ status: "approved", vouchBasis: "known_work", replayed: false }) };
       return { ok: true, json: async () => ({}) };
-    }));
+    });
+    vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<Referrer />);
     await waitFor(() => expect(screen.getByRole("button", { name: "Approve referral" })).toBeTruthy());
     expect(screen.getByText("Reviewing costs you nothing.")).toBeTruthy();
     expect(screen.queryByText(/token per approved referral/i)).toBeNull();
+    // D-511: approving asks how the referrer knows the person first.
+    expect((screen.getByRole("button", { name: "Approve referral" }) as HTMLButtonElement).disabled).toBe(true);
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByRole("button", { name: "Approve referral" }));
     await waitFor(() => expect(screen.getByText("Referral approved.")).toBeTruthy());
+    const review = fetchMock.mock.calls.find(call => String(call[0]).endsWith("/901/review"));
+    expect(JSON.parse(String(review?.[1]?.body))).toMatchObject({ decision: "approved", vouchBasis: "known_work" });
     expect(screen.getByRole("button", { name: "Message Job Seeker" })).toBeTruthy();
     // The colleague invite is informational, next to the handoff — never a gate.
     expect(screen.getByRole("region", { name: "Strengthen private coverage at acme.com" })).toBeTruthy();
