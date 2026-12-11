@@ -32,7 +32,7 @@ Review at 200 answers. Referring stays free, so no revenue moves.
 
 ### Migration first; retain the same task
 
-- Reserve `drizzle/deploy/0147_referral_acceptance_vouch.sql` on December 11, 2026 against main `3cd3bbc77` (latest 0145; 0146 belongs to TRUST PR #2461). The [coordination record](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7603522092) records the allocation and continuation.
+- The migration is `drizzle/deploy/0148_referral_acceptance_vouch.sql`. The [coordination record](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7603522092) first reserved 0147 against main `3cd3bbc77`, but `ALERTS-migration` (#2483) landed `0147_seeker_job_alerts.sql` on December 11. The takeover therefore moved this migration to 0148, the next free number on main `30b31ee51`; no open pull request adds a deploy migration at 0148.
 - Add only nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL`, without backfill or rewriting existing events. The application admits exactly `known_work` ("I know their work") or `profile_match` ("Profile match: I haven't worked with them"). Legacy null means unanswered, never a guessed choice. Guard compatible replay and refuse incompatible column definitions without repair. Rollback retains the column and every recorded answer.
 - `agent/queue/refer-honest-vouch` is the migration-only checkpoint: SQL, real-MySQL proof in `e2e/referral-vouch-migration.e2e.ts`, and these coordinating docs. No Drizzle model, readiness declaration, runtime read/write or UI lands here. Required migration proof covers apply-twice, populated legacy preservation, both answer values, compatible replay and drift refusal; all proof is pending.
 - Exact production pipeline application, checksum, schema readback and canonical readiness proof must precede schema consumers. Then the same `REFER-honest-vouch` row continues on fresh carrier `agent/queue/refer-honest-vouch-runtime`, including matching `drizzle/schema.ts` and SELECT-only `server/schemaReconcile.ts` declarations. The row stays `todo`: the original branch's merged migration PR cannot complete the feature (D-373 (6)). No child task or claim is created. Checked through D-512: its billing-host ruling does not affect this scope; D-511 remains the product authority, with D-370/D-223 governing bounded implementation.
@@ -60,4 +60,11 @@ Named regressions in the row's `owns` must cover both choices across inbox, conv
 ## Status
 
 - `REFER-fears-signin`: todo
-- `REFER-honest-vouch`: migration building — GPT-6.1 Sol · dea9 — 2026-12-11 — original branch `agent/queue/refer-honest-vouch` is the migration-only checkpoint; runtime pending on fresh carrier `agent/queue/refer-honest-vouch-runtime` after production SQL verification. Registry stays `todo`; migration tests, production apply/checksum/readiness, runtime acceptance and release remain unverified.
+- `REFER-honest-vouch`: migration ready for review — Claude Code · db76 (takeover from the quiet GPT-6.1 Sol · dea9 claim) — 2026-12-11. `agent/queue/refer-honest-vouch` carries only `0148_referral_acceptance_vouch.sql` (moved from 0147, which `ALERTS-migration` took) and `e2e/referral-vouch-migration.e2e.ts`. The proof passed 9/9 locally on a fresh CI-prepared MySQL 8.0.46 base:
+  - apply twice;
+  - populated legacy history kept, with every old event still unanswered;
+  - both answers stored;
+  - a compatible earlier column kept;
+  - six incompatible definitions refused with `ER_DUP_FIELDNAME` and left unchanged.
+  The registry stays `todo`. Still unverified: production apply, checksum and readiness, then runtime on fresh `agent/queue/refer-honest-vouch-runtime`, acceptance and release.
+- Earlier: migration building — GPT-6.1 Sol · dea9 — 2026-12-11 — 0147 reserved (superseded by the line above).

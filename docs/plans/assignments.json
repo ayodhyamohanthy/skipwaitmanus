@@ -792,7 +792,7 @@
     "docs/plans/assignments.json",
     "docs/KIT_V4_BUILD_PLAN.md"
    ],
-   "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0147_referral_acceptance_vouch.sql plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
+   "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0148_referral_acceptance_vouch.sql (0147 went to ALERTS-migration) plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
    "epic": "REFER-concerns"
   },
   {

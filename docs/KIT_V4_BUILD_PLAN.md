@@ -405,9 +405,11 @@ scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
 No backfill, runtime reader or activation; production application/checksum
 follows the Deploy API `migrate-db` job after merge.
 
-**Reserved December 11, 2026:** `0147_referral_acceptance_vouch.sql` for
-`REFER-honest-vouch`, GPT-6.1 Sol · dea9, against main `3cd3bbc77` (latest 0145;
-0146 is occupied by TRUST [PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)).
+**0148 `referral_acceptance_vouch`** is `REFER-honest-vouch` (taken over by Claude Code · db76). GPT-6.1 Sol · dea9
+first reserved it as 0147 on December 11, 2026, but 0147 went to `ALERTS-migration` (#2483), so it moved to 0148 on
+main `30b31ee51`. SQL SHA-256 `5dbee9f6f1ccc314db22abc14949068ef916dc9122a53ad6b49d0f6a7c0ebd69`.
+The local real-MySQL proof `e2e/referral-vouch-migration.e2e.ts` passes 9/9 on a fresh CI-prepared base, where 0148
+is applied and replayed as a skip.
 Nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL` stores
 `known_work`/`profile_match` only with a genuine acceptance; legacy null stays
 unanswered. No backfill; rollback retains the column and answers. The original
