@@ -70,7 +70,7 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string };
+  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[] };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
@@ -82,12 +82,14 @@ function universalAnswer(q: string, body: unknown): unknown {
     companies,
     discovered,
     ...(legacy.discoveryState ? { discoveryState: legacy.discoveryState } : {}),
+    ...(legacy.correctedQuery ? { correctedQuery: legacy.correctedQuery } : {}),
+    ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
     jobLink: null,
     jobs: [],
     catalogState: "unavailable",
   };
 }
-function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
+function stub(search: (q: string, params?: URLSearchParams) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/companies") { const answer = await directory(); return json(answer.status, answer.body); }
@@ -97,8 +99,9 @@ function stub(search: (q: string) => SearchAnswer | Promise<SearchAnswer>, direc
       return json(answer.status, answer.body);
     }
     if (path.startsWith("/api/search?")) {
-      const q = new URL(path, "http://x").searchParams.get("q") ?? "";
-      const answer = await search(q);
+      const params = new URL(path, "http://x").searchParams;
+      const q = params.get("q") ?? "";
+      const answer = await search(q, params);
       return json(answer.status, answer.status === 200 ? universalAnswer(q, answer.body) : answer.body);
     }
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
@@ -370,7 +373,7 @@ describe("switch on: typeahead on /explore", () => {
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tata" } });
     const option = await screen.findByRole("option", { name: "TCS" });
     expect(option).toBeTruthy();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]);
   });
 
   it("directory suggestions come first, discovered candidates after; arrows cross both kinds", async () => {
@@ -418,7 +421,7 @@ describe("switch on: typeahead on /explore", () => {
     const loading = await screen.findByTestId("company-search-loading");
     expect(loading.getAttribute("aria-busy")).toBe("true");
     expect(loading.textContent).toContain("Searching companies");
-    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata"]));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tata&typos=1"]));
     expect(screen.queryByRole("listbox")).toBeNull();
     expect(screen.queryByRole("alert")).toBeNull();
     expectNoAvailabilityText();
@@ -445,11 +448,11 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual([]);
     expectNoAvailabilityText();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
     fail = false;
     fireEvent.click(retry);
     await screen.findByRole("option", { name: "TCS" });
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs", "/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1", "/api/companies/search?q=tcs&typos=1"]);
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
@@ -476,6 +479,52 @@ describe("switch on: typeahead on /explore", () => {
     expect(events).toEqual(["journey_company_no_match"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("Qwerty Works");
+  });
+});
+
+describe("switch on: a company-name typo is forgiven in the open (SEARCH-company-typos, D-498)", () => {
+  beforeEach(() => { flag.on = true; });
+
+  it("a clear typo says which company the results are for, and Search instead re-asks for the typed words exactly", async () => {
+    const fetchMock = stub((q, params) => ({ status: 200, body: q === "wiprp" && params?.get("exact") !== "1" ? { companies: [searchRow("wipro")], discovered: [], correctedQuery: "Wipro" } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "wiprp" } });
+    const line = await screen.findByTestId("company-search-corrected");
+    expect(line.textContent).toContain("Showing results for Wipro.");
+    expect(await screen.findByRole("option", { name: "Wipro" })).toBeTruthy();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected"]);
+    fireEvent.click(within(line).getByRole("button", { name: "Search instead for “wiprp”" }));
+    await waitFor(() => expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=wiprp&typos=1", "/api/companies/search?q=wiprp&typos=1&exact=1"]));
+    await waitFor(() => expect(screen.queryByTestId("company-search-corrected")).toBeNull());
+    expect(screen.queryByRole("option", { name: "Wipro" })).toBeNull();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual(["journey_company_typo_corrected", "journey_company_typo_declined"]);
+    expectNoQueryInEvents("wiprp");
+  });
+
+  it("an unclear typo offers Did you mean links to each company's page and corrects nothing", async () => {
+    stub(q => ({ status: 200, body: q === "tcx" ? { companies: [], discovered: [], suggestions: [{ slug: "tcs", name: "TCS" }, { slug: "merkle", name: "Merkle" }] } : { companies: [], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcx" } });
+    const line = await screen.findByTestId("company-search-did-you-mean");
+    expect(line.textContent).toBe("Did you mean: TCS · Merkle?");
+    expect(within(line).getByRole("link", { name: "TCS" }).getAttribute("href")).toBe("/explore/tcs");
+    expect(within(line).getByRole("link", { name: "Merkle" }).getAttribute("href")).toBe("/explore/merkle");
+    expect(screen.queryByTestId("company-search-corrected")).toBeNull();
+    expect(events).toContain("journey_company_typo_suggested");
+    expectNoQueryInEvents("tcx");
+  });
+
+  it("an answer with no typo help shows no correction line", async () => {
+    stub(() => ({ status: 200, body: { companies: [searchRow("tcs")], discovered: [] } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
+    expect(await screen.findByRole("option", { name: "TCS" })).toBeTruthy();
+    expect(screen.queryByTestId("company-search-corrected")).toBeNull();
+    expect(screen.queryByTestId("company-search-did-you-mean")).toBeNull();
+    expect(events.filter(name => name.startsWith("journey_company_typo"))).toEqual([]);
   });
 });
 
@@ -740,7 +789,7 @@ describe("invalid input (route 400) is not a connection failure", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
     expect(events).toEqual([]);
     expectNoQueryInEvents("tcs");
   });
@@ -841,7 +890,7 @@ describe("switch on: invalid input says why, and nothing claims the company is m
     await wait();
     expect(screen.getByTestId("company-search-invalid").textContent).toBe(REFUSED);
     expect(screen.queryByText(TOO_LONG)).toBeNull();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zzqq&typos=1"]);
     expectNoMissingClaim();
     expectNoRetryNoPasteNoEvent("zzqq");
     expectNoAvailabilityText();
