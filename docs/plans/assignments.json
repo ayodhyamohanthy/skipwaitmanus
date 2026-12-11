@@ -583,9 +583,9 @@
    "packet": "docs/plans/LANDING-link-first.md",
    "tier": 2,
    "lane": "front-door-link-first",
-   "branch": "agent/queue/front-door-link-first",
+   "branch": "agent/queue/front-door-link-first-runtime-20261211",
    "status": "todo",
-   "syncedTo": "D-508",
+   "syncedTo": "D-513",
    "dependsOn": [],
    "owns": [
     "client/src/pages/goal/home/GlobalLandingHero.tsx",
@@ -595,7 +595,7 @@
     "client/src/pages/landingMobileChoice.test.tsx",
     "shared/landingGlobalTrust.test.ts",
     "client/src/pages/GoalLandingV9.tsx",
-    "client/src/pages/goalLandingV9.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
     "shared/landingContent.ts",
     "client/src/pages/GoalLanding.test.tsx",
     "client/src/pages/home.snapshotParity.test.tsx",
@@ -610,10 +610,22 @@
     "client/src/components/landing/**",
     "design/goal-ui/captures/**",
     "docs/plans/LANDING-link-first.md",
-    "design/vibecode-front-door/**"
+    "design/vibecode-front-door/**",
+    "client/src/index.css",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/prerenderOutput.test.ts",
+    "e2e/mobile-v2-release.e2e.ts",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "client/public/llms.txt"
    ],
-   "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
-   "epic": "LANDING-link-first"
+   "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+   "epic": "LANDING-link-first",
+   "priority": "P0",
+   "priorityBy": "D-513"
   },
   {
    "id": "REFER-door",
@@ -756,9 +768,9 @@
    "packet": "docs/plans/REFER-concerns.md",
    "tier": 1,
    "lane": "refer-honest-vouch",
-   "branch": "agent/queue/refer-honest-vouch",
+   "branch": "agent/queue/refer-honest-vouch-runtime",
    "status": "todo",
-   "syncedTo": "D-511",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "client/src/components/goal/GoalDecisionBar.tsx",
@@ -772,9 +784,27 @@
     "server/referralVouch.test.ts",
     "drizzle/",
     "server/schemaReconcile.ts",
-    "docs/plans/REFER-concerns.md"
+    "docs/plans/REFER-concerns.md",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "server/referrerAskView.ts",
+    "client/src/pages/MyCompanyInbox.vouch.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+    "client/src/pages/ReferralConversation.vouch.test.tsx",
+    "client/src/lib/threadApi.vouch.test.ts",
+    "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+    "client/src/components/referrer/ReferralPacket.test.tsx",
+    "shared/referralPacket.test.ts",
+    "server/referrerAskView.test.ts",
+    "server/privateReferralRoutes.integration.test.ts",
+    "e2e/referral-vouch-migration.e2e.ts",
+    "docs/plans/assignments.json",
+    "docs/KIT_V4_BUILD_PLAN.md"
    ],
-   "note": "Packet docs/plans/REFER-concerns.md §3 (D-511, docs/TRUST.md). Extends VOUCH-evidence, does not replace it. If a column is needed, the migration ships first and additive; FIRSTVISIT-accept-confirm's confirm step stays.",
+   "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0148_referral_acceptance_vouch.sql (0147 went to ALERTS-migration) plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
    "epic": "REFER-concerns"
   },
   {
@@ -1185,8 +1215,8 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/FIRSTVISIT-fixes.md",
-   "syncedTo": "D-501",
-   "status": "todo",
+   "syncedTo": "D-512",
+   "status": "done",
    "epic": "FIRSTVISIT-fixes",
    "id": "FIRSTVISIT-directory-top-employers",
    "title": "List the employers people search first, with official domains and verified boards, through the existing admin/add-once paths (no guessed data)",
@@ -1200,7 +1230,9 @@
     "docs/DECISIONS.md",
     "docs/KIT_V4_BUILD_PLAN.md",
     "AGENTS.md",
-    "scripts/firstvisit-directory-check.mjs"
+    "scripts/firstvisit-directory-check.mjs",
+    "scripts/firstvisitDirectoryCheck.test.ts",
+    "docs/qa/firstvisit-top-employers.md"
    ],
    "note": "Packet §2.3. The directory holds 39 companies; none of Amazon, Google, Meta, Microsoft, Nvidia. D-501: widen to a curated global seed of the most-searched employers (India and global; names and official domains, public facts only), each domain proven by the D-423 lookup and admitted through the jobs-index candidate path; no guessed domain, no bulk Wikidata enumeration (D-465)."
   },
@@ -3316,7 +3348,7 @@
    "tier": 1,
    "lane": "ops-ai-durable-caps",
    "branch": "agent/queue/ops-ai-durable-caps",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-481",
    "dependsOn": [],
    "epic": "ROADMAP",
@@ -3330,7 +3362,13 @@
     "server/_core/llm.ts",
     "server/_core/llm.test.ts",
     "server/routers.ai.test.ts",
-    "server/privateReferralRoutes.integration.test.ts"
+    "server/privateReferralRoutes.integration.test.ts",
+    "server/routers.ts",
+    "server/privateReferralRoutes.ts",
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "AGENTS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
   },
@@ -4282,7 +4320,7 @@
    "tier": 2,
    "lane": "perf-signed-in-route-preload",
    "branch": "agent/queue/perf-signed-in-route-preload",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
