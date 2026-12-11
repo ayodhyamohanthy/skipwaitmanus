@@ -51,6 +51,17 @@ const fixture = () => ({
     city(1690019, "San Francisco", "San Francisco", "PH", null),
     city(790015, "Inđija", "Indjija", "US", "US.TX", ["India"]),
     city(149155, "Usa River", "Usa River", "PH", null, ["USA"]),
+    country(2750405, "The Netherlands", "NL", 17_000_000),
+    country(6251999, "Canada", "CA", 38_000_000),
+    country(2963597, "Ireland", "IE", 5_000_000),
+    region(2006, "British Columbia", "CA.02", "CA"),
+    region(2007, "Washington", "US.WA", "US"),
+    region(2008, "Leinster", "IE.L", "IE"),
+    city(2759794, "Amsterdam", "Amsterdam", "NL", null),
+    city(6173331, "Vancouver", "Vancouver", "CA", "CA.02"),
+    city(5814616, "Vancouver", "Vancouver", "US", "US.WA"),
+    city(2964574, "Dublin", "Dublin", "IE", "IE.L"),
+    city(5344157, "Dublin", "Dublin", "US", "US.CA"),
   ],
 });
 
@@ -142,6 +153,68 @@ describe("job place resolution", () => {
     expect(places.matcher("Remote in India")(["Remote - EMEA"])).toBe(false);
     expect(places.matcher("India")(["Remote - EMEA"])).toBe(false);
     expect(places.matcher("Remote in India")(["Bengaluru"], "onsite")).toBe(false);
+  });
+
+  it("reads postal region codes and countries named with 'The' as qualifiers (FIRSTVISIT-location-facets)", () => {
+    const places = resolver();
+    expect(places.resolve(["Austin, TX"]).placeIds).toEqual(expect.arrayContaining([4671654, 1002, 6252001]));
+    expect(places.resolve(["San Francisco, CA"]).placeIds).toContain(5391959);
+    expect(places.resolve(["San Francisco, CA"]).placeIds).not.toContain(1690019);
+    expect(places.resolve(["Paris, TX"]).placeIds).toContain(4717560);
+    expect(places.resolve(["Vancouver, BC"]).placeIds).toContain(6173331);
+    expect(places.resolve(["Vancouver, BC"]).placeIds).not.toContain(5814616);
+    expect(places.resolve(["Vancouver, WA"]).placeIds).toContain(5814616);
+    expect(places.resolve(["Amsterdam, Netherlands"]).placeIds).toContain(2759794);
+    expect(places.resolve(["Netherlands"]).placeIds).toEqual([2750405]);
+    expect(places.matcher("Austin, Texas, United States")(["Austin, TX"])).toBe(true);
+    // A code qualifies a named place; on its own it stays what it was.
+    expect(places.resolve(["TX"]).placeIds).toEqual([]);
+    expect(places.resolve(["Vancouver"]).placeIds).toEqual([]);
+  });
+
+  it("reads 'Country - City' and code-prefixed forms, broadest part first, without mixing orders", () => {
+    const places = resolver();
+    expect(places.resolve(["India - Bengaluru"]).placeIds).toContain(1277333);
+    expect(places.resolve(["Bengaluru - Whitefield"]).placeIds).toContain(1277333);
+    expect(places.resolve(["US-CA-San Francisco"]).placeIds).toContain(5391959);
+    expect(places.resolve(["US-CA-San Francisco"]).placeIds).not.toContain(1690019);
+    expect(places.resolve(["IE-Dublin"]).placeIds).toContain(2964574);
+    expect(places.resolve(["Paris, Germany"]).placeIds).toEqual([]);
+    expect(places.resolve(["Remote - EMEA"])).toEqual({ placeIds: [], remote: true });
+    expect(places.matcher("India - Bengaluru")(["Bengaluru, Karnataka, India"])).toBe(true);
+  });
+
+  it("names one filter option per source location and drops placeholders", () => {
+    const places = resolver();
+    for (const placeholder of ["LOCATION", "Location", "TBD", "n/a", "  ", "Unknown"]) expect(places.option(placeholder)).toBeNull();
+    expect(places.option("Bengaluru, India")).toEqual({ label: "Bengaluru, Karnataka, India", kind: "place", name: "bengaluru", city: true });
+    expect(places.option("India - Bengaluru")?.label).toBe("Bengaluru, Karnataka, India");
+    expect(places.option("Dublin, IE")?.label).toBe("Dublin, Leinster, Ireland");
+    expect(places.option("Dublin, Ireland")?.label).toBe("Dublin, Leinster, Ireland");
+    expect(places.option("Austin, TX")?.label).toBe("Austin, Texas, United States");
+    expect(places.option("Paris, France")?.label).toBe("Paris, France");
+    expect(places.option("India")).toEqual({ label: "India", kind: "place", name: "india", city: false });
+    // Several real places share the name and the source names none: one option, no guessed parent (D-464).
+    expect(places.option("Dublin")).toEqual({ label: "Dublin", kind: "name", name: "dublin", city: true });
+    expect(places.option("paris")?.label).toBe("Paris");
+    expect(places.option("Remote")).toEqual({ label: "Remote", kind: "remote", name: null, city: false });
+    expect(places.option("Remote - India")?.label).toBe("India");
+    expect(places.option("  In-Office  ")).toEqual({ label: "In-Office", kind: "text", name: null, city: false });
+    // Every option filters back to the jobs it came from.
+    for (const source of ["Dublin", "Dublin, IE", "India - Bengaluru", "Austin, TX", "In-Office", "Remote"]) {
+      const option = places.option(source);
+      expect(option && places.matcher(option.label)([source])).toBe(true);
+    }
+  });
+
+  it("labels a place exactly as the location box does", () => {
+    const gazetteer = createGazetteer(gazetteerSchema.parse(fixture()));
+    const places = createJobPlaceResolver(gazetteer);
+    for (const name of ["Bengaluru", "Austin", "Paris", "Amsterdam", "Karnataka", "India"]) {
+      for (const match of gazetteer.search(name, { exact: true })) {
+        expect(places.option(match.label)?.label).toBe(match.label);
+      }
+    }
   });
 
   it("keeps country ancestry when a city has no region and rejects empty inputs", () => {
