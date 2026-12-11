@@ -19082,17 +19082,20 @@
       "lane": "growth-activation-metric",
       "branch": "agent/queue/growth-activation-metric",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "shared/activationMetric.ts",
         "shared/activationMetric.test.ts",
         "server/activationMetric.ts",
         "server/activationMetric.test.ts",
+        "scripts/activation-metric.ts",
+        "scripts/activationMetricCli.test.ts",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/GROWTH-playbook.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Aggregate counts and medians only, no per-person timeline in reports; uses existing consented analytics events where they exist. Proof: a weekly report from real (or sandbox) rows, and the founder's Monday summary line. D-480 (2)(e) remains the implementation contract: pure consent-respecting cohort history may be partial when no consented first-visit export is configured. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys); PR #2251 remains draft on an older head and must merge current main and pass exact required CI. Preserve todo status and no activation/done claim.",
+      "note": "D-451/D-480 (2)(e): consent-respecting weekly cohort aggregator plus local read-only JSON/Monday-summary CLI over explicitly supplied snapshots; reports declare complete/partial/unavailable history and missing evidence is never zero. No SDK, operational tracking, provider, email, database or activation. Current PR #2251 and protected exact CI retain the carrier; real Clarity export/baseline is outside this bounded completion. Checked through D-513; no scope change. Dependency hold cleared by merged PR #2383 and main CI 48304916484 (migration preparation, run-2 zero-applied drift check, database ready, 362 journeys). PR #2251 integrates main e9cdb37f1 in c990 (2026-12-11); 116 focused tests / 5 files pass; exact required CI and protected landing remain pending. Preserve todo status and no activation/done claim.",
       "epic": "ROADMAP"
     },
     {
