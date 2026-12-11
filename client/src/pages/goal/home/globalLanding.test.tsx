@@ -7,6 +7,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { renderToStaticMarkup } from "react-dom/server";
 import GoalLandingV9 from "../../GoalLandingV9";
 import GoalMobileLanding from "./GoalMobileLanding";
+import { HOME_FAQ } from "./LandingFaq";
 import { LandingGlobe, linkGlobeCards } from "./LandingGlobe";
 import { LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
@@ -172,6 +173,46 @@ describe("global landing hero", () => {
       expect(control.textContent).toContain(GLOBAL_LANDING.reducedLabel);
     } finally {
       window.matchMedia = original;
+    }
+  });
+});
+
+// LANDING-link-first (D-508 (4)): "How it goes" in three drawings and the fair rules as five marks; the FAQ
+// stays under the band as closed questions, so every answer is still in the page for people and agents (D-443).
+describe("the band in pictures and the closed questions", () => {
+  it("draws three steps with one caption each, the drawings hidden from screen readers", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const steps = Array.from(container.querySelectorAll('[data-testid="global-landing-trust"] ol.sw-steps > li'));
+    expect(steps.map(step => step.querySelector(".sw-step-caption")?.textContent)).toEqual([...GLOBAL_LANDING.storySteps]);
+    for (const step of steps) expect(step.querySelector(".sw-step-art")?.getAttribute("aria-hidden")).toBe("true");
+    expect(container.querySelector('[data-testid="landing-step-art-decide"]')?.textContent).toBe(`${GLOBAL_LANDING.storyAccept}${GLOBAL_LANDING.storyPass}`);
+  });
+
+  it("opens one mark's line at a time", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const group = container.querySelector('[data-testid="landing-fair-rules"]');
+    expect(group?.getAttribute("role")).toBe("group");
+    expect(group?.getAttribute("aria-label")).toBe(GLOBAL_LANDING.rulesLabel);
+    expect(container.querySelector("#fair-rules")?.contains(group ?? null)).toBe(true);
+    const mark = (id: string) => container.querySelector(`[data-testid="landing-fair-rule-${id}"]`) as HTMLDetailsElement;
+    const press = (id: string) => act(() => { mark(id).open = true; fireEvent(mark(id), new Event("toggle")); });
+    expect(GLOBAL_LANDING.rules.every(rule => !mark(rule.id).open && mark(rule.id).getAttribute("name") === "landing-fair-rules")).toBe(true);
+    press("private");
+    expect(mark("private").open).toBe(true);
+    expect(mark("private").querySelector(".sw-mark-line")?.textContent).toBe(GLOBAL_LANDING.rules[1].line);
+    press("unpaid");
+    expect(mark("unpaid").open).toBe(true);
+    expect(mark("private").open).toBe(false);
+  });
+
+  it("keeps every question on the page, closed, with its answer inside", () => {
+    const { container } = render(<GoalLandingV9 />);
+    const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
+    for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
+      const items = Array.from(scope?.querySelectorAll<HTMLDetailsElement>('details[data-testid="landing-faq-item"]') ?? []);
+      expect(items.map(item => item.querySelector("summary h3")?.textContent), source).toEqual(HOME_FAQ.map(item => item.question));
+      expect(items.map(item => item.querySelector(":scope > p")?.textContent), source).toEqual(HOME_FAQ.map(item => item.answer));
+      expect(items.every(item => !item.hasAttribute("open")), source).toBe(true);
     }
   });
 });
