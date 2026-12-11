@@ -1178,8 +1178,8 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/FIRSTVISIT-fixes.md",
-   "syncedTo": "D-501",
-   "status": "todo",
+   "syncedTo": "D-512",
+   "status": "done",
    "epic": "FIRSTVISIT-fixes",
    "id": "FIRSTVISIT-directory-top-employers",
    "title": "List the employers people search first, with official domains and verified boards, through the existing admin/add-once paths (no guessed data)",
@@ -1193,7 +1193,9 @@
     "docs/DECISIONS.md",
     "docs/KIT_V4_BUILD_PLAN.md",
     "AGENTS.md",
-    "scripts/firstvisit-directory-check.mjs"
+    "scripts/firstvisit-directory-check.mjs",
+    "scripts/firstvisitDirectoryCheck.test.ts",
+    "docs/qa/firstvisit-top-employers.md"
    ],
    "note": "Packet §2.3. The directory holds 39 companies; none of Amazon, Google, Meta, Microsoft, Nvidia. D-501: widen to a curated global seed of the most-searched employers (India and global; names and official domains, public facts only), each domain proven by the D-423 lookup and admitted through the jobs-index candidate path; no guessed domain, no bulk Wikidata enumeration (D-465)."
   },
