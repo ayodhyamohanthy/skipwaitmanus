@@ -56,6 +56,7 @@ Receiver implementation uses the existing Goal screens and preview service. Exte
 
 ## Status
 
+- EXTENSION-mv3-package: in progress — GPT-6.1 Sol · 0737 — 2026-12-11 — takeover preserves existing claim-only history; baseline main `82f16f0f`, local merge `f094f2a5a`; no prior implementation or PR; popup/build/CI/unpacked QA still unverified.
 - Packet written and split into `EXTENSION-handoff`, `EXTENSION-mv3-package`, `EXTENSION-refer-me` (QA + store kit) and `EXTENSION-store-publish` (`owner` fee/upload step) (D-475) — Claude Code — 2026-12-05.
 - EXTENSION-handoff: in progress — Codex GPT-6 · fc68 — takeover 2026-12-06 — branch `agent/queue/extension-handoff`, HEAD `1432ad5b5` (`main` `5b99fa4c7` integrated); inherited outcome is documentation-only scope for direct `/ask?jobUrl=`, with no runtime implementation delivered. This step updates the packet and this task's decision-sync stamp only; implementation, tests and live acceptance remain unverified.
 - EXTENSION-handoff: in progress — GPT-6.1 Sol · dbca — 2026-12-06 — takeover preserves the documentation-only carrier; main `92e826703` integrated at `7c5d62989`; sanitized URL admission and existing-flow prefill implemented, focused/browser/required-CI/live evidence pending.
