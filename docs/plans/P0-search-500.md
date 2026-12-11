@@ -24,9 +24,10 @@
 - `server/search.test.ts`
 - `server/jobPlaces.ts`, `server/jobPlaceFilter.ts` (only the error handling of their loaders)
 - `client/src/pages/explore/universalSearch.ts`, `client/src/pages/explore/useCompanySearch.ts`
+- `client/src/pages/Explore.tsx` and `client/src/pages/explore.test.tsx` (the existing search failure message and its page-level regression)
 - the client error reporter that sends the "API 500:" wrapper (find it from `readApiJson`)
 - tests beside each
-- this packet
+- this packet and its assignment row in `docs/plans/assignments.json`
 
 1. **Reproduce first.** In `server/search.test.ts`, make each of these fail one at a time: the catalog read, the gazetteer or place resolver, the job-link preview and one malformed catalog row. Each returns 500 today.
 2. **Optional parts degrade, the search still answers.** Companies are the core answer; jobs, location and the job-link preview are extras.
@@ -52,3 +53,6 @@ No schema, money or sign-in change.
 ## Owner (optional, one minute)
 
 In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. If there is a server issue, paste its title and first stack line to any session. It names the exact failing part.
+
+## Status
+P0-search-500: in progress — GPT-6.1 Sol · 18d9 — 2026-12-11 — takeover `8edf7471`; test-first reproductions underway. Runtime, release and live Sentry acceptance unverified.

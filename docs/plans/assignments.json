@@ -422,8 +422,11 @@
     "server/jobPlaceFilter.ts",
     "client/src/pages/explore/universalSearch.ts",
     "client/src/pages/explore/useCompanySearch.ts",
+    "client/src/pages/Explore.tsx",
+    "client/src/pages/explore.test.tsx",
     "client/src/lib/",
-    "docs/plans/P0-search-500.md"
+    "docs/plans/P0-search-500.md",
+    "docs/plans/assignments.json"
    ],
    "note": "Packet docs/plans/P0-search-500.md (D-499). Reproduce each failing part first; degrade to catalogState unavailable / jobLink null instead of 500; one DB retry; warm gazetteer at boot; client retries once and tells the truth; one Sentry event per failure.",
    "epic": "P0-search-500"
