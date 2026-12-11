@@ -25,8 +25,9 @@ export function globeCompanyForHost(host: string): LandingGlobeCompany | null {
   return LANDING_GLOBE_COMPANIES.find(company => name === company.domain || name.endsWith(`.${company.domain}`)) ?? null;
 }
 
+/** The first letter or digit of a label, for a tile; punctuation and spaces are skipped. */
 function initialOf(label: string | null): string | null {
-  const first = label?.match(/[\p{L}\p{N}]/u)?.[0];
+  const first = Array.from(label ?? "").find(char => /[0-9]/.test(char) || char.toLowerCase() !== char.toUpperCase());
   return first ? first.toUpperCase() : null;
 }
 
