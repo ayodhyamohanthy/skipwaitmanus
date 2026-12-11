@@ -51,4 +51,4 @@ Commit/push `feat(account): add private referrer continuity controls`, update th
 
 ## Status
 
-D-057-referrer-continuity.ui: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — account/history/reset UI unbuilt; browser, provider and live acceptance remain unverified.
+D-057-referrer-continuity.ui: in progress — GPT-6.1 Sol · 9f4f — 2026-12-01 — branch `agent/queue/d057-continuity-ui`; published dependency tips `f4f71c1b4` (contracts) and `63abde9df` (integration) are claim-only, with no shared schemas or mounted API to consume; UI, browser and provider acceptance remain unimplemented/unverified.
