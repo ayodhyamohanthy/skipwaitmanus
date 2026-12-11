@@ -60,7 +60,8 @@ Named regressions in the row's `owns` must cover both choices across inbox, conv
 ## Status
 
 - `REFER-fears-signin`: todo
-- `REFER-honest-vouch`: migration ready for review — Claude Code · db76 (takeover from the quiet GPT-6.1 Sol · dea9 claim) — 2026-12-11. `agent/queue/refer-honest-vouch` carries only `0148_referral_acceptance_vouch.sql` (moved from 0147, which `ALERTS-migration` took) and `e2e/referral-vouch-migration.e2e.ts`. The proof passed 9/9 locally on a fresh CI-prepared MySQL 8.0.46 base:
+- `REFER-honest-vouch`: in progress — Claude Code · db76 — 2026-12-11 — branch agent/queue/refer-honest-vouch-runtime. Production applied `0148_referral_acceptance_vouch.sql` in Deploy API run 48720042461 (migrate-db: "apply 0148_referral_acceptance_vouch.sql", "migration gate passed: 1 applied"), and canonical `/api/health/ready` answered `ready` on `c11f89dc9`; runtime consumers start here.
+- Earlier: migration ready for review — Claude Code · db76 (takeover from the quiet GPT-6.1 Sol · dea9 claim) — 2026-12-11. `agent/queue/refer-honest-vouch` carries only `0148_referral_acceptance_vouch.sql` (moved from 0147, which `ALERTS-migration` took) and `e2e/referral-vouch-migration.e2e.ts`. The proof passed 9/9 locally on a fresh CI-prepared MySQL 8.0.46 base:
   - apply twice;
   - populated legacy history kept, with every old event still unanswered;
   - both answers stored;
