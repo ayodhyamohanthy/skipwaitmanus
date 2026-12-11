@@ -366,7 +366,10 @@ input, textarea { caret-color: var(--primary); }
 .sw-landing .sw-bar .sw-search-bar[data-invalid] { border-color: var(--g-crimson); }
 .sw-landing .sw-bar-glyph { flex-shrink: 0; color: var(--sw-muted); }
 .sw-landing .sw-bar[data-ready] .sw-bar-glyph { color: var(--sw-ink); }
+/* The ring goes round the whole bar, not round the field inside it. */
 .sw-landing .sw-bar .sw-search-input { padding: 10px; text-overflow: ellipsis; }
+.sw-landing .sw-bar .sw-search-input:focus-visible { outline: none; }
+.sw-landing .sw-bar .sw-search-bar:has(.sw-search-input:focus-visible) { outline: 2px solid var(--sw-ink); outline-offset: 2px; }
 .sw-landing .sw-bar-icon { flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; border: 0; border-radius: 6px; background: transparent; color: var(--sw-body); cursor: pointer; }
 .sw-landing .sw-bar-icon:hover { background: var(--g-surface-hover); color: var(--sw-ink); }
 .sw-landing .sw-bar-keys { flex-shrink: 0; display: inline-flex; align-items: center; gap: 4px; margin-right: 6px; }
@@ -470,8 +473,11 @@ input, textarea { caret-color: var(--primary); }
   .sw-landing .sw-primary-arrow { display: block; }
   .sw-landing .sw-bar .sw-action-helper { flex-direction: column; align-items: flex-start; min-height: 0; }
   .sw-landing .sw-bar .sw-referrer-link { margin-left: 0; }
-  .sw-landing .sw-globe-pick-name { font-size: 17px; line-height: 24px; }
-  .sw-landing .sw-globe-pick-logo { width: 132px; height: 36px; }
+  .sw-landing .sw-globe-pick-card { gap: 8px; padding: 6px 12px 6px 6px; border-radius: 8px; }
+  .sw-landing .sw-globe-pick-initial { width: 30px; height: 30px; border-radius: 6px; font-size: 15px; }
+  .sw-landing .sw-globe-pick-name { font-size: 15px; line-height: 22px; }
+  .sw-landing .sw-globe-pick-card:has(.sw-globe-pick-logo) { padding: 10px 14px; }
+  .sw-landing .sw-globe-pick-logo { width: 104px; height: 28px; }
   .sw-landing .sw-story-heading { margin-top: 0; }
   .sw-landing .sw-steps { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .sw-landing .sw-step-arrow { display: none; }
