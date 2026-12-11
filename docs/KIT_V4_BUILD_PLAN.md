@@ -379,6 +379,13 @@ byte-identical to staged 0143 except the header/refusal number, and reproduced
 by a second local MySQL generation (five tables, 162 exact metadata records).
 MySQL 8.0.46 passes all 10 migration scenarios (4.0 s); shared contracts pass
 38/38 (0.967 s) and migration lint passes (3.413 s).
+Recorded CI-style prepare with `MIGRATION_BASE_SHA=6b36b73110` passed with warnings
+(exit 0, 99.794 s): 82 applied, then 0; the 0153 ledger SHA-256 matches the SQL above.
+Warnings: two existing enum-definition differences at `reasonsCoachFundingPools.state`
+and `reasonsCoachReceipts.state`, 20 migration-only tables and 130 migration-only keys;
+zero missing head tables, columns or keys. RSEARCH's five tables are modelled later
+by `RSEARCH-api`. The [packet receipt](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+records the logs; the subsequent main `22a3b7328` integration is docs-only.
 Required CI, production apply/checksum/readiness and feature acceptance remain unverified.
 
 **0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`

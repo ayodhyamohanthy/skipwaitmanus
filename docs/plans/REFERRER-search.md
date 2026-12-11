@@ -200,6 +200,20 @@ first carrier deliberately adds no schema-dependent server logic. The API child
 adds those consumers only after that verified migration. Live privacy text and
 release remain separate gates.
 
+**Recorded CI-style prepare proof (December 11, 2026):**
+`MIGRATION_BASE_SHA=6b36b73110 node scripts/e2e-server.mjs prepare` passed with
+warnings on the owned local MySQL 8.0.46 (exit 0, 99.794 s): 82 migrations applied,
+then 0 on replay. The 0153 ledger SHA-256
+`e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d` matches the SQL.
+Drift warnings remain: two existing enum-definition differences at
+`reasonsCoachFundingPools.state` and `reasonsCoachReceipts.state`, 20 migration-only
+tables and 130 migration-only keys; zero missing head tables, columns or keys.
+The five RSEARCH additive tables are intentionally modelled later by `RSEARCH-api`.
+Evidence: `/tmp/skipwait-rsearch-cd0a-mysql-sWV0Qp/schema-prepare-20261211T183138Z/`
+(`prepare.log`, `summary.log`, `drift-counts.json`). The subsequent merge of main
+`22a3b7328` onto checkpoint `e5cbe4956d` changes only docs/assignments; current
+required CI and production application/checksum/schema/readiness remain unverified.
+
 
 ## Rows (each behind `REFERRER_SEARCH_ENABLED`, off)
 
@@ -215,7 +229,7 @@ release remain separate gates.
 
 ## Status
 
-RSEARCH-migration: GPT-6.1 Sol · cd0a — 2026-12-11 — 0153; MySQL 10/10, contracts 38/38 and lint pass; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; current CI/production unverified, switch off.
+RSEARCH-migration: GPT-6.1 Sol · cd0a — 2026-12-11 — 0153; MySQL 10/10, prepare 82 then 0 (warnings), contracts 38/38 and lint pass; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; current CI/production unverified, switch off.
 
 Prior outcome — RSEARCH-migration: Codex GPT-6 · f089 — 2026-12-09 — [PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408), source `aa03a26a42`; integrated `681a52df36` passed [CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091), 372 journeys including 10 migration scenarios and apply-twice; local contracts 38/38/build/static/reproducibility pass; final docs-head `2f248c636c3440b180845f3944625b049df75e55` passed [CI 48321643270](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48321643270), as verified through GitHub API. Production checksum/readiness remain unverified, switch off.
 
