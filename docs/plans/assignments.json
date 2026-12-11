@@ -436,7 +436,7 @@
       "lane": "p0-search-500",
       "branch": "agent/queue/p0-search-500",
       "status": "todo",
-      "syncedTo": "D-499",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
@@ -456,7 +456,12 @@
         "client/src/lib/apiFetch.test.ts",
         "client/src/lib/apiResponse.ts",
         "client/src/lib/apiResponse.test.ts",
-        "design/goal-ui/captures/p0-search-500/",
+        "design/goal-ui/captures/p0-search-500/**",
+        "server/gazetteer.ts",
+        "server/jobPlaces.loader.test.ts",
+        "server/gazetteer.loader.test.ts",
+        "server/searchStartup.test.ts",
+        "client/src/pages/explore/companySearch.test.tsx",
         "docs/plans/P0-search-500.md",
         "docs/plans/assignments.json"
       ],

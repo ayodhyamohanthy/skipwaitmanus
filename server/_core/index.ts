@@ -59,6 +59,7 @@ import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
+import { warmJobPlaceResolver } from "../jobPlaces";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
@@ -161,6 +162,7 @@ async function startServer() {
   // DB must never delay or crash boot; /api/health reports the flag as-is.
   // Recovery retries read-only validation with backoff until it passes.
   startSchemaReconcileRecovery();
+  warmJobPlaceResolver();
   // Managed deployments terminate TLS at a trusted reverse proxy. This lets
   // req.hostname and req.protocol reflect the canonical public host/protocol.
   // `true` stays intentional: the Worker (src/worker.ts, shared/clientIp.ts)

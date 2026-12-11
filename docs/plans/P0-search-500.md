@@ -23,11 +23,19 @@
 - `server/searchRoutes.ts`
 - `server/search.test.ts`
 - `server/jobPlaces.ts`, `server/jobPlaceFilter.ts` (only the error handling of their loaders)
+- `server/_core/index.ts`, `server/gazetteer.ts` (only background warm-up and recovery of failed loader caches)
+- `server/jobPlaces.loader.test.ts`, `server/gazetteer.loader.test.ts`, `server/searchStartup.test.ts` (warm-up and loader-recovery regressions)
 - `client/src/pages/explore/universalSearch.ts`, `client/src/pages/explore/useCompanySearch.ts`
 - `client/src/pages/Explore.tsx` and `client/src/pages/explore.test.tsx` (the existing search failure message and its page-level regression)
+- `client/src/pages/explore/universalSearch.test.tsx`, `client/src/pages/explore/companySearch.test.tsx` (retry and truthful error-message regressions)
 - the client error reporter that sends the "API 500:" wrapper (find it from `readApiJson`)
 - tests beside each
+- `design/goal-ui/captures/p0-search-500/**` (only real, inspected before-and-after screenshots at 1280 and 390, copied by the parent)
 - this packet and its assignment row in `docs/plans/assignments.json`
+
+The added ownership is limited to warm-up, failed-cache recovery, existing client error handling, their tests and inspected capture evidence; it does not extend to search, matching or ranking business logic. D-500–D-513 have been read; none changes the D-499 resilience contract.
+
+**10/10 precheck (D-437):** At the search moment, a seeker expects a useful fallback when an optional part fails, one retry and truthful server/offline copy, with keyboard and screen-reader access on desktop (1280) and phone (390).
 
 1. **Reproduce first.** In `server/search.test.ts`, make each of these fail one at a time: the catalog read, the gazetteer or place resolver, the job-link preview and one malformed catalog row. Each returns 500 today.
 2. **Optional parts degrade, the search still answers.** Companies are the core answer; jobs, location and the job-link preview are extras.
@@ -45,8 +53,8 @@
 6. **Proof:**
    - The step-1 tests pass.
    - `/api/search` answers 200 with companies while the catalog is forced to fail (unit and route test).
-   - A capture of the degraded results page at 390.
-   - After release, 24 hours with no new `/api/search` 500 in Sentry. The owner or anyone with Sentry access checks the two issues above stay quiet; until then this is labelled unverified.
+   - Real, inspected before-and-after screenshots of the search failure/degraded results at 1280 and 390. The parent copies only inspected screenshots into the owned capture directory; this evidence remains pending. Any source-injected local failure fixture stays outside the repository; do not fabricate production data.
+   - After the release flip, observe 24 hours with no new `/api/search` 500 in Sentry. This observation remains **unverified** until the owner or anyone with Sentry access confirms the two issues above stay quiet. Under D-497, this is post-release monitoring, with no watch wait or landing hold.
 
 No schema, money or sign-in change.
 
@@ -55,4 +63,4 @@ No schema, money or sign-in change.
 In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. If there is a server issue, paste its title and first stack line to any session. It names the exact failing part.
 
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · 4d02 — 2026-12-11 — takeover `85f8c9089`; inherited test-first regressions `7307129d2`. Runtime, release and live Sentry proof pending.
+P0-search-500: in progress — GPT-6.1 Sol · cc70 — 2026-12-11 — boot warm-up and loader-cache recovery implemented; 42 focused tests pass across 6 suites (parent-reviewed report); baseline `7307129d2` (76 passed, 6 failed); integration `7e64a4cea`; optional-source/client implementation, integrated checks/CI, browser, release and Sentry proof pending.

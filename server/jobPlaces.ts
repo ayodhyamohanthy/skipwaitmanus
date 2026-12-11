@@ -1,5 +1,6 @@
 import { locationTerms } from "../shared/jobLocation";
 import { loadGazetteer, type GazetteerIndex, type GazetteerPlace } from "./gazetteer";
+import { captureServerError } from "./sentry";
 
 export interface ResolvedJobPlaces {
   readonly placeIds: readonly number[];
@@ -273,6 +274,21 @@ export function createJobPlaceResolver(index: GazetteerIndex): JobPlaceResolver 
 
 let bundledResolver: Promise<JobPlaceResolver> | undefined;
 export function loadJobPlaceResolver(): Promise<JobPlaceResolver> {
-  bundledResolver ??= loadGazetteer().then(createJobPlaceResolver);
+  if (!bundledResolver) {
+    const loading = loadGazetteer().then(createJobPlaceResolver);
+    bundledResolver = loading;
+    void loading.catch(() => {
+      if (bundledResolver === loading) bundledResolver = undefined;
+    });
+  }
   return bundledResolver;
+}
+
+/** Start one background load; a later request can retry after a failure. */
+export function warmJobPlaceResolver(): void {
+  void loadJobPlaceResolver().catch(() => {
+    captureServerError(new Error("Job place resolver warmup failed"), {
+      component: "search", phase: "startup", reason: "job_place_resolver_warmup_failed",
+    });
+  });
 }
