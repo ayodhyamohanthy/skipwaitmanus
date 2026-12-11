@@ -320,3 +320,46 @@ describe("GET /api/admin/companies/discovered", () => {
     expect(response.body.error).toMatch(/unavailable/);
   });
 });
+
+describe("GET /api/companies/search company-name typos (SEARCH-company-typos, D-498)", () => {
+  const list = async () => ({ companies: [wipro, { ...wipro, slug: "tcs", name: "TCS", domains: ["tcs.com"] }], openCount: 2 });
+  it("corrects a clear typo, searching the world under the corrected name, and stays exact with exact=1", async () => {
+    const discoverCompanies = vi.fn(async () => ({ companies: [], degraded: false }));
+    const { app } = appWith({ listCompanyDirectory: list, discoverCompanies });
+    const corrected = await request(app).get("/api/companies/search?q=wiprp");
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe(wipro.name);
+    expect(corrected.body.companies.map((c: { slug: string }) => c.slug)).toEqual([wipro.slug]);
+    expect(discoverCompanies).toHaveBeenLastCalledWith(wipro.name, expect.any(String));
+    const exact = await request(app).get("/api/companies/search?q=wiprp&exact=1");
+    expect(exact.status).toBe(200);
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.companies).toEqual([]);
+    expect(discoverCompanies).toHaveBeenLastCalledWith("wiprp", expect.any(String));
+    expect((await request(app).get("/api/companies/search?q=wiprp&exact=yes")).status).toBe(400);
+  });
+  it("adds nothing to an answer that matched", async () => {
+    const { app } = appWith({ listCompanyDirectory: list, discoverCompanies: async () => ({ companies: [], degraded: false }) });
+    const r = await request(app).get("/api/companies/search?q=wipro");
+    expect(Object.keys(r.body).sort()).toEqual(["companies", "discovered", "discoveryState"]);
+  });
+});
+
+describe("EXPLORE-clean-slugs retired company addresses", () => {
+  const retired = "wipro-com-0123456789abcdef";
+
+  it("answers the current slug for a retired address and 404s a current one", async () => {
+    const { app } = appWith({ retiredSlugTarget: async slug => (slug === retired ? "wipro" : undefined) });
+    await request(app).get(`/api/companies/${retired}/alias`).expect(200).expect({ slug: "wipro" });
+    await request(app).get("/api/companies/wipro/alias").expect(404);
+  });
+
+  it("serves the renamed company from the old address so an old link still reads as a page", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async slug => (slug === "wipro" ? wipro : undefined),
+      retiredSlugTarget: async () => "wipro",
+    });
+    const response = await request(app).get(`/api/companies/${retired}`).expect(200);
+    expect(response.body.company.slug).toBe("wipro");
+  });
+});

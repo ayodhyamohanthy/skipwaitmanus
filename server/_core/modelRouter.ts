@@ -1,4 +1,7 @@
+import { z } from "zod";
 import { ENV } from "./env";
+import { consumeDurableLimits, durableLimiterKey } from "./durableRateLimit";
+import type { LlmRequestOptions } from "./llm";
 
 /**
  * Vendor-neutral OpenAI-compatible model router.
@@ -18,13 +21,59 @@ import { ENV } from "./env";
 
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string };
 
+const UTC_DAY_MS = 86_400_000;
+const completionSchema = z.object({ choices: z.array(z.object({ message: z.object({ content: z.string() }) })).min(1) });
+const jsonFallbackSchema = z.record(z.string(), z.json());
+export const AI_CAP_NOTICE = "The daily AI limit has been reached. It resets at midnight UTC. You can still edit this draft.";
+
+export function aiCapFallback(fallback: string, format?: "json"): string {
+  if (format !== "json") return `${fallback}\n\n${AI_CAP_NOTICE}`;
+  try {
+    return JSON.stringify({ ...jsonFallbackSchema.parse(JSON.parse(fallback)), notice: AI_CAP_NOTICE });
+  } catch {
+    console.warn("[ModelRouter] invalid_json_fallback");
+    return JSON.stringify({ fallback, notice: AI_CAP_NOTICE });
+  }
+}
+
+/** One committed provider attempt, shared by every general AI helper; failures stay spent. */
+export async function admitAiProviderAttempt(canonicalPersonId: number | null | undefined): Promise<"allowed" | "rate_limited" | "unavailable"> {
+  if (typeof canonicalPersonId !== "number" || !Number.isSafeInteger(canonicalPersonId) || canonicalPersonId <= 0) {
+    console.warn("[ModelRouter] admission_invalid_identity");
+    return "unavailable";
+  }
+  try {
+    // Keep global first for a consistent lock order. Either both counters commit or neither does.
+    const result = await consumeDurableLimits([
+      { key: durableLimiterKey("ai-global", "all"), windowMs: UTC_DAY_MS, limit: 200 },
+      { key: durableLimiterKey("ai-person", String(canonicalPersonId)), windowMs: UTC_DAY_MS, limit: 20 },
+    ]);
+    if (result.allowed) return "allowed";
+    if (result.reason === "unavailable") console.warn("[ModelRouter] admission_unavailable");
+    return result.reason;
+  } catch {
+    console.warn("[ModelRouter] admission_unavailable");
+    return "unavailable";
+  }
+}
+
 export function modelRouterConfigured(): boolean {
   return Boolean(process.env.AI_PROVIDER_BASE_URL && process.env.AI_PROVIDER_API_KEY && process.env.AI_MODEL);
 }
 
-export async function routeChat(input: { system: string; user: string; maxTokens?: number; fallback: string }): Promise<string> {
-  if (modelRouterConfigured()) {
-    try {
+export async function routeChat(input: {
+  system: string; user: string; maxTokens?: number; fallback: string;
+  canonicalPersonId?: number | null; fallbackFormat?: "json"; tool?: string;
+}): Promise<string> {
+  const customProvider = modelRouterConfigured();
+  if (!customProvider && !(ENV.forgeApiUrl && ENV.forgeApiKey)) return input.fallback;
+  const admission = await admitAiProviderAttempt(input.canonicalPersonId);
+  if (admission === "rate_limited") return aiCapFallback(input.fallback, input.fallbackFormat);
+  if (admission !== "allowed") return input.fallback;
+
+  try {
+    const signal = AbortSignal.timeout(30_000);
+    if (customProvider) {
       const base = (process.env.AI_PROVIDER_BASE_URL ?? "").replace(/\/$/, "");
       const response = await fetch(`${base}/chat/completions`, {
         method: "POST",
@@ -35,34 +84,38 @@ export async function routeChat(input: { system: string; user: string; maxTokens
           max_tokens: input.maxTokens ?? 700,
           temperature: 0.4,
         }),
-        signal: AbortSignal.timeout(30_000),
+        signal,
       });
-      if (response.ok) {
-        const body = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-        const content = body.choices?.[0]?.message?.content;
-        if (typeof content === "string" && content.trim()) return content.trim();
-      } else {
-        console.warn("[ModelRouter] provider error", response.status, (await response.text()).slice(0, 160));
+      if (!response.ok) {
+        console.warn("[ModelRouter] provider_error");
+        return input.fallback;
       }
-    } catch (error) {
-      console.warn("[ModelRouter] request failed", (error as Error).message?.slice(0, 160));
-    }
-  }
-  // Legacy managed-runtime path (Manus Forge) when running inside that host.
-  if (ENV.forgeApiUrl && ENV.forgeApiKey) {
-    try {
-      const { invokeLLM } = await import("./llm");
-      const { listLLMModels } = await import("./llm");
-      const { data } = await listLLMModels();
+      const result = completionSchema.safeParse(await response.json());
+      signal.throwIfAborted();
+      if (result.success) {
+        const content = result.data.choices[0]?.message.content.trim();
+        if (content) return content;
+      }
+      console.warn("[ModelRouter] invalid_completion");
+    } else {
+      const { invokeLLM, listLLMModels } = await import("./llm");
+      const options: LlmRequestOptions = { retry: "none", signal };
+      const { data } = await listLLMModels(options);
+      signal.throwIfAborted();
       const model = data.find(m => m.id === "gpt-5-mini")?.id || data.find(m => m.id.startsWith("gpt-5"))?.id || data[0]?.id;
       if (model) {
-        const response = await invokeLLM({ model, messages: [{ role: "system", content: input.system }, { role: "user", content: input.user }], maxTokens: input.maxTokens ?? 700 });
+        const response = await invokeLLM({
+          model, messages: [{ role: "system", content: input.system }, { role: "user", content: input.user }],
+          maxTokens: input.maxTokens ?? 700, ...(input.tool ? { costContext: { tool: input.tool } } : {}),
+        }, options);
+        signal.throwIfAborted();
         const content = response.choices[0]?.message?.content;
         if (typeof content === "string" && content.trim()) return content.trim();
       }
-    } catch (error) {
-      console.warn("[ModelRouter] legacy path failed", (error as Error).message?.slice(0, 160));
+      console.warn("[ModelRouter] legacy_no_completion");
     }
+  } catch {
+    console.warn("[ModelRouter] request_failed");
   }
   return input.fallback;
 }

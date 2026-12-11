@@ -244,11 +244,16 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await accept.click();
       // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
       const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+      // REFER-honest-vouch: the question opens unanswered; the answer and the tick both precede Accept.
+      await expect(acceptStep.getByRole("radio", { checked: true })).toHaveCount(0);
+      await acceptStep.getByRole("radio", { name: "I know their work" }).check();
       await acceptStep.getByRole("checkbox").check();
+      await capture(referrerPage, info, "referrer-accept-step", [acceptStep.getByRole("group", { name: "How do you know this person?" }), acceptStep.getByRole("button", { name: "Accept", exact: true })]);
+      await acceptStep.screenshot({ path: info.outputPath("mobile-v2-referrer-accept-step-element.png") });
       await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
       const answer = await decision;
       expect(answer.status()).toBe(200);
-      z.object({ status: z.literal("approved") }).parse(await answer.json());
+      z.object({ status: z.literal("approved"), vouchBasis: z.literal("known_work"), replayed: z.literal(false) }).parse(await answer.json());
       accepted = true;
       await expect(referrerPage).toHaveURL(`${ORIGIN}/conversation/${requestId}?from=inbox`);
       await expect(referrerPage.getByRole("region", { name: "The referral request" }).getByText("Mobile E2E Seeker", { exact: true })).toBeVisible();
