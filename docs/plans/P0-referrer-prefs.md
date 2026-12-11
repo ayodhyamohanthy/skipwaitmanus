@@ -42,4 +42,4 @@ Gauge for the fixed home: intent (knows they are set up) · win (no repeated wiz
 
 ## Status
 
-P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 43a2 — 2026-12-11 — branch agent/queue/p0-referrer-prefs-prompt
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · b642 — 2026-12-11 — takeover on `agent/queue/p0-referrer-prefs-prompt` from [claim checkpoint 9384c1129](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9384c1129); runtime repair, tests, signed-in 1280/390 captures, required CI and canonical release remain unverified.
