@@ -3,7 +3,8 @@
 // Not employer routing: server/employerRouting.ts keeps its own key.
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import type { PublicCompany } from "../shared/companies";
-import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoSuggestion } from "../shared/companyTypos";
+import { buildCompanyTypoIndex, type CompanyTypoIndex, type CompanyTypoResult, type CompanyTypoSuggestion } from "../shared/companyTypos";
+import { captureServerError } from "./sentry";
 
 export const COMPANY_SEARCH_LIMIT = 10;
 const LEGAL_SUFFIXES = new Set(["ltd", "limited", "pvt", "private", "inc", "llc", "gmbh", "corp", "corporation"]);
@@ -70,7 +71,15 @@ export function searchCompaniesForgiving<C extends PublicCompany>(companies: rea
   if (found.length > 0 || options.exact) return { companies: found };
   const q = normalizeCompanyName(query);
   if (!q) return { companies: [] };
-  const { corrected, suggestions } = typoIndexOf(companies, aliases).lookup(q);
+  // D-499: typo help is optional; if it fails, the search answers exactly as it did without it.
+  let typo: CompanyTypoResult<number>;
+  try {
+    typo = typoIndexOf(companies, aliases).lookup(q);
+  } catch (error) {
+    captureServerError(error, { code: "company_typo_lookup_failed" });
+    return { companies: [] };
+  }
+  const { corrected, suggestions } = typo;
   if (corrected !== null) {
     const company = companies[corrected];
     const rest = (searchCompanies(companies, company.name, aliases) as C[]).filter(other => other.slug !== company.slug);

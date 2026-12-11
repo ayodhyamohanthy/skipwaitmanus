@@ -108,4 +108,11 @@ describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
   it("corrects through a listed other name", () => {
     expect(searchCompaniesForgiving([make("tcs", "TCS")], "tata consultancy servics").correctedSlug).toBe("tcs");
   });
+
+  it("a failing typo lookup never fails the search: it answers as before, with no correction (D-499)", () => {
+    const broken = ["acme labs"];
+    Object.defineProperty(broken, Symbol.iterator, { value: () => { throw new Error("typo index broke"); } });
+    expect(searchCompaniesForgiving([make("acme", "Acme")], "acmr labz", { aliases: { acme: broken } })).toEqual({ companies: [] });
+    expect(searchCompaniesForgiving([make("acme", "Acme")], "acme labs", { aliases: { acme: broken } })).toEqual({ companies: [make("acme", "Acme")] });
+  });
 });
