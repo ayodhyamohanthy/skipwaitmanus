@@ -4,9 +4,14 @@
 // the referrer gate then passes for that account and that session only.
 import express from "express";
 import request from "supertest";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { MySqlDialect } from "drizzle-orm/mysql-core";
+import { MySql2PreparedQuery } from "drizzle-orm/mysql2/session";
+import { drizzle } from "drizzle-orm/mysql2";
+import { sdk } from "./_core/sdk";
 
 const identityFns = vi.hoisted(() => ({
+  getUserByOpenId: vi.fn(),
   resolveLoginIdentity: vi.fn(),
   saveVerifiedWorkEmail: vi.fn(),
   completeWorkEmailOtpEnrollment: vi.fn(),
@@ -17,7 +22,7 @@ const identityFns = vi.hoisted(() => ({
 vi.mock("./db", async importOriginal => ({ ...(await importOriginal<typeof import("./db")>()), ...identityFns, getDb: async () => undefined }));
 
 import { registerReferrerStepUpRoutes, reSignOwnCookie, type ReferrerStepUpRouteDeps } from "./referrerStepUpRoutes";
-import { createMemoryStepUpStore, type StepUpProfile } from "./referrerStepUp";
+import { createDrizzleStepUpStore, createMemoryStepUpStore, revokeReferrerStepUpsForSessionToken, sha256Hex, type StepUpProfile } from "./referrerStepUp";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
@@ -211,6 +216,64 @@ describe("legacy step-up cookie renewal", () => {
 });
 
 beforeEach(() => { Object.values(identityFns).forEach(fn => fn.mockReset()); });
+afterEach(() => { vi.restoreAllMocks(); });
+
+describe("per-device logout step-up revocation", () => {
+  it.each(["hosted", "app"] as const)("ends only the signed-out %s session's proof and preserves other owners", async kind => {
+    const w = world();
+    const who = kind === "hosted" ? "P-S1" : "P-app";
+    const sessionKey = kind === "hosted" ? "workos:session_S1" : "app:0f8fad5b-d9cb-469f-a165-70867728950e";
+    for (const identity of [who, "P-S2", "R-S9"]) expect((await (await w.stepUp(identity)).verify()).status).toBe(200);
+    // Even an identical session hash must never revoke another account's row.
+    const crossOwner = { challengeIdHash: sha256Hex("cross-owner"), userId: 3, sessionKeyHash: sha256Hex(sessionKey), emailFingerprint: "fingerprint", workEmailDomain: "acme.com", codeHash: "digest", codeExpiresAt: new Date(w.now() + STEP_UP_CODE_TTL_MS), createdAt: new Date(w.now()) };
+    await w.store.insertChallenge(crossOwner);
+    const globalRevoke = vi.spyOn(w.store, "revokeForUser");
+    vi.spyOn(sdk, "verifySession").mockResolvedValue({ openId: "user_P", appId: "skipwait", name: "", ssid: "0f8fad5b-d9cb-469f-a165-70867728950e", ...(kind === "hosted" ? { sid: "session_S1" } : {}) });
+    identityFns.getUserByOpenId.mockResolvedValue(w.byId(1));
+
+    await revokeReferrerStepUpsForSessionToken("verified-cookie", w.store);
+
+    expect((await w.as(who).get("/api/company-referrals/access")).body.codeRequired).toBe(true);
+    expect((await w.as("P-S2").get("/api/company-referrals/access")).body.codeRequired).toBe(false);
+    expect((await w.as("R-S9").get("/api/company-referrals/access")).body.codeRequired).toBe(false);
+    expect(w.store.rows().find(row => row.userId === 1 && row.sessionKeyHash === sha256Hex(sessionKey))?.revokedReason).toBe("logout");
+    expect(w.store.rows().find(row => row.challengeIdHash === crossOwner.challengeIdHash)?.revokedAt).toBeNull();
+    expect(globalRevoke).not.toHaveBeenCalled();
+  });
+
+  it("does no proof write for a missing, invalid, accountless or keyless session", async () => {
+    const store = createMemoryStepUpStore();
+    const globalRevoke = vi.spyOn(store, "revokeForUser");
+    const verify = vi.spyOn(sdk, "verifySession");
+    identityFns.getUserByOpenId.mockResolvedValue({ id: 1 });
+    await revokeReferrerStepUpsForSessionToken(undefined, store);
+    expect(verify).not.toHaveBeenCalled();
+    verify.mockResolvedValueOnce(null).mockResolvedValueOnce({ openId: "user_P", appId: "skipwait", name: "" }).mockResolvedValueOnce({ openId: "missing", appId: "skipwait", name: "", sid: "session_S1" });
+    await revokeReferrerStepUpsForSessionToken("forged", store);
+    await revokeReferrerStepUpsForSessionToken("keyless", store);
+    identityFns.getUserByOpenId.mockResolvedValue(undefined);
+    await revokeReferrerStepUpsForSessionToken("accountless", store);
+    expect(globalRevoke).not.toHaveBeenCalled();
+    expect(store.rows()).toEqual([]);
+  });
+
+  it("binds the SQL update to the account, session hash and unrevoked rows", async () => {
+    const database = drizzle.mock();
+    const queryBuild = vi.spyOn(MySqlDialect.prototype, "buildUpdateQuery");
+    vi.spyOn(MySql2PreparedQuery.prototype, "execute").mockResolvedValue([]);
+    const store = createDrizzleStepUpStore(async () => database);
+    const at = new Date(T0);
+    const sessionHash = sha256Hex("workos:session_S1");
+    await store.revokeForSession(1, sessionHash, at);
+    const built = queryBuild.mock.results[0];
+    if (!built || built.type !== "return") throw new Error("Step-up update was not built");
+    const query = new MySqlDialect().sqlToQuery(built.value);
+    expect(query.sql).toContain("`referrerStepUps`.`userId` = ?");
+    expect(query.sql).toContain("`referrerStepUps`.`sessionKeyHash` = ?");
+    expect(query.sql).toContain("`referrerStepUps`.`revokedAt` is null");
+    expect(query.params).toEqual([expect.any(String), "logout", 1, sessionHash]);
+  });
+});
 
 describe("§0b.7 item 1: a Google-first account completes the step-up with no account change", () => {
   it("unlocks referrer actions for the same account and keeps its history", async () => {
@@ -396,14 +459,14 @@ describe("§0b.7 item 6: logout, revocation, suspension and employer change end 
     return { w, after, access };
   };
 
-  it("logout and revokeUserSessions move sessionsValidAfter", async () => {
+  it("global revokeUserSessions still moves sessionsValidAfter", async () => {
     const { after, access } = await blockedAfter(w => { w.accounts.get("user_P")!.sessionsValidAfter = new Date(w.now()); });
     expect(after.status).toBe(403);
     expect(after.body).toEqual(codeRequired);
     expect(access.body.codeRequired).toBe(true);
   });
 
-  it("logout also marks the proof revoked", async () => {
+  it("explicit account-wide logout still marks every proof revoked", async () => {
     const { w, after } = await blockedAfter(async w => { await w.store.revokeForUser(1, "logout", new Date(w.now())); });
     expect(after.status).toBe(403);
     expect(w.store.rows().find(row => row.verifiedAt)?.revokedReason).toBe("logout");
