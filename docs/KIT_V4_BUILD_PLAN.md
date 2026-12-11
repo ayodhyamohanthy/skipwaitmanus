@@ -364,13 +364,22 @@ typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
 protected landing and production application/checksum/schema/readiness remain
 unverified before runtime consumers land; completion remains off.
 
-**Reserved December 8, 2026:** `0143_seeker_job_alerts.sql` for `ALERTS-migration`
-on `agent/queue/alerts-migration` (GPT-6.1 Sol · b523). Main `2241271` ends at `0140`;
-[PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357) holds `0141` and
-[PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347) holds `0142`, per the
-[allocation record](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7525639546).
-SQL/test verification and MySQL 8 apply-twice/constraint proof remain pending.
-Rollback retains both tables and all rows; `ALERTS_DIGEST_ENABLED` stays `false`, with no activation.
+**0147 `seeker_job_alerts`** is `ALERTS-migration` on `agent/queue/alerts-migration`
+(December 10, 2026, Claude Code · db76 takeover). It replaces the December 8 `0143`
+reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
+`0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
+([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) still carries a second
+`0143` that must renumber before it lands. Two empty additive tables,
+exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
+`seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
+`ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,
+no foreign key); InnoDB, `utf8mb4_bin`, no CHECK. A read-only preflight checks both parents and
+every existing target before any DDL. MySQL 8.0.46 passes 43 scenarios and the real base-schema
+prepare run (74 applied, then 0). SQL SHA-256 `eae7f8c0e76511016d630b0f10b2d4b4d9682453d5dbaa9667ebcda7e5bc90b1`.
+Rollback retains both tables and all rows; no runtime reader, `schema.ts` change or activation, and
+`ALERTS_DIGEST_ENABLED` stays `false`. Production application/checksum follows the Deploy API
+`migrate-db` job after merge.
 
 **0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
 (December 10, 2026), per the published OUTCOME reconciliation that released its
