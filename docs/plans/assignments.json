@@ -1241,8 +1241,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-513",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-location-facets",
       "title": "One filter option per place (Dublin), no 'LOCATION' placeholder",
@@ -1259,9 +1259,41 @@
         "server/jobPlaces.ts",
         "server/jobPlaceFilter.ts",
         "server/jobExplorerStore.ts",
-        "server/jobSources/sync.ts"
+        "server/jobSources/sync.ts",
+        "server/jobPlaceFacets.ts",
+        "server/jobPlaceFacets.test.ts",
+        "server/jobPlaces.test.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobCatalogRoutes.test.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/locationFiltering.test.ts",
+        "e2e/jobs-results.e2e.ts"
       ],
-      "note": "Packet §2.18. Coordinate with LOC-job-places."
+      "note": "Packet §2.18. Coordinate with LOC-job-places. Done: options group by gazetteer place on /jobs and company pages (server/jobPlaceFacets.ts), counted as choosing them filters; placeholders dropped at sync. The worldwide company page follows as FIRSTVISIT-location-facets-worldwide."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIRSTVISIT-fixes.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "FIRSTVISIT-fixes",
+      "id": "FIRSTVISIT-location-facets-worldwide",
+      "title": "The worldwide company page's location filter: one option per place and place-aware matching, as on /jobs and listed company pages",
+      "tier": 2,
+      "lane": "firstvisit-location",
+      "branch": "agent/queue/firstvisit-location-facets-worldwide",
+      "dependsOn": [
+        "FIRSTVISIT-location-facets"
+      ],
+      "owns": [
+        "server/discoveredJobsPage.ts",
+        "server/discoveredJobsRoutes.ts",
+        "server/discoveredCompanyJobs.test.ts",
+        "docs/plans/FIRSTVISIT-fixes.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §2.18a. server/discoveredJobsPage.ts still counts raw location text and filters by exact string; reuse jobPlaceFacets and the resolver's matcher (server/jobPlaceFacets.ts, server/jobPlaces.ts)."
     },
     {
       "row": "ROADMAP",
