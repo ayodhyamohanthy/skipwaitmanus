@@ -2,6 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
 import { requestIp } from "./passwordLimits";
+import { allowSignOut, SIGN_OUT_RATE_LIMITED } from "./signOutLimit";
 import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
 import * as db from "../db";
 import { isWorkEmailDomain } from "../db";
@@ -115,6 +116,10 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
 
   app.post("/api/auth/otp/logout", async (req: Request, res: Response) => {
     const token = req.headers.cookie?.match(/(?:^|;\s*)app_session_id=([^;]+)/)?.[1];
+    res.set("Cache-Control", "no-store");
+    // The same per-network allowance as the WorkOS sign-out, spent before any step-up or session work.
+    const clientIp = requestIp(req);
+    if (clientIp !== "unknown" && !allowSignOut(clientIp)) return res.status(429).json(SIGN_OUT_RATE_LIMITED);
     try {
       const userId = await sessionAccountId(token);
       // D-057 / D-437: revoke this session's proof before its app chain becomes unusable.

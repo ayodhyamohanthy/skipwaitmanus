@@ -89,6 +89,27 @@ describe("referrer OTP per-device logout", () => {
     expect(mocks.recordAuthEvent).toHaveBeenCalledTimes(1);
   });
 
+  it("limits sign-out to the same per-network allowance before any step-up or session work", async () => {
+    // A fresh minute, so earlier tests in this file do not count against this network.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 120_000);
+    try {
+      const server = app();
+      for (let call = 0; call < 60; call += 1) expect((await request(server).post("/api/auth/otp/logout")).status).toBe(200);
+      mocks.revokeSession.mockClear(); mocks.revokeStepUps.mockClear(); mocks.verifySession.mockClear();
+      const limited = await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A");
+      expect(limited.status).toBe(429);
+      expect(limited.headers["cache-control"]).toBe("no-store");
+      expect(limited.body).toEqual({ error: "Too many sign-out attempts from this network. Wait a minute and try again.", code: "sign_out_rate_limited" });
+      expect(limited.headers["set-cookie"]).toBeUndefined();
+      expect(mocks.revokeStepUps).not.toHaveBeenCalled();
+      expect(mocks.revokeSession).not.toHaveBeenCalled();
+      expect(mocks.verifySession).not.toHaveBeenCalled();
+      vi.setSystemTime(Date.now() + 61_000);
+      expect((await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A")).status).toBe(200);
+    } finally { vi.useRealTimers(); }
+  });
+
   it("keeps no-cookie logout idempotent without writing a success event", async () => {
     const response = await request(app()).post("/api/auth/otp/logout");
     expect(response.status).toBe(200);
