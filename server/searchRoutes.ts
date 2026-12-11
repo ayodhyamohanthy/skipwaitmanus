@@ -11,7 +11,8 @@ import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
 export type SearchRouteDeps = {
-  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean) => Promise<SearchResponse>;
+  /** `correctTypos` (D-498) is passed only when the client asked with typos=1 and not exact=1. */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => Promise<SearchResponse>;
   now?: () => number;
   /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
   reachWitness?: ReachWitnessIssuer;
@@ -47,9 +48,13 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
     hits.set(key, !hit || at - hit.start >= WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
 
     try {
-      const found = parsed.data.locationDetails
-        ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
-        : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
+      // The extra arguments travel only when asked for, so every other call is exactly as before.
+      const correctTypos = parsed.data.typos === "1" && parsed.data.exact !== "1";
+      const found = correctTypos
+        ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, parsed.data.locationDetails === "1", true)
+        : parsed.data.locationDetails
+          ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
+          : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
       const result = deps.reachWitness ? { ...found, discovered: withReachWitnesses(found.discovered, deps.reachWitness) } : found;
       res.set("Cache-Control", result.discoveryState === "degraded" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
