@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
+import { drizzle } from "drizzle-orm/mysql2";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
+import { validateSessionRevocationsSchema } from "../server/schemaReconcile";
 
 // Load during collection: an absent migration must fail even without MySQL.
 const migration = readFileSync(new URL("../drizzle/deploy/0135_session_revocations.sql", import.meta.url), "utf8");
@@ -58,6 +60,28 @@ async function snapshot(db: Connection) {
   return { ...await identities(db), revocations, definition };
 }
 
+async function expectBootValidation(db: Connection, failingKeys: readonly string[] = []) {
+  const before = await snapshot(db);
+  const queries: string[] = [];
+  const { host, port, user, password, database } = db.config;
+  const pool = mysql.createPool({ host, port, user, password, database, connectionLimit: 1, connectTimeout: 5_000 });
+  try {
+    const reader = drizzle(pool.pool, { logger: { logQuery(query) { queries.push(query); } } });
+    const checks = await validateSessionRevocationsSchema(reader);
+    expect(checks).toEqual(["table-engine", "columns", "indexes", "constraints", "checks", "user-fk"].map(key => ({
+      key: `sessionRevocations:${key}`, ok: !failingKeys.includes(key),
+    })));
+    expect(queries).toHaveLength(6);
+    for (const query of queries) {
+      expect(query).toMatch(/^\s*SELECT\b/i);
+      expect(query).not.toMatch(/;|\b(?:ALTER|CREATE|DROP|TRUNCATE|INSERT|REPLACE|UPDATE|DELETE)\b/i);
+    }
+    expect(await snapshot(db)).toEqual(before);
+  } finally {
+    await pool.end();
+  }
+}
+
 test("migration source is additive and uses the SDK's exact ssid contract", () => {
   const sql = migration.replace(/--.*$/gm, "");
   const sdk = readFileSync(new URL("../server/_core/sdk.ts", import.meta.url), "utf8");
@@ -105,6 +129,17 @@ test("empty and populated migration retries preserve users, cutoffs and UTC mill
     expect(await identities(db)).toEqual(before);
     await db.query("SET SESSION time_zone='-07:00'");
     expect(await snapshot(db)).toEqual(populated);
+  });
+});
+
+test("migration retries pass all six boot checks with SELECT-only validation", async () => {
+  await isolatedDatabase(async db => {
+    await db.query(migration);
+    await expectBootValidation(db);
+    await db.query(migration);
+    await expectBootValidation(db);
+    await insert(db);
+    await expectBootValidation(db);
   });
 });
 
@@ -189,29 +224,30 @@ test("revocations restrict user deletion and primary-key changes", async () => {
 });
 
 const driftCases = [
-  ["column precision", "ALTER TABLE sessionRevocations MODIFY revokedAt DATETIME NOT NULL"],
-  ["column default", "ALTER TABLE sessionRevocations ALTER COLUMN revokedAt SET DEFAULT '2026-12-02 00:00:00.000'"],
-  ["extra column", "ALTER TABLE sessionRevocations ADD preserved INT NULL"],
-  ["UUID collation", "ALTER TABLE sessionRevocations MODIFY sessionChainId CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL"],
-  ["index columns", "ALTER TABLE sessionRevocations DROP INDEX session_revocations_user_idx, ADD KEY session_revocations_user_idx (userId,revokedAt)"],
-  ["index uniqueness", "ALTER TABLE sessionRevocations DROP INDEX session_revocations_user_idx, ADD UNIQUE KEY session_revocations_user_idx (userId)"],
-  ["foreign key target", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT ON UPDATE RESTRICT"],
-  ["foreign key delete action", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE ON UPDATE RESTRICT"],
+  ["column precision", "ALTER TABLE sessionRevocations MODIFY revokedAt DATETIME NOT NULL", ["columns"]],
+  ["column default", "ALTER TABLE sessionRevocations ALTER COLUMN revokedAt SET DEFAULT '2026-12-02 00:00:00.000'", ["columns"]],
+  ["extra column", "ALTER TABLE sessionRevocations ADD preserved INT NULL", ["columns"]],
+  ["UUID collation", "ALTER TABLE sessionRevocations MODIFY sessionChainId CHAR(36) CHARACTER SET ascii COLLATE ascii_general_ci NOT NULL", ["columns"]],
+  ["index columns", "ALTER TABLE sessionRevocations DROP INDEX session_revocations_user_idx, ADD KEY session_revocations_user_idx (userId,revokedAt)", ["indexes"]],
+  ["index uniqueness", "ALTER TABLE sessionRevocations DROP INDEX session_revocations_user_idx, ADD UNIQUE KEY session_revocations_user_idx (userId)", ["indexes", "constraints"]],
+  ["foreign key target", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES canonicalPeople(id) ON DELETE RESTRICT ON UPDATE RESTRICT", ["user-fk"]],
+  ["foreign key delete action", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES users(id) ON DELETE CASCADE ON UPDATE RESTRICT", ["user-fk"]],
   // CASCADE is invalid with CHECK(userId); NO ACTION isolates drift from the exact RESTRICT contract.
-  ["foreign key update action", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE NO ACTION"],
-  ["missing foreign key", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk"],
-  ["check expression", "ALTER TABLE sessionRevocations DROP CHECK session_revocations_uuid_ck, ADD CONSTRAINT session_revocations_uuid_ck CHECK(CHAR_LENGTH(sessionChainId)=36)"],
-  ["missing check", "ALTER TABLE sessionRevocations DROP CHECK session_revocations_reason_ck"],
-  ["disabled check", "ALTER TABLE sessionRevocations ALTER CHECK session_revocations_user_ck NOT ENFORCED"],
+  ["foreign key update action", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk; ALTER TABLE sessionRevocations ADD CONSTRAINT session_revocations_user_fk FOREIGN KEY (userId) REFERENCES users(id) ON DELETE RESTRICT ON UPDATE NO ACTION", ["user-fk"]],
+  ["missing foreign key", "ALTER TABLE sessionRevocations DROP FOREIGN KEY session_revocations_user_fk", ["constraints", "user-fk"]],
+  ["check expression", "ALTER TABLE sessionRevocations DROP CHECK session_revocations_uuid_ck, ADD CONSTRAINT session_revocations_uuid_ck CHECK(CHAR_LENGTH(sessionChainId)=36)", ["checks"]],
+  ["missing check", "ALTER TABLE sessionRevocations DROP CHECK session_revocations_reason_ck", ["constraints", "checks"]],
+  ["disabled check", "ALTER TABLE sessionRevocations ALTER CHECK session_revocations_user_ck NOT ENFORCED", ["checks"]],
 ] as const;
 
-for (const [label, drift] of driftCases) {
+for (const [label, drift, failingKeys] of driftCases) {
   test(`migration refuses ${label} drift without rewriting rows or DDL`, async () => {
     await isolatedDatabase(async db => {
       await db.query(migration);
       await insert(db);
       await db.query(drift);
       const before = await snapshot(db);
+      await expectBootValidation(db, failingKeys);
       await expect(db.query(migration)).rejects.toMatchObject({ code: "ER_INVALID_JSON_TEXT_IN_PARAM" });
       expect(await snapshot(db)).toEqual(before);
     });
