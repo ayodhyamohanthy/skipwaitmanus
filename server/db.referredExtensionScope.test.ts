@@ -38,14 +38,14 @@ async function secondAcceptance(): Promise<void> {
   seedHeldAsks({ asks: [askRow({ referrerId: null, revision: 0, createdAt: new Date(T0 - HOUR), updatedAt: new Date(T0 - HOUR) })] });
   vi.setSystemTime(T0);
   await expect(claimCompanyReferralRequest(LINK_OWNER, REQUEST_ID)).resolves.toMatchObject({ claimed: true });
-  await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved" });
+  await reviewReferralRequest(LINK_OWNER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
   vi.setSystemTime(FIRST_EXTENSION);
   await expect(extendReferredDeadlineTx(store.db as never, REQUEST_ID, FIRST_EXTENSION)).resolves.toEqual({ extended: true });
   await expect(lapseReferredTx(store.db as never, REQUEST_ID, FIRST_LAPSE)).resolves.toEqual({ lapsed: true, reason: "lapsed_referred" });
   // The reopen hands the ask to a colleague (an allocation), who accepts it.
   vi.setSystemTime(T2);
   await store.db.update(referralRequests).set({ referrerId: COLLEAGUE, updatedAt: new Date(T2) }).where(eq(referralRequests.id, REQUEST_ID));
-  await reviewReferralRequest(COLLEAGUE, { requestId: REQUEST_ID, decision: "approved" });
+  await reviewReferralRequest(COLLEAGUE, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
 }
 
 describe("D-038-reconcile B-1: the extension belongs to one acceptance", () => {
