@@ -605,3 +605,32 @@ describe("personal invite link route (D-155)", () => {
     expect((await request(app).get("/api/personal-invites/me")).status).toBe(401);
   });
 });
+
+describe("smart-pitch canonical AI admission identity", () => {
+  it.each([12, 13])("forwards the authenticated canonical person for account %s and ignores a forged client identity", async accountId => {
+    const app = express();
+    app.use(express.json());
+    const identity = { account: { id: accountId, openId: `workos-seeker-${accountId}`, canonicalPersonId: 41001 } };
+    const draftSmartReferralPitch = vi.fn(async () => "An editable starting draft.");
+    const getOwnedResumeAttachmentForPitch = vi.fn(async () => ({ id: 77, fileKey: "private/resume.pdf", mimeType: "application/pdf" }));
+    registerPrivateReferralRoutes(app, {
+      resolveIdentity: async req => req.header("x-test-user") === "seeker" ? identity : undefined,
+      dataUrlToBuffer: () => Buffer.from("pdf"), sanitizeDocumentName: value => value,
+      storagePut: async () => ({ key: "private/resume.pdf" }), storageGetSignedUrl: async () => "https://signed.example.test/resume.pdf",
+      createReferralAttachment: async () => ({ id: 77, fileName: "resume.pdf", mimeType: "application/pdf", fileSize: 3 }),
+      getAccessibleReferralAttachment: async () => undefined,
+      saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.test" }),
+      createCompanyReferralRequest: async () => ({ requestId: 501, companyDomain: "acme.test", notifiedEmployees: 0 }),
+      listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 501, claimed: true }),
+      getClaimedCompanyReferralDetail: async () => undefined,
+      listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
+      getBlockedReferralRequestIds: async () => new Set<number>(),
+      getOwnedResumeAttachmentForPitch, draftSmartReferralPitch, recordActivity: async () => {},
+    });
+    const response = await request(app).post("/api/smart-pitch").set("x-test-user", "seeker").send({ attachmentId: 77, targetRoleUrl: "https://careers.acme.test/jobs/design", companyDomain: "acme.test", canonicalPersonId: 99999 });
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ draft: "An editable starting draft." });
+    expect(getOwnedResumeAttachmentForPitch).toHaveBeenCalledWith(accountId, 77);
+    expect(draftSmartReferralPitch).toHaveBeenCalledWith({ canonicalPersonId: 41001, companyDomain: "acme.test", targetRoleUrl: "https://careers.acme.test/jobs/design", resumeUrl: "https://signed.example.test/resume.pdf", resumeMimeType: "application/pdf" });
+  });
+});
