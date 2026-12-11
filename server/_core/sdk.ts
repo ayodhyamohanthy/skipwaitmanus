@@ -25,7 +25,8 @@ const hostedSid = (value: unknown): string | undefined => typeof value === "stri
 /** D-057 / D-408: only these exact authentication methods survive; the subject never implies one. */
 const sessionAmr = (value: unknown): SessionPayload["amr"] => value === "work_email_otp" || value === "passkey" ? value : undefined;
 /** D-057 §0b.2: renewal preserves the chain, never the new cookie's jti. */
-const sessionChainId = (value: unknown): string | undefined => typeof value === "string" && UUID.test(value) ? value : undefined;
+// The literal pattern is the 0135 migration's exact CHECK contract (pinned by e2e/session-revocation-schema.e2e.ts); UUID above is the same text.
+const sessionChainId = (value: unknown): string | undefined => typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(value) ? value : undefined;
 /** D-140 / D-382: Unix epoch seconds of interactive authentication; positive safe integer. */
 const safeAuthTime = (value: unknown): number | undefined => typeof value === "number" && Number.isSafeInteger(value) && value > 0 ? value : undefined;
 const credentialIdentity = (value: unknown): string | undefined => typeof value === "string" && value.length > 0 && value.length <= 64 && !/\s/.test(value) ? value : undefined;
