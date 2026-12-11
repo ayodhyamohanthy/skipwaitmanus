@@ -18,7 +18,7 @@ export async function resolveListedCompanyDomainFamily(source: Pick<LedgerTx, "s
   const ordered = siblings.map(row => ({ domain: row.domain.trim().toLowerCase(), isPrimary: row.isPrimary }))
     .filter(row => row.domain.length > 0)
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || (a.domain < b.domain ? -1 : a.domain > b.domain ? 1 : 0));
-  const domains = [...new Set(ordered.map(row => row.domain))];
+  const domains = Array.from(new Set(ordered.map(row => row.domain)));
   const primaryDomain = domains[0];
   return primaryDomain ? { primaryDomain, domains } : singleton;
 }
