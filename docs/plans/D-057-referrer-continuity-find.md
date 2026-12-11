@@ -35,6 +35,12 @@ Test actual frame entry at `/explore`, `/explore/:slug`, `/jobs` and `/wall`: el
 
 Run dedicated nudge/frame tests, affected shell/discovery controls and `pnpm check` once after the coherent change. Token audit/build/required CI remain mandatory. Open and inspect the actual 1280/390 surface and 320x568 keyboard/touch states, including restore-focus and preserved deep links; sanitized captures only. Commit/push `feat(referrer): offer continuity before Find without blocking search`; update this one-line Status and the MOBILE remaining-work link. Protected auto-merge, switch remains off. Real personal-login linking must exist before this child lands; never ship a placeholder settings link or reopen completed MOBILE rows.
 
+## Dependency evidence and resume requirements
+
+At `origin/agent/queue/d057-continuity-ui` tip `6d528b61a0f7ee8e8ce0020a19054683d504d6b4`, [PR #1826](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1826) is OPEN and draft, explicitly a dependency handoff with no runtime implementation. Its only diff from main is [the UI packet](D-057-referrer-continuity-ui.md). Both `client/src/hooks/useReferrerContinuity.ts` and `client/src/components/continuity/PersonalLoginSheet.tsx` are absent locally and at that dependency tip (`git show` checked).
+
+Resume source work only after the UI dependency publishes the actual hook state/exports and reusable personal-login sheet, including session invalidation and a safe-return interface. Then implement this full packet red-first on `agent/queue/d057-continuity-find`, keeping `REFERRER_CONTINUITY_ENABLED` off; do not substitute stubs. This docs-only preparation establishes no source implementation, completion, browser proof or provider acceptance.
+
 ## Status
 
-D-057-referrer-continuity.find: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — deferred Find nudge unbuilt; real linking, browser and live acceptance remain unverified.
+D-057-referrer-continuity.find: in progress — GPT-6.1 Sol · 2599 — 2026-12-01 — `agent/queue/d057-continuity-find` — awaiting the UI hook/sheet, session invalidation and safe-return interface.
