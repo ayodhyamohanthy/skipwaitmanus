@@ -37,7 +37,7 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
     ...(options.facets ?? [
-      [{ value: "London", count: "1200" }], [{ value: "hybrid", count: 1300 }],
+      [{ locations: '["London"]', workMode: "hybrid", count: "1200" }], [{ value: "hybrid", count: 1300 }],
       [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
       [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
     ]).map(rows => [rows, []]),
@@ -151,6 +151,29 @@ describe("job explorer store", () => {
     expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
   });
 
+  it("FIRSTVISIT-location-facets: reads each distinct location list once and offers one option per place", () => {
+    const statement = render(buildJobExplorerQueries(query(), now).facets.locations).sql;
+    expect(statement).toContain("ANY_VALUE(j.locations) AS locations");
+    expect(statement).toContain("GROUP BY SHA2(j.locations, 256), j.workMode");
+    expect(statement).not.toContain("JSON_TABLE");
+  });
+
+  it("FIRSTVISIT-location-facets: groups spellings of one place, counts each job once and drops placeholders", async () => {
+    const test = fixture({ facets: [[
+      { locations: '["Dublin, IE"]', workMode: "onsite", count: 3 },
+      { locations: '["Dublin, Ireland","LOCATION"]', workMode: "hybrid", count: "2" },
+      { locations: '["LOCATION"]', workMode: "onsite", count: 4 },
+      { locations: '["Bengaluru","Bangalore, India"]', workMode: "remote", count: 5 },
+    ], [], [], [], []] });
+    const { locations } = (await test.store.results(query())).facets;
+    expect(Object.keys(locations).some(label => /location/i.test(label))).toBe(false);
+    const dublin = Object.entries(locations).filter(([label]) => label.startsWith("Dublin"));
+    expect(dublin).toHaveLength(1);
+    expect(dublin[0]?.[1]).toBe(5);
+    expect(Object.entries(locations).filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 5]]);
+    expect(locations.India).toBeUndefined();
+  });
+
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], []] });
@@ -194,7 +217,9 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
     { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
-    { facets: [[{ value: "London", count: "NaN" }], [], [], [], []] },
+    { facets: [[{ locations: '["London"]', workMode: "hybrid", count: "NaN" }], [], [], [], []] },
+    { facets: [[{ locations: "broken-json", workMode: "hybrid", count: 1 }], [], [], [], []] },
+    { facets: [[{ value: "London", count: 1 }], [], [], [], []] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
     await expect(fixture(options).store.results(query())).rejects.toThrow();
   });

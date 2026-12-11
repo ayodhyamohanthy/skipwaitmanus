@@ -377,6 +377,23 @@ RSEARCH-migration branch also names a 0143 file and must renumber. No backfill,
 runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
 application/checksum follows the Deploy API `migrate-db` job after merge.
 
+**0147 `seeker_job_alerts`** is `ALERTS-migration` on `agent/queue/alerts-migration`
+(December 10, 2026, Claude Code · db76 takeover). It replaces the December 8 `0143`
+reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
+`0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
+([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) still carries a second
+`0143` that must renumber before it lands. Two empty additive tables,
+exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
+`seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
+`ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,
+no foreign key); InnoDB, `utf8mb4_bin`, no CHECK. A read-only preflight checks both parents and
+every existing target before any DDL. MySQL 8.0.46 passes 43 scenarios and the real base-schema
+prepare run (74 applied, then 0). SQL SHA-256 `eae7f8c0e76511016d630b0f10b2d4b4d9682453d5dbaa9667ebcda7e5bc90b1`.
+Rollback retains both tables and all rows; no runtime reader, `schema.ts` change or activation, and
+`ALERTS_DIGEST_ENABLED` stays `false`. Production application/checksum follows the Deploy API
+`migrate-db` job after merge.
+
 **0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
 (December 10, 2026), per the published OUTCOME reconciliation that released its
 earlier 0143 claim; PUSH keeps 0143 and ALERTS 0144. One empty additive table,
@@ -387,6 +404,20 @@ scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
 (73 applied, then 0). SQL SHA-256 `5f3f22fa96cb17fa0edcb5f814f7d52344ab7a73aeb9ed12f26b48509d915dce`.
 No backfill, runtime reader or activation; production application/checksum
 follows the Deploy API `migrate-db` job after merge.
+
+**0148 `referral_acceptance_vouch`** is `REFER-honest-vouch` (taken over by Claude Code · db76). GPT-6.1 Sol · dea9
+first reserved it as 0147 on December 11, 2026, but 0147 went to `ALERTS-migration` (#2483), so it moved to 0148 on
+main `30b31ee51`. SQL SHA-256 `5dbee9f6f1ccc314db22abc14949068ef916dc9122a53ad6b49d0f6a7c0ebd69`.
+The local real-MySQL proof `e2e/referral-vouch-migration.e2e.ts` passes 9/9 on a fresh CI-prepared base, where 0148
+is applied and replayed as a skip.
+Nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL` stores
+`known_work`/`profile_match` only with a genuine acceptance; legacy null stays
+unanswered. No backfill; rollback retains the column and answers. The original
+`agent/queue/refer-honest-vouch` is SQL/MySQL-proof-only, with coordinating docs;
+no model, readiness declaration or runtime. Tests and exact production pipeline
+apply/checksum/schema/readiness proof are pending and precede schema consumers.
+The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
+the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

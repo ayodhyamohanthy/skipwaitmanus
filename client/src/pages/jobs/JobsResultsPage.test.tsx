@@ -6,10 +6,15 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
+import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
-const { go, openSignIn, auth } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false } }));
+const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
+// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
+  get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
+}));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }), useUser: () => ({ user: null }) }));
@@ -32,6 +37,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   desktop = true;
   auth.isSignedIn = false;
+  alertsFlag.on = false;
   openSignIn.mockClear();
   // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
@@ -168,5 +174,33 @@ describe("catalog jobs goal page", () => {
     expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("");
     window.history.forward();
     await waitFor(() => expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid"));
+  });
+});
+
+describe("ALERTS-ui: save this search as an alert", () => {
+  it("keeps title, location and work mode, and names the filters an alert does not keep", () => {
+    expect(jobsAlertFilters({ q: "Backend Engineer", location: "Bengaluru", workMode: "remote", level: 2, function: "Design", posted: "day" }))
+      .toEqual({ query: "Backend Engineer", location: "Bengaluru", workMode: "remote", omitted: ["level", "function", "date posted"] });
+    expect(jobsAlertFilters({ q: "", location: undefined })).toEqual({ query: "", location: null, workMode: null, omitted: [] });
+  });
+
+  it("offers nothing and asks for no alert data while the digest switch is off", async () => {
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru");
+    const fetchMock = respond(); mount();
+    await screen.findByText(/match this search/);
+    expect(screen.queryByTestId("save-search-alert")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+
+  it("with the switch on, offers this exact search under the count and sends a signed-out person to sign in", async () => {
+    alertsFlag.on = true;
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru&workMode=remote&level=2");
+    const fetchMock = respond(); mount();
+    const offer = await screen.findByTestId("save-search-alert");
+    expect(within(offer).getByText(/Sign in to save “Backend Engineer” in Bengaluru · Remote\./)).toBeTruthy();
+    expect(within(offer).getByText("Your level filter is not part of the alert.")).toBeTruthy();
+    fireEvent.click(within(offer).getByRole("button", { name: "Alert me to new matching jobs" }));
+    expect(openSignIn).toHaveBeenCalledWith({ returnTo: expect.stringContaining("/jobs?") });
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
   });
 });

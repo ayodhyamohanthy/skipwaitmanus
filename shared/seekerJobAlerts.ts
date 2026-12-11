@@ -40,6 +40,27 @@ export const unsubscribeTokenPayloadSchema = z.strictObject({
   ]),
   issuedAt: timestampSchema,
 });
+/**
+ * CRUD wire envelope (pinned by ALERTS-ui for ALERTS-backend; packet "Contract integration notes"):
+ *   GET    /api/seeker-job-alerts            -> 200 { alerts } newest first, own canonical person only
+ *   POST   /api/seeker-job-alerts  (input)   -> 201 { alert }; the same idempotencyKey replays 200 { alert }
+ *   PATCH  /api/seeker-job-alerts/:id { paused } -> 200 { alert }
+ *   DELETE /api/seeker-job-alerts/:id        -> 200 { deleted: true, id }
+ * Refusals are { error } with a plain sentence the screen shows as-is: 400 invalid input, a search the person
+ * already saves (same savedJobSearchKey) or the saved-search limit; 401 signed out; 404 not in this account.
+ */
+export const SEEKER_JOB_ALERTS_PATH = "/api/seeker-job-alerts";
+export const savedJobAlertListResponseSchema = z.strictObject({ alerts: z.array(savedJobAlertSchema) });
+export const savedJobAlertResponseSchema = z.strictObject({ alert: savedJobAlertSchema });
+export const savedJobAlertPauseInputSchema = z.strictObject({ paused: z.boolean() });
+export const savedJobAlertDeleteResponseSchema = z.strictObject({ deleted: z.literal(true), id: positiveIdSchema });
+
+const foldSearchText = (value: string | null) => (value === null ? null : value.normalize("NFC").trim().replace(/\s+/g, " ").toLowerCase());
+
+/** One key per distinct saved search: case and spacing never make a duplicate, different words always differ. */
+export function savedJobSearchKey(search: Pick<SavedJobAlert, "query" | "location" | "workMode" | "companySlug">): string {
+  return JSON.stringify([foldSearchText(search.query), foldSearchText(search.location), search.workMode, search.companySlug]);
+}
 export type SavedJobAlertInput = z.infer<typeof savedJobAlertInputSchema>;
 export type SavedJobAlert = z.infer<typeof savedJobAlertSchema>;
 export type UnsubscribeTokenPayload = z.infer<typeof unsubscribeTokenPayloadSchema>;
