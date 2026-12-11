@@ -1305,6 +1305,8 @@
         "AGENTS.md",
         "server/companyDiscovery.ts",
         "server/companyDiscovery.test.ts",
+        "server/companyDiscoveryRanking.ts",
+        "server/companyDiscoveryRanking.test.ts",
         "server/companyDiscoverySources.ts",
         "server/companyDiscoverySources.test.ts",
         "server/discoveredJobBoards.ts",
