@@ -1,9 +1,8 @@
 // D-423 admission is called only by the actual authenticated send, never by search.
 // Domain uniqueness, directory identity and the successful-addition quota are durable.
-import { createHash } from "node:crypto";
-import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, like, lte } from "drizzle-orm";
 import { companies, companyDomains, operationalActivityLogs, users } from "../drizzle/schema";
-import { deriveCompanyInitials, deriveCompanySlug, discoveredCompanyRequestSchema, discoveredCompanySchema, publicCompanySchema } from "../shared/companies";
+import { cleanCompanySlug, deriveCompanyInitials, discoveredCompanyRequestSchema, discoveredCompanySchema, publicCompanySchema, suffixedCompanySlug } from "../shared/companies";
 import type { AdminCompany, DiscoveredCompanyRequest, PublicCompany } from "../shared/companies";
 import { assembleCompanies, createCompanyDirectory, toPublicCompany } from "./companyDirectory";
 import { discoverCompanies } from "./companyDiscovery";
@@ -32,10 +31,13 @@ export class DiscoveredCompanyAddError extends Error {
 const unavailable = () => new DiscoveredCompanyAddError(503, "discovered_company_unavailable", "Company discovery is unavailable right now. Try again later.");
 const unverified = () => new DiscoveredCompanyAddError(400, "discovered_company_unverified_domain", "Search again and choose the company's official website.");
 
-/** Domain-only identity stays stable when the source label changes, and separates equal company names. */
-function domainSlug(domain: string): string {
-  const prefix = deriveCompanySlug(domain).slice(0, 31).replace(/-+$/, "") || "company";
-  return `${prefix}-${createHash("sha256").update(domain).digest("hex").slice(0, 16)}`;
+/**
+ * The public address of an admitted company: its own name, or the domain's base label when the name has
+ * no usable characters. The hash suffix this used to carry made every discovered page unreadable
+ * (EXPLORE-clean-slugs, 0149); equal names are separated by the suffix loop in insertAdmittedCompany.
+ */
+function admittedSlug(name: string, domain: string): string {
+  return cleanCompanySlug(name, domain);
 }
 
 async function existingOwner(reader: Reader, domain: string, lockCompany = false): Promise<PublicCompany | undefined> {
@@ -53,7 +55,7 @@ async function existingOwner(reader: Reader, domain: string, lockCompany = false
 
 /** The directory record a verified official domain and name admit; null when they do not form one. */
 export function admittedCompanyRecord(verified: { name: string; domain: string }): PublicCompany | null {
-  const result = publicCompanySchema.safeParse({ slug: domainSlug(verified.domain), name: verified.name, initials: deriveCompanyInitials(verified.name), industry: "", location: "", functions: [], blurb: "", domains: [verified.domain] });
+  const result = publicCompanySchema.safeParse({ slug: admittedSlug(verified.name, verified.domain), name: verified.name, initials: deriveCompanyInitials(verified.name), industry: "", location: "", functions: [], blurb: "", domains: [verified.domain] });
   return result.success ? result.data : null;
 }
 
@@ -61,10 +63,25 @@ export function admittedCompanyRecord(verified: { name: string; domain: string }
  * SEARCH-jobs-index system path, audited under its own action so it counts against no account and lists apart. */
 export type AdmissionAudit = { actorUserId: number; source: "wikidata" } | { actorUserId: null; source: "jobs-index" };
 
+/** The requested slug when free, else the first free `-2`, `-3`, ... variant. */
+async function freeCompanySlug(tx: Pick<MySql2Database<Record<string, never>>, "select">, base: string): Promise<string> {
+  const rows = await tx.select({ slug: companies.slug }).from(companies).where(like(companies.slug, `${base}%`));
+  const taken = new Set(rows.map(row => row.slug));
+  for (let n = 1; n < 100; n += 1) {
+    const candidate = suffixedCompanySlug(base, n);
+    if (!taken.has(candidate)) return candidate;
+  }
+  throw new DiscoveredCompanyAddError(409, "discovered_company_conflict", "This company changed while you were sending. Search again and retry.");
+}
+
 /** The D-423 admission writes, inside the caller's transaction: the company, its primary domain and its audit. */
-export async function insertAdmittedCompany(tx: Pick<MySql2Database<Record<string, never>>, "insert">, record: PublicCompany, audit: AdmissionAudit, now: Date): Promise<number> {
-  const { slug, name, initials, industry, location, blurb } = record;
+export async function insertAdmittedCompany(tx: Pick<MySql2Database<Record<string, never>>, "insert" | "select">, record: PublicCompany, audit: AdmissionAudit, now: Date): Promise<number> {
+  const { name, initials, industry, location, blurb } = record;
   const domain = record.domains[0];
+  // The directory, not the caller, decides a free address: a name-derived slug can already be taken.
+  // `record.slug` is updated in place so the caller returns the address the row actually has.
+  const slug = await freeCompanySlug(tx, record.slug);
+  record.slug = slug;
   const inserted = await tx.insert(companies).values({ slug, name, initials, industry, location, blurb, functions: "[]", status: "listed", sortOrder: 1000, createdAt: now, updatedAt: now });
   const id = Number(inserted[0].insertId);
   await tx.insert(companyDomains).values({ companyId: id, domain, isPrimary: true, createdAt: now });

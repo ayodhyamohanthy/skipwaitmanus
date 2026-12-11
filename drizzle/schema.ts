@@ -471,6 +471,15 @@ export const companyDomains = mysqlTable("companyDomains", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_domains_domain_unique").on(table.domain), index("company_domains_company_idx").on(table.companyId)]);
 
+// EXPLORE-clean-slugs (0149): a retired company slug keeps resolving to its company, so an address
+// that was public once still lands on the page. Written only by the slug rename migration; read by
+// the /explore/:slug redirect. `retiredSlug` is the whole key: one company may retire several.
+export const companySlugAliases = mysqlTable("companySlugAliases", {
+  retiredSlug: varchar("retiredSlug", { length: 64 }).primaryKey(),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).defaultNow().notNull(),
+}, table => [index("company_slug_aliases_company_idx").on(table.companyId)]);
+
 // D-099 slice A (D-374, 0127): one current, sourced referral-bonus figure per
 // company, entered by an admin who read it on the employer's own site. The
 // employer sets and pays its own programme; skipwait.me never pays referrers
