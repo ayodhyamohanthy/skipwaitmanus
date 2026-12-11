@@ -150,6 +150,15 @@ describe("read-only schema validation",()=>{
   expect(DESIRED_COLUMNS.find(row=>row.table==="companyJobSources"&&row.column==="etag")).toEqual({table:"companyJobSources",column:"etag",definition:"VARCHAR(255) NULL"});
   expect(DESIRED_TABLES.find(row=>row.table==="companyJobSources")?.createSql).toContain("`etag` varchar(255) NULL");
  });
+ it("declares the 0148 acceptance answer as nullable VARCHAR(32) and refuses readiness without it, running no DDL",async()=>{
+  expect(DESIRED_COLUMNS.find(row=>row.table==="referralTransitionEvents"&&row.column==="vouchBasis")).toEqual({table:"referralTransitionEvents",column:"vouchBasis",definition:"VARCHAR(32) NULL"});
+  const rows=validRows().filter(row=>row.TABLE_NAME!=="referralTransitionEvents"||row.COLUMN_NAME!=="vouchBasis");
+  const{module,calls}=await load(rows,validFks);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults()).toContainEqual(expect.objectContaining({statement:"column:referralTransitionEvents.vouchBasis",ok:false,errorCode:"SCHEMA_MISMATCH"}));
+  expect(calls.every(call=>/^\s*SELECT/i.test(call))).toBe(true);
+ });
  it("refuses readiness when the migrated source validator is missing without running DDL",async()=>{
   const rows=validRows().filter(row=>row.TABLE_NAME!=="companyJobSources"||row.COLUMN_NAME!=="etag");
   const{module,calls}=await load(rows,validFks);
