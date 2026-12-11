@@ -248,4 +248,4 @@ bypass, destructive DDL, migration edit or Container application deletion.
 
 ## Status
 
-`P0-2509-readiness`: in progress — takeover by GPT-6.1 Sol · d91e — 2026-12-11 — branch agent/queue/p0-2509-readiness; main aad762a7 integration staged awaiting primary commit, then published #2516 predecessor merge; protected diagnosis, integrated real-MySQL regression and release proof pending.
+`P0-2509-readiness`: in progress — takeover by GPT-6.1 Sol · d91e — 2026-12-11 — branch agent/queue/p0-2509-readiness; main aad762a7 integrated in 0f8b5e3a1, published #2516 source 0b128659 integrated in staged history-preserving merge pending primary commit; focused five-file suite passed 193 tests (69.46 s), typecheck exited 2 on out-of-scope goal-ui/content.json imports and CompanyClaim.tsx implicit-any; protected diagnosis, integrated real-MySQL regression, global typecheck and release proof pending.
