@@ -12,24 +12,22 @@ export function PolicyArt() {
   return (
     <span className="flex items-start gap-4">
       <span className="grid justify-items-center gap-2">
-        <span className="grid h-[70px] w-[62px] content-start gap-1.5 rounded-g-tile border border-g-soft-edge bg-g-surface p-2">
+        <span className="grid h-[58px] w-[58px] content-start gap-1 rounded-g-tile border border-g-soft-edge bg-g-surface p-2">
           <Bar className="w-full" />
           <span className="grid gap-1 border-l-2 border-g-ink py-0.5 pl-1.5">
             <span className="block h-1.5 w-8 rounded-full bg-g-ink" />
             <span className="block h-1.5 w-5 rounded-full bg-g-ink" />
           </span>
           <Bar className="w-4/5" />
-          <Bar className="w-3/5" />
         </span>
         <Keycap>{copy.story.pass}</Keycap>
       </span>
       <span className="grid justify-items-center gap-2">
-        <span className="grid h-[70px] w-[62px] content-start gap-1.5 rounded-g-tile border border-g-soft-edge bg-g-surface p-2">
+        <span className="grid h-[58px] w-[58px] content-start gap-1 rounded-g-tile border border-g-soft-edge bg-g-surface p-2">
           <Bar className="w-full" />
           <Bar className="w-3/5" />
           <Bar className="w-full" />
           <Bar className="w-4/5" />
-          <Bar className="w-2/3" />
         </span>
         <span className="py-0.5 text-g-meta text-g-ink">{copy.fears.art.yourCall}</span>
       </span>

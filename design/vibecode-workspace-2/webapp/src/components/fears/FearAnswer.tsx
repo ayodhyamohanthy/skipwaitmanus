@@ -1,3 +1,4 @@
+import { useEffect, useRef } from "react";
 import { copy, type Fear } from "@/lib/copy";
 
 /**
@@ -7,13 +8,22 @@ import { copy, type Fear } from "@/lib/copy";
  * whole grid, right under the row its card is in.
  */
 export function FearAnswer({ fear }: { fear: Fear }) {
+  const ref = useRef<HTMLDivElement>(null);
+
+  // On a phone the row under a card can open below the screen's edge. Bring it
+  // into view, moving the page only as far as that takes.
+  useEffect(() => {
+    ref.current?.scrollIntoView({ block: "nearest" });
+  }, []);
+
   return (
     <div
+      ref={ref}
       id={`answer-${fear.id}`}
       role="region"
       aria-label={copy.fears.answerLabel(fear.fear)}
       data-testid={`answer-${fear.id}`}
-      className="col-span-full -mt-3 animate-g-settle rounded-g-tile bg-g-surface-sunken px-4 py-4 gdesk:-mt-4 gdesk:px-6 gdesk:py-5"
+      className="col-span-full -mt-3 scroll-mb-6 animate-g-settle rounded-g-tile bg-g-surface-sunken px-4 py-4 gdesk:-mt-4 gdesk:px-6 gdesk:py-5"
     >
       <p className="max-w-sw-read text-g-body text-g-ink">{fear.line}</p>
       {fear.small?.map((line) => (
