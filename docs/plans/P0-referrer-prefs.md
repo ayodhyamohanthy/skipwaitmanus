@@ -39,3 +39,7 @@
 No server, schema or money change.
 
 Gauge for the fixed home: intent (knows they are set up) · win (no repeated wizard) · trust (no untrue next step) · return (the email promise is real under D-060).
+
+## Status
+
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 43a2 — 2026-12-11 — branch agent/queue/p0-referrer-prefs-prompt
