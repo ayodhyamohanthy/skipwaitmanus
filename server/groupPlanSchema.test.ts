@@ -5,6 +5,7 @@ import { groupPlanCheckExpression } from "./groupPlanCheckExpression";
 import { validateGroupPlanSchema, type GroupPlanSchemaReader } from "./groupPlanSchema";
 import { GROUP_PLAN_SCHEMA } from "./groupPlanSchemaMetadata";
 import { DESIRED_COLUMNS, DESIRED_FOREIGN_KEYS, DESIRED_INDEXES, DESIRED_TABLES } from "./schemaReconcile";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 
 const dialect = new MySqlDialect();
 // These synthetic driver rows follow model metadata; groupPlanModels.test.ts
@@ -49,6 +50,8 @@ async function reconcile(rows: Fixture) {
   vi.doMock("./bandedSchemaValidation", () => ({ validateBandedSchema: async () => [] }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql; calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows !== null) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [presence(), []];
     if (text.includes("KEY_COLUMN_USAGE") && !text.includes("REFERENTIAL_CONSTRAINTS")) return [DESIRED_FOREIGN_KEYS.map(item => ({
       TABLE_NAME: item.table, COLUMN_NAME: item.column, REFERENCED_TABLE_NAME: item.referencedTable, REFERENCED_COLUMN_NAME: item.referencedColumn,

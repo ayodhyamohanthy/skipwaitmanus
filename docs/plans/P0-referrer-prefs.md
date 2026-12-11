@@ -42,4 +42,4 @@ Gauge for the fixed home: intent (knows they are set up) · win (no repeated wiz
 
 ## Status
 
-P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · b642 — 2026-12-11 — takeover on `agent/queue/p0-referrer-prefs-prompt` from [claim checkpoint 9384c1129](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/9384c1129); runtime repair, tests, signed-in 1280/390 captures, required CI and canonical release remain unverified.
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 192f — 2026-12-11 — inherited checkpoint `9898952c0`; official takeover `d257e7bf6` on `agent/queue/p0-referrer-prefs-prompt`; source, tests, browser and canonical acceptance under inspection; production readiness incident #2509 holds routine landing.

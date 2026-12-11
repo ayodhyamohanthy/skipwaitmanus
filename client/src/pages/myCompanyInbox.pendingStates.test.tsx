@@ -45,9 +45,10 @@ function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
-/** FIRSTVISIT-accept-confirm: accepting is two steps. Tick the open step's official-process line, press its Accept. */
+/** FIRSTVISIT-accept-confirm: accepting is two steps. Answer how they know the person (REFER-honest-vouch), tick the open step's official-process line, press its Accept. */
 function confirmOpenAcceptStep() {
   const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
   fireEvent.click(within(step).getByRole("checkbox"));
   fireEvent.click(within(step).getByRole("button", { name: "Accept" }));
 }
@@ -217,7 +218,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -233,7 +234,7 @@ describe("queue empty state follows routing state", () => {
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }),
+          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }),
         })
       ));
     });
@@ -243,7 +244,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -261,7 +262,7 @@ describe("queue empty state follows routing state", () => {
         "/api/company-referrals/7/one-click-review",
         expect.objectContaining({
           method: "POST",
-          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }),
+          body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }),
         })
       ));
     });
@@ -271,7 +272,7 @@ describe("queue empty state follows routing state", () => {
         if (url.includes("/preview")) return previewPayload;
         if (url.includes("/inbox?scope=new")) return { requests: [inboxItem] };
         if (url.includes("/inbox")) return { requests: [] };
-        if (url.includes("/one-click-review")) return { status: "approved" };
+        if (url.includes("/one-click-review")) return { status: "approved", vouchBasis: "known_work", replayed: false };
         return {};
       });
       render(<Queue />);
@@ -293,7 +294,7 @@ describe("queue empty state follows routing state", () => {
       confirmOpenAcceptStep();
       await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
         "/api/company-referrals/7/one-click-review",
-        expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) })
+        expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }) })
       ));
     });
 
