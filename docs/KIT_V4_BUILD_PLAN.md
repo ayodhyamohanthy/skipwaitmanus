@@ -419,6 +419,15 @@ apply/checksum/schema/readiness proof are pending and precede schema consumers.
 The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
 the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
+**Provisionally reserved 2026-12-11:** next-free `0152_feedback_upload_settlement.sql`
+for `FEEDBACK-upload-settlement-migration`, GPT-6.1 Sol · f66c, on
+`agent/queue/feedback-upload-settlement-migration`; [coordination #2363 comment 7615374111](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7615374111).
+Adds initially empty `feedbackScreenshotOperations` per the additive
+[§7 receipt contract](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026).
+Recheck the next-free SQL number against current main, open migrations and reservations
+before SQL creation/integration. No 0140 rewrite, row consumer or activation;
+implementation and production apply/checksum/schema proof remain pending.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
