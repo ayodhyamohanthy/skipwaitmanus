@@ -18599,8 +18599,8 @@
    "tier": 1,
    "lane": "trust-scoring-migration",
    "branch": "agent/queue/trust-scoring-migration",
-   "status": "todo",
-   "syncedTo": "D-478",
+   "status": "done",
+   "syncedTo": "D-506",
    "dependsOn": [
     "TRUST-scoring-contracts"
    ],
