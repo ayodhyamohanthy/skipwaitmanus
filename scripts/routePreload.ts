@@ -2,6 +2,7 @@
  * Refs #2087, #2326: start Explore's static page graph beside the app entry, avoiding a second download
  * waterfall on slow networks. Adapted from unpublished PR #2102, head a40b911e, with CSS and path validation.
  * Vite's manifest owns the graph; dynamic imports, fonts and images never become route preload hints.
+ * Refs #2344: the company shell also leaves out the landing-only font preloads.
  */
 import { z } from "zod";
 
@@ -87,4 +88,15 @@ export function withPagePreloads(html: string, files: PagePreloadFiles): string 
   const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
     + styles.map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
   return html.replace("</head>", () => `${links}</head>`);
+}
+
+/**
+ * Refs #2344: index.html preloads the landing's headline font for the landing's own LCP. Only the landing pages
+ * use it (`.sw-landing` in client/src/index.css), so on a company page those two files only take a slow phone's
+ * bandwidth from the stylesheet and the app script that every first paint waits for.
+ */
+const LANDING_FONT_PRELOAD = /[ \t]*<link\b[^>]*\brel="preload"[^>]*\bhref="\/brand\/landing\/fonts\/[^"]+"[^>]*>[ \t]*\r?\n?/g;
+
+export function withoutLandingFontPreloads(html: string): string {
+  return html.replace(LANDING_FONT_PRELOAD, "");
 }
