@@ -7411,6 +7411,29 @@
    "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
   },
   {
+   "id": "PICKER-empty-landing",
+   "title": "A merged pull request whose own commits change no file is no landing, and auto-land never merges a branch with no file change (PR #2418 made D-057 .routes look landed)",
+   "row": "D-212",
+   "packet": "docs/plans/PICKER-empty-landing.md",
+   "tier": 2,
+   "lane": "picker-empty-landing",
+   "branch": "agent/queue/picker-empty-landing",
+   "status": "done",
+   "syncedTo": "D-511",
+   "dependsOn": [],
+   "epic": "D-212",
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/autoLand.mjs",
+    "scripts/nextTaskEmptyLanding.test.ts",
+    "docs/plans/PICKER-empty-landing.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+   ],
+   "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Registered by PR #2475; built by Claude Code · db76 on this branch (PR #2474), done when it lands."
+  },
+  {
    "id": "QA-account-menu-wait",
    "title": "Signed-in Live QA waits for the account menu to render before failing a page, so a slow header no longer files a bug that closes itself minutes later (D-430 (3))",
    "row": "D-212",
