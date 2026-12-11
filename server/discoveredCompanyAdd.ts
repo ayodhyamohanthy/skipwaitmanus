@@ -1,6 +1,6 @@
 // D-423 admission is called only by the actual authenticated send, never by search.
 // Domain uniqueness, directory identity and the successful-addition quota are durable.
-import { and, asc, desc, eq, gt, inArray, like, lte } from "drizzle-orm";
+import { and, asc, desc, eq, gt, inArray, lte } from "drizzle-orm";
 import { companies, companyDomains, operationalActivityLogs, users } from "../drizzle/schema";
 import { cleanCompanySlug, deriveCompanyInitials, discoveredCompanyRequestSchema, discoveredCompanySchema, publicCompanySchema, suffixedCompanySlug } from "../shared/companies";
 import type { AdminCompany, DiscoveredCompanyRequest, PublicCompany } from "../shared/companies";
@@ -65,12 +65,11 @@ export type AdmissionAudit = { actorUserId: number; source: "wikidata" } | { act
 
 /** The requested slug when free, else the first free `-2`, `-3`, ... variant. */
 async function freeCompanySlug(tx: Pick<MySql2Database<Record<string, never>>, "select">, base: string): Promise<string> {
-  const rows = await tx.select({ slug: companies.slug }).from(companies).where(like(companies.slug, `${base}%`));
+  const candidates = Array.from({ length: 99 }, (_, index) => suffixedCompanySlug(base, index + 1));
+  const rows = await tx.select({ slug: companies.slug }).from(companies).where(inArray(companies.slug, candidates));
   const taken = new Set(rows.map(row => row.slug));
-  for (let n = 1; n < 100; n += 1) {
-    const candidate = suffixedCompanySlug(base, n);
-    if (!taken.has(candidate)) return candidate;
-  }
+  const free = candidates.find(candidate => !taken.has(candidate));
+  if (free) return free;
   throw new DiscoveredCompanyAddError(409, "discovered_company_conflict", "This company changed while you were sending. Search again and retry.");
 }
 

@@ -278,7 +278,7 @@ describe("MySQL jobs-index store", () => {
     await expect(store.registerSource(registration())).resolves.toBe("added");
     await expect(store.registerSource(registration())).resolves.toBe("already_indexed");
 
-    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: expect.stringMatching(/^acme-com-[a-f0-9]{16}$/) })]);
+    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: "acme" })]);
     expect(fixture.rows(companyDomains)).toEqual([expect.objectContaining({ companyId: 1, domain: "acme.com", isPrimary: true })]);
     expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ companyId: 1, provider: "greenhouse", boardToken: "acme", status: "verified", verifiedAt: T, evidenceUrl: source.evidenceUrl })]);
     expect(fixture.rows(operationalActivityLogs)).toEqual([
