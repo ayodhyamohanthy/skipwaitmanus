@@ -3,7 +3,7 @@
 **Owner, Dec 9 2026:** "end goal: i want all global jobs to be able to be fetched freely be it by search through company name or job title or url. like linkedin job search and filters".
 
 **Status:** registered by D-501. Order: after the P0 search rows (`docs/plans/P0-search-coverage.md`) and the P0 sign-in rows, ahead of the password and passkey rows.
-- JOBS-sources-review: evidence-checkpoint-in-progress — GPT-6.1 Sol · 7f9c — 2026-12-11 — branch `agent/queue/jobs-sources-review`; [permission evidence](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11) recorded as a research checkpoint, §4.1 acceptance OPEN; governing tenant terms, binary decision and required CI pending; no new decision or source approval; reader dependency unchanged.
+- JOBS-sources-review: research checkpoint — GPT-6.1 Sol · 7f9c — 2026-12-11 — [draft #2513](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2513) records [17-source permission evidence](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11); focused checks passed (5 tests, registry/scope); §4.1 acceptance OPEN pending governing terms, binary decision and required CI; no new source or reader approved.
 
 ## 1. The person and the moment
 
