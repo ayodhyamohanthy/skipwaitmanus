@@ -221,3 +221,40 @@ The complete permitted source matrix, actual browser/device journeys, public
 HTML parity, canonical release/readiness and the 24-hour Sentry watch remain
 unverified. `CAREERS_SITE_ENABLED=false`; #2145 stays draft. Exact-head green CI
 will certify this integration only, not authorize activation or a release claim.
+
+## December 11 ff4e — required CI audit harness checkpoint
+
+On runtime base `d8c52a54457340d7af2526a54f222ea9318b65dd`, the existing Node
+harness now runs after install, before Vitest, in substantive shard 1 of the
+required test matrix. The exact guard is
+`${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}`;
+there is no continue-on-error. Required jobs, classifier, Vitest and aggregate
+contracts are retained. The capture-isolation matcher normalizes only the exact
+audit-test source path; twelve fixtures retain detection of capture-job
+references, dependency/output inputs and other capture source paths.
+
+Actual local commands and results (repository root):
+
+- `pnpm vitest run scripts/ciMarkerSkip.test.ts -t 'runs the careers-site audit harness only in substantive shard 1 after install'`:
+  **exit 1; 1 failed / 39 skipped**, before wiring; the named step was missing.
+- `pnpm vitest run scripts/ciMarkerSkip.test.ts`, immediately after wiring:
+  **exit 1; 38 passed / 2 failed**. The original `/capture/i` assertion rejected
+  the test's `captures/` source path; the new command assertion also incorrectly
+  required a trailing newline removed by `stepNamed()`. Exact-path normalization
+  preserves the original matcher; an exact run-line array corrects the new assertion.
+- `pnpm vitest run scripts/ciMarkerSkip.test.ts`, after those corrections:
+  **exit 0; 41/41 tests**, including all original 39 tests and two new tests.
+- `node scripts/check-deploy-triggers.mjs`: **exit 0**,
+  `workflow path filters cover every build input`.
+- `pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts`:
+  **exit 0; 11/11 unchanged tests**, 16.62 s total. Existing-receipt preservation
+  completed in 6.68 s; its 60 s timeout is unchanged, with no retry needed.
+- `git diff --check`: **exit 0** before this evidence update.
+
+An initial `pnpm --dir <assigned-worktree> vitest run ...` invocation returned
+**exit 243 / EACCES** before Vitest ran; the repository-root commands above
+provide the actual red/green evidence. No dependencies were installed.
+The earlier runtime check/build/static results are not rerun or claimed anew.
+No real-source audit ran. Source matrix, browser journeys/captures, exact required
+CI and canonical release remain unverified; `CAREERS_SITE_ENABLED=false`.
+The separate audit-wrapper robots-redirect defect remains for a subsequent fix.

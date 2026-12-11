@@ -308,6 +308,26 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`]);
   });
 
+  it("runs the careers-site audit harness only in substantive shard 1 after install", () => {
+    const block = jobBlock(SHARD_JOB);
+    const install = stepNamed(SHARD_JOB, "Install dependencies");
+    const audit = stepNamed(SHARD_JOB, "Careers-site audit harness");
+    const vitest = stepNamed(SHARD_JOB, "Vitest");
+    const command = "pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(audit.split("\n").filter((line) => /^\s+run:/.test(line))).toEqual([`        run: ${command}`]);
+    expect(audit.split("\n").filter((line) => /^\s+if:/.test(line))).toEqual([
+      "        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}",
+    ]);
+    expect(audit).not.toContain("continue-on-error");
+    expect(block.indexOf(install)).toBeLessThan(block.indexOf(audit));
+    expect(block.indexOf(audit)).toBeLessThan(block.indexOf(vitest));
+    expect(ci.split("\n").filter((line) => line.includes(command))).toEqual([`        run: ${command}`]);
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
+  });
+
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
     const block = jobBlock(AGGREGATE_JOB);
     const jobIfs = block.split("\n").filter((line) => /^\s{4}if:\s/.test(line));
@@ -342,12 +362,40 @@ describe("D-351: three unit-test shards under the one required check", () => {
 // required checks, start only for a pull request that releases a surface, and
 // change nothing about the required jobs.
 describe("GATE-release-captures: non-required release captures", () => {
+  // This deterministic test's source path is not an input from either capture job.
+  function captureJobInputs(block: string): string {
+    return block.replaceAll("design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts", "[audit-test-source]");
+  }
+
+  it("admits only the exact audit source path while still detecting capture-job inputs", () => {
+    const run = "run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(captureJobInputs(run)).toBe("run: pnpm tsx --test [audit-test-source]");
+    expect(captureJobInputs(run)).not.toMatch(/capture/i);
+    for (const input of [
+      "needs.capture-plan.outputs.matrix",
+      "needs.capture.result",
+      "${{ needs['capture'].outputs.matrix }}",
+      "${{ needs['capture-plan'].outputs.capture }}",
+      "needs: capture",
+      "needs: [capture-plan]",
+      "with:\n  capture: true",
+      "CAPTURE_OUTPUT: ${{ steps.plan.outputs.capture }}",
+      "DEPENDENCIES: capture-plan",
+      "run: node scripts/release-captures.mjs plan",
+      "design/goal-ui/captures/search-careers-site-release/another.test.ts",
+      "design/goal-ui/captures/another/sandbox-audit.test.ts",
+    ]) {
+      // Include the permitted path too: normalization must retain all other inputs.
+      expect(captureJobInputs(`${run}\n${input}`), input).toMatch(/capture/i);
+    }
+  });
+
   it("no required job, shard or aggregate reads the capture jobs", () => {
     for (const job of [...REQUIRED_JOBS, SHARD_JOB]) {
-      const runnable = jobBlock(job)
+      const runnable = captureJobInputs(jobBlock(job)
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
-        .join("\n");
+        .join("\n"));
       expect(runnable, `${job} must not read the capture jobs`).not.toMatch(/capture/i);
     }
     expect(REQUIRED_JOBS).not.toContain(CAPTURE_PLAN_JOB);
