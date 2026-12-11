@@ -62,7 +62,7 @@ describe("JOBS_INDEX_SEED_ENTRIES", () => {
 
   it("puts the employers whose board proved itself first, so the hourly checks are not spent on boards nobody can read", () => {
     expect(Number.isInteger(JOBS_INDEX_SEED_PROVEN_COUNT)).toBe(true);
-    expect(JOBS_INDEX_SEED_PROVEN_COUNT).toBeGreaterThanOrEqual(150);
+    expect(JOBS_INDEX_SEED_PROVEN_COUNT).toBeGreaterThanOrEqual(200);
     expect(JOBS_INDEX_SEED_PROVEN_COUNT).toBeLessThanOrEqual(JOBS_INDEX_SEED_ENTRIES.length);
   });
 
