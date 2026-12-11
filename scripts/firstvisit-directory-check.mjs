@@ -5,7 +5,8 @@
  * says what a seeker gets:
  *
  *   listed               a directory company holds the official domain (company page, request, its jobs)
- *   discovered-official  not listed, but the first worldwide candidate is the employer at its official domain
+ *   discovered-official  not listed, but the first worldwide candidate is the employer on its official domain (any legal
+ *                        name on the domain itself or its www host; the employer's own name on another subdomain)
  *                        (careers link and the waiting request, D-363/D-496)
  *   discovered-other-name  the first candidate is on the official domain under another name ("Deloitte Deutschland")
  *   discovered-wrong     the first candidate is another company (amazon.it for "Amazon")
@@ -41,9 +42,11 @@ export const TOP_EMPLOYER_CHECKS = Object.freeze([
   ["Flipkart", "flipkart.com", "india"], ["Swiggy", "swiggy.com", "india"], ["Zomato", "zomato.com", "india"],
   ["Razorpay", "razorpay.com", "india"], ["Paytm", "paytm.com", "india"], ["PhonePe", "phonepe.com", "india"],
   ["Zoho", "zoho.com", "india"], ["Freshworks", "freshworks.com", "india"], ["Meesho", "meesho.com", "india"],
-  ["CRED", "cred.club", "india"], ["HDFC Bank", "hdfcbank.com", "india"], ["ICICI Bank", "icicibank.com", "india"],
+  // Indian banks also answer on the RBI-mandated .bank.in domains.
+  ["CRED", "cred.club", "india"], ["HDFC Bank", "hdfcbank.com", "india", ["hdfc.bank.in"]],
+  ["ICICI Bank", "icicibank.com", "india", ["icici.bank.in"]],
   ["Reliance Industries", "ril.com", "india"], ["Ola", "olacabs.com", "india"],
-].map(([query, domain, region]) => Object.freeze({ query, domain, region })));
+].map(([query, domain, region, also = []]) => Object.freeze({ query, domain, region, also: Object.freeze(also) })));
 
 const RIGHT = new Set(["listed", "discovered-official"]);
 const sameName = (a, b) => a.trim().toLowerCase().replace(/\s+/g, " ") === b.trim().toLowerCase().replace(/\s+/g, " ");
@@ -54,16 +57,26 @@ export function domainMatches(candidate, official) {
   return host === official || host.endsWith(`.${official}`);
 }
 
+const officialDomains = check => [check.domain, ...(check.also ?? [])];
+const onOfficial = (host, check) => officialDomains(check).some(domain => domainMatches(host, domain));
+/** The official domain itself (or its www host): the employer's own site, whatever legal name the lookup gives it. */
+const onOfficialApex = (host, check) => {
+  const bare = String(host).trim().toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+  return officialDomains(check).includes(bare);
+};
+
 /** What a signed-out seeker gets for one employer, from one /api/search answer (null when the request failed). */
 export function classifySearch(check, answer) {
-  if (!answer || !Array.isArray(answer.companies) || !Array.isArray(answer.discovered)) return { verdict: "unknown", slug: null, found: null };
-  const listed = answer.companies.find(company => (company.domains ?? []).some(domain => domainMatches(domain, check.domain)));
-  if (listed) return { verdict: "listed", slug: listed.slug, found: listed.domains.find(domain => domainMatches(domain, check.domain)) };
-  if (answer.companies.length > 0) return { verdict: "listed-other", slug: answer.companies[0].slug, found: answer.companies[0].domains?.[0] ?? null };
+  if (!answer || !Array.isArray(answer.companies) || !Array.isArray(answer.discovered)) return { verdict: "unknown", slug: null, found: null, name: null };
+  const listed = answer.companies.find(company => (company.domains ?? []).some(domain => onOfficial(domain, check)));
+  if (listed) return { verdict: "listed", slug: listed.slug, found: listed.domains.find(domain => onOfficial(domain, check)), name: listed.name };
+  if (answer.companies.length > 0) return { verdict: "listed-other", slug: answer.companies[0].slug, found: answer.companies[0].domains?.[0] ?? null, name: answer.companies[0].name };
   const first = answer.discovered[0];
-  if (!first) return { verdict: answer.discoveryState === "degraded" ? "degraded" : "missing", slug: null, found: null };
-  if (!domainMatches(first.domain, check.domain)) return { verdict: "discovered-wrong", slug: null, found: first.domain };
-  return { verdict: sameName(first.name, check.query) ? "discovered-official" : "discovered-other-name", slug: null, found: first.domain };
+  if (!first) return { verdict: answer.discoveryState === "degraded" ? "degraded" : "missing", slug: null, found: null, name: null };
+  const seen = { slug: null, found: first.domain, name: first.name };
+  if (!onOfficial(first.domain, check)) return { verdict: "discovered-wrong", ...seen };
+  // A member firm or regional site on a subdomain ("Deloitte Deutschland" at www2.deloitte.com) is flagged, not counted.
+  return { verdict: onOfficialApex(first.domain, check) || sameName(first.name, check.query) ? "discovered-official" : "discovered-other-name", ...seen };
 }
 
 /** A listed company's open jobs: the sum of the level facet of GET /api/companies/<slug>/jobs; null when absent. */
@@ -90,7 +103,8 @@ export function markdownReport(results, base, at) {
     "|---|---|---|---|---|---|",
   ];
   for (const result of results) {
-    const found = result.found ? (result.slug ? `${result.found} (${result.slug})` : result.found) : "";
+    const label = result.slug ?? (result.name && !sameName(result.name, result.check.query) ? result.name : null);
+    const found = result.found ? (label ? `${result.found} (${label})` : result.found) : "";
     lines.push(`| ${result.check.query} | ${result.check.region} | ${result.check.domain} | ${result.verdict} | ${found} | ${result.jobs ?? ""} |`);
   }
   return lines.join("\n");

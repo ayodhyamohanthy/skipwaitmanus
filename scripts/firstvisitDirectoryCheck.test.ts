@@ -44,6 +44,14 @@ describe("classifySearch", () => {
     expect(classifySearch(amazon, answer({ discovered: [{ name: "Amazon", domain: "amazon.it" }, { name: "Amazon", domain: "amazon.com" }] }))).toMatchObject({ verdict: "discovered-wrong", found: "amazon.it" });
   });
 
+  it("a legal name on the official domain itself is the employer; an alternate official domain counts too", () => {
+    const apple = { query: "Apple", domain: "apple.com", region: "global" };
+    expect(classifySearch(apple, answer({ discovered: [{ name: "Apple Inc.", domain: "www.apple.com" }] }))).toMatchObject({ verdict: "discovered-official", name: "Apple Inc." });
+    const hdfc = TOP_EMPLOYER_CHECKS.find(check => check.query === "HDFC Bank");
+    expect(hdfc?.also).toContain("hdfc.bank.in");
+    expect(classifySearch(hdfc!, answer({ discovered: [{ name: "HDFC Bank", domain: "hdfc.bank.in" }] })).verdict).toBe("discovered-official");
+  });
+
   it("missing: nothing listed and nothing discovered; a failed request is unknown, never missing", () => {
     expect(classifySearch(amazon, answer({})).verdict).toBe("missing");
     expect(classifySearch(amazon, answer({ discoveryState: "ok" })).verdict).toBe("missing");
@@ -78,6 +86,7 @@ describe("summarize and markdownReport", () => {
   it("writes one table row per employer, in check order, with the totals line", () => {
     const report = markdownReport(results, "https://skipwait.me", "2026-12-11T03:00:00Z");
     expect(report).toContain("| Amazon | global | amazon.com | discovered-wrong | amazon.it |  |");
+    expect(markdownReport([{ check: { query: "Apple", domain: "apple.com", region: "global" }, verdict: "discovered-official", slug: null, found: "apple.com", name: "Apple Inc.", jobs: null }], "b", "t")).toContain("| apple.com (Apple Inc.) |");
     expect(report).toContain("| TCS | india | tcs.com | listed | tcs.com (tcs) | 0 |");
     expect(report.indexOf("| Amazon")).toBeLessThan(report.indexOf("| TCS"));
     expect(report).toContain("2 of 3 answer with the right company");
