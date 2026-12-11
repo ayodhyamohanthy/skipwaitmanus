@@ -24,6 +24,10 @@ vi.mock("./db", () => ({
   getVerifiedWorkEmailAccess: vi.fn(async (userId: number) => (state.workEmailDomains.has(userId) ? { workEmailDomain: state.workEmailDomains.get(userId) } : undefined)),
   recordOperationalActivity: vi.fn(async () => undefined),
 }));
+vi.mock("./_core/sessionRevocations", () => ({
+  isSessionChainRevoked: vi.fn(async () => false),
+  revokeSessionChain: vi.fn(async () => undefined),
+}));
 vi.mock("./sentry", () => ({ captureServerError: capture }));
 vi.mock("./emailDelivery", () => ({ sendTransactionalEmail: zepto }));
 
