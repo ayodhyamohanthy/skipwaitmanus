@@ -4268,6 +4268,55 @@
    "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
   },
   {
+   "id": "PERF-signed-in-route-preload",
+   "title": "Referrer /inbox and /referrer-home start their page code with the HTML on slow 4G: #2178 still fails /inbox LCP 4168 ms > 4000 ms after #2479 fixed usable",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PERF-signed-in-route-preload.md",
+   "tier": 2,
+   "lane": "perf-signed-in-route-preload",
+   "branch": "agent/queue/perf-signed-in-route-preload",
+   "status": "todo",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/PERF-signed-in-route-preload.md",
+    "docs/qa/perf-signed-in-route-preload.md",
+    "design/goal-ui/captures/perf-signed-in-route-preload/**"
+   ],
+   "note": "Packet docs/plans/PERF-signed-in-route-preload.md. Refs #2178 (never a closing keyword): only the QA filer closes it on a matching live pass (D-409). Prerender writes inbox.html and referrer-home.html from the app shell with each route static graph preloaded (both lazy levels for /inbox), as explore.html does. Shares routePreload.ts and prerender-public-pages.tsx with BUG-2344 (#2466): the second lander merges main and keeps both (D-314).",
+   "epic": "ROADMAP"
+  },
+  {
+   "id": "PICKER-bug-post-fix-failure",
+   "title": "Picker: a bug issue whose merged fix still fails matching live QA on a release containing the fix is handed out again (QA-automated-testers table row; #2178 reads done while still failing)",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PICKER-bug-post-fix-failure.md",
+   "tier": 2,
+   "lane": "picker-bug-post-fix-failure",
+   "branch": "agent/queue/picker-bug-post-fix-failure",
+   "status": "todo",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskBugPostFix.test.ts",
+    "scripts/nextTaskBugIssues.test.ts",
+    "scripts/queue-gate.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/scope-check.mjs",
+    "docs/plans/PICKER-bug-post-fix-failure.md",
+    "docs/plans/QA-automated-testers.md"
+   ],
+   "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour.",
+   "epic": "ROADMAP"
+  },
+  {
    "row": "ROADMAP",
    "packet": "docs/plans/GROWTH-playbook.md",
    "syncedTo": "D-475",
@@ -4277,7 +4326,8 @@
     "JOURNEY-ref-signin-footer",
     "JOURNEY-ref-allowance-pill",
     "JOURNEY-ref-label-spacing",
-    "QA-referrer-journey-live"
+    "QA-referrer-journey-live",
+    "PERF-signed-in-route-preload"
    ],
    "tier": 2,
    "id": "JOURNEY-referrer-10",
@@ -7353,6 +7403,29 @@
     "docs/plans/PICKER-landed-scan-depth.md"
    ],
    "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+  },
+  {
+   "id": "PICKER-empty-landing",
+   "title": "A merged pull request whose own commits change no file is no landing, and auto-land never merges a branch with no file change (PR #2418 made D-057 .routes look landed)",
+   "row": "D-212",
+   "packet": "docs/plans/PICKER-empty-landing.md",
+   "tier": 2,
+   "lane": "picker-empty-landing",
+   "branch": "agent/queue/picker-empty-landing",
+   "status": "done",
+   "syncedTo": "D-511",
+   "dependsOn": [],
+   "epic": "D-212",
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/autoLand.mjs",
+    "scripts/nextTaskEmptyLanding.test.ts",
+    "docs/plans/PICKER-empty-landing.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+   ],
+   "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Registered by PR #2475; built by Claude Code · db76 on this branch (PR #2474), done when it lands."
   },
   {
    "id": "QA-account-menu-wait",
