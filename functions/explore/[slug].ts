@@ -56,7 +56,7 @@ export const onRequest: PagesFunction<Env> = async context => {
     // EXPLORE-clean-slugs (0149): a company address that was renamed answers 301 to the address that
     // replaced it, so a link indexed or shared before the rename still lands on the company.
     const aliasRead = await readJson(context.env.API, `${apiOrigin}/api/companies/${encodeURIComponent(slug)}/alias`);
-    const alias = z.object({ slug: COMPANY_PAGE_SLUG }).safeParse(aliasRead?.body);
+    const alias = z.object({ slug: z.string().regex(COMPANY_PAGE_SLUG) }).safeParse(aliasRead?.body);
     if (alias.success && alias.data.slug !== slug) {
       return new Response(null, {
         status: 301,
