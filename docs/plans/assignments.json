@@ -583,9 +583,9 @@
    "packet": "docs/plans/LANDING-link-first.md",
    "tier": 2,
    "lane": "front-door-link-first",
-   "branch": "agent/queue/front-door-link-first",
+   "branch": "agent/queue/front-door-link-first-runtime-20261211",
    "status": "todo",
-   "syncedTo": "D-508",
+   "syncedTo": "D-513",
    "dependsOn": [],
    "owns": [
     "client/src/pages/goal/home/GlobalLandingHero.tsx",
@@ -595,7 +595,7 @@
     "client/src/pages/landingMobileChoice.test.tsx",
     "shared/landingGlobalTrust.test.ts",
     "client/src/pages/GoalLandingV9.tsx",
-    "client/src/pages/goalLandingV9.test.tsx",
+    "client/src/pages/GoalLandingV9.test.tsx",
     "shared/landingContent.ts",
     "client/src/pages/GoalLanding.test.tsx",
     "client/src/pages/home.snapshotParity.test.tsx",
@@ -610,10 +610,22 @@
     "client/src/components/landing/**",
     "design/goal-ui/captures/**",
     "docs/plans/LANDING-link-first.md",
-    "design/vibecode-front-door/**"
+    "design/vibecode-front-door/**",
+    "client/src/index.css",
+    "shared/landingContent.test.ts",
+    "shared/landingContentEs.test.ts",
+    "shared/landingContentPtBr.test.ts",
+    "shared/landingLocales.test.ts",
+    "scripts/prerenderPublicPages.test.ts",
+    "scripts/prerenderOutput.test.ts",
+    "e2e/mobile-v2-release.e2e.ts",
+    "e2e/mobile-app-shell-release.e2e.ts",
+    "client/public/llms.txt"
    ],
-   "note": "Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
-   "epic": "LANDING-link-first"
+   "note": "Dec 11 carrier recovery (D-513; D-373 (6), D-504 precedent): #2482/f743ca32 merged only the reference export design/vibecode-front-door/ and one packet status line, and its own body says the runtime was not built, so the board read this row done while skipwait.me still shows the 'Search companies' box. The fresh carrier puts all of packet §1 back in the queue (todo); nothing of §1 is built. The owner asked for it live now (Dec 11: 'i want the globe design on main. i want the design to be live immediately'), so the row is P0 by D-513 under D-509 (3). The export is already on main: port from design/vibecode-front-door/, never re-import it. Owns gain the files the new bar changes with it: the landing styles (client/src/index.css), the copy tests, the prerender tests, the two phone journeys that press the landing's Search button, llms.txt, and the test file's real name (GoalLandingV9.test.tsx). Original scope: Packet docs/plans/LANDING-link-first.md §1 (D-508). Bring the export onto main from branch vibecode/link-first-front-door (git checkout origin/vibecode/link-first-front-door -- design/vibecode-front-door), then port its webapp (reference, never its build setup or backend/) into the product's own landing files. Keep the approved globe hero, prerender, es/pt-BR, cookie notice and claim pill. No send from the landing; the commit hands over to /ask?jobUrl=.",
+   "epic": "LANDING-link-first",
+   "priority": "P0",
+   "priorityBy": "D-513"
   },
   {
    "id": "REFER-door",
@@ -756,9 +768,9 @@
    "packet": "docs/plans/REFER-concerns.md",
    "tier": 1,
    "lane": "refer-honest-vouch",
-   "branch": "agent/queue/refer-honest-vouch",
+   "branch": "agent/queue/refer-honest-vouch-runtime",
    "status": "todo",
-   "syncedTo": "D-511",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "client/src/components/goal/GoalDecisionBar.tsx",
@@ -772,9 +784,27 @@
     "server/referralVouch.test.ts",
     "drizzle/",
     "server/schemaReconcile.ts",
-    "docs/plans/REFER-concerns.md"
+    "docs/plans/REFER-concerns.md",
+    "client/src/pages/conversation/ReferrerConversation.tsx",
+    "client/src/pages/ReferralConversation.tsx",
+    "client/src/lib/threadApi.ts",
+    "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
+    "server/referrerAskView.ts",
+    "client/src/pages/MyCompanyInbox.vouch.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+    "client/src/pages/conversation/ReferrerConversation.goal.test.tsx",
+    "client/src/pages/ReferralConversation.vouch.test.tsx",
+    "client/src/lib/threadApi.vouch.test.ts",
+    "client/src/pages/goal/email-review/goalEmailReview.test.tsx",
+    "client/src/components/referrer/ReferralPacket.test.tsx",
+    "shared/referralPacket.test.ts",
+    "server/referrerAskView.test.ts",
+    "server/privateReferralRoutes.integration.test.ts",
+    "e2e/referral-vouch-migration.e2e.ts",
+    "docs/plans/assignments.json",
+    "docs/KIT_V4_BUILD_PLAN.md"
    ],
-   "note": "Packet docs/plans/REFER-concerns.md §3 (D-511, docs/TRUST.md). Extends VOUCH-evidence, does not replace it. If a column is needed, the migration ships first and additive; FIRSTVISIT-accept-confirm's confirm step stays.",
+   "note": "Packet docs/plans/REFER-concerns.md, REFER-honest-vouch implementation contract (D-511; checked through D-512, billing-host ruling irrelevant). Original agent/queue/refer-honest-vouch is the migration-only checkpoint for 0148_referral_acceptance_vouch.sql (0147 went to ALERTS-migration) plus MySQL proof; its merge never completes this row (D-373 (6)). Status stays todo; runtime is owed on fresh agent/queue/refer-honest-vouch-runtime after exact production pipeline apply/checksum/schema/readiness proof, before any schema consumer. No model/readiness/runtime in the first checkpoint. Extends VOUCH-evidence; FIRSTVISIT-accept-confirm and ethics confirmation stay. All migration, runtime and release proof remains pending.",
    "epic": "REFER-concerns"
   },
   {
@@ -915,8 +945,8 @@
    "tier": 2,
    "lane": "jobs-index-seed-global",
    "branch": "agent/queue/jobs-index-seed-global",
-   "status": "todo",
-   "syncedTo": "D-503",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/jobsIndexSeed.ts",
@@ -1029,8 +1059,8 @@
    "tier": 2,
    "lane": "search-company-typos",
    "branch": "agent/queue/search-company-typos",
-   "status": "todo",
-   "syncedTo": "D-498",
+   "status": "done",
+   "syncedTo": "D-512",
    "dependsOn": [],
    "owns": [
     "server/companySearch.ts",
@@ -1043,6 +1073,13 @@
     "server/companyDirectoryRoutes.ts",
     "shared/search.ts",
     "client/src/pages/explore/",
+    "client/src/pages/Explore.tsx",
+    "server/publicMcp.ts",
+    "server/publicMcp.test.ts",
+    "server/companyDirectoryRoutes.test.ts",
+    "shared/companies.ts",
+    "client/public/llms.txt",
+    "docs/AGENT_READY.md",
     "docs/plans/SEARCH-company-typos.md"
    ],
    "note": "Packet docs/plans/SEARCH-company-typos.md (D-498). Correction only when the existing match finds nothing; additive response fields; one-tap 'Search instead'; no invented companies; no new dependency; captures at 1280 and 390.",
@@ -1178,8 +1215,8 @@
   {
    "row": "ROADMAP",
    "packet": "docs/plans/FIRSTVISIT-fixes.md",
-   "syncedTo": "D-501",
-   "status": "todo",
+   "syncedTo": "D-512",
+   "status": "done",
    "epic": "FIRSTVISIT-fixes",
    "id": "FIRSTVISIT-directory-top-employers",
    "title": "List the employers people search first, with official domains and verified boards, through the existing admin/add-once paths (no guessed data)",
@@ -1193,7 +1230,9 @@
     "docs/DECISIONS.md",
     "docs/KIT_V4_BUILD_PLAN.md",
     "AGENTS.md",
-    "scripts/firstvisit-directory-check.mjs"
+    "scripts/firstvisit-directory-check.mjs",
+    "scripts/firstvisitDirectoryCheck.test.ts",
+    "docs/qa/firstvisit-top-employers.md"
    ],
    "note": "Packet §2.3. The directory holds 39 companies; none of Amazon, Google, Meta, Microsoft, Nvidia. D-501: widen to a curated global seed of the most-searched employers (India and global; names and official domains, public facts only), each domain proven by the D-423 lookup and admitted through the jobs-index candidate path; no guessed domain, no bulk Wikidata enumeration (D-465)."
   },
@@ -3309,7 +3348,7 @@
    "tier": 1,
    "lane": "ops-ai-durable-caps",
    "branch": "agent/queue/ops-ai-durable-caps",
-   "status": "todo",
+   "status": "done",
    "syncedTo": "D-481",
    "dependsOn": [],
    "epic": "ROADMAP",
@@ -3323,7 +3362,13 @@
     "server/_core/llm.ts",
     "server/_core/llm.test.ts",
     "server/routers.ai.test.ts",
-    "server/privateReferralRoutes.integration.test.ts"
+    "server/privateReferralRoutes.integration.test.ts",
+    "server/routers.ts",
+    "server/privateReferralRoutes.ts",
+    "server/reasonsCoachRoutes.ts",
+    "server/reasonsCoachRoutes.test.ts",
+    "AGENTS.md",
+    "docs/plans/DECISION-REVIEW.md"
    ],
    "note": "D-466 steps 1 & 4, split out by D-475 so agents finish all code/tests now while AI_MODEL stays empty. Enforces durable daily per-person and global AI call caps across restarts and writes the exact proposed Privacy-page sentence into OPS-ai-model-on.md for the owner. D-480 (2)(f): local dirty worktree on another host is session-local; check out a fresh session-tagged worktree from origin/agent/queue/ops-ai-durable-caps, merge origin/main, fix shard test failures and land."
   },
@@ -4268,6 +4313,55 @@
    "note": "No password in a session (OPS-live-qa-runner). Mark as referred is proved to its confirmation step only: a referred request cannot be undone, so each run would leave a permanent one (the sandbox top-up means the allowance is not the reason); see the packet. First run found #2077 and #2078; done when a run is green on a release with both fixes."
   },
   {
+   "id": "PERF-signed-in-route-preload",
+   "title": "Referrer /inbox and /referrer-home start their page code with the HTML on slow 4G: #2178 still fails /inbox LCP 4168 ms > 4000 ms after #2479 fixed usable",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PERF-signed-in-route-preload.md",
+   "tier": 2,
+   "lane": "perf-signed-in-route-preload",
+   "branch": "agent/queue/perf-signed-in-route-preload",
+   "status": "done",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/routePreload.ts",
+    "scripts/routePreload.test.ts",
+    "scripts/prerender-public-pages.tsx",
+    "scripts/prerenderOutput.test.ts",
+    "docs/plans/PERF-signed-in-route-preload.md",
+    "docs/qa/perf-signed-in-route-preload.md",
+    "design/goal-ui/captures/perf-signed-in-route-preload/**"
+   ],
+   "note": "Packet docs/plans/PERF-signed-in-route-preload.md. Refs #2178 (never a closing keyword): only the QA filer closes it on a matching live pass (D-409). Prerender writes inbox.html and referrer-home.html from the app shell with each route static graph preloaded (both lazy levels for /inbox), as explore.html does. Shares routePreload.ts and prerender-public-pages.tsx with BUG-2344 (#2466): the second lander merges main and keeps both (D-314).",
+   "epic": "ROADMAP"
+  },
+  {
+   "id": "PICKER-bug-post-fix-failure",
+   "title": "Picker: a bug issue whose merged fix still fails matching live QA on a release containing the fix is handed out again (QA-automated-testers table row; #2178 reads done while still failing)",
+   "row": "ROADMAP",
+   "packet": "docs/plans/PICKER-bug-post-fix-failure.md",
+   "tier": 2,
+   "lane": "picker-bug-post-fix-failure",
+   "branch": "agent/queue/picker-bug-post-fix-failure",
+   "status": "todo",
+   "syncedTo": "D-512",
+   "dependsOn": [],
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/nextTaskText.mjs",
+    "scripts/nextTaskBugPostFix.test.ts",
+    "scripts/nextTaskBugIssues.test.ts",
+    "scripts/queue-gate.mjs",
+    "scripts/review-gate.mjs",
+    "scripts/scope-check.mjs",
+    "docs/plans/PICKER-bug-post-fix-failure.md",
+    "docs/plans/QA-automated-testers.md"
+   ],
+   "note": "Packet docs/plans/PICKER-bug-post-fix-failure.md. Implements the existing PICKER-bug-issues rule \"Matching post-fix QA fails: correct the same issue\": re-offer on agent/bug/<n>-r<k>-<slug> only when the QA filer newest Still failing comment names a release that descends from the landed merge commit; pre-fix, unreadable or ambiguous evidence keeps today behaviour.",
+   "epic": "ROADMAP"
+  },
+  {
    "row": "ROADMAP",
    "packet": "docs/plans/GROWTH-playbook.md",
    "syncedTo": "D-475",
@@ -4277,7 +4371,8 @@
     "JOURNEY-ref-signin-footer",
     "JOURNEY-ref-allowance-pill",
     "JOURNEY-ref-label-spacing",
-    "QA-referrer-journey-live"
+    "QA-referrer-journey-live",
+    "PERF-signed-in-route-preload"
    ],
    "tier": 2,
    "id": "JOURNEY-referrer-10",
@@ -5296,8 +5391,8 @@
    "tier": 2,
    "lane": "flywheel-supply-ui",
    "branch": "agent/queue/flywheel-supply-ui",
-   "status": "todo",
-   "syncedTo": "D-473",
+   "status": "done",
+   "syncedTo": "D-506",
    "dependsOn": [
     "FLYWHEEL-supply-contracts"
    ],
@@ -5308,7 +5403,7 @@
     "docs/plans/FLYWHEEL.md",
     "docs/plans/assignments.json"
    ],
-   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched."
+   "note": "D-473 (2)(e), packet §8.4. Renders honest unlock/cap/90-day/non-refundable terms and aggregate 'People you brought in' card (loading, zero, populated, offline, error/retry at 1280/390/320) only while SUPPLY_REWARD_V2_ENABLED is true; switch off keeps today's 1-credit copy untouched. Done (Claude Code · db76, Dec 10): make-green takeover merged current main; the earlier red e2e was the 0137 prerequisite fixed on main (BUG-2366)."
   },
   {
    "id": "FLYWHEEL-supply-reward",
@@ -6468,6 +6563,29 @@
    "epic": "ROADMAP"
   },
   {
+   "id": "SHARE-publication-migration",
+   "title": "Add the additive request-share publication receipt table",
+   "row": "ROADMAP",
+   "packet": "docs/plans/SHARE-waiting-request.md",
+   "tier": 1,
+   "lane": "share-migration",
+   "branch": "agent/queue/share-publication-migration",
+   "status": "todo",
+   "syncedTo": "D-507",
+   "dependsOn": [
+    "SHARE-migration"
+   ],
+   "owns": [
+    "drizzle/deploy/*_request_share_publications.sql",
+    "e2e/request-share-publications-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
+    "docs/plans/SHARE-waiting-request.md",
+    "docs/plans/assignments.json"
+   ],
+   "note": "D-507 (Dec 10): add only the requestSharePublications table locked in packet §3.1.3 (linkId INT UNSIGNED PK FK to requestShareLinks RESTRICT, companyId INT NOT NULL with no FK, publicationDigest CHAR(64) ascii_bin, createdAt DATETIME(3)). Allocate the next free migration number against main and open reservations. Guarded creation, incompatible-definition refusal, real MySQL apply-twice and populated replay, then production checksum/application proof before SHARE-storage lands schema-dependent code. Leave 0134 and its exact-column check untouched. No runtime, model, flag or data change.",
+   "epic": "ROADMAP"
+  },
+  {
    "id": "SHARE-storage",
    "title": "Persist canonical-owner quotas and hash-only revocable links",
    "row": "ROADMAP",
@@ -6476,9 +6594,10 @@
    "lane": "share-storage",
    "branch": "agent/queue/share-storage-runtime",
    "status": "todo",
-   "syncedTo": "D-480",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-migration",
+    "SHARE-publication-migration",
     "XP-request-role-title"
    ],
    "owns": [
@@ -6495,7 +6614,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. Exact pre-create preview and durable original-publication binding remain unresolved per packet 3.1.2 / #2158 comment 7482803021; obtain a compatibility-safe contract/migration ruling before relaxing that acceptance. No routing, grants, money, notification, rank or activation change.",
+   "note": "December 8 D-373(6) continuation: PR #2158 merged only the internal company_request kind correction and query specification; no store, eligibility implementation, models/readiness or runtime MySQL proof exists on main 27afc941d. Continue remaining storage on this fresh carrier; preserve #2158/67f112bbb as completed contract history, do not repeat that correction. Prove exact request-job join, request idempotency key/private marker, canonical owner, listed directory, strict blocks/sandbox and safe presentation/missing role projection. Implement canonical rolling quota, hash-only generations, revocation/replay/response-loss and real MySQL concurrency/rollback/source-change proof. D-507 (Dec 10) resolves the exact-preview/original-publication gap (packet §3.1.3): add requestSharePreviewSchema, the versioned publicationDigest, create body {operationId, publicationDigest} with 409 preview_changed (no cap slot) and 400 invalid_input for a same-operation different digest, and publicationCurrent on active owner metadata; write the requestSharePublications row with its link in create's transaction and require it plus an equal current digest on every public read/resolve. Lands after SHARE-publication-migration; may build ahead on its branch. No routing, grants, money, notification, rank or activation change.",
    "epic": "ROADMAP"
   },
   {
@@ -6507,7 +6626,7 @@
    "lane": "share-api",
    "branch": "agent/queue/share-api",
    "status": "todo",
-   "syncedTo": "D-480",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-storage"
    ],
@@ -6526,7 +6645,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; exact preview/original-publication binding must be resolved before composed implementation. Token never grants review rights; no delivery, claim, charge or notification fork.",
+   "note": "Consume the complete SHARE-storage runtime, not merged partial #2158. December 8 API preflight found its store/eligibility/models absent; fresh storage carrier restores the existing output dependency. Off-gated owner/public/resolve routes with strict privacy, block, origin and code-session checks; D-507 (packet §3.1.3) resolves exact preview and publication binding: serve owner-only GET /api/company-referrals/:id/share-link/preview with the storage digest, accept create {operationId, publicationDigest} and map preview_changed (409) and the same-operation mismatch (400). Token never grants review rights; no delivery, claim, charge or notification fork.",
    "epic": "ROADMAP"
   },
   {
@@ -6538,7 +6657,7 @@
    "lane": "share-ui",
    "branch": "agent/queue/share-ui",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-api"
    ],
@@ -6564,7 +6683,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures.",
+   "note": "Mounted sent/My Requests/landing flow; preview, copy/device share and revoke recovery; no external post. Safe token HTML, return paths and cache exclusions. Default off; 1280/390 captures. D-507: the preview shown before Create share link comes from GET …/share-link/preview and Create sends its publicationDigest; mint a fresh operationId per preview and keep it across that preview's retries; preview_changed shows the new preview; active metadata with publicationCurrent:false explains the company or role details changed and offers revoke, then a new preview.",
    "epic": "ROADMAP"
   },
   {
@@ -6576,7 +6695,7 @@
    "lane": "share-qa",
    "branch": "agent/queue/share-qa",
    "status": "todo",
-   "syncedTo": "D-430",
+   "syncedTo": "D-507",
    "dependsOn": [
     "SHARE-ui"
    ],
@@ -6589,7 +6708,7 @@
     "docs/plans/SHARE-waiting-request.md",
     "docs/plans/assignments.json"
    ],
-   "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA.",
+   "note": "Real MySQL/local server and D-393 demo-only composed journeys. Verify native ledger and pre-accept privacy; no live switch, external post or real-money QA. D-507: prove a company rename or secondary-domain move after publication closes the token page and shows publicationCurrent:false to the owner, preview_changed takes no cap slot, and the previewed text is byte-for-byte the created post.",
    "epic": "ROADMAP"
   },
   {
@@ -7329,6 +7448,29 @@
     "docs/plans/PICKER-landed-scan-depth.md"
    ],
    "note": "Hourly supervision (D-415 (1)), Nov 30: about 1,650 closed PRs exceed the 12-page landed scan, so caches never complete and old landed rows resurface (jobs-list, #1447)."
+  },
+  {
+   "id": "PICKER-empty-landing",
+   "title": "A merged pull request whose own commits change no file is no landing, and auto-land never merges a branch with no file change (PR #2418 made D-057 .routes look landed)",
+   "row": "D-212",
+   "packet": "docs/plans/PICKER-empty-landing.md",
+   "tier": 2,
+   "lane": "picker-empty-landing",
+   "branch": "agent/queue/picker-empty-landing",
+   "status": "done",
+   "syncedTo": "D-511",
+   "dependsOn": [],
+   "epic": "D-212",
+   "owns": [
+    "scripts/nextTaskCore.mjs",
+    "scripts/next-task.mjs",
+    "scripts/autoLand.mjs",
+    "scripts/nextTaskEmptyLanding.test.ts",
+    "docs/plans/PICKER-empty-landing.md",
+    "docs/plans/assignments.json",
+    "AGENTS.md"
+   ],
+   "note": "Hourly supervision (D-415 (1)), Dec 10: PR #2418 merged ten markers and a merge of main from the .routes branch with 0 files; the board read .routes as landed and its dependants as free. Registered by PR #2475; built by Claude Code · db76 on this branch (PR #2474), done when it lands."
   },
   {
    "id": "QA-account-menu-wait",
@@ -18572,7 +18714,7 @@
    "lane": "alerts-migration",
    "branch": "agent/queue/alerts-migration",
    "status": "todo",
-   "syncedTo": "D-475",
+   "syncedTo": "D-511",
    "dependsOn": [
     "ALERTS-contracts"
    ],
@@ -18580,6 +18722,7 @@
    "owns": [
     "drizzle/deploy/*_seeker_job_alerts.sql",
     "e2e/seeker-job-alerts-migration.e2e.ts",
+    "docs/KIT_V4_BUILD_PLAN.md",
     "docs/plans/ALERTS-referrer-joins.md",
     "docs/plans/assignments.json"
    ],
