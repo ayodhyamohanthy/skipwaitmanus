@@ -78,5 +78,5 @@ The owner, Dec 11 2026: "i want the globe design on main. i want the design to b
 
 ## Status
 
-- `LANDING-link-first`: built, landing with this pull request — Claude Code · 9d6c — 2026-12-11 — branch agent/queue/front-door-link-first-runtime-20261211. §1 items 1 to 8 are built for desktop and phone in en, es and pt-BR; what was checked is in "December 11 build record" above. Open until the deploy: the live check (paste a Greenhouse link on skipwait.me, land on `/ask` with the link filled in), reported with `--report landed`.
+- `LANDING-link-first`: takeover GPT-6.1 Sol · 0639 2026-12-11, home perf readiness corrected to actual GET /ask jobUrl form; red-first 152 focused tests/typecheck passed; PR #2497; current-main integration, final CI, canonical paste-to-/ask still unverified.
 - `REFER-door`: todo
