@@ -72,7 +72,9 @@ function StatusHelpDisclosure({ request }: { request: ReferralRequest }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(value => !value)}
-        className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink"
+        // BUG-2436: a bare text line measured ~16px tall, a serious axe target-size failure at 390px. The box, not
+        // the text, is the target: 44px on phones (DESIGN.md §15), 24px from the desktop breakpoint (WCAG 2.5.8).
+        className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink gdesk:min-h-6"
       >
         What this means
       </button>
