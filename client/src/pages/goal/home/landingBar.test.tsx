@@ -8,9 +8,9 @@ import { readExtensionJobUrl } from "@shared/extensionHandoff";
 import { GLOBAL_LANDING } from "@shared/landingContent";
 import { LANDING_ES } from "@shared/landingContentEs";
 import { LandingContentProvider } from "@/lib/landingLocale";
-import { LandingHero } from "@/pages/goal/home/GlobalLandingHero";
-import { globeCompanyForHost, pickForLink } from "./linkPick";
 import { readJobLink, type ReadyJobLink } from "@/lib/jobLink/readJobLink";
+import { LandingHero } from "./GlobalLandingHero";
+import { globeCompanyForHost, pickForLink } from "./linkPick";
 
 // LANDING-link-first (D-508, docs/plans/LANDING-link-first.md §1): the homepage's one bar. It opens on
 // Job link and hands a pasted link to the request form; Search is the second tab, tagged BETA.

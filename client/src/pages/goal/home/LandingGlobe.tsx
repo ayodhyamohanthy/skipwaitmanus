@@ -1,8 +1,8 @@
 import { useEffect, useRef } from "react";
 import { useLocation } from "wouter";
 import { LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
-import type { LinkPick } from "@/components/landing/linkPick";
 import { useLandingContent } from "@/lib/landingLocale";
+import type { LinkPick } from "./linkPick";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const LOGO_PREFIX = "#sw-logo-";

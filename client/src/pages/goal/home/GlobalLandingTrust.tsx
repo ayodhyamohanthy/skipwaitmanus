@@ -1,7 +1,7 @@
 import { ArrowRight } from "lucide-react";
-import { FairRuleMarks } from "@/components/landing/FairRuleMarks";
-import { STEP_KINDS, StepArt } from "@/components/landing/StepArt";
 import { useLandingContent } from "@/lib/landingLocale";
+import { FairRuleMarks } from "./FairRuleMarks";
+import { STEP_KINDS, StepArt } from "./StepArt";
 
 /**
  * The black story band right under the hero (owner concept, Dec 7 2026), told in pictures since
