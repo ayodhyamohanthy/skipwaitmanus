@@ -190,5 +190,6 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
+- AUDIT-resume-preview: GPT-6.1 Sol · 722a, Dec 12 2026, took over retained carrier ([607abc91a](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/607abc91ab670e929d95461fc345c30f42cbf860)); inherited branch had claim markers only, inspecting/reproducing A2; runtime/browser/CI/canonical proof unverified.
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
