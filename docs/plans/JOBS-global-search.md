@@ -3,6 +3,7 @@
 **Owner, Dec 9 2026:** "end goal: i want all global jobs to be able to be fetched freely be it by search through company name or job title or url. like linkedin job search and filters".
 
 **Status:** registered by D-501. Order: after the P0 search rows (`docs/plans/P0-search-coverage.md`) and the P0 sign-in rows, ahead of the password and passkey rows.
+- JOBS-sources-review: research checkpoint — GPT-6.1 Sol · 7f9c — 2026-12-11 — [draft #2513](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2513) records [17-source permission evidence](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11); focused checks passed (5 tests, registry/scope); §4.1 acceptance OPEN pending governing terms, binary decision and required CI; no new source or reader approved.
 
 ## 1. The person and the moment
 
@@ -97,6 +98,8 @@ D-501 moves every one of these up, in the order in section 5.
 - schema.org `JobPosting` found through Common Crawl on employers' own domains
 
 Aggregators are out by rule; do not review them. Record the verdicts as a new decision entry that names `JOBS-sources-readers`.
+
+**Research checkpoint — 2026-12-11; §4.1 acceptance OPEN.** The [17-category permission evidence table](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11) records dated source excerpts, exact-path robots/access observations and source-specific gaps; it does not satisfy the original **yes / permanent no** requirement above. Read receipt: `GPT-6.1 Sol · 7f9c`, main `82f16f0f82`, D-452/D-469/D-501/D-503/D-509/D-513, with `7544ac29e` as the earlier supported-source baseline; [coordination start](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617534391). Missing governing tenant terms and the [binary-acceptance question](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617883738) remain pending, with no answer claimed. No new decision or source approval is supplied; no new reader may start from this evidence-only checkpoint, even if its documentation carrier merges. The `JOBS-sources-readers` dependency is unchanged; the new decision entry, reader `syncedTo`, required CI and any live proof remain pending.
 
 ### 4.2 `JOBS-sources-readers` (Tier 2; depends on `JOBS-sources-review`)
 
@@ -223,5 +226,5 @@ Then the password and passkey rows.
 
 ## Status
 
-- D-501 registered (Dec 9 2026). No row built yet.
+- D-501 registered (Dec 9 2026); this records the original registration baseline, not current build status for every row.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
