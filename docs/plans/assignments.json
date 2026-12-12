@@ -552,7 +552,7 @@
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test joins this task's scope to await the preference-backed destination. PR CI run 48923506612 identified that timing assertion; local validation is unavailable because the linked dependencies return EPERM. Canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {

@@ -71,4 +71,4 @@ Observed passing static checks: `node scripts/design-token-audit.mjs`, `bash scr
 
 ## Status
 
-P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 1205 — 2026-12-12 — awaited `/verify` preference completion in `client/src/pages/verify.test.tsx` after PR CI exposed the synchronous assertion; local test/type checks blocked by shared dependency `EPERM`; CI rerun pending; incident #2509 holds routine landing.
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 1205 — 2026-12-12 — `/verify` awaits the preference-backed destination; PR #2536 code head `560157d9` CI run 48924892684 passed typecheck, all three unit shards, e2e journeys and production build; local validation blocked by shared dependency `EPERM`; 1280/390 captures and canonical acceptance pending; incident #2509 holds landing.
