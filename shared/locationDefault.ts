@@ -4,13 +4,13 @@ import { z } from "zod";
 import { preferredLocationSchema } from "./jobLocation";
 
 /**
- * "Use my location" (MOBILE-near-me, D-468, D-514). Off until the owner approves the one Privacy
- * sentence below; the country default does not depend on it. Off: the route answers 404 before
- * parsing and no button renders.
+ * "Use my location" (MOBILE-near-me, D-468, D-514). On since the owner approved the Privacy sentence
+ * below (Dec 12 2026, MOBILE-near-me-release); false is the rollback: the route answers 404 before
+ * parsing and no button renders. The country default does not depend on it.
  */
-export const NEAR_ME_ENABLED = false;
+export const NEAR_ME_ENABLED = true;
 
-/** The Privacy sentence the owner approves before NEAR_ME_ENABLED turns on (owner-reserved text). */
+/** The owner-approved Privacy sentence, shown on /privacy (owner-reserved text; change only with his yes). */
 export const NEAR_ME_PRIVACY_SENTENCE =
   "If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.";
 

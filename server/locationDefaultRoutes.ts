@@ -1,5 +1,5 @@
 // D-514: GET /api/locations/default (the visitor's country, so jobs there come first before they type)
-// and POST /api/locations/near ("Use my location", D-468; 404 while NEAR_ME_ENABLED is false).
+// and POST /api/locations/near ("Use my location", D-468; on, and 404 if NEAR_ME_ENABLED is set false).
 import type { Express, Request } from "express";
 import {
   NEAR_ME_ENABLED, defaultLocationResponseSchema, nearMeRequestSchema, nearMeResponseSchema,

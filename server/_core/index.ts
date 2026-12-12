@@ -281,7 +281,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
   registerLocationRoutes(app);
-  // D-514: the visitor's country for the location box; "Use my location" 404s while NEAR_ME_ENABLED is false.
+  // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });

@@ -5815,19 +5815,21 @@
       "tier": 2,
       "lane": "mobile-near-me-release",
       "branch": "agent/queue/mobile-near-me-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-514",
       "dependsOn": [
         "MOBILE-near-me"
       ],
       "owns": [
-        "shared/locationDefault.ts",
-        "shared/locationDefault.test.ts",
+        "client/public/llms.txt",
         "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
         "design/goal-ui/captures/mobile-near-me-release/**",
-        "docs/plans/MOBILE-near-me.md"
+        "docs/plans/MOBILE-near-me.md",
+        "shared/locationDefault.test.ts",
+        "shared/locationDefault.ts"
       ],
-      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false. D-497 (Dec 9): his real-phone tap no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The Privacy sentence is legal text and is still his. D-514 (Dec 12): the switch is NEAR_ME_ENABLED in shared/locationDefault.ts; the release adds the owner-approved sentence (NEAR_ME_PRIVACY_SENTENCE) to TrustPrivacy 'What we collect' in the same change as the flip.",
+      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false. D-497 (Dec 9): his real-phone tap no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The Privacy sentence is legal text and is still his. D-514 (Dec 12): the switch is NEAR_ME_ENABLED in shared/locationDefault.ts; the release adds the owner-approved sentence (NEAR_ME_PRIVACY_SENTENCE) to TrustPrivacy 'What we collect' in the same change as the flip. Done Dec 12 2026: the owner said yes to the sentence in chat; added to /privacy with NEAR_ME_ENABLED true on claude/clever-hamilton-5fv4oa (PR #2539), proved by Playwright geolocation emulation at 390 and 320.",
       "epic": "ROADMAP"
     },
     {

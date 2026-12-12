@@ -1,6 +1,7 @@
 import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { PolicyPageShell, PolicySection, SUPPORT_EMAIL } from "@/components/PolicyPageShell";
+import { NEAR_ME_PRIVACY_SENTENCE } from "@shared/locationDefault";
 
 /**
  * /privacy — Product safeguards and existing processor disclosures under D-345.
@@ -50,6 +51,7 @@ export default function TrustPrivacy() {
     <PolicySection number="05" title="What we collect">
       <p>Account details (name, email), referral content you submit (job links, notes, resumes), and transaction records (provider references, amounts, timestamps). Referrers additionally verify a company email address by one-time code.</p>
       <p>Your language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.</p>
+      <p>{NEAR_ME_PRIVACY_SENTENCE}</p>
       <p>Service providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.</p>
       <p>When configured, Microsoft Clarity records page interactions and session replay to help us understand use and diagnose problems. It can receive an internal account identifier rather than your email address. Your analytics cookie choice controls analytics storage as described below.</p>
     </PolicySection>
