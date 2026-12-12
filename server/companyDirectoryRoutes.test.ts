@@ -320,7 +320,7 @@ describe("admin unmatched-domain review", () => {
 
   it("attaches only after explicit strict PATCH, preserving retry and conflict semantics", async () => {
     const updateCompany = vi.fn(async (_id: number, patch: { addDomains?: string[] }) => {
-      if (patch.addDomains?.includes("taken.wipro.com")) throw new CompanyConflictError("taken.wipro.com already belongs to a company");
+      if (patch.addDomains?.some(domain => domain === "taken.wipro.com")) throw new CompanyConflictError("taken.wipro.com already belongs to a company");
       return { ...adminWipro, domains: ["wipro.com", "staff.wipro.com"] };
     });
     const { app, activity } = appWith({ updateCompany });
