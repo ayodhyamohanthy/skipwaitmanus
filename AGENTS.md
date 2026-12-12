@@ -287,6 +287,7 @@ notification, money or UI activation. Handoff: `docs/plans/REFERRER-search.md`.
 - Tax: Indian sole proprietorship (Udyam MSME), **not GST-registered** — charge no GST, label INR "India price", keep the GST switch (`indiaGstRegistered`) off until a GSTIN exists.
 - Current work uses the task-specific branch and worktree assigned by `scripts/next-task.mjs`; push through a protected PR and never write directly to `main` (D-082/D-200).
 - **Work selection (binding for every model):** use `node scripts/next-task.mjs` for task selection, claim, supported `--avoid`, heartbeat, status and verdict/report actions; do only the assignment and packet it prints. Use `docs/plans/README.md` and `docs/DELEGATION.md` for dependencies, scope, evidence and tier gates. The picker owns assignment order; follow D-200 for any queue changes.
+- Edit `docs/plans/assignments.json` only in its canonical form (`node scripts/queueJsonCanonical.mjs --write`).
 
 
 

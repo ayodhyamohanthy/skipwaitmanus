@@ -33,6 +33,27 @@
 - Re-sort or rewrite its rows.
 - Change a row's content to make the check pass.
 
+## 5. Command contract
+
+Run `node scripts/queueJsonCanonical.mjs --check` to validate the task list without
+writing. A formatting mismatch exits 1 and prints
+`node scripts/queueJsonCanonical.mjs --write`; malformed JSON or an unreadable
+file exits 1 with the original error. Invalid arguments exit 2 without writing.
+`--write` parses before writing, preserves parsed values and property/row order,
+and leaves an already canonical file untouched. No other path is formatted.
+
+The required `typecheck` CI job runs the check unconditionally after diff
+classification and before dependency installation, including documentation-only
+pull requests and merge groups. Existing production scripts only read the task
+list; the CLI is its sole checked-in writer and both modes share
+`canonicalQueueJson(source)`. Picker caches, markers and fixture formats are not
+task-list writers and remain unchanged.
+
+10/10 target: literal Unicode, two-space indentation and one final newline;
+invalid input never overwrites the source; normalization never changes row order
+or values; every pull request must pass the check. Focused process proof lives
+in `scripts/queueJsonCanonical.test.ts`; exact-head required CI remains separate.
+
 ## Status
 
-- `P0-queue-json-canonical`: in progress — GPT-6.1 Sol · fa24 — takeover 2026-12-12 — branch agent/queue/queue-json-canonical — canonical enforcement/CI proof pending; prior: GPT-6.1 Sol · 9b63 — 2026-12-11
+- `P0-queue-json-canonical`: in progress — GPT-6.1 Sol · befb — 2026-12-12 — takeover `25938ecc5`, retained checkpoint `d8230c661`, main `f8d59f260`; canonical CLI, process regressions and required-CI guard implemented; local/required-CI results belong to the PR, landing remains held by release light 7. Prior: GPT-6.1 Sol · fa24 and GPT-6.1 Sol · 9b63.
