@@ -133,7 +133,15 @@ A seeker on a phone taps one button and the location box shows the nearest city,
 
 Stop if `LOC-gazetteer` lands without coordinates and its owner declines ruling 2. Stop if the owner rejects the Privacy sentence: the button cannot ship without it. Stop if any reviewer finds the position reaching a log, URL or third party. Report each with `--report blocked`.
 
+## 11. D-514 amendment (owner, Dec 12 2026)
+
+The owner asked that skipwait.me "ask location permissions" and "take location by default", because a first visit showed other countries' jobs. Built together in one change:
+
+- **Country default, on.** `GET /api/locations/default` (`server/locationDefaultRoutes.ts`) answers the gazetteer country for the Worker-set `CF-IPCountry`; `client/src/lib/useLocationDefault.ts` saves it once with source `network` when the seeker never chose a location. `/explore` ranks jobs there first, company pages pre-pick it, `/jobs` fills its Location filter when the link names none. The box and `/jobs` say where it came from, with "Show jobs everywhere"; an emptied box is remembered as `cleared` and never refilled.
+- **The button, every device.** The file names in section 5 became `shared/locationDefault.ts` (switch, schemas, rounding) and `server/locationDefaultRoutes.ts` (both routes); `NearMeButton` mounts under the `/explore` location box rather than inside `LocationPicker`. It shows wherever the browser can ask (secure context, `navigator.geolocation`), not phones only. Pages send `Permissions-Policy: geolocation=(self)`.
+- **The owner's yes (Dec 12 2026).** He approved the section 4 (10) Privacy sentence (`NEAR_ME_PRIVACY_SENTENCE`); it is on `/privacy` under "What we collect" and `NEAR_ME_ENABLED` is `true` in the same change, proved by Playwright geolocation emulation at 390 and 320 (`design/goal-ui/captures/mobile-near-me-release/`). Rollback: the constant back to `false`.
+
 ## Status
 
-- MOBILE-near-me: todo (packet D-468, Dec 4 2026)
-- MOBILE-near-me-release: todo — D-497 (Dec 9): the real-phone tap in section 9 no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The owner's yes on the Privacy sentence still does.
+- MOBILE-near-me: done (D-514, Dec 12 2026; built with the country default on `claude/clever-hamilton-5fv4oa`)
+- MOBILE-near-me-release: done (owner's yes on the Privacy sentence, Dec 12 2026; sentence added and switch on with emulation captures at 390 and 320, same branch; the real-phone tap is D-459 monitoring, not a gate, D-497)
