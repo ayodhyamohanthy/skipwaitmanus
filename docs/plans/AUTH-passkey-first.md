@@ -123,6 +123,10 @@ Only this packet was edited during recovery. Prior-session reports described 13 
 
 Focused verification: `pnpm vitest run client/src/pages/goal/sign-in/postSignInCompletion.test.ts client/src/pages/goal/sign-in/postSignInCompletion.test.tsx` passed 52 tests (22 helper, 30 coordinator); repeated run passed 52/52 in 46.67 s. Red-first: two missing-module suite failures before implementation; two initial fake-timer harness failures were corrected. These component tests mock `PasskeyStep`; caller wiring, actual native ceremony, responsive captures, integrated checks and canonical acceptance remain unverified.
 
+## Confirmed-removal checkpoint — Dec 12, 2026
+
+Passkey management calls `recordConfirmedPasskeyRemoval` only after the server confirms revoke. It removes that credential's device hint and starts the 30-day cooldown without resetting prior declines; cancellation, failed responses, malformed JSON, network failure and reload leave the policy unchanged until a confirmed retry. Red-first: six failed and 49 passed. After the connection, `pnpm vitest run client/src/pages/passkeyManagement.test.tsx client/src/pages/goal/sign-in/passkeyOfferPolicy.test.ts` passed 55 tests across two files; whitespace checks passed.
+
 ## Status
 
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · 6665 — 2026-12-12 — main integrated at `efab1577e`; completion coordinator 52/52 focused tests pass; caller integration, native journey, captures, required CI and canonical acceptance remain unverified.
+- AUTH-passkey-first: in progress — GPT-6.1 Sol · 6665 — 2026-12-12 — completion coordinator 52/52 and confirmed-removal policy 55/55 focused tests pass; caller integration, native journey, captures, required CI and canonical acceptance remain unverified.
