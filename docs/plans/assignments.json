@@ -379,7 +379,7 @@
       "tier": 2,
       "lane": "queue-json-canonical",
       "branch": "agent/queue/queue-json-canonical",
-      "status": "done",
+      "status": "todo",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
