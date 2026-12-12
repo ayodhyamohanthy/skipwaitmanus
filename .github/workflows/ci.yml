@@ -177,6 +177,9 @@ jobs:
       - name: Install dependencies
         if: ${{ steps.classify.outputs.marker_only != 'true' }}
         run: pnpm install --frozen-lockfile
+      - name: Careers-site audit harness
+        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}
+        run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts
       - name: Vitest
         # The full suite runs across the three shards with no exclusions: each
         # shard takes its slice of the test files, and together they cover all
