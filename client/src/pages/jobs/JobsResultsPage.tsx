@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
@@ -11,6 +11,8 @@ import { JobsResultsList } from "./JobsResultsList";
 import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
@@ -45,8 +47,24 @@ export default function JobsResultsPage() {
   const first = results.data?.pages[0];
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : jobs.find(job => job.id === nav.selectedId);
+  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
+  // country when they never chose one; a link that names a location, or any filter change, wins.
+  const preferred = useDefaultedPreferredLocation();
+  const preferredSource = usePreferredLocationSource();
+  const locationTouched = useRef(nav.filters.location !== undefined);
+  const [defaulted, setDefaulted] = useState<string | null>(null);
+  useEffect(() => {
+    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
+    catch { /* An unusable saved value leaves the search unfiltered. */ }
+  }, [preferred, nav]);
   const changeFilters = (filters: Filters) => {
-    try { nav.filter(filters); setNotice(""); }
+    locationTouched.current = true;
+    try {
+      nav.filter(filters); setNotice("");
+      if (nav.filters.location && !filters.location) savePreferredLocation("");
+    }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
   const paste = () => {
@@ -69,6 +87,10 @@ export default function JobsResultsPage() {
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
+      {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
+        Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}
+        <GoalButton variant="ghost" flush onClick={() => changeFilters({ ...nav.filters, location: undefined })}>Show jobs everywhere</GoalButton>
+      </p> : null}
       {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
