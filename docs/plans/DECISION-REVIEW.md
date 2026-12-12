@@ -2882,3 +2882,35 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 
 - Action: existing D-496 steps select the careers-link fallback because Keka's list needs a robots-disallowed path. Existing D-373 (6) restores fresh carriers and a real release dependency, as a supplemental execution ruling, not a new source policy. Human: seeker fears stale roles and wants the employer route; effort reduction (Fogg) and uncertainty reduction (Hirsh, Mar & Peterson, 2012) require truth. No Gauge/Agent pass manufactured from failure captures; no runtime/owner-reserved change.
 - Cursor D-345. Strongest counterargument: source evidence and fresh carriers still deliver neither jobs nor link. Both rows stay `todo`; sandbox, protected activation and canonical acceptance remain explicit.
+
+### 2026-12-12, GPT-6.1 Sol · 6766 (GROUP-grants integration; D-206)
+
+- Receipt: main `f8d59f2608ce2e4fc2331007728e6db2a693163a`; clean `agent/queue/group-grants` at `77472adef`; no-commit integration preserves claim/doc history and [draft #1636](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1636), with no grants source. Read BRIEF/PRD/AGENTS, COLLABORATION/BUILD_CONTINUITY, KIT_V4_BUILD_PLAN process/queue/owner-actions, BUGFREE_GATE, assignments, Group packets, relevant DECISIONS and latest review (through D-512; cursor D-345). No product checks ran.
+- New D-513: active 9/10, restoring runtime after reference-only carrier; owner urgency offsets four open P0 repairs, without completion/live inference.
+- Assigned: active D-413 commercial terms 9/10; D-475 dark build 9/10; D-034/D-147/D-219 money constraints 10/10; December 7 funding/claim ruling 9/10. Funding is separate from claim-time subscription/invoice/term evidence; provider lifecycle unverified.
+- Top-five foundations, active: D-499 search 9/10; D-491 codes 9/10; D-492 preferences 9/10; D-490 A1 exact listed-domain routing 10/10; D-508/D-511 voluntary policy-safe door 9/10.
+
+Next twenty, applying current amendments:
+
+- D-345 8/10 amended: delegated evidence; legal owner-reserved.
+- D-346 9/10 amended: named scope; D-509 order.
+- D-347 6/10 partly superseded: D-370 no review; D-373 secrets.
+- D-348 9/10 active: capable roles retain eligibility.
+- D-349 8/10 amended: D-497 no waits; proof retained.
+- D-350 9/10 historical: WorkOS setup, not device proof.
+- D-351 9/10 active: three CI shards, assertions retained.
+- D-352 8/10 amended: D-370 removes reviewer gate.
+- D-353 8/10 amended: explicit claim still requires eligibility.
+- D-354 9/10 historical: no password sequencing wait.
+- D-355 9/10 historical: refuse paused checkout before provider.
+- D-356 8/10 superseded: D-370 all-session edit rights.
+- D-357 8/10 superseded: exact-name restriction replaced.
+- D-358 9/10 active: compact claim preserves assignment.
+- D-359 8/10 superseded: model gate replaced.
+- D-360 9/10 amended: D-508 landing; D-439 waiting copy.
+- D-361 9/10 active: bounded summaries; full listed reads.
+- D-362 9/10 active: support-address scope, no legal authority.
+- D-363 9/10 amended: wait free; reconfirm after 30 days.
+- D-364 9/10 active: scheme completion preserves safety.
+
+Below-10 gaps remain existing rows: runtime/ledger/replay tests, MySQL concurrency, exact CI, provider lifecycle and canonical audience journeys. Strongest counterargument: docs deliver no candidate benefit; buyer certainty/candidate autonomy require grants/recovery proof. Only own Status/review change; no new D-ID, policy, queue scope/status, owner question or landing implementation. Cursor D-365.

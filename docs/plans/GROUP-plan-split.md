@@ -604,7 +604,7 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-checkout: integration checkpoint — GPT-6.1 Sol · 9fd9 — 2026-12-09 — [draft #1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646) retains prior work and integrates main `1d7f4f0ee6`; §6.5 quote-authority/provider/store-binding outputs remain incomplete; checkout and activation unverified.
 - GROUP-payments: todo — §6.5.
 - GROUP-claim: in progress — Qoder · d3c4 — 2026-11-25 — branch agent/queue/group-claim. AHEAD build (D-315): GROUP-payments is not done, so this stays a draft and never lands until it is. Claim contract and routes built against an injected store: exact verified alias plus canonical person, payment alone binds nothing, token is a locator never authority, GET resolves without consuming, POST binds once and consumes. 20/20 red-first tests.
-- GROUP-grants: todo — §6.6.
+- GROUP-grants: GPT-6.1 Sol · 6766 — 2026-12-12 — preserved [draft #1636](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1636)/current-main integration `f8d59f2608`; runtime/ledger/MySQL/CI acceptance still pending.
 - GROUP-notifications: todo — §6.7; no real recipients.
 - GROUP-recovery: todo — §6.7.
 - GROUP-delegation: todo — §6.8; no permission by default.
