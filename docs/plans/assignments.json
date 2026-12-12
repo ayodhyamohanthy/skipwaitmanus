@@ -14522,17 +14522,18 @@
       "packet": "docs/plans/D-048-retire.md",
       "tier": 2,
       "lane": "d048-kit-saved-alerts",
-      "branch": "agent/queue/d048-k-kit-saved-alerts",
+      "branch": "agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-506",
       "dependsOn": [],
       "owns": [
         "client/src/components/alerts/SavedAlerts.tsx",
         "client/src/components/alerts/savedAlerts.test.tsx",
         "client/src/pages/alertsGoal.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts.",
+      "note": "Dec 10 carrier recovery (D-373 (6), D-504 precedent): #2223/988985cf2 merged only before captures, QA and planning, so the board read this row done while SavedAlerts.tsx still imports Kit Button/Panel/field on the released /alerts page. The fresh carrier puts the unfinished Goal migration back in the queue with all acceptance in docs/plans/D-048-retire.md; the packet already requires the goalBoundary.test.ts registration, now in owns. Original scope: Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Live path: GoalAlerts (released `alerts`) renders <SavedAlerts> on its Saved view; the list rows, empty card, new-alert form and its buttons are kit Panel/Button/field, so the tab looks Kit v4 inside a goal page. Design call: the goal list-row, empty and inline-form treatment for saved alerts.",
       "epic": "D-048-p3"
     },
     {
