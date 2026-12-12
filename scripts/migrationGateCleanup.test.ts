@@ -123,7 +123,7 @@ function laneFakeMysql(state) {
           const [, verb, name, charset = "utf8mb4", collation = "utf8mb4_0900_ai_ci"] = ddl;
           if (verb === "CREATE") {
             if (!state.databases.has(name)) state.databases.set(name, { tables: new Map() });
-            state.record({ ev: "create", database: name, charset, collation });
+            state.record({ ev: "create", database: name, charset, collation, sql: text });
             return [{ affectedRows: 1 }, undefined];
           }
           const existed = state.databases.has(name);
@@ -395,6 +395,9 @@ function factsOf(runId, { status, signal = null, stdout, stderr, summary, events
     creates: events.filter(event => event.ev === "create"),
     pushes: events.filter(event => event.ev === "push"),
     deploys: events.filter(event => event.ev === "deploy"),
+    databaseDdls: events.filter(event => event.ev === "create" || event.ev === "drop"),
+    tableDrops: events.filter(event => event.ev === "drop-table"),
+    snapshotReads: events.filter(event => event.ev === "snapshot-read"),
     cleanupDrops: events.filter(event => event.ev === "drop" && event.database === REFERENCE && after(event)),
     primaryDropsAfterRef: events.filter(event => event.ev === "drop" && event.database === PRIMARY && after(event)),
     finalDbs: exit ? exit.databases : null,
@@ -549,19 +552,53 @@ for (const item of SETTLED_CASES) {
   });
 }
 
-test("[DB-1] every scratch database uses the binary collation before a schema push", () => {
+test("[DB-1] every scratch database keeps the ordinary default before a schema push", () => {
   for (const [runId, expectedNames] of [["R01", [PRIMARY, REFERENCE]], ["R16", [PRIMARY, PRIMARY, REFERENCE]]]) {
     const facts = subjectRuns[runId];
     assert.deepEqual(facts.creates.map(event => event.database), expectedNames, runId);
+    assert.deepEqual(facts.databaseDdls.map(event => ({ ev: event.ev, database: event.database })), [
+      ...expectedNames.flatMap(database => [{ ev: "drop", database }, { ev: "create", database }]),
+      { ev: "drop", database: REFERENCE },
+    ], `${runId}: reset order and reference cleanup`);
     for (const event of facts.creates) {
       assert.equal(event.charset, "utf8mb4", `${runId}: ${event.database} charset`);
-      assert.equal(event.collation, "utf8mb4_bin", `${runId}: ${event.database} inherited the server default`);
+      assert.equal(event.collation, "utf8mb4_0900_ai_ci", `${runId}: ${event.database} must inherit the server default`);
+      assert.equal(event.sql, `CREATE DATABASE IF NOT EXISTS \`${event.database}\``, `${runId}: no database charset or collation override`);
       assert.ok(facts.pushes.some(push => push.database === event.database && push.seq > event.seq), `${runId}: no schema push after create`);
     }
+    assert.deepEqual(facts.pushes.map(event => ({ database: event.database, schema: event.schema })), [
+      { database: PRIMARY, schema: runId === "R16" ? "head" : "base" },
+      { database: REFERENCE, schema: "head" },
+    ], `${runId}: base or fallback push before the head reference`);
+    if (runId === "R16") assert.deepEqual(V.fired(facts, "base-push-fails"), [], "fallback fault fired");
     assert.equal(facts.status, 0, runId);
     assert.deepEqual(facts.deploys.map(event => ({ run: event.run, ok: event.ok, applied: event.applied })), [
       { run: 1, ok: true, applied: runId === "R16" ? 0 : 1 }, { run: 2, ok: true, applied: 0 },
     ], `${runId}: migrations still run twice`);
+  }
+});
+
+test("[DB-2] deploy-owned tables drop after the primary push and before both migrations and drift reads", () => {
+  const expectedTables = [
+    "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137
+    "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138
+  ];
+  for (const runId of ["R01", "R16"]) {
+    const facts = subjectRuns[runId];
+    assert.deepEqual(facts.tableDrops.map(event => ({ database: event.database, table: event.table })),
+      expectedTables.map(table => ({ database: PRIMARY, table })), `${runId}: exact deploy-owned drop list, children first`);
+    for (const event of facts.tableDrops) {
+      assert.ok(event.seq > facts.pushes[0].seq, `${runId}: ${event.table} dropped before the primary push`);
+      assert.ok(event.seq < facts.deploys[0].seq, `${runId}: ${event.table} must drop before migration run 1`);
+    }
+    assert.ok(facts.deploys[0].seq < facts.deploys[1].seq, `${runId}: migration pass order`);
+    assert.ok(facts.deploys[1].seq < facts.refCreateSeq, `${runId}: reference created after both migration passes`);
+    assert.deepEqual(facts.snapshotReads.map(event => event.database), [PRIMARY, REFERENCE], `${runId}: both drift snapshots read`);
+    for (const event of facts.snapshotReads) {
+      assert.ok(event.seq > facts.pushes[1].seq, `${runId}: drift read before the head reference push`);
+      assert.ok(event.seq < facts.cleanupDrops[0].seq, `${runId}: drift read after reference cleanup`);
+    }
+    assert.match(facts.stdout, runId === "R16" ? /falling back.*head schema/ : /no drift/i, `${runId}: gate outcome remains visible`);
   }
 });
 

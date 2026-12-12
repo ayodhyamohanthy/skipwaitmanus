@@ -686,6 +686,7 @@ fails before startup at immutable 0137 line 313. Native local MySQL 8.0.46
 reproduces that failure with the server default `utf8mb4_0900_ai_ci`; the
 new process regression also fails on that inherited default.
 
+**Historical setup direction, superseded by the December 12 BUG-2366 correction below.**
 Continue 64f8's announced generator scope (coordination comment 7498105217):
 `scripts/e2e-server.mjs` must create primary, fallback and reference scratch
 schemas as `utf8mb4` / `utf8mb4_bin` before Drizzle pushes. Add the matching
@@ -721,10 +722,24 @@ and failed browser attempts do not prove the client flag-off/no-read boundary.
 Candidate 1280/390/320, keyboard, canonical dark-route and exact required-CI
 acceptance remain **UNVERIFIED**. Both company-claim switches stay off.
 
+**December 12 setup correction — GPT-6.1 Sol · 61de, takeover `3d1f59b63b`.**
+Inherited [CI 48949733321](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48949733321)
+is red in shard 3/E2E; prior same-tree [CI 48853563917](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48853563917)
+identifies the oversized brief and lowercase title search returning no mixed-case jobs.
+The global binary database default propagates through Drizzle/`SHOW CREATE TABLE` to
+catalog `LIKE` matching. Main `f8d59f26` already supplies BUG-2366's exact deploy-owned
+table drops before 0137/0138, so ordinary scratch database creation supersedes the
+December 8 global-collation assumption. Compatibility guards, apply-twice and drift
+checks remain. Red first: brief 1 failed/55 passed (10,367 > 10,240 bytes); updated
+DB-1 1 failed/60 passed (`utf8mb4_bin` instead of the ordinary default). Candidate:
+four focused files/144 tests passed, exit 0, 83.82s; brief 9,974 bytes with all links,
+decision IDs and the company-sign-in receipt retained. Assertions increase 21→34;
+cleanup/fault/oracle controls are byte-identical. MySQL/E2E, main integration, pixels,
+required CI and canonical acceptance remain unverified; sign-in code and flags stay unchanged.
 
 ## Status
 
-- D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · c54b — 2026-12-11 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrates main `0af14c230b`; inherited baseline 49 tests / 5 suites passed before integration; candidate captures, integrated checks, exact-head required CI and canonical acceptance pending; live readiness 503 release hold; registry `todo`, both company-claim switches stay off.
+- D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · 61de — 2026-12-12 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `3d1f59b63b`; brief and ordinary-database regressions reproduced red, repaired; four focused files / 144 tests pass (83.82s), brief 9,974 bytes; BUG-2366 exact-table drops and all migration guards retained; main integration, MySQL/E2E, candidate pixels, exact-head required CI and canonical acceptance remain unverified; registry `todo`, both company-claim switches stay off.
 
 - D-048-K-kit-company-claim-signin: make-green — GPT-6.1 Sol · effd — 2026-12-08 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), integrated/pushed `a533128fc7`; shared E2E prerequisite belongs to #2366, local browser/capture attempts timed out; candidate viewport, canonical dark-route and exact required-CI acceptance remain unverified; registry `todo`.
 - D-048-K-kit-saved-alerts: in progress — GPT-6.1 Sol · dd2c — 2026-12-06 — takeover [`75c116311`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/75c116311); integrated main `9bbe35a94`; implementation and full acceptance pending, registry remains `todo`.
