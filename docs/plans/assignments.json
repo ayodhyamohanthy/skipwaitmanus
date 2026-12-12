@@ -594,7 +594,11 @@
         "design/goal-ui/captures/audit-domain-family-routing/",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "server/askInviteClaim.test.ts",
-        "server/askInviteReservation.test.ts"
+        "server/askInviteReservation.test.ts",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/BRIEF.md",
+        "docs/DECISIONS.md"
       ],
       "note": "Packet A1. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
