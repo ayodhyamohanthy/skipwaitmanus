@@ -1288,7 +1288,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-513",
+      "syncedTo": "D-514",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-discovery-ranking",
