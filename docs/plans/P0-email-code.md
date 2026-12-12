@@ -2,9 +2,9 @@
 
 **Owner report, Dec 9 2026:** "email code is not going. users are getting after 1 min, resend is not going."
 
-A Claude Code session traced every email-code flow on `main`. The findings and the evidence are below. Sign-in methods do not change (D-030, D-406): this row fixes rate limits, verification and resend behaviour only.
+A Claude Code session traced every email-code flow on `main` on Dec 9 2026, before [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459). The historical findings are below. Sign-in methods do not change (D-030, D-406): this row fixes rate limits, verification and resend behaviour only.
 
-## What the code does today
+## Historical diagnosis (Dec 9 2026, before PR #2459)
 
 - **All three flows send in the request.** The seeker code (`server/_core/seekerEmailCode.ts:68`), the referrer work-email login (`server/_core/otpLogin.ts:56`) and the in-portal work-email code (`server/privateReferralRoutes.ts:715`) each call `sendCode` in `server/workEmailOtp.ts`. That runs an MX lookup (cached), consumes rate limits, then waits for ZeptoMail (`server/emailDelivery.ts`, 10 s timeout, no retry). No queue, outbox or cron sits in the path. WorkOS sends no code.
 - **Every per-IP limit uses the wrong IP.** These routes pass `resolveTrustedClientIp(req)` (`server/_core/trustedClientIp.ts`). That function reads `CF-Connecting-IP` only when `TRUST_CLOUDFLARE_CONNECTING_IP === "true"`. The variable is not in `wrangler.jsonc`, and `docs/PAYMENTS_TEST_RUNBOOK.md` says "Do not set". Otherwise it returns the container's socket address, which is the same for every visitor. `server/_core/passwordLimits.ts:8-13` already records this: "without TRUST_CLOUDFLARE_CONNECTING_IP it returns the container's socket address, which would turn every per-IP lock below into a site-wide lockout". The password routes use `requestIp(req)` (`req.ip`, which the Worker sets from `CF-Connecting-IP` through `shared/clientIp.ts`). The code routes do not.
@@ -24,10 +24,12 @@ A Claude Code session traced every email-code flow on `main`. The findings and t
 
 **Owns:** `server/workEmailOtp.ts`, `server/_core/otpLogin.ts`, `server/_core/seekerEmailCode.ts`, `server/privateReferralRoutes.ts` (the two work-email OTP handlers only), `server/referrerStepUpRoutes.ts`, `server/_core/passkeyLogin.ts`, `server/_core/reviewerLogin.ts`, `server/emailDelivery.ts`, and their tests.
 
-1. **Reproduce first:** write a failing test where six different people (different `CF-Connecting-IP`, same container socket) each ask for a code inside 10 minutes. The sixth gets 429 today.
+**Implementation steps 1–6 merged in PR #2459** (`359da08dbf884a9b8a3cb16eb246684052bd8443`); the production sample requested in step 6 and the live acceptance in step 7 remain pending.
+
+1. **Reproduce first:** write a failing test where six different people (different `CF-Connecting-IP`, same container socket) each ask for a code inside 10 minutes. Before the repair, the sixth got 429.
 2. **Use the real client IP:** every sign-in rate limit or lock that reads `resolveTrustedClientIp(req)` switches to `requestIp(req)` from `server/_core/passwordLimits.ts`. Leave `resolveTrustedClientIp` itself unchanged, and keep the other callers outside sign-in as they are unless a test proves the same bug. When the IP is `unknown`, skip the per-IP limit. The per-email, per-domain and global limits still apply, so an unknown IP never becomes one shared bucket.
 3. **A rate-limited verify answers as rate-limited:**
-   - `verifyCode` returns a typed result: `ok`, `wrong`, `rate_limited` with `retryAfterSeconds`, or `locked`.
+   - `checkCode` in `server/workEmailOtp.ts` returns `Promise<OtpVerifyResult>`: `ok`, `wrong`, `rate_limited` with `retryAfterSeconds`, or `locked` with `retryAfterSeconds` and `lockedUntil`. `verifyCode` remains the boolean compatibility wrapper and throws `OtpLockedError` for a locked result.
    - Routes answer 429 with `Retry-After` and the plain sentence "Too many tries. Wait N seconds, then enter the code again."
    - A rate-limited verify is never recorded as a failure.
 4. **Any live code works:**
@@ -52,7 +54,7 @@ The D-490 row also takes the seeker screen:
 
 - **Seeker** (`GoalSeekerEmailCode.tsx`): after a resend, show "We sent a new email to <address>. Codes from earlier emails still work for 10 minutes." Add a 30-second countdown on the resend button, and give a 429 its seconds in plain words.
 - **Referrer** (`GoalReferrerCodeForm.tsx`, `GoalOtpSignIn.tsx`): add the same resend control, shared with `/verify` (`GoalVerify.tsx`), plus the spam/quarantine hint from A3.
-- It depends on row 1, so the "earlier codes still work" sentence is true when it ships (D-153).
+- The server prerequisite for "earlier codes still work" merged in PR #2459 (`359da08db`); row 1 now tracks separate live acceptance, so this UI work does not depend on its remaining proof (D-153).
 
 ## Owner check (one minute, optional)
 
@@ -63,14 +65,43 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server`: built, in review — Claude Code · db76 — 2026-12-10 — branch agent/queue/p0-email-code-server. Steps 1-6 are on the branch with focused tests (the six-visitor reproduction, rate-limited check, older live code then dead, refund on a failed send, the send line); each new route test fails without the change. Still to do after release: one real `otp_send` sample line below and the sandbox sign-in by both demo accounts with send-to-inbox time (step 7).
+- `P0-email-code-server` — GPT-6.1 Sol · fb9f — 2026-12-11 — integrated main `0c925eeadb` for inherited docs/queue continuation [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) after merged repair [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); the production `otp_send` sample and timed D-393 sandbox seeker/referrer code/link inbox proof remain unverified; canonical readiness was still 503/failed at 12:53:57 UTC ([incident #2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509)), holding landing.
+
+## Remaining acceptance (D-491)
+
+The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues the following unverified acceptance.
+
+- **Canonical readiness:** an earlier primary-session read returned `ready`, service `skipwait-api`, commitSha `0843b18bdde0033dfb6092e08b9fb89e9045f5ca`, a descendant of the merged repair. The primary's later `GET https://skipwait.me/api/health/ready` at 12:53:57 UTC on Dec 11 returned 503, `state: failed`, on `82f16f0f82bda20b288bf3a02408d9160fb7973c`. Incident [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509) holds landing; the primary reports repair holder `4042` and diagnostics by `16d8`. Neither readiness reading proves email timing.
+- **Production send log:** a sanitized real production `otp_send` sample remains unverified. Obtain it through an existing authorized Workers Logs reader; involve the owner only if that read truly needs his account. This checkpoint supplies no log access or production sample.
+- **Inbox prerequisite:** [`QA-test-inbox` (packet §4.2)](FINAL-open-all.md#42-qa-test-inbox-tier-2) remains `todo` on `agent/queue/qa-test-inbox`. Main has no inbox mode or runner. Only the presence of the GitHub secret names `TESTMAIL_API_KEY` and `TESTMAIL_NAMESPACE` was verified; their values and delivery were not. The approved runner scope covers a seeker only. Referrer inbox coverage and a deliverable mailbox's D-393 sandbox identity require an explicit bounded contract before a live run.
+- **Inbox and sign-in:** both roles' sandbox code/link sign-ins and send-to-inbox times remain unverified. `server/emailDelivery.ts` suppresses the fixed reviewer addresses, and `shared/sandboxRequests.ts` does not make an arbitrary testmail address a sandbox account. Do not invent a work email or account, bypass suppression or infer sign-in from provider acceptance. No email was sent by this session.
+
+### 10/10 acceptance checkpoint (all live proof pending)
+
+Use the existing sign-in methods only after canonical recovery and the mailbox/sandbox prerequisites above are proven. Capture each journey at 1280 and 390, including the authenticated account's own destination, without exposing an address, code, link or session credential.
+
+| Authorized sandbox role | Code entry | Emailed link |
+| --- | --- | --- |
+| Seeker | Actual inbox email → existing seeker verify → own destination | Separate send → actual inbox link → explicit confirmation → own destination |
+| Referrer | Actual work-email inbox → existing referrer verify → own destination | Separate work-email send → actual inbox link → explicit confirmation → own destination |
+
+- **Resend and replay:** for each role and path, respect the 30-second cooldown, resend, then use an older one of the last three live codes (or its link). Success consumes all live codes; subsequent code and link replays must be rejected. Keep the existing wrong-code, expiry, 429, failed-send, slow/offline and retry regressions green; an error never counts as completed sign-in.
+- **Separate clocks:** record request start, response end, actual inbox arrival and completed sign-in for each send. `otp_send.latencyMs` measures the provider leg only; report it separately from request duration and send-to-inbox time. A provider's accepted response is not inbox delivery.
+- **Sanitized proof:** retain the exact API/web release identities and run/capture references, role/path, UTC timestamps and elapsed milliseconds. The production send sample contains only `event`, `plane`, `latencyMs`, `outcome` and a safe provider `requestId`; publish no mailbox, body, code, link, token or secret. Missing permission, runner, mailbox identity, arrival or capture leaves that matrix cell unverified.
+
+### Earlier reported live-limit evidence
+
+Claude Code · db76 reported the following on Dec 10 2026; these are earlier builder results, not this session's verified output:
+
+- At 12:30 UTC, with no email sent, 25 wrong-code checks against `POST /api/auth/otp/verify` from one visitor IP: checks 1–20 answered 400 "That code could not be verified."; checks 21–25 answered 429 with `Retry-After` and "Too many tries. Wait 4 seconds, then enter the code again."
+- An earlier run of 21 checks across five egress IPs was never limited.
 
 ### The send line (D-491 (6))
 
-One line per code email, written with `console.info` as JSON; no email address, code or link:
+One line per code email, written with `console.info` as JSON; no email address, code or link. Format example only, not a production sample:
 
 ```json
 {"event":"otp_send","plane":"s","latencyMs":1234,"outcome":"sent","requestId":"<ZeptoMail request_id>"}
 ```
 
-`plane` is `s` (seeker code), `r` (referrer work-email login) or `w` (in-portal work-email code and step-up). `outcome` is `sent`, `delivery_failed`, `not_configured` or `suppressed` (an address that never receives mail, such as a demo reviewer account). A send over 5 s, or a failed or unconfigured one, also goes to Sentry with the same fields; a suppressed one does not. Production sample: pending release.
+`plane` is `s` (seeker code), `r` (referrer work-email login) or `w` (in-portal work-email code and step-up). `outcome` is `sent`, `delivery_failed`, `not_configured` or `suppressed` (an address that never receives mail, such as a demo reviewer account). A send over 5 s, or a failed or unconfigured one, also goes to Sentry with the same fields; a suppressed one does not. Production sample: still unverified after the merged repair.

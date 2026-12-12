@@ -500,15 +500,17 @@
     },
     {
       "id": "P0-email-code-server",
-      "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
+      "title": "P0: prove email-code delivery and sandbox seeker/referrer sign-in after the merged PR #2459 repair",
       "row": "ROADMAP",
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
-      "branch": "agent/queue/p0-email-code-server",
+      "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-491",
-      "dependsOn": [],
+      "syncedTo": "D-513",
+      "dependsOn": [
+        "QA-test-inbox"
+      ],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -524,7 +526,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Reproduce the shared-IP 429 as a failing test first. Use requestIp(req) for sign-in limits; typed verify result; any of last 3 live codes; refund per-email count on failed send; ZeptoMail latency logging. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Repair merged in PR #2459 (359da08db); PR #2460 is the continuation checkpoint for the remaining sanitized production otp_send sample and timed D-393 seeker/referrer sandbox code/link sign-ins, not a new runtime fix. Depends on QA-test-inbox's inbox runner; its approved scope covers seekers only, so referrer inbox coverage and deliverable D-393 sandbox mailbox identity require an explicit bounded contract before a live run. Delivery and live acceptance remain unverified. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
       "epic": "P0-email-code"
     },
     {
@@ -1973,10 +1975,8 @@
       "lane": "audit-referrer-code-help",
       "branch": "agent/queue/audit-referrer-code-help",
       "status": "todo",
-      "syncedTo": "D-491",
-      "dependsOn": [
-        "P0-email-code-server"
-      ],
+      "syncedTo": "D-513",
+      "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
         "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
@@ -1986,7 +1986,7 @@
         "docs/plans/GAPS-dec9.md",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Server prerequisite merged in PR #2459 (359da08db). Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
       "epic": "GAPS-dec9"
     },
     {
