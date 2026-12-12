@@ -31,6 +31,7 @@ export const directorySummary = (shown: readonly PublicCompany[]) => ({ total: s
 export type LinkHint = { tone: "pass" | "muted"; text: string } | { tone: "error"; text: string } | null;
 
 const possessive = (name: string) => `${name}${name.toLowerCase().endsWith("s") ? "’" : "’s"}`;
+const indefiniteArticle = (name: string) => (/^[aeiou]/i.test(name.trim()) ? "an" : "a");
 
 const hostOf = (value: string) => {
   try { return new URL(completeTargetRoleUrl(value).trim()).hostname.toLowerCase().replace(/^www\./, ""); } catch { return null; }
@@ -41,11 +42,13 @@ export function linkHint(url: string, company: Pick<PublicCompany, "name" | "dom
   const trimmed = url.trim();
   if (!trimmed) return null;
   if (!isValidTargetRoleUrl(trimmed)) return touched ? { tone: "error", text: TARGET_ROLE_URL_ERROR } : null;
-  if (!company) return { tone: "muted", text: "We’ll confirm the employer when you send." };
+  if (!company) return { tone: "muted", text: "Select the company listed on the job. The link must match it before you can send." };
   if (!jobLinkFitsCompany(trimmed, company.domains)) return { tone: "error", text: `This link isn’t from ${company.name}. Paste a job link from ${possessive(company.name)} own careers page.` };
   const host = hostOf(trimmed);
   const onJobBoard = host !== null && HOSTED_JOB_PLATFORMS.some(domain => host === domain || host.endsWith(`.${domain}`)) && !company.domains.some(domain => host === domain || host.endsWith(`.${domain}`));
-  return onJobBoard ? { tone: "muted", text: `We’ll confirm it’s a ${company.name} role when you send.` } : { tone: "pass", text: `Matches ${possessive(company.name)} careers site` };
+  return onJobBoard
+    ? { tone: "muted", text: `We’ll check whether this job link belongs to ${indefiniteArticle(company.name)} ${company.name} role before creating your request.` }
+    : { tone: "pass", text: `Matches ${possessive(company.name)} careers site` };
 }
 
 const GENERIC_SEGMENTS = new Set(["jobs", "job", "view", "careers", "career", "apply", "application", "positions", "position", "openings", "opening", "detail", "details", "en", "us", "in", "www"]);
