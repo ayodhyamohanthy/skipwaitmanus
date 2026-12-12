@@ -108,6 +108,8 @@ This recovery preserves the optional passkey foundation so the existing sign-in 
 
 Only this packet was edited during recovery. Prior-session reports described 13 helper/eight visit-nonce red regressions plus heading/two never-settling checks, and isolated ready/saved/failed/cancelled browser fixtures at 320/390/1280 with 12 captures, no overflow/page errors, 48px controls and no transitions; those observations were not freshly verified here. Full-suite and post-main-integration validation remain pending; no activation or task completion is claimed.
 
+**Preflight — 2026-12-12:** Checked the current instruction files and decisions D-494/D-495/D-509–D-513 against `origin/main` `f8d59f2608`. Prior commits `fd4ebb00e` and `d8d46ee97` remain foundation only. No existing PR; the current picker live light 7 holds landing only. This documentation checkpoint adds no test or acceptance claim.
+
 ## Gauge to write in the PR
 
 - intent: the device's own gesture
@@ -117,4 +119,4 @@ Only this packet was edited during recovery. Prior-session reports described 13 
 
 ## Status
 
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · a0c0 — 2026-12-11 — takeover `87b593c23` preserves the foundation; registration HTTP deadlines and confirmed-method button policy pass 80 focused tests, earlier network repair typecheck passed; completion integration, combined checks, virtual-authenticator/captures and canonical acceptance remain unverified.
+- AUTH-passkey-first: in progress — ZCode GPT-6.1 Sol · 6dbf — 2026-12-12 — takeover `92dec9d1b` preserves the foundation; completion integration, password ordering, virtual-authenticator journey, 1280/390 captures and canonical acceptance remain unverified.
