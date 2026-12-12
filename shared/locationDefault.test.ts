@@ -14,7 +14,7 @@ describe("location default contracts (D-514)", () => {
   });
   it("says where a location came from, so a default is never a hidden filter", () => {
     expect(locationSourceHelp("network", true)).toMatch(/internet connection's country/);
-    expect(locationSourceHelp("device", true)).toMatch(/not saved/);
+    expect(locationSourceHelp("device", true)).toMatch(/your position is not/);
     expect(locationSourceHelp("cleared", false)).toMatch(/everywhere/);
     expect(locationSourceHelp(null, false)).toBe("Optional. Jobs there are shown first.");
   });

@@ -48,6 +48,6 @@ export type NearMeResponse = z.infer<typeof nearMeResponseSchema>;
 export function locationSourceHelp(source: LocationSource | null, hasValue: boolean): string {
   if (!hasValue) return source === "cleared" ? "Showing jobs everywhere. Type a city or country to see jobs there first." : "Optional. Jobs there are shown first.";
   if (source === "network") return "Set from your internet connection's country. Jobs there are shown first. Change it any time.";
-  if (source === "device") return "From your device's location, used once and not saved. Jobs there are shown first. Change it any time.";
+  if (source === "device") return "The nearest city to your device. Only the city is kept, on this device; your position is not. Jobs there are shown first.";
   return "Jobs there are shown first.";
 }
