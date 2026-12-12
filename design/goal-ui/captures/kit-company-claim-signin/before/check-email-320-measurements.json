@@ -1,0 +1,125 @@
+{
+  "state": "check-email",
+  "width": 320,
+  "height": 740,
+  "paths": {
+    "full": "before/check-email-320-page.png",
+    "panel": "before/check-email-320-panel.png"
+  },
+  "initialScroll": {
+    "x": 0,
+    "y": 0
+  },
+  "viewport": {
+    "width": 320,
+    "height": 740
+  },
+  "scroll": {
+    "x": 0,
+    "y": 729
+  },
+  "pageHeight": 1484,
+  "horizontalOverflowPx": 0,
+  "panelRect": {
+    "x": 20,
+    "y": 132.64,
+    "width": 280,
+    "height": 475.47,
+    "pageY": 861.64
+  },
+  "paragraphs": [
+    {
+      "text": "Sign in for company access. This does not enroll you as a referrer. If you arrived from an email, reopen that link after signing in.",
+      "className": "",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Check your email",
+      "className": "flex items-center gap-2 text-sm font-semibold",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "600",
+      "display": "flex"
+    },
+    {
+      "text": "If capture@example.test can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Already have an account with this email? The link sets a new password for that same account. It works once and can take a few minutes, so check spam too.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    },
+    {
+      "text": "Give referrals? Referrers have no password: sign in with your work email.",
+      "className": "text-xs leading-relaxed text-muted-foreground",
+      "color": "rgb(107, 107, 115)",
+      "fontSize": "14px",
+      "lineHeight": "22.4px",
+      "marginTop": "10px",
+      "marginBottom": "10px",
+      "fontWeight": "400",
+      "display": "block"
+    }
+  ],
+  "alert": null,
+  "controls": [
+    {
+      "tag": "A",
+      "id": "",
+      "name": "sign in with your work email",
+      "type": null,
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 524.72,
+        "width": 180.56,
+        "height": 34,
+        "pageY": 1253.72
+      },
+      "focused": false
+    },
+    {
+      "tag": "BUTTON",
+      "id": "",
+      "name": "Use a different email",
+      "type": "button",
+      "autocomplete": null,
+      "disabled": false,
+      "ariaDisabled": null,
+      "rect": {
+        "x": 20,
+        "y": 572.11,
+        "width": 280,
+        "height": 36,
+        "pageY": 1301.11
+      },
+      "focused": false
+    }
+  ],
+  "overflowElements": []
+}

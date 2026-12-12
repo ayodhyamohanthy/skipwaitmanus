@@ -62,6 +62,8 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 ## Claim-your-company (D-107, draft)
 Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM (off). No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. QA and delivery verification required before enablement.
 
+Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
 ## Go-to-market (D-102, changeable)
 
 Requests do not expire (`ASK_NO_EXPIRY_ENABLED=true`), and old waiting requests require reconfirmation (`ASK_RECONFIRM_ENABLED=true`, D-193/D-411; release PR #1665). Before an eligible delivery spends anything, an unconfirmed request older than 30 days receives one in-app confirmation notice and stays waiting or held. Its owner can confirm from My Requests, retry safely, or withdraw through the conversation. Confirmation uses durable events and the existing first-visibility charge; D-038 referrer action timers still run. Exact-release evidence remains separate from source configuration.

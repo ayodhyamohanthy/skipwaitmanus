@@ -50,6 +50,7 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
+    // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
   } finally { await connection.end(); }
 }
