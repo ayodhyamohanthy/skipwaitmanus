@@ -225,4 +225,4 @@ Then the password and passkey rows.
 
 - D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
-- JOBS-coverage-report: in progress — GPT-6.1 Sol · 935d — 2026-12-12 — branch agent/queue/jobs-coverage-report; implementation, required CI and live acceptance unverified.
+- JOBS-coverage-report: takeover — GPT-6.1 Sol · ac5c — 2026-12-12 — branch agent/queue/jobs-coverage-report; current main cdb128a7c3 integrated at a965f7147b; prior published work only claim/status commits; implementation, tests, required CI and live acceptance unverified.
