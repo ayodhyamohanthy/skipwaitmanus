@@ -102,3 +102,7 @@ Steps:
 ## Not changed
 
 Social sign-in for seekers, the code and link (still the first sign-in and the fallback), passkeys (D-408), the founder super-administrator rule (D-400), money, Terms and Privacy. If the release row finds the Privacy text does not cover a saved password held by WorkOS, it brings one line to the owner (D-434) and stops there.
+
+## Status
+
+AUTH-password-everyone: in progress — GPT-6.1 Sol · a316 — 2026-12-12 — branch agent/queue/auth-password-everyone; implementation, CI and release proof unverified.
