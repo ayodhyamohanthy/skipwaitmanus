@@ -58,6 +58,15 @@ The demo referrer home says "0 requests waiting · 0 / 3 capacity remaining · Y
 - The introduction counts did not differ on the re-check (both read 1). The home prints 0 whenever its optional read fails (`GoalReferrerHome.tsx:290`, `?? 0`); that is the line to fix.
 - When the month is used and nothing waits, offer the real choices: raise capacity, or the date it resets.
 
+#### A4 execution contract (2026-12-13)
+
+This records the implementation interpretation explicitly permitted by A4's choice of capacity meaning, applying D-062; it adds no product ruling. The audit above remains historical evidence; its month-used/reset guidance is superseded by this execution contract.
+
+- Capacity means current allocated, unreleased slots under D-062: acceptance, pass, expiry or withdrawal frees room. The server read model and home's remaining capacity/state align with established directory availability and delivery. Retain `usedThisMonth` as historical activity only; never subtract it for availability.
+- Add `capacity.allocated` to the response compatibly. New clients treat an absent or malformed value as unavailable, with no inbox-count or completed-count fallback.
+- At capacity with an empty queue, offer the real capacity settings; promise no calendar reset. Failed impact or thank-you counts stay unknown with retry, never zero.
+- No routing, charging, login, schema or migration change.
+
 ### A5 `AUDIT-analytics-consent` (Tier 2)
 "Accept all" turns on nothing in practice:
 - Clarity starts at boot (`client/src/main.tsx:32`).
@@ -190,6 +199,6 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
-- AUDIT-capacity-sentence: in progress — GPT-6.1 Sol · 96fe — 2026-12-13 — takeover continuing registered branch `agent/queue/audit-capacity-sentence` at `7e537e6808`; focused baseline: 3 files / 33 tests pass; implementation, browser and canonical verification unverified.
+- AUDIT-capacity-sentence: in progress — GPT-6.1 Sol · 96fe — 2026-12-13 — server read-model checkpoint: red 11/18, then green 4 files / 67 tests; `pnpm check` and `pnpm build` passed (server-worker results verified by parent); integrated client, browser, required CI and canonical acceptance pending.
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
