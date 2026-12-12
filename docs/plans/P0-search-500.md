@@ -22,6 +22,7 @@
 - `server/search.ts`
 - `server/searchRoutes.ts`
 - `server/search.test.ts`
+- `server/searchRecovery.ts`, `server/searchRecovery.test.ts` (bounded catalog retry, safe row validation and closed-reason reporting)
 - `server/jobPlaces.ts`, `server/jobPlaceFilter.ts` (only the error handling of their loaders)
 - `server/_core/index.ts`, `server/gazetteer.ts` (only background warm-up and recovery of failed loader caches)
 - `server/jobPlaces.loader.test.ts`, `server/gazetteer.loader.test.ts`, `server/searchStartup.test.ts` (warm-up and loader-recovery regressions)
@@ -29,11 +30,15 @@
 - `client/src/pages/Explore.tsx` and `client/src/pages/explore.test.tsx` (the existing search failure message and its page-level regression)
 - `client/src/pages/explore/universalSearch.test.tsx`, `client/src/pages/explore/companySearch.test.tsx` (retry and truthful error-message regressions)
 - the client error reporter that sends the "API 500:" wrapper (find it from `readApiJson`)
+- `client/src/lib/searchRequest.ts`, `client/src/lib/searchRequest.test.ts` (shared bounded retry and truthful terminal search errors)
 - tests beside each
 - `design/goal-ui/captures/p0-search-500/**` (only real, inspected before-and-after screenshots at 1280 and 390, copied by the parent)
 - this packet and its assignment row in `docs/plans/assignments.json`
+- `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md`, `docs/DECISIONS.md` (D-499 execution receipt and current recovery boundary only)
 
-The added ownership is limited to warm-up, failed-cache recovery, existing client error handling, their tests and inspected capture evidence; it does not extend to search, matching or ranking business logic. D-500–D-513 have been read; none changes the D-499 resilience contract.
+The added ownership is limited to warm-up, failed-cache recovery, optional-source validation/retry, existing client error handling, their tests and inspected capture evidence; it does not extend to search, matching or ranking business logic. D-500–D-514 have been read; none changes the D-499 resilience contract. In particular, D-514's country default and nearest-city registration are preserved.
+
+**Continuation read receipt, December 12:** main `cdb128a7c3`, BRIEF, PRD, AGENTS, BUILD_CONTINUITY, COLLABORATION, build/delegation/worker rules, BUGFREE_GATE and D-499–D-514 read. Earlier #2420 merged; retained source `90dce9795` supplies warm-up/cache recovery, while `7307129d2` supplies the optional-source failure regressions. Takeover `5be02d007` and merge `254b9b62d` retain both. Goal: keep the seeker's company/referral path useful when optional job data fails (L1/L6). No policy change; the picker-observed light-7 incident hold allows branch builds but only its registered repair may land. Protected CI, canonical recovery and Sentry observation are distinct proof.
 
 **10/10 precheck (D-437):** At the search moment, a seeker expects a useful fallback when an optional part fails, one retry and truthful server/offline copy, with keyboard and screen-reader access on desktop (1280) and phone (390).
 
@@ -62,5 +67,13 @@ No schema, money or sign-in change.
 
 In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. If there is a server issue, paste its title and first stack line to any session. It names the exact failing part.
 
+## Local recovery proof (December 12)
+
+- Before implementation, `server/search.test.ts` reproduced 6 inherited failures (76 passed); the added boundary cases reproduced 22 failures with those same 76 controls passing.
+- `pnpm exec vitest run server/search.test.ts server/searchRecovery.test.ts`: 132 passed (98 search + 34 recovery).
+- Related website/location/place/title suites: 149 passed across 10 files, including the 9 loader/startup tests; total server verification is 281 tests across 12 files.
+- `pnpm check`: exit 0 on the integrated server/client source. A server-only esbuild also passed. The inherited server test's 525 expect-related calls were retained with zero missing assertions.
+- Full production build, client/browser evidence, required CI, canonical release and the post-release Sentry observation are separate acceptance below. No production fault was injected.
+
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — takeover `5be02d007` preserves warm-up/recoverable loaders (`90dce9795`); current main `cdb128a7c3` integrated with both startup imports; 3 inherited loader/startup suites pass (9 tests); optional-source/client repair, full integrated checks, captures, protected CI, canonical release and Sentry observation pending.
+P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — D-499 server recovery implemented on integration `254b9b62d`; 281 server tests, integrated typecheck and server bundle pass; client/browser proof, full build, protected CI, canonical release and Sentry observation pending.
