@@ -45,6 +45,8 @@ beforeEach(() => {
   onlineManager.setOnline(true);
   window.history.replaceState(null, "", "/jobs");
   localStorage.clear();
+  // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 
