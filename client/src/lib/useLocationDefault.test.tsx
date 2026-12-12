@@ -40,4 +40,13 @@ describe("country default for the location box (D-514)", () => {
     expect(screen.getByTestId("loc").textContent).toBe("(none)");
     expect(readPreferredLocationSource()).toBeNull();
   });
+  it("asks once per page load even when the lookup fails and several readers mount", async () => {
+    vi.mocked(fetch).mockResolvedValue(json({ error: "x" }, 503));
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    const view = render(<QueryClientProvider client={client}><Probe /><Probe /></QueryClientProvider>);
+    await waitFor(() => expect(fetch).toHaveBeenCalledTimes(1));
+    view.rerender(<QueryClientProvider client={client}><Probe /><Probe /><Probe /></QueryClientProvider>);
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(fetch).toHaveBeenCalledTimes(1);
+  });
 });

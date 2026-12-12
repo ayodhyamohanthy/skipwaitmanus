@@ -26,8 +26,12 @@ export function useDefaultedPreferredLocation(): string {
     enabled: needsDefault,
     staleTime: Infinity,
     gcTime: Infinity,
-    // Optional: a failed lookup leaves the box empty (jobs everywhere), never an error.
+    // Optional: a failed lookup leaves the box empty (jobs everywhere), never an error,
+    // and is asked once per page load, not again on every component that mounts.
     retry: false,
+    retryOnMount: false,
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
   });
   const place = query.data?.place ?? null;
   useEffect(() => {
