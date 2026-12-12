@@ -5,6 +5,8 @@ import { sql, type SQL } from "drizzle-orm";
 import { describe, expect, it, vi } from "vitest";
 import { jobFunctionSchema } from "../shared/jobFunctions";
 import { JOBS_RESULTS_MAX_OFFSET, jobsResultsQuerySchema } from "../shared/jobsResults";
+import { createGazetteer, gazetteerSchema } from "./gazetteer";
+import { createJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 import {
   buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
   JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
@@ -32,12 +34,30 @@ const row = (id = 1) => ({
   publishedAt: new Date("2026-12-01T12:00:00.000Z"),
 });
 
+const placeResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
+  version: 1, attribution: "Place data: GeoNames", license: "https://creativecommons.org/licenses/by/4.0/",
+  modified: "Filtered, normalized and coordinates rounded to two decimals.",
+  sources: [
+    { file: "cities15000.zip", url: "https://download.geonames.org/export/dump/cities15000.zip", sha256: "b".repeat(64) },
+    { file: "admin1CodesASCII.txt", url: "https://download.geonames.org/export/dump/admin1CodesASCII.txt", sha256: "b".repeat(64) },
+    { file: "countryInfo.txt", url: "https://download.geonames.org/export/dump/countryInfo.txt", sha256: "b".repeat(64) },
+  ],
+  places: [
+    { kind: "country", id: 1, name: "Ireland", asciiName: "Ireland", aliases: ["Ireland", "IE"], countryCode: "IE", population: 5_000_000 },
+    { kind: "country", id: 2, name: "India", asciiName: "India", aliases: ["India", "IN"], countryCode: "IN", population: 1_400_000_000 },
+    { kind: "region", id: 10, name: "Leinster", asciiName: "Leinster", aliases: [], countryCode: "IE", regionCode: "IE.L", population: 0 },
+    { kind: "region", id: 11, name: "Karnataka", asciiName: "Karnataka", aliases: [], countryCode: "IN", regionCode: "IN.19", population: 0 },
+    { kind: "city", id: 100, name: "Dublin", asciiName: "Dublin", aliases: [], countryCode: "IE", regionCode: "IE.L", population: 1_024_027, latitude: 53.35, longitude: -6.26, featureCode: "PPL" },
+    { kind: "city", id: 101, name: "Bengaluru", asciiName: "Bengaluru", aliases: ["Bangalore"], countryCode: "IN", regionCode: "IN.19", population: 8_495_492, latitude: 12.97, longitude: 77.59, featureCode: "PPL" },
+  ],
+})));
+
 function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; vocabulary?: object[] } = {}) {
   const replies: object[] = [
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
     ...(options.facets ?? [
-      [{ value: "London", count: "1200" }],
+      [{ locations: '["London"]', workMode: "hybrid", count: "1200" }],
       [{ slug: "acme", name: "Acme", count: "1250" }],
       [{ value: "hybrid", count: 1300 }],
       [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
@@ -55,7 +75,7 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
   const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds };
   const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
   const database: JobExplorerDatabase = { readSnapshot };
-  return { store: createJobExplorerStore({ database: async () => database, now: () => now }), execute, presentCompanyIds, readSnapshot };
+  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute, presentCompanyIds, readSnapshot };
 }
 
 describe("job explorer SQL plan", () => {
@@ -169,6 +189,29 @@ describe("job explorer store", () => {
     expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
   });
 
+  it("FIRSTVISIT-location-facets: reads each distinct location list once and offers one option per place", () => {
+    const statement = render(buildJobExplorerQueries(query(), now).facets.locations).sql;
+    expect(statement).toContain("ANY_VALUE(j.locations) AS locations");
+    expect(statement).toContain("GROUP BY SHA2(j.locations, 256), j.workMode");
+    expect(statement).not.toContain("JSON_TABLE");
+  });
+
+  it("FIRSTVISIT-location-facets: groups spellings of one place, counts each job once and drops placeholders", async () => {
+    const test = fixture({ facets: [[
+      { locations: '["Dublin, IE"]', workMode: "onsite", count: 3 },
+      { locations: '["Dublin, Ireland","LOCATION"]', workMode: "hybrid", count: "2" },
+      { locations: '["LOCATION"]', workMode: "onsite", count: 4 },
+      { locations: '["Bengaluru","Bangalore, India"]', workMode: "remote", count: 5 },
+    ], [], [], [], [], []] });
+    const { locations } = (await test.store.results(query())).facets;
+    expect(Object.keys(locations).some(label => /location/i.test(label))).toBe(false);
+    const dublin = Object.entries(locations).filter(([label]) => label.startsWith("Dublin"));
+    expect(dublin).toHaveLength(1);
+    expect(dublin[0]?.[1]).toBe(5);
+    expect(Object.entries(locations).filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 5]]);
+    expect(locations.India).toBeUndefined();
+  });
+
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
@@ -212,7 +255,10 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
     { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
-    { facets: [[{ value: "London", count: "NaN" }], [], [], [], [], []] },
+    { facets: [[{ locations: '["London"]', workMode: "hybrid", count: "NaN" }], [], [], [], [], []] },
+    { facets: [[{ locations: "broken-json", workMode: "hybrid", count: 1 }], [], [], [], [], []] },
+    { facets: [[{ value: "London", count: 1 }], [], [], [], [], []] },
+    { facets: [[], [{ slug: "acme", name: "Acme", count: "NaN" }], [], [], [], []] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
     await expect(fixture(options).store.results(query())).rejects.toThrow();
   });
@@ -251,7 +297,7 @@ describe("job explorer store", () => {
     const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
     const transaction = vi.fn(async <T>(read: (tx: Pick<JobExplorerSnapshot, "execute">) => Promise<T>) => read({ execute: empty.execute }));
     connection.getDb.mockResolvedValue({ transaction });
-    await expect(createJobExplorerStore({ now: () => now }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
+    await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
     expect(empty.execute).toHaveBeenCalledTimes(8);
     connection.getDb.mockResolvedValue(null);
@@ -262,7 +308,7 @@ describe("job explorer store", () => {
     const execute = vi.fn(async (_statement: SQL): Promise<object> => { throw new Error("SQL connection lost"); });
     const presentCompanyIds = vi.fn(async (): Promise<ReadonlySet<number>> => new Set());
     const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds }) };
-    await expect(createJobExplorerStore({ database: async () => database }).results(query())).rejects.toThrow("SQL connection lost");
+    await expect(createJobExplorerStore({ database: async () => database, places: async () => placeResolver }).results(query())).rejects.toThrow("SQL connection lost");
     expect(execute).toHaveBeenCalledTimes(1);
     expect(presentCompanyIds).not.toHaveBeenCalled();
   });

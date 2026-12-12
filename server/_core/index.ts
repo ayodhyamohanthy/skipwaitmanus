@@ -3,6 +3,7 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 
 initServerSentry();
@@ -58,6 +59,7 @@ import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
+import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
@@ -118,6 +120,7 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
+import { registerCompanySlugRedirects } from "../companySlugAliases";
 import { registerReviewerLoginRoutes } from "./reviewerLogin";
 import { sessionRenewal } from "./sessionRenewal";
 import { registerPaymentRoutes, findRazorpayOrdersByReceipt, paypalConfigured, razorpayConfigured, razorpayOrderInPaise } from "../payments";
@@ -172,6 +175,8 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
+  // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
+  registerInviteUnfurlRoutes(app);
   // Every API 5xx must reach Sentry and the owner, sign-in and webhooks included.
   app.use(httpErrorCaptureMiddleware);
   app.use(materialErrorAlertMiddleware);
@@ -276,6 +281,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
   registerLocationRoutes(app);
+  // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
+  registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
@@ -464,6 +471,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // captured by Sentry (when configured) before the final handlers respond.
   app.use(markErrorReported);
   app.use(sentryErrorMiddleware);
+  // EXPLORE-clean-slugs: a retired /explore address 301s to the company's current one before the SPA answers.
+  registerCompanySlugRedirects(app);
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     // API catch-all: unmatched /api/* paths return JSON 404 instead of SPA HTML

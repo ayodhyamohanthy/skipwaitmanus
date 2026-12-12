@@ -344,3 +344,22 @@ describe("GET /api/companies/search company-name typos (SEARCH-company-typos, D-
     expect(Object.keys(r.body).sort()).toEqual(["companies", "discovered", "discoveryState"]);
   });
 });
+
+describe("EXPLORE-clean-slugs retired company addresses", () => {
+  const retired = "wipro-com-0123456789abcdef";
+
+  it("answers the current slug for a retired address and 404s a current one", async () => {
+    const { app } = appWith({ retiredSlugTarget: async slug => (slug === retired ? "wipro" : undefined) });
+    await request(app).get(`/api/companies/${retired}/alias`).expect(200).expect({ slug: "wipro" });
+    await request(app).get("/api/companies/wipro/alias").expect(404);
+  });
+
+  it("serves the renamed company from the old address so an old link still reads as a page", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async slug => (slug === "wipro" ? wipro : undefined),
+      retiredSlugTarget: async () => "wipro",
+    });
+    const response = await request(app).get(`/api/companies/${retired}`).expect(200);
+    expect(response.body.company.slug).toBe("wipro");
+  });
+});

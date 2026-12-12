@@ -129,6 +129,24 @@ export function deriveCompanySlug(name: string): string {
   return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
 }
 
+/**
+ * The readable slug a company's own page uses: its name, or the domain's base label when the name
+ * slugifies empty. Never carries a machine hash; uniqueness is resolved by the caller with
+ * `suffixedCompanySlug`, because a duplicate slug is a directory fact only the database knows.
+ */
+export function cleanCompanySlug(name: string, domain = ""): string {
+  const fromName = deriveCompanySlug(name);
+  if (fromName) return fromName;
+  return deriveCompanySlug(domain.split(".")[0] ?? "") || "company";
+}
+
+/** `base` for n <= 1, else `base-2`, `base-3`, ... kept inside the 48-character column. */
+export function suffixedCompanySlug(base: string, n: number): string {
+  if (n <= 1) return base;
+  const suffix = `-${n}`;
+  return `${base.slice(0, 48 - suffix.length).replace(/-+$/, "")}${suffix}`;
+}
+
 /** "Go Neutrinos" -> "GN", "Merkle" -> "M". Admins may override (skipwait.me is "SW"). */
 export function deriveCompanyInitials(name: string): string {
   const words = name.trim().split(/\s+/).filter(word => /[a-z0-9]/i.test(word));

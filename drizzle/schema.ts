@@ -162,6 +162,21 @@ const continuityUtf8Varchar = customType<{ data: string; driverData: string; con
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
 
+// 0135: session-chain revocations are additive storage. Readiness checks the
+// exact deployed contract; startup reconciliation never creates or alters it.
+export const sessionRevocations = mysqlTable("sessionRevocations", {
+  sessionChainId: continuityAsciiChar("sessionChainId", { length: 36 }).notNull().primaryKey(),
+  userId: int("userId").notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }).notNull(),
+  reason: mysqlEnum("reason", ["logout"]).notNull(),
+}, table => [
+  index("session_revocations_user_idx").on(table.userId),
+  foreignKey({ name: "session_revocations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("session_revocations_user_ck", sql`userId > 0`),
+  check("session_revocations_uuid_ck", sql`REGEXP_LIKE(sessionChainId, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')`),
+  check("session_revocations_reason_ck", sql`reason = 'logout'`),
+]);
+
 export const identityEmailOwners = mysqlTable("identityEmailOwners", {
   normalizedVerifiedEmail: continuityUtf8Varchar("normalizedVerifiedEmail", { length: 320 }).notNull().primaryKey(),
   canonicalPersonId: int("canonicalPersonId").notNull(),
@@ -470,6 +485,15 @@ export const companyDomains = mysqlTable("companyDomains", {
   isPrimary: boolean("isPrimary").default(false).notNull(),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_domains_domain_unique").on(table.domain), index("company_domains_company_idx").on(table.companyId)]);
+
+// EXPLORE-clean-slugs (0149): a retired company slug keeps resolving to its company, so an address
+// that was public once still lands on the page. Written only by the slug rename migration; read by
+// the /explore/:slug redirect. `retiredSlug` is the whole key: one company may retire several.
+export const companySlugAliases = mysqlTable("companySlugAliases", {
+  retiredSlug: varchar("retiredSlug", { length: 64 }).primaryKey(),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).defaultNow().notNull(),
+}, table => [index("company_slug_aliases_company_idx").on(table.companyId)]);
 
 // D-099 slice A (D-374, 0127): one current, sourced referral-bonus figure per
 // company, entered by an admin who read it on the employer's own site. The
@@ -1120,6 +1144,10 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   resultingRevision: int("resultingRevision").notNull(),
   // Optional portal reference recorded on mark-as-referred (queue task 16).
   referenceId: varchar("referenceId", { length: 64 }),
+  // REFER-honest-vouch (0148, D-511): the accepting referrer's answer to "How do you know this person?" on a
+  // genuine pending -> approved acceptance (shared/referralVouch.ts admits known_work | profile_match). NULL is
+  // unanswered: every older event, and every non-acceptance event.
+  vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
 

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { isPostApprovalReferralStatus, referralStatuses } from "./referral";
+import { readStoredVouchBasis, VOUCH_QUESTION, vouchFormAnswer } from "./referralVouch";
 
 /** REFER-packet (D-456): a source switch, kept off until its release acceptance. */
 export const REFERRAL_PACKET_ENABLED = false;
@@ -11,6 +12,8 @@ const sourceSchema = z.object({
   candidateName: z.string().nullish(),
   targetRoleUrl: z.string().nullish(),
   pitch: z.string().nullish(),
+  /** REFER-honest-vouch: the accepting referrer's stored answer; anything outside the contract reads as unanswered. */
+  vouchBasis: z.string().nullish(),
   attachments: z.array(z.object({
     id: z.number().int().positive(), fileName: z.string().min(1), url: z.string().nullish(),
   })),
@@ -18,7 +21,7 @@ const sourceSchema = z.object({
 
 export const referralPacketSchema = z.strictObject({
   fields: z.array(z.strictObject({
-    key: z.enum(["name", "job", "reasons"]),
+    key: z.enum(["name", "job", "relationship", "reasons"]),
     label: z.string().min(1),
     value: z.string().min(1),
   })),
@@ -53,6 +56,10 @@ export function buildReferralPacket(source: object, viewerId: number | null | un
   const reasons = data.pitch?.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 2).join("\n");
   if (name) fields.push({ key: "name", label: "Full name", value: name });
   if (job) fields.push({ key: "job", label: "Job link", value: job });
+  // The employer form's own question, answered in the referrer's own words at acceptance (D-511); a legacy
+  // acceptance has no answer, and none is invented.
+  const vouch = readStoredVouchBasis(data.vouchBasis);
+  if (vouch) fields.push({ key: "relationship", label: VOUCH_QUESTION, value: vouchFormAnswer(vouch) });
   if (reasons) fields.push({ key: "reasons", label: "Seeker’s reasons", value: reasons });
   const resume = data.attachments.find(file => /\.(pdf|docx?|png|jpe?g)$/i.test(file.fileName));
   return referralPacketSchema.parse({

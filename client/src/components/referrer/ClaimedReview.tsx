@@ -6,6 +6,8 @@ import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/kit/button";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
+import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "./VouchChoice";
+import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
 // acceptance a file is named, and linked while the referrer's document access is active (url null once it ended).
@@ -30,7 +32,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, onDecide }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -38,6 +40,9 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   setMessage: (value: string) => void;
   deciding: boolean;
   error: string;
+  /** REFER-honest-vouch (D-511): approving needs the referrer's explicit answer; neither is preselected. */
+  vouch: VouchBasis | null;
+  setVouch: (next: VouchBasis) => void;
   onDecide: (approved: boolean) => void;
 }) {
   const candidate = request.candidateName || "Candidate";
@@ -64,7 +69,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
             <span>Note for the Job Seeker <span className="font-normal text-muted-foreground">(optional)</span></span>
             <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-background p-3 text-sm font-normal outline-none focus:border-primary" />
           </label>
-          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
+          <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
+          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding || !vouch} title={!vouch ? VOUCH_CHOICE_REQUIRED : undefined} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
           <Button type="button" variant="outline" className="mt-3 w-full" disabled={deciding} onClick={() => onDecide(false)}>Decline respectfully</Button>
         </aside>
       </section>

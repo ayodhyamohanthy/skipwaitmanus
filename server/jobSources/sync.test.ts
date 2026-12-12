@@ -588,6 +588,14 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(row).toMatchObject({ externalId: "31", applyUrl: short.applyUrl, snippet: "Build things." });
   });
 
+  it("FIRSTVISIT-location-facets: drops placeholder places like LOCATION, keeping real ones and the raw text as sent", () => {
+    const row = toUpsert(verified, { ...short, rawLocation: "LOCATION", locations: ["LOCATION", "Dublin, IE", "TBD", " n/a "] });
+    expect(row.locations).toEqual(["Dublin, IE"]);
+    expect(row.rawLocation).toBe("LOCATION");
+    expect(toUpsert(verified, { ...short, locations: ["Location"] }).locations).toEqual([]);
+    expect(toUpsert(verified, { ...short, locations: ["Remote", "Locations Hub"] }).locations).toEqual(["Remote", "Locations Hub"]);
+  });
+
   it("leaves text that fits exactly as the provider sent it, counted in characters, not UTF-16 units", () => {
     const atTheLimit = wordsOf(300, "Engineer");
     for (const text of ["Software Engineer", atTheLimit]) expect(toUpsert(verified, { ...short, title: text }).title).toBe(text);

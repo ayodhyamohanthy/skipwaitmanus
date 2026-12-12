@@ -1,6 +1,7 @@
 import { WorkOS } from "@workos-inc/node";
 import { isAdministratorEmail } from "./adminIdentity";
-import { revokeHostedSessions } from "./hostedSessionRevoke";
+import { revokeHostedSession } from "./hostedSessionRevoke";
+import { captureServerError } from "../sentry";
 import { registerSeekerEmailCodeRoutes } from "./seekerEmailCode";
 import { HOSTED_LINK_COOKIE, readHostedLink, revokeLinkedHostedSession, signHostedLink } from "./hostedAccountSwitch";
 import { COOKIE_NAME } from "@shared/const";
@@ -16,6 +17,8 @@ import { resolveDevIdentity, type DevIdentity, type DevEmailAddress } from "./de
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthMethod } from "../authEvents";
 import { getSessionCookieOptions } from "./cookies";
+import { requestIp } from "./passwordLimits";
+import { allowSignOut, SIGN_OUT_RATE_LIMITED } from "./signOutLimit";
 import { ENV } from "./env";
 import { completeContinuityGoogleLink, completeWorkosLogin, isContinuityLinkCallbackState, resolveWorkosOpenId, type ContinuityGoogleLinkDispatch } from "./workosSession";
 import { registerPasswordAuthRoutes, type PasswordRouteOptions } from "./passwordAuthRoutes";
@@ -458,28 +461,33 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
 
     app.post("/api/auth/workos/logout", async (req, res) => {
       const token = req.headers.cookie?.match(/(?:^|;\s*)app_session_id=([^;]+)/)?.[1];
-      const { sdk } = await import("./sdk");
-      // Resolve who is signing out from their own valid session only, never from client-supplied ids.
-      let hostedUserIds: string[] = [];
-      let signedOutUserId: number | undefined;
-      try {
-        const session = await sdk.verifySession(token);
-        const account = session ? await db.getUserByOpenId(session.openId) : undefined;
-        signedOutUserId = account?.id;
-        if (account) hostedUserIds = await db.listWorkosSubjectsForUser(account.id);
-      } catch { hostedUserIds = []; }
-      if (signedOutUserId !== undefined) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId: signedOutUserId });
-      // D-057 §0b.3: mark this account's step-up proofs revoked for the audit trail (the revocation below already ends them).
-      await revokeReferrerStepUpsForSessionToken(token);
-      await sdk.revokeSession(token);
-      if (hostedUserIds.length) {
-        const outcome = await revokeHostedSessions(workos.userManagement as never, hostedUserIds, { log: message => console.warn("[workos-logout]", message) }).catch(() => ({ revoked: 0, failed: 1 }));
-        if (outcome.failed) console.warn("[workos-logout]", { hostedSessionsRevoked: outcome.revoked, failed: outcome.failed });
+      res.set("Cache-Control", "no-store");
+      // The visitor's own address (D-491 (2)); an unreadable one gets no shared bucket. Spent before any session or provider work.
+      const clientIp = requestIp(req);
+      if (clientIp !== "unknown" && !allowSignOut(clientIp)) {
+        res.status(429).json(SIGN_OUT_RATE_LIMITED);
+        return;
       }
-      res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
-      res.clearCookie("workos_session", getSessionCookieOptions(req));
-      res.clearCookie(HOSTED_LINK_COOKIE, hostedLinkCookieOptions(req));
-      res.json({ signedOut: true });
+      try {
+        const { sdk } = await import("./sdk");
+        await revokeReferrerStepUpsForSessionToken(token);
+        // The durable receipt also returns signed cleanup claims on replay.
+        // Keep the cookie until both legs finish so a lost provider response can
+        // retry this exact device without enumerating another device's sessions.
+        const session = await sdk.revokeSession(token);
+        await revokeHostedSession(workos.userManagement, session?.sid);
+        if (session) {
+          const account = await db.getUserByOpenId(session.openId);
+          if (account) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId: account.id });
+        }
+        res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
+        res.clearCookie("workos_session", getSessionCookieOptions(req));
+        res.clearCookie(HOSTED_LINK_COOKIE, hostedLinkCookieOptions(req));
+        res.json({ signedOut: true });
+      } catch {
+        captureServerError(new Error("SIGN_OUT_FAILED"), { route: "/api/auth/workos/logout", code: "sign_out_failed" });
+        res.status(503).json({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+      }
     });
   };
 }

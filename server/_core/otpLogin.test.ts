@@ -2,10 +2,11 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
-  verifyCode: vi.fn(), checkCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(),
+  verifyCode: vi.fn(), checkCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(), revokeStepUps: vi.fn(), capture: vi.fn(),
 }));
+vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../authEvents", () => ({ recordAuthEvent: mocks.recordAuthEvent }));
-vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: vi.fn() }));
+vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: mocks.revokeStepUps }));
 vi.mock("../workEmailOtp", () => ({ workEmailOtpService: { verifyCode: mocks.verifyCode, checkCode: mocks.checkCode, sendCode: mocks.sendCode } }));
 /** The typed check answers from the boolean mock, so each test still sets only verifyCode. */
 const checkFromVerify = () => mocks.checkCode.mockImplementation(async (...args: unknown[]) => ((await mocks.verifyCode(...args)) ? { status: "ok" } : { status: "wrong" }));
@@ -50,6 +51,71 @@ describe("referrer OTP login completion", () => {
     mocks.resolveLoginIdentity.mockResolvedValue(existing); mocks.createSessionToken.mockRejectedValue(new Error("ACCOUNT_NOT_ACTIVE"));
     const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
     expect(response.status).toBe(403); expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+});
+
+describe("referrer OTP per-device logout", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach(mock => mock.mockReset());
+    mocks.verifySession.mockImplementation(async (token: string | undefined) => token === "device-A" ? { openId: "workemail_employee@acme.com", ssid: "chain-A" } : null);
+    mocks.getUserByOpenId.mockResolvedValue({ id: 7 });
+  });
+
+  it("revokes only the cookie presented, after its step-up and before the success event", async () => {
+    const response = await request(app()).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ signedOut: true });
+    expect(mocks.revokeSession).toHaveBeenCalledExactlyOnceWith("device-A");
+    expect(mocks.revokeStepUps).toHaveBeenCalledExactlyOnceWith("device-A");
+    expect(mocks.revokeStepUps.mock.invocationCallOrder[0]).toBeLessThan(mocks.revokeSession.mock.invocationCallOrder[0]);
+    expect(mocks.recordAuthEvent.mock.invocationCallOrder[0]).toBeGreaterThan(mocks.revokeSession.mock.invocationCallOrder[0]);
+    expect(response.headers["set-cookie"]?.join(";")).toContain("app_session_id=;");
+  });
+
+  it("retains cookies and reports a safe retry when durable revocation fails", async () => {
+    mocks.revokeSession.mockRejectedValueOnce(new Error("SQL device-A employee@acme.com secret-token"));
+    const server = app();
+    const failed = await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A");
+    expect(failed.status).toBe(503);
+    expect(failed.body).toEqual({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+    expect(failed.headers["set-cookie"]).toBeUndefined();
+    expect(mocks.recordAuthEvent).not.toHaveBeenCalled();
+    expect(mocks.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "SIGN_OUT_FAILED" }), { route: "/api/auth/otp/logout", code: "sign_out_failed" });
+    expect(JSON.stringify([failed.body, mocks.capture.mock.calls])).not.toMatch(/SQL|device-A|employee@|secret-token/);
+    const retried = await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A");
+    expect(retried.status).toBe(200);
+    expect(retried.body).toEqual({ signedOut: true });
+    expect(mocks.revokeSession.mock.calls).toEqual([["device-A"], ["device-A"]]);
+    expect(mocks.recordAuthEvent).toHaveBeenCalledTimes(1);
+  });
+
+  it("limits sign-out to the same per-network allowance before any step-up or session work", async () => {
+    // A fresh minute, so earlier tests in this file do not count against this network.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(Date.now() + 120_000);
+    try {
+      const server = app();
+      for (let call = 0; call < 60; call += 1) expect((await request(server).post("/api/auth/otp/logout")).status).toBe(200);
+      mocks.revokeSession.mockClear(); mocks.revokeStepUps.mockClear(); mocks.verifySession.mockClear();
+      const limited = await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A");
+      expect(limited.status).toBe(429);
+      expect(limited.headers["cache-control"]).toBe("no-store");
+      expect(limited.body).toEqual({ error: "Too many sign-out attempts from this network. Wait a minute and try again.", code: "sign_out_rate_limited" });
+      expect(limited.headers["set-cookie"]).toBeUndefined();
+      expect(mocks.revokeStepUps).not.toHaveBeenCalled();
+      expect(mocks.revokeSession).not.toHaveBeenCalled();
+      expect(mocks.verifySession).not.toHaveBeenCalled();
+      vi.setSystemTime(Date.now() + 61_000);
+      expect((await request(server).post("/api/auth/otp/logout").set("Cookie", "app_session_id=device-A")).status).toBe(200);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("keeps no-cookie logout idempotent without writing a success event", async () => {
+    const response = await request(app()).post("/api/auth/otp/logout");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ signedOut: true });
+    expect(mocks.revokeSession).toHaveBeenCalledWith(undefined);
+    expect(mocks.recordAuthEvent).not.toHaveBeenCalled();
   });
 });
 

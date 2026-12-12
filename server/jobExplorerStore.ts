@@ -10,7 +10,9 @@ import {
 import { buildJobTitleTermGroups, buildPhraseCollapsedGroups } from "../shared/jobTitleTerms";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
+import { jobPlaceFacets } from "./jobPlaceFacets";
 import { jobPlaceFilter } from "./jobPlaceFilter";
+import { loadJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 
 export class JobExplorerUnavailableError extends Error {
   constructor() { super("Job search is unavailable right now"); this.name = "JobExplorerUnavailableError"; }
@@ -30,6 +32,8 @@ export interface JobExplorerStore {
 export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
   now?: () => Date;
+  /** The place resolver behind the location filter and its facet (bundled gazetteer by default). */
+  places?: () => Promise<JobPlaceResolver>;
 }
 // REPEATABLE READ establishes one snapshot at the first SELECT below. Avoid combining
 // WITH CONSISTENT SNAPSHOT with READ ONLY: this Drizzle version omits MySQL's comma.
@@ -107,9 +111,10 @@ export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, loca
   return {
     total: sql`SELECT COUNT(*) AS total ${source} WHERE ${where}`,
     facets: {
-      locations: sql`SELECT l.value COLLATE utf8mb4_bin AS value, COUNT(DISTINCT j.id) AS count ${source}
-        CROSS JOIN JSON_TABLE(j.locations, '$[*]' COLUMNS(value VARCHAR(120) PATH '$' ERROR ON ERROR)) AS l
-        WHERE ${predicates(query, now, "locations", locationFilter)} GROUP BY l.value COLLATE utf8mb4_bin`,
+      // Each distinct stored location list once (FIRSTVISIT-location-facets): the resolver groups them by place.
+      // Hashing the whole TEXT keeps lists apart that a prefix sort would merge.
+      locations: sql`SELECT ANY_VALUE(j.locations) AS locations, j.workMode AS workMode, COUNT(DISTINCT j.id) AS count ${source}
+        WHERE ${predicates(query, now, "locations", locationFilter)} GROUP BY SHA2(j.locations, 256), j.workMode`,
       companies: sql`SELECT c.slug AS slug, c.name AS name, COUNT(DISTINCT j.id) AS count ${source}
         WHERE ${predicates(query, now, "companies", locationFilter)}
         GROUP BY c.id, c.slug, c.name ORDER BY count DESC, c.name ASC`,
@@ -134,12 +139,14 @@ const count = z.union([
 const countRow = z.strictObject({ value: z.string(), count });
 const companyCountRow = z.strictObject({ slug: z.string(), name: z.string(), count });
 const totalRow = z.strictObject({ total: count });
+const storedLocations = z.string().transform((text, ctx) => {
+  try { return JSON.parse(text); }
+  catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
+});
+const locationFacetRow = z.strictObject({ locations: storedLocations.pipe(z.array(z.string())), workMode: z.string(), count });
 const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
   companyId: z.number().int().positive(),
-  locations: z.string().transform((text, ctx) => {
-    try { return JSON.parse(text); }
-    catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations JSON" }); return z.NEVER; }
-  }).pipe(jobsResultsJobSchema.shape.locations),
+  locations: storedLocations.pipe(jobsResultsJobSchema.shape.locations),
   // Raw Drizzle execute() preserves MySQL TIMESTAMP strings rather than mapping Dates.
   // Parse that exact UTC storage format at this boundary; malformed dates still fail closed.
   publishedAt: z.union([
@@ -161,6 +168,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
       const now = (options.now ?? (() => new Date()))();
       const database = await (options.database ?? productionDatabase)();
       if (!database) throw new JobExplorerUnavailableError();
+      const places = await (options.places ?? loadJobPlaceResolver)();
       return database.readSnapshot(async snapshot => {
         let locationFilter: SQL | undefined;
         if (query.location) {
@@ -169,7 +177,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           const vocabulary = rows(z.strictObject({ locations: z.string(), workMode: z.string() }), await snapshot.execute(sql`
             SELECT DISTINCT j.locations AS locations, j.workMode AS workMode ${source}
             WHERE ${predicates(jobsResultsQuerySchema.parse({ q: query.q }), now)}`));
-          locationFilter = await jobPlaceFilter(query.location, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` });
+          locationFilter = await jobPlaceFilter(query.location, vocabulary, { locations: sql`j.locations`, workMode: sql`j.workMode` }, places);
         }
         const plan = buildJobExplorerQueries(query, now, locationFilter);
         const totals = rows(totalRow, await snapshot.execute(plan.total));
@@ -187,7 +195,7 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
           return values;
         };
         const facets = {
-          locations: await facet(plan.facets.locations),
+          locations: jobPlaceFacets(rows(locationFacetRow, await snapshot.execute(plan.facets.locations)), places),
           companies: await companyFacet(plan.facets.companies),
           workModes: await facet(plan.facets.workModes),
           levels: await facet(plan.facets.levels), functions: await facet(plan.facets.functions),

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useInfiniteQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
@@ -11,8 +11,18 @@ import { JobsResultsList } from "./JobsResultsList";
 import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
+import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
+
+/** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
+export function jobsAlertFilters(filters: Filters) {
+  const omitted = [filters.level ? "level" : null, filters.function ? "function" : null, filters.posted ? "date posted" : null]
+    .filter((name): name is string => name !== null);
+  return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
+}
 
 export default function JobsResultsPage() {
   const { isSignedIn, openSignIn } = useAuth();
@@ -24,12 +34,27 @@ export default function JobsResultsPage() {
   useEffect(() => {
     applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
   }, []);
+  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
+  // country when they never chose one; a link that names a location, or any filter change, wins.
+  // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.
+  const { location: preferred, settling } = useDefaultedPreferredLocationState();
+  const preferredSource = usePreferredLocationSource();
+  const locationTouched = useRef(nav.filters.location !== undefined);
+  const [defaulted, setDefaulted] = useState<string | null>(null);
+  const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
+  const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  useEffect(() => {
+    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
+    catch { /* An unusable saved value leaves the search unfiltered. */ }
+  }, [preferred, nav]);
   const results = useInfiniteQuery({
     queryKey: ["jobs-results", nav.filters],
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) => fetchJobsResultsPage({ ...nav.filters, offset: pageParam }, signal),
     getNextPageParam: page => page.nextOffset ?? undefined,
-    enabled: !nav.error && online,
+    enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
@@ -38,7 +63,11 @@ export default function JobsResultsPage() {
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : jobs.find(job => job.id === nav.selectedId);
   const changeFilters = (filters: Filters) => {
-    try { nav.filter(filters); setNotice(""); }
+    locationTouched.current = true;
+    try {
+      nav.filter(filters); setNotice("");
+      if (nav.filters.location && !filters.location) savePreferredLocation("");
+    }
     catch { setNotice("Use up to 200 characters in your search and choose filters from the list."); }
   };
   const paste = () => {
@@ -61,6 +90,10 @@ export default function JobsResultsPage() {
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
+      {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
+        Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}
+        <GoalButton variant="ghost" flush onClick={() => changeFilters({ ...nav.filters, location: undefined })}>Show jobs everywhere</GoalButton>
+      </p> : null}
       {notice && !selected ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{notice}</p> : null}
       {nav.error ? <GoalEmptyState title={nav.error} action={{ label: "Reset search", onClick: reset }} /> : <>
         {paused ? <p role="status" className="mt-4 text-g-meta text-g-ink">{first ? "You’re offline. Showing cached results; job details and counts may have changed." : "You’re offline. Connect to load jobs for this search. Your filters are kept."}</p> : null}
@@ -68,6 +101,7 @@ export default function JobsResultsPage() {
         {results.isError ? paused ? <div role="alert" className="mt-4 text-g-meta text-g-ink"><p>{JOBS_RESULTS_LOAD_ERROR}</p><GoalButton className="min-h-11" disabledReason="Connect to retry" onClick={retry}>Try again</GoalButton></div> : <GoalErrorState className="mt-4" title={JOBS_RESULTS_LOAD_ERROR} body={first ? "Your loaded results are still here." : "Your search and filters are kept. This is not a zero-match result."} retry={{ label: "Try again", onClick: retry }} /> : null}
         {first ? <>
           <p role="status" className="my-4 text-g-meta text-g-ink-2"><GoalNum>{first.total.toLocaleString()}</GoalNum> {first.total === 1 ? "role" : "roles"} match this search.</p>
+          <SaveSearchAlertButton filters={jobsAlertFilters(nav.filters)} />
           {jobs.length === 0 ? <>
             <GoalEmptyState title="No jobs match this search." body="Try fewer filters, a broader title, or another location." action={{ label: "Reset search", onClick: reset }} />
             <GoalNextStep reason="Have the employer’s job link? Continue to review your referral request and its cost."><GoalButton variant="primary" touch="large" className="mt-4" onClick={paste}>Paste a job link</GoalButton></GoalNextStep>
