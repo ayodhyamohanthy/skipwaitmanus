@@ -592,7 +592,9 @@
         "client/src/pages/goal/admin-ops/unmatchedCompanyDomains.test.tsx",
         "e2e/domain-family-routing-ui.e2e.ts",
         "design/goal-ui/captures/audit-domain-family-routing/",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/askInviteClaim.test.ts",
+        "server/askInviteReservation.test.ts"
       ],
       "note": "Packet A1. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
