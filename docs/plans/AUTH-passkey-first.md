@@ -127,6 +127,12 @@ Focused verification: `pnpm vitest run client/src/pages/goal/sign-in/postSignInC
 
 Passkey management calls `recordConfirmedPasskeyRemoval` only after the server confirms revoke. It removes that credential's device hint and starts the 30-day cooldown without resetting prior declines; cancellation, failed responses, malformed JSON, network failure and reload leave the policy unchanged until a confirmed retry. Red-first: six failed and 49 passed. After the connection, `pnpm vitest run client/src/pages/passkeyManagement.test.tsx client/src/pages/goal/sign-in/passkeyOfferPolicy.test.ts` passed 55 tests across two files; whitespace checks passed.
 
+## Returning-device presentation checkpoint — Dec 12, 2026
+
+`GoalSeekerForm` now leads confirmed seeker passkey devices with the existing native button on desktop and compact phone email/password forms. Email/code and password remain visible fallbacks with outline styling; the code-entry state hides the biometric and Google actions, and the alternate sheet does not duplicate the primary. The hint is device-local and only leads when the server switch and browser WebAuthn support are both present; referrer hints are ignored.
+
+Focused verification: `pnpm vitest run client/src/pages/goal/sign-in/passkeyFirstSignIn.test.tsx client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx client/src/pages/goal/sign-in/mobileSignIn.test.tsx client/src/components/goal/GoalPasskeySignIn.test.tsx client/src/pages/loginRule.test.tsx client/src/pages/signIn.test.tsx --maxWorkers=2` passed 129 tests across six files (8, 36, 26, 40, 9 and 10); jsdom navigation notices were non-failing. `git diff --check` passed. The prior worker's red-first evidence is unavailable; this checkpoint is green-only. First-sign-in completion wiring, native ceremony, captures, integrated checks and canonical acceptance remain unverified.
+
 ## Status
 
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · 6665 — 2026-12-12 — completion coordinator 52/52 and confirmed-removal policy 55/55 focused tests pass; caller integration, native journey, captures, required CI and canonical acceptance remain unverified.
+- AUTH-passkey-first: in progress — GPT-6.1 Sol · 6665 — 2026-12-12 — returning-device presentation 129/129 focused tests pass; completion coordinator 52/52 and removal policy 55/55 remain green; first-sign-in caller wiring, native journey, captures, required CI and canonical acceptance remain unverified.

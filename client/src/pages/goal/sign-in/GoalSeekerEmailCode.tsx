@@ -27,7 +27,7 @@ async function postJson(path: string, payload: object): Promise<{ ok: boolean; s
   return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry, passwordLinkInline = !compact }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void; /** D-440: false when "Use a password instead" lives under "More ways to sign in". */ passwordLinkInline?: boolean }) {
+export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry, passwordLinkInline = !compact, fallbackPrimary = false }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void; /** D-440: false when "Use a password instead" lives under "More ways to sign in". */ passwordLinkInline?: boolean; fallbackPrimary?: boolean }) {
   const online = useOnlineStatus();
   const [stage, setStage] = useState<"email" | "code">("email");
   const [email, setEmail] = useState(() => rememberedSignInEmail("seeker"));
@@ -100,7 +100,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
       <FormError text={error} />
       {workEmail ? <p className="text-g-meta text-g-crimson"><a href={referrerSignInHref()} className="underline underline-offset-[3px]">Sign in with your work-email code</a></p> : null}
       {!online ? <p role="status" className="text-g-meta text-g-ink-2">{OFFLINE_REASON}</p> : null}
-      <GoalButton type="submit" variant="primary" className="w-full" busy={busy} busyLabel="Sending…"
+      <GoalButton type="submit" variant={fallbackPrimary ? "outline" : "primary"} className="w-full" busy={busy} busyLabel="Sending…"
         disabledReason={!online ? OFFLINE_REASON : cleanEmail ? undefined : "Enter your email"}>Email me a sign-in link</GoalButton>
       {passwordLinkInline ? <button type="button" className="min-h-11 text-center text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={onUsePassword}>
         Use a password instead

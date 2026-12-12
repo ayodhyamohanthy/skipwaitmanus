@@ -17,6 +17,8 @@ import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { EMAIL_SIGN_IN_LINK_ENABLED } from "@shared/emailSignIn";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
 import { GoalSeekerEmailCode } from "./GoalSeekerEmailCode";
 import { GOAL_SEEKER_SOCIAL, goalSeekerSocialUrl } from "./seekerSocial";
 
@@ -49,7 +51,7 @@ export function GoalPasskeyManageLink() {
  * "More ways to sign in" toggle. Every method stays one tap away (D-030/D-049/D-406/D-408 unchanged);
  * a saved passkey is still offered by the email field's autofill without opening the toggle.
  */
-function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: string; enabled: boolean; onUsePassword?: () => void }) {
+function SeekerAlternatives({ returnTo, enabled, onUsePassword, hidePasskey = false }: { returnTo: string; enabled: boolean; onUsePassword?: () => void; hidePasskey?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   return (
@@ -63,7 +65,7 @@ function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: st
       </GoalButton>
       {open ? (
         <div id={panelId} role="group" aria-label="More ways to sign in" className="grid gap-2">
-          <PasskeySignInButton enabled={enabled} returnTo={returnTo} />
+          {!hidePasskey ? <PasskeySignInButton enabled={enabled} returnTo={returnTo} /> : null}
           <div className="grid gap-2 gdesk:grid-cols-2">
             {GOAL_SEEKER_SOCIAL.filter(item => item.id !== "google").map(item => (
               <GoalButton key={item.id} type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl(item.id, returnTo))}>
@@ -85,12 +87,14 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
   const [method, setMethod] = useState<"email" | "password">(emailLinkEnabled ? "email" : "password");
   const [moreOpen, setMoreOpen] = useState(false);
   const [enteringCode, setEnteringCode] = useState(false);
+  const passkeyPrimary = shouldLeadWithPasskey("seeker") && passkeys.enabled && browserSupportsWebAuthn();
   if (compact) {
     return (
       <div className="grid gap-3">
+        {passkeyPrimary && !moreOpen && !enteringCode ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
         {emailLinkEnabled
-          ? <GoalSeekerEmailCode compact returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled && !moreOpen} onUsePassword={() => setMethod("password")} onCodeEntry={setEnteringCode} />
-          : <GoalSeekerPasswordForm compact returnTo={returnTo} />}
+          ? <GoalSeekerEmailCode compact returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled && !moreOpen} fallbackPrimary={passkeyPrimary} onUsePassword={() => setMethod("password")} onCodeEntry={setEnteringCode} />
+          : <GoalSeekerPasswordForm compact returnTo={returnTo} fallbackPrimary={passkeyPrimary} />}
         {!enteringCode ? <>
           <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>Continue with Google</GoalButton>
         </> : null}
@@ -121,15 +125,19 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
   if (emailLinkEnabled && method === "email") {
     return (
       <div className="grid gap-3">
-        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} onUsePassword={() => setMethod("password")} passwordLinkInline={false} />
-        <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} onUsePassword={() => setMethod("password")} />
+        {passkeyPrimary && !enteringCode ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
+        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} fallbackPrimary={passkeyPrimary} onCodeEntry={setEnteringCode} onUsePassword={() => setMethod("password")} passwordLinkInline={false} />
+        {!enteringCode ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} onUsePassword={() => setMethod("password")} hidePasskey={passkeyPrimary} /> : null}
       </div>
     );
   }
-  return <GoalSeekerPasswordForm returnTo={returnTo} onUseEmail={emailLinkEnabled ? () => setMethod("email") : undefined} />;
+  return <div className="grid gap-3">
+    {passkeyPrimary ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
+    <GoalSeekerPasswordForm returnTo={returnTo} fallbackPrimary={passkeyPrimary} onUseEmail={emailLinkEnabled ? () => setMethod("email") : undefined} />
+  </div>;
 }
 
-function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { returnTo: string; onUseEmail?: () => void; compact?: boolean }) {
+function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbackPrimary = false }: { returnTo: string; onUseEmail?: () => void; compact?: boolean; fallbackPrimary?: boolean }) {
   const passkeys = usePasskeyAvailability();
   const online = useOnlineStatus();
   const [mode, setMode] = useState<PasswordMode>("sign_in");
@@ -290,7 +298,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
 
       <GoalButton
         type="submit"
-        variant="primary"
+        variant={fallbackPrimary ? "outline" : "primary"}
         className="w-full"
         busy={busy}
         busyLabel={creating ? "Creating account…" : "Signing in…"}
@@ -326,7 +334,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
         </>
       )}
 
-      {!compact ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} /> : null}
+      {!compact ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} hidePasskey={fallbackPrimary} /> : null}
     </form>
   );
 }
