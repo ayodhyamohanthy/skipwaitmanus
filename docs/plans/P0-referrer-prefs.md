@@ -22,7 +22,7 @@
 - `client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx`
 - `client/src/components/referrer-home/referrerData.ts`
 - `client/src/pages/goal/verify/GoalVerify.tsx` (the finish step only)
-- `client/src/pages/referrerHomeGoal.test.tsx`, `client/src/pages/referrerSetup.test.tsx` and `client/src/pages/verifyGoal.test.tsx`, with focused tests beside the owned pages
+- `client/src/pages/referrerHomeGoal.test.tsx`, `client/src/pages/referrerSetup.test.tsx`, `client/src/pages/verifyGoal.test.tsx` and the existing `/verify` consumer test `client/src/pages/verify.test.tsx`, with focused tests beside the owned pages
 - `scripts/live-qa-signed-in.mjs` and `scripts/liveQaSignedIn.test.ts` (bounded existing demo-referrer navigate/capture support)
 - this packet
 
@@ -71,4 +71,4 @@ Observed passing static checks: `node scripts/design-token-audit.mjs`, `bash scr
 
 ## Status
 
-P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 16ed — 2026-12-12 — implementation built; focused tests green; typecheck/build, captures, required PR CI and canonical acceptance pending; open incident #2509 holds routine landing.
+P0-referrer-prefs-prompt: in progress — GPT-6.1 Sol · 1205 — 2026-12-12 — awaited `/verify` preference completion in `client/src/pages/verify.test.tsx` after PR CI exposed the synchronous assertion; local test/type checks blocked by shared dependency `EPERM`; CI rerun pending; incident #2509 holds routine landing.

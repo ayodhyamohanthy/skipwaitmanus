@@ -546,12 +546,13 @@
         "client/src/pages/referrerHomeGoal.test.tsx",
         "client/src/pages/referrerSetup.test.tsx",
         "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
         "scripts/live-qa-signed-in.mjs",
         "scripts/liveQaSignedIn.test.ts",
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home confirmation/edit, setup Ready summary and verify finish preserve notification truth and retry on failed reads. Sign-in destination and referrerSignIn.ts unchanged (D-030). Two exact same-directory focused tests and bounded existing demo-referrer navigate/capture support add home-to-setup 1280/390 proof paths; no new task or policy. Implementation built and focused tests green; typecheck/build, captures, required PR CI and canonical acceptance pending; incident #2509 holds routine landing.",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test joins this task's scope to await the preference-backed destination. PR CI run 48923506612 identified that timing assertion; local validation is unavailable because the linked dependencies return EPERM. Canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {
