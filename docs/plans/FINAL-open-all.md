@@ -2,6 +2,10 @@
 
 Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "we are going all in for a final version app so open anything which is not built yet. including Skippy and agent access (both switched off), employer tools, publishing an opening, suggesting a company, reporting a user, data export, account deletion and passkeys.. let agents build priority wise"). Rows live in `docs/plans/assignments.json`. Each row lands alone on green required CI (D-370). Every switch flip still proves itself on the D-393 sandbox first. Real payments, spend, prices, legal text and the founder-locked sign-in rule stay with the owner (D-434).
 
+## Status
+
+QA-device-cloud: in progress — GPT-6.1 Sol · 8f58 — 2026-12-12 — branch agent/queue/qa-device-cloud; implementation and real-device proof unverified.
+
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
 | Feature | Code state | Switch | Row that finishes it |
