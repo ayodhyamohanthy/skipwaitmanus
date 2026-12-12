@@ -74,7 +74,11 @@ function mount(ui: React.ReactElement) {
   const view = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
   return { ...view, rerender: (next: React.ReactElement) => view.rerender(<QueryClientProvider client={client}>{next}</QueryClientProvider>) };
 }
-beforeEach(() => { delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); meanwhile.enabled = false; });
+beforeEach(() => {
+  delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); meanwhile.enabled = false;
+  // No country default unless a case sets a location itself (D-514): jobs fetches stay exactly counted.
+  window.localStorage.removeItem("skipwait:preferred-location"); window.localStorage.setItem("skipwait:preferred-location-source", "cleared");
+});
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, "clipboard"); });
 
 describe("Company door catalog boundary", () => {

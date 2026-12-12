@@ -215,7 +215,8 @@ export const onRequest: PagesFunction = async context => {
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // D-514: geolocation for this site only, so "Use my location" can ask after a tap; never for frames.
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
   headers.set("Referrer-Policy", response.headers.get("Referrer-Policy") === "no-referrer" ? "no-referrer" : referrerPolicyFor(url.pathname));
