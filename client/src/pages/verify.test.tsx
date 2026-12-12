@@ -156,7 +156,7 @@ describe("Verify work email", () => {
     expect(calls.map(call => call.path).slice(0, 3)).toEqual(["/api/work-email/otp/send", "/api/work-email/otp/verify", "/api/company-referrals/verify-work-email"]);
     expect(calls[2]?.body).toEqual({ email: "name@wipro.com", receipt: "receipt-1" });
     expect(screen.getByText("Someone at Wipro")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Set up referring/ }).getAttribute("href")).toBe("/referrer-setup");
+    expect((await screen.findByRole("link", { name: /Set up referring/ })).getAttribute("href")).toBe("/referrer-setup");
     // No handle yet: the profile link lands on the handle field. No saved function: no suffix.
     await waitFor(() => expect(calls.some(call => call.path === "/api/profile/me")).toBe(true));
     expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/profile?focus=handle");

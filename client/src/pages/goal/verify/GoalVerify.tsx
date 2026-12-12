@@ -13,7 +13,7 @@ import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
 import { checkWorkEmailCode, enrollWorkEmail, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
-import { fetchProfileHandle, fetchReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
+import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -80,15 +80,20 @@ function Stage({ title, children }: { title: string; children: ReactNode }) {
 
 /**
  * The done panel. Both reads are independent and neither blocks the badge:
- * a failed preference read drops the function name, a failed handle read
- * falls back to the handle field.
+ * a failed preference read offers a retry before choosing the next step,
+ * and a failed handle read falls back to the handle field.
  */
 function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, "name" | "initials">; fetchToken: TokenSource }) {
   const preferences = useQuery({ queryKey: ["goal-verify", "referrer-preferences"], queryFn: () => fetchReferrerPreferences(fetchToken), retry: false, staleTime: 60_000 });
   const handle = useQuery({ queryKey: ["goal-verify", "profile-handle"], queryFn: () => fetchProfileHandle(fetchToken), retry: false, staleTime: 60_000 });
   const primaryFunction = preferences.data?.preferAreas[0];
+  const hasPreferences = hasReferrerPreferences(preferences.data);
+  const checkingPreferences = preferences.isPending || preferences.isFetching;
+  const reason = preferences.isSuccess && !checkingPreferences
+    ? hasPreferences ? "Your referral preferences are saved. Continue to your referrer home." : "Choose the roles you can review and how many referral requests fit your week."
+    : undefined;
   return (
-    <>
+    <GoalNextStep reason={reason}>
       <div className="mt-3 flex items-center gap-3">
         <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-g-tile border border-g-hairline"><BadgeCheck className="size-5 text-g-ink" strokeWidth={1.75} /></span>
         <p className="text-g-heading text-g-ink">You&apos;re verified at {company.name}.</p>
@@ -108,7 +113,19 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
       <div className="mt-4">
         <GoalButton variant="outline" asChild><Link href={profileHref(handle.data)}>View my profile</Link></GoalButton>
       </div>
-    </>
+      <div className="mt-5">
+        {checkingPreferences ? (
+          <p role="status" className="text-g-meta text-g-ink-2">Checking your referral preferences…</p>
+        ) : preferences.isError ? (
+          <>
+            <p role="alert" className="mb-3 rounded-g-tile border border-g-crimson p-4 text-g-meta text-g-ink">{preferences.error.message}</p>
+            <GoalButton variant="primary" touch="large" onClick={() => { void preferences.refetch(); }}>Try again</GoalButton>
+          </>
+        ) : (
+          <GoalButton variant="primary" touch="large" asChild><Link href={hasPreferences ? "/referrer-home" : "/referrer-setup"}>{hasPreferences ? "Go to referrer home" : "Set up referring"}<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
+        )}
+      </div>
+    </GoalNextStep>
   );
 }
 
@@ -248,12 +265,7 @@ export default function GoalVerify() {
   if (step === "done" && selected) {
     return (
       <Frame screen="verify-done" stage={3}>
-        <GoalNextStep reason="Choose the roles you can review and how many referral requests fit your week.">
-          <VerifiedResult company={selected} fetchToken={fetchToken} />
-          <div className="mt-5">
-            <GoalButton variant="primary" touch="large" asChild><Link href="/referrer-setup">Set up referring<ArrowRight className="size-4" aria-hidden="true" /></Link></GoalButton>
-          </div>
-        </GoalNextStep>
+        <VerifiedResult company={selected} fetchToken={fetchToken} />
       </Frame>
     );
   }
