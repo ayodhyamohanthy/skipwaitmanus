@@ -73,7 +73,10 @@ In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. 
 - `pnpm exec vitest run server/search.test.ts server/searchRecovery.test.ts`: 132 passed (98 search + 34 recovery).
 - Related website/location/place/title suites: 149 passed across 10 files, including the 9 loader/startup tests; total server verification is 281 tests across 12 files.
 - `pnpm check`: exit 0 on the integrated server/client source. A server-only esbuild also passed. The inherited server test's 525 expect-related calls were retained with zero missing assertions.
-- Full production build, client/browser evidence, required CI, canonical release and the post-release Sentry observation are separate acceptance below. No production fault was injected.
+- Client focused verification: 152 tests pass across the helper/API reporting/universal/company/page suites. The first six-suite run had one inherited assertion expecting the old request count; it now checks two automatic attempts and three after manual retry, and the complete company suite passes 53/53. Other inherited assertions remain intact.
+- `pnpm build`, design-token audit, migration lint and deploy-trigger coverage all pass. The build retains existing environment-placeholder, JSON-import-attribute, Zod annotation and chunk-size warnings; no generated artifact is published.
+- Browser setup uses the actual page with local forced failures and a dated real-data directory/search response; no production fault was injected. The original misleading server-error text was read at 1280 and 390. Required screenshots remain **unverified**: the in-app browser returned guest capture and surface-preparation errors. DOM text alone is not visual acceptance.
+- Required CI, canonical release and the post-release Sentry observation remain separate acceptance.
 
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — D-499 server recovery implemented on integration `254b9b62d`; 281 server tests, integrated typecheck and server bundle pass; client/browser proof, full build, protected CI, canonical release and Sentry observation pending.
+P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — server recovery `0a808c2a2` pushed; 281 server + 152 client tests, integrated typecheck, production build and static gates pass; screenshots unverified after browser capture errors, protected CI/canonical release/Sentry observation pending; ordinary landing held by incident #2509.
