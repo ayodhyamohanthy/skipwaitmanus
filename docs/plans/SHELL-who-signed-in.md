@@ -2,6 +2,10 @@
 
 **Owner, Dec 9 2026:** "Landing page post signup! What is the role and who has logged in the platform use should show".
 
+## Status
+
+SHELL-who-signed-in: in progress — ZCode GPT-6.1 Sol · aa35 — 2026-12-12 — branch agent/queue/shell-who-signed-in; implementation, current CI and canonical proof unverified.
+
 ## The person's moment
 
 - Someone has just signed up or signed in and lands on their first page: a seeker on `/explore`, a referrer on `/referrer-home` (`client/src/pages/goal/home/HomeSignedIn.tsx`).
