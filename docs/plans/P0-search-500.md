@@ -63,4 +63,4 @@ No schema, money or sign-in change.
 In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. If there is a server issue, paste its title and first stack line to any session. It names the exact failing part.
 
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · cc70 — 2026-12-11 — boot warm-up and loader-cache recovery implemented; 42 focused tests pass across 6 suites (parent-reviewed report); baseline `7307129d2` (76 passed, 6 failed); integration `7e64a4cea`; optional-source/client implementation, integrated checks/CI, browser, release and Sentry proof pending.
+P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — takeover `5be02d007` preserves warm-up/recoverable loaders (`90dce9795`); current main `cdb128a7c3` integrated with both startup imports; 3 inherited loader/startup suites pass (9 tests); optional-source/client repair, full integrated checks, captures, protected CI, canonical release and Sentry observation pending.

@@ -60,6 +60,7 @@ import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
 import { warmJobPlaceResolver } from "../jobPlaces";
+import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
@@ -282,6 +283,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
   registerLocationRoutes(app);
+  // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
+  registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
