@@ -74,7 +74,11 @@ function mount(ui: React.ReactElement) {
   const view = render(<QueryClientProvider client={client}>{ui}</QueryClientProvider>);
   return { ...view, rerender: (next: React.ReactElement) => view.rerender(<QueryClientProvider client={client}>{next}</QueryClientProvider>) };
 }
-beforeEach(() => { delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); meanwhile.enabled = false; });
+beforeEach(() => {
+  delete state.flag.enabled; state.selectPost.mockReset(); state.event.mockReset(); meanwhile.enabled = false;
+  // No country default unless a case sets a location itself (D-514): jobs fetches stay exactly counted.
+  window.localStorage.removeItem("skipwait:preferred-location"); window.localStorage.setItem("skipwait:preferred-location-source", "cleared");
+});
 afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); Reflect.deleteProperty(navigator, "clipboard"); });
 
 describe("Company door catalog boundary", () => {
@@ -95,6 +99,7 @@ describe("Company door catalog boundary", () => {
     expect(employee.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     const section = screen.getByRole("region", { name: "Jobs from the company careers site" });
     expect(within(section).getByRole("link", { name: "View posting for Platform Engineer" }).getAttribute("href")).toBe(job.applyUrl);
+    expect(within(section).getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe(job.applyUrl);
     expect(within(section).queryByRole("button", { name: "Request a referral" })).toBeNull();
   });
   it("hides an empty employee-role section and puts its share link after careers jobs", async () => {
@@ -230,9 +235,13 @@ describe("Careers jobs browsing", () => {
     expect(rows[0].textContent).toMatch(/Posted/);
     expect(rows[1].textContent).not.toMatch(/Posted/);
     expect(jobsList().textContent).not.toMatch(/701|702|engineer-1|designer-2/);
-    const posting = within(rows[0]).getByRole("link");
+    const posting = within(rows[0]).getByRole("link", { name: `View posting for ${job.title}` });
     expect(posting.getAttribute("target")).toBe("_blank");
     expect(posting.getAttribute("rel")).toContain("noopener");
+    const apply = within(rows[0]).getByRole("link", { name: `Apply on the careers site for ${job.title}` });
+    expect(apply.getAttribute("href")).toBe(job.applyUrl);
+    expect(apply.getAttribute("target")).toBe("_blank");
+    expect(apply.getAttribute("rel")).toContain("noopener");
   });
 
   it("offers the supplied paste-link handoff without a catalog selection", async () => {
@@ -393,6 +402,7 @@ describe("Honest catalog read states", () => {
     renderJobs();
     await screen.findByText("We couldn’t load jobs from the careers site.");
     expect(screen.queryByRole("link", { name: `View posting for ${job.title}` })).toBeNull();
+    expect(screen.queryByRole("link", { name: `Apply on the careers site for ${job.title}` })).toBeNull();
   });
 
   it("shows offline guidance without a false empty result or request attempt", () => {

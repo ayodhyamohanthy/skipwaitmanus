@@ -12,7 +12,7 @@ import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { jobMatchesLocation } from "@shared/jobLocation";
-import { usePreferredLocation } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 
@@ -59,7 +59,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
   const showFilters = available || Boolean(query.isError && knownFacets);
   // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
   // with no job there, the full list stays and one line says so. Clearing or changing the filter is never undone.
-  const preferred = usePreferredLocation();
+  const preferred = useDefaultedPreferredLocation();
   const [located, setLocated] = useState<{ preferred: string; place: string | null; others: number } | null>(null);
   useEffect(() => {
     if (!preferred || located?.preferred === preferred || !available || !first || query.isPlaceholderData || hasFilters) return;
@@ -122,8 +122,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
             <h3 aria-label={job.title} className="line-clamp-2 break-words text-g-label text-g-ink">{job.title}</h3>
             <p className="mt-1 flex min-w-0 items-baseline gap-2 text-g-meta text-g-ink-3"><span className="min-w-0 truncate" title={job.locations.join(" · ") || job.rawLocation || "Location not stated"}>{job.locations.join(" · ") || job.rawLocation || "Location not stated"}</span><span className="shrink-0"> · {levelLabel(job.level)}</span></p>
           </a>
-          <div className="flex min-w-0 items-center justify-between gap-3 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
+          <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
             {onPickJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); onPickJob(job); }}>Ask for a referral</GoalButton> : null}
+            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
             {job.publishedAt ? <p className="shrink-0 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
         </li>)}
