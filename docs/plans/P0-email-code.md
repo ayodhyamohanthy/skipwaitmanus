@@ -65,7 +65,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server` — GPT-6.1 Sol · e6ac — 2026-12-12 — D-516 [unblock receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7654995394) preserves #2460 and registers transport → focused inbox-sign-in prerequisites; implementation/activation, production `otp_send` sample and timed canonical inbox acceptance remain unverified.
+- `P0-email-code-server` — GPT-6.1 Sol · e6ac — 2026-12-12 — D-516 ruling [PR #2543](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2543), checkpoint `b53d55e06`: 204 focused tests, typecheck and registry checks pass; #2460 retained, transport/inbox implementation and production sample unverified, CI [48998333042](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48998333042) pending, light 7 holds landing.
 
 ## Remaining acceptance (D-491, execution ruling D-516)
 

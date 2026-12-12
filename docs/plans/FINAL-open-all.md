@@ -106,7 +106,7 @@ The implementation is confined to the row's exact `owns` in `assignments.json`.
 
 Reuse the focused sign-in reader/proof, then read the seeker data-export-ready email and the seeker-facing Referred email after `FIRSTVISIT-seeker-email-steps` lands. Each original expected message must arrive with the right link, at most once (D-060), and the same strict run correlation, namespace, fail-closed secrets and no-body/link artifact rules apply. Referrer review email remains suppressed under D-393; no real employee is notified. The full row stays open while any original export/Referred assertion is missing; the focused sign-in result alone is not completion.
 
-**Status — GPT-6.1 Sol · e6ac — 2026-12-12 — [official unblock receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7654995394), D-516 registers the transport/sign-in prerequisites; implementation, secret bindings, activation and all real-inbox acceptance remain unverified.**
+**Status — GPT-6.1 Sol · e6ac — 2026-12-12 — D-516 [PR #2543](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2543), checkpoint `b53d55e06`: 204 focused tests/typecheck/registry checks pass; exact CI pending and light 7 holds landing; transport, bindings, activation and real-inbox proof remain unverified.**
 
 ### 4.3 `OPS-tick-heartbeat` (Tier 2)
 - The scheduled tick sends a Sentry Crons check-in (in progress, then ok or error) with its schedule, so a tick that never fires alerts the founder and the administrator.
