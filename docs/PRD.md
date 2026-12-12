@@ -28,6 +28,7 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 ## Roadmap (status board)
 | Slice | Loop | Owner lane | Status |
 | --- | --- | --- | --- |
+| Email-code delivery proof (D-491/D-516) | L4/L6 | transport → focused real-inbox sign-in → retained P0 acceptance | [Execution contract](plans/FINAL-open-all.md#42-qa-test-inbox-tier-2) preserves the two fixed D-393 identities and routes only their delivery envelopes to a protected Testmail namespace. Runtime repair #2459 is merged; transport builds off and activation, owner secret bindings, canonical seeker/referrer code/link proof and the production send sample remain unverified. The wider inbox row retains export/Referred acceptance. |
 | Erasure completion recovery (D-436) | L6 | contracts → migration → runtime → retained release | [Repair packet](plans/PRIVACY-erasure-recovery.md) follows reproduced premature/duplicate completion notices. All repair implementation and migration remain unverified; completion stays off and existing provider/live-test gates remain. |
 | GO-LIVE-1b (PR #359) | - | QA + build | landed (#359); passes stay off (`PASS_SALES_ENABLED = false`, D-146) |
 | W0 goal shell (PR #361) | L6 | build | live (#361) |

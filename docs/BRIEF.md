@@ -40,8 +40,9 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first, no Wikidata enumeration; off/planning.
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; source off; runtime/CI/activation unverified.
-- D-074/D-235: packet paths only; push each commit; preflight/pick after handoff. D-370/D-373: protected PR auto-merge, green required CI, no review/model gate. QA passwords: Actions secrets only.
+- D-074/D-235: push commits; preflight/pick next. D-370/D-373: protected auto-merge on green CI; no review/model gate. QA secrets: Actions.
 - [Candidate contracts](plans/REFERRER-search.md): off.
+- [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.
