@@ -38,6 +38,8 @@ describe("/jobs starts in the seeker's country (D-514)", () => {
     expect(note.textContent).toContain("Showing jobs in India, from your internet connection's country.");
     expect(window.location.search).toBe("?q=engineer&location=India");
     await waitFor(() => expect(resultUrls(fetchMock).some(url => url.includes("location=India"))).toBe(true));
+    // The first list is already in the country: no worldwide read before the default arrives.
+    expect(resultUrls(fetchMock)[0]).toContain("location=India");
     fireEvent.click(screen.getByRole("button", { name: "Show jobs everywhere" }));
     await waitFor(() => expect(window.location.search).toBe("?q=engineer"));
     expect(screen.queryByTestId("jobs-location-default")).toBeNull();
@@ -61,5 +63,13 @@ describe("/jobs starts in the seeker's country (D-514)", () => {
     await waitFor(() => expect(resultUrls(fetchMock).length).toBeGreaterThan(0));
     expect(window.location.search).toBe("?q=engineer");
     expect(screen.queryByTestId("jobs-location-default")).toBeNull();
+  });
+  it("shows jobs everywhere when the country lookup fails, without waiting on it again", async () => {
+    const fetchMock = stub();
+    fetchMock.mockImplementation(async (input: RequestInfo | URL) => String(input) === "/api/locations/default" ? jsonResponse({ error: "x" }, 503) : jsonResponse(resultPage()));
+    mount();
+    await waitFor(() => expect(resultUrls(fetchMock).length).toBeGreaterThan(0));
+    expect(resultUrls(fetchMock)[0]).not.toContain("location=");
+    expect(fetchMock.mock.calls.filter(([input]) => String(input) === "/api/locations/default")).toHaveLength(1);
   });
 });

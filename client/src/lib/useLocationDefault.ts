@@ -9,14 +9,27 @@ import { savePreferredLocation, usePreferredLocation, usePreferredLocationSource
 
 export const LOCATION_DEFAULT_QUERY_KEY = ["location-default"] as const;
 
+/** A slow lookup never holds a page: after this, the page shows jobs everywhere. */
+export const LOCATION_DEFAULT_TIMEOUT_MS = 2500;
+
 async function fetchLocationDefault(signal: AbortSignal) {
-  const response = await fetch("/api/locations/default", { signal, credentials: "same-origin" });
+  const bounded = typeof AbortSignal.any === "function" && typeof AbortSignal.timeout === "function"
+    ? AbortSignal.any([signal, AbortSignal.timeout(LOCATION_DEFAULT_TIMEOUT_MS)]) : signal;
+  const response = await fetch("/api/locations/default", { signal: bounded, credentials: "same-origin" });
   if (!response.ok) throw new Error("location default unavailable");
   return defaultLocationResponseSchema.parse(await response.json());
 }
 
 /** Returns the saved location, filling it once from the visitor's country when nothing was ever chosen. */
 export function useDefaultedPreferredLocation(): string {
+  return useDefaultedPreferredLocationState().location;
+}
+
+/**
+ * The same, plus `settling`: true while the country lookup is still out, so a page can wait for it
+ * instead of first showing jobs everywhere and then jumping to the country (bounded by the timeout).
+ */
+export function useDefaultedPreferredLocationState(): { location: string; settling: boolean } {
   const saved = usePreferredLocation();
   const source = usePreferredLocationSource();
   const needsDefault = !saved && source === null;
@@ -37,5 +50,6 @@ export function useDefaultedPreferredLocation(): string {
   useEffect(() => {
     if (needsDefault && place) savePreferredLocation(place.label, "network");
   }, [needsDefault, place]);
-  return saved;
+  const settling = needsDefault && (query.fetchStatus === "fetching" || (query.isPending && query.fetchStatus !== "paused") || Boolean(place));
+  return { location: saved, settling };
 }

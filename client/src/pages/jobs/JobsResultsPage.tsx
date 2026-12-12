@@ -12,7 +12,7 @@ import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferr
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
-import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
@@ -34,12 +34,27 @@ export default function JobsResultsPage() {
   useEffect(() => {
     applySeo({ title: "Browse roles worth a referral", description: "Search published jobs, compare details, and review referral options before sending a request.", path: "/jobs" });
   }, []);
+  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
+  // country when they never chose one; a link that names a location, or any filter change, wins.
+  // Results wait for that answer (at most the lookup's timeout), so the first list is never worldwide.
+  const { location: preferred, settling } = useDefaultedPreferredLocationState();
+  const preferredSource = usePreferredLocationSource();
+  const locationTouched = useRef(nav.filters.location !== undefined);
+  const [defaulted, setDefaulted] = useState<string | null>(null);
+  const defaultApplies = !locationTouched.current && !nav.error && nav.selectedId === null && nav.filters.location === undefined;
+  const awaitingDefault = defaultApplies && (settling || Boolean(preferred));
+  useEffect(() => {
+    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
+    locationTouched.current = true;
+    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
+    catch { /* An unusable saved value leaves the search unfiltered. */ }
+  }, [preferred, nav]);
   const results = useInfiniteQuery({
     queryKey: ["jobs-results", nav.filters],
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) => fetchJobsResultsPage({ ...nav.filters, offset: pageParam }, signal),
     getNextPageParam: page => page.nextOffset ?? undefined,
-    enabled: !nav.error && online,
+    enabled: !nav.error && online && !awaitingDefault,
     retry: false,
     staleTime: 60_000,
     gcTime: 30 * 60_000,
@@ -47,18 +62,6 @@ export default function JobsResultsPage() {
   const first = results.data?.pages[0];
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
   const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : jobs.find(job => job.id === nav.selectedId);
-  // D-514: a /jobs visit with no location in its link starts in the seeker's saved location, or their
-  // country when they never chose one; a link that names a location, or any filter change, wins.
-  const preferred = useDefaultedPreferredLocation();
-  const preferredSource = usePreferredLocationSource();
-  const locationTouched = useRef(nav.filters.location !== undefined);
-  const [defaulted, setDefaulted] = useState<string | null>(null);
-  useEffect(() => {
-    if (locationTouched.current || !preferred || nav.error || nav.selectedId !== null || nav.filters.location !== undefined) return;
-    locationTouched.current = true;
-    try { nav.filter({ ...nav.filters, location: preferred }, true); setDefaulted(preferred); }
-    catch { /* An unusable saved value leaves the search unfiltered. */ }
-  }, [preferred, nav]);
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
