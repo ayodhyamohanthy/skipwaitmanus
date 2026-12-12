@@ -327,6 +327,56 @@ repair. Keep all source/query, real-MySQL, composed journey, required-CI and
 canonical release gates; sharing stays off. This records no runtime implementation,
 new product decision, migration, post, money, identity or activation effect.
 
+#### December 9 storage takeover: consent binding still requires a ruling
+
+Official takeover `4d25880d8`, `Cline GPT-6 · fef1`, inspected main
+`0cb3ad8206ef5347ade93098c515c6a88737ee27`, current instructions and decisions
+through D-480, the December 7 publication ruling, merged #2158 and its
+[unanswered technical question](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158#issuecomment-7482803021).
+The runtime carrier contains claim markers only; the completed contract correction
+is retained. Neither storage/eligibility module, sharing models nor readiness
+checks exist. This is the first task of this session; no prior same-session
+implementation or release is claimed.
+
+An executed Node 22 `--experimental-strip-types` probe imported the actual
+`shared/requestSharing.ts` schemas without a transpiler or provider. Its strict
+assertions established all of the following:
+
+- The same pending native-request publication validates with `Example Labs` or
+  `Other Labs`; `prepareRequestShare` returns different public text for each.
+- Create accepts only `operationId` and rejects the original company label.
+- Owner metadata rejects the prepared facts, so it cannot provide their exact
+  server-owned preview through the locked response.
+- An otherwise valid active generation parses, but adding either `companyName`
+  or `publicationHash` to its receipt is rejected. Its retained keys are only
+  `id`, `requestId`, `canonicalPersonId`, `operationId`, `tokenHash`,
+  `activeRequestKey`, `state`, `createdAt`, `expiresAt` and `revokedAt`.
+
+The probe exited 0 with `result: REPRODUCED`; this proves the contract gap,
+not a working consent or storage implementation. The actual admin writer
+`server/companyDirectoryAdmin.ts:updateCompany` can rename a company and
+remove/reassign secondary domains. A fresh valid chain alone therefore cannot
+establish that a generation still represents the company/role the owner approved.
+
+Required technical disposition: preserve exact pre-create preview and deny a
+changed original publication, then authorize a compatibility-safe preview
+transport and durable generation/publication binding with its additive migration
+prerequisite. Do not repurpose an operation UUID, token hash, request fingerprint,
+timestamp or best-effort activity row as an undocumented consent receipt. Keep
+0134 immutable and its existing evidence separate from any future migration.
+No founder-only price, legal, login, identity or spending decision is requested.
+The official blocked report carries this bounded integration question; it does
+not substitute for an independent ruling or register a new prerequisite itself.
+
+Human and 10/10 acceptance remain §3.1.1: an owner must recognize exactly what
+will be public, and later reads must not silently replace that approval. This
+handoff changes no public fields, APIs, schema, routing, money or activation;
+`REQUEST_SHARING_ENABLED=false`. The shared dependencies remain symlinked, with
+no install. Local Vitest execution returns `Operation not permitted`; that host
+limitation is separate from the reproduced task contract gap and is not the
+reason for the task-level report. Runtime, MySQL, required CI and live proof
+remain unverified.
+
 ### 3.2 Lifetime, idempotency and limits
 
 One active public token per request, valid for seven days; link expiry never expires the request. Revoke is idempotent and effective at the next authoritative read/action. A terminal/own-employer/suspended request, lost native provenance, unlisted company or independently established confidentiality veto makes every subsequent read unavailable even if its token row remains. The expected private backing-job bit is retained and is not itself a veto of the minimal share. A new link requires revoking/expiring the old one; sharing never closes a request or an existing BYOR reservation. Existing external posts and cached social previews cannot be erased; say so before publishing. Never put private facts in link previews.
@@ -536,7 +586,7 @@ SHARE-migration: in progress — GPT-6.1 Sol · 13ce — 2026-12-02 — draft PR
 
 SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/queue/share-contracts`; strict public/owner/persistence schemas and locked DDL, 103 contract tests plus typecheck/build/guards pass; migration, runtime integration and feature release remain unverified/off.
 
-SHARE-storage: partial contract checkpoint merged — GPT-6.1 Sol · f053 — [#2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head `60fc6f237`, merge `67f112bbb`; 129 focused contract checks and typecheck plus 0134 migration proof were supplied, not a durable store. Fresh `agent/queue/share-storage-runtime` retains the unfinished query/model/quota/lifecycle/MySQL output and exact-preview/publication-binding requirement; off.
+SHARE-storage: blocked — ZCode GPT-6.1 Sol · 7565 — 2026-12-11 — PR #2377; prior question [#2158 comment 7482803021](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158#issuecomment-7482803021); verified missing exact-preview/durable original-publication binding; runtime/MySQL/live unverified, sharing off.
 
 SHARE-api: prerequisite recovery — GPT-6.1 Sol · d2e7 — 2026-12-08 — official claim `d77307463`, branch `agent/queue/share-api`; separate docs-only recovery preserves #2158 and restores the unfinished storage carrier, no API/stub or runtime proof supplied; exact-preview/publication binding and complete storage remain required, sharing off.
 
