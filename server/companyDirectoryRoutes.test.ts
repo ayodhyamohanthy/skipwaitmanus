@@ -261,6 +261,85 @@ describe("admin company routes", () => {
   });
 });
 
+describe("admin unmatched-domain review", () => {
+  const domain = { domain: "staff.wipro.com", verifiedReferrers: 2, firstVerifiedAt: "2026-10-01T00:00:00.000Z", suggestedCompany: { id: 2, name: "Wipro", primaryDomain: "wipro.com", matchedDomain: "wipro.com" } };
+  const report = { domains: [domain], secondaryDomainReferrers: 3 };
+
+  it("denies anonymous and non-admin readers before either aggregate read", async () => {
+    const loadUnmatchedWorkDomainReport = vi.fn(async () => report);
+    const listUnmatchedWorkDomains = vi.fn(async () => [domain]);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport, listUnmatchedWorkDomains });
+    expect((await request(app).get("/api/admin/companies/unmatched-domains")).status).toBe(401);
+    expect((await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "member")).status).toBe(403);
+    expect(loadUnmatchedWorkDomainReport).not.toHaveBeenCalled();
+    expect(listUnmatchedWorkDomains).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing flag dark before any report read", async () => {
+    const loadUnmatchedWorkDomainReport = vi.fn(async () => report);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => false, loadUnmatchedWorkDomainReport });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(404);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(loadUnmatchedWorkDomainReport).not.toHaveBeenCalled();
+  });
+
+  it("returns the validated hint and separate secondary-domain scope estimate, privately", async () => {
+    const updateCompany = vi.fn(async () => adminWipro);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => report, updateCompany });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual(report);
+    expect(updateCompany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { domains: [{ ...domain, domain: "invalid domain" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, verifiedReferrers: -1 }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, firstVerifiedAt: "not a date" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, suggestedCompany: { id: 0, name: "Wipro", primaryDomain: "wipro.com", matchedDomain: "wipro.com" } }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, domain: "other.example" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, workEmail: "private@staff.wipro.com" }], secondaryDomainReferrers: 3 },
+    { domains: [], secondaryDomainReferrers: -1 },
+    { domains: [], secondaryDomainReferrers: 1.2 },
+  ])("fails closed on an invalid report (%j)", async invalid => {
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => invalid });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(500);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body).toEqual({ error: "We could not load unmatched domains" });
+  });
+
+  it("keeps directory failure visible instead of returning a false zero count", async () => {
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => { throw new CompanyDirectoryUnavailableError(); } });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(503);
+    expect(response.body.error).toMatch(/unavailable/);
+  });
+
+  it("attaches only after explicit strict PATCH, preserving retry and conflict semantics", async () => {
+    const updateCompany = vi.fn(async (_id: number, patch: { addDomains?: string[] }) => {
+      if (patch.addDomains?.includes("taken.wipro.com")) throw new CompanyConflictError("taken.wipro.com already belongs to a company");
+      return { ...adminWipro, domains: ["wipro.com", "staff.wipro.com"] };
+    });
+    const { app, activity } = appWith({ updateCompany });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      expect((await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send({ addDomains: ["staff.wipro.com"] })).status).toBe(200);
+    }
+    expect(updateCompany).toHaveBeenNthCalledWith(1, 2, { addDomains: ["staff.wipro.com"] });
+    expect(updateCompany).toHaveBeenNthCalledWith(2, 2, { addDomains: ["staff.wipro.com"] });
+    for (const invalid of [{ addDomains: ["https://staff.wipro.com"] }, { addDomains: ["staff.wipro.com"], suggestedCompany: domain.suggestedCompany }]) {
+      expect((await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send(invalid)).status).toBe(400);
+    }
+    expect(updateCompany).toHaveBeenCalledTimes(2);
+    const conflict = await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send({ addDomains: ["taken.wipro.com"] });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error).toMatch(/already belongs/);
+    expect(activity.filter(entry => entry === "admin.company_updated:success")).toHaveLength(2);
+  });
+});
+
 describe("GET /api/admin/companies/discovered", () => {
   it("switch-off rollback hides the route and never reads the admission list", async () => {
     const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
