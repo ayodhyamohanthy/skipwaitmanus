@@ -20,5 +20,6 @@ export async function resolveListedCompanyDomainFamily(source: Pick<LedgerTx, "s
     .sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary) || (a.domain < b.domain ? -1 : a.domain > b.domain ? 1 : 0));
   const domains = Array.from(new Set(ordered.map(row => row.domain)));
   const primaryDomain = domains[0];
-  return primaryDomain ? { primaryDomain, domains } : singleton;
+  // A non-transactional reader may have seen an ownership change between reads.
+  return primaryDomain && domains.includes(normalized) ? { primaryDomain, domains } : singleton;
 }

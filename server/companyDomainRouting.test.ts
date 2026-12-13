@@ -95,6 +95,19 @@ describe("listed company domain families", () => {
     expect(await resolveListedCompanyDomainFamily(db, "alias-a.example")).toEqual({ primaryDomain: "alias-a.example", domains: ["alias-a.example"] });
   });
 
+  it("does not inherit the former employer's domains after a reassignment between reads", async () => {
+    const db = await database();
+    const select = store.db.select;
+    vi.spyOn(store.db, "select").mockImplementationOnce(select).mockImplementationOnce(projection => {
+      store.reset([
+        [companies, [company(1), company(2)]],
+        [companyDomains, [domain(2, 2, "alias-a.example", false), domain(3, 1, "brand.example", true)]],
+      ]);
+      return select(projection);
+    });
+    expect(await resolveListedCompanyDomainFamily(db, "alias-a.example")).toEqual({ primaryDomain: "alias-a.example", domains: ["alias-a.example"] });
+  });
+
   it.each([companies, companyDomains])("propagates an unavailable owner read instead of treating it as an unknown domain (%#)", async table => {
     const db = await database();
     store.failReads(table);
