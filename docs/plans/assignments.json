@@ -2163,7 +2163,7 @@
       "lane": "audit-capacity-sentence",
       "branch": "agent/queue/audit-capacity-sentence",
       "status": "todo",
-      "syncedTo": "D-490",
+      "syncedTo": "D-515",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/",
