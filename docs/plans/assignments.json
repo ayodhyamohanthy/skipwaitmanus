@@ -608,7 +608,7 @@
       "tier": 2,
       "lane": "front-door-link-first",
       "branch": "agent/queue/front-door-link-first-runtime-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
@@ -666,10 +666,19 @@
         "server/schemaReconcile.ts",
         "server/schemaReconcile.test.ts",
         "e2e/session-readiness.e2e.ts",
+        "e2e/session-revocation-schema.e2e.ts",
+        "docs/qa/incident-2509.md",
         "docs/plans/P0-2509-readiness.md",
-        "docs/BUGFREE_GATE.md"
+        "docs/BUGFREE_GATE.md",
+        ".github/workflows/db-rehearsal.yml",
+        "scripts/schemaReconcileDiagnostic.ts",
+        "scripts/schemaReconcileDiagnostic.test.ts",
+        "scripts/schemaReconcileDiagnosticGuard.ts",
+        "scripts/schemaReconcileDiagnosticGuard.test.ts",
+        "scripts/schemaReconcileDiagnosticReport.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association."
+      "note": "Fixes incident: #2509\nPacket docs/plans/P0-2509-readiness.md (D-019/D-200; checked through D-513). Canonical readiness remains 503/failed on 82f16f0f; main 590e0bf78d has only a docs delta, no repair. Obtain existing secure firstError/failed-result or closed driver-code evidence, then reproduce red first on real MySQL matching schema/case mode. The CURRENT_SCHEMA alias theory is disproven as a general MySQL 8 parse issue; 109 stubbed unit tests are not schema proof. Preserve exact validation, same-schema FK/index/CHECK/identity controls and immutable migration 0135; no health-route edit or bypass. Amend scope explicitly if diagnosis proves another target is needed. Registration claims no runtime owner or fix and does not close #2509; protected CI and canonical exact-SHA recovery proof remain. Inserted after the existing leading P0 rows, including LANDING-link-first, preserving every prior row's order; release-fix selection uses this incident association. Execution scope retains the read-only diagnostic amendment and adds the published session-revocation E2E and incident evidence to integrate accepted #2516 head 0b128659e3918563c24d4ff9cd3fb44b1e285316 with predecessor history preserved. GPT-6.1 Sol · d91e takeover: main aad762a7 merge first, then a separately committed source merge; prior 16d8 and 4042 contributions remain evidence, with integrated proof and restoration unverified."
     },
     {
       "id": "REFER-door",
@@ -5767,27 +5776,35 @@
       "tier": 2,
       "lane": "mobile-near-me",
       "branch": "agent/queue/mobile-near-me",
-      "status": "todo",
-      "syncedTo": "D-468",
+      "status": "done",
+      "syncedTo": "D-514",
       "dependsOn": [
         "LOC-gazetteer",
         "LOC-typeahead"
       ],
       "owns": [
-        "shared/nearMe.ts",
-        "shared/nearMe.test.ts",
+        "shared/locationDefault.ts",
+        "shared/locationDefault.test.ts",
         "server/nearestPlace.ts",
         "server/nearestPlace.test.ts",
-        "server/nearMeRoutes.ts",
-        "server/nearMeRoutes.test.ts",
+        "server/locationDefaultRoutes.ts",
+        "server/locationDefaultRoutes.test.ts",
+        "server/_core/index.ts",
         "client/src/components/location/NearMeButton.tsx",
         "client/src/components/location/nearMeButton.test.tsx",
-        "client/src/components/location/LocationPicker.tsx",
+        "client/src/lib/preferredLocation.ts",
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/lib/useLocationDefault.test.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/useJobsResultsNavigation.ts",
+        "functions/_middleware.ts",
+        "server/pagesCspReporting.test.ts",
         "client/public/llms.txt",
-        "design/goal-ui/captures/mobile-near-me/**",
         "docs/plans/MOBILE-near-me.md"
       ],
-      "note": "Packet D-468 (Claude Code · db76, Dec 4): POST /api/locations/near takes lat/lng rounded to 1 decimal on the device and again on the server; returns the nearest place of 100,000+ people within 30 km, otherwise the nearest within 50 km, otherwise none. Never stored, logged or sent to a third party; the accepted place is saved like a typed one (D-441). Phones only (D-435 (6)); honest fallbacks for denied, unavailable, none and error. NEAR_ME_ENABLED off; LocationPicker.tsx is shared with LOC-typeahead, so the second lander merges (D-314).",
+      "note": "Packet D-468 (Claude Code · db76, Dec 4): POST /api/locations/near takes lat/lng rounded to 1 decimal on the device and again on the server; returns the nearest place of 100,000+ people within 30 km, otherwise the nearest within 50 km, otherwise none. Never stored, logged or sent to a third party; the accepted place is saved like a typed one (D-441). Phones only (D-435 (6)); honest fallbacks for denied, unavailable, none and error. NEAR_ME_ENABLED off; LocationPicker.tsx is shared with LOC-typeahead, so the second lander merges (D-314). D-514 (owner, Dec 12): built together with the country default (GET /api/locations/default, live) on claude/clever-hamilton-5fv4oa; the button shows on every device, not phones only; contracts in shared/locationDefault.ts, the route in server/locationDefaultRoutes.ts; NEAR_ME_ENABLED stays false.",
       "epic": "ROADMAP"
     },
     {
@@ -5798,18 +5815,21 @@
       "tier": 2,
       "lane": "mobile-near-me-release",
       "branch": "agent/queue/mobile-near-me-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-514",
       "dependsOn": [
         "MOBILE-near-me"
       ],
       "owns": [
-        "shared/nearMe.ts",
-        "shared/nearMe.test.ts",
+        "client/public/llms.txt",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
         "design/goal-ui/captures/mobile-near-me-release/**",
-        "docs/plans/MOBILE-near-me.md"
+        "docs/plans/MOBILE-near-me.md",
+        "shared/locationDefault.test.ts",
+        "shared/locationDefault.ts"
       ],
-      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false. D-497 (Dec 9): his real-phone tap no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The Privacy sentence is legal text and is still his.",
+      "note": "Owner-reserved: the Privacy page's 'What we collect' does not mention device location; the packet's ruling 10 gives the proposed sentence for his one-line yes in the release batch. The switch stays off until he answers. Agents prove the journey with Playwright geolocation emulation at 390 and 320; the real-phone tap folds into the D-459 phone check. Rollback: the constant back to false. D-497 (Dec 9): his real-phone tap no longer gates the flip (emulation or device-cloud proof, as D-486 (4)). The Privacy sentence is legal text and is still his. D-514 (Dec 12): the switch is NEAR_ME_ENABLED in shared/locationDefault.ts; the release adds the owner-approved sentence (NEAR_ME_PRIVACY_SENTENCE) to TrustPrivacy 'What we collect' in the same change as the flip. Done Dec 12 2026: the owner said yes to the sentence in chat; added to /privacy with NEAR_ME_ENABLED true on claude/clever-hamilton-5fv4oa (PR #2539), proved by Playwright geolocation emulation at 390 and 320.",
       "epic": "ROADMAP"
     },
     {
@@ -21574,6 +21594,25 @@
         "drizzle/deploy/0151_explore_clean_slug_leftovers.sql"
       ],
       "note": "Follow-up to EXPLORE-clean-slugs: 20 companies admitted between migration 0149 and the deploy still carry the sha256 tail."
+    },
+    {
+      "id": "EXPLORE-apply-link",
+      "title": "Explore company jobs: each row offers Apply on the careers site (owner ask, Dec 11 2026)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-apply-link.md",
+      "tier": 2,
+      "lane": "explore-apply-link",
+      "branch": "agent/fix/explore-apply-link-20261211",
+      "status": "done",
+      "syncedTo": "D-513",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "docs/plans/EXPLORE-apply-link.md"
+      ],
+      "epic": "SEARCH-universal",
+      "note": "Owner, Dec 11 2026: 'in explore Apply on the careers site should be there'. Registered because SEARCH-universal (whose packet names the apply link) answered NOT ELIGIBLE at claim time. UI-only; no switch, route, money, sign-in or privacy change."
     }
   ]
 }

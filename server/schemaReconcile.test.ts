@@ -50,6 +50,17 @@ function validSessionMetadata():SessionMetadata{return {
  ],
   foreignKeys:[{CURRENT_SCHEMA:"skipwait",CONSTRAINT_NAME:"session_revocations_user_fk",COLUMN_NAME:"userId",REFERENCED_TABLE_SCHEMA:"skipwait",REFERENCED_TABLE_NAME:"users",REFERENCED_COLUMN_NAME:"id",UPDATE_RULE:"RESTRICT",DELETE_RULE:"RESTRICT"}],
  }}
+// Exact CHECK_CLAUSE serialization returned by MySQL 8.0.43 after migration 0135.
+const escapedSessionClauses = [
+ "(`reason` = _utf8mb4\\'logout\\')",
+ "(`userId` > 0)",
+ "regexp_like(`sessionChainId`,_ascii\\'^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$\\',_utf8mb4\\'c\\')",
+] as const;
+function escapedSessionMetadata(): SessionMetadata {
+ const metadata = validSessionMetadata();
+ metadata.checks = metadata.checks.map((check, index) => ({ ...check, CHECK_CLAUSE: escapedSessionClauses[index] ?? check.CHECK_CLAUSE }));
+ return metadata;
+}
 function sessionRows(text:string,session:SessionMetadata):object[]|null{
  if(!text.includes("sessionRevocations"))return null;
  if(text.includes("information_schema.TABLES"))return session.tables;
@@ -217,6 +228,39 @@ describe("read-only schema validation",()=>{
   expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true);
  });
  it("accepts the exact migrated sessionRevocations metadata using SELECT only",async()=>{const{module,calls}=await load(validRows(),validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(true);expect(calls).toHaveLength(11);expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:table-engine",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:columns",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:indexes",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:constraints",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:checks",ok:true});expect(module.getLastReconcileResults()).toContainEqual({statement:"sessionRevocations:user-fk",ok:true});expectSelectOnly(calls)});
+ it("accepts MySQL escaped CHECK metadata and reconciles every readiness requirement using SELECT only", async () => {
+  const { module, calls } = await load(validRows(), validFks, escapedSessionMetadata());
+  await module.reconcileSchema();
+  expect(module.getLastReconcileResults().filter(result => result.statement.startsWith("sessionRevocations:")))
+   .toEqual(["table-engine", "columns", "indexes", "constraints", "checks", "user-fk"].map(key => ({ statement: `sessionRevocations:${key}`, ok: true })));
+  expect(module.isSchemaReconciled()).toBe(true);
+  expect(module.getLastReconcileError()).toBeNull();
+  expect(module.getLastReconcileResults().every(result => result.ok)).toBe(true);
+  expect(calls).toHaveLength(11);
+  expectSelectOnly(calls);
+ });
+ it.each([
+  ["logout literal case", 0, escapedSessionClauses[0].replace("logout", "logOut")],
+  ["logout literal whitespace", 0, escapedSessionClauses[0].replace("logout", "log out")],
+  ["logout literal trailing space", 0, escapedSessionClauses[0].replace("logout", "logout ")],
+  ["case-insensitive UUID flag", 2, escapedSessionClauses[2].replace("\\'c\\'", "\\'i\\'")],
+  ["uppercase UUID flag", 2, escapedSessionClauses[2].replace("\\'c\\'", "\\'C\\'")],
+  ["missing UUID end anchor", 2, escapedSessionClauses[2].replace("$", "")],
+  ["unclosed escaped delimiter", 0, "(`reason` = _utf8mb4\\'logout)"],
+  ["mismatched escaped delimiter", 0, "(`reason` = _utf8mb4\\'logout')"],
+  ["binary literal introducer", 0, escapedSessionClauses[0].replace("_utf8mb4", "_binary")],
+  ["unsupported escaped backslash", 0, escapedSessionClauses[0].replace("logout", "log\\\\out")],
+  ["weakened user comparison", 1, "(`userId` >= 0)"],
+ ] as const)("refuses MySQL escaped CHECK metadata with %s using SELECT only", async (_label, index, clause) => {
+  const metadata = escapedSessionMetadata();
+  metadata.checks = metadata.checks.map((check, position) => position === index ? { ...check, CHECK_CLAUSE: clause } : check);
+  const { module, calls } = await load(validRows(), validFks, metadata);
+  await module.reconcileSchema();
+  expect(module.isSchemaReconciled()).toBe(false);
+  expect(module.getLastReconcileResults().filter(result => !result.ok))
+   .toEqual([{ statement: "sessionRevocations:checks", ok: false, errorCode: "SCHEMA_MISMATCH" }]);
+  expectSelectOnly(calls);
+ });
  it("keeps readiness false when sessionRevocations is absent without writing",async()=>{
   const session=validSessionMetadata();
   session.tables=[];session.columns=[];session.indexes=[];session.constraints=[];session.checks=[];session.foreignKeys=[];
