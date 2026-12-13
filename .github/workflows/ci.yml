@@ -91,6 +91,8 @@ jobs:
           # M1: only a pull request against the default branch may fast-path.
           BASE_IS_DEFAULT_BRANCH: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.ref == github.event.repository.default_branch }}
         run: node scripts/classifyCiChange.mjs >> "$GITHUB_OUTPUT"
+      - name: Canonical task list
+        run: node scripts/queueJsonCanonical.mjs --check
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
       - name: Typecheck
