@@ -38,7 +38,7 @@ const DIRECTORY = directoryWith();
 const renderVerify = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Verify /></QueryClientProvider>);
 
 /** Routes each endpoint to a queue of replies (the last reply repeats) and records the requests. */
-function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; profile?: Reply[]; directory?: Reply[] } = {}) {
+function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; preferences?: Reply[]; preferencesGate?: Promise<void>; profile?: Reply[]; directory?: Reply[] } = {}) {
   const calls: { path: string; body: Record<string, string> }[] = [];
   const next = (queue: Reply[] | undefined) => (queue && queue.length > 1 ? queue.shift() : queue?.[0]) ?? ok({});
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
@@ -48,7 +48,10 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
     if (path === "/api/company-referrals/verify-work-email") return asResponse(next(routes.enroll));
-    if (path === "/api/referrer-preferences") return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
+    if (path === "/api/referrer-preferences") {
+      await routes.preferencesGate;
+      return asResponse(next(routes.preferences ?? [ok({ preferences: {} })]));
+    }
     if (path === "/api/profile/me") return asResponse(next(routes.profile ?? [ok({ profile: { handle: null } })]));
     throw new Error(`unexpected ${path}`);
   }));
@@ -207,7 +210,7 @@ describe("Goal /verify", () => {
     expect(await screen.findByText("You're verified at Wipro.")).toBeTruthy();
     expect(calls.map(call => call.path).slice(0, 3)).toEqual(["/api/work-email/otp/send", "/api/work-email/otp/verify", "/api/company-referrals/verify-work-email"]);
     expect(calls[2]?.body).toEqual({ email: "name@wipro.com", receipt: "receipt-1" });
-    expect(screen.getByRole("link", { name: /Set up referring/ }).getAttribute("href")).toBe("/referrer-setup");
+    expect((await screen.findByRole("link", { name: /Set up referring/ })).getAttribute("href")).toBe("/referrer-setup");
     await waitFor(() => expect(calls.some(call => call.path === "/api/profile/me")).toBe(true));
     expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/profile?focus=handle");
     assertGoalPage(container, GOAL_PAGE);
@@ -301,6 +304,76 @@ describe("Goal /verify", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/p/asha-r"));
   });
 
+  it("finishes at referrer home when saved areas exist, independently of the optional handle read", async () => {
+    const calls = stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-saved" })], preferences: [ok({ preferences: { preferAreas: ["Design"], referralCapacity: 3 } })], profile: [reply(500, { error: "down" })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Go to referrer home" })).getAttribute("href")).toBe("/referrer-home");
+    expect(screen.queryByRole("link", { name: /Set up referring/ })).toBeNull();
+    expect(screen.queryByText("Choose the roles you can review and how many referral requests fit your week.")).toBeNull();
+    expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/profile?focus=handle");
+    expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(1);
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it.each([{}, { preferAreas: [], referralCapacity: 8 }])("finishes at setup only after confirming no saved areas: %j", async preferences => {
+    const calls = stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-empty" })], preferences: [ok({ preferences })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect((await screen.findByRole("link", { name: "Set up referring" })).getAttribute("href")).toBe("/referrer-setup");
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(1);
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it("keeps both finish prompts hidden while preferences are being checked", async () => {
+    let release: (() => void) | undefined;
+    const preferencesGate = new Promise<void>(resolve => { release = resolve; });
+    const calls = stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-loading" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })], preferencesGate, profile: [ok({ profile: { handle: "asha-r" } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at Wipro.")).toBeTruthy();
+    await waitFor(() => expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/p/asha-r"));
+    expect(screen.queryByRole("link", { name: /Set up referring/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByText("Choose the roles you can review and how many referral requests fit your week.")).toBeNull();
+    expect(screen.getByRole("status").textContent).toContain("Checking your referral preferences");
+    expect(primary(container)).toHaveLength(0);
+    expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(1);
+    await act(async () => { release?.(); });
+    expect((await screen.findByRole("link", { name: "Go to referrer home" })).getAttribute("href")).toBe("/referrer-home");
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
+  it.each([
+    { preferences: { preferAreas: ["Design"] }, label: "Go to referrer home", href: "/referrer-home" },
+    { preferences: { preferAreas: [] }, label: "Set up referring", href: "/referrer-setup" },
+  ])("recovers a failed preference read with a retry and then shows $label", async ({ preferences, label, href }) => {
+    const calls = stubApi({ send: [ok({ sent: true })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], check: [ok({ verified: true, receipt: "receipt-retry" })], preferences: [reply(503, { error: "Your referral settings are temporarily unavailable." }), ok({ preferences })], profile: [ok({ profile: { handle: "asha-r" } })] });
+    const { container } = await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    expect(await screen.findByText("You're verified at Wipro.")).toBeTruthy();
+    expect((await screen.findByRole("alert")).textContent).toContain("Your referral settings are temporarily unavailable.");
+    await waitFor(() => expect(screen.getByRole("link", { name: /View my profile/ }).getAttribute("href")).toBe("/p/asha-r"));
+    expect(screen.queryByRole("link", { name: /Set up referring/ })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Go to referrer home" })).toBeNull();
+    expect(screen.queryByText("Choose the roles you can review and how many referral requests fit your week.")).toBeNull();
+    expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(1);
+    assertGoalPage(container, GOAL_PAGE);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect((await screen.findByRole("link", { name: label })).getAttribute("href")).toBe(href);
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(calls.filter(call => call.path === "/api/referrer-preferences")).toHaveLength(2);
+    expect(calls.filter(call => call.path === "/api/work-email/otp/verify")).toHaveLength(1);
+    expect(calls.filter(call => call.path === "/api/company-referrals/verify-work-email")).toHaveLength(1);
+    expect(calls.filter(call => call.path === "/api/profile/me")).toHaveLength(1);
+    assertGoalPage(container, GOAL_PAGE);
+  });
+
   it("keeps the loading state, and says so, without inventing a next step", () => {
     authState.isLoaded = false;
     stubApi();
@@ -324,6 +397,7 @@ describe("Goal /verify", () => {
     enterCode("123456");
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
     await screen.findByText("You're verified at Wipro.");
+    await screen.findByRole("link", { name: /Set up referring/ });
     assertGoalPage(company.container, GOAL_PAGE);
   });
 
