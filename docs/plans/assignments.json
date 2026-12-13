@@ -21618,6 +21618,28 @@
       ],
       "epic": "SEARCH-universal",
       "note": "Owner, Dec 11 2026: 'in explore Apply on the careers site should be there'. Registered because SEARCH-universal (whose packet names the apply link) answered NOT ELIGIBLE at claim time. UI-only; no switch, route, money, sign-in or privacy change."
+    },
+    {
+      "id": "OPS-deploy-incident-retitle",
+      "title": "A retitled deploy incident still closes on the next successful deploy: match it by its body marker as well as its title (#2509 held every landing for ~40 h)",
+      "row": "D-212",
+      "packet": "docs/plans/OPS-deploy-incident-retitle.md",
+      "tier": 2,
+      "lane": "deploy-workflows",
+      "branch": "agent/queue/deploy-incident-retitle",
+      "status": "todo",
+      "syncedTo": "D-514",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api.yml",
+        ".github/workflows/deploy-pages.yml",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/REL-production-watch.md",
+        "docs/plans/OPS-deploy-incident-retitle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/OPS-deploy-incident-retitle.md. Built on agent/queue/deploy-incident-retitle (commit 85814ef9c carried over from PR #2546). Workflow and test only; no runtime change.",
+      "epic": "D-212"
     }
   ]
 }
