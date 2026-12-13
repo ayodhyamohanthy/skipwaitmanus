@@ -12,7 +12,7 @@ import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { jobMatchesLocation } from "@shared/jobLocation";
-import { usePreferredLocation } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { useCompanyJobs } from "./companyJobsApi";
 import type { CompanyJobsFilters } from "./companyJobsApi";
 
@@ -59,7 +59,7 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
   const showFilters = available || Boolean(query.isError && knownFacets);
   // D-441: the location picked on /explore pre-picks the busiest matching place once per company and choice;
   // with no job there, the full list stays and one line says so. Clearing or changing the filter is never undone.
-  const preferred = usePreferredLocation();
+  const preferred = useDefaultedPreferredLocation();
   const [located, setLocated] = useState<{ preferred: string; place: string | null; others: number } | null>(null);
   useEffect(() => {
     if (!preferred || located?.preferred === preferred || !available || !first || query.isPlaceholderData || hasFilters) return;
