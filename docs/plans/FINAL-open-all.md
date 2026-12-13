@@ -4,7 +4,7 @@ Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "w
 
 ## Status
 
-QA-device-cloud: in progress — GPT-6.1 Sol · 8f58 — 2026-12-12 — branch agent/queue/qa-device-cloud; implementation and real-device proof unverified.
+QA-device-cloud: in progress — GPT-6.1 Sol · 8f58 (2026-12-12, previous holder); takeover by GPT-6.3 Astra · 275d — 2026-12-13 — branch agent/queue/qa-device-cloud; implementation and real-device proof remain unverified.
 
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
