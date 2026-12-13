@@ -1,10 +1,11 @@
 // @vitest-environment jsdom
 // D-049: seekers sign in on skipwait.me with social logins or email + password; the email code is not offered.
 import React from "react";
-import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PASSWORD_AUTH_COPY } from "@shared/passwordAuth";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { rememberSignInEmail, rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
 import { SeekerSignIn } from "./SeekerSignIn";
 
 vi.mock("wouter", () => ({
@@ -56,10 +57,14 @@ describe("seekers sign in with email and password, never a sign-in code", () => 
     fillSignIn();
     fireEvent.click(screen.getByRole("button", { name: "Show password" }));
     expect((screen.getByLabelText("Password") as HTMLInputElement).type).toBe("text");
+    expect(screen.getByRole("button", { name: "Hide password" }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "Hide password" }));
+    expect((screen.getByLabelText("Password") as HTMLInputElement).type).toBe("password");
     fireEvent.click(screen.getByRole("button", { name: /^Sign in/ }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/plans"));
     expect(calls).toEqual([{ url: "/api/auth/password/sign-in", body: { email: "asha@gmail.com", password: "  my pass 1 ", returnTo: "/plans" } }]);
     expect(calls.some(call => call.url.includes("/api/auth/workos/email-code/"))).toBe(false);
+    expect(rememberedSignInEmail("seeker")).toBe("asha@gmail.com");
   });
 
   // Screenshot pass, item 6: the GitHub button's mark was the letter "H"; it is lucide's GitHub icon now.
@@ -67,9 +72,38 @@ describe("seekers sign in with email and password, never a sign-in code", () => 
     render(<SeekerSignIn />);
     const github = screen.getByRole("button", { name: "Continue with GitHub" });
     expect(github.textContent).toBe("Continue with GitHub");
-    const mark = github.querySelector(".google-g");
+    const mark = github.querySelector("[aria-hidden=true]");
     expect(mark?.getAttribute("aria-hidden")).toBe("true");
     expect(mark?.querySelector("svg.lucide-github")).toBeTruthy();
+  });
+
+  it.each([
+    ["google", "Google"], ["microsoft", "Microsoft"], ["github", "GitHub"], ["linkedin", "LinkedIn"], ["slack", "Slack"],
+  ])("%s keeps the company return and rejects an external return", (provider, label) => {
+    const assign = stubAssign();
+    const { rerender } = render(<SeekerSignIn returnTo="/company/dashboard/quillmint" goal />);
+    fireEvent.click(screen.getByRole("button", { name: `Continue with ${label}` }));
+    expect(assign).toHaveBeenLastCalledWith(`/api/auth/workos/sign-in?returnTo=%2Fcompany%2Fdashboard%2Fquillmint&provider=${provider}`);
+    rerender(<SeekerSignIn returnTo="https://evil.example" />);
+    fireEvent.click(screen.getByRole("button", { name: `Continue with ${label}` }));
+    expect(assign).toHaveBeenLastCalledWith(`/api/auth/workos/sign-in?returnTo=%2Fexplore&provider=${provider}`);
+  });
+
+  it("forgets a remembered seeker email without changing the referrer's saved email", () => {
+    rememberSignInEmail("seeker", "returning@gmail.com");
+    rememberSignInEmail("referrer", "employee@quillmint.com");
+    const calls = stubFetch([]);
+    render(<SeekerSignIn />);
+    openEmailForm();
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("returning@gmail.com");
+    fireEvent.click(screen.getByRole("button", { name: "Not you? Forget this email" }));
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("");
+    expect(document.activeElement).toBe(screen.getByLabelText("Email address"));
+    expect(rememberedSignInEmail("seeker")).toBe("");
+    expect(rememberedSignInEmail("referrer")).toBe("employee@quillmint.com");
+    expect(screen.queryByRole("button", { name: "Not you? Forget this email" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Sign in/ }));
+    expect(calls).toEqual([]);
   });
 
   it("never follows a redirect that leaves the app", async () => {
@@ -89,7 +123,7 @@ describe("check-your-email, create-account and error states are explicit", () =>
   // emailed link sets the password on /reset-password.
   it("a sign-in that needs the inbox proven shows check-your-email, with no code field", async () => {
     const assign = stubAssign();
-    stubFetch([{ status: 200, body: { ok: true, step: "check_email" } }]);
+    const calls = stubFetch([{ status: 200, body: { ok: true, step: "check_email" } }]);
     render(<SeekerSignIn />);
     openEmailForm();
     fillSignIn();
@@ -98,11 +132,17 @@ describe("check-your-email, create-account and error states are explicit", () =>
     expect(step.textContent).toContain("Check your email");
     expect(step.textContent).toContain("asha@gmail.com");
     expect(step.textContent).toMatch(/link/);
+    expect(step.textContent).toContain("To keep your account safe, this address needs confirming first. If asha@gmail.com can sign in with a password, we've sent it a link to set your password and finish signing in.");
+    expect(step.closest(".g-scope.font-g-sans")).toBeTruthy();
+    expect(step.querySelector("[data-g-primary]")).toBeNull();
+    expect(calls).toEqual([{ url: "/api/auth/password/sign-in", body: { email: "asha@gmail.com", password: "  my pass 1 ", returnTo: "/explore" } }]);
     expect(document.querySelector("[autocomplete=one-time-code]")).toBeNull();
     expect(screen.queryByLabelText(/code/i)).toBeNull();
     expect(assign).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
     expect(screen.getByLabelText("Email address")).toBeTruthy();
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("Asha@Gmail.com");
+    expect((screen.getByLabelText("Password") as HTMLInputElement).value).toBe("");
   });
 
   it("create-account mode asks only for the email and always ends on check-your-email", async () => {
@@ -114,15 +154,22 @@ describe("check-your-email, create-account and error states are explicit", () =>
     expect(screen.getByText(/We'll email you a link to set your password/)).toBeTruthy();
     // D-081: one static line, the same for every address (it never says whether an address has an account).
     expect(screen.getByText("Use a personal email address. Work emails at companies on skipwait.me sign in with a work-email code under Give a referral.")).toBeTruthy();
-    const submit = () => screen.getByRole("button", { name: /^Create account/ }) as HTMLButtonElement;
-    expect(submit().disabled).toBe(true);
+    const submit = () => screen.getByRole("button", { name: /^Create account/ });
+    expect(submit().getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(submit());
+    expect(calls).toEqual([]);
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " New@Gmail.com " } });
-    expect(submit().disabled).toBe(false);
+    expect(submit().getAttribute("aria-disabled")).toBeNull();
     fireEvent.click(submit());
     const step = await screen.findByTestId("seeker-check-email");
     expect(calls).toEqual([{ url: "/api/auth/password/sign-up", body: { email: "new@gmail.com" } }]);
     expect(step.textContent).toContain("new@gmail.com");
     expect(step.textContent).toMatch(/same account/);
+    expect(step.textContent).toContain("If new@gmail.com can use a password on skipwait.me, we've sent it a link to set one. Open it to finish creating your account.");
+    expect(step.querySelector("[data-g-primary]")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Use a different email" }));
+    expect((screen.getByLabelText("Email address") as HTMLInputElement).value).toBe("New@Gmail.com");
+    expect(screen.queryByLabelText("Password")).toBeNull();
   });
 
   // Screenshot pass, item 3: the work-email link sat alone on its own line at 390 with an orphaned period. It is an
@@ -177,12 +224,22 @@ describe("check-your-email, create-account and error states are explicit", () =>
   });
 
   it("busy state disables the submit button while the request is in flight", async () => {
-    stubFetch([new Promise<never>(() => {})]);
+    const calls = stubFetch([new Promise<never>(() => {})]);
     render(<SeekerSignIn />);
     openEmailForm();
+    const submit = screen.getByRole("button", { name: /^Sign in/ });
+    expect(submit.getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(submit);
+    fireEvent.submit(screen.getByTestId("seeker-sign-in"));
+    expect(calls).toEqual([]);
     fillSignIn();
-    fireEvent.click(screen.getByRole("button", { name: /^Sign in/ }));
-    const busy = await screen.findByRole("button", { name: /Signing in/ }) as HTMLButtonElement;
-    expect(busy.disabled).toBe(true);
+    expect(submit.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(submit);
+    const busy = await screen.findByRole("button", { name: /Signing in/ });
+    expect(busy.getAttribute("aria-disabled")).toBe("true");
+    expect(busy.getAttribute("aria-busy")).toBe("true");
+    fireEvent.click(busy);
+    fireEvent.submit(screen.getByTestId("seeker-sign-in"));
+    expect(calls).toEqual([{ url: "/api/auth/password/sign-in", body: { email: "asha@gmail.com", password: "  my pass 1 ", returnTo: "/explore" } }]);
   });
 });
