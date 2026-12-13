@@ -536,7 +536,7 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-492",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
@@ -544,10 +544,15 @@
         "client/src/components/referrer-home/referrerData.ts",
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {
