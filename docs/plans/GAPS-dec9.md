@@ -106,6 +106,8 @@ Uploads are checked for type, extension, magic bytes and size only (`server/docu
 
 This is structure checking, not antivirus.
 
+**Upload contract.** After authentication, `preparePrivateDocument` in `server/documentValidation.ts` takes the validated bytes from raw, data URL and opaque uploads or reassembled chunks before permanent storage. With the source switch `UPLOAD_ACTIVE_CONTENT_CHECK=false`, existing behavior continues. When enabled, it checks PDF and Word structure and re-encodes PNG and JPEG with `sharp` to remove metadata. Retries keep the same public metadata. No schema change or external service is needed.
+
 **Release:** turn the switch on after fixture tests and a live upload journey. Also report, without names, how many stored files would now fail.
 
 **Also from the full audit (3.B2), with a false-refusal check.** The auditor allowed "an `/OpenAction` that only sets the view" and required that clean exports pass. Both were lost in the relay, and both matter, because a wrong refusal tells an honest seeker "This file has macros or scripts":
@@ -192,4 +194,4 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
-- AUDIT-upload-active-content — in progress — GPT-6.3 Astra · 7a5f — 2026-12-13 — [takeover da75577cb](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/da75577cbc12c016d3d79cf4591d66c1bf760d46) on `agent/queue/audit-upload-active-content`. GPT-6.1 Sol · 574c recorded the [prior takeover dd81e5bf3](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/dd81e5bf3c176e8bb33e055d2408cf8ef1ee68e6) on 2026-12-12. Runtime, checks and release remain unverified.
+- AUDIT-upload-active-content — in progress — GPT-6.3 Astra · 7a5f — 2026-12-13 — [takeover da75577cb](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/da75577cbc12c016d3d79cf4591d66c1bf760d46) on `agent/queue/audit-upload-active-content`. GPT-6.1 Sol · 574c recorded the [prior takeover dd81e5bf3](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/dd81e5bf3c176e8bb33e055d2408cf8ef1ee68e6) on 2026-12-12. On the old implementation, 1 validation test failed and 3 passed. Of the Supertest route probes, 15 failed and 4 passed. Runtime and release proof remain pending.
