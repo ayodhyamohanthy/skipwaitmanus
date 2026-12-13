@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { is } from "drizzle-orm";
 import { MySqlTable, getTableConfig } from "drizzle-orm/mysql-core";
 import { describe, expect, it } from "vitest";
@@ -29,4 +31,22 @@ describe("drizzle schema stays serializable by drizzle-kit", () => {
     }
     expect(broken).toEqual([]);
   });
+
+  it("actually exports settlement columns, collated ENUM, defaults and constraints through drizzle-kit", () => {
+    const exported = execFileSync("pnpm", ["exec", "drizzle-kit", "export", "--dialect", "mysql", "--schema", "drizzle/schema.ts"], {
+      cwd: fileURLToPath(new URL("..", import.meta.url)), encoding: "utf8", maxBuffer: 2_000_000, timeout: 120000,
+    });
+    expect(exported).not.toMatch(/Error:|Cannot find module|Do not know how to serialize/);
+    const statements = exported.split(";").map(value => value.trim());
+    const creates = statements.filter(value => value.startsWith("CREATE TABLE `feedbackScreenshotOperations` ("));
+    expect(creates).toHaveLength(1);
+    const ddl = creates[0] ?? "", config = getTableConfig(schema.feedbackScreenshotOperations);
+    for (const column of config.columns) expect(ddl).toContain(`\`${column.name}\` ${column.getSQLType()}`);
+    expect(ddl).toContain("ENUM('completed','no_such_upload','never_admitted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci");
+    expect(ddl).toContain("`createdAt` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3)");
+    expect(ddl).toContain("`updatedAt` datetime(3) NOT NULL DEFAULT CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)");
+    for (const check of config.checks) expect(ddl).toContain(`CONSTRAINT \`${check.name}\` CHECK(`);
+    expect(ddl).toContain("CONSTRAINT `feedback_operation_object_key_unique` UNIQUE(`objectKey`)");
+    expect(statements).toContainEqual(expect.stringContaining("ADD CONSTRAINT `feedback_operation_upload_fk` FOREIGN KEY (`uploadId`) REFERENCES `feedbackScreenshotUploads`(`uploadId`) ON DELETE restrict"));
+  }, 150000);
 });
