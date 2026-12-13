@@ -1448,15 +1448,21 @@
       "lane": "jobs-search-scale-migration",
       "branch": "agent/queue/jobs-search-scale-migration",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
         "drizzle/schema.ts",
         "drizzle/deploy/",
         "server/schemaReconcile.ts",
-        "docs/plans/JOBS-global-search.md"
+        "docs/plans/JOBS-global-search.md",
+        "scripts/catalogJobsSearchMigration.test.ts",
+        "e2e/catalog-jobs-search-migration.e2e.ts",
+        "e2e/catalog-jobs-search-migration.fixture.ts",
+        "e2e/catalog-jobs-search-migration.config.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.3 (D-501). Next free migration number at build time; additive only, no backfill; GATE-migration-apply and e2e schema proof.",
+      "note": "Packet §4.3 (D-501). Reserved 0154_catalog_jobs_search.sql; six nullable columns and exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill. SQL plus local/required-CI proof is the first checkpoint (GATE-migration-apply, e2e schema/apply-twice/preservation/partial-install/drift proof). Production apply/checksum/schema proof precedes the later drizzle/schema.ts and server/schemaReconcile.ts mirrors on this same unfinished row; SQL/proof and mirrors remain unverified. Added owns cover required tests/docs only.",
       "epic": "JOBS-global-search"
     },
     {

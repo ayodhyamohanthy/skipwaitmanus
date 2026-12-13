@@ -114,13 +114,26 @@ If the review returns more than four yes verdicts, split this row into one row p
 
 ### 4.3 `JOBS-search-scale-migration` (Tier 1; additive SQL only)
 
-New `drizzle/deploy/0143_catalog_jobs_search.sql` (next free number at build time), mirrored in `drizzle/schema.ts`, covering:
-- a `FULLTEXT` index on `catalogJobs.title`;
-- nullable `employmentType` enum: full_time, part_time, contract, temporary, internship, unknown;
-- nullable `salaryMin`, `salaryMax` (int), `salaryCurrency` char(3) and `salaryPeriod` enum (year, month, day, hour). These are set only from a posting's own structured data and never guessed;
-- `dedupeKey` char(64) with an index.
+**Reserved:** `drizzle/deploy/0154_catalog_jobs_search.sql` (replacing the provisional 0143 path); [coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804). Storage only: no sync/search readers, API, UI or backfill.
 
-No backfill in the migration. Test it with `GATE-migration-apply` and the e2e schema check.
+**Exact persistence contract:** `catalogJobs` remains InnoDB; existing `title` remains `VARCHAR(300) NOT NULL` with `utf8mb4`. Add exactly six nullable columns, each `DEFAULT NULL`, with no generated expression:
+
+| Column | Definition |
+|---|---|
+| `employmentType` | `ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin` |
+| `salaryMin` | signed `INT` |
+| `salaryMax` | signed `INT` |
+| `salaryCurrency` | `CHAR(3) CHARACTER SET ascii COLLATE ascii_bin` |
+| `salaryPeriod` | `ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin` |
+| `dedupeKey` | `CHAR(64) CHARACTER SET ascii COLLATE ascii_bin` |
+
+The token columns' ASCII/`ascii_bin` definitions are explicit and deterministic. Named indexes: `catalog_jobs_title_fulltext` on exactly `title`, type `FULLTEXT`, visible and nonunique; `catalog_jobs_dedupe_idx` on exactly `dedupeKey`, type `BTREE`, visible and nonunique. Neither uses a prefix or expression; no new dedupe uniqueness. Later readers use only the posting's own structured employment/salary data, never guesses.
+
+**Execution and preservation:** a complete read-only preflight validates the table/title and every already-present target column/index before ANY DDL. Compatible or partially applied installations add only missing pieces; a retry adds nothing. Incompatible parent/table, column or index metadata errors before any write, with no repair or partial change. Preserve all jobs, other columns/keys and every stored value, including existing target values. Fresh columns remain NULL on legacy rows and on legacy-shape inserts. Rollback retains the additive storage and values.
+
+**Proof:** deterministic checks in `scripts/catalogJobsSearchMigration.test.ts` and real-MySQL fixtures/configuration in `e2e/catalog-jobs-search-migration.{e2e,fixture,config}.ts`, plus `GATE-migration-apply` and the e2e schema check. Capture before/after row and schema snapshots; apply twice on empty and populated installations; recover a compatible partial install; execute actual FULLTEXT `MATCH` queries and accept duplicate and NULL dedupe keys. Unsupported parent, column and index definitions must fail before any write, with unchanged row/schema snapshots.
+
+**Migration first** (`docs/BRIEF.md:52`, `AGENTS.md:686`): stage SQL plus local/required-CI proof only until production migration application, checksum and schema proof pass. The `drizzle/schema.ts` and `server/schemaReconcile.ts` mirrors are later work on this same row; neither lands as a schema consumer on main before that proof. Drizzle 0.45.2 has no native FULLTEXT index builder: the later mirror must preserve explicit FULLTEXT metadata, never an ordinary BTREE surrogate or invalid `.using('fulltext')`. SQL/proof and later mirrors remain unverified; this checkpoint does not complete the row.
 
 ### 4.4 `JOBS-search-scale` (Tier 2; depends on 4.3 and `P0-title-search`)
 
@@ -223,6 +236,7 @@ Then the password and passkey rows.
 
 ## Status
 
+- JOBS-search-scale-migration — GPT-6.1 Sol · 16a2 — 2026-12-13 — published claim `9fb3c7d3b3` on `agent/queue/jobs-search-scale-migration`; 0154 reserved; SQL/local/required-CI proof, production apply/checksum/schema proof and later mirrors remain unverified.
 - JOBS-search-scale-migration: in progress — GPT-6.1 Sol · 5db7 — 2026-12-12 — branch agent/queue/jobs-search-scale-migration
 - D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
