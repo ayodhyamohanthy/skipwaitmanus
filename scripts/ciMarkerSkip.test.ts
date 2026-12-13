@@ -293,6 +293,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(SHARD_JOB).toContain(`/${SHARD_COUNT})`);
   });
 
+  it("keeps each shard's frozen install isolated from the shared pnpm cache", () => {
+    expect(jobBlock(SHARD_JOB)).not.toMatch(/^\s*cache:\s*["']?pnpm\b/m);
+  });
+
   it("each shard runs its slice of the full suite, and nothing is excluded", () => {
     const vitest = stepNamed(SHARD_JOB, "Vitest");
     expect(vitest).toContain(`run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);

@@ -149,7 +149,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-          cache: pnpm
       - name: Fetch the pinned base and head
         if: ${{ github.event_name == 'pull_request' }}
         continue-on-error: true
