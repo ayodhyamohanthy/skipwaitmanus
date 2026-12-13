@@ -1284,59 +1284,7 @@ const sessionForeignKeyRowsSchema = z.array(z.object({
   REFERENCED_TABLE_NAME: z.string(), REFERENCED_COLUMN_NAME: z.string(), UPDATE_RULE: z.string(), DELETE_RULE: z.string(),
 }).strict());
 
-function normalizeCheckClause(clause: string): string {
-  let normalized = "";
-  let position = 0;
-  while (position < clause.length) {
-    const character = clause[position];
-    if (character === "'") {
-      let value = "";
-      position += 1;
-      let closed = false;
-      while (position < clause.length) {
-        const literalCharacter = clause[position];
-        if (literalCharacter === "\\" && position + 1 < clause.length) {
-          const escapedCharacter = clause[position + 1];
-          const mysqlEscapes: Record<string, string> = {
-            "0": "\0", b: "\b", n: "\n", r: "\r", t: "\t", Z: "\x1a", "\\": "\\", "'": "'", '"': '"',
-          };
-          value += mysqlEscapes[escapedCharacter ?? ""] ?? `\\${escapedCharacter ?? ""}`;
-          position += 2;
-          continue;
-        }
-        if (literalCharacter === "'" && clause[position + 1] === "'") {
-          value += "'";
-          position += 2;
-          continue;
-        }
-        if (literalCharacter === "'") {
-          position += 1;
-          closed = true;
-          break;
-        }
-        value += literalCharacter ?? "";
-        position += 1;
-      }
-      if (!closed) return "<invalid-check-clause>";
-      normalized += `L${JSON.stringify(value)}L`;
-      continue;
-    }
-    const remaining = clause.slice(position);
-    if (character === "_" && /^_(?:utf8mb4|ascii)(?=')/i.test(remaining)) {
-      position += remaining.match(/^_(?:utf8mb4|ascii)/i)?.[0].length ?? 1;
-      continue;
-    }
-    if (character === "`" || /\s/.test(character ?? "")) {
-      position += 1;
-      continue;
-    }
-    normalized += character?.toLowerCase() ?? "";
-    position += 1;
-  }
-  return normalized;
-}
-
-async function validateSessionRevocationsSchema(db: SchemaDb): Promise<SessionRevocationCheck[]> {
+export async function validateSessionRevocationsSchema(db: SchemaDb): Promise<SessionRevocationCheck[]> {
   const tableResult = await db.execute(sql`SELECT TABLE_TYPE, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'sessionRevocations'`);
   const tableRows = sessionTableRowsSchema.parse(tableResult[0]);
   const table = tableRows.length === 1 ? tableRows[0] : undefined;
@@ -1409,10 +1357,12 @@ async function validateSessionRevocationsSchema(db: SchemaDb): Promise<SessionRe
   ];
   const checksOk = checkRows.length === expectedChecks.length && checkRows.every((row, index) => {
     const expected = expectedChecks[index];
-    return expected !== undefined
-      && row.CONSTRAINT_NAME === expected[0]
+    if (expected === undefined) return false;
+    const expectedParse = feedbackSchemaCheckExpression(expected[1]);
+    return row.CONSTRAINT_NAME === expected[0]
       && row.ENFORCED === "YES"
-      && normalizeCheckClause(row.CHECK_CLAUSE) === normalizeCheckClause(expected[1]);
+      && expectedParse !== null
+      && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === expectedParse;
   });
 
   const foreignKeyResult = await db.execute(sql`SELECT DATABASE() AS CURRENT_SCHEMA, k.CONSTRAINT_NAME, k.COLUMN_NAME, k.REFERENCED_TABLE_SCHEMA, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA = k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME = k.CONSTRAINT_NAME AND r.TABLE_NAME = k.TABLE_NAME WHERE k.TABLE_SCHEMA = DATABASE() AND k.TABLE_NAME = 'sessionRevocations' ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION`);
