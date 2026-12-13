@@ -240,7 +240,8 @@ Then the password and passkey rows.
 - **Gauge:** intent (one box takes anything) · win (real jobs in under 30 s) · trust (employer's own links, honest gaps) · return (alerts) = target 8/8.
 
 ## Status
+The D-501 and D-503 entries describe the work as it stood on their registration dates.
 
-- D-501 registered (Dec 9 2026); this records the original registration baseline, not current build status for every row.
+- D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
 - JOBS-coverage-report — GPT-6.3 Astra · 41a3 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7670904415) on `agent/queue/jobs-coverage-report`. Earlier commit `152701de1` added the coverage API and Monday ops email integration. The `/admin` panel, tests, required CI and live UI/API/email verification remain pending.
