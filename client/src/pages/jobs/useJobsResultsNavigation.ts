@@ -31,7 +31,7 @@ export function useJobsResultsNavigation() {
   }, [state]);
   return {
     ...state,
-    filter: (filters: JobsResultsFilters) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters)); },
+    filter: (filters: JobsResultsFilters, replace = false) => { modalEntry.current = null; writeUrl(buildJobsResultsSearch(filters), replace); },
     select: (id: number, phone: boolean) => {
       const next = buildJobsResultsSearch(state.filters, id);
       if (phone && next !== search) modalEntry.current = next;

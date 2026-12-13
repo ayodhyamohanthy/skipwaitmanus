@@ -67,6 +67,8 @@ MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 MOVED_SURFACES.add("components/referrer/ReferralPacket.tsx");
 // LOC-typeahead (D-464): new Goal-native combobox shared by moved Explore and jobs views.
 MOVED_SURFACES.add("components/location/LocationPicker.tsx");
+// D-514: "Use my location", goal-native, mounted only by the moved Explore location box.
+MOVED_SURFACES.add("components/location/NearMeButton.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
