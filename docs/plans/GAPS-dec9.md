@@ -192,4 +192,4 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
-- AUDIT-upload-active-content: in progress — GPT-6.1 Sol · 574c — 2026-12-12 — branch agent/queue/audit-upload-active-content; takeover of claim-only carrier, implementation and release unverified.
+- AUDIT-upload-active-content — in progress — GPT-6.3 Astra · 7a5f — 2026-12-13 — [takeover da75577cb](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/da75577cbc12c016d3d79cf4591d66c1bf760d46) on `agent/queue/audit-upload-active-content`. GPT-6.1 Sol · 574c recorded the [prior takeover dd81e5bf3](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/dd81e5bf3c176e8bb33e055d2408cf8ef1ee68e6) on 2026-12-12. Runtime, checks and release remain unverified.
