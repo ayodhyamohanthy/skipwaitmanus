@@ -30,7 +30,10 @@ import {
   useIsDesktop,
 } from "@/components/goal";
 import { LocationPicker } from "@/components/location/LocationPicker";
-import { savePreferredLocation, usePreferredLocation } from "@/lib/preferredLocation";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { NearMeButton } from "@/components/location/NearMeButton";
+import { locationSourceHelp } from "@shared/locationDefault";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
@@ -82,7 +85,8 @@ export default function Explore() {
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
-  const preferredLocation = usePreferredLocation();
+  // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
+  const preferredLocation = useDefaultedPreferredLocation();
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
   const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
@@ -400,6 +404,7 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
  */
 function LocationBox({ saved }: { saved: string }) {
   const id = useId();
+  const source = usePreferredLocationSource();
   const [value, setValue] = useState(saved);
   useEffect(() => { setValue(current => (current.trim() === saved ? current : saved)); }, [saved]);
   useEffect(() => {
@@ -412,9 +417,14 @@ function LocationBox({ saved }: { saved: string }) {
   }, [value, saved]);
   return (
     <div className="mt-3">
-      <GoalField label="Your location" htmlFor={`${id}-location`} help="Optional. Jobs there are shown first.">
+      <GoalField label="Your location" htmlFor={`${id}-location`} help={value.trim() === saved ? locationSourceHelp(source, Boolean(saved)) : locationSourceHelp("typed", Boolean(value.trim()))}>
         <LocationPicker id={`${id}-location`} label="Your location" value={value} onChange={next => { setValue(next); if (!next) savePreferredLocation(""); }} />
       </GoalField>
+      {/* D-468/D-514: the browser asks for permission only after this tap; the place found is saved, the position never. */}
+      <NearMeButton
+        onPlace={label => { setValue(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
+        onFallback={() => document.getElementById(`${id}-location`)?.focus()}
+      />
     </div>
   );
 }
