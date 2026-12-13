@@ -536,7 +536,7 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-492",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
@@ -544,10 +544,15 @@
         "client/src/components/referrer-home/referrerData.ts",
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -3814,7 +3819,7 @@
       "lane": "d048-kit-company-signin",
       "branch": "agent/queue/d048-k-kit-company-claim-signin",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "client/src/components/SeekerSignIn.tsx",
@@ -3822,9 +3827,14 @@
         "client/src/components/seekerSignIn.test.tsx",
         "client/src/pages/CompanyClaim.tsx",
         "client/src/pages/CompanyClaim.test.tsx",
-        "client/src/test/goalDesignRatchet.baseline.json"
+        "client/src/test/goalDesignRatchet.baseline.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/kit-company-claim-signin/**",
+        "client/src/index.css",
+        "scripts/e2e-server.mjs",
+        "scripts/migrationGateCleanup.test.ts"
       ],
-      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Path: CompanyClaim (D-107 draft, VITE_COMPANY_CLAIM off, so production shows 'Page not available') renders the kit SeekerSignIn password flow for a signed-out visitor; GoalSeekerSignIn and GoalSeekerForm also import SEEKER_SOCIAL, seekerSocialUrl, PasswordMode and LOCKED_SIGN_IN_HINT from these files, so those exports must move to a non-kit module first. Sign-in surface under the FOUNDER-LOCKED login rule (D-030/D-049/D-406/D-440): the choice between rendering GoalSeekerSignIn here (a different seeker flow) and re-skinning the password flow is a sign-in design call; loginRule.test.tsx and signIn.test.tsx pins must keep passing unchanged.",
+      "note": "Registered by D-048-K-kit (Claude Code · 1239, Dec 4 2026) under D-200 as a class (d) importer from the packet's K-kit inventory (docs/plans/D-048-retire.md, 'D-048-K-kit: importer inventory'): the file still imports client/src/components/kit on a live path and swapping the kit primitives for goal primitives (client/src/components/goal/, DESIGN.md tokens) would visibly change the surface, so it needs a design call the K-kit session did not make. Build: rebuild only the listed parts on goal primitives (or delete them where the design call removes the path), keep every flow, copy, route, price and money/sign-in behaviour unchanged, capture before/after at 1280 and 390 with scripts/kit-screens/capture.mjs and committed fixtures, port (never weaken) the tests, prune the file's entry from client/src/test/goalDesignRatchet.baseline.json, and record a Ported assertions table in the packet. D-048-K-kit deletes the kit layer only after this row lands. Selected design (§5d): convert SeekerSignIn, PasswordForm and CheckEmailStep to Goal primitives in place, retaining SEEKER_SOCIAL, seekerSocialUrl, PasswordMode and LOCKED_SIGN_IN_HINT at their existing paths and preserving all copy, callbacks, endpoints, payloads and recovery. No export relocation or GoalSeekerSignIn substitution is selected. COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM stay off; loginRule.test.tsx and signIn.test.tsx pins keep passing unchanged. The December 8 §5d continuation authorizes only the inherited scratch-schema setup and process regressions in scripts/e2e-server.mjs and scripts/migrationGateCleanup.test.ts; preserve main's BUG-2366 repair without another SQL repair. Checked D-481–D-513: D-481 retains the task's order before COMPANY-claim-release; D-494/D-495/D-510 belong to separate auth builds and add no method or activation here. Candidate captures, integrated checks, required CI and canonical acceptance remain pending; status todo.",
       "epic": "D-048-p3"
     },
     {
@@ -21613,6 +21623,52 @@
       ],
       "epic": "SEARCH-universal",
       "note": "Owner, Dec 11 2026: 'in explore Apply on the careers site should be there'. Registered because SEARCH-universal (whose packet names the apply link) answered NOT ELIGIBLE at claim time. UI-only; no switch, route, money, sign-in or privacy change."
+    },
+    {
+      "id": "OPS-deploy-incident-retitle",
+      "title": "A retitled deploy incident still closes on the next successful deploy: match it by its body marker as well as its title (#2509 held every landing for ~40 h)",
+      "row": "D-212",
+      "packet": "docs/plans/OPS-deploy-incident-retitle.md",
+      "tier": 2,
+      "lane": "deploy-workflows",
+      "branch": "agent/queue/deploy-incident-retitle",
+      "status": "done",
+      "syncedTo": "D-514",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api.yml",
+        ".github/workflows/deploy-pages.yml",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/REL-production-watch.md",
+        "docs/plans/OPS-deploy-incident-retitle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/OPS-deploy-incident-retitle.md. Built on agent/queue/deploy-incident-retitle (commit 85814ef9c carried over from PR #2546). Workflow and test only; no runtime change. Landed by PR #2547 (merge ace29cf8a, Dec 13 2026).",
+      "epic": "D-212"
+    },
+    {
+      "id": "PICKER-never-idle",
+      "title": "No session is ever told to wait: a named session the queue would send away (WAIT or NOTHING TO PICK) gets the CEO review with the hold attached (D-515)",
+      "row": "PICKER",
+      "packet": "docs/plans/PICKER-never-idle.md",
+      "tier": 2,
+      "lane": "picker-never-idle",
+      "branch": "agent/queue/picker-never-idle",
+      "status": "todo",
+      "syncedTo": "D-515",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskStandIn.mjs",
+        "scripts/nextTaskNeverIdle.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "docs/plans/PICKER-never-idle.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "Owner, Dec 13 2026 (D-515): \"no matter what no waiting. every agent should have work\". Picker-only; no runtime change.",
+      "epic": "D-212"
     }
   ]
 }
