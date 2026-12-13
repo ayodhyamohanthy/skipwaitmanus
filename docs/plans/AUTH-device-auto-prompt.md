@@ -40,5 +40,5 @@ Create a free Google Cloud OAuth web client ID for One Tap with authorised origi
 
 ## Status
 
-- `AUTH-device-auto-prompt`: checkpoint in progress — GPT-6.1 Sol · 4cd6 — 2026-12-12 — takeover preserved prior commits; focused config-contract selection passed 3 tests (13 skipped) — route/client composition, typecheck/build/CI, browser and live proof remain UNVERIFIED; not done.
+- `AUTH-device-auto-prompt`: in progress — GPT-6.3 Astra · 28f4 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/898eb83af10d3409d7f21b19586c1fca7a7b08a5) on `agent/queue/auth-device-auto-prompt` preserves the verifier, browser ceremony, WorkOS mapping and storage. HTTP and browser integration, CI and live acceptance remain unverified.
 - `AUTH-device-auto-prompt-release`: todo
