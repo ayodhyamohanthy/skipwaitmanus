@@ -536,7 +536,7 @@
       "lane": "p0-referrer-prefs-prompt",
       "branch": "agent/queue/p0-referrer-prefs-prompt",
       "status": "todo",
-      "syncedTo": "D-492",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
@@ -544,10 +544,15 @@
         "client/src/components/referrer-home/referrerData.ts",
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "client/src/pages/verify.test.tsx",
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
         "client/src/pages/goal/referrer-home/",
         "docs/plans/P0-referrer-prefs.md"
       ],
-      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492). Reproduce with a failing page test first. hasPreferences from saved areas; home and setup summary tell the truth; sign-in destination and referrerSignIn.ts unchanged (D-030).",
+      "note": "Packet docs/plans/P0-referrer-prefs.md (D-492), checked through D-513 after the primary's read receipt. Shared hasReferrerPreferences checks saved areas; home, setup and verification completion use the same saved-area rule. Sign-in destination and referrerSignIn.ts stay unchanged (D-030). The existing /verify consumer test awaits the preference-backed destination. CI run 48924892684 passed on implementation head 560157d9: typecheck, all unit shards, e2e journeys and production build. Local dependencies return EPERM; canonical captures and acceptance remain pending; incident #2509 holds routine landing.",
       "epic": "P0-referrer-prefs"
     },
     {
@@ -4076,7 +4081,7 @@
       "lane": "feedback-upload-settlement-migration",
       "branch": "agent/queue/feedback-upload-settlement-migration",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-515",
       "dependsOn": [
         "FEEDBACK-migration"
       ],
@@ -4091,7 +4096,7 @@
         "docs/plans/FEEDBACK-give-feedback.md",
         "docs/plans/assignments.json"
       ],
-      "note": "December 9 technical ruling amends D-480 (2)(a)'s time-only settlement and no-migration inference. Packet §7 locks feedbackScreenshotOperations: fixed key/hash, provider ID admitted before image bytes, durable ETag and terminal evidence. Allocate next-free SQL number when claimed; applied 0140 unchanged. Additive models and separate optional SELECT-only metadata; fresh SQL/Drizzle export, real MySQL replay/drift/preservation and guarded production apply/checksum/schema before consumers. No row consumer, backfill, provider call or activation."
+      "note": "December 9 amendment to D-480 (2)(a). Packet §7.2 and 0152_feedback_upload_settlement.sql add feedbackScreenshotOperations and separate optional SELECT-only metadata. Applied 0140 is unchanged. Fresh SQL and Drizzle installs, replay, preservation and drift tested on MySQL 8.0.43. Verify guarded production apply, checksum and schema before consumers. No backfill, provider call or activation."
     },
     {
       "id": "FEEDBACK-api",
@@ -21657,7 +21662,7 @@
       "tier": 2,
       "lane": "deploy-workflows",
       "branch": "agent/queue/deploy-incident-retitle",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
@@ -21668,7 +21673,31 @@
         "docs/plans/OPS-deploy-incident-retitle.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet docs/plans/OPS-deploy-incident-retitle.md. Built on agent/queue/deploy-incident-retitle (commit 85814ef9c carried over from PR #2546). Workflow and test only; no runtime change.",
+      "note": "Packet docs/plans/OPS-deploy-incident-retitle.md. Built on agent/queue/deploy-incident-retitle (commit 85814ef9c carried over from PR #2546). Workflow and test only; no runtime change. Landed by PR #2547 (merge ace29cf8a, Dec 13 2026).",
+      "epic": "D-212"
+    },
+    {
+      "id": "PICKER-never-idle",
+      "title": "No session is ever told to wait: a named session the queue would send away (WAIT or NOTHING TO PICK) gets the CEO review with the hold attached (D-515)",
+      "row": "PICKER",
+      "packet": "docs/plans/PICKER-never-idle.md",
+      "tier": 2,
+      "lane": "picker-never-idle",
+      "branch": "agent/queue/picker-never-idle",
+      "status": "todo",
+      "syncedTo": "D-515",
+      "dependsOn": [],
+      "owns": [
+        "scripts/nextTaskStandIn.mjs",
+        "scripts/nextTaskNeverIdle.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskText.mjs",
+        "docs/plans/PICKER-never-idle.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "AGENTS.md"
+      ],
+      "note": "Owner, Dec 13 2026 (D-515): \"no matter what no waiting. every agent should have work\". Picker-only; no runtime change.",
       "epic": "D-212"
     }
   ]
