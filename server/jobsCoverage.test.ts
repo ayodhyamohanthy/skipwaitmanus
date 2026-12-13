@@ -163,6 +163,60 @@ describe("createJobsCoverage", () => {
     });
   });
 
+  it.each([
+    { domains: ["company-1.example"], discovered: "jobs.eu.company-1.example" },
+    { domains: ["jobs.eu.company-1.example", "work.company-1.example"], discovered: "company-1.example" },
+  ])("counts a directory company and its discovered parent or subdomain once: $discovered", async ({ domains, discovered }) => {
+    const input = snapshot();
+    input.companies = [{ ...company(), domains }];
+    const rows = reach([counts(`discovered:${discovered}`), counts("directory:company-1")]);
+    expect((await createJobsCoverage(dependencies(input, rows))(now)).topSearched).toEqual({
+      state: "ok", sampleSize: 1, matchingCompanies: 1, share: 1,
+    });
+  });
+
+  it("keeps sibling domains and partial-label suffixes separate in both directions", async () => {
+    const input = snapshot();
+    input.companies = [{ ...company(), domains: ["jobs.company-1.example"] }];
+    const rows = reach([counts("directory:company-1"), counts("discovered:careers.company-1.example"),
+      counts("discovered:newjobs.company-1.example"), counts("discovered:obs.company-1.example")]);
+    expect((await createJobsCoverage(dependencies(input, rows))(now)).topSearched).toEqual({
+      state: "ok", sampleSize: 4, matchingCompanies: 1, share: 1 / 4,
+    });
+  });
+
+  it("prefers an exact domain over other companies' parent and child domains", async () => {
+    const input = snapshot();
+    input.companies = [company(2), { ...company(3), domains: ["jobs.eu.company-2.example"] },
+      { ...company(), domains: ["eu.company-2.example"] }];
+    const rows = reach([counts("discovered:eu.company-2.example")]);
+    expect((await createJobsCoverage(dependencies(input, rows))(now)).topSearched).toEqual({
+      state: "ok", sampleSize: 1, matchingCompanies: 1, share: 1,
+    });
+  });
+
+  it.each([
+    ["east.group.example", "west.group.example", "group.example"],
+    ["group.example", "east.group.example", "jobs.east.group.example"],
+    ["group.example", "jobs.east.group.example", "east.group.example"],
+  ])("leaves a discovery spanning %s and %s uncovered in either directory order", async (first, second, discovered) => {
+    const owners = [{ ...company(), domains: [first] }, { ...company(2), domains: [second] }];
+    const rows = reach([counts("directory:company-1"), counts("directory:company-2"), counts(`discovered:${discovered}`)]);
+    for (const companies of [owners, [...owners].reverse()]) {
+      expect((await createJobsCoverage(dependencies({ ...snapshot(), companies }, rows))(now)).topSearched).toEqual({
+        state: "ok", sampleSize: 3, matchingCompanies: 1, share: 1 / 3,
+      });
+    }
+  });
+
+  it("combines subdomain searches with directory searches before the 1,000-company cutoff", async () => {
+    const rows = reach([counts("directory:company-1", 6), counts("discovered:jobs.company-1.example", 6),
+      ...Array.from({ length: 1000 }, (_, i) => counts(`discovered:outside-${i}.example`, 10))]);
+    expect((await createJobsCoverage(dependencies(snapshot(), rows))(now)).topSearched).toEqual({
+      state: "ok", sampleSize: 1000, matchingCompanies: 1, share: 1 / 1000,
+    });
+  });
+
   it("ranks ALL rows after alias reconciliation before selecting 1,000", async () => {
     const rows = reach([counts("directory:company-1", 6), counts("discovered:company-1.example", 6),
       ...Array.from({ length: 1000 }, (_, i) => counts(`discovered:outside-${String(i).padStart(4, "0")}.example`, 10))]);

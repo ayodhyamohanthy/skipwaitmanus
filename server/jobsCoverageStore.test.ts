@@ -98,6 +98,19 @@ describe("jobs coverage consistent SQL snapshot", () => {
 });
 
 describe("production jobs coverage composition", () => {
+  it("keeps catalog totals when a normalized location exceeds rawLocation's 300-character limit", async () => {
+    const label = "Regional office ".repeat(20).trim();
+    const h = fixture({ groups: [{ ...group, locations: JSON.stringify([label]) }] });
+    mocks.getDb.mockResolvedValue({ transaction: h.readSnapshot });
+    const resolve = vi.fn(() => ({ placeIds: [], remote: false }));
+    mocks.places.mockResolvedValue({ resolve });
+    mocks.gazetteer.mockResolvedValue({});
+    const report = await readJobsCoverage(now);
+    expect(report.catalog).toMatchObject({ state: "ok", openJobs: 7, freshMatchingCompanies: 1, jobsWithoutCountry: 7 });
+    expect(resolve).toHaveBeenCalledWith([label], "hybrid");
+    expect(mocks.capture).not.toHaveBeenCalled();
+  });
+
   it("uses resolved country nodes once per job and never consults reach while collection is disabled", async () => {
     const h = fixture();
     mocks.getDb.mockResolvedValue({ transaction: async <T>(read: (snapshot: JobsCoverageSnapshotReader) => Promise<T>) => read({ execute: h.execute }) });

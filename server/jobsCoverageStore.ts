@@ -40,7 +40,7 @@ const sourceRow = z.strictObject({
 const storedLocations = z.string().transform((value, ctx) => {
   try { return JSON.parse(value); }
   catch { ctx.addIssue({ code: "custom", message: "Invalid stored locations" }); return z.NEVER; }
-}).pipe(z.array(z.string().max(300)));
+}).pipe(z.array(z.string()));
 const groupRow = z.strictObject({ sourceId: id, companyId: id, locations: storedLocations, workMode: workModeSchema, count: count.pipe(z.number().min(1)) });
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
   return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];

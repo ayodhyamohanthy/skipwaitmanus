@@ -18,7 +18,7 @@ const catalogSnapshotSchema = z.strictObject({
     status: jobSourceStatusSchema, verifiedAt: timestamp, lastFetchedAt: timestamp, lastCount: count.nullable(),
     evidenceUrl: z.string().url().nullable() })),
   /** SQL groups OPEN jobs by source/company/location vocabulary; the projection rechecks the source/company join. */
-  jobGroups: z.array(z.strictObject({ sourceId: id, companyId: id, locations: z.array(z.string().max(300)), workMode: workModeSchema, count: count.min(1) })),
+  jobGroups: z.array(z.strictObject({ sourceId: id, companyId: id, locations: z.array(z.string()), workMode: workModeSchema, count: count.min(1) })),
 });
 export type JobsCoverageCountry = z.infer<typeof countrySchema>;
 export type JobsCoverageCatalogSnapshot = z.infer<typeof catalogSnapshotSchema>;
@@ -106,6 +106,39 @@ function projectCatalog(input: JobsCoverageCatalogSnapshot, deps: JobsCoverageDe
   return { catalog, aliases, freshMatching };
 }
 
+function parentDomainKeys(key: string): string[] {
+  if (!key.startsWith("discovered:")) return [];
+  const parents: string[] = [];
+  const lastDot = key.lastIndexOf(".");
+  for (let dot = key.indexOf("."); dot < lastDot; dot = key.indexOf(".", dot + 1)) {
+    parents.push(`discovered:${key.slice(dot + 1)}`);
+  }
+  return parents;
+}
+
+/** Match both directions of REACH's directoryOwnerOf without scanning the directory per search.
+ * Exact ownership wins. For related domains, null records conflicting owners in any order. */
+function createAliasLookup(aliases: ReadonlyMap<string, Alias>) {
+  const childOwners = new Map<string, Alias | null>();
+  const combine = (owner: Alias | null | undefined, candidate: Alias) =>
+    owner === undefined || owner?.companyId === candidate.companyId ? candidate : null;
+  aliases.forEach((alias, key) => {
+    for (const parent of parentDomainKeys(key)) {
+      childOwners.set(parent, combine(childOwners.get(parent), alias));
+    }
+  });
+  return (key: string): Alias | undefined => {
+    const exact = aliases.get(key);
+    if (exact) return exact;
+    let owner = childOwners.get(key);
+    for (const parent of parentDomainKeys(key)) {
+      const candidate = aliases.get(parent);
+      if (candidate) owner = combine(owner, candidate);
+    }
+    return owner ?? undefined;
+  };
+}
+
 const reachWeekSchema = z.strictObject({
   companies: z.array(reachCountsSchema.extend({ companyKey: reachCompanyKeySchema }).refine(row => {
     const sum = row.reachableSearches + row.presentUnavailableSearches + row.noReferrerSearches + row.unknownSearches;
@@ -122,12 +155,13 @@ function projectReach(input: ReachWeekRows, window: JobsCoverageReport["window"]
   for (const row of [...rows.collectionDays, ...rows.searchers]) {
     if (row.dayUtc < window.weekStart || `${row.dayUtc}T00:00:00.000Z` >= window.weekEndExclusive) throw new Error("coverage_reach_day");
   }
+  const lookupAlias = createAliasLookup(projection.aliases);
   const ranked = new Map<string, Alias & { searches: number }>();
   let total = 0;
   for (const row of rows.companies) {
     total = add(total, row.resolvedSearches);
     if (row.resolvedSearches === 0) continue;
-    const alias = projection.aliases.get(row.companyKey);
+    const alias = lookupAlias(row.companyKey);
     const key = alias?.key ?? row.companyKey;
     const previous = ranked.get(key);
     ranked.set(key, { key, companyId: alias?.companyId ?? 0, searches: add(previous?.searches ?? 0, row.resolvedSearches) });
