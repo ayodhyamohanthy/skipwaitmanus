@@ -17,7 +17,8 @@
 //
 // Exit codes: 0 work to do (claimed, your own work, CEO review), 1 error,
 // 2 STOP (GitHub unreadable), 3 SYNC FIRST (your work is not on origin),
-// 4 WAIT, 5 NOTHING TO PICK, 6 requested task NOT ELIGIBLE (nothing claimed).
+// 4 WAIT, 5 NOTHING TO PICK (both only for an unnamed preview: a named session gets the CEO review
+// instead, PICKER-never-idle), 6 requested task NOT ELIGIBLE (nothing claimed).
 //
 // It reads the task list from origin/main, never a local copy, and never
 // switches branches or touches the working tree. It does read the local clone
@@ -42,6 +43,7 @@ import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
 import { ROADMAP_VERSIONS, laterRowsOf } from "./nextTaskPriority.mjs";
+import { neverIdle } from "./nextTaskStandIn.mjs";
 
 // Cloud sandboxes reach GitHub only through HTTPS_PROXY, which Node's fetch
 // ignores unless NODE_USE_ENV_PROXY=1 (Node >= 22.21); without it the CI read
@@ -1662,7 +1664,12 @@ async function runCommand(args) {
     const avoid = avoidSetOf(args.avoid);
     const provenance = { ...loadTrustedProvenance(tryGit), git: tryGit, routeId: args.provenance };
     // PICKER-claim-task (D-353 (2)): --task restricts the pick to that one task.
-    const pick = pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) });
+    // PICKER-never-idle (owner, Dec 13 2026: "no matter what no waiting"): a WAIT or NOTHING TO PICK becomes the CEO
+    // review for a named session, with the hold it would have waited on attached (scripts/nextTaskStandIn.mjs).
+    const pick = neverIdle(
+      pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) }),
+      { claimant: who, only: args.task },
+    );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register, later });
