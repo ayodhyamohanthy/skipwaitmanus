@@ -4,7 +4,7 @@
 
 ## Status
 
-SHELL-who-signed-in: in progress — GPT-6.1 Sol · b0c0 — 2026-12-13 — branch agent/queue/shell-who-signed-in; 42 existing tests are baseline only; runtime integration, current CI and canonical proof pending.
+SHELL-who-signed-in: in progress — GPT-6.3 Astra · c76f — 2026-12-13 — [takeover 70870c7f3](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7670041211) integrates main `9f75d22a8` with `faf5a32cc`. UI, tests, signed-in captures and CI pending.
 
 ## The person's moment
 
