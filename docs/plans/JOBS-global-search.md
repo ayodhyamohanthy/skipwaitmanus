@@ -173,14 +173,29 @@ Never fetch a forbidden host to "check".
 
 ### 4.7 `JOBS-coverage-report` (Tier 2)
 
-Weekly numbers on `/admin` and in the Monday `daily-ops-check` email:
-- open jobs;
-- companies with a readable list;
-- countries;
-- share of the 1,000 most-searched companies with a complete list (reach telemetry);
-- read failures by provider.
+**Person / 10/10 target:** the administrator on `/admin` wants usable evidence of what seekers can search, fears overstated coverage and expects a direct recheck. **Human:** uncertainty reduction (Hirsh, Mar & Peterson) and effort reduction (Fogg), cited in `docs/PSYCHOLOGY.md`. Loop **L1**: coverage instrumentation, without new collection.
 
-Optional public line "N open jobs from M companies, updated hourly", with its live source and time (D-088). Copy never claims "all jobs".
+**Execution targets (D-370 fullstack integration; implementation in progress):**
+- `@shared/jobsCoverage.ts`: strict v1 `JobsCoverageReport` / `jobsCoverageReportSchema`.
+- `@server/jobsCoverage.ts`: pure projection; `@server/jobsCoverageStore.ts`: SELECT-only repeatable-read, READ ONLY catalog snapshot, with `jobPlaces` and the bundled gazetteer for countries; `@server/jobsCoverageRoutes.ts`: `GET /api/admin/jobs-coverage`, registered in `@server/_core/index.ts`. Exact `admin` role precedes data reads; query must be empty; responses are `private, no-store`.
+- `@client/src/pages/goal/admin-ops/GoalJobsCoverage.tsx` and `@client/src/pages/goal/admin-ops/useJobsCoverage.ts`: panel mounted by `@client/src/pages/goal/admin/GoalAdminOverview.tsx` on `/admin`, with account-scoped query/cache, availability states and recheck.
+- `@server/jobsCoverageEmail.ts` and `@server/dailyOpsCheck.ts`: append the same report to Monday's existing email. The UTC Monday **window key** anchors the prior week even on delayed execution; freshness uses the actual clock. One existing email send; delivery/retry semantics stay unchanged.
+
+**Measurements describe current inventory.** Only the company-resolution cohort uses the previous full Monday-to-Monday UTC week. Show the snapshot/report time and successful source-read range.
+
+| Measurement | Exact boundary |
+|---|---|
+| Open jobs | Open `catalogJobs` rows at currently listed companies with a verified source of the **same company**; join on both `sourceId` and `companyId`. |
+| Readable companies | Distinct companies with **any** verified source carrying nonfuture `verifiedAt`, evidence, an actual nonfuture successful `lastFetchedAt` and stored `lastCount`. Multiple sources per company are legal. |
+| Fresh source-list agreement | Distinct companies where **any** such source was read at most one hour ago and its eligible current open-row count equals its last stored **normalized** read count; zero-job lists count. |
+| Countries | Resolve **job locations**, deduplicating each job/country. Multi-country jobs may enter several buckets; remote-only, ambiguous or unknown locations stay in `jobsWithoutCountry`. Never guess from headquarters or domains. |
+| Provider failures | Currently failing registered sources against the current source total per provider among listed companies. Historical failed attempts are unavailable; this is no weekly failure ledger. |
+
+Source-list agreement proves neither every registered source nor all jobs on the employer's careers page are complete: sync can exclude overlong IDs/links and does not persist independent provider-total or `itemFailures` proof. Keep that limitation visible; no public count line is added.
+
+**Reach remains off:** `REACH_TELEMETRY_ENABLED=false` yields `disabled`, no rate and no reach-store read. The enabled path is prepared only: use explicit company-resolution counts from the previous full UTC week, never job-query/no-result telemetry; require seven collection days and collection baseline at or before week start. Otherwise report `collecting`, `empty` or `unavailable` truthfully. Reconcile current `directory:<slug>` / `discovered:<domain>` aliases **before ranking**. The denominator is `min(1000, actual unique recorded companies)`, including uncovered companies; the numerator is their **current** fresh source-list agreement. Output contains no company keys, searchers, witnesses, people or raw queries.
+
+**Proof still owed:** focused contract/projection/store/route/email/component tests, signed-in 1280/390/320 journeys and captures, keyboard/screen-reader and supported-language checks; loading, empty, error, offline and auth-denied recovery; no stale figures across account changes. Gauge/readiness remains unmeasured until tests and captures. Required CI and canonical UI/API/email acceptance remain unverified. No collection switch, environment variable, dependency, schema, source permission, auth or money rule changes.
 
 ## 5. Queue order set by D-501
 
@@ -225,6 +240,8 @@ Then the password and passkey rows.
 - **Gauge:** intent (one box takes anything) · win (real jobs in under 30 s) · trust (employer's own links, honest gaps) · return (alerts) = target 8/8.
 
 ## Status
+The D-501 and D-503 entries describe the work as it stood on their registration dates.
 
-- D-501 registered (Dec 9 2026); this records the original registration baseline, not current build status for every row.
+- D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
+- JOBS-coverage-report — GPT-6.3 Astra · 41a3 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7670904415) on `agent/queue/jobs-coverage-report`. Earlier commit `152701de1` added the coverage API and Monday ops email integration. The `/admin` panel, tests, required CI and live UI/API/email verification remain pending.
