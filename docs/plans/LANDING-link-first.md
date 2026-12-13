@@ -41,6 +41,13 @@ Point the landing's "Give a referral" and "I can refer at my company" at `/refer
 
 **Proof.** Tests for each answer's path and for the sign-in link going through `referrerSignInHref()`. The login-rule pins (`client/src/pages/loginRule.test.tsx`) stay green and gain `/refer`. Captures at 320, 390 and 1280. `Gauge:` and `Human:` lines.
 
+### Implementation and integration scope (`REFER-door`, D-508/D-511)
+
+- Register the exact public `/refer` route in the app, Pages middleware, public routes and Goal UI inventory and coverage. Preserve `/refer/:companySlug/:vanityAlias` and `/referrer`. Prerender the policy question, answer guidance and five rules in plain HTML with matching metadata and JSON-LD so people and agents can read them without JavaScript. Include `/refer` in the sitemap and `llms.txt` and test the generated HTML.
+- Link both landing actions ("Give a referral" and "I can refer at my company") to `/refer`. Update the existing mobile landing journey only where it assumes a direct jump to work email. Follow Yes through `referrerSignInHref()` without changing the sign-in method.
+- In `client/src/content/guides.ts`, give only `/for-employees` and `/how-employees-refer-candidates` one policy-first `/refer` link each. Render it in plain HTML via `client/src/pages/goal/policy/GoalGuidePage.tsx`. Use `client/src/pages/trustCluster.test.tsx` to check both employee guides and keep referrer policy copy off seeker pages. Verify all four links in prerendered HTML. The two homepage links count as one source, so `/` and the two guides meet the three distinct inbound sources required by `scripts/prerenderOutput.test.ts`.
+- With analytics consent only, use separate field-free first-party counters for the three `refer_door.answer` choices (yes, unsure, no) and for work-email sign-in starts and successful finishes from `/refer`. Use fixed event names with no event attributes. Collect no identity, employer or policy details. Test consent and path boundaries. Review at 200 answers.
+
 ## December 11 carrier recovery (D-513; D-373 (6), D-504 precedent)
 
 The owner, Dec 11 2026: "i want the globe design on main. i want the design to be live immediately".
@@ -79,4 +86,6 @@ The owner, Dec 11 2026: "i want the globe design on main. i want the design to b
 ## Status
 
 - `LANDING-link-first`: takeover GPT-6.1 Sol · 0639 2026-12-11, home perf readiness corrected to actual GET /ask jobUrl form; red-first 152 focused tests/typecheck passed; PR #2497; current-main integration, final CI, canonical paste-to-/ask still unverified.
-- `REFER-door`: in progress — GPT-6.1 Sol · c12a — 2026-12-11 — branch `agent/queue/refer-door`; implementation, checks and canonical proof unverified.
+- `REFER-door` — takeover GPT-6.3 Astra · 67b9 on 2026-12-13, branch `agent/queue/refer-door` at `c890360ad3605fdb42fa35024bfad4384a008a90`; merged main `ace29cf8a9853a57eeffd2428e45b702cffa9693`, with current `origin/main` now `54c76505151f48324a4fa5502e5560fbf37fbb1b`. Runtime implementation, tests, captures and canonical proof remain pending.
+
+**REFER-door read receipt (2026-12-13).** Read this packet, `docs/BRIEF.md`, `AGENTS.md`, `docs/DECISIONS.md` through D-515, `docs/TRUST.md` and `COLLABORATION.md`. D-508 and D-511 govern this scope. D-514 (location) and D-515 (picker-only) leave its behavior unchanged. The prior branch contained only status and takeover markers, with no implementation or PR. `origin/main` advanced from `45aae688f` at the earlier handoff to `54c76505151f48324a4fa5502e5560fbf37fbb1b`; merge it before runtime implementation.
