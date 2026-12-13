@@ -4,6 +4,7 @@ import { getTableConfig, MySqlDialect } from "drizzle-orm/mysql-core";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { feedbackScreenshotOperations } from "../drizzle/schema";
 import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
+import { healthySessionRevocationRows } from "./testFixtures/sessionRevocationMetadata";
 import { FEEDBACK_SCHEMA, FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA, validateFeedbackSchema, validateFeedbackUploadSettlementSchema,
   DESIRED_COLUMNS, DESIRED_INDEXES, DESIRED_TABLES, DESIRED_FOREIGN_KEYS } from "./schemaReconcile";
 
@@ -54,6 +55,8 @@ async function reconcile(rows: Fixture, enabled = false) {
   vi.doMock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql; calls.push(text);
+    const sessionRows = healthySessionRevocationRows(text);
+    if (sessionRows) return [sessionRows, []];
     if (text.includes("UNION ALL")) return [[
       ...DESIRED_COLUMNS.map(item => ({ TABLE_NAME: item.table, COLUMN_NAME: item.column, INDEX_NAME: null, NON_UNIQUE: null })),
       ...DESIRED_TABLES.map(item => ({ TABLE_NAME: item.table, COLUMN_NAME: "id", INDEX_NAME: null, NON_UNIQUE: null })),

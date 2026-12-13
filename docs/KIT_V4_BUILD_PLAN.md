@@ -419,18 +419,13 @@ apply/checksum/schema/readiness proof are pending and precede schema consumers.
 The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
 the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
-**Provisionally reserved 2026-12-11:** next-free `0152_feedback_upload_settlement.sql`
-for `FEEDBACK-upload-settlement-migration`, continued by GPT-6.1 Sol · 0d57
-(takeover `ee0e3d3d28`, implementation checkpoint `82ec6529f5`) on retained
-`agent/queue/feedback-upload-settlement-migration`; [coordination #2363 comment 7623184930](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7623184930).
-Adds initially empty `feedbackScreenshotOperations` per the additive
-[§7 receipt contract](plans/FEEDBACK-give-feedback.md#7-provider-operation-settlement-prerequisite-december-9-2026).
-Current main `25aa3cf3d7` has no 0152 file; its integration preserves unrelated
-changes and the inherited SQL/model/tests. Recheck concurrent reservations before landing.
-No 0140 rewrite, row consumer or activation; focused tests report 170 passed / 1 failed
-(the isolated reconcile fixture lacks main's new session metadata), actual Drizzle
-export passed; actual MySQL apply/replay/export, CI and production
-apply/checksum/schema proof remain unverified.
+**0152 `feedbackScreenshotOperations`** — `FEEDBACK-upload-settlement-migration`,
+[§7 receipt contract and proof](plans/FEEDBACK-give-feedback.md#local-settlement-migration-proof-2026-12-13).
+`0152_feedback_upload_settlement.sql` adds an empty table and preserves 0140.
+Main `54c765051` ends at 0151. [Coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7668326612).
+All 28 focused tests passed on 2026-12-13, including fresh SQL and Drizzle installs
+on MySQL 8.0.43. Feedback stays off. Verify guarded production apply, checksum
+and schema before any consumer lands.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
