@@ -190,5 +190,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
+- AUDIT-alert-words: in progress — GPT-6.3 Astra · 7395 — Dec 13 2026 — took over `agent/queue/audit-alert-words` at `3fb6119d79` ([scope](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7667778970)). New alert and email copy only. D-047 wording stays pending owner approval. CI and live proof pending.
+
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.

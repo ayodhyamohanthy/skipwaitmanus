@@ -1,6 +1,6 @@
 import { Github, Mail } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { Button } from "@/components/kit/button";
+import { GoalButton } from "@/components/goal/GoalButton";
 import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
 import { PasswordForm, type PasswordMode } from "./seeker-sign-in/PasswordForm";
@@ -46,16 +46,16 @@ export function SeekerSignIn({ returnTo: requestedReturnTo = "/explore", goal = 
     return <CheckEmailStep email={stage.email} origin={stage.origin} onBack={() => setStage({ kind: "password", mode: stage.origin })} />;
   }
   const creating = stage.kind === "password" && stage.mode === "sign_up";
-  return <>
+  return <div className="g-scope grid gap-3 bg-g-surface font-g-sans text-g-ink">
     {stage.kind === "password"
       ? <PasswordForm key={stage.mode} mode={stage.mode} email={email} onEmailChange={setEmail} returnTo={returnTo} onCheckEmail={(sentTo, origin) => setStage({ kind: "check_email", email: sentTo, origin })} onBack={() => setStage({ kind: "options" })} />
-      : <div className="auth-options" data-testid="seeker-sign-in">
-          {SEEKER_SOCIAL.map(item => <Button key={item.id} type="button" variant="outline" className="google-button" onClick={() => window.location.assign(seekerSocialUrl(item.id, returnTo))}><span className="google-g" aria-hidden="true">{item.mark}</span>Continue with {item.label}</Button>)}
-          <div className="auth-divider"><span>or</span></div>
-          <Button type="button" onClick={() => setStage({ kind: "password", mode: "sign_in" })}><Mail />Continue with email</Button>
+      : <div className="grid gap-3" data-testid="seeker-sign-in">
+          {SEEKER_SOCIAL.map(item => <GoalButton key={item.id} type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(seekerSocialUrl(item.id, returnTo))}><span className="inline-flex size-4 shrink-0 items-center justify-center text-g-label [&>svg]:size-4" aria-hidden="true">{item.mark}</span>Continue with {item.label}</GoalButton>)}
+          <div className="flex items-center gap-3 text-g-meta text-g-ink-3" aria-hidden="true"><span className="h-px flex-1 bg-g-hairline" />or<span className="h-px flex-1 bg-g-hairline" /></div>
+          <GoalButton type="button" variant="primary" className="w-full" leadingIcon={Mail} onClick={() => setStage({ kind: "password", mode: "sign_in" })}>Continue with email</GoalButton>
         </div>}
-    <p className="auth-new">{creating
-      ? <>Already have an account? <Button type="button" variant="link" onClick={() => setStage({ kind: "password", mode: "sign_in" })}>Sign in</Button></>
-      : <>New to skipwait.me? <Button type="button" variant="link" onClick={() => setStage({ kind: "password", mode: "sign_up" })}>Create a free account</Button></>}</p>
-  </>;
+    <p className="flex flex-wrap items-center justify-center gap-x-1 text-center text-g-meta text-g-ink-2">{creating
+      ? <>Already have an account? <GoalButton type="button" variant="ghost" className="px-1 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setStage({ kind: "password", mode: "sign_in" })}>Sign in</GoalButton></>
+      : <>New to skipwait.me? <GoalButton type="button" variant="ghost" className="px-1 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={() => setStage({ kind: "password", mode: "sign_up" })}>Create a free account</GoalButton></>}</p>
+  </div>;
 }
