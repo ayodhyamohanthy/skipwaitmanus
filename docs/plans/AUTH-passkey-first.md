@@ -135,4 +135,4 @@ Focused verification: `pnpm vitest run client/src/pages/goal/sign-in/passkeyFirs
 
 ## Status
 
-- AUTH-passkey-first: in progress — GPT-6.1 Sol · 6665 — 2026-12-12 — returning-device presentation 129/129 focused tests pass; completion coordinator 52/52 and removal policy 55/55 remain green; first-sign-in caller wiring, native journey, captures, required CI and canonical acceptance remain unverified.
+- AUTH-passkey-first: in progress — GPT-6.3 Astra · 4e3b — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/26808ca476dd62fb95aafce47afddb4a41454c3e) integrates main `9f75d22a` with the existing setup coordinator and returning sign-in. First-sign-in wiring, browser proof, CI and live acceptance remain unverified.
