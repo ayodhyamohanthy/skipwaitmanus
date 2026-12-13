@@ -199,6 +199,6 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
-- AUDIT-capacity-sentence: in progress — GPT-6.3 Astra · e741 — 2026-12-13 — merged main ace29cf8 at `4e5753b15`; PR #2536 merged; latest main `6d27c3e6` pending task-branch integration; A4 regressions red (8 failed / 1 passed; focused Vitest); capacity/count recovery and required acceptance pending.
+- AUDIT-capacity-sentence: in progress — GPT-6.3 Astra · e741 — 2026-12-13 — merged main `6d27c3e6` at `c9fa0fe84`; A4 regressions red (8 failed / 1 passed; focused Vitest); next: implement allocated-capacity and retryable unavailable states, preserving saved-preference behavior; full gate, browser captures and canonical acceptance pending.
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
