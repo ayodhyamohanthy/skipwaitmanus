@@ -419,7 +419,22 @@ apply/checksum/schema/readiness proof are pending and precede schema consumers.
 The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
 the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
 
-**0154 `moderation_appeals`** reserved Dec 13 2026 for [AUDIT-appeal-path, B9](plans/GAPS-dec9.md#b9-audit-appeal-path-tier-2) on `agent/queue/audit-appeal-path`. Main `6d27c3e6` ends at 0151. Feedback reserves 0152 (`82ec6529f`) and [#2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) uses 0153. Three empty tables hold decisions, one appeal per decision and one answer per appeal. No backfill. Rollback retains the tables. Application, checksum and readiness must be verified before runtime consumers land.
+**0152 `feedbackScreenshotOperations`** — `FEEDBACK-upload-settlement-migration`,
+[§7 receipt contract and proof](plans/FEEDBACK-give-feedback.md#local-settlement-migration-proof-2026-12-13).
+`0152_feedback_upload_settlement.sql` adds an empty table and preserves 0140.
+Main `54c765051` ends at 0151. [Coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7668326612).
+All 28 focused tests passed on 2026-12-13, including fresh SQL and Drizzle installs
+on MySQL 8.0.43. Feedback stays off. Verify guarded production apply, checksum
+and schema before any consumer lands.
+
+**0156 `moderation_appeals`** — [AUDIT-appeal-path, B9](plans/GAPS-dec9.md#b9-audit-appeal-path-tier-2)
+reserved `0156_moderation_appeals.sql` on Dec 13 2026 for `agent/queue/audit-appeal-path`
+([coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7671241111)).
+This replaces B9’s earlier 0154 reservation. [#2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408)
+uses 0153, `JOBS-search-scale-migration` uses 0154 and `AUDIT-talent-own-employer` uses 0155.
+Three empty tables hold decisions, one appeal per decision and one answer per appeal.
+No backfill. Rollback retains the tables. Verify production apply, checksum,
+schema and readiness before runtime consumers land.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

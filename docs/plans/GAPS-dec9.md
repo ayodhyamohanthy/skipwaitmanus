@@ -190,7 +190,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
-- `AUDIT-appeal-path` in progress — GPT-6.3 Astra · 9ccb took over `agent/queue/audit-appeal-path` on Dec 13 2026 ([base](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/c2fe31f9f1c1c6be880dbe372515ea25de4801bd)). B9 contracts and storage first. [Suspended ownership and notice delivery](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7668147456), integration and live proof remain open.
+- `AUDIT-appeal-path` in progress — GPT-6.3 Astra · 8492 took over at `a4e6024ff` on Dec 13 2026. [0156 reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7671241111). Storage, integration and live proof pending.
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
