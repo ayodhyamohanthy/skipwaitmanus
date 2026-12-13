@@ -213,7 +213,9 @@ export default function GoalReferrerHome() {
       ? { reason: "Review the referral requests waiting for you.", href: "/queue", label: "Open referral queue" }
       : view?.paused
         ? { reason: "Your referral queue is paused. Update your preferences when you are ready.", href: "/referrer-setup", label: "Review referral settings" }
-        : { reason: "Set your roles and monthly capacity so people can find the right referrer.", href: "/referrer-setup", label: "Set referral preferences" };
+        : view?.hasPreferences
+          ? null
+          : { reason: "Set your roles and monthly capacity so people can find the right referrer.", href: "/referrer-setup", label: "Set referral preferences" };
 
   return (
     <main data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
@@ -245,8 +247,12 @@ export default function GoalReferrerHome() {
           </>
         ) : (
           <>
-            <GoalNextStep reason={nextStep.reason}>
-              <GoalButton variant="primary" touch="large" asChild><Link href={nextStep.href}>{nextStep.label}</Link></GoalButton>
+            <GoalNextStep reason={nextStep?.reason ?? "Your referral preferences are saved. You can update them whenever you need."}>
+              {nextStep ? (
+                <GoalButton variant="primary" touch="large" asChild><Link href={nextStep.href}>{nextStep.label}</Link></GoalButton>
+              ) : (
+                <Link href="/referrer-setup" className="mt-3 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Edit referral settings</Link>
+              )}
             </GoalNextStep>
 
             {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} /> : null}

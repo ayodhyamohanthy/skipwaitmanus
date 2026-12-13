@@ -192,4 +192,4 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
-- AUDIT-analytics-consent: GPT-6.1 Sol · 94d1 — 2026-12-12 — [takeover claim](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/915cae79d), predecessor status-only checkpoint `7be47cb8f`; source/CSP repair in progress; runtime/live proof unverified; release light7 incident #2509 holds landing.
+- AUDIT-analytics-consent: GPT-6.3 Astra · 7af3 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/aea371f5af696395565710367b00fb47a874befc) integrated main `9f75d22a8`. Consent and CSP tests in progress. `VITE_CLARITY_PROJECT_ID` absent from repository secrets. Live collection unverified.
