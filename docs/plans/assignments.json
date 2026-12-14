@@ -435,7 +435,7 @@
       "tier": 2,
       "lane": "p0-search-500",
       "branch": "agent/queue/p0-search-500",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
