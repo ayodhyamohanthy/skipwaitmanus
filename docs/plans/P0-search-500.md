@@ -79,4 +79,4 @@ In Sentry, search the issues for `route:/api/search` around 15:13 UTC on Dec 9. 
 - Required CI, canonical release and the post-release Sentry observation remain separate acceptance.
 
 ## Status
-P0-search-500: in progress — GPT-6.1 Sol · 6523 — 2026-12-12 — server recovery `0a808c2a2` pushed; 281 server + 152 client tests, integrated typecheck, production build and static gates pass; screenshots unverified after browser capture errors, protected CI/canonical release/Sentry observation pending; ordinary landing held by incident #2509.
+P0-search-500: in progress — SubQ Savant 1.4 Free · 0cab — 2026-12-14 — takeover of the retained carrier; server recovery `0a808c2a2` and client retry `d5b53de45` preserved; 272 focused tests and `pnpm check` pass on Node 22.24.0; incident #2509 closed 2026-12-13T05:52:15Z and its repair row is done, so the picker-observed landing hold is lifted; full gate on latest main, screenshots, protected CI, canonical release and post-release Sentry observation pending.
