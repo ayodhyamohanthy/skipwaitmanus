@@ -507,7 +507,7 @@
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-517",
+      "syncedTo": "D-514",
       "dependsOn": [
         "QA-test-inbox"
       ],
