@@ -7,7 +7,11 @@ import type { Express, Request, Response } from "express";
 import { SITEMAP_STATIC_ROUTES, buildSitemapXml, companySitemapEntries, jobSitemapEntries, type SitemapEntry } from "../shared/sitemap";
 
 export type SitemapRouteDeps = {
-  listJobs: (input: { query?: string }) => Promise<Array<{ id?: number; updatedAt?: string | Date | null }>>;
+  /**
+   * SEARCH-sitemap-catalog-jobs: the catalog, not the legacy `jobs` table, which reads zero. Each entry is an open
+   * role with a listed company and a verified source, the same eligibility the jobs page shows.
+   */
+  listCatalogJobIds: () => Promise<Array<{ id?: number; lastmod?: string | null }>>;
   listCompanySlugs: () => Promise<Array<{ slug?: string }>>;
 };
 
@@ -22,7 +26,7 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
     let jobsNote = "db";
     let companiesNote = "db";
     try {
-      const jobs = await deps.listJobs({});
+      const jobs = await deps.listCatalogJobIds();
       const jobEntries = jobSitemapEntries(origin, jobs);
       entries.push(...jobEntries);
       jobCount = jobEntries.length;
