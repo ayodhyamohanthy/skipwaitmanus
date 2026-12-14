@@ -21739,6 +21739,168 @@
         "client/src/pages/jobs/JobsResultsPage.tsx"
       ],
       "note": "The sitemap read the legacy jobs table (0 rows) while the catalog holds 24,534 open roles. A job link also only rendered a role already in the loaded page, so the single-job read comes first, then the bulk sitemap read, then the sitemap itself."
+    },
+    {
+      "row": "RULES-contracts",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-contracts",
+      "title": "Referrer post rules: lock the Zod contracts, rule-text validator and additive DDL blueprint for rules, answers, rules version and one request per post",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-contracts-20261214",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "shared/opportunityAskRules.ts",
+        "shared/opportunityAskRules.test.ts",
+        "shared/companyOpportunities.ts",
+        "shared/companyReferralRequest.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Contracts first. No route, column or UI. See packet 'Rules for every row' 1-4 and the DDL blueprint."
+    },
+    {
+      "row": "RULES-migration",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-migration",
+      "title": "Referrer post rules: additive migration for post rules, request answers, rules version, decline rule and the one-request-per-post unique key",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-migration-20261214",
+      "dependsOn": [
+        "RULES-contracts"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "drizzle/deploy/0154_opportunity_ask_rules.sql",
+        "e2e/opportunity-ask-rules-migration.e2e.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Additive, no backfill. If 0154 is taken, use the next free number across main and open branches and update the packet table."
+    },
+    {
+      "row": "RULES-schema",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-schema",
+      "title": "Referrer post rules: Drizzle schema and reconcile for the new columns and unique key",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-schema-20261214",
+      "dependsOn": [
+        "RULES-migration"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/opportunityAskRulesSchema.test.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Schema matches the migration exactly."
+    },
+    {
+      "row": "RULES-post",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-post",
+      "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-post-20261214",
+      "dependsOn": [
+        "RULES-schema"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/opportunityAskRulesStore.ts",
+        "server/opportunityAskRulesStore.test.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "client/src/components/opportunities/MyOpenings.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Owner D-517. Zero rules keeps today's D-022 flow."
+    },
+    {
+      "row": "RULES-ask",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-ask",
+      "title": "Seekers read a post's rules first, answer each, see the cost, and send one specific request per post; rules in public JSON and prerendered pages",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-ask-20261214",
+      "dependsOn": [
+        "RULES-post"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/companyReferralRequestRules.ts",
+        "server/companyReferralRequestRules.test.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "client/src/components/opportunities/PostRulesGate.tsx",
+        "client/src/components/opportunities/postRulesGate.test.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/goal/discovery/GoalWall.tsx",
+        "scripts/prerender-public-pages.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged."
+    },
+    {
+      "row": "RULES-decide",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-decide",
+      "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-decide-20261214",
+      "dependsOn": [
+        "RULES-ask"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/firstLookRelease.ts",
+        "server/firstLookRelease.test.ts",
+        "client/src/components/opportunities/PostRulesReview.tsx",
+        "client/src/components/opportunities/postRulesReview.test.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.postRules.test.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Amends D-220 for requests on posts with rules only; requests on posts without rules are released as today."
     }
   ]
 }
