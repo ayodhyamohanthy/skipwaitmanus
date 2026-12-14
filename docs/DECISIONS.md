@@ -3235,3 +3235,27 @@ Human: reduce effort/uncertainty without inventing jobs or changing referrer
 access (`docs/PSYCHOLOGY.md`). No new D-ID/policy, source permission, code,
 switch, schema, legal, price, payment, sign-in, identity, dependency or spend.
 Affects tasks: JOBS-neutrinos-board, SEARCH-careers-site-release. Loop L1.
+
+## December 12 search recovery implementation receipt (D-499 execution)
+
+`P0-search-500` continues on its retained carrier after official takeover
+`5be02d007`; integration `254b9b62d` preserves main `cdb128a7c3` and D-514's
+location-default registration alongside the existing place warm-up. The
+[packet](plans/P0-search-500.md) records the current-instruction read receipt,
+owned paths and remaining acceptance. No new product ruling is introduced.
+
+Optional catalog/place failures now preserve company results with an unavailable
+verdict; invalid jobs are validated before ranking, failed previews are omitted,
+and transient catalog connections retry once. Closed failure codes and numeric
+job IDs replace raw source errors. The client owns one delayed retry and one
+terminal report, using connection advice only for a fetch failure while offline.
+Directory failures remain 503; the shared response contract is unchanged.
+
+Red-first server proof reproduced 6 inherited failures, then 22 failures with
+added boundary cases. Final local server verification passes 281 tests across
+12 suites, integrated typecheck and the server bundle; all 525 inherited
+expect-related assertions remain. Client/browser, full build, protected CI,
+canonical acceptance and the post-release Sentry observation are recorded
+separately in the packet. This receipt does not close incident #2509 or waive
+its picker-observed landing hold. No schema, migration, dependency, source
+permission, money, identity, sign-in, legal or spending change. Loops L1/L6.
