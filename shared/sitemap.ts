@@ -66,12 +66,13 @@ export function buildSitemapXml(entries: SitemapEntry[], liveNote: string): stri
 }
 
 /** Job detail entries; only URLs with a numeric id, lastmod when the row has one. */
-export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null }>): SitemapEntry[] {
+export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null; lastmod?: string | null }>): SitemapEntry[] {
   const entries: SitemapEntry[] = [];
   for (const job of jobs) {
     if (typeof job.id !== "number") continue;
     const entry: SitemapEntry = { loc: `${origin}/jobs?job=${job.id}`, changefreq: "weekly", priority: "0.6" };
-    const updatedAt = job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null;
+    // `lastmod` comes from the catalog read as YYYY-MM-DD; `updatedAt` is the older shape.
+    const updatedAt = job.lastmod ?? (job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null);
     if (updatedAt && /^\d{4}-\d{2}-\d{2}/.test(updatedAt)) entry.lastmod = updatedAt.slice(0, 10);
     entries.push(entry);
   }
