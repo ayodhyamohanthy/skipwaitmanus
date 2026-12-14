@@ -435,19 +435,41 @@
       "tier": 2,
       "lane": "p0-search-500",
       "branch": "agent/queue/p0-search-500",
-      "status": "todo",
-      "syncedTo": "D-499",
+      "status": "done",
+      "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
         "server/search.ts",
         "server/searchRoutes.ts",
         "server/search.test.ts",
+        "server/searchRecovery.ts",
+        "server/searchRecovery.test.ts",
         "server/jobPlaces.ts",
         "server/jobPlaceFilter.ts",
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/explore/useCompanySearch.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
         "client/src/lib/",
-        "docs/plans/P0-search-500.md"
+        "server/_core/index.ts",
+        "server/_core/index.test.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "client/src/lib/apiFetch.ts",
+        "client/src/lib/apiFetch.test.ts",
+        "client/src/lib/apiResponse.ts",
+        "client/src/lib/apiResponse.test.ts",
+        "design/goal-ui/captures/p0-search-500/**",
+        "server/gazetteer.ts",
+        "server/jobPlaces.loader.test.ts",
+        "server/gazetteer.loader.test.ts",
+        "server/searchStartup.test.ts",
+        "client/src/pages/explore/companySearch.test.tsx",
+        "AGENTS.md",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/P0-search-500.md",
+        "docs/plans/assignments.json"
       ],
       "note": "Packet docs/plans/P0-search-500.md (D-499). Reproduce each failing part first; degrade to catalogState unavailable / jobLink null instead of 500; one DB retry; warm gazetteer at boot; client retries once and tells the truth; one Sentry event per failure.",
       "epic": "P0-search-500"
@@ -500,15 +522,17 @@
     },
     {
       "id": "P0-email-code-server",
-      "title": "P0: sign-in email code resend blocked site-wide (shared container IP in rate limits), rate-limited verify shown as wrong code, only newest code accepted",
+      "title": "P0: prove email-code delivery and sandbox seeker/referrer sign-in after the merged PR #2459 repair",
       "row": "ROADMAP",
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
-      "branch": "agent/queue/p0-email-code-server",
+      "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-491",
-      "dependsOn": [],
+      "syncedTo": "D-514",
+      "dependsOn": [
+        "QA-test-inbox"
+      ],
       "owns": [
         "server/workEmailOtp.ts",
         "server/_core/otpLogin.ts",
@@ -524,7 +548,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Reproduce the shared-IP 429 as a failing test first. Use requestIp(req) for sign-in limits; typed verify result; any of last 3 live codes; refund per-email count on failed send; ZeptoMail latency logging. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Repair merged in PR #2459 (359da08db); PR #2460 is the continuation checkpoint for the remaining sanitized production otp_send sample and timed D-393 seeker/referrer sandbox code/link sign-ins, not a new runtime fix. Depends on QA-test-inbox's inbox runner; its approved scope covers seekers only, so referrer inbox coverage and deliverable D-393 sandbox mailbox identity require an explicit bounded contract before a live run. Delivery and live acceptance remain unverified. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
       "epic": "P0-email-code"
     },
     {
@@ -998,7 +1022,7 @@
       "lane": "search-careers-site-release",
       "branch": "agent/queue/search-careers-site-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-512",
+      "syncedTo": "D-513",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
@@ -1859,7 +1883,7 @@
       "lane": "jobs-coverage-report",
       "branch": "agent/queue/jobs-coverage-report",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-515",
       "dependsOn": [],
       "owns": [
         "server/dailyOpsCheck.ts",
@@ -2008,10 +2032,8 @@
       "lane": "audit-referrer-code-help",
       "branch": "agent/queue/audit-referrer-code-help",
       "status": "todo",
-      "syncedTo": "D-491",
-      "dependsOn": [
-        "P0-email-code-server"
-      ],
+      "syncedTo": "D-513",
+      "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
         "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
@@ -2021,7 +2043,7 @@
         "docs/plans/GAPS-dec9.md",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Server prerequisite merged in PR #2459 (359da08db). Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
       "epic": "GAPS-dec9"
     },
     {
@@ -21699,6 +21721,238 @@
       ],
       "note": "Owner, Dec 13 2026 (D-515): \"no matter what no waiting. every agent should have work\". Picker-only; no runtime change.",
       "epic": "D-212"
+    },
+    {
+      "row": "JOBS-greenhouse-over-cap",
+      "packet": "docs/plans/JOBS-greenhouse-over-cap.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "JOBS-greenhouse-over-cap",
+      "title": "A Greenhouse board over the 25 MB cap is re-read without descriptions instead of failing",
+      "tier": 2,
+      "lane": "jobs-greenhouse-over-cap",
+      "branch": "agent/instinct/jobs-greenhouse-over-cap",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-greenhouse-over-cap.md",
+        "docs/plans/assignments.json",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts"
+      ],
+      "note": "SpaceX is the one failing Greenhouse source of 128: 40 MB board vs the 25 MB cap. Fallback read without descriptions."
+    },
+    {
+      "row": "SEARCH-legacy-url-redirects",
+      "packet": "docs/plans/SEARCH-legacy-url-redirects.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEARCH-legacy-url-redirects",
+      "title": "Retired site paths answer 301 with the page that replaced them instead of 404",
+      "tier": 2,
+      "lane": "search-legacy-url-redirects",
+      "branch": "agent/instinct/legacy-url-redirects",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-legacy-url-redirects.md",
+        "docs/plans/assignments.json",
+        "functions/_middleware.ts",
+        "scripts/legacyPageRedirects.test.ts"
+      ],
+      "note": "Search Console 12/11/26: 29 not-found URLs, all from an earlier version of the site, none linked from a page served today. Middleware 301s them to their replacements; the 6 robots-blocked URLs are private and stay blocked."
+    },
+    {
+      "row": "SEARCH-sitemap-catalog-jobs",
+      "packet": "docs/plans/SEARCH-sitemap-catalog-jobs.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEARCH-sitemap-catalog-jobs",
+      "title": "The sitemap lists the catalog's open roles, and a job link renders the role by id",
+      "tier": 2,
+      "lane": "search-sitemap-catalog-jobs",
+      "branch": "agent/instinct/sitemap-catalog-jobs",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-sitemap-catalog-jobs.md",
+        "docs/plans/assignments.json",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/sitemapCoverage.test.ts",
+        "server/_core/index.ts",
+        "shared/sitemap.ts",
+        "functions/sitemap.xml.ts",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/pages/jobs/jobsResultsClient.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx"
+      ],
+      "note": "The sitemap read the legacy jobs table (0 rows) while the catalog holds 24,534 open roles. A job link also only rendered a role already in the loaded page, so the single-job read comes first, then the bulk sitemap read, then the sitemap itself."
+    },
+    {
+      "row": "RULES-contracts",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-contracts",
+      "title": "Referrer post rules: lock the Zod contracts, rule-text validator and additive DDL blueprint for rules, answers, rules version and one request per post",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-contracts-20261214",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "shared/opportunityAskRules.ts",
+        "shared/opportunityAskRules.test.ts",
+        "shared/companyOpportunities.ts",
+        "shared/companyReferralRequest.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Contracts first. No route, column or UI. See packet 'Rules for every row' 1-4 and the DDL blueprint."
+    },
+    {
+      "row": "RULES-migration",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-migration",
+      "title": "Referrer post rules: additive migration for post rules, request answers, rules version, decline rule and the one-request-per-post unique key",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-migration-20261214",
+      "dependsOn": [
+        "RULES-contracts"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "drizzle/deploy/0154_opportunity_ask_rules.sql",
+        "e2e/opportunity-ask-rules-migration.e2e.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Additive, no backfill. If 0154 is taken, use the next free number across main and open branches and update the packet table."
+    },
+    {
+      "row": "RULES-schema",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-schema",
+      "title": "Referrer post rules: Drizzle schema and reconcile for the new columns and unique key",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-schema-20261214",
+      "dependsOn": [
+        "RULES-migration"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/opportunityAskRulesSchema.test.ts"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Schema matches the migration exactly."
+    },
+    {
+      "row": "RULES-post",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-post",
+      "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-post-20261214",
+      "dependsOn": [
+        "RULES-schema"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/opportunityAskRulesStore.ts",
+        "server/opportunityAskRulesStore.test.ts",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "client/src/components/opportunities/MyOpenings.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Owner D-517. Zero rules keeps today's D-022 flow."
+    },
+    {
+      "row": "RULES-ask",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-ask",
+      "title": "Seekers read a post's rules first, answer each, see the cost, and send one specific request per post; rules in public JSON and prerendered pages",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-ask-20261214",
+      "dependsOn": [
+        "RULES-post"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/companyReferralRequestRules.ts",
+        "server/companyReferralRequestRules.test.ts",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "client/src/components/opportunities/PostRulesGate.tsx",
+        "client/src/components/opportunities/postRulesGate.test.tsx",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/goal/discovery/GoalWall.tsx",
+        "scripts/prerender-public-pages.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged."
+    },
+    {
+      "row": "RULES-decide",
+      "packet": "docs/plans/RULES-referrer-posts.md",
+      "syncedTo": "D-517",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "RULES-decide",
+      "title": "The poster decides rules requests: each rule beside the seeker's answer, decline with a named rule the seeker sees, no 24-hour release to colleagues",
+      "tier": 1,
+      "lane": "referrer-post-rules",
+      "branch": "agent/queue/rules-decide-20261214",
+      "dependsOn": [
+        "RULES-ask"
+      ],
+      "owns": [
+        "docs/plans/RULES-referrer-posts.md",
+        "docs/plans/assignments.json",
+        "server/firstLookRelease.ts",
+        "server/firstLookRelease.test.ts",
+        "client/src/components/opportunities/PostRulesReview.tsx",
+        "client/src/components/opportunities/postRulesReview.test.tsx",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.postRules.test.tsx"
+      ],
+      "priority": "P0",
+      "priorityBy": "D-517",
+      "note": "Amends D-220 for requests on posts with rules only; requests on posts without rules are released as today."
     }
   ]
 }

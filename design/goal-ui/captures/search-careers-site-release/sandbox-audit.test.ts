@@ -7,7 +7,8 @@ import { readFileSync, unlinkSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
 import type { BoardIo } from "../../../../server/discoveredJobBoards";
-import { JOB_SOURCE_USER_AGENT } from "../../../../server/jobSources/fetch";
+import { JOB_SOURCE_USER_AGENT, type GuardedTextResult } from "../../../../server/jobSources/fetch";
+import { permittedCareerRead } from "../../../../server/jobSources/careerRead";
 import { createPermissionAudit, observedCoverage, publicTarget, receiptSchema, resultSchema } from "./sandbox-audit";
 
 const allowed = "User-agent: *\nAllow: /\n";
@@ -63,6 +64,127 @@ test("page and JSON reads need an allowed robots response or a recorded 404", as
   await denied.ioFor("public.example").text("https://public.example/robots.txt", "public.example");
   await assert.rejects(denied.ioFor("public.example").json("https://public.example/jobs.json", "public.example"), /robots_disallowed/);
   assert.equal(denied.reads.length, 1);
+});
+
+const textResult = (text: string): GuardedTextResult => ({ ok: true, text, bytes: text.length });
+const redirectResult = (location: string): GuardedTextResult => ({ ok: false, reason: "redirect_refused", status: 301, location });
+function recordedIo(responses: Map<string, GuardedTextResult | Error>) {
+  const calls: string[] = [];
+  const base: BoardIo = { ...io(), text: async (url, host) => {
+    calls.push(url); assert.equal(host, new URL(url).hostname);
+    const result = responses.get(url); assert(result, `Unexpected fixture read: ${url}`);
+    if (result instanceof Error) throw result;
+    return result;
+  } };
+  return { base, calls };
+}
+
+test("apex robots redirects use the terminal policy/hash only for the original origin", async () => {
+  for (const rules of [allowed, "User-agent: *\nDisallow: /jobs\n"]) {
+    const fixture = recordedIo(new Map([
+      ["https://public.example/robots.txt", redirectResult("https://www.public.example/robots.txt")],
+      ["https://www.public.example/robots.txt", textResult(rules)],
+      ["https://public.example/jobs", textResult("public page")],
+    ]));
+    const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("public.example");
+    const result = await permittedCareerRead(reader, "https://public.example/jobs", "text");
+    assert.equal(result.ok, rules === allowed);
+    if (rules === allowed) assert.equal(audit.reads[2].robotsSha256, audit.reads[1].responseSha256);
+    else {
+      assert.deepEqual(result, { ok: false, reason: "refused_host" });
+      await assert.rejects(reader.text("https://public.example/jobs", "public.example"), /robots_disallowed/);
+    }
+    assert.deepEqual(fixture.calls, ["https://public.example/robots.txt", "https://www.public.example/robots.txt", ...(rules === allowed ? ["https://public.example/jobs"] : [])]);
+    await assert.rejects(reader.text("https://www.public.example/jobs", "www.public.example"), /robots_missing/);
+    assert.equal(audit.reads[0].permission, "robots"); assert.equal(audit.reads[1].permission, "robots");
+  }
+});
+
+for (const terminal of [textResult(allowed), { ok: false, reason: "http_error", status: 404 } satisfies GuardedTextResult]) {
+  test(`observed path/query robots hops preserve ${terminal.ok ? "text" : "404"} permission without extra reads`, async () => {
+    const urls = ["https://public.example/robots.txt", "https://www.public.example/policy?lang=en", "https://www.public.example/rules?lang=fr", "https://public.example/jobs"];
+    const fixture = recordedIo(new Map([[urls[0], redirectResult(urls[1])], [urls[1], redirectResult(urls[2])], [urls[2], terminal], [urls[3], textResult("public page")]]));
+    const audit = createPermissionAudit(fixture.base);
+    assert.equal((await permittedCareerRead(audit.ioFor("public.example"), urls[3], "text")).ok, true);
+    await audit.drain();
+    assert.deepEqual(fixture.calls, urls); assert.deepEqual(audit.errors, []);
+    assert.deepEqual(audit.reads.map(read => read.permission), ["robots", "robots", "robots", terminal.ok ? "allowed" : "robots-404"]);
+    assert.equal(audit.reads[3].robotsSha256, terminal.ok ? audit.reads[2].responseSha256 : null);
+  });
+}
+
+test("unobserved, unsafe, foreign and looping robots redirects invalidate earlier permission", async () => {
+  const origin = "https://public.example";
+  for (const destination of [`${origin}/rules?lang=en`, `${origin}/robots.txt`, "https://foreign.example/rules", "http://public.example/rules", "https://user:password@public.example/rules", "https://public.example:444/rules", "not a URL"]) {
+    const responses = new Map([[`${origin}/robots.txt`, textResult(allowed)]]); const fixture = recordedIo(responses);
+    const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("public.example");
+    await reader.text(`${origin}/robots.txt`, "public.example");
+    responses.set(`${origin}/robots.txt`, redirectResult(destination));
+    await reader.text(`${origin}/robots.txt`, "public.example"); await audit.drain();
+    await assert.rejects(reader.text(`${origin}/jobs`, "public.example"), /robots_missing/);
+    assert.deepEqual(fixture.calls, [`${origin}/robots.txt`, `${origin}/robots.txt`]);
+    assert(!JSON.stringify(audit.errors).includes("password"));
+  }
+  const fixture = recordedIo(new Map([[`${origin}/robots.txt`, redirectResult(`${origin}/rules`)], [`${origin}/rules`, redirectResult(`${origin}/robots.txt`)]]));
+  const audit = createPermissionAudit(fixture.base);
+  assert.equal((await permittedCareerRead(audit.ioFor("public.example"), `${origin}/jobs`, "text")).ok, false);
+  await assert.rejects(audit.ioFor("public.example").text(`${origin}/jobs`, "public.example"), /robots_missing/);
+  assert.deepEqual(fixture.calls, [`${origin}/robots.txt`, `${origin}/rules`, `${origin}/robots.txt`, `${origin}/rules`]);
+});
+
+test("failed terminal reads consume lineage and retain refusal/exception checks", async () => {
+  for (const failure of [{ ok: false, reason: "network_error" } satisfies GuardedTextResult, { ok: false, reason: "http_error", status: 403 } satisfies GuardedTextResult, new Error("private detail")]) {
+    const root = "https://public.example/robots.txt"; const end = "https://public.example/rules";
+    const fixture = recordedIo(new Map<string, GuardedTextResult | Error>([[root, redirectResult(end)], [end, failure]]));
+    const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("public.example");
+    await reader.text(root, "public.example");
+    if (failure instanceof Error) await assert.rejects(reader.text(end, "public.example"), /io_exception/);
+    else await reader.text(end, "public.example");
+    await audit.drain();
+    const refusal = !(failure instanceof Error) && "status" in failure && failure.status === 403;
+    await assert.rejects(reader.text(end, "public.example"), refusal ? /retry_after_refusal/ : /robots_missing/);
+    await assert.rejects(reader.json("https://public.example/jobs.json", "public.example"), refusal ? /retry_after_refusal/ : /robots_missing/);
+    assert.deepEqual(fixture.calls, [root, end]); assert(!JSON.stringify(audit.errors).includes("private detail"));
+  }
+});
+
+test("consumed terminal paths become ordinary reads and cannot replace a disallow policy", async () => {
+  const root = "https://public.example/robots.txt"; const end = "https://public.example/rules?lang=en";
+  const responses = new Map([[root, redirectResult(end)], [end, textResult("User-agent: *\nDisallow: /blocked\n")]]);
+  const fixture = recordedIo(responses); const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("public.example");
+  await reader.text(root, "public.example"); await reader.text(end, "public.example");
+  const hash = audit.reads[1].responseSha256; responses.set(end, textResult(allowed));
+  await reader.text(end, "public.example");
+  assert.equal(audit.reads[2].permission, "allowed"); assert.equal(audit.reads[2].robotsSha256, hash);
+  await assert.rejects(reader.json("https://public.example/blocked", "public.example"), /robots_disallowed/);
+  assert.deepEqual(fixture.calls, [root, end, end]);
+});
+
+test("converging robots origins retain both lineages without sharing company continuations", async () => {
+  const roots = ["https://public.example/robots.txt", "https://www.public.example/robots.txt"];
+  const end = "https://www.public.example/rules?lang=en";
+  const fixture = recordedIo(new Map([[roots[0], redirectResult(end)], [roots[1], redirectResult(end)], [end, textResult(allowed)]]));
+  const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("first.example");
+  await Promise.all(roots.map(url => reader.text(url, new URL(url).hostname)));
+  await assert.rejects(audit.ioFor("second.example").text(end, "www.public.example"), /robots_missing/);
+  await reader.text(end, "www.public.example");
+  await Promise.all(roots.map(url => audit.ioFor("second.example").json(url.replace("robots.txt", "jobs.json"), new URL(url).hostname)));
+  assert.deepEqual(fixture.calls, [...roots, end]);
+  assert(audit.reads.slice(-2).every(read => read.permission === "allowed" && read.robotsSha256 === audit.reads[2].responseSha256));
+});
+
+test("older in-flight robots results cannot restore a newer failed policy across companies", async () => {
+  const delayed = Promise.withResolvers<GuardedTextResult>(); const calls: string[] = [];
+  const base: BoardIo = { ...io(), text: async url => {
+    calls.push(url);
+    return calls.length === 1 ? delayed.promise : { ok: false, reason: "network_error" };
+  } };
+  const audit = createPermissionAudit(base); const root = "https://public.example/robots.txt";
+  const older = audit.ioFor("first.example").text(root, "public.example");
+  await audit.ioFor("second.example").text(root, "public.example");
+  delayed.resolve(textResult(allowed)); await older; await audit.drain();
+  await assert.rejects(audit.ioFor("third.example").text("https://public.example/jobs", "public.example"), /robots_missing/);
+  assert.deepEqual(calls, [root, root]);
 });
 
 test("refusals persist across companies and synchronous I/O exceptions remain explicit", async () => {

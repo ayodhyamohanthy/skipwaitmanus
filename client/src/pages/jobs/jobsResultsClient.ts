@@ -1,4 +1,4 @@
-import { jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsFilters, type JobsResultsQuery } from "@shared/jobsResults";
+import { jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsFilters, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
@@ -39,6 +39,20 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
     params.set("job", String(selectedId));
   }
   return params.size ? `?${params.toString()}` : "";
+}
+
+/**
+ * One job by id. A shared or crawled link carries an id that is not in the page already loaded, so the page asks for
+ * that role directly; a closed, unlisted or unverified role answers 404 and the page keeps its "not in these results"
+ * message instead of inventing a job.
+ */
+export async function fetchJobById(id: number, signal: AbortSignal): Promise<JobsResultsJob | null> {
+  const response = await fetch(`/api/jobs/${id}`, { signal, headers: { accept: "application/json" } });
+  if (response.status === 404) return null;
+  const payload = await readApiJson<{ job?: unknown }>(response, JOBS_RESULTS_LOAD_ERROR);
+  const parsed = jobsResultsJobSchema.safeParse(payload.job);
+  if (!parsed.success) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  return parsed.data;
 }
 
 export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal) {
