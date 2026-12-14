@@ -100,7 +100,11 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       if (!job) return res.status(404).json({ error: "Unknown job" });
       return res.set("Cache-Control", "public, max-age=60").json({ job });
     } catch (error) {
-      return fail(503, error instanceof JobExplorerUnavailableError ? "unavailable" : "read_failed");
+      res.locals.errorReported = true;
+      const context = { route: JOB_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const };
+      console.error("[JobById] load failed", context);
+      reportError(new Error("Job read failed"), context);
+      return res.status(503).json({ error: ERROR_MESSAGE });
     }
   });
 }
