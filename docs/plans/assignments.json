@@ -21709,6 +21709,36 @@
         "scripts/legacyPageRedirects.test.ts"
       ],
       "note": "Search Console 12/11/26: 29 not-found URLs, all from an earlier version of the site, none linked from a page served today. Middleware 301s them to their replacements; the 6 robots-blocked URLs are private and stay blocked."
+    },
+    {
+      "row": "SEARCH-sitemap-catalog-jobs",
+      "packet": "docs/plans/SEARCH-sitemap-catalog-jobs.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEARCH-sitemap-catalog-jobs",
+      "title": "The sitemap lists the catalog's open roles, and a job link renders the role by id",
+      "tier": 2,
+      "lane": "search-sitemap-catalog-jobs",
+      "branch": "agent/instinct/sitemap-catalog-jobs",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-sitemap-catalog-jobs.md",
+        "docs/plans/assignments.json",
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/sitemapCoverage.test.ts",
+        "server/_core/index.ts",
+        "shared/sitemap.ts",
+        "functions/sitemap.xml.ts",
+        "client/src/pages/jobs/jobsResultsClient.ts",
+        "client/src/pages/jobs/jobsResultsClient.test.ts",
+        "client/src/pages/jobs/JobsResultsPage.tsx"
+      ],
+      "note": "The sitemap read the legacy jobs table (0 rows) while the catalog holds 24,534 open roles. A job link also only rendered a role already in the loaded page, so the single-job read comes first, then the bulk sitemap read, then the sitemap itself."
     }
   ]
 }
