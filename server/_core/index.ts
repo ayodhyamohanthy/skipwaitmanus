@@ -52,6 +52,7 @@ import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
+import { createJobExplorerStore } from "../jobExplorerStore";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
@@ -290,7 +291,21 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
   // forwards it here: the sitemap's live reads come straight from the DB.
-  registerSitemapRoutes(app, { listJobs: publicCatalogJobs(db.listJobs), listCompanySlugs: async () => (await listCompanyDirectory()).companies });
+  registerSitemapRoutes(app, {
+    // SEARCH-sitemap-catalog-jobs: one sitemap file, at most 50,000 job ids; the store caps the total and pages
+    // 10,000 at a time. Jobs come from the catalog the jobs page reads, never the legacy table.
+    listCatalogJobIds: async () => {
+      const store = createJobExplorerStore();
+      const ids: Array<{ id: number; lastmod: string | null }> = [];
+      for (let page = 0; page < 5; page += 1) {
+        const slice = await store.sitemapPage(page);
+        ids.push(...slice.jobs);
+        if (slice.jobs.length === 0 || ids.length >= slice.total) break;
+      }
+      return ids;
+    },
+    listCompanySlugs: async () => (await listCompanyDirectory()).companies,
+  });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
   // and then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test seeker).
