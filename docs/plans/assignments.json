@@ -528,7 +528,7 @@
       "tier": 1,
       "lane": "qa-sandbox-email-transport",
       "branch": "agent/queue/qa-sandbox-email-transport",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-518",
       "dependsOn": [],
       "owns": [
@@ -809,7 +809,7 @@
       "tier": 2,
       "lane": "refer-door",
       "branch": "agent/queue/refer-door",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-514",
       "dependsOn": [
         "LANDING-link-first"
@@ -1544,8 +1544,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-518",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-levels",
       "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
@@ -1716,7 +1716,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery-migration"
@@ -1741,7 +1741,12 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "docs/plans/SEARCH-board-discovery.md"
+        "docs/plans/SEARCH-board-discovery.md",
+        "e2e/board-discovery-runtime.e2e.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/boardDiscoveryRequestsPolicy.ts",
+        "server/boardDiscoveryRequestsPolicy.test.ts",
+        "docs/qa/board-discovery-runtime.md"
       ],
       "note": "D-504 fresh carrier for the original row's remaining output after PR #2170 merged its model/readiness and row/store-contract checkpoint: server/boardDiscoveryStore.ts (absent on main) with real-MySQL concurrency/replay proof, transport composition and readiness, per packet sections 5-6. Switch BOARD_DISCOVERY_ENABLED stays false; integration owns scheduler mounting."
     },
@@ -21961,7 +21966,7 @@
       "row": "RULES-post",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-post",
       "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",

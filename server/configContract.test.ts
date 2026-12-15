@@ -282,3 +282,28 @@ describe("config contract", () => {
     expect(stale, `allowlisted keys nothing reads any more (drop them): ${stale.join(", ")}`).toEqual([]);
   });
 });
+
+// QA-sandbox-email-transport (D-516/D-482): the protected namespace is server routing configuration wired
+// through the release secrets path to the container; the Testmail API key is Actions-only.
+describe("sandbox email transport config contract (D-516)", () => {
+  it("declares both Testmail names blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^TESTMAIL_NAMESPACE=$/m);
+    expect(example).toMatch(/^TESTMAIL_API_KEY=$/m);
+  });
+
+  it("forwards only TESTMAIL_NAMESPACE to the API container", () => {
+    const forwarded = workerPassthroughKeys();
+    expect(forwarded).toContain("TESTMAIL_NAMESPACE");
+    expect(forwarded).not.toContain("TESTMAIL_API_KEY");
+  });
+
+  it("passes the namespace through the deploy workflow and never names the API key there", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/deploy-api.yml"), "utf8");
+    expect(workflow).toContain("TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}");
+    expect(workflow).not.toMatch(/\bTESTMAIL_API_KEY\b/);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("TESTMAIL_API_KEY");
+    }
+  });
+});
