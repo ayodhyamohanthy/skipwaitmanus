@@ -528,7 +528,7 @@
       "tier": 1,
       "lane": "qa-sandbox-email-transport",
       "branch": "agent/queue/qa-sandbox-email-transport",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-518",
       "dependsOn": [],
       "owns": [
@@ -1544,8 +1544,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-518",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-levels",
       "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
@@ -21966,7 +21966,7 @@
       "row": "RULES-post",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-post",
       "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",
