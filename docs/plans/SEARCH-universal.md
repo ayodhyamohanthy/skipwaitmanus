@@ -131,6 +131,7 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-dual-bar-chips: takeover — Claude Code · 226f — 2026-12-15 — branch agent/queue/search-dual-bar-chips — takes over the quiet claim at `edb9bae0e`; no work yet. Depends on LANDING-link-first and SEARCH-universal (build-ahead only); D-508's link-first bar governs `/`, so read it before changing the landing.
 - LOC-typeahead: implementation checkpoint — Cline GPT-6 · a4b9 — 2026-12-09 — [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313), `cfb350b1b` [CI 48198225509](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48198225509) passes typecheck/build and all unit shards; real component 1280/390/320 captures show 44/48px inputs, no overflow/page errors and keyboard selection/clear. CodeQL scoped-Remote regex replaced by token parsing with direct regression proof; new exact CI owed. Shared E2E #2366 and full-app/canonical acceptance remain unverified.
 
 ### Prior dated receipts
