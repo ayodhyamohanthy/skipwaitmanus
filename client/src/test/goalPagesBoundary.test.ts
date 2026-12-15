@@ -43,6 +43,8 @@ const AUDITED: AuditEntry[] = [
   { file: "components/AccountMenu.tsx", kind: "goal-styled", reason: "the signed-in account menu (Settings, Language, Sign out) drawn with goal tokens only; AppShell already renders it inside GoalShell, and GoalAppShell needs it so people can sign out (P0-goal-shell-sign-out, D-412 (6))" },
   { file: "components/NotificationBell.tsx", kind: "goal-styled", reason: "the account menu's unread-alerts bell, goal tokens only; reached through AccountMenu (P0-goal-shell-sign-out, D-412 (6))" },
   { file: "_core/auth.tsx", kind: "behavior-only", reason: "auth hooks; SignInButton is an unstyled wrapper that passes className through" },
+  { file: "components/auth/DeviceAutoPrompt.tsx", kind: "behavior-only", reason: "D-510 browser-owned saved-account prompt coordinator; renders no UI and no className, reached through _core/auth.tsx" },
+  { file: "components/auth/devicePromptStorage.ts", kind: "behavior-only", reason: "D-510 one-attempt-per-visit and 14-day quiet storage keys; no UI, reached through the prompt coordinator" },
   { file: "components/plans/billingApi.ts", kind: "behavior-only", reason: "billing API calls, no UI" },
   { file: "components/plans/format.ts", kind: "behavior-only", reason: "price and date formatting, no UI" },
   { file: "components/plans/planCatalog.ts", kind: "behavior-only", reason: "plan catalogue data, no UI" },
