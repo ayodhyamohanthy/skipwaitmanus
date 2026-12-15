@@ -145,13 +145,30 @@ function loadGoogleScript(): Promise<void> {
   });
 }
 
-async function attemptImmediatePasskey(returnTo: string, storage: DevicePromptStorage, now: () => number): Promise<PasskeyOutcome> {
-  if (typeof navigator === "undefined" || !navigator.credentials?.get) return "unavailable";
+/** Conditional WebAuthn needs a visible email/username field to attach the browser's saved passkey UI. */
+export function hasEligibleEmailField(): boolean {
+  if (typeof document === "undefined") return false;
+  return Array.from(document.querySelectorAll<HTMLInputElement>("input")).some(input => {
+    if (input.disabled || input.readOnly || input.type === "hidden" || input.getClientRects().length === 0) return false;
+    const autocomplete = (input.getAttribute("autocomplete") ?? "").toLowerCase().split(/\s+/);
+    return input.type === "email" || autocomplete.includes("username") || autocomplete.includes("email") || autocomplete.includes("webauthn");
+  });
+}
+
+async function attemptConditionalPasskey(returnTo: string, storage: DevicePromptStorage, now: () => number): Promise<PasskeyOutcome> {
+  if (typeof navigator === "undefined" || !navigator.credentials?.get || typeof document === "undefined") return "unavailable";
+  const field = Array.from(document.querySelectorAll<HTMLInputElement>("input")).find(input =>
+    !input.disabled && !input.readOnly && input.type !== "hidden" && input.getClientRects().length > 0
+    && (input.type === "email" || /(?:^|\s)(?:username|email|webauthn)(?:\s|$)/.test((input.getAttribute("autocomplete") ?? "").toLowerCase())));
+  if (!field) return "unavailable";
   try {
     const options = await postJson("/api/auth/passkey/login/options", {});
     if (!options.ok || typeof options.data.challenge !== "string") return "unavailable";
     let credential: Credential | null;
     try {
+      // D-510's documented browser limit: `conditional` on an eligible email field is the supported
+      // automatic WebAuthn path. Chrome rejects `immediate` mediation.
+      if (document.activeElement === document.body || document.activeElement === null) field.focus({ preventScroll: true });
       const publicKey: PublicKeyCredentialRequestOptions = {
         challenge: base64urlToBytes(options.data.challenge),
         ...(typeof options.data.rpId === "string" ? { rpId: options.data.rpId } : {}),
@@ -159,8 +176,7 @@ async function attemptImmediatePasskey(returnTo: string, storage: DevicePromptSt
         allowCredentials: [],
       };
       credential = await navigator.credentials.get({
-        // Chrome's saved-credential sheet on arrival; unsupported browsers reject it.
-        mediation: "immediate" as CredentialMediationRequirement,
+        mediation: "conditional" as CredentialMediationRequirement,
         publicKey,
       });
     } catch (error) {
@@ -262,18 +278,17 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   if (!enabled) return "skipped";
   if (!storage.reserveAttempt({ enabled: true, authLoaded: input.authLoaded, signedIn: input.signedIn, surface, now: now() })) return "skipped";
   const returnTo = devicePromptReturnTo(input.pathname, input.search, origin);
-  const runPasskey = input.runPasskey ?? ((destination, store, clock) => attemptImmediatePasskey(destination, store, clock));
+  const runPasskey = input.runPasskey ?? ((destination, store, clock) => attemptConditionalPasskey(destination, store, clock));
   if (surface === "referrer") {
     // D-030/D-408: only a work-email passkey may prompt on referrer surfaces, never Google.
     if (!REFERRER_PASSKEY_SIGNIN_ENABLED) return "attempted";
-    const outcome = await runPasskey(returnTo, storage, now);
-    if (outcome === "cancelled") storage.recordDismissal("user", now());
+    void runPasskey(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
     return "attempted";
   }
   const supported = (input.passkeySupported ?? browserSupportsWebAuthn)();
-  if (supported && (input.passkeyHint ?? hasPasskeyHint)()) {
-    const outcome = await runPasskey(returnTo, storage, now);
-    if (outcome === "cancelled") storage.recordDismissal("user", now());
+  if (supported && (input.passkeyHint ?? hasPasskeyHint)() && hasEligibleEmailField()) {
+    // Conditional UI stays open until the person picks a saved passkey; it must not block other sign-in paths.
+    void runPasskey(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
     return "attempted";
   }
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {

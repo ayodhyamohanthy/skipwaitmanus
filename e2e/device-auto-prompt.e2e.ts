@@ -19,6 +19,14 @@ function bytesToBase64url(bytes: Uint8Array): string {
   return btoa(binary).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/g, "");
 }
 
+async function consentToEssentialCookies(context: BrowserContext) {
+  await context.addInitScript(() => {
+    try {
+      if (!localStorage.getItem("skipwait:cookie-consent")) localStorage.setItem("skipwait:cookie-consent", "essential");
+    } catch { /* storage blocked */ }
+  });
+}
+
 async function routeAvailability(context: BrowserContext, enabled = true) {
   await context.route(AVAILABILITY, route => route.fulfill({
     status: 200, contentType: "application/json", body: JSON.stringify({ enabled }),
@@ -55,6 +63,7 @@ async function waitForOneTapConfig(page: Page) {
 
 test("D-510: first visit shows Google One Tap once and signs the seeker in", async ({ newContext, baseURL }) => {
   const context = await newContext();
+  await consentToEssentialCookies(context);
   await routeAvailability(context);
   const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
   let ceremonyRequests = 0;
@@ -90,6 +99,7 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
 
 test("D-510: a dismissed prompt stays quiet for 14 days on this device", async ({ newContext, baseURL }) => {
   const context = await newContext();
+  await consentToEssentialCookies(context);
   await routeAvailability(context);
   await routeGoogleScript(context, DISMISS_SCRIPT);
   let ceremonyRequests = 0;
@@ -115,7 +125,10 @@ test("D-510: a dismissed prompt stays quiet for 14 days on this device", async (
 
 test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", async ({ newContext, baseURL }) => {
   test.skip(!baseURL?.includes("127.0.0.1") && !baseURL?.includes("localhost"), "virtual authenticator needs a loopback origin");
+  // WebAuthn RP IDs must be domain names, so use localhost (which serves the same loopback app).
+  const localOrigin = (baseURL ?? "").replace("127.0.0.1", "localhost");
   const context = await newContext();
+  await consentToEssentialCookies(context);
   await routeAvailability(context);
   const googleScriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
   let optionsRequests = 0;
@@ -123,7 +136,7 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
     optionsRequests += 1;
     return route.fulfill({
       status: 200, contentType: "application/json",
-      body: JSON.stringify({ challenge: bytesToBase64url(crypto.getRandomValues(new Uint8Array(32))), rpId: "127.0.0.1", timeout: 60_000, userVerification: "preferred", allowCredentials: [], ceremonyId: 1 }),
+      body: JSON.stringify({ challenge: bytesToBase64url(crypto.getRandomValues(new Uint8Array(32))), rpId: "localhost", timeout: 60_000, userVerification: "preferred", allowCredentials: [], ceremonyId: 1 }),
     });
   });
   let assertion: Record<string, unknown> | null = null;
@@ -132,7 +145,7 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true }) });
   });
   const page = await context.newPage();
-  await page.goto(`${baseURL}/`);
+  await page.goto(`${localOrigin}/`);
   const client = await context.newCDPSession(page);
   await client.send("WebAuthn.enable");
   await client.send("WebAuthn.addVirtualAuthenticator", {
@@ -155,7 +168,7 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
     void bytesToUrl;
     await navigator.credentials.create({
       publicKey: {
-        rp: { id: "127.0.0.1", name: "skipwait.me" },
+        rp: { id: "localhost", name: "skipwait.me" },
         user: { id: userId, name: "e2e.passkey@example.com", displayName: "E2E Passkey" },
         challenge,
         pubKeyCredParams: [{ alg: -7, type: "public-key" }],
@@ -165,13 +178,15 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
       },
     });
   });
-  // Simulate a returning device that remembers a saved passkey, then sign out.
+  // Simulate a returning device that remembers a saved passkey, then open the sign-in page
+  // whose email field carries the browser's conditional passkey autofill.
   await page.evaluate(() => localStorage.setItem("skipwait_passkey_present_v1", "1"));
-  await page.reload();
+  await page.goto(`${localOrigin}/sign-in`);
   await expect.poll(() => optionsRequests, { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
   await expect.poll(() => assertion, { timeout: 20_000 }).not.toBeNull();
   expect(assertion).toMatchObject({ type: "public-key", ceremonyId: 1 });
-  expect((assertion as Record<string, unknown>).id).toEqual(expect.any(String));
-  expect((assertion as { response?: { signature?: string } }).response?.signature).toEqual(expect.any(String));
+  expect((assertion as Record<string, unknown>).id).toEqual(expect.stringMatching(/\S/));
+  expect((assertion as { response?: { signature?: string } }).response?.signature).toEqual(expect.stringMatching(/\S/));
+  await page.waitForURL("**/explore", { timeout: 20_000 });
   expect(googleScriptRequests()).toBe(0);
 });

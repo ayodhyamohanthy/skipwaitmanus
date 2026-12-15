@@ -32,9 +32,19 @@ afterEach(() => {
   delete (window as unknown as { google?: unknown }).google;
   delete document.documentElement.dataset.authIntent;
   vi.unstubAllGlobals();
+  document.body.innerHTML = "";
   localStorage.clear();
   sessionStorage.clear();
 });
+
+function addEmailField() {
+  const field = document.createElement("input");
+  field.type = "email";
+  field.autocomplete = "username webauthn";
+  field.getClientRects = () => ([{}] as unknown as DOMRectList);
+  document.body.appendChild(field);
+  return field;
+}
 
 describe("D-510 device prompt destination", () => {
   it("returns to the page the seeker was on, or the sign-in page's safe destination", () => {
@@ -114,7 +124,8 @@ describe("D-510 device prompt orchestration", () => {
     }
   });
 
-  it("offers the device passkey sheet on arrival when this device has a passkey", async () => {
+  it("offers the device passkey sheet on arrival when this device has a passkey and an eligible email field", async () => {
+    addEmailField();
     const { storage } = fixture();
     const runPasskey = vi.fn(async () => "signed-in" as const);
     const runGoogle = vi.fn(async () => {});
@@ -128,12 +139,13 @@ describe("D-510 device prompt orchestration", () => {
   });
 
   it("records a passkey dismissal for 14 days", async () => {
+    addEmailField();
     const { storage, localStorage } = fixture();
     await maybeRunDeviceAutoPrompt({
       ...base, storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true,
       runPasskey: async () => "cancelled", runGoogle: async () => {},
     });
-    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
+    await vi.waitFor(() => expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW)));
   });
 
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
