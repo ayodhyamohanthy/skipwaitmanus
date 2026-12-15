@@ -788,11 +788,7 @@
         "client/src/pages/landingMobileChoice.test.tsx",
         "server/sitemapRoutes.test.ts"
       ],
-<<<<<<< HEAD
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, D-511, docs/TRUST.md). Keep work-email sign-in via referrerSignInHref() unchanged (D-030). Never offer personal email, social or password here. Use consent-gated, field-free first-party counts for each policy answer (yes, unsure, no) and work-email sign-ins started and finished from /refer. No event attributes, identity, employer or policy details. Depends on LANDING-link-first only for the landing links that point here.",
-=======
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
->>>>>>> origin/main
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, D-511, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count, plus a work-email sign-in start from /refer; a finished count lands with REFER-fears-signin, whose files see the completion. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
       "epic": "LANDING-link-first"
     },
     {
