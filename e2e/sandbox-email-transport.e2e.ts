@@ -13,14 +13,23 @@ const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0
 if (!["127.0.0.1", "localhost"].includes(target.hostname) || target.pathname !== "/skipwait") throw new Error("Sandbox email transport QA requires the local e2e database");
 process.env.DATABASE_URL = target.href;
 process.env.JWT_SECRET ||= "e2e-sandbox-email-transport-secret";
-process.env.ZEPTOMAIL_API_KEY ||= "e2e-fake-zepto-key";
-process.env.ZEPTOMAIL_FROM_EMAIL ||= "noreply@skipwait.me";
 
 const NAMESPACE = "skipwaitqa";
 const ON = { enabled: true, env: { TESTMAIL_NAMESPACE: NAMESPACE } };
 const SINK = /^skipwaitqa\.qa-(seeker|referrer)@inbox\.testmail\.app$/;
 const CODE = /Your skipwait\.me sign-in code is (\d{6})/;
 const LINK = /https:\/\/skipwait\.me\/sign-in#email-link&[^\s]+/;
+
+let savedProvider: { key?: string; from?: string } = {};
+test.beforeAll(() => {
+  savedProvider = { key: process.env.ZEPTOMAIL_API_KEY, from: process.env.ZEPTOMAIL_FROM_EMAIL };
+  process.env.ZEPTOMAIL_API_KEY ||= "e2e-fake-zepto-key";
+  process.env.ZEPTOMAIL_FROM_EMAIL ||= "noreply@skipwait.me";
+});
+test.afterAll(() => {
+  if (savedProvider.key === undefined) delete process.env.ZEPTOMAIL_API_KEY; else process.env.ZEPTOMAIL_API_KEY = savedProvider.key;
+  if (savedProvider.from === undefined) delete process.env.ZEPTOMAIL_FROM_EMAIL; else process.env.ZEPTOMAIL_FROM_EMAIL = savedProvider.from;
+});
 
 test("route sign-in through the role mailbox keeps the canonical reviewer identity and adds no Testmail alias", async () => {
   const db = await import("../server/db");
@@ -98,7 +107,7 @@ test("route sign-in through the role mailbox keeps the canonical reviewer identi
   const seeker = codeFrom(seekerMail.body);
   const referrer = codeFrom(referrerMail.body);
   expect(decodeURIComponent(seeker.link)).toContain(`e=${SANDBOX_SEEKER_EMAIL}`);
-  expect(seeker.text).toContain(SANDBOX_SEEKER_EMAIL);
+  expect(decodeURIComponent(seeker.text)).toContain(`e=${SANDBOX_SEEKER_EMAIL}`);
   expect(decodeURIComponent(referrer.link)).toContain(`e=${SANDBOX_REFERRER_EMAIL}`);
 
   // Wrong role, lookalike address and the seeker route for the referrer account all refuse before identity work.
