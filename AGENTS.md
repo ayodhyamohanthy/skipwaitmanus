@@ -24,6 +24,8 @@ privacy (`D-019(e)`), `--g-*` tokens, `D-153` zero dead links, `D-176` no list b
 
 `docs/plans/FINAL-open-all.md` lists each feature's code state, switch and finishing row. It adds Live QA rows `QA-final-privacy`, `QA-final-safety` and `QA-final-employer` for live journeys that have never been tested, and `COMPANY-claim-release`. It orders by priority the Skippy, agent access, company-claim, account-deletion and referrer-passkey releases. Switches still prove themselves on the D-393 sandbox first. The AI provider and its Privacy line, real payments, prices and legal text stay with the owner.
 
+D-516 registers `QA-sandbox-email-transport` → `QA-test-inbox-signin` before the retained P0 email-code acceptance; the wider `QA-test-inbox` keeps export/Referred proof. Only fixed D-393 identities may use a protected Testmail envelope destination; canonical code/link/session identity and employer authority stay unchanged. Build off, prove before activation, and leave secret provisioning/access with the owner. This docs ruling supplies no runtime, inbox or production-send proof; execution is in `FINAL-open-all.md` §4.2 and `P0-email-code.md`.
+
 ## Priority picks the work: P0, then P1, then P2 (D-509, owner, Dec 10 2026)
 
 The owner: "i want all items to be automatically priotised as p0,p1,p2 priorities automatically and agents should always pick by priority only p0 then p1 then p2". The picker computes each open row's level on every run:
