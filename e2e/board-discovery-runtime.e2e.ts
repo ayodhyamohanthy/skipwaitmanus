@@ -70,7 +70,7 @@ test("two workers reserving the same step at once: exactly one wins and the othe
   });
 });
 
-test("budget and page caps hold across parallel reservations and survive a month boundary", async () => {
+test("parallel reservations of the same step spend the budget once and a new month starts fresh", async () => {
   await isolatedDatabase(async connect => {
     const store = connect(NOW);
     const outcomes = await Promise.all(Array.from({ length: 4 }, (_, i) => store.reserveRequest({
