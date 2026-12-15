@@ -528,7 +528,7 @@
       "tier": 1,
       "lane": "qa-sandbox-email-transport",
       "branch": "agent/queue/qa-sandbox-email-transport",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-518",
       "dependsOn": [],
       "owns": [
