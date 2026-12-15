@@ -65,7 +65,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server` — SubQ Savant 1.4 Free · 0cab — 2026-12-14 — acceptance-only carrier: runtime merged in #2459 (`359da08db`); incident #2509 closed 2026-12-13 and its repair row done, so no landing hold; D-515/D-517 read and neither changes sign-in rules; draft #2543 and QA-test-inbox still unmerged; production `otp_send` sample and timed sandbox inbox/sign-in proof remain pending. No new runtime in this carrier.
+- `P0-email-code-server` — blocked — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/p0-email-code-live-acceptance-20261211. Acceptance-only carrier: runtime merged in #2459 (`359da08db`), incident #2509 closed, no landing hold. QA-test-inbox landed on main as PR #2575 (`6ee97a4a1`) and the TESTMAIL secret names exist, but its seeker-only inbox reader cannot supply this row's proof: `server/emailDelivery.ts` suppresses every `reviewer.skipwait.me` address and `shared/sandboxRequests.ts` fixes sandbox identity to those undeliverable demo accounts, so no testmail address can sign in as a sandbox seeker or referrer. PR #2543 (fixed-identity inbox prerequisites, D-516) is still OPEN/unmerged and owns that transport and proof sequence. No Workers Logs reader exists for the sanitized production `otp_send` sample, and 1280/390 captures need a real mailbox identity. Needs CEO: merge/assign #2543, authorize a Workers Logs read, and provide a D-393 sandbox mailbox identity for both roles. No new runtime, no invented email, no bypass of suppression, no spend. D-515/D-517 read; neither changes sign-in rules; `syncedTo: D-514` not stale.
 
 ## Remaining acceptance (D-491)
 
