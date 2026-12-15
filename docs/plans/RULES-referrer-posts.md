@@ -1,6 +1,6 @@
 # RULES-referrer-posts: referrers post the roles they will refer for, with their rules; seekers read the rules and send one specific request; the referrer decides (D-517)
 
-Status: todo. Registered 2026-12-14 by a Claude Code session on the owner's instruction. P0 by the owner's word (`"priority": "P0"`, `"priorityBy": "D-517"` on every row).
+Status: in progress — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/rules-contracts-20261214. Registered 2026-12-14 by a Claude Code session on the owner's instruction. P0 by the owner's word (`"priority": "P0"`, `"priorityBy": "D-517"` on every row).
 
 ## The owner's words
 
