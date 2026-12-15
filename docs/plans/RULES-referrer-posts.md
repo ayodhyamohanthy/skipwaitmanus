@@ -2,7 +2,7 @@
 
 Status: done — cf53af9b2 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/rules-contracts-20261214. Evidence — red-first import failure before the module; 22/22 contract tests, 2,918 related tests; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 18,494 pass with 4 unrelated flakes (no failure in owned files). No route, column, UI or activation. Gauge: intent 2 · win 1 · trust 2 · return 1 = 6/8 (contracts-only row). Human: the poster sets the terms before anyone asks; the seeker reads them before cost. Agent: read 2 · act 1 = 3/4 (public JSON and route land in later rows). Registered 2026-12-14 by a Claude Code session on the owner's instruction. P0 by the owner's word (`"priority": "P0"`, `"priorityBy": "D-517"` on every row).
 
-Status: RULES-migration in progress — Claude Code · 226f — 2026-12-15 — branch agent/queue/rules-migration-20261214. 0154 (`drizzle/deploy/0154_opportunity_ask_rules.sql`), checked free on main (0152) and every published origin branch (RSEARCH-migration holds 0153).
+Status: RULES-migration — Claude Code · 226f — 2026-12-15 — branch agent/queue/rules-migration-20261214 — PR #2582. 0154 and its 19 real-MySQL tests pass (MySQL 8.0.46: prepare applied 0154, then 0; 19/19); `pnpm check`, migration lint, token audit, deploy triggers, scope-check and `pnpm build` 0; full vitest 18,649 pass with 4 parallel-load flakes green in isolation and the Mac `/var` syncTidy case. Exact-head CI and landing pending.
 
 ## The owner's words
 
