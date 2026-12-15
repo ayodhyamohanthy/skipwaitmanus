@@ -11,7 +11,7 @@ import type { Express, Request } from "express";
 import { parse as parseCookieHeader } from "cookie";
 import { z } from "zod";
 import * as db from "../db";
-import { createHash, randomUUID } from "node:crypto";
+import { randomUUID, scryptSync } from "node:crypto";
 import { isSecureRequest } from "./cookies";
 import { isTrustedAuthPost } from "./authPostGuard";
 import { DEVICE_AUTO_PROMPT_ENABLED } from "@shared/deviceAutoPrompt";
@@ -539,13 +539,17 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
     httpOnly: true, sameSite: "lax" as const, secure: isSecureRequest(req),
     path: ONE_TAP_COOKIE_PATH, maxAge: 5 * 60_000,
   });
+  let ceremonySecretCache: { clientId: string; baseSecret: string; secret: string } | null = null;
   const resolveCeremony = (): GoogleOneTapCeremony => {
     if (options.ceremony) return options.ceremony;
     const clientId = (process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID ?? "").trim();
     const baseSecret = process.env.WORKOS_COOKIE_PASSWORD ?? "";
     if (!clientId || !baseSecret) throw new GoogleOneTapCeremonyError("not_configured");
-    const secret = createHash("sha256").update(`skipwait-one-tap-ceremony:${baseSecret}`).digest("base64url");
-    return createGoogleOneTapCeremony({ secret, verifier: createGoogleOneTapVerifier({ clientId }) });
+    if (ceremonySecretCache?.clientId !== clientId || ceremonySecretCache.baseSecret !== baseSecret) {
+      const secret = scryptSync(baseSecret, "skipwait-one-tap-ceremony-v1", 32).toString("base64url");
+      ceremonySecretCache = { clientId, baseSecret, secret };
+    }
+    return createGoogleOneTapCeremony({ secret: ceremonySecretCache.secret, verifier: createGoogleOneTapVerifier({ clientId }) });
   };
   const resolveIdentity = (): NonNullable<GoogleOneTapRouteOptions["resolver"]> =>
     options.resolver ?? createGoogleOneTapIdentityResolver({
@@ -569,10 +573,17 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
     return safeAuthReturnTo(requested, origin) ?? "/";
   };
 
-  app.post("/api/auth/one-tap/ceremony", async (req, res) => {
+  const rateLimitGuard = (req: Request, res: import("express").Response, next: () => void) => {
+    if (!allowAttempt(req)) {
+      res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
+      return;
+    }
+    next();
+  };
+
+  app.post("/api/auth/one-tap/ceremony", rateLimitGuard, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "Request refused" });
-    if (!allowAttempt(req)) return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
     try {
       const issued = await resolveCeremony().issue();
       res.cookie(ONE_TAP_COOKIE, issued.ceremonyToken, cookieOptions(req));
@@ -582,10 +593,9 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
     }
   });
 
-  app.post("/api/auth/one-tap/verify", async (req, res) => {
+  app.post("/api/auth/one-tap/verify", rateLimitGuard, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "Request refused" });
-    if (!allowAttempt(req)) return res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
     const cookie = parseCookieHeader(req.headers.cookie ?? "")[ONE_TAP_COOKIE] ?? "";
     res.clearCookie(ONE_TAP_COOKIE, { httpOnly: true, sameSite: "lax", secure: isSecureRequest(req), path: ONE_TAP_COOKIE_PATH });
     const body = ONE_TAP_BODY.safeParse(req.body);

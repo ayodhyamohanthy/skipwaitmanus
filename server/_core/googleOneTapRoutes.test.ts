@@ -38,7 +38,7 @@ function harness(overrides: HarnessOverrides = {}) {
   };
   const completeLogin = vi.fn(async (_req: Request, res: Response) => {
     if (overrides.blocked) return { status: "blocked" as const, code: "ACCOUNT_NOT_ACTIVE" as const };
-    res.cookie("app_session_id", "session-cookie");
+    res.cookie("app_session_id", "session-cookie", { httpOnly: true, secure: true });
     return { status: "signed_in" as const, openId: "workos_user_ABC123", userId: 42 };
   });
   const emailStanding = vi.fn(async () => overrides.standing ?? "seeker");
