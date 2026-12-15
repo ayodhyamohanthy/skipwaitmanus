@@ -16,6 +16,7 @@ import { searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
+import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -171,7 +172,7 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     try {
       const company = await getOne(slug);
       if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
-      const opportunities = await listOpportunities(company.domains, Date.now());
+      const opportunities = (await listOpportunities(company.domains, Date.now())).map(normalizePublicOpportunityPost);
       res.set("Cache-Control", PUBLIC_CACHE).json(companyOpportunitiesResponseSchema.parse({ opportunities }));
     } catch (error) { failure(res, error, "We could not load this company's openings"); }
   });

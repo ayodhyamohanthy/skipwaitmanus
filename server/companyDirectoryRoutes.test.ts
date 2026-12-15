@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
+import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
 import { registerCompanyDirectoryRoutes, type CompanyDirectoryRouteDeps } from "./companyDirectoryRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -440,5 +441,38 @@ describe("EXPLORE-clean-slugs retired company addresses", () => {
     });
     const response = await request(app).get(`/api/companies/${retired}`).expect(200);
     expect(response.body.company.slug).toBe("wipro");
+  });
+});
+
+
+describe("GET /api/companies/:slug/opportunities rules (D-517)", () => {
+  const post = {
+    id: 12, companyDomain: "wipro.com", kind: "hiring_now", roleTitle: "Backend Engineer",
+    targetRoleUrl: "https://careers.wipro.com/jobs/12", location: null, compensation: null,
+    walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-15T10:00:00.000Z",
+    expiresAt: "2027-01-14T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+  const rules = [{ kind: "check" as const, text: "Meet every must-have in the job post" }];
+  const version = computeOpportunityRulesVersion(rules);
+
+  it("returns validated rules and version, never the raw askRules columns", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: version }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRulesVersion");
+  });
+
+  it("fails closed when a stored rules version does not match its rules", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: "0000000000000000" }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(500);
   });
 });
