@@ -174,6 +174,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `thread/ThreadDecisionPanels.tsx`, `thread/ThreadModal.tsx` | both sides of `/conversation` | `D-048-p3-conversation` (referrer side) | `D-048-p3-live-review-conversation` (seeker side) adopts after |
 | `AppShell.tsx` | `App.tsx` and the system pages | `D-048-F-credits` (shell meta and credits) | W0 already moved its frame (#361) |
 | `location/LocationPicker.tsx` | Explore, active jobs filter and fallback jobs search | `LOC-typeahead` | Goal-native editable combobox; public suggestions, explicit selection and free-text recovery |
+| `location/NearMeButton.tsx` | Explore location box | `MOBILE-near-me` | Goal-native "Use my location"; browser prompt only after the tap, rounded position posted once, nothing stored; `NEAR_ME_ENABLED` on since the owner's Dec 12 yes (D-468, D-514) |
 | `install/InstallPrompt.tsx` | app-wide, mounted once in `main.tsx` | `MOBILE-install` | Goal-native from the start; `MOBILE_INSTALL_PROMPT=true` on the `MOBILE-install-release` carrier (D-459; rollback is false); live activation unverified |
 | `referrer/VouchChoice.tsx` | `/inbox` (queue accept step), the referrer side of `/conversation`, `/email-review`, `/referrer?request=` | `REFER-honest-vouch` (D-511) | Goal-native from the start: two native radios, neither preselected, goal tokens only; the kit-styled `/referrer` claimed review reuses it until that page moves |
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
@@ -182,7 +183,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
 
 - `App.tsx` (owner row `D-048-F-app-wrapper`, with the global toaster; packet `docs/plans/D-048-F-app-wrapper.md`): `ErrorBoundary.tsx`, `PwaStatus.tsx`
-- `pages/AdminFlowHealth.tsx`: `admin/BaselineMetricsPanel.tsx`
+- `pages/AdminFlowHealth.tsx` (owner `D-048-p3-admin-ops`): `admin/BaselineMetricsPanel.tsx`; D-490 A1 adds `pages/goal/admin-ops/UnmatchedCompanyDomains.tsx` and `pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts` on the existing `/admin/flow-health`, with explicit attachment through the existing company PATCH. See [the routing packet](GAPS-dec9.md) for verification.
 - `pages/AdminOverview.tsx`: `admin/AdminOverviewView.tsx`, `admin/AdminSectionViews.tsx`, `admin/AdminShell.tsx`
 - `pages/AdminPaymentsReview.tsx`: `admin/PaymentReviewRow.tsx`
 - `pages/AdminReview.tsx`: `admin/ReviewCaseDetail.tsx`
