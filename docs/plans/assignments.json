@@ -762,9 +762,13 @@
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
         "shared/landingContent.ts",
         "design/goal-ui/captures/**",
-        "docs/plans/LANDING-link-first.md"
+        "docs/plans/LANDING-link-first.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "server/sitemapRoutes.test.ts"
       ],
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here.",
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
       "epic": "LANDING-link-first"
     },
     {
@@ -803,7 +807,7 @@
       "tier": 1,
       "lane": "auth-passkey-first",
       "branch": "agent/queue/auth-passkey-first",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [],
       "owns": [
@@ -1347,8 +1351,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-514",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-discovery-ranking",
       "title": "Worldwide discovery picks the parent company (Amazon, not amazon.it) and stops showing slug-only boards with zero jobs as listed",
@@ -1364,6 +1368,8 @@
         "AGENTS.md",
         "server/companyDiscovery.ts",
         "server/companyDiscovery.test.ts",
+        "server/companyDiscoveryRanking.ts",
+        "server/companyDiscoveryRanking.test.ts",
         "server/companyDiscoverySources.ts",
         "server/companyDiscoverySources.test.ts",
         "server/discoveredJobBoards.ts",
@@ -21796,7 +21802,7 @@
       "row": "RULES-contracts",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-contracts",
       "title": "Referrer post rules: lock the Zod contracts, rule-text validator and additive DDL blueprint for rules, answers, rules version and one request per post",
@@ -21820,7 +21826,7 @@
       "row": "RULES-migration",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-migration",
       "title": "Referrer post rules: additive migration for post rules, request answers, rules version, decline rule and the one-request-per-post unique key",
