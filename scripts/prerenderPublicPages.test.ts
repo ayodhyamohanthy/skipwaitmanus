@@ -136,7 +136,8 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain('href="/explore/stripe"');
     expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    expect(html).toContain('intent=referrer');
+    // REFER-door (D-511): both referral actions now go to the door, which keeps the sign-in unchanged.
+    expect(html).toContain('href="/refer"');
     expect(html).toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));

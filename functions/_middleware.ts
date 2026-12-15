@@ -83,6 +83,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/profile",
   "/queue",
   "/r/:token",
+  "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
   "/referrer-home",
