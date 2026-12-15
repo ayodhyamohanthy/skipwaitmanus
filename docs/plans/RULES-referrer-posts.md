@@ -6,6 +6,8 @@ Status: RULES-schema done — a51e1a040 — DeepSeek V4.1 Flash · 82c9 (takeove
 
 Status: done — a61ab2fa5 — Claude Code · 226f — 2026-12-15 — branch agent/queue/rules-migration-20261214 — PR #2582. 0154 and its 19 real-MySQL tests pass (`e2e-server prepare`: `apply 0154_opportunity_ask_rules.sql`, then `skip 0154 (already applied)`, run 1 83 applied, run 2 0 applied; 19/19 on MySQL 8.0.46); `pnpm check`, migration lint, token audit, deploy triggers, scope-check and `pnpm build` 0; CI run 49612915549 green on the head (run 2: first attempt failed installing Chromium before any job logic). Main CI, Deploy API 49615918729 (`migrate-db`: `apply 0154_opportunity_ask_rules.sql`, `migration gate passed: 1 applied`; deploy green) and Deploy Web catch-up green on a61ab2fa5; `/api/health/ready` `state=ready sha=a61ab2fa5…`, direct workers.dev 404. No runtime, route, UI or price change.
 
+Status: RULES-post in progress — Claude Code · 226f — 2026-12-15 — branch agent/queue/rules-post-20261214 — took over the quiet claim (Claude Code · 2d2b); rules store, publish/edit routes and the rules editor at posting and My openings are implemented with focused tests.
+
 ## The owner's words
 
 Dec 14 2026, in a Claude Code session: "let referrers(employees) post the roles they will actually refer for, plus the rules they want followed before anyone asks. job seekers read the rules, send one specific request, and referrers decide. push this to repo as p0".

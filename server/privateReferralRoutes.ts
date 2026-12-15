@@ -60,6 +60,17 @@ import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
+import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
+import {
+  checkOpportunityAskRules,
+  lastPosterOpportunityAskRules as storeLastPosterOpportunityAskRules,
+  listOpportunityAskRules as storeListOpportunityAskRules,
+  savePublishedOpportunityAskRules as storeSavePublishedOpportunityAskRules,
+  updatePosterOpportunityAskRules as storeUpdatePosterOpportunityAskRules,
+  withOpportunityAskRules,
+  type UpdatePosterAskRulesResult,
+} from "./opportunityAskRulesStore";
 import type { AskInviteMine } from "../shared/askInvites";
 import { registerAdminActivityRoutes, type ActivityListInput, type AdminActivityDeps } from "./adminActivity";
 import { registerAdminSupportRoutes } from "./adminSupportRoutes";
@@ -197,6 +208,11 @@ export type PrivateReferralRouteDeps = {
   listMyCompanyOpportunities?: (userId: number, nowMs?: number) => Promise<unknown[]>;
   renewCompanyOpportunity?: (userId: number, opportunityId: number, nowMs?: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
   closeCompanyOpportunity?: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
+  /** RULES-referrer-posts (D-517): the poster's rules on a post. */
+  savePublishedOpportunityAskRules?: (opportunityId: number, rules: OpportunityAskRules) => Promise<string | null>;
+  updatePosterOpportunityAskRules?: (userId: number, opportunityId: number, rules: OpportunityAskRules) => Promise<UpdatePosterAskRulesResult>;
+  lastPosterOpportunityAskRules?: (userId: number) => Promise<{ rules: OpportunityAskRules; rulesVersion: string } | null>;
+  listOpportunityAskRules?: (opportunityIds: readonly number[]) => Promise<Record<number, { rules: OpportunityAskRules; rulesVersion: string }>>;
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; companyDomain?: string; metadata?: Record<string, string | number | boolean | null | undefined> }) => Promise<void>;
   listMyUploadStarts?: (userId: number, since: Date) => Promise<Array<{ sessionId: string | null; clientUploadId: string | null; fileName: string | null; createdAt: Date }>>;
   listOperationalActivity?: (input: ActivityListInput) => Promise<unknown[]>;
@@ -415,8 +431,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!identity) return res.status(401).json({ error: "Sign in to see your openings" });
       if (!deps.listMyCompanyOpportunities) return res.status(503).json({ error: "Your openings are unavailable right now" });
       const opportunities = await deps.listMyCompanyOpportunities(identity.account.id, Date.now());
+      // RULES-referrer-posts (D-517): an own post carries its stored rules when it has any,
+      // so MyOpenings shows them and can edit them. A rules read failure never hides the list.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const ids = (opportunities as ReadonlyArray<{ id?: unknown } | null>).flatMap(post => (post && typeof post.id === "number" ? [post.id] : []));
+      const rulesById = ids.length ? await listRules(ids).catch(() => ({})) : {};
       res.set("Cache-Control", "private, no-store");
-      res.json(myOpportunitiesResponseSchema.parse({ opportunities }));
+      res.json(myOpportunitiesResponseSchema.parse({ opportunities: withOpportunityAskRules(opportunities as ReadonlyArray<{ id?: unknown }>, rulesById) }));
     } catch { res.status(500).json({ error: "We could not load your openings" }); }
   });
   app.get("/api/jobs", async (req, res) => {
@@ -508,16 +529,66 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // verified-referrer rule), never a sign-in email presented on the session.
       const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
       if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before publishing" });
-      const { kind, roleTitle, targetRoleUrl, location, compensation, walkInAt, walkInEndsAt, showPosterFirstName } = req.body as { kind?: string; roleTitle?: string; targetRoleUrl?: string; location?: string; compensation?: string; walkInAt?: string; walkInEndsAt?: string; showPosterFirstName?: unknown };
+      const { kind, roleTitle, targetRoleUrl, location, compensation, walkInAt, walkInEndsAt, showPosterFirstName, rules } = req.body as { kind?: string; roleTitle?: string; targetRoleUrl?: string; location?: string; compensation?: string; walkInAt?: string; walkInEndsAt?: string; showPosterFirstName?: unknown; rules?: unknown };
       if ((kind !== "hiring_now" && kind !== "walk_in") || !roleTitle?.trim()) return res.status(400).json({ error: "Choose Hiring now or Walk-in and add the role" });
+      // RULES-referrer-posts (D-517): the poster's rules are checked with the same shared
+      // validator a field shows, before anything is published or written.
+      const rulesCheck = checkOpportunityAskRules(rules);
+      if (!rulesCheck.ok) return res.status(400).json({ error: rulesCheck.message, ruleIndex: rulesCheck.ruleIndex });
       const safeCompensation = typeof compensation === "string" && compensation.trim() ? compensation.trim().slice(0, 80) : undefined;
       const parseDate = (value?: string) => { if (!value) return undefined; const date = new Date(value); return Number.isNaN(date.getTime()) ? undefined : date; };
       if ((walkInAt && !parseDate(walkInAt)) || (walkInEndsAt && !parseDate(walkInEndsAt))) return res.status(400).json({ error: "Use valid walk-in dates" });
       // Only the exact boolean true shows a first name; every other value stays anonymous.
       const opportunity = await deps.publishCompanyOpportunity(identity.account.id, { kind, roleTitle, targetRoleUrl, location, compensation: safeCompensation, walkInAt: parseDate(walkInAt), walkInEndsAt: parseDate(walkInEndsAt), showPosterFirstName: showPosterFirstName === true });
-      const logged = opportunity as { id?: number; companyDomain?: string }; record({ actorUserId: identity.account.id, action: "opportunity.published", outcome: "success", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { kind, posterNamed: showPosterFirstName === true } });
-      res.status(201).json({ opportunity });
+      const logged = opportunity as { id?: number; companyDomain?: string };
+      let posted: unknown = opportunity;
+      if (rulesCheck.rules.length > 0 && typeof logged.id === "number") {
+        try {
+          const saveRules = deps.savePublishedOpportunityAskRules ?? storeSavePublishedOpportunityAskRules;
+          const rulesVersion = await saveRules(logged.id, rulesCheck.rules);
+          posted = { ...logged, rules: rulesCheck.rules, rulesVersion };
+        } catch (error) {
+          captureServerError(error instanceof Error ? error : new Error("Opportunity rules could not be saved"), { area: "opportunity_rules_save", opportunityId: logged.id });
+          record({ actorUserId: identity.account.id, action: "opportunity.rules_save_failed", outcome: "failure", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { ruleCount: rulesCheck.rules.length } });
+          return res.status(500).json({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings." });
+        }
+      }
+      record({ actorUserId: identity.account.id, action: "opportunity.published", outcome: "success", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { kind, posterNamed: showPosterFirstName === true, ruleCount: rulesCheck.rules.length } });
+      res.status(201).json({ opportunity: posted });
     } catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "We could not publish that opportunity" }); }
+  });
+  // RULES-referrer-posts (D-517): the poster's previous rules, to prefill the next post's rules.
+  app.get("/api/opportunities/last-rules", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to reuse your rules" });
+      const last = await (deps.lastPosterOpportunityAskRules ?? storeLastPosterOpportunityAskRules)(identity.account.id);
+      res.set("Cache-Control", "private, no-store");
+      res.json(last ? { rules: last.rules, rulesVersion: last.rulesVersion } : { rules: [], rulesVersion: null });
+    } catch { res.status(500).json({ error: "We could not load your last rules right now" }); }
+  });
+  // RULES-referrer-posts (D-517): edit one owned post's rules. The same shared check runs here,
+  // the session needs the work-email proof, and editing never changes a request already sent.
+  app.put("/api/opportunities/:id/rules", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      const opportunityId = Number(req.params.id);
+      if (!identity) return res.status(401).json({ error: "Sign in to update your opening's rules" });
+      if (!Number.isInteger(opportunityId) || opportunityId <= 0) return res.status(400).json({ error: "Invalid opening reference" });
+      if (res.locals[REFERRER_SESSION_LOCAL] === false) return res.status(403).json(workEmailCodeRequiredBody());
+      const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
+      if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before updating rules" });
+      const checked = checkOpportunityAskRules((req.body as { rules?: unknown } | undefined)?.rules);
+      if (!checked.ok) return res.status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+      const updateRules = deps.updatePosterOpportunityAskRules ?? storeUpdatePosterOpportunityAskRules;
+      const result = await updateRules(identity.account.id, opportunityId, checked.rules);
+      if (result.status === "invalid") return res.status(400).json({ error: result.message, ruleIndex: result.ruleIndex });
+      if (result.status === "not_found") return res.status(404).json({ error: "This opening is not available" });
+      if (result.status === "unavailable") return res.status(503).json({ error: "Your openings are unavailable right now" });
+      record({ actorUserId: identity.account.id, action: "opportunity.rules_updated", outcome: "success", resourceType: "opportunity", resourceId: opportunityId, metadata: { ruleCount: result.rules.length } });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ rules: result.rules, rulesVersion: result.rulesVersion });
+    } catch { res.status(500).json({ error: "We could not save those rules right now" }); }
   });
   // One-tap renew/close for the poster's own openings; a foreign or missing id
   // answers 404 so post ids are not enumerable, and only success is recorded.
