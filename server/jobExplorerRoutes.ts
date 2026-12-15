@@ -101,7 +101,9 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       return res.set("Cache-Control", "public, max-age=60").json({ job });
     } catch (error) {
       res.locals.errorReported = true;
-      const context = { route: JOB_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const };
+      // The alert that found this route named no job, so the captured context carries the id: a single bad row and a
+      // database blip read differently once the id is in the report.
+      const context = { route: JOB_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const, jobId: id };
       console.error("[JobById] load failed", context);
       reportError(new Error("Job read failed"), context);
       return res.status(503).json({ error: ERROR_MESSAGE });

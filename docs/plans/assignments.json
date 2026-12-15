@@ -21953,6 +21953,54 @@
       "priority": "P0",
       "priorityBy": "D-517",
       "note": "Amends D-220 for requests on posts with rules only; requests on posts without rules are released as today."
+    },
+    {
+      "row": "SEARCH-job-pages",
+      "packet": "docs/plans/SEARCH-job-pages.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "SEARCH-job-pages",
+      "title": "Job query URLs leave the sitemap now, and job pages get real paths worth indexing",
+      "tier": 1,
+      "lane": "search-job-pages",
+      "branch": "agent/instinct/search-job-pages",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-job-pages.md",
+        "docs/plans/assignments.json",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/_core/index.ts",
+        "functions/sitemap.xml.ts",
+        "server/sitemapCoverage.test.ts",
+        "client/src/App.tsx",
+        "functions/jobs/[id].ts",
+        "shared/jobPath.ts"
+      ],
+      "note": "SEARCH-sitemap-catalog-jobs listed 24,366 /jobs?job=<id> URLs; each is the app shell with a canonical at /jobs, so Google reads them as alternates and one is already Discovered - not indexed. Step 1 removes them (server-only, so no Pages deploy and no IndexNow ping). Step 2 gives roles real paths with server-rendered content and a separate sitemap file."
+    },
+    {
+      "row": "JOBS-single-job-outage-triage",
+      "packet": "docs/plans/JOBS-single-job-outage-triage.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "JOBS-single-job-outage-triage",
+      "title": "A failed single-job read shows a retry, not a claim that the role does not exist",
+      "tier": 1,
+      "lane": "jobs-single-job-outage-triage",
+      "branch": "agent/instinct/jobs-single-job-outage-triage",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-single-job-outage-triage.md",
+        "docs/plans/assignments.json",
+        "client/src/pages/jobs/JobsResultsPage.tsx",
+        "client/src/pages/jobs/JobsResultsPage.test.tsx",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts"
+      ],
+      "note": "15 Dec 15:31 alert: 503 on GET /api/jobs/:id in 50 ms, no job named. Not reproducible (120 requests, 101 distinct ids, all 200) and Sentry was unreachable from the browser, so the cause is not established. The real defect: a 5xx on a linked role showed 'This job is not in these results'. Now a retry, and the failure context carries the job id."
     }
   ]
 }

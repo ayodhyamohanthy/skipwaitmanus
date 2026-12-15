@@ -314,3 +314,18 @@ describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
     expect((await request(app).get("/api/jobs/sitemap")).status).toBe(404);
   });
 });
+
+describe("GET /api/jobs/:id failure", () => {
+  it("names the job in the captured context, so the next alert identifies it", async () => {
+    const reportError = vi.fn();
+    const app = express();
+    registerJobExplorerRoutes(app, {
+      store: fullStore({ job: async () => { throw new storeModule.JobExplorerUnavailableError(); } }),
+      enabled: () => true,
+      reportError,
+    });
+    const response = await request(app).get("/api/jobs/458235");
+    expect(response.status).toBe(503);
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ route: "/api/jobs/:id", failure: "unavailable", jobId: 458235 }));
+  });
+});
