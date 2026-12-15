@@ -114,7 +114,7 @@ If the review returns more than four yes verdicts, split this row into one row p
 
 ### 4.3 `JOBS-search-scale-migration` (Tier 1; additive SQL only)
 
-**Reserved:** `drizzle/deploy/0154_catalog_jobs_search.sql` (replacing the provisional 0143 path); [coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804). Storage only: no sync/search readers, API, UI or backfill.
+**Reserved:** `drizzle/deploy/0155_catalog_jobs_search.sql` (0154 was taken by RULES-migration, `0154_opportunity_ask_rules.sql`, merged a61ab2fa5; replacing the provisional 0143 path); [coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804). Storage only: no sync/search readers, API, UI or backfill.
 
 **Exact persistence contract:** `catalogJobs` remains InnoDB; existing `title` remains `VARCHAR(300) NOT NULL` with `utf8mb4`. Add exactly six nullable columns, each `DEFAULT NULL`, with no generated expression:
 
@@ -236,6 +236,7 @@ Then the password and passkey rows.
 
 ## Status
 
+- JOBS-search-scale-migration: takeover — Claude Code · 226f — 2026-12-15 — branch agent/queue/jobs-search-scale-migration — takes over the quiet claim; no SQL yet. §4.3 now reserves 0155 because 0154 landed for RULES-migration (`a61ab2fa5`); 0155 is free on main and every published origin branch.
 - JOBS-search-scale-migration — GPT-6.1 Sol · 16a2 — 2026-12-13 — published claim `9fb3c7d3b3` on `agent/queue/jobs-search-scale-migration`; 0154 reserved; SQL/local/required-CI proof, production apply/checksum/schema proof and later mirrors remain unverified.
 - JOBS-search-scale-migration: in progress — GPT-6.1 Sol · 5db7 — 2026-12-12 — branch agent/queue/jobs-search-scale-migration
 - D-501 registered (Dec 9 2026). No row built yet.
