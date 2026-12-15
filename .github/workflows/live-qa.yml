@@ -75,7 +75,7 @@ jobs:
           done
       - name: Sign in and capture
         id: qa
-        if: ${{ github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'inbox') }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -104,7 +104,7 @@ jobs:
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'inbox')) }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -289,8 +289,8 @@ jobs:
   # summary is uploaded: no email body, link, code or address reaches a log or an artifact (D-060).
   inbox:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'inbox'
-    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
-    runs-on: ubuntu-24.04
+    # No browser is installed here: the reader uses Node's fetch, so it stays on the default runner.
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 20
