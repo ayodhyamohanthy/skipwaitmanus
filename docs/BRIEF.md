@@ -3,8 +3,8 @@
 Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT_V4_BUILD_PLAN.md` §3b. Fix drift in this push (D-073).
 
 ## What SkipWait is
-- skipwait.me: seekers send an official careers-site/ATS job link, resume and note; only that employer's work-email-verified employees see, accept and refer. [Routing](plans/GAPS-dec9.md).
-- Goal (D-010, D-026): the go-to global referral site; get people referred faster. Referrals are the product; credits drive revenue; quality is the moat; never risk money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
+- skipwait.me: seekers send an official careers-site/ATS job link, resume and note; only that employer's work-email-verified employees see, accept and refer.
+- Goal (D-010, D-026): the go-to global site for faster referrals. Referrals are the product; credits drive revenue; quality is the moat; never risk money. Gauges: `docs/MAGIC_GAUGE.md`, `docs/AGENT_READY.md` (D-442/3).
 
 ## Rules you must not break
 - **Frozen (D-059; P0s, new data or newer owner rulings only):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
