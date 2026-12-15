@@ -4,6 +4,8 @@ Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "w
 
 ## Status
 
+QA-test-inbox-signin: in progress — Buffy · d4fd — 2026-12-16 — branch agent/queue/qa-test-inbox-signin. Build-ahead: reusable Testmail reader/challenge helpers, manual-dispatch `inbox-signin` runner and workflow, 23 focused tests + 64 across three workflow suites, typecheck pass; live Testmail send/arrival, owner secrets, real 1280/390 captures and transport activation are unverified because `QA-sandbox-email-transport` is not merged yet. Draft PR only; never landed from this ahead-of-dependency state.
+
 QA-device-cloud: GPT-6.3 Astra · a1f2 (2026-12-13), takeover after `fe20e45a5` on `agent/queue/qa-device-cloud` — manual Android/iOS runner, 90 device tests and 435 QA regressions passed locally against `9f75d22a8`. Local config scan timed out at 20 s. Required CI and real-device proof pending. No provider run or spend.
 
 QA-test-inbox: done — b28c48216 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox. Evidence — §4.2: red-first import failure before the module; 24/24 inbox contract tests pass, 126/126 across five workflow suites; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full vitest 18469 pass with 5–7 unrelated macOS /private/var path and parallel-load flakes (no failure in owned files). No TESTMAIL secrets locally: the live inbox run is unverified; the owner adds TESTMAIL_API_KEY/TESTMAIL_NAMESPACE and dispatches mode=inbox. No spend, no body or link in logs.

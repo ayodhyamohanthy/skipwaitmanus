@@ -69,6 +69,8 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Remaining acceptance (D-491, execution ruling D-516)
 
+- `QA-test-inbox-signin` — Buffy · d4fd — 2026-12-16 — build-ahead on `agent/queue/qa-test-inbox-signin`: focused Testmail helpers, `inbox-signin` runner and workflow with 23 deterministic tests (64 across three workflow suites), typecheck pass; live inbox proof, redacted 1280/390 captures, owner secrets and guarded transport activation remain unverified while `QA-sandbox-email-transport` is unfinished. Draft PR only.
+
 The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues its acceptance. Its `1ac0239d83` checkpoint passed [required CI 48789247906](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48789247906), which does not establish delivery.
 
 - **Local verification (2026-12-13, GPT-6.1 Sol · 4248):** 87 focused tests pass across two runs at `1b87af66bc`: `server/workEmailOtp.test.ts` 32 + `server/_core/otpLogin.test.ts` 19 + `server/_core/seekerEmailCode.test.ts` 17 = 68 in the original run; `client/src/pages/loginRule.test.tsx` 9 + `client/src/pages/signIn.test.tsx` 10 = 19 in the UI-only rerun. The original two UI collection failures were sparse-checkout setup: tracked `design/goal-ui/content.json` was absent, then materialized before the successful rerun; that setup failure is historical. No source or test assertions were altered. Current main `cdb128a7c3` is integrated at `b9eb0bce54` with the tested code paths unchanged. This checkpoint's authored delta is docs-only; no full build, typecheck or test rerun followed integration.
