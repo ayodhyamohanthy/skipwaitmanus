@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SignIn from "./SignIn";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { createDevicePromptStorage, type DevicePromptStorageLike } from "@/components/auth/devicePromptStorage";
+import { maybeRunDeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -141,6 +143,34 @@ describe("login rule: referrer", () => {
     }
     for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
+    }
+  });
+
+  // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
+  it("D-510: Google One Tap and FedCM are seeker-only, never on a referrer surface", async () => {
+    const sources = (readdirSync("client/src", { recursive: true }) as string[])
+      .filter(file => /\.(ts|tsx)$/.test(file) && !/\.test\.(ts|tsx)$/.test(file))
+      .map(file => ({ file: file.split("\\").join("/"), source: readFileSync(`client/src/${file}`, "utf8") }));
+    for (const { file, source } of sources) {
+      if (/google\.accounts\.id|use_fedcm_for_prompt|accounts\.google\.com\/gsi\/client/.test(source)) {
+        expect(file, "Google One Tap / FedCM belongs only in the device-prompt coordinator").toBe("components/auth/DeviceAutoPrompt.tsx");
+      }
+    }
+    const memory = (): DevicePromptStorageLike => { const entries = new Map<string, string>(); return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } }; };
+    for (const input of [
+      { pathname: "/refer", search: "", activeIntent: undefined },
+      { pathname: "/referrer-home", search: "", activeIntent: undefined },
+      { pathname: "/sign-in", search: "?intent=referrer", activeIntent: undefined },
+      { pathname: "/sign-in", search: "", activeIntent: "referrer" as const },
+    ]) {
+      const runGoogle = vi.fn(async () => {});
+      const storage = createDevicePromptStorage({ sessionStorage: memory(), localStorage: memory() });
+      const result = await maybeRunDeviceAutoPrompt({
+        authLoaded: true, signedIn: false, requestInProgress: false, origin: "https://skipwait.me", now: Date.UTC(2026, 11, 15),
+        ...input, storage, enabled: async () => true, runGoogle,
+      });
+      expect(result).toBe("attempted");
+      expect(runGoogle).not.toHaveBeenCalled();
     }
   });
 });

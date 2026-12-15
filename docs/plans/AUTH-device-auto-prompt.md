@@ -40,5 +40,5 @@ Create a free Google Cloud OAuth web client ID for One Tap with authorised origi
 
 ## Status
 
-- `AUTH-device-auto-prompt`: in progress — GPT-6.3 Astra · 28f4 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/898eb83af10d3409d7f21b19586c1fca7a7b08a5) on `agent/queue/auth-device-auto-prompt` preserves the verifier, browser ceremony, WorkOS mapping and storage. HTTP and browser integration, CI and live acceptance remain unverified.
+- `AUTH-device-auto-prompt`: in progress — Buffy · d4fd — 2026-12-15 — on `agent/queue/auth-device-auto-prompt`: added the availability + One Tap ceremony/verify routes (`server/_core/workosAuth.ts`, `index.ts`), the client coordinator (`client/src/components/auth/DeviceAutoPrompt.tsx`, mounted in `_core/auth.tsx`, live role intent from `GoalSignInPage.tsx`), route/orchestration/login-rule tests and `e2e/device-auto-prompt.e2e.ts`; switch stays off (`DEVICE_AUTO_PROMPT_ENABLED = false`). Focused server/client tests and typecheck pass. E2E browser journeys, 390/1280 captures and live checks are unverified in this session.
 - `AUTH-device-auto-prompt-release`: todo
