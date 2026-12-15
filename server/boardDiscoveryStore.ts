@@ -298,6 +298,18 @@ export function createBoardDiscoveryStore(options: BoardDiscoveryStoreOptions = 
     const nowDate = freshClock();
     const at = iso(nowDate);
     const candidate = decodeBoardDiscoveryCandidate(binaryOwner(row), nowDate);
+    // A persisted proof intent (resolved identity present) may only be replayed by the matching intent,
+    // never overwritten by a failed completion or re-prepared: admission owns finalization.
+    if (candidate.outcome === "proving" && candidate.resolvedDomain !== null) {
+      const replayIntent = result.kind === "proof_intent" && candidate.resolvedName === result.proof.name
+        && candidate.proofProvider === result.proof.provider && candidate.proofToken === result.proof.token
+        && candidate.proofBoardUrl === result.proof.boardUrl && candidate.id === claim.candidateId
+        && candidate.fence === claim.candidateFence && candidate.lastTriedMonth === claim.month
+        && sameCandidateIdentity(claim.candidate, candidate);
+      return boardDiscoveryStoreResultSchemas.completeCandidate.parse(
+        replayIntent && at >= claim.claimedAt && at < claim.expiresAt ? { status: "replay", candidate } : { status: "stale" },
+      );
+    }
     const authority = boardDiscoveryCandidateAuthoritySchema.safeParse({ claim, candidate, now: at });
     if (!authority.success) {
       const matchesRecord = candidate.id === claim.candidateId && sameCandidateIdentity(claim.candidate, candidate)
