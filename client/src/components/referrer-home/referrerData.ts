@@ -61,6 +61,10 @@ const preferencesPayloadSchema = z.object({ preferences: referrerPreferencesSche
 /** `codeRequired`: verified, but this session needs the in-session work-email step-up before referrer actions (D-057). */
 export type CompanyAccess = { verified: boolean; domain: string; companyName: string | null; companyInitials: string | null; codeRequired?: boolean };
 export type ReferrerPreferences = z.infer<typeof referrerPreferencesSchema>;
+/** Saved job areas establish completed setup; capacity and other defaults do not. */
+export function hasReferrerPreferences(preferences: ReferrerPreferences | null | undefined): boolean {
+  return (preferences?.preferAreas.length ?? 0) > 0;
+}
 export type ReferrerPreferencesPatch = Partial<Omit<ReferrerPreferences, "preferAreas" | "preferLevels">> & { preferAreas?: string[]; preferLevels?: string[] };
 export type ReferrerImpact = z.infer<typeof impactSchema>["summary"];
 export type InboxRow = z.infer<typeof inboxRowSchema>;
@@ -298,6 +302,7 @@ export function askCountdown(row: InboxRow, nowMs: number): { label: string; urg
 
 export type ReferrerHomeView = {
   verified: boolean;
+  hasPreferences: boolean;
   company: { name: string; mark: string } | null;
   waiting: InboxRow[];
   expiringSoon: number;
@@ -331,6 +336,7 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   const daysLeft = reverifyDaysLeft(data.verifiedAt, nowMs);
   return {
     verified,
+    hasPreferences: hasReferrerPreferences(data.preferences),
     company: data.access.domain ? companyIdentity(data.access) : null,
     waiting,
     expiringSoon,

@@ -63,8 +63,22 @@ describe("job-link hint", () => {
     expect(linkHint("https://other.com/jobs/1", acme, false)).toEqual({ tone: "error", text: "This link isn’t from Acme. Paste a job link from Acme’s own careers page." });
   });
 
-  it("accepts a hosted job board but says the employer is confirmed at send", () => {
-    expect(linkHint("https://www.linkedin.com/jobs/view/1", acme, false)).toEqual({ tone: "muted", text: "We’ll confirm it’s a Acme role when you send." });
+  it("asks for the employer instead of promising a sendable match when none is selected", () => {
+    expect(linkHint("https://jobs.ashbyhq.com/openai/1", null, false)).toEqual({
+      tone: "muted",
+      text: "Select the company listed on the job. The link must match it before you can send.",
+    });
+  });
+
+  it.each([
+    ["OpenAI", "an OpenAI"],
+    ["Meta", "a Meta"],
+  ])("says a hosted link must be checked as %s before sending", (name, describedCompany) => {
+    const selected = company(name, { domains: [`${name.toLowerCase()}.com`] });
+    expect(linkHint("https://jobs.ashbyhq.com/board/1", selected, false)).toEqual({
+      tone: "muted",
+      text: `We’ll check whether this job link belongs to ${describedCompany} role before creating your request.`,
+    });
   });
 
   it("uses the plural possessive for a name that ends in s", () => {
