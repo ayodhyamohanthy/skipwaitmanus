@@ -105,11 +105,21 @@ const resultsBody: JobsResultsResponse = {
   total: 1, facets: { locations: { London: 1 }, workModes: { remote: 1 }, levels: { "5": 1 }, functions: {}, posted: {} }, nextOffset: null,
 };
 
+/** Every method the store now owes, so a test only has to supply the one it exercises. */
+function fullStore(overrides: Partial<storeModule.JobExplorerStore> = {}): storeModule.JobExplorerStore {
+  return {
+    results: async () => resultsBody,
+    job: async () => null,
+    sitemapPage: async () => ({ total: 0, jobs: [] }),
+    ...overrides,
+  } as storeModule.JobExplorerStore;
+}
+
 function resultsApp(overrides: Partial<JobExplorerRouteDeps> = {}) {
   const app = express();
   const results = vi.fn(async (): Promise<JobsResultsResponse> => resultsBody);
   const reportError = vi.fn();
-  registerJobExplorerRoutes(app, { store: { results }, enabled: () => true, reportError, ...overrides });
+  registerJobExplorerRoutes(app, { store: fullStore({ results }), enabled: () => true, reportError, ...overrides });
   return { app, results, reportError };
 }
 
@@ -119,7 +129,7 @@ describe("GET /api/jobs/results", () => {
   it("keeps rollback off before parsing invalid parameters or reading the store", async () => {
     const app = express();
     const results = vi.fn(async () => resultsBody);
-    registerJobExplorerRoutes(app, { store: { results }, enabled: () => false });
+    registerJobExplorerRoutes(app, { store: fullStore({ results }), enabled: () => false });
     const response = await request(app).get("/api/jobs/results?offset=bad&extra=secret");
     expect(response.status).toBe(404);
     expect(response.body).toEqual({ error: "Not found" });
@@ -131,7 +141,7 @@ describe("GET /api/jobs/results", () => {
     expect(JOBS_RESULTS_V2).toBe(true);
     const app = express();
     const results = vi.fn(async () => resultsBody);
-    registerJobExplorerRoutes(app, { store: { results } });
+    registerJobExplorerRoutes(app, { store: fullStore({ results }) });
     const response = await request(app).get("/api/jobs/results?q=Engineer");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(resultsBody);
@@ -186,7 +196,7 @@ describe("GET /api/jobs/results", () => {
   it("normalizes default parameters and preserves a genuine empty response", async () => {
     const empty: JobsResultsResponse = { jobs: [], total: 0, facets: { locations: {}, workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null };
     const results = vi.fn(async () => empty);
-    const test = resultsApp({ store: { results } });
+    const test = resultsApp({ store: fullStore({ results }) });
     const response = await request(test.app).get("/api/jobs/results");
     expect(response.status).toBe(200);
     expect(response.body).toEqual(empty);
@@ -212,7 +222,7 @@ describe("GET /api/jobs/results", () => {
   it.each([new storeModule.JobExplorerUnavailableError(), new Error("SQL failed for secret-query@example.test")])("reports unavailable reads safely, returns 503 and permits retry", async failure => {
     const log = vi.spyOn(console, "error").mockImplementation(() => undefined);
     const results = vi.fn(async (): Promise<JobsResultsResponse> => { throw failure; });
-    const test = resultsApp({ store: { results } });
+    const test = resultsApp({ store: fullStore({ results }) });
     const failed = await request(test.app).get("/api/jobs/results?q=secret-query%40example.test");
     expect(failed.status).toBe(503);
     expect(failed.body).toEqual({ error: "We could not load jobs right now. Please try again." });
@@ -234,7 +244,7 @@ describe("GET /api/jobs/results", () => {
     { ...resultsBody, jobs: resultsBody.jobs.map(job => ({ ...job, applyUrl: "javascript:alert(1)" })) },
   ])("rejects invalid store output before serialization", async body => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
-    const test = resultsApp({ store: { results: async () => body } });
+    const test = resultsApp({ store: fullStore({ results: async () => body }) });
     const response = await request(test.app).get("/api/jobs/results");
     expect(response.status).toBe(500);
     expect(response.headers["cache-control"]).toBe("no-store");
@@ -248,5 +258,74 @@ describe("GET /api/jobs/results", () => {
     registerPrivateReferralRoutes(test.app, baseDeps({ listJobs: async () => [{ id: 1, title: "Legacy role" }] }));
     expect((await request(test.app).get("/api/jobs/results")).body).toEqual(resultsBody);
     expect((await request(test.app).get("/api/jobs")).body).toEqual({ jobs: [{ id: 1, title: "Legacy role" }] });
+  });
+});
+
+describe("GET /api/jobs/:id and /api/jobs/sitemap", () => {
+  it("serves one open job by id and 404s a role that is closed, unlisted or unverified", async () => {
+    const job = vi.fn(async (id: number) => (id === 91 ? resultsBody.jobs[0] : null));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job }), enabled: () => true });
+    const found = await request(app).get("/api/jobs/91");
+    expect(found.status).toBe(200);
+    expect(found.body.job.id).toBe(91);
+    expect(found.headers["cache-control"]).toBe("public, max-age=60");
+    expect((await request(app).get("/api/jobs/92")).status).toBe(404);
+    expect(job).toHaveBeenCalledWith(91);
+    expect(job).toHaveBeenCalledWith(92);
+  });
+
+  it("rejects a non-numeric id before reading the store", async () => {
+    const job = vi.fn(async () => null);
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ job }), enabled: () => true });
+    for (const id of ["abc", "0", "-3", "1.5"]) {
+      expect((await request(app).get(`/api/jobs/${id}`)).status, id).toBe(400);
+    }
+    expect(job).not.toHaveBeenCalled();
+  });
+
+  it("serves the sitemap page with the released page size and a one-hour cache", async () => {
+    const sitemapPage = vi.fn(async (page: number) => ({ total: 12, jobs: page === 0 ? [{ id: 91, lastmod: "2026-12-11" }] : [] }));
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore({ sitemapPage }), enabled: () => true });
+    const response = await request(app).get("/api/jobs/sitemap?page=0");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ total: 12, page: 0, pageSize: storeModule.JOB_SITEMAP_PAGE_SIZE, jobs: [{ id: 91, lastmod: "2026-12-11" }] });
+    expect(response.headers["cache-control"]).toBe("public, max-age=3600");
+    expect(sitemapPage).toHaveBeenCalledWith(0);
+  });
+
+  it("keeps the sitemap path off the id route and reports a failed read as 503", async () => {
+    const job = vi.fn(async () => null);
+    const app = express();
+    registerJobExplorerRoutes(app, {
+      store: fullStore({ job, sitemapPage: async () => { throw new storeModule.JobExplorerUnavailableError(); } }),
+      enabled: () => true, reportError: vi.fn(),
+    });
+    expect((await request(app).get("/api/jobs/sitemap")).status).toBe(503);
+    expect(job).not.toHaveBeenCalled();
+  });
+
+  it("stays 404 when the source switch is off", async () => {
+    const app = express();
+    registerJobExplorerRoutes(app, { store: fullStore(), enabled: () => false });
+    expect((await request(app).get("/api/jobs/91")).status).toBe(404);
+    expect((await request(app).get("/api/jobs/sitemap")).status).toBe(404);
+  });
+});
+
+describe("GET /api/jobs/:id failure", () => {
+  it("names the job in the captured context, so the next alert identifies it", async () => {
+    const reportError = vi.fn();
+    const app = express();
+    registerJobExplorerRoutes(app, {
+      store: fullStore({ job: async () => { throw new storeModule.JobExplorerUnavailableError(); } }),
+      enabled: () => true,
+      reportError,
+    });
+    const response = await request(app).get("/api/jobs/458235");
+    expect(response.status).toBe(503);
+    expect(reportError).toHaveBeenCalledWith(expect.any(Error), expect.objectContaining({ route: "/api/jobs/:id", failure: "unavailable", jobId: 458235 }));
   });
 });

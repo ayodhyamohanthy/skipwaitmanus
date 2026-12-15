@@ -2,6 +2,12 @@
 
 Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "we are going all in for a final version app so open anything which is not built yet. including Skippy and agent access (both switched off), employer tools, publishing an opening, suggesting a company, reporting a user, data export, account deletion and passkeys.. let agents build priority wise"). Rows live in `docs/plans/assignments.json`. Each row lands alone on green required CI (D-370). Every switch flip still proves itself on the D-393 sandbox first. Real payments, spend, prices, legal text and the founder-locked sign-in rule stay with the owner (D-434).
 
+## Status
+
+QA-device-cloud: GPT-6.3 Astra · a1f2 (2026-12-13), takeover after `fe20e45a5` on `agent/queue/qa-device-cloud` — manual Android/iOS runner, 90 device tests and 435 QA regressions passed locally against `9f75d22a8`. Local config scan timed out at 20 s. Required CI and real-device proof pending. No provider run or spend.
+
+QA-test-inbox: done — b28c48216 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox. Evidence — §4.2: red-first import failure before the module; 24/24 inbox contract tests pass, 126/126 across five workflow suites; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full vitest 18469 pass with 5–7 unrelated macOS /private/var path and parallel-load flakes (no failure in owned files). No TESTMAIL secrets locally: the live inbox run is unverified; the owner adds TESTMAIL_API_KEY/TESTMAIL_NAMESPACE and dispatches mode=inbox. No spend, no body or link in logs.
+
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
 | Feature | Code state | Switch | Row that finishes it |
@@ -61,12 +67,17 @@ After `D-048-K-kit-company-claim-signin` lands:
 ## 4. Student and startup tools (D-482, Dec 9 2026)
 
 ### 4.1 `QA-device-cloud` (Tier 2)
-Add a new workflow, `.github/workflows/live-qa-devices.yml`, that runs signed-in Live QA on BrowserStack real devices (Android Chrome, iOS Safari); LambdaTest is the fallback.
-- Cover the seeker and referrer sign-in and request journeys on real devices.
-- Cover the share-sheet and paste paths `MOBILE-device-native-release` needs, and the passkey prompt on both platforms for `DEVICE-SIGNIN-referrer-passkeys-release`.
-- Write in the packet which owner phone checks this replaces and which still need his phone (home-screen install, a share from another native app).
-- With `BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY` missing, the run fails closed and names the secret.
-- No money, no real payment (D-065).
+**Before dispatch**, confirm in the selected provider that sensitive inputs and cookies are masked, recording and diagnostic logs are disabled, and the entitlement is free or hard-capped with no possible charge. The runner requests these privacy settings but does not verify provider artifacts. No spend, checkout or payment (D-065).
+
+**Run manually** from Actions → Live QA (real devices) (`.github/workflows/live-qa-devices.yml`) on `main`. Choose `browserstack` (default) or `lambdatest` (explicit fallback), then `requests` (default), `native`, `passkeys` or `all`. Set `free_confirmed` only after the checks above. It defaults to false and blocks provider contact until confirmed. Node runs Android Chrome and iOS Safari sequentially.
+
+Use repository secrets `REVIEWER_SEEKER_PASSWORD`, `REVIEWER_REFERRER_PASSWORD` and the selected pair (`BROWSERSTACK_USERNAME`/`BROWSERSTACK_ACCESS_KEY` or `LT_USERNAME`/`LT_ACCESS_KEY`). Missing or malformed secrets stop the run before provider contact. Report only key names. Never include credential values in GitHub output.
+
+- `requests` uses the existing `/reviewer-sign-in` form for two fixed sandbox roles (D-393). The runner checks the seeker lands on `/plans` and the referrer on `/referrer-home` with sandbox access. The seeker fills the job URL and reasons in `/ask`. After validating the displayed free quote, the runner uploads a synthetic résumé and creates the request through the sandbox API under that quote. The seeker checks `/requests`. The referrer checks `/inbox` and the private preview, opens the acceptance decision and cancels it. The seeker withdraws the request and checks the ledger for exactly one matching refund. This does not prove public OTP sign-in, the mobile file picker, a Send tap or acceptance.
+- `native` checks the company page share sheet and clipboard paste into `/ask` on both platforms, plus the installed SkipWait share target on Android. iOS uses paste. Sharing from another native app needs separate evidence if unsupported in the cloud. D-486 records the owner's home-screen check as met. No new owner phone gate applies.
+- `passkeys` checks the signed-out seeker and referrer sign-in screens separately. The seeker may use “More ways to sign in”. The referrer control depends on the work-email passkey switch (D-495). Only an observed native prompt counts for that role and device. A control that is off yields no device evidence. Biometric completion remains unverified.
+
+**Evidence and recovery.** Record the run, web and API revisions and redacted results by device, role and journey. Keep `live-qa.yml` Playwright emulation as the baseline. For an unsupported native context, close the session and leave that check unverified until repeated on a supported device. After a missing response or failed cleanup, inspect the uniquely marked `QA-device-…` sandbox request and its ledger before rerunning. Stop if the match is ambiguous. Never blindly replay creation or withdrawal.
 
 ### 4.2 `QA-test-inbox` (Tier 2)
 
