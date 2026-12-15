@@ -6,6 +6,8 @@ Status: packet registered by a Claude session under D-481 (owner, Dec 9 2026: "w
 
 QA-device-cloud: GPT-6.3 Astra · a1f2 (2026-12-13), takeover after `fe20e45a5` on `agent/queue/qa-device-cloud` — manual Android/iOS runner, 90 device tests and 435 QA regressions passed locally against `9f75d22a8`. Local config scan timed out at 20 s. Required CI and real-device proof pending. No provider run or spend.
 
+QA-test-inbox: in progress — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox.
+
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
 | Feature | Code state | Switch | Row that finishes it |
