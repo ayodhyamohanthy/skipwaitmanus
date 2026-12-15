@@ -16,6 +16,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/plans", changefreq: "weekly", priority: "0.6" },
   { path: "/pricing", changefreq: "weekly", priority: "0.6" },
   { path: "/referrer", changefreq: "weekly", priority: "0.6" },
+  { path: "/refer", changefreq: "monthly", priority: "0.6" },
   { path: "/employer", changefreq: "monthly", priority: "0.4" },
   { path: "/what-is-skipwait", changefreq: "monthly", priority: "0.8" },
   { path: "/for-employees", changefreq: "monthly", priority: "0.6" },
