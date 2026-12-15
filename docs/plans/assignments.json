@@ -851,7 +851,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt",
       "branch": "agent/queue/auth-device-auto-prompt",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [],
       "owns": [
