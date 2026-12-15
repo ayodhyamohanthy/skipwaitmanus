@@ -119,7 +119,7 @@ Reuse the focused sign-in reader/proof, then read the seeker data-export-ready e
 
 **Status — GPT-6.1 Sol · e6ac — 2026-12-12 — D-516 [PR #2543](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2543), checkpoint `b53d55e06`: 204 focused tests/typecheck/registry checks pass; exact CI pending and light 7 holds landing; transport, bindings, activation and real-inbox proof remain unverified.**
 
-- QA-sandbox-email-transport: in progress — Claude Code · 2d2b — 2026-12-16 — branch agent/queue/qa-sandbox-email-transport.
+- QA-sandbox-email-transport: done — 11cdbbbac — Claude Code · 2d2b — 2026-12-16 — [PR #2591](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2591) merged on green required CI (typecheck, 3 unit shards + aggregate, production build, e2e journeys with the new real-MySQL route proof, CodeQL); main CI and Release verify green. Evidence: `server/sandboxEmailTransport.ts` (switch dark), envelope routing in `emailDelivery`, sink-domain check in `workEmailOtp`, standing exemption in `seekerEmailCode`, `TESTMAIL_NAMESPACE` wiring (secrets/Worker/deploy) with `TESTMAIL_API_KEY` never forwarded; 7 focused files / 177 tests. Activation, real inbox delivery and real-phone proof remain with QA-test-inbox-signin.
 
 ### 4.3 `OPS-tick-heartbeat` (Tier 2)
 - The scheduled tick sends a Sentry Crons check-in (in progress, then ok or error) with its schedule, so a tick that never fires alerts the founder and the administrator.
