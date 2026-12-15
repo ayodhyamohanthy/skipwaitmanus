@@ -809,7 +809,7 @@
       "tier": 2,
       "lane": "refer-door",
       "branch": "agent/queue/refer-door",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-514",
       "dependsOn": [
         "LANDING-link-first"
@@ -1716,7 +1716,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery-migration"
@@ -1741,7 +1741,12 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "docs/plans/SEARCH-board-discovery.md"
+        "docs/plans/SEARCH-board-discovery.md",
+        "e2e/board-discovery-runtime.e2e.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/boardDiscoveryRequestsPolicy.ts",
+        "server/boardDiscoveryRequestsPolicy.test.ts",
+        "docs/qa/board-discovery-runtime.md"
       ],
       "note": "D-504 fresh carrier for the original row's remaining output after PR #2170 merged its model/readiness and row/store-contract checkpoint: server/boardDiscoveryStore.ts (absent on main) with real-MySQL concurrency/replay proof, transport composition and readiness, per packet sections 5-6. Switch BOARD_DISCOVERY_ENABLED stays false; integration owns scheduler mounting."
     },
