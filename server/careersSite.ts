@@ -4,9 +4,9 @@
 //
 // Read-only and keyless. Every read goes through the shared career reader (server/jobSources/careerRead.ts):
 // robots.txt honoured (crawl delays over one second refused), one request per second per host, the named
-// "skipwait.me job catalog" user agent with its contact URL, no redirects, byte caps, and a host that answers
-// 429 or 403 is left alone for an hour (D-452 (4)). At most DETECT_PAGE_READS pages plus JOB_PAGES_MAX job
-// pages per company, inside CAREERS_SITE_DEADLINE_MS. Detected SmartRecruiters, BambooHR, Rippling, Workday,
+// "skipwait.me job catalog" user agent with its contact URL, at most three guarded same-site redirects,
+// byte caps, and a host that answers 429 or 403 is left alone for an hour (D-452 (4)). At most DETECT_PAGE_READS
+// pages plus JOB_PAGES_MAX job pages per company, inside CAREERS_SITE_DEADLINE_MS. Detected SmartRecruiters, BambooHR, Rippling, Workday,
 // iCIMS, JazzHR and Breezy boards are only linked, never read (D-452 (5), careersSiteDetect.ts ATS_NOT_READ).
 //
 // Cached per company domain (careers page, provider, slug, when checked), so a later page view reads the
@@ -108,7 +108,7 @@ export function memoIo(io: BoardIo): BoardIo {
   return { text: (url, host) => once(texts, url, () => io.text(url, host)), json: (url, host) => once(jsons, url, () => io.json(url, host)), leverPace: io.leverPace };
 }
 
-// A redirect, byte cap or host refusal leaves the page unread, never proof that no careers page exists.
+// A refused redirect, byte cap or host refusal leaves the page unread, never proof that no careers page exists.
 const transientRead = (result: GuardedFetchFailure) =>
   result.reason === "network_error" || result.reason === "redirect_refused" || result.reason === "over_cap"
   || (result.reason === "http_error" && (result.status === undefined || result.status >= 500 || result.status === 429 || result.status === 403));
@@ -132,13 +132,17 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   const domain = registrable(company.domain) || company.domain;
   let reads = 0;
   let transient = false;
-  const read = async (url: string): Promise<string | null> => {
+  const read = async (url: string): Promise<{ text: string; url: string } | null> => {
     if (reads >= DETECT_PAGE_READS) return null;
     if (Date.now() >= deadlineAt) { transient = true; return null; }
     reads += 1;
     try {
       const page = await permittedCareerRead(io, url, "text");
-      if (page.ok) return "text" in page ? page.text : null;
+      if (page.ok) {
+        if (!("text" in page)) return null;
+        const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
+        return { text: page.text, url: finalUrl };
+      }
       if (transientRead(page)) transient = true;
     } catch { transient = true; }
     return null;
@@ -148,8 +152,8 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   let homeUrl: string | null = null;
   let home: string | null = null;
   for (const url of unique([`https://${company.domain}/`, `https://www.${company.domain.replace(/^www\./, "")}/`])) {
-    home = await read(url);
-    if (home !== null) { homeUrl = url; break; }
+    const page = await read(url);
+    if (page !== null) { home = page.text; homeUrl = page.url; break; }
   }
   const detections: AtsDetection[] = home && homeUrl ? detectAts(home, homeUrl) : [];
   const board = () => pickDetection(mergeDetections(detections), company);
@@ -161,15 +165,15 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
   const take = (html: string, url: string) => { detections.push(...detectAts(html, url)); };
   const linked = home && homeUrl ? careersLinksOf(home, homeUrl, domain) : [];
   for (const url of unique([...linked, ...careersPathCandidates(company.domain.replace(/^www\./, ""))])) {
-    const html = await read(url);
-    if (html === null) continue;
-    if (!linked.includes(url) && !detectAts(html, url).length && !readsAsCareersPage(html)) continue;
-    careersUrl = url;
-    take(html, url);
+    const page = await read(url);
+    if (page === null) continue;
+    if (!linked.includes(url) && !detectAts(page.text, page.url).length && !readsAsCareersPage(page.text)) continue;
+    careersUrl = page.url;
+    take(page.text, page.url);
     if (!board()?.readable) {
-      const deeper = careersLinksOf(html, url, domain).find(link => link !== url && link !== homeUrl);
+      const deeper = careersLinksOf(page.text, page.url, domain).find(link => link !== page.url && link !== homeUrl);
       const more = deeper ? await read(deeper) : null;
-      if (deeper && more !== null) take(more, deeper);
+      if (more !== null) take(more.text, more.url);
     }
     break;
   }
@@ -185,7 +189,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
     const listed = robots?.ok ? robotsSitemaps(robots.text, domain) : [];
     const first = await read(listed[0] ?? `${origin}/sitemap.xml`);
     if (first !== null) {
-      const top = sitemapLocs(first, domain);
+      const top = sitemapLocs(first.text, domain);
       if (top.kind === "urls") { sitemapUrls = top.urls; sitemapWhole = true; }
       else {
         const jobMaps = top.urls.filter(url => /career|job|vacanc|position|stellen/i.test(url));
@@ -193,7 +197,7 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
         let readAll = (jobMaps.length || top.urls.length) <= SITEMAPS_MAX;
         for (const url of nested) {
           const xml = await read(url);
-          const inner = xml === null ? null : sitemapLocs(xml, domain);
+          const inner = xml === null ? null : sitemapLocs(xml.text, domain);
           if (!inner || inner.kind === "index") { readAll = false; continue; }
           sitemapUrls.push(...inner.urls.slice(0, 50_000 - sitemapUrls.length));
         }
@@ -201,8 +205,8 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
       }
     }
     const root = careersUrl ? null : sitemapCareersPage(sitemapUrls);
-    const html = root ? await read(root) : null;
-    if (root && html !== null) { careersUrl = root; take(html, root); }
+    const page = root ? await read(root) : null;
+    if (page !== null) { careersUrl = page.url; take(page.text, page.url); }
   }
 
   // 4. The board the official pages prove; a homepage that links its board directly makes that board its careers page.

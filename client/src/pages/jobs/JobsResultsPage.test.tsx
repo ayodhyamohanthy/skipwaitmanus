@@ -45,6 +45,8 @@ beforeEach(() => {
   onlineManager.setOnline(true);
   window.history.replaceState(null, "", "/jobs");
   localStorage.clear();
+  // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 
@@ -163,6 +165,23 @@ describe("catalog jobs goal page", () => {
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
   });
 
+  it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const sortSelect = screen.getByRole("combobox", { name: /^Sort/ }) as HTMLSelectElement;
+    expect(sortSelect.value).toBe("newest");
+    fireEvent.change(sortSelect, { target: { value: "relevant" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("relevant"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Company/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Synthetic Co (14)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic"]));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Other Co (3)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic", "other"]));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company=synthetic&company=other") && String(url).includes("sort=relevant"))).toBe(true);
+  });
+
   it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
@@ -202,5 +221,35 @@ describe("ALERTS-ui: save this search as an alert", () => {
     fireEvent.click(within(offer).getByRole("button", { name: "Alert me to new matching jobs" }));
     expect(openSignIn).toHaveBeenCalledWith({ returnTo: expect.stringContaining("/jobs?") });
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+});
+
+describe("a link to one role", () => {
+  it("offers a retry when the role cannot be loaded, instead of saying it does not exist", async () => {
+    window.history.replaceState(null, "", "/jobs?job=99");
+    let failing = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/99")) return failing ? jsonResponse({ error: "unavailable" }, 503) : jsonResponse({ job: resultJob(99) });
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/We could not load this role/);
+    expect(screen.queryByText(/not in these results/)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 99", level: 2 });
+  });
+
+  it("keeps the not-in-these-results message for a role the API says is gone", async () => {
+    window.history.replaceState(null, "", "/jobs?job=98");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/98")) return jsonResponse({ error: "Unknown job" }, 404);
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/This job is not in these results/);
+    expect(screen.queryByText(/We could not load this role/)).toBeNull();
   });
 });

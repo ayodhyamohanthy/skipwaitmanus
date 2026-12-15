@@ -18,6 +18,8 @@ describe("TrustPrivacy", () => {
     expect(text).toContain("Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse)");
     expect(text).toContain("page interactions and session replay");
     expect(text).toContain("analytics cookie choice");
+    // MOBILE-near-me-release (D-514): the owner-approved "Use my location" sentence, word for word.
+    expect(text).toContain("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
   });
 
   it("explains private referral safeguards and links users to their account controls", () => {
