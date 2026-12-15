@@ -123,7 +123,14 @@ export default function JobsResultsPage() {
               {results.hasNextPage ? <GoalButton variant="outline" touch="large" className="mt-4 w-full" disabledReason={paused ? "Connect to load more roles" : results.isFetching ? "Loading more roles" : undefined} onClick={() => { void results.fetchNextPage(); }}>Load more roles</GoalButton> : null}
               {results.isFetchingNextPage && !paused ? <div role="status" aria-label="Loading more roles"><GoalSkeletonRows density="queue" count={3} /></div> : null}
             </div>
-            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">{results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search."}</div> : null}
+            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+              {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
+                  a retry instead of "not in these results": the same job usually loads on the next try. */}
+              {directJob.isError || !online ? <>
+                <div>We could not load this role. It may still be open.</div>
+                <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
+              </> : directJob.data === null ? (results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search.") : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
+            </div> : null}
           </div>}
         </> : null}
       </>}
