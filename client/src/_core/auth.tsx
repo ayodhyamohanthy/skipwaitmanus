@@ -5,6 +5,7 @@ import { trpc } from "@/lib/trpc";
 import { identifyClarity } from "@/lib/clarity";
 import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
+import { DeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -142,7 +143,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     [isLoaded, signedIn, getToken, signOut, user, openSignIn],
   );
 
-  return <CompatContext.Provider value={value}>{children}</CompatContext.Provider>;
+  return <CompatContext.Provider value={value}>{children}<DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {
