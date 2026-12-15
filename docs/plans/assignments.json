@@ -3128,7 +3128,7 @@
       "tier": 2,
       "lane": "qa-test-inbox",
       "branch": "agent/queue/qa-test-inbox",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-482",
       "dependsOn": [],
       "owns": [
