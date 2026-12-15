@@ -8,6 +8,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import type { Express, Request } from "express";
+import { rateLimit } from "express-rate-limit";
 import { parse as parseCookieHeader } from "cookie";
 import { z } from "zod";
 import * as db from "../db";
@@ -557,31 +558,20 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
     });
   const completeLogin = options.completeLogin ?? completeWorkosLogin;
   const standing = options.emailStanding ?? passwordEmailStanding;
-  const attempts = new Map<string, { count: number; windowStart: number }>();
-  const allowAttempt = (req: Request): boolean => {
-    const ip = requestIp(req);
-    if (ip === "unknown") return true;
-    const now = Date.now();
-    const current = attempts.get(ip);
-    if (!current || now - current.windowStart > 60_000) { attempts.set(ip, { count: 1, windowStart: now }); return true; }
-    if (current.count >= 30) return false;
-    current.count += 1;
-    return true;
-  };
   const safeDestination = (req: Request, requested: string | undefined): string => {
     const origin = `${req.protocol}://${req.get("host") ?? ""}`;
     return safeAuthReturnTo(requested, origin) ?? "/";
   };
 
-  const rateLimitGuard = (req: Request, res: import("express").Response, next: () => void) => {
-    if (!allowAttempt(req)) {
-      res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
-      return;
-    }
-    next();
-  };
+  const oneTapRateLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 30,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req, res) => res.status(429).json({ error: "Too many requests. Wait a minute and try again." }),
+  });
 
-  app.post("/api/auth/one-tap/ceremony", rateLimitGuard, async (req, res) => {
+  app.post("/api/auth/one-tap/ceremony", oneTapRateLimit, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "Request refused" });
     try {
@@ -593,7 +583,7 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
     }
   });
 
-  app.post("/api/auth/one-tap/verify", rateLimitGuard, async (req, res) => {
+  app.post("/api/auth/one-tap/verify", oneTapRateLimit, async (req, res) => {
     res.setHeader("Cache-Control", "no-store");
     if (!isTrustedAuthPost(req)) return res.status(403).json({ error: "Request refused" });
     const cookie = parseCookieHeader(req.headers.cookie ?? "")[ONE_TAP_COOKIE] ?? "";
