@@ -22017,11 +22017,13 @@
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/pages/explore/CompanyJobs.tsx",
         "client/src/pages/goal/discovery/GoalWall.tsx",
-        "scripts/prerender-public-pages.tsx"
+        "scripts/prerender-public-pages.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "priority": "P0",
       "priorityBy": "D-517",
-      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged."
+      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged. New PostRulesGate component pins the two goal-boundary catalogues (client/src/test/goalPagesBoundary.test.ts AUDITED list, docs/plans/GOAL_UI_COVERAGE.md §3), widened Dec 16 like REFER-door's pins."
     },
     {
       "row": "RULES-decide",

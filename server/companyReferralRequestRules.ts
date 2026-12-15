@@ -40,14 +40,18 @@ function refusal(status: 400 | 409, code: PostRulesRefusalCode, error: string): 
   return { ok: false, status, code, error };
 }
 
-/** The public JSON post carries its validated rules and the matching version, never raw DB columns. */
+/**
+ * The public JSON post carries its validated rules and the matching version, never raw DB columns.
+ * A post with zero rules keeps today's D-022 shape exactly: no `rules` or `rulesVersion` keys,
+ * matching the shared contract's "absent keeps today's D-022 flow" and the /wall route.
+ */
 export function normalizePublicOpportunityPost(row: unknown): PublicOpportunityPost {
   if (!row || typeof row !== "object" || Array.isArray(row)) throw new Error("Invalid opportunity post");
-  const { askRules, askRulesVersion, ...rest } = row as Record<string, unknown>;
-  const rawRules = rest.rules ?? askRules ?? null;
-  const rawVersion = rest.rulesVersion ?? askRulesVersion ?? null;
+  const { askRules, askRulesVersion, rules, rulesVersion, ...rest } = row as Record<string, unknown>;
+  const rawRules = rules ?? askRules ?? null;
+  const rawVersion = rulesVersion ?? askRulesVersion ?? null;
   if (rawRules === null || (Array.isArray(rawRules) && rawRules.length === 0)) {
-    return publicOpportunityPostSchema.parse({ ...rest, rules: null, rulesVersion: null });
+    return publicOpportunityPostSchema.parse(rest);
   }
   const parsedRules = opportunityAskRulesSchema.parse(rawRules);
   const computed = computeOpportunityRulesVersion(parsedRules);

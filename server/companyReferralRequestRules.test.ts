@@ -73,7 +73,11 @@ describe("RULES-ask server helpers", () => {
     expect(projected.rulesVersion).toBe(version);
     expect(projected).not.toHaveProperty("askRules");
     expect(projected).not.toHaveProperty("askRulesVersion");
-    expect(normalizePublicOpportunityPost({ ...post, askRules: [], askRulesVersion: null })).toMatchObject({ rules: null, rulesVersion: null });
+    // Zero rules keeps today's D-022 JSON shape exactly: no rules or rulesVersion keys (shared contract: "absent keeps today's D-022 flow").
+    const noRules = normalizePublicOpportunityPost({ ...post, askRules: [], askRulesVersion: null });
+    expect(noRules).not.toHaveProperty("rules");
+    expect(noRules).not.toHaveProperty("rulesVersion");
+    expect(noRules).toEqual(post);
   });
 
   it("fails closed on malformed rules or a mismatched stored version", () => {
