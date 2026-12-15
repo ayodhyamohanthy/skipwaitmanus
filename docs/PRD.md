@@ -60,6 +60,7 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 - For listed companies, show a live count from three distinct people; for one or two say “A few people are asking for a referral at {Company}.” At zero, the demand section renders nothing. That does not imply anything about company coverage or the availability of jobs.
 - The employee invitation uses the existing work-email verification path. Do not promise a payout, referral, or notification.
 - Under D-374 ("Drop the bonus lead"), the demand line carries no employer-bonus sentence. Both demand switches (`COMPANY_DEMAND_PUBLIC_ENABLED` and `COMPANY_DEMAND_ADMIN_ENABLED`) are enabled at release.
+- [D-490 A1](plans/GAPS-dec9.md#a1-audit-domain-family-routing-tier-1-p0), loops L1/L4. Eligible employees on every explicitly listed company domain can receive and review requests. A domain suffix alone never grants access. The admin can review suggested domains on `/admin/flow-health` when the unmatched-domain report is enabled. Only an explicit attachment changes directory ownership. See the packet for release evidence.
 
 ## Claim-your-company (D-107, draft)
 Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM (off). No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. QA and delivery verification required before enablement.

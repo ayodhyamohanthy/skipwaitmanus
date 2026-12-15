@@ -11,13 +11,13 @@
 //   PATCH /api/admin/companies/:id admin: edit, hide/list, add/remove alias domains
 // Contracts live in shared/companies.ts; services are injectable for tests.
 import express, { type Express, type Request, type Response } from "express";
-import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, type CompanyDirectoryResponse, type PublicCompany } from "../shared/companies";
+import { adminCompanyCreateSchema, adminCompanyListResponseSchema, adminCompanyUpdateSchema, COMPANY_NOT_FOUND_ERROR, COMPANY_SLUG_PATTERN, DISCOVERED_REQUEST_ENABLED, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, companySearchQuerySchema, companySearchResponseSchema, unmatchedWorkDomainsResponseSchema, type CompanyDirectoryResponse, type PublicCompany, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
-import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, listUnmatchedWorkDomains, updateCompany, type UnmatchedWorkDomain } from "./companyDirectoryAdmin";
+import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { listDiscoveredCompanies } from "./discoveredCompanyAdd";
 import { companyResponseSignalEnabled, loadCompanyResponseSignal } from "./companyResponseSignal";
@@ -47,9 +47,11 @@ export type CompanyDirectoryRouteDeps = {
   /** Flag company_response_signal (D-097): off until QA. */
   responseSignalEnabled?: () => boolean;
   loadResponseSignal?: (domains: readonly string[]) => Promise<CompanyResponseSignal>;
-  /** D-097: off until QA verifies. Defaults to UNMATCHED_DOMAINS_ENABLED=true. */
+  /** Existing admin report switch: enabled only by UNMATCHED_DOMAINS_ENABLED=true. */
   unmatchedDomainsEnabled?: () => boolean;
+  /** Legacy aggregate-only adapter; absent count remains unknown. */
   listUnmatchedWorkDomains?: () => Promise<UnmatchedWorkDomain[]>;
+  loadUnmatchedWorkDomainReport?: () => Promise<UnmatchedWorkDomainsResponse>;
   discoveredRequestEnabled?: () => boolean;
   listDiscoveredCompanies?: () => Promise<AdminCompany[]>;
   /** REACH-backend (D-429): signs each server-returned discovered candidate while collection is on; absent or off, the answer is unchanged. */
@@ -209,8 +211,14 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
       const identity = await requireAdmin(req, res); if (!identity) return;
       const enabled = deps.unmatchedDomainsEnabled ?? (() => process.env.UNMATCHED_DOMAINS_ENABLED === "true");
       if (!enabled()) return res.status(404).json({ error: "Not found" });
-      res.json({ domains: await (deps.listUnmatchedWorkDomains ?? listUnmatchedWorkDomains)() });
-    } catch (error) { failure(res, error, "We could not load unmatched domains"); }
+      const report = deps.loadUnmatchedWorkDomainReport ? await deps.loadUnmatchedWorkDomainReport()
+        : deps.listUnmatchedWorkDomains ? { domains: await deps.listUnmatchedWorkDomains() }
+          : await loadUnmatchedWorkDomainReport();
+      res.json(unmatchedWorkDomainsResponseSchema.parse(report));
+    } catch (error) {
+      record({ action: "admin.unmatched_domains_failed", outcome: "failure", resourceType: "company" });
+      failure(res, error, "We could not load unmatched domains");
+    }
   });
 
   app.post("/api/admin/companies", express.json({ limit: "16kb" }), async (req, res) => {
