@@ -2,7 +2,7 @@
 
 Status: done — cf53af9b2 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/rules-contracts-20261214. Evidence — red-first import failure before the module; 22/22 contract tests, 2,918 related tests; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 18,494 pass with 4 unrelated flakes (no failure in owned files). No route, column, UI or activation. Gauge: intent 2 · win 1 · trust 2 · return 1 = 6/8 (contracts-only row). Human: the poster sets the terms before anyone asks; the seeker reads them before cost. Agent: read 2 · act 1 = 3/4 (public JSON and route land in later rows). Registered 2026-12-14 by a Claude Code session on the owner's instruction. P0 by the owner's word (`"priority": "P0"`, `"priorityBy": "D-517"` on every row).
 
-Status: RULES-schema in progress — Claude Code · 2d2b — 2026-12-15 — branch agent/queue/rules-schema-20261214.
+Status: RULES-schema in progress — Claude Code · 2d2b — 2026-12-15 — branch agent/queue/rules-schema-20261214. Evidence — 5 nullable columns + one unique key from `OPPORTUNITY_ASK_RULES_DDL_BLUEPRINT` in `drizzle/schema.ts`, reconcile lists in `server/schemaReconcile.ts`, red-first `server/opportunityAskRulesSchema.test.ts` 12/12; `pnpm check` 0; reconcile/serializable/account-language/contracts suites green (187 tests). Not full gate: `schemaDeployGuard.test.ts` stays red only until RULES-migration's deploy SQL lands (build-ahead, do not land before it).
 
 ## The owner's words
 
