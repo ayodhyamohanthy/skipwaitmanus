@@ -27,6 +27,7 @@ function serve(url: string): Route {
 
 import { PasskeyManagement } from "./GoalSignIn";
 import { PasskeyAddOffer, addPasskeyOnThisDevice } from "@/components/goal/GoalPasskeySignIn";
+import { PASSKEY_DEVICE_POLICY_KEY, isPasskeyOfferEligible, readPasskeyDevicePolicy, writePasskeyDevicePolicy, type PasskeyDevicePolicy } from "./goal/sign-in/passkeyOfferPolicy";
 
 const CREDENTIAL = { id: "cred-1", deviceName: "iPhone", createdAt: "2026-12-01T00:00:00.000Z", lastUsedAt: null };
 let saved: typeof CREDENTIAL[] = [];
@@ -76,6 +77,74 @@ describe("passkey management page: add and remove", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Add a passkey on this device" }));
     expect(await screen.findByText("Passkey setup was dismissed. You can try again any time.")).toBeTruthy();
     expect(screen.getByRole("button", { name: "Add a passkey on this device" })).toBeTruthy();
+  });
+});
+
+describe("confirmed passkey removal device policy", () => {
+  const NOW = Date.UTC(2026, 11, 12);
+  const DAY = 86_400_000;
+  let original: PasskeyDevicePolicy;
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    original = {
+      version: 1, declines: { count: 1, firstDeclinedAt: NOW - 45 * DAY },
+      lastRemovedAt: NOW - 60 * DAY, credentialIds: [CREDENTIAL.id, "other-local-credential"],
+      lastSignIn: { plane: "seeker", method: "passkey", at: NOW - DAY },
+    };
+    expect(writePasskeyDevicePolicy(original)).toBe(true);
+    saved = [CREDENTIAL];
+  });
+  afterEach(() => { vi.restoreAllMocks(); });
+
+  it.each([1, 2] as const)("removes only the confirmed device ID and keeps %i prior declines through the 30-day cooldown", async count => {
+    const policy: PasskeyDevicePolicy = { ...original, declines: { count, firstDeclinedAt: NOW - 45 * DAY } };
+    expect(writePasskeyDevicePolicy(policy)).toBe(true);
+    const before = localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY);
+    routes["/api/auth/passkey/revoke"] = () => { saved = []; return { status: 200, body: { revoked: true } }; };
+    render(<PasskeyManagement />);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove iPhone" }));
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    expect(localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+    expect(localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Remove iPhone" }));
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByText("Passkey removed. It can no longer sign in to SkipWait.")).toBeTruthy();
+    expect(await screen.findByText("You have no saved passkeys.")).toBeTruthy();
+    expect(readPasskeyDevicePolicy()).toEqual({ ...policy, credentialIds: ["other-local-credential"], lastRemovedAt: NOW });
+    for (const elapsed of [0, 30 * DAY - 1]) {
+      expect(isPasskeyOfferEligible({ method: "code", currentAccountCredentialIds: [], now: NOW + elapsed })).toBe(false);
+    }
+    expect(isPasskeyOfferEligible({ method: "code", currentAccountCredentialIds: [], now: NOW + 30 * DAY })).toBe(count === 1);
+  });
+
+  it.each(["non-ok", "unconfirmed", "malformed JSON", "network failure"] as const)("leaves policy untouched after %s and reload, then records a confirmed retry", async failure => {
+    const before = localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY);
+    routes["/api/auth/passkey/revoke"] = () => {
+      if (failure === "network failure") throw new TypeError("Failed to fetch");
+      if (failure === "malformed JSON") return { status: 200, get body() { throw new SyntaxError("Invalid JSON"); } };
+      return { status: failure === "non-ok" ? 500 : 200, body: { revoked: failure === "non-ok" } };
+    };
+    render(<PasskeyManagement />);
+    fireEvent.click(await screen.findByRole("button", { name: "Remove iPhone" }));
+    vi.spyOn(Date, "now").mockReturnValue(NOW);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect((await screen.findByRole("alert")).textContent).toContain("We could not confirm removal.");
+    expect(screen.getByText("iPhone")).toBeTruthy();
+    expect(localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Reload passkeys" }));
+    await waitFor(() => expect(calls.filter(url => url === "/api/auth/passkey/list")).toHaveLength(2));
+    expect(screen.queryByRole("alert")).toBeNull();
+    expect(localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(before);
+    routes["/api/auth/passkey/revoke"] = () => { saved = []; return { status: 200, body: { revoked: true } }; };
+    fireEvent.click(screen.getByRole("button", { name: "Remove iPhone" }));
+    expect(localStorage.getItem(PASSKEY_DEVICE_POLICY_KEY)).toBe(before);
+    fireEvent.click(screen.getByRole("button", { name: "Confirm removal" }));
+    expect(await screen.findByText("Passkey removed. It can no longer sign in to SkipWait.")).toBeTruthy();
+    expect(await screen.findByText("You have no saved passkeys.")).toBeTruthy();
+    expect(readPasskeyDevicePolicy()).toEqual({ ...original, credentialIds: ["other-local-credential"], lastRemovedAt: NOW });
+    expect(calls.filter(url => url === "/api/auth/passkey/revoke")).toHaveLength(2);
   });
 });
 

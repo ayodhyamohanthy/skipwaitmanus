@@ -223,3 +223,33 @@ describe("ALERTS-ui: save this search as an alert", () => {
     expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
   });
 });
+
+describe("a link to one role", () => {
+  it("offers a retry when the role cannot be loaded, instead of saying it does not exist", async () => {
+    window.history.replaceState(null, "", "/jobs?job=99");
+    let failing = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/99")) return failing ? jsonResponse({ error: "unavailable" }, 503) : jsonResponse({ job: resultJob(99) });
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/We could not load this role/);
+    expect(screen.queryByText(/not in these results/)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 99", level: 2 });
+  });
+
+  it("keeps the not-in-these-results message for a role the API says is gone", async () => {
+    window.history.replaceState(null, "", "/jobs?job=98");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/98")) return jsonResponse({ error: "Unknown job" }, 404);
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/This job is not in these results/);
+    expect(screen.queryByText(/We could not load this role/)).toBeNull();
+  });
+});
