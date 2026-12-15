@@ -4,6 +4,8 @@ Status: done — cf53af9b2 — Hy4 flash Free · f740 — 2026-12-15 — branch 
 
 Status: RULES-schema in progress — Claude Code · 2d2b — 2026-12-15 — branch agent/queue/rules-schema-20261214. Evidence — 5 nullable columns + one unique key from `OPPORTUNITY_ASK_RULES_DDL_BLUEPRINT` in `drizzle/schema.ts`, reconcile lists in `server/schemaReconcile.ts`, red-first `server/opportunityAskRulesSchema.test.ts` 12/12; `pnpm check` 0; reconcile/serializable/account-language/contracts suites green (187 tests). Not full gate: `schemaDeployGuard.test.ts` stays red only until RULES-migration's deploy SQL lands (build-ahead, do not land before it).
 
+Status: done — a61ab2fa5 — Claude Code · 226f — 2026-12-15 — branch agent/queue/rules-migration-20261214 — PR #2582. 0154 and its 19 real-MySQL tests pass (`e2e-server prepare`: `apply 0154_opportunity_ask_rules.sql`, then `skip 0154 (already applied)`, run 1 83 applied, run 2 0 applied; 19/19 on MySQL 8.0.46); `pnpm check`, migration lint, token audit, deploy triggers, scope-check and `pnpm build` 0; CI run 49612915549 green on the head (run 2: first attempt failed installing Chromium before any job logic). Main CI, Deploy API 49615918729 (`migrate-db`: `apply 0154_opportunity_ask_rules.sql`, `migration gate passed: 1 applied`; deploy green) and Deploy Web catch-up green on a61ab2fa5; `/api/health/ready` `state=ready sha=a61ab2fa5…`, direct workers.dev 404. No runtime, route, UI or price change.
+
 ## The owner's words
 
 Dec 14 2026, in a Claude Code session: "let referrers(employees) post the roles they will actually refer for, plus the rules they want followed before anyone asks. job seekers read the rules, send one specific request, and referrers decide. push this to repo as p0".

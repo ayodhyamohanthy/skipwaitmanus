@@ -148,6 +148,12 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(page, info, "landing", [jobLinkField, page.getByRole("button", { name: "Request a referral", exact: true })], true);
       await capture(page, info, "landing-referrer", [referrerEntry]);
       await referrerEntry.click();
+      // REFER-door (D-511): the referrer meets the policy question and the five rules before
+      // any work email; Yes carries on to the unchanged work-email sign-in.
+      await expect(page).toHaveURL(`${ORIGIN}/refer`);
+      await capture(page, info, "refer-door", [page.getByTestId("refer-policy"), page.getByTestId("refer-commit")], true);
+      await page.getByRole("button", { name: "Yes", exact: true }).click();
+      await page.getByTestId("refer-commit").click();
       expect(new URL(page.url()).searchParams.get("intent")).toBe("referrer");
       await capture(page, info, "referrer-initial", [page.getByLabel("Work email", { exact: true }), page.getByRole("button", { name: "Send my code", exact: true })], true);
       await expect(page.getByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toHaveCount(0);
@@ -165,6 +171,10 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await referrerSignIn.setViewportSize(viewport);
       await referrerSignIn.goto("/");
       await referrerSignIn.getByTestId("landing-referrer-link").click();
+      // Same door (D-511): a policy answer, then the work-email sign-in, unchanged.
+      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/refer`);
+      await referrerSignIn.getByRole("button", { name: "Yes", exact: true }).click();
+      await referrerSignIn.getByTestId("refer-commit").click();
       await referrerSignIn.getByLabel("Work email", { exact: true }).fill(SEEDED_REFERRER_EMAIL);
       await referrerSignIn.getByRole("button", { name: "Send my code", exact: true }).click();
       const verifyCode = referrerSignIn.getByRole("button", { name: "Verify & sign in", exact: true });
