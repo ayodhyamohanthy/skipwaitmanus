@@ -6,6 +6,7 @@ import { useState } from "react";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { apiFetch } from "@/lib/apiFetch";
 import { EMAIL_LINK_VERIFY_PATH, type EmailSignInLink } from "@shared/emailSignIn";
+import { SEEKER_DEFAULT_RETURN_TO } from "./seekerReturnTo";
 import { postSignInDestination } from "./signInCompletionNavigation";
 
 export const EMAIL_LINK_EXPIRED = "This sign-in link has expired or was already used. Send yourself a new one.";
@@ -28,7 +29,10 @@ export function GoalEmailLinkConfirm({ link, returnTo, onRestart }: { link: Emai
       });
       const body = await res.json().catch(() => ({})) as { signedIn?: boolean; error?: string };
       if (res.ok && body.signedIn) {
-        window.location.assign(postSignInDestination({ plane: link.plane === "r" ? "referrer" : "seeker", method: "link", returnTo }));
+        const destination = postSignInDestination({ plane: link.plane === "r" ? "referrer" : "seeker", method: "link", returnTo });
+        // Only a same-site path leaves this page (CodeQL js/client-side-unvalidated-url-redirect / xss).
+        if (destination.startsWith("/") && !destination.startsWith("//")) window.location.assign(destination);
+        else window.location.assign(link.plane === "r" ? "/referrer-setup" : SEEKER_DEFAULT_RETURN_TO);
         return;
       }
       setError(res.status === 400 ? EMAIL_LINK_EXPIRED : body.error || EMAIL_LINK_EXPIRED);
