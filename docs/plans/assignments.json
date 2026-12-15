@@ -21796,7 +21796,7 @@
       "row": "RULES-contracts",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-contracts",
       "title": "Referrer post rules: lock the Zod contracts, rule-text validator and additive DDL blueprint for rules, answers, rules version and one request per post",
