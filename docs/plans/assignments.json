@@ -803,7 +803,7 @@
       "tier": 1,
       "lane": "auth-passkey-first",
       "branch": "agent/queue/auth-passkey-first",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [],
       "owns": [
