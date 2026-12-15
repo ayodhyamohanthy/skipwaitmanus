@@ -79,6 +79,9 @@ MOVED_SURFACES.add("components/refer/PolicyCheck.tsx");
 MOVED_SURFACES.add("components/refer/RequestArt.tsx");
 MOVED_SURFACES.add("components/refer/MeritArt.tsx");
 MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
+// RULES-decide (D-517): the poster's rule review and named-rule decline, new and goal-native (GoalNum and goal tokens only),
+// mounted only by the moved MyCompanyInbox queue.
+MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
