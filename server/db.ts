@@ -2780,6 +2780,24 @@ const oneClickDeclineMessages = {
 
 export type OneClickDeclineReason = keyof typeof oneClickDeclineMessages;
 
+/**
+ * RULES-referrer-posts (D-517 (4)): a request sent through a post with rules is the poster's to decide, and a
+ * decline ends it for the seeker with the named rule they did not follow (or "Not a fit for this role"). Kept
+ * apart from the D-021 pass surface so plain declines keep reopening the ask to colleagues, unchanged.
+ */
+async function declineRulesRequestTx(tx: any, input: { requestId: number; actorUserId: number; companyDomain: string; jobSeekerId: number; operationKey: string; declineRuleIndex?: number | null }) {
+  const rulesFacts = await readPostRulesFacts(tx as unknown as NonNullable<Awaited<ReturnType<typeof getDb>>>, input.requestId);
+  const ruleIndex = resolvePostRulesDeclineIndex(input.declineRuleIndex, rulesFacts?.rules ?? null);
+  const line = postRulesDeclineMessage(rulesFacts?.rules ?? null, ruleIndex);
+  const result = await transitionReferralRequestTx(tx, {
+    requestId: input.requestId, actorUserId: input.actorUserId, action: "decline", operationKey: input.operationKey, toStatus: "declined", allowedFrom: ["pending"],
+    authorize: row => { if (row.referrerId !== null && row.referrerId !== input.actorUserId) throw new Error("Another verified employee already claimed this request"); },
+    patch: { referrerId: input.actorUserId, referrerMessage: line, firstLookReferrerId: null, firstLookUntil: null, declineRuleIndex: ruleIndex },
+    notification: { userId: input.jobSeekerId, title: `Update on your referral request — ${input.companyDomain}`, body: `The poster declined your request. ${line}` },
+  });
+  return { ...result, line, ruleIndex };
+}
+
 export async function oneClickReviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: OneClickDeclineReason; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) {
   const vouchBasis = input.decision === "approved" ? parseVouchBasis(input.vouchBasis) : null;
   if (input.decision === "approved" && !vouchBasis) throw new VouchAnswerRequired();
@@ -2802,24 +2820,14 @@ export async function oneClickReviewReferralRequest(userId: number, input: { req
     if (!prior && current.request.status !== "pending") throw new ReferralTransitionConflict("This referral request is no longer available", { status: current.request.status, revision: current.request.revision });
     if (input.decision === "declined") {
       const reason = input.declineReason ?? "cannot_support";
-      // D-517 (4): a request sent through a post with rules is the poster's to decide, and a decline ends it for
-      // the seeker with the named rule they did not follow (or "Not a fit for this role"). The poster's own rule
-      // text is shown to the seeker; money, charge point and decline outcome stay as they are (D-147).
+      // D-517 (4): a rules request's decline ends it for the seeker naming the poster's rule; plain requests keep D-021.
       if (hasAskRulesVersion(current.request.askRulesVersion)) {
-        const rulesFacts = await readPostRulesFacts(tx as unknown as NonNullable<Awaited<ReturnType<typeof getDb>>>, input.requestId);
-        const ruleIndex = resolvePostRulesDeclineIndex(input.declineRuleIndex, rulesFacts?.rules ?? null);
-        const line = postRulesDeclineMessage(rulesFacts?.rules ?? null, ruleIndex);
-        const result = await transitionReferralRequestTx(tx, {
-          requestId: input.requestId, actorUserId: userId, action: "decline", operationKey, toStatus: "declined", allowedFrom: ["pending"],
-          authorize: row => { if (row.referrerId !== null && row.referrerId !== userId) throw new Error("Another verified employee already claimed this request"); },
-          patch: { referrerId: userId, referrerMessage: line, firstLookReferrerId: null, firstLookUntil: null, declineRuleIndex: ruleIndex },
-          notification: { userId: current.request.jobSeekerId, title: `Update on your referral request — ${current.companyDomain}`, body: `The poster declined your request. ${line}` },
-        });
+        const declined = await declineRulesRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: current.companyDomain, jobSeekerId: current.request.jobSeekerId, operationKey, declineRuleIndex: input.declineRuleIndex });
         if (input.reviewLinkToken) {
           const consumed = await tx.update(referrerReviewEmailLinks).set({ consumedAt: new Date() }).where(and(eq(referrerReviewEmailLinks.linkToken, input.reviewLinkToken), eq(referrerReviewEmailLinks.referrerId, userId), isNull(referrerReviewEmailLinks.consumedAt)));
           if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("This private review link is unavailable");
         }
-        return { ...result, status: "declined" as const, companyDomain: current.companyDomain, declineReason: reason, declineMessage: line, jobSeekerId: current.request.jobSeekerId };
+        return { ...declined, status: "declined" as const, companyDomain: current.companyDomain, declineReason: reason, declineMessage: declined.line, jobSeekerId: current.request.jobSeekerId };
       }
       // D-021: declining reopens the ask for the rest of the company, whether or
       // not this employee had claimed it. The pass, the claim release and the
@@ -4438,8 +4446,7 @@ export async function reviewReferralRequest(userId: number, input: { requestId: 
     const rows = await tx.select({ request: referralRequests, companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update");
     const current = rows[0]?.request;
     const hasRules = Boolean(current && hasAskRulesVersion(current.askRulesVersion));
-    const rulesFacts = input.decision === "declined" && hasRules ? await readPostRulesFacts(db, input.requestId) : null;
-    const ruleIndex = input.decision === "declined" && hasRules ? resolvePostRulesDeclineIndex(input.declineRuleIndex, rulesFacts?.rules ?? null) : null;
+    const ruleIndex = input.decision === "declined" && hasRules ? resolvePostRulesDeclineIndex(input.declineRuleIndex, (await readPostRulesFacts(db, input.requestId))?.rules ?? null) : null;
     const operationKey = input.decision === "declined" && hasRules
       ? `review:${userId}:declined:rule:${ruleIndex === null ? "not_fit" : ruleIndex}`
       : `review:${userId}:${input.decision}`;
@@ -4449,14 +4456,8 @@ export async function reviewReferralRequest(userId: number, input: { requestId: 
     if (!current || (current.referrerId !== userId && !prior)) throw new Error("Referral Request not found");
     if (input.decision === "declined" && hasRules) {
       // D-517 (4): a rules request is the poster's to decide; a decline ends it for the seeker with the named line.
-      const line = postRulesDeclineMessage(rulesFacts?.rules ?? null, ruleIndex);
-      const result = await transitionReferralRequestTx(tx, {
-        requestId: input.requestId, actorUserId: userId, action: "decline", operationKey, toStatus: "declined", allowedFrom: ["pending"],
-        authorize: row => { if (row.referrerId !== null && row.referrerId !== userId) throw new Error("Referral Request not found"); },
-        patch: { referrerId: userId, referrerMessage: line, firstLookReferrerId: null, firstLookUntil: null, declineRuleIndex: ruleIndex },
-        notification: { userId: current.jobSeekerId, title: `Update on your referral request — ${rows[0]?.companyDomain ?? ""}`, body: `The poster declined your request. ${line}` },
-      });
-      return { ...result, status: "declined" as const };
+      const declined = await declineRulesRequestTx(tx, { requestId: input.requestId, actorUserId: userId, companyDomain: rows[0]?.companyDomain ?? "", jobSeekerId: current.jobSeekerId, operationKey, declineRuleIndex: input.declineRuleIndex });
+      return { ...declined, status: "declined" as const };
     }
     // D-021: a claimed decline reopens the ask for the rest of the company; it
     // never ends it. Only expiry or withdrawal end an ask without acceptance.
