@@ -17,7 +17,7 @@ describe("global security headers", () => {
     const app = express(); app.use(globalSecurityHeaders); app.get("/health", (_req, res) => res.json({ ok: true }));
     const response = await request(app).get("/health");
     const policy = response.headers["content-security-policy"];
-    expect(policy).toBe("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; report-uri /api/csp-report");
+    expect(policy).toBe("default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; script-src 'self' https://accounts.google.com/gsi/; style-src 'self' https://accounts.google.com/gsi/; connect-src 'self' https://accounts.google.com/gsi/; frame-src 'self' https://accounts.google.com/gsi/; report-uri /api/csp-report");
     expect(response.headers["content-security-policy-report-only"]).toBeUndefined();
   });
 
