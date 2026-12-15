@@ -762,9 +762,13 @@
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
         "shared/landingContent.ts",
         "design/goal-ui/captures/**",
-        "docs/plans/LANDING-link-first.md"
+        "docs/plans/LANDING-link-first.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/pages/landingMobileChoice.test.tsx",
+        "server/sitemapRoutes.test.ts"
       ],
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here.",
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
       "epic": "LANDING-link-first"
     },
     {
