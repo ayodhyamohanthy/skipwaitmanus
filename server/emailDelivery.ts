@@ -1,3 +1,5 @@
+import { sandboxEmailEnvelope, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
+
 export type TransactionalEmailInput = { to: string; subject: string; html?: string; text: string };
 
 /**
@@ -39,7 +41,7 @@ export function isUndeliverableRecipient(address: string): boolean {
   return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
 }
 
-export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch };
+export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch; sandboxTransport?: SandboxEmailTransportConfig };
 
 const EMAIL_TIMEOUT_MS = 10_000;
 
@@ -104,10 +106,15 @@ export function createTransactionalEmailSender(dependencies: EmailDeliveryDepend
   const zepto = createZeptoMailSender(dependencies);
   const resend = createResendSender(dependencies);
   return async (input: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
-    if (isUndeliverableRecipient(input.to)) return { sent: false, reason: "suppressed" };
-    const primary = await zepto(input);
+    // QA-sandbox-email-transport (D-516): only the provider envelope recipient changes for the two fixed
+    // sandbox accounts while the switch and valid protected namespace admit them. Message content, links
+    // and the canonical recipient stay the reviewer identity; everyone else keeps today's send or suppression.
+    const envelope = sandboxEmailEnvelope(input.to, dependencies.sandboxTransport);
+    if (!envelope && isUndeliverableRecipient(input.to)) return { sent: false, reason: "suppressed" };
+    const delivered = envelope ? { ...input, to: envelope.to } : input;
+    const primary = await zepto(delivered);
     if (primary.sent) return primary;
-    if (primary.reason === "not_configured") return resend(input);
+    if (primary.reason === "not_configured") return resend(delivered);
     return primary;
   };
 }

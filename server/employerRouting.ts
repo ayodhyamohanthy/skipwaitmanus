@@ -1,6 +1,40 @@
 import { getDomain } from "tldts";
 import { HOSTED_JOB_PLATFORMS as hostedJobPlatforms, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
+import { jobCatalogProviderSchema, type JobCatalogProvider } from "../shared/jobCatalog";
+import { boardOf } from "./careersSiteDetect";
 
+export type EmployerDomainResolution = {
+  domain: string;
+  evidence: "verified-job-source" | "direct-domain" | "reviewed-listing" | "legacy";
+  companyName?: string;
+};
+export type EmployerResolutionOptions = { withEvidence: true };
+export type EmployerDomainResolver = (url: string, options?: EmployerResolutionOptions) => Promise<string | EmployerDomainResolution | undefined>;
+export type HostedJobBoardIdentity = { provider: JobCatalogProvider; boardToken: string };
+
+/** The existing catalog's provider/token identity, without inferring a tenant from a custom domain. */
+export function hostedJobBoardIdentityFromTargetUrl(targetRoleUrl: string): HostedJobBoardIdentity | undefined {
+  try {
+    const url = new URL(targetRoleUrl);
+    if (!["https:", "http:"].includes(url.protocol) || url.username || url.password || url.port) return undefined;
+    const rawPath = /^https?:\/\/[^/?#]+(\/[^?#]*)?/i.exec(targetRoleUrl)?.[1] ?? "/";
+    // URL parsing erases traversal and backslashes; neither is board evidence. Preserve normal escaping in job IDs.
+    if (rawPath.includes("\\") || rawPath.includes("//") || rawPath.split("/").some(segment => {
+      const decoded = decodeURIComponent(segment);
+      return decoded === "." || decoded === "..";
+    })) return undefined;
+    const pathTokenOf = (value: string | null | undefined) => value && /^[a-z0-9][a-z0-9.-]{0,119}$/i.test(value) ? value : null;
+    const board = boardOf(url, url.href, pathTokenOf);
+    if (!board?.slug) return undefined;
+    const provider = jobCatalogProviderSchema.safeParse(board.provider);
+    if (!provider.success) return undefined;
+    if (provider.data !== "ashby" && provider.data !== "lever" && !/^[a-z0-9][a-z0-9-]{0,119}$/i.test(board.slug)) return undefined;
+    if (url.pathname.startsWith("/embed/") && (url.searchParams.getAll("for").length !== 1 || /(?:^|&)for=[^&]*%/i.test(url.search.slice(1)))) return undefined;
+    return { provider: provider.data, boardToken: board.slug };
+  } catch {
+    return undefined;
+  }
+}
 
 const legalSuffixes = /\b(incorporated|inc|llc|ltd|limited|corp|corporation|company|co|plc|gmbh|pte|private)\b/gi;
 

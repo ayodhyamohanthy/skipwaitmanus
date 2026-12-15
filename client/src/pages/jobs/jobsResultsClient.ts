@@ -1,20 +1,25 @@
-import { jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsFilters, type JobsResultsQuery } from "@shared/jobsResults";
+import { jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsFilters, type JobsResultsJob, type JobsResultsQuery } from "@shared/jobsResults";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "@shared/referralUrl";
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
 const URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const FILTER_KEYS = ["location", "workMode", "level", "function", "posted"] as const;
+const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "sort"] as const;
 
 export function readJobsResultsUrl(search: string): { filters: JobsResultsFilters; selectedId: number | null; error: string | null } {
   const params = new URLSearchParams(search);
   const q = params.get("q") ?? params.get("query") ?? "";
-  const parsed = jobsResultsQuerySchema.safeParse({ q, ...Object.fromEntries(FILTER_KEYS.filter(key => params.has(key)).map(key => [key, params.get(key)])) });
+  const companies = params.getAll("company");
+  const parsed = jobsResultsQuerySchema.safeParse({
+    q,
+    ...(companies.length > 0 ? { company: companies } : {}),
+    ...Object.fromEntries(SINGLE_FILTER_KEYS.filter(key => params.has(key)).map(key => [key, params.get(key)])),
+  });
   const rawId = params.get("job");
   const selectedId = rawId === null ? null : Number(rawId);
   const invalidId = rawId !== null && (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(selectedId));
-  const repeated = ["q", "query", "job", ...FILTER_KEYS].some(key => params.getAll(key).length > 1);
+  const repeated = ["q", "query", "job", ...SINGLE_FILTER_KEYS].some(key => params.getAll(key).length > 1);
   if (!parsed.success || invalidId || repeated) return { filters: { q, location: undefined }, selectedId: null, error: URL_ERROR };
   const { offset: _offset, ...filters } = parsed.data;
   return { filters, selectedId, error: null };
@@ -24,15 +29,30 @@ export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: 
   const parsed = jobsResultsQuerySchema.parse(filters);
   const params = new URLSearchParams();
   if (parsed.q) params.set("q", parsed.q);
-  for (const key of FILTER_KEYS) {
+  for (const slug of parsed.company ?? []) params.append("company", slug);
+  for (const key of SINGLE_FILTER_KEYS) {
     const value = parsed[key];
-    if (value !== undefined) params.set(key, String(value));
+    if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
   }
   if (selectedId !== null) {
     if (!Number.isSafeInteger(selectedId) || selectedId <= 0) throw new Error(URL_ERROR);
     params.set("job", String(selectedId));
   }
   return params.size ? `?${params.toString()}` : "";
+}
+
+/**
+ * One job by id. A shared or crawled link carries an id that is not in the page already loaded, so the page asks for
+ * that role directly; a closed, unlisted or unverified role answers 404 and the page keeps its "not in these results"
+ * message instead of inventing a job.
+ */
+export async function fetchJobById(id: number, signal: AbortSignal): Promise<JobsResultsJob | null> {
+  const response = await fetch(`/api/jobs/${id}`, { signal, headers: { accept: "application/json" } });
+  if (response.status === 404) return null;
+  const payload = await readApiJson<{ job?: unknown }>(response, JOBS_RESULTS_LOAD_ERROR);
+  const parsed = jobsResultsJobSchema.safeParse(payload.job);
+  if (!parsed.success) throw new Error(JOBS_RESULTS_LOAD_ERROR);
+  return parsed.data;
 }
 
 export async function fetchJobsResultsPage(query: JobsResultsQuery, signal: AbortSignal) {

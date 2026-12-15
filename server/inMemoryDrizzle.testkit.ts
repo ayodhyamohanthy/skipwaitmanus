@@ -14,7 +14,7 @@
 import { Column, DrizzleQueryError, Param, SQL, StringChunk, Table, getTableColumns, getTableName, is, type SQLChunk } from "drizzle-orm";
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core";
 
-export type Cell = string | number | boolean | Date | null;
+export type Cell = string | number | bigint | boolean | Date | null;
 export type Row = { [column: string]: Cell };
 type Joined = Map<string, Row | null>;
 /** A selected row: cells, or a whole table's row for `select({ request: referralRequests, ... })`. */
@@ -27,7 +27,7 @@ const textOf = (chunk: SQLChunk): string | undefined => (is(chunk, StringChunk) 
 
 function toCell(value: unknown): Cell {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint" || typeof value === "boolean" || value instanceof Date) return value;
   return fail("value");
 }
 
@@ -65,7 +65,8 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   return fail("operand");
 }
 
-const comparable = (value: Cell) => (value instanceof Date ? value.getTime() : value);
+const comparable = (value: Cell) => (value instanceof Date ? value.getTime()
+  : typeof value === "bigint" ? (value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : value) : value);
 function equal(left: Operand, right: Operand) {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return false;
   return comparable(left) === comparable(right);
@@ -73,7 +74,7 @@ function equal(left: Operand, right: Operand) {
 function order(left: Operand, right: Operand): number | undefined {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return undefined;
   const a = comparable(left), b = comparable(right);
-  if (typeof a === "number" && typeof b === "number") return a - b;
+  if ((typeof a === "number" || typeof a === "bigint") && (typeof b === "number" || typeof b === "bigint")) return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
   return undefined;
 }
