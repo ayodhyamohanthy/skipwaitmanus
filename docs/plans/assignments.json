@@ -521,17 +521,79 @@
       "epic": "P0-search-coverage"
     },
     {
+      "id": "QA-sandbox-email-transport",
+      "title": "Build default-off Testmail envelope delivery for the fixed D-393 seeker and referrer without changing identity",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 1,
+      "lane": "qa-sandbox-email-transport",
+      "branch": "agent/queue/qa-sandbox-email-transport",
+      "status": "todo",
+      "syncedTo": "D-518",
+      "dependsOn": [],
+      "owns": [
+        "server/sandboxEmailTransport.ts",
+        "server/sandboxEmailTransport.test.ts",
+        "server/emailDelivery.ts",
+        "server/emailDelivery.test.ts",
+        "server/workEmailOtp.ts",
+        "server/workEmailOtp.test.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/_core/seekerEmailCode.test.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/passwordAccountLookup.test.ts",
+        "shared/sandboxRequests.test.ts",
+        "e2e/sandbox-email-transport.e2e.ts",
+        ".env.example",
+        "src/worker.ts",
+        "scripts/build-deploy-secrets.mjs",
+        "scripts/buildDeploySecrets.test.ts",
+        "server/configContract.test.ts",
+        ".github/workflows/deploy-api.yml",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "Packet §4.2.1, D-516 within D-393/D-482/D-491. Build behind source-controlled SANDBOX_EMAIL_TRANSPORT_ENABLED=false; protected TESTMAIL_NAMESPACE is server routing configuration only and TESTMAIL_API_KEY stays Actions-only, with no new environment name. Only the two exact fixed D-393 accounts get strict role-bound server-only envelope destinations; canonical email, OTP generation/store/consumption, fragment identity, aliases and canonical session remain real and unchanged. Only those fixed accounts may use the sink's DNS check; the standing exception is the exact sandbox seeker only, never the shared reviewer domain. Off, missing or invalid configuration fails closed; ordinary-recipient suppression stays unchanged. Prove fake-provider and real-MySQL identity/isolation and config/Worker/deploy binding contracts before handing off the still-off transport. No migration, money, provider switch or activation; the separate QA-test-inbox-signin row owns the guarded flip and real inbox proof.",
+      "epic": "P0-email-code"
+    },
+    {
+      "id": "QA-test-inbox-signin",
+      "title": "Prove fixed sandbox seeker and referrer code/link sign-in, resend and replay through real Testmail inboxes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-test-inbox-signin",
+      "branch": "agent/queue/qa-test-inbox-signin",
+      "status": "todo",
+      "syncedTo": "D-518",
+      "dependsOn": [
+        "QA-sandbox-email-transport"
+      ],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-inbox-signin.mjs",
+        "scripts/liveQaInboxSignin.mjs",
+        "scripts/liveQaInboxSignin.test.ts",
+        "server/sandboxEmailTransport.ts",
+        "design/goal-ui/captures/inbox-signin/**",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/P0-email-code.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change.",
+      "epic": "P0-email-code"
+    },
+    {
       "id": "P0-email-code-server",
-      "title": "P0: prove email-code delivery and sandbox seeker/referrer sign-in after the merged PR #2459 repair",
+      "title": "P0: finish actual inbox and production send proof for the merged sign-in-code repair",
       "row": "ROADMAP",
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-514",
+      "syncedTo": "D-518",
       "dependsOn": [
-        "QA-test-inbox"
+        "QA-test-inbox-signin"
       ],
       "owns": [
         "server/workEmailOtp.ts",
@@ -548,7 +610,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Repair merged in PR #2459 (359da08db); PR #2460 is the continuation checkpoint for the remaining sanitized production otp_send sample and timed D-393 seeker/referrer sandbox code/link sign-ins, not a new runtime fix. Depends on QA-test-inbox's inbox runner; its approved scope covers seekers only, so referrer inbox coverage and deliverable D-393 sandbox mailbox identity require an explicit bounded contract before a live run. Delivery and live acceptance remain unverified. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "note": "Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -851,7 +913,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt",
       "branch": "agent/queue/auth-device-auto-prompt",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [],
       "owns": [
@@ -2063,7 +2125,7 @@
       "lane": "audit-referrer-code-help",
       "branch": "agent/queue/audit-referrer-code-help",
       "status": "todo",
-      "syncedTo": "D-513",
+      "syncedTo": "D-516",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
@@ -2074,7 +2136,7 @@
         "docs/plans/GAPS-dec9.md",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Server prerequisite merged in PR #2459 (359da08db). Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green. D-516: server runtime repair #2459 merged as 359da08dbf, so the implementation dependency is satisfied and this UI row has no dependency on the remaining P0 delivery acceptance. Preserve #2460's identical dependency correction; retain the loginRule.test.tsx and signIn.test.tsx pins.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3160,15 +3222,19 @@
       "lane": "qa-test-inbox",
       "branch": "agent/queue/qa-test-inbox",
       "status": "done",
-      "syncedTo": "D-482",
-      "dependsOn": [],
+      "syncedTo": "D-518",
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "owns": [
         ".github/workflows/live-qa.yml",
         "scripts/liveQaInbox.mjs",
         "scripts/liveQaInbox.test.ts",
-        "docs/plans/FINAL-open-all.md"
+        "docs/plans/FINAL-open-all.md",
+        "scripts/live-qa-inbox.mjs",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link.",
+      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link. Packet §§4.2–4.2.2, D-491/D-516: prerequisite QA-test-inbox-signin supplies real fixed-identity OTP sign-in proof and pure reusable mailbox helpers; retain this row's seeker sign-in/data-export-ready/Referred scope and full acceptance. Reader fails closed on missing protected keys; use strict namespace/tag/time/new-message-id and in-memory challenge correlation, ordinary verification and the fixed canonical identity. Reuse the prerequisite's fake-provider/MySQL and exact green-main deployment/binding proof; no transport constant flip belongs to this row and a missing owner secret binding cannot fake success. Mask code, email, link and cookies; no HAR, sensitive traces or body artifacts. Referred-mail proof remains mandatory when FIRSTVISIT-seeker-email-steps lands, as a separate later phase without adding a row dependency. Partial OTP proof never marks this whole inbox row done; all required emails must arrive once with the right link. SANDBOX_EMAIL_TRANSPORT_ENABLED=false remains the rollback owned by the focused sign-in row.",
       "epic": "FINAL-open-all"
     },
     {
@@ -21875,7 +21941,7 @@
       "row": "RULES-schema",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-schema",
       "title": "Referrer post rules: Drizzle schema and reconcile for the new columns and unique key",
@@ -21894,7 +21960,7 @@
       ],
       "priority": "P0",
       "priorityBy": "D-517",
-      "note": "Schema matches the migration exactly."
+      "note": "Schema matches the migration exactly. D-517. Merged main faf2df850; 0154 landed; schemaDeployGuard 21/21 and focused 179/179 pass; PR #2577."
     },
     {
       "row": "RULES-post",

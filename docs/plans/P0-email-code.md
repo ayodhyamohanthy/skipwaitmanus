@@ -24,7 +24,7 @@ A Claude Code session traced every email-code flow on `main` on Dec 9 2026, befo
 
 **Owns:** `server/workEmailOtp.ts`, `server/_core/otpLogin.ts`, `server/_core/seekerEmailCode.ts`, `server/privateReferralRoutes.ts` (the two work-email OTP handlers only), `server/referrerStepUpRoutes.ts`, `server/_core/passkeyLogin.ts`, `server/_core/reviewerLogin.ts`, `server/emailDelivery.ts`, and their tests.
 
-**Implementation steps 1–6 merged in PR #2459** (`359da08dbf884a9b8a3cb16eb246684052bd8443`); the production sample requested in step 6 and the live acceptance in step 7 remain pending.
+**Implementation steps 1–6 merged in PR #2459** (`359da08dbf884a9b8a3cb16eb246684052bd8443`); the production sample requested in step 6 and the live acceptance in step 7 remain pending. [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460), head `1ac0239d83`, is the retained acceptance carrier; do not replace it or repeat the merged runtime repair.
 
 1. **Reproduce first:** write a failing test where six different people (different `CF-Connecting-IP`, same container socket) each ask for a code inside 10 minutes. Before the repair, the sixth got 429.
 2. **Use the real client IP:** every sign-in rate limit or lock that reads `resolveTrustedClientIp(req)` switches to `requestIp(req)` from `server/_core/passwordLimits.ts`. Leave `resolveTrustedClientIp` itself unchanged, and keep the other callers outside sign-in as they are unless a test proves the same bug. When the IP is `unknown`, skip the per-IP limit. The per-email, per-domain and global limits still apply, so an unknown IP never becomes one shared bucket.
@@ -46,7 +46,7 @@ A Claude Code session traced every email-code flow on `main` on Dec 9 2026, befo
    - The rest: `server/_core/otpLogin.test.ts`, `seekerEmailCode` tests, `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx` stay green.
    - After release, a live sign-in on the sandbox (D-393) by both demo accounts, with send-to-inbox time recorded.
 
-No migration: the existing `workEmailOtpCodes` columns are enough. No new environment variable.
+No migration: the existing `workEmailOtpCodes` columns are enough. No new environment variable in this P0 row. D-516's separate transport prerequisite owns wiring D-482's existing protected Testmail configuration.
 
 ## Row 2: `AUDIT-referrer-code-help` widened (Tier 1)
 
@@ -54,7 +54,7 @@ The D-490 row also takes the seeker screen:
 
 - **Seeker** (`GoalSeekerEmailCode.tsx`): after a resend, show "We sent a new email to <address>. Codes from earlier emails still work for 10 minutes." Add a 30-second countdown on the resend button, and give a 429 its seconds in plain words.
 - **Referrer** (`GoalReferrerCodeForm.tsx`, `GoalOtpSignIn.tsx`): add the same resend control, shared with `/verify` (`GoalVerify.tsx`), plus the spam/quarantine hint from A3.
-- The server prerequisite for "earlier codes still work" merged in PR #2459 (`359da08db`); row 1 now tracks separate live acceptance, so this UI work does not depend on its remaining proof (D-153).
+- The server prerequisite for "earlier codes still work" merged in PR #2459 (`359da08dbf`); D-516 removes the obsolete dependency on row 1's remaining live proof, consistent with #2460's pending correction. Preserve sign-in methods and the login-rule pins (D-153, D-030).
 
 ## Owner check (one minute, optional)
 
@@ -65,34 +65,36 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
-- `P0-email-code-server` — SubQ Savant 1.4 Free · 0cab — 2026-12-14 — acceptance-only carrier: runtime merged in #2459 (`359da08db`); incident #2509 closed 2026-12-13 and its repair row done, so no landing hold; D-515/D-517 read and neither changes sign-in rules; draft #2543 and QA-test-inbox still unmerged; production `otp_send` sample and timed sandbox inbox/sign-in proof remain pending. No new runtime in this carrier.
+- `P0-email-code-server` — SubQ Savant 1.4 Free · 0cab — 2026-12-14 — acceptance-only carrier: runtime merged in #2459 (`359da08db`); incident #2509 closed 2026-12-13 and its repair row done, so no landing hold; D-516 landed in PR #2543 (`QA-sandbox-email-transport` → `QA-test-inbox-signin`); QA-test-inbox done (`b28c48216`); D-518 unblocked the row and hands out `QA-sandbox-email-transport` next; production `otp_send` sample and timed sandbox inbox/sign-in proof remain pending. No new runtime in this carrier.
 
-## Remaining acceptance (D-491)
+## Remaining acceptance (D-491, execution ruling D-516)
 
-The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues the following unverified acceptance.
+The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues its acceptance. Its `1ac0239d83` checkpoint passed [required CI 48789247906](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48789247906), which does not establish delivery.
 
 - **Local verification (2026-12-13, GPT-6.1 Sol · 4248):** 87 focused tests pass across two runs at `1b87af66bc`: `server/workEmailOtp.test.ts` 32 + `server/_core/otpLogin.test.ts` 19 + `server/_core/seekerEmailCode.test.ts` 17 = 68 in the original run; `client/src/pages/loginRule.test.tsx` 9 + `client/src/pages/signIn.test.tsx` 10 = 19 in the UI-only rerun. The original two UI collection failures were sparse-checkout setup: tracked `design/goal-ui/content.json` was absent, then materialized before the successful rerun; that setup failure is historical. No source or test assertions were altered. Current main `cdb128a7c3` is integrated at `b9eb0bce54` with the tested code paths unchanged. This checkpoint's authored delta is docs-only; no full build, typecheck or test rerun followed integration.
 - **Canonical readiness and earlier CI evidence:** the parent session's earlier `GET https://skipwait.me/api/health/ready` returned HTTP 200 with `{ok:true,state:ready,service:skipwait-api,commitSha:cdb128a7c3a3f513c6cc08c22ba4d52a69e35667}`. Green current-main [CI run 48953898574](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48953898574) and earlier head [CI run 49053856919](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49053856919) are earlier evidence only; final checkpoint CI remains pending. Incident #2509 was closed on 2026-12-13T05:52:15Z after its repair shipped; its picker-observed landing hold no longer applies. Readiness does not prove email timing.
-- **Production send log:** a sanitized real production `otp_send` sample remains unverified. Obtain it through an existing authorized Workers Logs reader; involve the owner only if that read truly needs his account. This checkpoint supplies no log access or production sample.
-- **Inbox prerequisite:** main's [`QA-test-inbox` (packet §4.2)](FINAL-open-all.md#42-qa-test-inbox-tier-2) covers a seeker only; main still suppresses the fixed reviewer addresses and has no inbox mode or runner. Draft [PR #2543](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2543), head `e4a8bda5f1e17551b2562342fcd4af326b835722`, proposes D-516's fixed-account transport and proof sequence `QA-sandbox-email-transport` → `QA-test-inbox-signin` → retained P0 acceptance; these prerequisites are unmerged, not runtime authority. Only the presence of the GitHub secret names `TESTMAIL_API_KEY` and `TESTMAIL_NAMESPACE` was verified; their values, runtime routing and actual delivery remain unverified. No independent runtime repair was identified by this inspection.
-- **Inbox and sign-in:** both roles' sandbox code/link sign-ins and send-to-inbox times remain unverified. `server/emailDelivery.ts` suppresses the fixed reviewer addresses, and `shared/sandboxRequests.ts` does not make an arbitrary testmail address a sandbox account. Do not invent a work email or account, bypass suppression or infer sign-in from provider acceptance. No email was sent by this session.
+- **Production send log:** a sanitized actual production `otp_send` sample remains unverified. Obtain it through an existing authorized Workers Logs reader; only a step requiring the owner's own account/access reaches the owner. No public diagnostic endpoint, returned code or fabricated sample. The inbox runner's request timing cannot substitute for provider timing.
+- **Transport:** new [`QA-sandbox-email-transport`](FINAL-open-all.md#421-qa-sandbox-email-transport-tier-1-d-516) owns default-off envelope routing and the exact seeker standing/DNS admission boundary. Identity stays the fixed canonical reviewer account. The protected sink never becomes an alias, login input, work email or employer proof. Its implementation and bindings remain unverified.
+- **Focused sign-in proof:** new [`QA-test-inbox-signin`](FINAL-open-all.md#422-qa-test-inbox-signin-tier-2-d-516) owns the real-mail reader, both roles' code/link/resend/replay journeys, redacted captures and separate guarded activation. `P0-email-code-server` depends on this row only. The existing `QA-test-inbox` (done, `b28c48216`) retains export-ready/Referred proof afterward; those unrelated messages do not hold the urgent sign-in proof.
+- **Missing configuration:** D-482's `TESTMAIL_API_KEY`/`TESTMAIL_NAMESPACE` are the only names used. The API key stays Actions-only; the namespace is protected server routing configuration. Provisioning/access stays owner-reserved; name a missing binding and its exact required action without exposing or guessing a value. A configured name alone is not delivery proof. No email was sent or provider/identity setting changed by this ruling.
 
-### 10/10 acceptance checkpoint (all live proof pending)
+### 10/10 acceptance checkpoint (all live delivery proof pending)
 
-Use the existing sign-in methods only after canonical recovery and the mailbox/sandbox prerequisites above are proven. Capture each journey at 1280 and 390, including the authenticated account's own destination, without exposing an address, code, link or session credential.
+Apply the exact contract in [FINAL-open-all §4.2](FINAL-open-all.md#42-qa-test-inbox-tier-2), then capture both roles at 1280 and 390 including the authenticated account's own destination. Keep the canonical email in the code/key/purpose and D-406 fragment; Testmail is the envelope destination only. Prove canonical person/account, aliases, credential/session identity and sandbox isolation, including cross-role and sink-address negatives. No code, link or session credential appears in a capture or artifact.
 
 | Authorized sandbox role | Code entry | Emailed link |
 | --- | --- | --- |
 | Seeker | Actual inbox email → existing seeker verify → own destination | Separate send → actual inbox link → explicit confirmation → own destination |
-| Referrer | Actual work-email inbox → existing referrer verify → own destination | Separate work-email send → actual inbox link → explicit confirmation → own destination |
+| Referrer | Actual inbox email → existing referrer verify → own destination | Separate send → actual inbox link → explicit confirmation → own destination |
 
-- **Resend and replay:** for each role and path, respect the 30-second cooldown, resend, then use an older one of the last three live codes (or its link). Success consumes all live codes; subsequent code and link replays must be rejected. Keep the existing wrong-code, expiry, 429, failed-send, slow/offline and retry regressions green; an error never counts as completed sign-in.
-- **Separate clocks:** record request start, response end, actual inbox arrival and completed sign-in for each send. `otp_send.latencyMs` measures the provider leg only; report it separately from request duration and send-to-inbox time. A provider's accepted response is not inbox delivery.
-- **Sanitized proof:** retain the exact API/web release identities and run/capture references, role/path, UTC timestamps and elapsed milliseconds. The production send sample contains only `event`, `plane`, `latencyMs`, `outcome` and a safe provider `requestId`; publish no mailbox, body, code, link, token or secret. Missing permission, runner, mailbox identity, arrival or capture leaves that matrix cell unverified.
+- **Resend and replay:** for each role and path, respect the 30-second cooldown, resend, then use an older one of the last three live codes or its link. Success consumes every live code; subsequent code and link replays refuse. Keep wrong-code, expiry, 429, failed-send, slow/offline and retry regressions green. An error never counts as completed sign-in.
+- **Separate clocks:** record request start, response end, actual inbox arrival and completed sign-in for each send. `otp_send.latencyMs` measures the provider leg only; report it separately from request duration and send-to-inbox time. Provider acceptance does not prove inbox delivery.
+- **Run isolation:** serialize fixed-account QA sends; require exact role tag, new message id, bounded run timestamps and the matching in-memory challenge. Stale, concurrent, duplicate and wrong-role emails cannot pass. Bounded polling fails explicitly rather than re-sending blindly.
+- **Sanitized proof:** retain exact API/web release identities and run/capture references, role/path, UTC timestamps and elapsed milliseconds. The production send sample contains only `event`, `plane`, `latencyMs`, `outcome` and safe provider `requestId`; publish no mailbox, namespace, body, code, link, cookie, token, key, HAR or sensitive trace. Missing permission, runner, binding, arrival or capture leaves that matrix cell unverified.
 
 ### Earlier reported live-limit evidence
 
-Claude Code · db76 reported the following on Dec 10 2026; these are earlier builder results, not this session's verified output:
+Claude Code · db76 reported the following on Dec 10 2026; these are earlier builder results, not this unblock session's verified output:
 
 - At 12:30 UTC, with no email sent, 25 wrong-code checks against `POST /api/auth/otp/verify` from one visitor IP: checks 1–20 answered 400 "That code could not be verified."; checks 21–25 answered 429 with `Retry-After` and "Too many tries. Wait 4 seconds, then enter the code again."
 - An earlier run of 21 checks across five egress IPs was never limited.
