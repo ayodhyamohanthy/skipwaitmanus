@@ -1348,7 +1348,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-514",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-discovery-ranking",
       "title": "Worldwide discovery picks the parent company (Amazon, not amazon.it) and stops showing slug-only boards with zero jobs as listed",
