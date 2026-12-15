@@ -51,6 +51,7 @@ import { PLAN_RETIRED_CODE } from "../shared/subscriptionManagement";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, readStoredVouchBasis, type VouchBasis } from "../shared/referralVouch";
 import { ASK_TTL_MS, COVERAGE_WAIT_DAYS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, isAskExpired, isPostApprovalReferralStatus, referralProgressUpdateStatuses, referralStatusLabels, referredDueAtMs, referredReminderAtMs, referredExtensionOperationKey, REFERRED_DEADLINE_ENABLED, REFERRED_REMINDER_DAYS, claimLapseAtMs, allocationLapseAtMs, reminderAtMs, MAX_ACTIVE_CLAIMS, type ReferralProgressUpdateStatus, type ReferralStatus } from "../shared/referral";
 import { firstLookUntilFrom, isOpportunityExpired, ownerOpportunityPostSchema, publicOpportunityPostSchema, OPPORTUNITY_TTL_MS, type OpportunityPoster, type OwnerOpportunityPost, type PublicOpportunityPost } from "../shared/companyOpportunities";
+import { computeOpportunityRulesVersion, opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityDeclineMessage, opportunityRuleAnswersMatchRules, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
@@ -1961,16 +1962,74 @@ export async function listMyCompanyOpportunities(userId: number, nowMs: number =
   return posts;
 }
 
+/** RULES-referrer-posts (D-517): a request that answered a post's rules is poster-only for good. */
+export function hasAskRulesVersion(value: unknown): value is string {
+  return typeof value === "string" && value.trim().length > 0;
+}
+
+/** Parse a stored `companyOpportunities.askRules` JSON value (driver object or string); null when absent or invalid. */
+export function parseStoredOpportunityAskRules(value: unknown): OpportunityAskRules | null {
+  if (value === null || value === undefined) return null;
+  let source: unknown = value;
+  if (typeof value === "string") { try { source = JSON.parse(value); } catch { return null; } }
+  if (!Array.isArray(source) || source.length === 0) return null;
+  const parsed = opportunityAskRulesSchema.safeParse(source);
+  return parsed.success ? parsed.data : null;
+}
+
+/** Parse a stored `referralRequests.askRuleAnswers` JSON value; null when absent or invalid. */
+export function parseStoredOpportunityRuleAnswers(value: unknown): OpportunityAskRuleAnswers | null {
+  if (value === null || value === undefined) return null;
+  let source: unknown = value;
+  if (typeof value === "string") { try { source = JSON.parse(value); } catch { return null; } }
+  const parsed = opportunityAskRuleAnswersSchema.safeParse(source);
+  return parsed.success && parsed.data.length > 0 ? parsed.data : null;
+}
+
+export class PostRulesChangedError extends Error { constructor() { super("The referrer changed their rules. Read them again."); this.name = "PostRulesChangedError"; } }
+export class PostRulesAnswersRequiredError extends Error { constructor() { super("Answer every rule before sending your request."); this.name = "PostRulesAnswersRequiredError"; } }
+export class PostRulesAnswersInvalidError extends Error { constructor() { super("Check your answers to the rules and try again."); this.name = "PostRulesAnswersInvalidError"; } }
+export class DuplicatePostRequestError extends Error { constructor() { super("You already sent a request for this role."); this.name = "DuplicatePostRequestError"; } }
+
+export type PostRulesFacts = {
+  rules: OpportunityAskRules | null;
+  rulesVersion: string;
+  ruleAnswers: OpportunityAskRuleAnswers | null;
+};
+
+/** The rules text, version and seeker answers for a request written from a rules post; null for every plain request. */
+async function readPostRulesFacts(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, requestId: number): Promise<PostRulesFacts | null> {
+  const rows = await db.select({ askRulesVersion: referralRequests.askRulesVersion, askRuleAnswers: referralRequests.askRuleAnswers, rules: companyOpportunities.askRules })
+    .from(referralRequests).leftJoin(companyOpportunities, eq(companyOpportunities.id, referralRequests.opportunityId))
+    .where(eq(referralRequests.id, requestId)).limit(1);
+  const row = rows[0];
+  if (!row || !hasAskRulesVersion(row.askRulesVersion)) return null;
+  return { rules: parseStoredOpportunityAskRules(row.rules), rulesVersion: row.askRulesVersion, ruleAnswers: parseStoredOpportunityRuleAnswers(row.askRuleAnswers) };
+}
+
 /**
  * The 48-hour first look: true when this ask is still inside its poster's head
  * start and the viewer is someone else. Missing or unparsable data never hides
  * an ask (fail open), and the poster always sees their own ask.
+ * RULES-referrer-posts (D-517 (4)): a request written through a post with rules
+ * stays with that post's poster until decided, with no colleague release when
+ * the first look lapses.
  */
-export function firstLookExcludesViewer(input: { firstLookReferrerId: number | null; firstLookUntil: Date | string | null | undefined }, viewerId: number, nowMs: number): boolean {
-  if (input.firstLookReferrerId === null || input.firstLookReferrerId === viewerId) return false;
+export function firstLookExcludesViewer(input: { firstLookReferrerId: number | null; firstLookUntil: Date | string | null | undefined; askRulesVersion?: string | null }, viewerId: number, nowMs: number): boolean {
+  if (input.firstLookReferrerId === viewerId) return false;
+  if (hasAskRulesVersion(input.askRulesVersion)) return true;
+  if (input.firstLookReferrerId === null) return false;
   if (!input.firstLookUntil) return false;
   const ms = input.firstLookUntil instanceof Date ? input.firstLookUntil.getTime() : Date.parse(input.firstLookUntil);
   return Number.isFinite(ms) && ms > nowMs;
+}
+
+export const POST_RULES_NOT_A_FIT_LINE = "Not a fit for this role";
+
+/** The D-517 decline line shown to the seeker: the poster's named rule text, or "Not a fit for this role". */
+export function postRulesDeclineMessage(rules: OpportunityAskRules | null, ruleIndex: number | null): string {
+  if (ruleIndex !== null && rules && rules[ruleIndex]) return opportunityDeclineMessage({ kind: "didnt_follow", ruleIndex }, rules);
+  return POST_RULES_NOT_A_FIT_LINE;
 }
 
 /**
@@ -1980,12 +2039,15 @@ export function firstLookExcludesViewer(input: { firstLookReferrerId: number | n
  * asker. Returns the referrer id and the first-look end, or null so the ask
  * simply opens to the whole company.
  */
-async function resolveAskFirstLookTx(tx: LedgerTx, input: { posterUserId: number; seekerUserId: number; domains: readonly string[]; nowMs: number }) {
+async function resolveAskFirstLookTx(tx: LedgerTx, input: { posterUserId: number; seekerUserId: number; domains: readonly string[]; nowMs: number; posterKeepsRequest?: boolean }) {
   if (input.posterUserId === input.seekerUserId) return null;
   const rows = await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, referralCapacity: profiles.referralCapacity, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
     .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.posterUserId)).limit(1);
   const poster = rows[0];
   if (!poster) return null;
+  // D-517 (4): a request through a post with rules goes to the poster alone and stays with them; it does not open to
+  // colleagues after the first look, so pausing new requests does not move it either.
+  if (input.posterKeepsRequest) return isVerifiedEmployeeOfCompany(poster, input.domains) ? { referrerId: input.posterUserId, until: firstLookUntilFrom(new Date(input.nowMs)) } : null;
   const allocated = Number((await tx.select({ allocated: count() }).from(referralAvailabilitySlots).where(and(eq(referralAvailabilitySlots.referrerId, input.posterUserId), eq(referralAvailabilitySlots.status, "allocated"))))[0]?.allocated ?? 0);
   if (!isOpenReferrer(poster, input.domains, allocated)) return null;
   return { referrerId: input.posterUserId, until: firstLookUntilFrom(new Date(input.nowMs)) };
@@ -2068,7 +2130,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage" };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -2390,10 +2452,25 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     // D-022: the post behind this ask is locked and re-validated here, so a
     // concurrent close or lapse cannot slip between the read and the insert,
     // and the post must be the same company the link resolved to.
-    let opportunity:{id:number;ownerId:number;companyDomain:string;isActive:boolean;expiresAt:Date|null}|undefined;
+    let opportunity:{id:number;ownerId:number;companyDomain:string;isActive:boolean;expiresAt:Date|null;askRules?:unknown;askRulesVersion?:string|null}|undefined;
     if(input.opportunityId){
-      opportunity=(await tx.select({id:companyOpportunities.id,ownerId:companyOpportunities.ownerId,companyDomain:companyOpportunities.companyDomain,isActive:companyOpportunities.isActive,expiresAt:companyOpportunities.expiresAt}).from(companyOpportunities).where(eq(companyOpportunities.id,input.opportunityId)).limit(1).for("update"))[0];
+      opportunity=(await tx.select({id:companyOpportunities.id,ownerId:companyOpportunities.ownerId,companyDomain:companyOpportunities.companyDomain,isActive:companyOpportunities.isActive,expiresAt:companyOpportunities.expiresAt,askRules:companyOpportunities.askRules,askRulesVersion:companyOpportunities.askRulesVersion}).from(companyOpportunities).where(eq(companyOpportunities.id,input.opportunityId)).limit(1).for("update"))[0];
       if(!opportunity||!opportunity.isActive||isOpportunityExpired(opportunity.expiresAt,nowMs)||!domains.includes(opportunity.companyDomain.trim().toLowerCase()))throw new Error("This opening is no longer available. Refresh the company page and choose again.");
+    }
+    // RULES-referrer-posts (D-517 (3)): a post with rules requires the exact version the seeker read and one answer
+    // per rule, checked before any wallet, slot, cap or credit move. A post with zero rules keeps today's flow and
+    // stores no rule fields at all.
+    let postRules: { rules: OpportunityAskRules; rulesVersion: string; answers: OpportunityAskRuleAnswers } | null = null;
+    if (opportunity) {
+      const storedRules = parseStoredOpportunityAskRules(opportunity.askRules);
+      const storedVersion = hasAskRulesVersion(opportunity.askRulesVersion) ? opportunity.askRulesVersion : storedRules ? computeOpportunityRulesVersion(storedRules) : null;
+      if (storedRules && storedVersion) {
+        if (input.askRulesVersion !== storedVersion) throw new PostRulesChangedError();
+        if (input.askRuleAnswers === null || input.askRuleAnswers === undefined) throw new PostRulesAnswersRequiredError();
+        const parsedAnswers = opportunityAskRuleAnswersSchema.safeParse(input.askRuleAnswers);
+        if (!parsedAnswers.success || !opportunityRuleAnswersMatchRules(storedRules, parsedAnswers.data, storedVersion)) throw new PostRulesAnswersInvalidError();
+        postRules = { rules: storedRules, rulesVersion: storedVersion, answers: parsedAnswers.data };
+      }
     }
     if(input.catalogJobId){
       const lockedCatalog=(await tx.select({id:catalogJobs.id,closedAt:catalogJobs.closedAt}).from(catalogJobs).where(eq(catalogJobs.id,input.catalogJobId)).limit(1).for("update"))[0];
@@ -2457,12 +2534,19 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     const reachable=eligible.filter(employee=>!blockedWithSeeker.has(employee.userId));
     // D-022: an ask written from a post goes to the poster alone for 48 hours
     // while they still count as an open referrer; otherwise it opens to the team.
+    // D-517 (4): a request through a post with rules stays with the poster alone,
+    // with no release to colleagues when the first look lapses.
     // D-393 (a): a sandbox request never gives a real poster a first look — it goes to the demo referrer.
-    const firstLookCandidate=sandbox||!opportunity?null:await resolveAskFirstLookTx(tx,{posterUserId:opportunity.ownerId,seekerUserId:userId,domains,nowMs});
+    const firstLookCandidate=sandbox||!opportunity?null:await resolveAskFirstLookTx(tx,{posterUserId:opportunity.ownerId,seekerUserId:userId,domains,nowMs,posterKeepsRequest:Boolean(postRules)});
     const firstLook=firstLookCandidate?reachable.find(employee=>employee.userId===firstLookCandidate.referrerId)??null:null;
     const firstLookUntil=firstLook&&firstLookCandidate?firstLookCandidate.until:null;
+    // RULES (D-517 (3)): one request per canonical person per post, in any state; an idempotent replay returned above.
+    if (opportunity) {
+      const existingForPost = (await tx.select({ id: referralRequests.id }).from(referralRequests).where(and(eq(referralRequests.opportunityId, opportunity.id), eq(referralRequests.jobSeekerId, userId))).limit(1))[0];
+      if (existingForPost) throw new Error("You already sent a request for this role.");
+    }
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
-    const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLook?.userId??null,firstLookUntil});const requestId=Number(requestResult[0].insertId);
+    const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLook?.userId??null,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
     // here, in this transaction and under the wallet lock, through the credit ledger (soonest-expiring bucket
     // first, whole spend or nothing). A waiting ask pays nothing now — the delivery transaction spends it at
@@ -2870,14 +2954,20 @@ export async function getUnclaimedCompanyReferralPreview(userId: number, request
   const request = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateMessage: referralRequests.personalPitch, askChannel: askOrigins.channel }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).leftJoin(seekerUsers, eq(seekerUsers.id, referralRequests.jobSeekerId)).leftJoin(askOrigins, eq(askOrigins.referralRequestId, referralRequests.id)).leftJoin(referralRequestPasses,and(eq(referralRequestPasses.referralRequestId,referralRequests.id),eq(referralRequestPasses.referrerId,userId))).where(and(eq(referralRequests.id, requestId), eq(referralRequests.status, "pending"), eq(referralRequests.waitingForCoverage, false), or(isNull(referralRequests.referrerId), eq(referralRequests.referrerId, userId)), companyScope,isNull(referralRequestPasses.id),
     // D-022 first look: only the poster may preview during their 48 hours (or anyone after it lapses).
     // Lapsed = firstLookUntil <= now, kept as lt-or-eq so every row-lock fixture in this repo can evaluate it.
-    or(isNull(referralRequests.firstLookReferrerId), isNull(referralRequests.firstLookUntil), lt(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookReferrerId, userId)))).limit(1);
+    // D-517 (4): a rules request stays with its poster and is never previewed by a colleague, lapsed or not.
+    or(
+      and(isNull(referralRequests.askRulesVersion), or(isNull(referralRequests.firstLookReferrerId), isNull(referralRequests.firstLookUntil), lt(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookUntil, freshNow), eq(referralRequests.firstLookReferrerId, userId))),
+      and(isNotNull(referralRequests.askRulesVersion), eq(referralRequests.firstLookReferrerId, userId)),
+    ))).limit(1);
   if (!request[0]) return undefined;
   const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, fileKey: referralAttachments.fileKey, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
   // Task 13 (0095): the work pinned at send time, in the order the seeker chose.
   // Title, kind, source and link only — no showcase row ids, no seeker identity.
   const pinnedWork = await db.select({ title: askWorkItems.title, kind: askWorkItems.kind, source: askWorkItems.source, url: askWorkItems.url }).from(askWorkItems).where(eq(askWorkItems.referralRequestId, requestId)).orderBy(asc(askWorkItems.position));
+  // RULES (D-517): the poster sees each rule beside the seeker's answer. Plain requests add nothing.
+  const rulesFacts = await readPostRulesFacts(db, requestId);
   const { referralRoleTitle, title, ...previewRow } = request[0];
-  return { ...previewRow, title: referralRoleTitle?.trim() || title, sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork };
+  return { ...previewRow, title: referralRoleTitle?.trim() || title, sentViaAssistant: request[0].askChannel === "agent", attachments, workItems: pinnedWork, ...(rulesFacts ? { rules: rulesFacts.rules, ruleAnswers: rulesFacts.ruleAnswers } : {}) };
 }
 
 export async function saveCompanyReferralRequest(userId: number, requestId: number, saved: boolean) {
