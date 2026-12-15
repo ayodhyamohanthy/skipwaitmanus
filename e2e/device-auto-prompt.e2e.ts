@@ -181,7 +181,7 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
   // Simulate a returning device that remembers a saved passkey, then open the sign-in page
   // whose email field carries the browser's conditional passkey autofill.
   await page.evaluate(() => localStorage.setItem("skipwait_passkey_present_v1", "1"));
-  await page.goto(`${localOrigin}/sign-in`);
+  await page.goto(`${localOrigin}/sign-in?intent=seeker`);
   await expect.poll(() => optionsRequests, { timeout: 20_000 }).toBeGreaterThanOrEqual(1);
   await expect.poll(() => assertion, { timeout: 20_000 }).not.toBeNull();
   expect(assertion).toMatchObject({ type: "public-key", ceremonyId: 1 });
