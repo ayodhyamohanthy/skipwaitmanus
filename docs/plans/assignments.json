@@ -21826,7 +21826,7 @@
       "row": "RULES-migration",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-migration",
       "title": "Referrer post rules: additive migration for post rules, request answers, rules version, decline rule and the one-request-per-post unique key",
