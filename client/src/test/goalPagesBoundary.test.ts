@@ -77,6 +77,12 @@ const AUDITED: AuditEntry[] = [
   { file: "components/alerts/savedJobAlertsApi.ts", kind: "behavior-only", reason: "ALERTS-ui saved job-search REST calls parsed with the shared/seekerJobAlerts contract, no JSX and no className" },
   { file: "pages/explore/CareersPageLink.tsx", kind: "goal-styled", reason: "SEARCH-careers-site-detect official-careers link on goal company and jobs pages; goal-token link styling only, no kit/ui imports" },
   { file: "pages/jobs/JobDescription.tsx", kind: "goal-styled", reason: "SEARCH-full-description (D-465 (6)): the posting's own text under the summary on the /jobs detail panel, new and goal-native (goal tokens and GoalButton only), behind JOB_FULL_DESCRIPTION_ENABLED (on since SEARCH-full-description-release)" },
+  // REFER-door (D-508 (2), D-511): the referrer's door's four parts, new and goal-native
+  // (goal components and tokens only, no kit or ui), mounted by pages/ReferDoor.tsx alone.
+  { file: "components/refer/PolicyCheck.tsx", kind: "goal-styled", reason: "REFER-door policy question with Yes/Not sure/No, GoalFilterChip and GoalButton only; No withholds the one commit and is told to pass (docs/TRUST.md)" },
+  { file: "components/refer/RequestArt.tsx", kind: "goal-styled", reason: "REFER-door drawn request with Accept/Pass, GoalFilterChip and goal tokens only, no invented person, employer or job" },
+  { file: "components/refer/MeritArt.tsx", kind: "goal-styled", reason: "REFER-door merit beside spray as two drawn pictures, goal tokens only" },
+  { file: "components/refer/ReferDoorBand.tsx", kind: "goal-styled", reason: "REFER-door band: the five shared/employerRulesCopy.ts points word for word behind native details marks, goal tokens only" },
   { file: "pages/jobs/JobsResultsDetail.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
