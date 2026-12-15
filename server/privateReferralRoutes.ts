@@ -403,17 +403,26 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try {
       const opportunities = await deps.listPublicCompanyOpportunities();
       const nowMs = Date.now();
-      const live = opportunities.filter(row => !isOpportunityExpired(wallRowExpiresAt(row), nowMs))
+      const open = opportunities.filter(row => !isOpportunityExpired(wallRowExpiresAt(row), nowMs));
+      // RULES-referrer-posts (D-517): the public wall JSON carries a post's rules and
+      // their version, readable without JavaScript (D-443). A rules read failure never
+      // hides the wall, and a post with no rules reads exactly as before.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const openIds = open.flatMap(row => { const id = (row as { id?: unknown } | null)?.id; return typeof id === "number" ? [id] : []; });
+      const rulesById = openIds.length ? await listRules(openIds).catch(() => ({})) : {};
+      const live = open
         // The wall is a public read: map to the explicit card shape so owner
         // name/email/flag columns can never ride along, however the store row
         // was shaped. The poster projection arrives already opt-in-gated.
         .map(row => {
           const source = row as Record<string, unknown>;
+          const storedRules = typeof source.id === "number" ? rulesById[source.id] : undefined;
           return {
             id: source.id, companyDomain: source.companyDomain, kind: source.kind, roleTitle: source.roleTitle,
             targetRoleUrl: source.targetRoleUrl ?? null, location: source.location ?? null, compensation: source.compensation ?? null,
             walkInAt: source.walkInAt ?? null, walkInEndsAt: source.walkInEndsAt ?? null, createdAt: source.createdAt,
             expiresAt: source.expiresAt ?? null, isSponsored: source.isSponsored === true,
+            ...(storedRules ? { rules: storedRules.rules, rulesVersion: storedRules.rulesVersion } : {}),
             poster: (source.poster as { kind: string; firstName?: string } | undefined)?.kind === "firstName" && typeof (source.poster as { firstName?: unknown }).firstName === "string"
               ? { kind: "firstName" as const, firstName: (source.poster as { firstName: string }).firstName }
               : { kind: "anonymous" as const },

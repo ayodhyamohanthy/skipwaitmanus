@@ -286,3 +286,21 @@ describe("the poster's last rules and editing rules", () => {
     expect(response.body.opportunities[1]).not.toHaveProperty("rulesVersion");
   });
 });
+
+describe("the public wall JSON", () => {
+  it("carries a post's rules and version when it has any, and leaves rule-less posts as before", async () => {
+    const live = [
+      { id: 91, companyDomain: "acme.com", kind: "hiring_now", roleTitle: "Designer", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString(), poster: { kind: "anonymous" } },
+      { id: 92, companyDomain: "acme.com", kind: "hiring_now", roleTitle: "Analyst", createdAt: new Date().toISOString(), expiresAt: new Date(Date.now() + 86_400_000).toISOString(), poster: { kind: "anonymous" } },
+    ];
+    const { app } = rulesApp({
+      listPublicCompanyOpportunities: async () => live,
+      listOpportunityAskRules: async () => ({ 91: { rules: [checkRule, askRule], rulesVersion: versionOf(checkRule, askRule) } }),
+    });
+    const response = await request(app).get("/api/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 91, rules: [checkRule, askRule], rulesVersion: versionOf(checkRule, askRule) });
+    expect(response.body.opportunities[1]).not.toHaveProperty("rules");
+    expect(response.body.opportunities[1]).not.toHaveProperty("rulesVersion");
+  });
+});
