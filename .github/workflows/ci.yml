@@ -292,6 +292,7 @@ jobs:
           --health-retries=30
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
+      VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
     steps:
       - uses: actions/checkout@v4
         with:
