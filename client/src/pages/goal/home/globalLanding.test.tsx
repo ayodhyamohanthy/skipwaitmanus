@@ -11,7 +11,7 @@ import { HOME_FAQ } from "./LandingFaq";
 import { LandingGlobe, linkGlobeCards } from "./LandingGlobe";
 import { LandingMotionToggle } from "./GlobalLandingHero";
 import { landingSnapshot } from "../../../../../scripts/prerender-public-pages";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { GLOBAL_LANDING, LANDING_GLOBE_COMPANIES } from "@shared/landingContent";
 
 afterEach(() => {
@@ -27,7 +27,9 @@ describe("global landing hero", () => {
     expect(primaries).toHaveLength(1);
     expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
     const link = container.querySelector('[data-testid="landing-referrer-link"]');
-    expect(link?.getAttribute("href")).toBe(referrerSignInHref());
+    // REFER-door (D-511): "Give a referral" now meets the policy question and the five
+    // employer-rules points before the work email; /refer keeps the sign-in itself unchanged.
+    expect(link?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(link?.textContent).toContain(GLOBAL_LANDING.referrerLink);
     // LANDING-link-first (D-508 (1)): the bar opens on Job link, a real GET to the request form.
     expect(container.querySelector("form[action='/ask'][method='get'] input[name='jobUrl']")).not.toBeNull();
@@ -35,7 +37,7 @@ describe("global landing hero", () => {
 
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(referrerSignInHref());
+    expect(doc.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     // The globe's art is never in the initial HTML: the box is there, empty, and nothing in it can be pressed yet.
     expect(doc.querySelector('[data-testid="landing-globe"] .sw-globe-art')?.childElementCount).toBe(0);
     const trust = doc.querySelector('[data-testid="global-landing-trust"]');
@@ -259,11 +261,11 @@ describe("global landing header section links (BUG-2381)", () => {
     expect(memory.history).toEqual(["/"]);
   });
 
-  it("keeps Give a referral an in-app move to the work-email sign-in", () => {
+  it("keeps Give a referral an in-app move to the referrer's door", () => {
     const memory = memoryLocation({ path: "/", record: true });
     const { container } = render(<Router hook={memory.hook}><GoalLandingV9 /></Router>);
     expect(fireEvent.click(headerLink(container, "Main navigation", GLOBAL_LANDING.navGiveReferral))).toBe(false);
-    expect(memory.history?.at(-1)).toBe(referrerSignInHref());
+    expect(memory.history?.at(-1)).toBe(REFER_DOOR_ROUTE);
   });
 
   it("serves the same section links and their sections in the initial HTML", () => {
