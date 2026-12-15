@@ -10,6 +10,7 @@ import { apiFetch } from "@/lib/apiFetch";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { EMAIL_LINK_VERIFY_PATH } from "@shared/emailSignIn";
+import { postSignInDestination } from "./signInCompletionNavigation";
 
 export const SEND_PATH = "/api/auth/workos/email-code/send";
 const OFFLINE_REASON = "You are offline. Reconnect to sign in.";
@@ -56,7 +57,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     setBusy(true); setError("");
     try {
       const result = await postJson(EMAIL_LINK_VERIFY_PATH.s, { email: cleanEmail, code });
-      if (result.ok && result.body.signedIn) { rememberSignInEmail("seeker", email); window.location.assign(returnTo); return; }
+      if (result.ok && result.body.signedIn) { rememberSignInEmail("seeker", email); window.location.assign(postSignInDestination({ plane: "seeker", method: "code", returnTo })); return; }
       setError(result.body.error || "That code could not be verified. Check the latest email and try again.");
     } catch { setError("We could not sign you in. Check your connection and try again."); }
     setBusy(false);
