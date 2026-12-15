@@ -409,7 +409,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // hides the wall, and a post with no rules reads exactly as before.
       const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
       const openIds = open.flatMap(row => { const id = (row as { id?: unknown } | null)?.id; return typeof id === "number" ? [id] : []; });
-      const rulesById = openIds.length ? await listRules(openIds).catch(() => ({})) : {};
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = openIds.length ? await listRules(openIds).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({})) : {};
       const live = open
         // The wall is a public read: map to the explicit card shape so owner
         // name/email/flag columns can never ride along, however the store row
@@ -444,7 +444,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // so MyOpenings shows them and can edit them. A rules read failure never hides the list.
       const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
       const ids = (opportunities as ReadonlyArray<{ id?: unknown } | null>).flatMap(post => (post && typeof post.id === "number" ? [post.id] : []));
-      const rulesById = ids.length ? await listRules(ids).catch(() => ({})) : {};
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = ids.length ? await listRules(ids).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({})) : {};
       res.set("Cache-Control", "private, no-store");
       res.json(myOpportunitiesResponseSchema.parse({ opportunities: withOpportunityAskRules(opportunities as ReadonlyArray<{ id?: unknown }>, rulesById) }));
     } catch { res.status(500).json({ error: "We could not load your openings" }); }
