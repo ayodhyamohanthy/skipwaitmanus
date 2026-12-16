@@ -6,6 +6,7 @@ import { seekerAgentAccessSchema } from "@shared/seekerAgents";
 import { GoalButton, GoalField, GoalTextInput, GoalNum, GoalStatus, useOnlineStatus } from "@/components/goal";
 import { AssistantLayout, NetworkButton, NextStep, Section } from "../assistants/AssistantLayout";
 import { AgentSpendGrantControls } from "./AgentSpendGrantControls";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /*
  * Skippy step 5 (D-141): the one screen where a seeker grants an AI agent
@@ -23,6 +24,7 @@ const DEFAULT_LIMITS: Limits = { creditsPerAsk: 10, creditsPerDay: 20, creditsPe
 const fmt = (iso: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "never");
 
 export default function GoalSeekerAgents() {
+  useGoalPageTitle("agents");
   const { isSignedIn, isLoaded, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
