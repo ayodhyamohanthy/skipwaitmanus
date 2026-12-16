@@ -22,6 +22,7 @@ import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalSuspendConfirm } from "./GoalSuspendConfirm";
 import { accountLabelOf, adminPeopleKeys, adminPeoplePaths, adminPeoplePost, adminUsersResponseSchema, asSentence, joinedOn, onDate, rereadOrNull, suspendResultSchema, suspensionOutcome, userStatus, type AdminUserRow } from "./adminPeopleData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Act on people requests." } as const;
 const BODY = "Newest accounts first, with role, company, and suspension state. Suspending an account removes its access immediately; unsuspending restores it.";
@@ -64,6 +65,7 @@ function AccountRoster({ list, term, total, selectedId, loading, error, onTerm, 
 }
 
 export default function GoalAdminUsers() {
+  useGoalPageTitle("adminUsers");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();

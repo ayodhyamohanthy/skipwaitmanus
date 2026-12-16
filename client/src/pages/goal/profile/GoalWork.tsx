@@ -10,6 +10,7 @@ import { GoalButton, GoalFilterChip, GoalNextStep, GoalNum, useOnlineStatus } fr
 import type { WorkItem } from "@/components/profile/workItems";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, WorkDialog, WorkRow, requestJson, type NewWorkItem, type WorkPatch } from "./profileParts";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type OwnerCard = { displayName: string; headline: string | null; handle: string | null };
 type ItemPayload = { item?: WorkItem; error?: string };
@@ -18,6 +19,7 @@ const LINE = "Put your best work on your profile, pinned pieces first. No feed, 
 export const GOAL_PAGE = { goalLine: GOAL_LINE } as const;
 
 export default function GoalWork() {
+  useGoalPageTitle("work");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

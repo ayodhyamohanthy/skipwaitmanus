@@ -34,14 +34,25 @@ const companySchema = z.strictObject({ name: z.string(), domain: z.string(), int
 // Intended examples, NOT evidence of the provider: only actual detection contributes to coverage.
 const companies = z.array(companySchema).parse([
   { name: "Monzo", domain: "monzo.com", intendedExample: "greenhouse" },
-  { name: "Netflix", domain: "netflix.com", intendedExample: "lever" },
+  { name: "Descope", domain: "descope.com", intendedExample: "greenhouse" },
+  { name: "Palantir", domain: "palantir.com", intendedExample: "lever" },
+  { name: "Fly.io", domain: "fly.io", intendedExample: "lever" },
   { name: "n8n", domain: "n8n.io", intendedExample: "ashby" },
-  { name: "Workable", domain: "workable.com", intendedExample: "workable" },
-  { name: "Personio", domain: "personio.com", intendedExample: "personio" },
-  { name: "Teamtailor", domain: "career.teamtailor.com", intendedExample: "teamtailor tenant" },
-  { name: "Recruitee", domain: "recruitee.com", intendedExample: "recruitee" },
-  { name: "Automattic", domain: "automattic.com", intendedExample: "complete JobPosting" },
-  { name: "Spotify", domain: "lifeatspotify.com", intendedExample: "restricted board linked-unread" },
+  { name: "Clerk", domain: "clerk.com", intendedExample: "ashby" },
+  { name: "WorkOS", domain: "workos.com", intendedExample: "ashby" },
+  { name: "Netguru", domain: "netguru.com", intendedExample: "workable tenant" },
+  { name: "Human Made", domain: "humanmade.com", intendedExample: "workable tenant" },
+  { name: "Sendcloud", domain: "sendcloud.com", intendedExample: "teamtailor tenant" },
+  { name: "Qovery", domain: "qovery.com", intendedExample: "teamtailor tenant" },
+  { name: "Bunny", domain: "bunny.net", intendedExample: "teamtailor tenant" },
+  { name: "Teamleader", domain: "teamleader.eu", intendedExample: "recruitee tenant" },
+  { name: "bunq", domain: "bunq.com", intendedExample: "recruitee tenant" },
+  { name: "WPMU DEV", domain: "wpmudev.com", intendedExample: "complete JobPosting" },
+  { name: "AWSM", domain: "awsm.in", intendedExample: "complete JobPosting" },
+  { name: "Zendesk", domain: "zendesk.com", intendedExample: "restricted board linked-unread" },
+  { name: "WP Engine", domain: "wpengine.com", intendedExample: "restricted board linked-unread" },
+  { name: "XWP", domain: "xwp.co", intendedExample: "restricted board linked-unread" },
+  { name: "Neutrinos", domain: "neutrinos.com", intendedExample: "official careers link; Keka tenant linked-unread (D-496)" },
   { name: "Example", domain: "example.com", intendedExample: "none" },
 ]);
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -97,6 +108,10 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
       const inherited = format === "text" ? redirectedRobots.get(target.href) : undefined;
       const robots = format === "text" && (inherited !== undefined || target.pathname === "/robots.txt" && !target.search);
       lineage = inherited ?? (robots ? [{ origin: target.origin, attempt: Symbol(), visited: new Set([target.href]) }] : []);
+      // An apex -> www robots redirect ends at the destination origin's own /robots.txt: that response is its robots
+      // file, and the per-URL memo hands the same response to the destination origin's own robots read.
+      const terminalRobotsOrigin = robots && target.pathname === "/robots.txt" && !target.search ? target.origin : null;
+      const terminalAttempt = terminalRobotsOrigin !== null && lineage.length ? lineage[0].attempt : undefined;
       if (robots) {
         if (!inherited) for (const item of lineage) attempts.set(item.origin, item.attempt);
         // Consume the observed destination and retire older continuations for these origins.
@@ -106,6 +121,7 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
           if (remaining.length) redirectedRobots.set(url, remaining); else redirectedRobots.delete(url);
         }
         for (const { origin } of lineage.filter(current)) policies.delete(origin); // No grant while a robots chain is unresolved.
+        if (terminalRobotsOrigin !== null && terminalAttempt !== undefined) attempts.set(terminalRobotsOrigin, terminalAttempt);
       }
       if (target.protocol !== "https:" || target.username || target.password || target.port) return fail("invalid_url", target);
       if (host !== target.hostname) return fail("host_mismatch", target);
@@ -125,10 +141,13 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
         row.status = !result.ok && "status" in result ? result.status ?? null : null; // Guarded successes do not expose their HTTP status.
         if (result.ok) { row.bytes = result.bytes; row.responseSha256 = sha256("text" in result ? result.text : JSON.stringify(result.payload) ?? "null"); }
         if (robots) {
+          const terminalOwn = terminalRobotsOrigin !== null && terminalAttempt !== undefined && attempts.get(terminalRobotsOrigin) === terminalAttempt;
           if (result.ok && "text" in result) {
             for (const { origin } of lineage.filter(current)) policies.set(origin, { text: result.text, sha: row.responseSha256 });
+            if (terminalOwn) policies.set(terminalRobotsOrigin, { text: result.text, sha: row.responseSha256 });
           } else if (!result.ok && result.reason === "http_error" && result.status === 404) {
             for (const { origin } of lineage.filter(current)) policies.set(origin, { text: null, sha: null });
+            if (terminalOwn) policies.set(terminalRobotsOrigin, { text: null, sha: null });
           } else {
             const next = sameSiteRedirect(target.href, result);
             const destination = next ? new URL(next) : null;
@@ -170,12 +189,12 @@ export function observedCoverage(results: Result[]) {
   return coverageSchema.parse({ classicProviders, extendedProviders, completeJobPostingDomains, restrictedLinkedUnreadDomains, noneDomains, missing: required.filter((_, index) => groups[index].length === 0) });
 }
 export const receiptSchema = z.strictObject({ task: z.literal("SEARCH-careers-site-release"), session: sessionSchema, startedAt: z.string().datetime(), savedAt: z.string().datetime(),
-  mode: z.literal("local Express route; injected enabled dependency; public read-only guarded sources"), productionSwitch: z.literal(false), userAgent: z.literal(JOB_SOURCE_USER_AGENT),
+  mode: z.literal("local Express route; injected enabled dependency; public read-only guarded sources"), productionSwitch: z.boolean(), userAgent: z.literal(JOB_SOURCE_USER_AGENT),
   worldwideTimeoutRetry: z.literal("PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route"), sourceStart: sourceSchema, sourceEnd: sourceSchema.nullable(),
   completed: z.boolean(), guardedReadAttempts: z.number().int(), policyErrors: z.array(errorSchema), assertionErrors: z.array(z.string()), coverage: coverageSchema, results: z.array(resultSchema) });
 
 async function main() {
-  assert.equal(CAREERS_SITE_ENABLED, false, "Audit never changes or activates the production switch");
+  assert.equal(CAREERS_SITE_ENABLED, true, "The released switch is on; the audit records it and never changes it");
   const args = parseAuditArgs(process.argv.slice(2));
   const receiptUrl = new URL(`./${args.receipt}`, import.meta.url);
   const startedAt = new Date().toISOString();

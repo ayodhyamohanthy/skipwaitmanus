@@ -80,6 +80,7 @@ const GoalHowItWorks = lazy(() => import("./pages/goal/how-it-works/GoalHowItWor
 const Contact = lazy(() => import("./pages/Contact"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const SupportRoute = lazy(() => import("./pages/Support").then(module => ({ default: module.SupportRoute })));
+const Status = lazy(() => import("./pages/Status"));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 // One component for all three guides: it reads its own path, so adding a guide
 // is a new Route here and a new entry in @shared/publicRoutes.ts.
@@ -105,6 +106,8 @@ const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 // ADMIN-support-view (D-393): one person's whole state on one admin page.
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
+// FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
+const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -279,6 +282,7 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
+          <Route path="/status" component={Status} />
           <Route path="/guidelines" component={Guidelines} />
           <Route path="/what-is-skipwait" component={GuidePage} />
           <Route path="/for-employees" component={GuidePage} />
@@ -325,6 +329,7 @@ function Router() {
           <Route path="/admin/smoke" component={AdminSmoke} />
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
+          <Route path="/admin/feedback" component={AdminFeedback} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>
