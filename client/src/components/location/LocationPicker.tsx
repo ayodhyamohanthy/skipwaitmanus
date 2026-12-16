@@ -15,10 +15,12 @@ interface LocationPickerProps {
   placeholder?: string;
   describedBy?: string;
   counts?: Readonly<Record<string, number>>;
+  /** SEARCH-dual-bar-chips (D-477): sits inside the bar's one pill, so it draws no box of its own. */
+  embedded?: boolean;
 }
 
 /** Editable APG combobox: focus stays in the input and selection is always explicit. */
-export function LocationPicker({ id, value, onChange, label = "Location", placeholder = "City, country or Remote", describedBy, counts }: LocationPickerProps) {
+export function LocationPicker({ id, value, onChange, label = "Location", placeholder = "City, country or Remote", describedBy, counts, embedded = false }: LocationPickerProps) {
   const generated = useId();
   const inputId = id ?? generated;
   const listId = `${inputId}-places`;
@@ -51,7 +53,7 @@ export function LocationPicker({ id, value, onChange, label = "Location", placeh
       <GoalTextInput id={inputId} role="combobox" aria-label={label} aria-autocomplete="list" aria-haspopup="listbox"
         aria-expanded={open} aria-controls={open ? listId : undefined} aria-activedescendant={open && selected ? optionId(active) : undefined}
         describedBy={describedBy} autoComplete="off" maxLength={PREFERRED_LOCATION_MAX} placeholder={placeholder} value={value}
-        className="h-11 min-w-0 max-gdesk:h-12" onFocus={() => { setLookup(true); setOpen(true); }} onKeyDown={keyDown}
+        className={embedded ? "g-focus-inner h-12 min-w-0 rounded-none border-0 bg-transparent px-0" : "h-11 min-w-0 max-gdesk:h-12"} onFocus={() => { setLookup(true); setOpen(true); }} onKeyDown={keyDown}
         onCompositionStart={() => { setComposing(true); setActive(-1); }} onCompositionEnd={() => { setComposing(false); setOpen(true); }}
         onChange={event => { setLookup(true); onChange(event.target.value); setActive(-1); setOpen(true); }} />
       {value ? <GoalButton type="button" variant="ghost" touch="large" aria-label={`Clear ${label.toLowerCase()}`} onClick={() => { onChange(""); setActive(-1); input.current?.querySelector("input")?.focus(); }}>Clear</GoalButton> : null}
