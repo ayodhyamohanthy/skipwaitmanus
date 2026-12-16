@@ -37,7 +37,7 @@ beforeEach(() => { reset(); mocks.drizzle.mockImplementation(() => fixture.db); 
 
 describe("feedback persistence admission and immutable retries (SQL fixture, no lock simulation)", () => {
   it("preserves multilingual text and genuine signed-in identity/diagnostics opt-out", async () => {
-    expect(GIVE_FEEDBACK_ENABLED).toBe(false);
+    expect(GIVE_FEEDBACK_ENABLED).toBe(true);
     const result = await store().submit(body(), actor, now);
     expect(result).toEqual({ ok: true, publicRef: expect.stringMatching(/^FB-[1-9]\d{0,20}$/) });
     expect(fixture.rows(userFeedback)).toEqual([expect.objectContaining({ description: "検索が動かない 🙂", userId: null,
