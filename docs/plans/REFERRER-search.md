@@ -229,6 +229,8 @@ required CI and production application/checksum/schema/readiness remain unverifi
 
 ## Status
 
+RSEARCH-api: in progress — ZCode · 674a — 2026-12-16 — branch agent/queue/rsearch-api
+
 PRIVACY-azure-processor: Claude Code (cloud session) — 2026-12-16 — D-527: the owner approved the processor clause from the review above; it is added after the Cloudflare clause in `/privacy` §05, `updated` 16 Dec 2026, pinned in `trustPrivacy.test.tsx`. Live text follows the web deploy.
 
 RSEARCH-privacy-text: done — Claude Code (cloud session) — 2026-12-16 — D-526 records the owner's approval of the exact sentence above. Publication moves to `RSEARCH-release` (same pull request as the switch flip). The separate Azure processor clause was not approved and remains an owner question.
