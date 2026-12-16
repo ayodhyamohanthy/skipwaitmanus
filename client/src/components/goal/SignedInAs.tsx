@@ -50,7 +50,8 @@ export type SignedInRole = { line: string; phrase: string; twoRoles: boolean };
 export function signedInRoleOf(access: ReferrerAccessState): SignedInRole | null {
   if (access.status === "unverified") return { line: "Job seeker", phrase: "job seeker", twoRoles: false };
   if (access.status === "verified" || access.status === "code_required") {
-    const company = access.access.companyName?.trim() ?? "";
+    // Some existing fixtures mock only the verdict status; never crash or guess the company from it.
+    const company = (access as { access?: { companyName?: string | null } }).access?.companyName?.trim() || "";
     return {
       line: company ? `Job seeker and referrer · ${company}` : "Job seeker and referrer",
       phrase: company ? `job seeker and referrer at ${company}` : "job seeker and referrer",
