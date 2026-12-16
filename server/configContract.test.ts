@@ -242,7 +242,7 @@ describe("config contract", () => {
   it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
     const example = exampleKeys();
     const forwarded = new Set(workerPassthroughKeys());
-    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD"]) {
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_ADMIN_PASSWORD"]) {
       expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
       expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
     }
