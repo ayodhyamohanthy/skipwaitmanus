@@ -9,7 +9,9 @@ import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { apiFetch } from "@/lib/apiFetch";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { EMAIL_LINK_VERIFY_PATH } from "@shared/emailSignIn";
+import { EMAIL_LINK_VERIFY_PATH, PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
+import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
+import { canOfferPasswordSave, markFirstSignInDone } from "./passwordOfferPolicy";
 import { postSignInDestination } from "./signInCompletionNavigation";
 
 export const SEND_PATH = "/api/auth/workos/email-code/send";
@@ -28,7 +30,7 @@ async function postJson(path: string, payload: object): Promise<{ ok: boolean; s
   return { ok: res.ok, status: res.status, body: await res.json().catch(() => ({})) };
 }
 
-export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry, passwordLinkInline = !compact, fallbackPrimary = false }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void; /** D-440: false when "Use a password instead" lives under "More ways to sign in". */ passwordLinkInline?: boolean; fallbackPrimary?: boolean }) {
+export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, onUsePassword, compact = false, onCodeEntry, passwordLinkInline = !compact, fallbackPrimary = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED }: { returnTo: string; emailFieldId: string; passkeysEnabled: boolean; onUsePassword: () => void; compact?: boolean; onCodeEntry?: (entering: boolean) => void; /** D-440: false when "Use a password instead" lives under "More ways to sign in". */ passwordLinkInline?: boolean; fallbackPrimary?: boolean; passwordEveryoneEnabled?: boolean }) {
   const online = useOnlineStatus();
   const [stage, setStage] = useState<"email" | "code">("email");
   const [email, setEmail] = useState(() => rememberedSignInEmail("seeker"));
@@ -37,6 +39,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [workEmail, setWorkEmail] = useState(false);
+  const [savingEmail, setSavingEmail] = useState<string | null>(null);
   const cleanEmail = email.trim().toLowerCase();
 
   async function send(event?: FormEvent) {
@@ -57,10 +60,23 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     setBusy(true); setError("");
     try {
       const result = await postJson(EMAIL_LINK_VERIFY_PATH.s, { email: cleanEmail, code });
-      if (result.ok && result.body.signedIn) { rememberSignInEmail("seeker", email); window.location.assign(postSignInDestination({ plane: "seeker", method: "code", returnTo })); return; }
+      if (result.ok && result.body.signedIn) {
+        rememberSignInEmail("seeker", email);
+        const normalized = cleanEmail;
+        if (passwordEveryoneEnabled) {
+          markFirstSignInDone(normalized, "seeker");
+          if (canOfferPasswordSave(normalized, "seeker", Date.now())) { setSavingEmail(normalized); setBusy(false); return; }
+        }
+        window.location.assign(postSignInDestination({ plane: "seeker", method: "code", returnTo }));
+        return;
+      }
       setError(result.body.error || "That code could not be verified. Check the latest email and try again.");
     } catch { setError("We could not sign you in. Check your connection and try again."); }
     setBusy(false);
+  }
+
+  if (savingEmail) {
+    return <SavePasswordSheet email={savingEmail} plane="seeker" endpoint={SEEKER_PASSWORD_SAVE_PATH} onDone={() => { window.location.assign(postSignInDestination({ plane: "seeker", method: "code", returnTo })); }} />;
   }
 
   if (stage === "code") {

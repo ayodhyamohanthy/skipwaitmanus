@@ -50,6 +50,7 @@ export function parseEmailSignInHash(hash: string): EmailSignInLink | null {
 export const PASSWORD_EVERYONE_ENABLED = false;
 export const REFERRER_PASSWORD_SAVE_PATH = "/api/auth/password/referrer/save";
 export const REFERRER_PASSWORD_SIGN_IN_PATH = "/api/auth/password/referrer/sign-in";
+export const SEEKER_PASSWORD_SAVE_PATH = "/api/auth/password/seeker/save";
 
 const passwordEveryoneEmailSchema = z.string().trim().toLowerCase().max(320).email();
 const passwordEveryonePasswordSchema = z.string().min(1).max(256);
@@ -59,6 +60,11 @@ const passwordEveryoneReturnToSchema = z.string().max(2048).optional();
 export const referrerPasswordSaveRequestSchema = z.strictObject({ password: passwordEveryonePasswordSchema });
 export type ReferrerPasswordSaveRequest = z.infer<typeof referrerPasswordSaveRequestSchema>;
 export const referrerPasswordSaveSuccessSchema = z.strictObject({ ok: z.literal(true) });
+
+/** A seeker saves a password only from a session that just proved the personal email by code. */
+export const seekerPasswordSaveRequestSchema = z.strictObject({ password: passwordEveryonePasswordSchema });
+export type SeekerPasswordSaveRequest = z.infer<typeof seekerPasswordSaveRequestSchema>;
+export const seekerPasswordSaveSuccessSchema = z.strictObject({ ok: z.literal(true) });
 
 /** A returning referrer signs in with the work email and password; the username stays the work email. */
 export const referrerPasswordSignInRequestSchema = z.strictObject({
