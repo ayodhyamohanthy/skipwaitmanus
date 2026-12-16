@@ -22099,6 +22099,28 @@
         "server/jobExplorerRoutes.test.ts"
       ],
       "note": "15 Dec 15:31 alert: 503 on GET /api/jobs/:id in 50 ms, no job named. Not reproducible (120 requests, 101 distinct ids, all 200) and Sentry was unreachable from the browser, so the cause is not established. The real defect: a 5xx on a linked role showed 'This job is not in these results'. Now a retry, and the failure context carries the job id."
+    },
+    {
+      "row": "TECH-public-api-hosts",
+      "packet": "docs/plans/TECH-public-api-hosts.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-public-api-hosts",
+      "title": "The API answers on skipwait.tech as well as skipwait.me",
+      "tier": 1,
+      "lane": "tech-public-api-hosts",
+      "branch": "agent/instinct/tech-api-host",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-public-api-hosts.md",
+        "docs/plans/assignments.json",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "16 Dec 06:00 IST: skipwait.tech became the product's public site (Pages custom domain on the same project) but the Worker refused every host except skipwait.me, so /api/* 404ed there. The fix widens the host allowlist and registers the .tech routes; skipwait.me is unchanged. Sign-in returns to the host it started on for our own public hosts, so .tech does not bounce to .me."
     }
   ]
 }
