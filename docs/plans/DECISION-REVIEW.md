@@ -3225,6 +3225,7 @@ Re-rated against the goal (go-to global referral site, referred faster), entries
 | D-526 | 9/10 active | New: owner approved the referrer-search Privacy sentence; it is published with the switch flip, not before (D-153). |
 | D-527 | 9/10 active | New: Azure named as the database processor; 10 once the owner confirms the provider account matches. |
 | D-528 | 9/10 active | New: 10/10 bar with evidence links; 10 once `PROCESS-ten-gate` enforces it in CI. |
+| D-530 | 9/10 active | New: corrected chat-check Privacy sentence approved and published ahead of the flip at the owner's call; 10 after his final checks. |
 
 - Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence, approved the same day (D-526). Still open: the draft's Azure processor clause.
-- Cursor: next extant entry **D-529**; no wider audit claimed.
+- Cursor: next extant entry **D-531**; no wider audit claimed.
