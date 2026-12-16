@@ -1593,7 +1593,7 @@
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 1,
       "lane": "jobs-search-scale-migration",
-      "branch": "agent/queue/jobs-search-scale-migration",
+      "branch": "agent/queue/jobs-search-scale-migration-mirrors",
       "status": "todo",
       "syncedTo": "D-514",
       "dependsOn": [],
@@ -1609,7 +1609,7 @@
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.3 (D-501). Reserved 0154_catalog_jobs_search.sql; six nullable columns and exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill. SQL plus local/required-CI proof is the first checkpoint (GATE-migration-apply, e2e schema/apply-twice/preservation/partial-install/drift proof). Production apply/checksum/schema proof precedes the later drizzle/schema.ts and server/schemaReconcile.ts mirrors on this same unfinished row; SQL/proof and mirrors remain unverified. Added owns cover required tests/docs only.",
+      "note": "Packet §4.3 (D-501). 0155_catalog_jobs_search.sql merged as d4529ed88 (PR #2606) and production migrate-db applied it (`apply 0155_catalog_jobs_search.sql`, `migration gate passed: 1 applied`); the live check converged on d4529ed88. Fresh carrier (D-373 (6)): the remaining drizzle/schema.ts and server/schemaReconcile.ts mirrors, preserving explicit FULLTEXT metadata (never a BTREE surrogate or invalid .using('fulltext')) with focused tests and schema-consumer gates. Six nullable columns, exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill.",
       "epic": "JOBS-global-search"
     },
     {
