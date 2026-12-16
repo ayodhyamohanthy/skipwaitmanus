@@ -9,9 +9,14 @@ import { GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 
 export interface GoalPageContract {
   goalLine: string;
+  /** The page's own short browser title (WCAG 2.4.2). When given, document.title must carry it. */
+  title?: string;
 }
 
 const NEXT_STEP_SELECTOR = `section[aria-labelledby="${GOAL_NEXT_STEP_HEADING_ID}"]`;
+
+/** The static <title> every route started with: a page must never keep it. */
+const LANDING_DEFAULT_TITLE = "Get referred by a verified employee — skipwait.me";
 
 // Kit classes share no prefix (.credit-..., .plan-..., .work-...), so the set
 // is read from the stylesheet itself at test time instead of being guessed.
@@ -28,6 +33,16 @@ export function assertGoalPage(container: HTMLElement, contract: GoalPageContrac
   const actualLine = (h1s[0].textContent ?? "").trim();
   if (actualLine !== contract.goalLine) {
     throw new Error(`goal page: h1 is "${actualLine}", expected the goal line "${contract.goalLine}"`);
+  }
+
+  // WCAG 2.4.2: the page names itself. Every goal page sets a title distinct
+  // from the landing page default; the shell's page name is only a fallback.
+  const title = (typeof document !== "undefined" ? document.title : "").trim();
+  if (!title || title === LANDING_DEFAULT_TITLE) {
+    throw new Error(`goal page: document.title is "${title}", expected this page's own title`);
+  }
+  if (contract.title && !title.startsWith(`${contract.title} · `)) {
+    throw new Error(`goal page: document.title is "${title}", expected it to start with "${contract.title} · "`);
   }
 
   const regions = Array.from(container.querySelectorAll(NEXT_STEP_SELECTOR));
