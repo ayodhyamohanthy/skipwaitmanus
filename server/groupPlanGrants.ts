@@ -24,9 +24,9 @@ const hex = (...parts: Array<string | number>) => createHash("sha256").update(pa
 /** Same cycle identity as server/bandedSpend.ts, so reversal paths agree on the key. */
 export const groupCycleIdentity = (cycleKey: string) => hex("banded-cycle", cycleKey).slice(0, 16);
 export const groupGrantLedgerKey = (kind: "included" | "purchased", allocationId: string, providerTermKey: string, level: ReferralLevel) =>
-  `${kind === "included" ? "gg" : "gp"}:${hex("group-grant", allocationId, providerTermKey, level)}`;
+  `${kind === "included" ? "gg" : "gp"}:${hex("group-grant", allocationId, providerTermKey, level).slice(0, 32)}`;
 export const groupWithdrawalLedgerKey = (allocationId: string, providerTermKey: string, level: ReferralLevel) =>
-  `gx:${hex("group-withdraw", allocationId, providerTermKey, level)}`;
+  `gx:${hex("group-withdraw", allocationId, providerTermKey, level).slice(0, 32)}`;
 
 /** Keep a provider-derived key inside the receipt column and stable across replays. */
 function boundedKey(kind: "term" | "lot", parts: readonly string[]): string {
@@ -188,12 +188,12 @@ export function planGroupGrant(facts: GroupGrantFacts): GroupGrantPlan {
   if (allocation.state === "awaiting_payment" || allocation.paidAt === null || allocation.paymentComponentId === null) {
     return review("payment_unverified");
   }
-  const bound = facts.components.find(component => component.id === allocation.paymentComponentId);
-  if (!bound || bound.state !== "paid" || bound.paidAt === null) return review("payment_unverified");
   const planComponent = planComponentFor(facts);
   if (!planComponent || planComponent.providerSubscriptionId === null || planComponent.termStart === null || planComponent.termEnd === null) {
     return review("plan_term_missing");
   }
+  const bound = facts.components.find(component => component.id === allocation.paymentComponentId);
+  if (!bound || bound.state !== "paid" || bound.paidAt === null) return review("payment_unverified");
   const term: GroupGrantTerm = { start: planComponent.termStart, end: planComponent.termEnd, subscriptionId: planComponent.providerSubscriptionId };
   if (term.start.getTime() > now.getTime()) return { status: "deferred", reason: "term_not_started" };
   if (term.end.getTime() <= now.getTime()) return review("term_elapsed");
@@ -245,7 +245,8 @@ export function planGroupGrant(facts: GroupGrantFacts): GroupGrantPlan {
     }
     // Two seats may be funded by one component: both receipts point at it, and the
     // component must actually cover every live seat's selection.
-    const requested = facts.siblings.filter(sibling => fundedStates.includes(sibling.state))
+    const liveSeats = [...facts.siblings.filter(sibling => fundedStates.includes(sibling.state)), { state: allocation.state, extras: allocation.extras }];
+    const requested = liveSeats
       .flatMap(sibling => sibling.extras)
       .filter(selected => selected.level === extra.level)
       .reduce((sum, selected) => sum + selected.quantity, 0);
@@ -298,7 +299,7 @@ export function planGroupGrantWithdrawal(facts: GroupGrantFacts): GroupGrantWith
         providerTermKey: receipt.providerTermKey, cycleKey, previousIncludedRemaining: balance.includedRemaining });
       continue;
     }
-    const available = Math.max(0, receipt.grantedUnits - receipt.spentUnits - receipt.revokedUnits);
+    const available = Math.min(Math.max(0, receipt.grantedUnits - receipt.spentUnits - receipt.revokedUnits), Math.max(0, balance?.purchasedRemaining ?? 0));
     if (receipt.spentUnits > 0) shortfall = true;
     if (available === 0) continue;
     lines.push({ kind: "purchased", componentId: receipt.componentId, level: receipt.level, units: available,
