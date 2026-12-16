@@ -11,13 +11,15 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalListRow, GoalNextStep, 
 import { readApiJson } from "@/lib/apiResponse";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 import { applySeo } from "@/lib/seo";
+import { postRulesCountLabel } from "@/components/opportunities/PostRulesGate";
+import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { DiscoveryFrame } from "./DiscoveryFrame";
 import { GoalShareActions, GoalZeroActivityShare } from "./GoalShareActions";
 
 export const GOAL_PAGE = { goalLine: "See openings shared by verified employees." } as const;
 
 type OpportunityPoster = { kind: "firstName"; firstName: string } | { kind: "anonymous" };
-type Opportunity = { id: number; companyDomain: string; kind: "hiring_now" | "walk_in"; roleTitle: string; targetRoleUrl: string | null; location: string | null; walkInAt: string | null; walkInEndsAt: string | null; createdAt: string; isSponsored?: boolean; poster?: OpportunityPoster };
+type Opportunity = { id: number; companyDomain: string; kind: "hiring_now" | "walk_in"; roleTitle: string; targetRoleUrl: string | null; location: string | null; walkInAt: string | null; walkInEndsAt: string | null; createdAt: string; isSponsored?: boolean; poster?: OpportunityPoster; rules?: OpportunityAskRules | null; rulesVersion?: string | null };
 // The /api/partners row (same shape as the kit PartnerModuleCard reads; declared here so the page imports nothing from a kit file).
 type PartnerModuleRow = { id: number; partnerName: string; headline: string; description: string | null; ctaLabel: string; ctaUrl: string };
 type DirectoryCompany = { slug: string; name: string; domains: string[] };
@@ -197,6 +199,15 @@ export default function GoalWall() {
               <div className="flex gap-2"><dt className="text-g-ink-3">When</dt><dd className="text-g-ink">{whenLabel(selected)}</dd></div>
               {selected.location ? <div className="flex gap-2"><dt className="text-g-ink-3">Where</dt><dd className="text-g-ink">{selected.location}</dd></div> : null}
             </dl>
+            {selected.rules && selected.rules.length > 0 ? (
+              <div data-testid="wall-selected-rules" className="mt-4 grid gap-2 rounded-g-tile border border-g-hairline bg-g-surface-sunken p-3">
+                <p className="text-g-label text-g-ink">{postRulesCountLabel(selected.rules.length)}</p>
+                <ol className="grid gap-1 text-g-meta text-g-ink-2">
+                  {selected.rules.map((rule, index) => <li key={index}>{rule.text}</li>)}
+                </ol>
+                <a href="/report" className="w-fit text-g-meta text-g-ink-2 underline underline-offset-[3px]">Report rules</a>
+              </div>
+            ) : null}
             <div className="mt-4">
               <GoalButton variant="primary" onClick={() => useOpportunity(selected)} disabledReason={selected.targetRoleUrl ? undefined : "No role link to send"}>Request a referral</GoalButton>
             </div>
@@ -214,7 +225,7 @@ export default function GoalWall() {
             : <div key={item.opportunity.id} id={`opening-${item.opportunity.id}`} className="min-w-0">
                 <GoalListRow density="ask" selected={item.opportunity.id === selected.id} onSelect={() => setSelectedId(item.opportunity.id)}
                   title={item.opportunity.roleTitle}
-                  meta={`${placementLabel(item.opportunity)} · ${companyOf(item.opportunity.companyDomain)?.name ?? item.opportunity.companyDomain}`}
+                  meta={`${placementLabel(item.opportunity)} · ${companyOf(item.opportunity.companyDomain)?.name ?? item.opportunity.companyDomain}${item.opportunity.rules?.length ? ` · ${postRulesCountLabel(item.opportunity.rules.length)}` : ""}`}
                   footer={[item.opportunity.location, whenLabel(item.opportunity)].filter(Boolean).join(" · ")} />
               </div>)}
         </ul>

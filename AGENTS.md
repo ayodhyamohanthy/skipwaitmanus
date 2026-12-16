@@ -42,6 +42,16 @@ Agents always get the highest level with eligible work; inside a level, the orde
 
 Packet `docs/plans/PICKER-priority.md`.
 
+## Build speed recovery (D-520, owner, Dec 16 2026)
+
+The owner: "Start what you can do . Fix all issues". Four standing rules:
+- **Owner-blocked rows wait at `owner`, not at the top of the queue.** `P0-email-code-server` was parked there until the owner's action; D-525 (Dec 16) records it (Testmail proof passed, the `otp_send` read authorized) and the row is back in the queue.
+- **Another worktree's unsaved work never blocks a takeover the picker handed you.** Save it with `node scripts/salvage-worktree.mjs <path>` (that folder is never touched), work in your own detached worktree and push with `git push origin HEAD:<branch>`. Never report the row blocked for it.
+- **A merged pull request is already done.** Never open a pull request only to set `status: done` or record evidence; put the evidence in your `--report` note.
+- **Documentation lands through a red live release.** While D-212 lights 4-7 are red, a pull request that changes only documentation may land; runtime stays held except the registered fix, and a red main still holds everything but its fix.
+
+The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the dated program notes in [`docs/PROGRAMS.md`](./docs/PROGRAMS.md). Packet: `docs/plans/PICKER-speed-dec16.md`.
+
 ## Saved-account sign-in from the first visit, and referrers' fears answered (D-510, D-511, owner, Dec 10 2026)
 
 **Signed-out seekers** get the device's own prompt on arrival: their SkipWait passkey where one exists, otherwise Google One Tap/FedCM "Continue as <email>". Then Face ID or a fingerprint is offered for next time. The prompt shows at most once per visit and stays quiet for 14 days after a dismissal. This is the owner's say-so on the login rule and amends D-172 (2). Referrers still get only their work-email passkey (D-030, D-408). Rows `AUTH-device-auto-prompt` and `-release`; packet `docs/plans/AUTH-device-auto-prompt.md`.
@@ -68,76 +78,6 @@ The owner's end goal: "all global jobs to be able to be fetched freely be it by 
 ## No date gates on release (D-497, owner, Dec 9 2026)
 
 The owner: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No row waits for a calendar date, a number of days, a watch period, a pilot window, the go-live gate or a second release word. A release row flips its switch as soon as its own proof passes on the exact commit, and is done when the flip is verified live. The 24-hour Sentry watch follows the flip as monitoring and keeps nothing open; the rollback is the switch. Required CI, each row's proof, the money, privacy and identity rules and the owner's reserved list (D-434 (3)) are unchanged.
-
-## Two-sided mutual quality rating & ratio check (D-478)
-
-`docs/plans/TRUST-two-sided-scoring.md` registers five file-owned v1.1 rows
-(`TRUST-scoring-contracts`, `TRUST-scoring-migration`, `TRUST-scoring-backend`,
-`TRUST-scoring-ui`, `TRUST-scoring-release`) behind `TRUST_SCORING_ENABLED = false`.
-Referrers are scored on confirmed referrals vs corroborated landed interviews plus
-follow-through/response speed; seekers are scored on decided referral requests vs
-landed interviews plus pitch readiness (`D-457` excludes waiting/unclaimed sends and
-uses non-blocking pre-send readiness checks above a `3`-sample floor). Private by
-default (`D-019(e)`), no public leaderboards or paid rank boosts (`D-104`), no
-referrer payouts (`D-055`). Planning is not runtime, migration or live proof.
-
-## Erasure completion recovery (D-436, D-200 unblock)
-
-`docs/plans/PRIVACY-erasure-recovery.md` registers contracts, additive migration
-and durable runtime/delivery repair before the retained erasure release. The
-existing probe reproduces premature and duplicate completion notices. Confirm
-identity removal before notification, preserve compatible progress logs and
-reconcile uncertain sends without blind retry. The switch stays off; provider
-retention, founder-named test account and all release acceptance gates remain.
-Planning is not a runtime fix, migration, legal exemption or activation proof.
-
-## Board-discovery execution planning (D-465, D-200 unblock)
-
-`docs/plans/SEARCH-board-discovery.md` preserves the original builder/carrier and
-scope, adding four rows: migration first, then provider catalog, integration and
-release. Wikidata enumeration is refused; bounded Common Crawl/SQL work proceeds
-independently. The switch stays off; planning is not runtime or migration proof.
-
-## Private outcome execution planning (D-426)
-
-`docs/plans/OUTCOME-tracking.md` registers six file-owned v1.1 children then
-retained release. Reports require proven referral, remain private unless
-explicitly shared, and never alter lifecycle, money, document access or email.
-Only seeker-consented company buckets meeting three-seeker/three-referrer floors
-are public. `shared/referralOutcomes.ts` supplies strict contracts, canonical replay
-bytes and latest-first privacy projections, with `REFERRAL_OUTCOMES_ENABLED=false`.
-No route, database model, migration or activation is supplied by that child.
-
-## Public request-sharing execution (D-427/D-430)
-
-The v1 packet `docs/plans/SHARE-waiting-request.md` registers six file-owned
-contract/migration/storage/API/UI/QA children before its retained release row.
-Public links expose only company/safe role and confer no review or routing
-rights; native work-code verification, private review and charging apply.
-Creation starts off. This is planning, not runtime, migration or activation proof.
-
-The December 7 storage ruling permits owner-confirmed company/safe-role facts
-from a proven native pending company request while its backing job stays private;
-ambiguous sources deny. `SHARE-storage` owns the prerequisite internal contract
-correction and query/source regressions; public-job exclusions and native
-work-code, review and charging rules remain authoritative.
-
-## Reasons-coach execution (D-426/D-428/D-430)
-
-`docs/plans/REASONS-coach-release.md` registers five file-owned contracts,
-migration, durable-store, provider-route and UI-QA children before release.
-The existing coach stays dark; durable free-only admission, sole-provider/data
-terms, verified migration and scoped switch authority remain release gates.
-This packet changes no runtime baseline, provider setting or spending permission.
-
-## Optional browser-push execution (D-427/D-435)
-
-`docs/plans/PUSH-notifications.md` registers six file-owned v1 contracts,
-migration, backend, lifecycle-integration, web and QA children before release.
-Payload-free delivery uses the existing worker and authenticated safe preview;
-device consent, rolling caps, quiet hours and access-change cancellation are
-separate from unchanged email. The switch starts off. Planning is not runtime,
-migration, key provisioning, legal approval or real-device delivery proof.
 
 ## Who decides, and toward what (D-434, owner, Dec 1 2026)
 
@@ -249,15 +189,6 @@ Money rules in `docs/DECISIONS.md`:
 
 8. **Proof before "done" (founder, Oct 22 2026: "Don't give me a word, give me some kind of proof"; "Make this as a rule").** Nothing is reported done, ready or verified without proof the founder can see: a screenshot, or log or command output, from a real test run before handover (for UI, captures at 1280 and 390 from a clean browser; for server work, a real request or CI run link). Anything without that proof is labelled "unverified" in the report.
 9. **Subtasks, not whole priorities (D-223, Oct 27).** Split every priority into rows that one agent finishes alone. Each row has its own branch, lane, `owns` (the files it may touch), its parent as `epic`, and `dependsOn` only on rows whose output it needs. Each lands by itself on green required CI, behaviour-preserving or behind a switch that starts off, and the parent's release row turns the switch on after review. Split by owned files, never by step, and keep the hot shared files in as few rows as possible.
-
-## Referrer candidate search contracts (D-460/D-475)
-
-`shared/referrerSearch.ts` defines versioned consent snapshots, strict anonymous
-job-fact projections, complete canonical-person own-employer/block proof and
-bounded interest admission/transitions. Acceptance reuses the existing creator's
-candidate fields and confirmed allocation; schemas alone do not prove its runtime
-call or transaction. `REFERRER_SEARCH_ENABLED=false`; no route, migration,
-notification, money or UI activation. Handoff: `docs/plans/REFERRER-search.md`.
 
 ## 0. Active program (read first): goal-focused product build (D-120, D-150)
 - **North-star goal (owner, Oct 14 2026):** SkipWait becomes the go-to, preferred **global** site for job referrals — and gets people referred **faster**. Every task, design and decision must be justified by how it moves that goal.
@@ -383,7 +314,7 @@ notification, money or UI activation. Handoff: `docs/plans/REFERRER-search.md`.
 - **Defensive UI states:** Every product UI handles loading, zero-data/empty, error, and network-failure states explicitly.
 
 ## 6. SkipWait system overview map
-The real route/state/command map is the living system map below. Update it in the same atomic commit whenever routes, state patterns, owning modules, or primary commands change. Placeholder Next.js/Supabase paths do not apply. Primary commands are `pnpm dev`, `pnpm check`, `pnpm test`, `pnpm build`, and `./scripts/sync-check.sh`; global contracts live in `@shared/` and persistence contracts in `@drizzle/schema.ts`.
+The real route/state/command map is the living system map in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) (D-520). Update it in the same atomic commit whenever routes, state patterns, owning modules, or primary commands change. Placeholder Next.js/Supabase paths do not apply. Primary commands are `pnpm dev`, `pnpm check`, `pnpm test`, `pnpm build`, and `./scripts/sync-check.sh`; global contracts live in `@shared/` and persistence contracts in `@drizzle/schema.ts`.
 
 ## What this is
 Mobile-first PWA: a job seeker posts one job URL + resume; only verified
@@ -508,10 +439,8 @@ add that exact path and reason to the plan, check ownership/conflicts, then edit
   passing without the required binding is not proof the container received it.
 
 ## Living system map
-Keep this section concise and current in the same atomic commit whenever a route
-group, state machine, owning module, or validation command changes. Do not copy
-every endpoint here; record the active boundary and its source of truth.
 
+<<<<<<< HEAD
 | Surface / active routes | Owner and state pattern |
 |---|---|
 | Client routes and page states | `client/src/App.tsx`, `client/src/pages/`; React Query owns server state, explicit loading/empty/error states, no fabricated records |
@@ -584,6 +513,9 @@ full local gate; `node scripts/design-token-audit.mjs` plus desktop/mobile pixel
 checks for product UI; `scripts/verify-cloudflare-container-release.sh` for the
 canonical exact-release gate. Add focused endpoint scripts and deterministic
 fixtures beside each feature instead of relying on this list alone.
+=======
+Moved verbatim to [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) by D-520 (Dec 16 2026) so this file stays small enough to load in every session. Read it before touching a route, state machine, owning module or validation command, and update it there in the same atomic commit. Any packet that says "the system map in `AGENTS.md`" means that file.
+>>>>>>> origin/main
 
 ## Non-obvious invariants (learned the hard way)
 1. Session JWTs embed `appId` from `VITE_APP_ID`; `verifySession` rejects empty
@@ -815,25 +747,6 @@ Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COM
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
-## Owner-registered follow-ups, Oct 22
+## Program registrations (moved)
 
-registered by owner Ayu, coordinator unavailable, Oct 22. Scoped owner exception to D-083/D-134 registration authority for PR #462 (`PREMIUM-total-label`) and PR #463 (`D-067-outbox-fixture-repair`) only. Both packets are registered together immediately after the two live regressions that newer D-149 puts first; all pre-existing rows retain their order and content. Normal origin/main picker claims, full exact-candidate gate, GitHub CI and independent Tier 1 review still apply. Neither implementation nor production operations are authorized by registration alone. See the two packets for owned paths and evidence.
-
-### Owner merge-policy amendment, Oct 23, 2026
-
-The scoped amendment in `docs/DECISIONS.md` supersedes repeating a full local gate solely because main moves. Conflict-free docs/registry integrations with no runtime delta use focused checks and required CI; Tier 2/3 need no separate review (D-200 (4), owner Oct 24), Tier 1 keeps its one independent review. Runtime PRs use supported GitHub merge/queue with actual required merge-result CI, never historical-head CI or a bypass. Employee-decline credits remain spent under D-147; phone-file/history holds remain unchanged.
-
-
-Scoped Oct 23 founder exception for one manual claim only: see docs/DECISIONS.md, section "Scoped founder manual-claim exception, Oct 23, 2026". Applies only to PICKER-review-independence by Forge · fd06 after the attestation is committed and published; reviews and every other hold remain unchanged.
-
-## Current Group Plan build direction (Oct 31)
-
-The [owner direction](docs/plans/GROUP-bulk-oct31.md) covers candidate email lists, initial seats and later
-one-seat additions, an institution-only 10% discount, payment-verified allocations and activation emails.
-The [execution split](docs/plans/GROUP-plan-split.md) registers file-owned slices through recovery and
-candidate-approved on-behalf sending. It preserves the existing account, ledger, privacy and referral creator;
-payment never grants identity or application consent. `GROUP-terms` carries one commercial question batch;
-other slices build with switches off and refuse unresolved payable quotes. Required CI applies without an
-independent-review/model gate (D-370). No Group sales activation, new price, real payment or recipient email is
-authorized by packet registration. Sources: `phonemsg-01M6892F33T035JZSAA1917NKY`,
-`phonemsg-01M6896AS74F9S9T45Y9M9FY75`.
+The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.

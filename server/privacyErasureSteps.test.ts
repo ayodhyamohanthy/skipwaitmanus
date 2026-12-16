@@ -282,6 +282,24 @@ describe("database erasure port", () => {
     expect(await db.listProviderAccounts(subject)).toEqual(["user_01B", "user_01A"]);
   });
 
+  it("lists owned feedback screenshot operation keys for deletion (D-472/§7)", async () => {
+    const db = await port();
+    selects.feedbackScreenshotUploads = [[{ uploadId: "u1" }], []];
+    selects.feedbackScreenshotOperations = [[{ uploadId: "u1", objectKey: "feedback-screenshots/2026-12/u1_abcdef12.png", providerUploadId: null, terminalEvidence: "completed" }]];
+    const keys = await db.listStoredObjects(subject);
+    expect(keys).toContain("feedback-screenshots/2026-12/u1_abcdef12.png");
+  });
+
+  it("deletes owned feedback rows after cleanup but never deletes screenshot/operation receipts (D-472/§7)", async () => {
+    const db = await port();
+    await db.forgetStoredDocuments(subject);
+    const tables = writes().filter(op => op.kind === "delete").map(op => op.table);
+    expect(tables).toContain("userFeedback");
+    expect(tables).not.toContain("feedbackScreenshotUploads");
+    expect(tables).not.toContain("feedbackScreenshotOperations");
+    expect(tables).not.toContain("feedbackStatusWrites");
+  });
+
   it("sends the completion email to the newest verified alias, falling back to the person's verified address", async () => {
     selects.verifiedLoginAliases = [[{ email: "ana@acme.com" }], []];
     selects.canonicalPeople = [[{ email: "ana@example.com" }]];

@@ -45,6 +45,7 @@ import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { useReachTelemetry } from "./explore/reachTelemetry";
 import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
@@ -64,6 +65,7 @@ export default function Explore() {
   const phone = !useIsDesktop();
   const search = useSearch();
   const directory = useCompanyDirectory();
+  const recordReach = useReachTelemetry();
   const companies = directory.data?.companies;
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
@@ -125,6 +127,9 @@ export default function Explore() {
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
   const selectCompany = (slug: string) => {
+    // Shared by Find, directory rows and job-result actions: count only here,
+    // not again in the nested openJobLink/findCompany callbacks.
+    if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
     if (formCompany.current !== slug) {
       formCompany.current = slug;
@@ -177,7 +182,7 @@ export default function Explore() {
   const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
   const universalCommit = typeahead && companySearch.status === "ready"
     ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
-      ?? (companySearch.suggestions.length === 1 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
+      ?? (companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
       ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
   // An enabled commit must always do something (N6): the one remaining no-op is
@@ -272,6 +277,9 @@ export default function Explore() {
           open={drawerOpen}
           onOpenChange={closeDrawer}
           company={company}
+          postRules={composer.postRules}
+          postRuleAnswers={composer.postRuleAnswers}
+          onPostRuleChange={composer.onPostRuleChange}
           context={composer.sent ? null : composer.context}
           signedIn={composer.signedIn}
           url={composer.url}
@@ -321,7 +329,7 @@ export default function Explore() {
           <div data-testid="search-dual-bar" className="mt-3 flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus gdesk:flex-row gdesk:items-stretch">
             <div className="relative min-w-0 flex-1">
               {typeahead ? (
-                <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} />
+                <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
               ) : (
                 <div data-testid="goal-search-input" className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
@@ -460,12 +468,13 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void }) {
+function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered, onSubmit }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void; onSubmit?(): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
   // A discovered (worldwide, not-in-directory) candidate the seeker picked; it confirms before acting.
   const [confirm, setConfirm] = useState<DiscoveredCompany | null>(null);
+  const recordReach = useReachTelemetry();
   const tracked = useRef<string | null>(null);
   const { suggestions, discovered, query } = search;
   // Only Explore knows whether the directory also has no row for the query.
@@ -487,16 +496,27 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   }, [query, options.length, noMatch]);
 
   const choose = (option: (typeof options)[number]) => {
+    if (value.trim()) {
+      if (option.kind === "directory") recordReach({ kind: "directory", slug: option.item.slug });
+      else if (option.item.reachWitness) recordReach({ kind: "discovered", domain: option.item.domain, witness: option.item.reachWitness });
+    }
     if (option.kind === "directory") onOpen(option.item.slug);
     else setConfirm(option.item);
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") { setDismissed(true); setConfirm(null); setActive(-1); return; }
+    if (event.key === "Enter") {
+      // B8 (D-490): Enter takes the highlighted suggestion, else the top match, else runs the search.
+      event.preventDefault();
+      if (open && active >= 0) choose(options[active]);
+      else if (open && options.length > 0) choose(options[0]);
+      else onSubmit?.();
+      return;
+    }
     if (!open) return;
     if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.min(index + 1, options.length - 1)); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
-    else if (event.key === "Enter" && active >= 0) { event.preventDefault(); choose(options[active]); }
   };
 
   return (
