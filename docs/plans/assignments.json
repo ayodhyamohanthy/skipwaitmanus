@@ -4960,9 +4960,11 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "scripts/e2e-server.mjs",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Models only after production migration proof. Three logical updates/person/rolling 24h, quiet hours, three devices, durable generation/attempt fencing and no resend after uncertainty. Zero-body VAPID using installed jose; pinned approved endpoint fetch, no p256dh/auth storage. Declare blank secret contracts/passthrough; do not provision or activate. Integration owns source and access-changing hot files.",
+      "note": "Models only after production migration proof. One logical update per canonical person per UTC day (D-475), quiet hours, three devices, durable generation/attempt fencing and no resend after uncertainty. Zero-body VAPID using installed jose; pinned approved endpoint fetch, no p256dh/auth storage. Declare blank secret contracts/passthrough; do not provision or activate. Integration owns source and access-changing hot files.",
       "epic": "PUSH-notifications"
     },
     {
