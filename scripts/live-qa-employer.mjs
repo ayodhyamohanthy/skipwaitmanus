@@ -489,7 +489,7 @@ export async function runEmployerQa({
   };
   const captureWallPage = async (page, viewport) => {
     await gotoAndWait(page, "/wall");
-    try { await visible(page.getByText(summary.opening.roleTitle, { exact: true })); } catch { fail("opening_missing_from_wall_page"); }
+    try { await visible(page.getByText(summary.opening.roleTitle, { exact: true }).first()); } catch { fail("opening_missing_from_wall_page"); }
     await capture(page, viewport, "opening", "opening-wall");
   };
   const verifyMyOpenings = async (page, viewport, expectLive) => {
@@ -554,7 +554,7 @@ export async function runEmployerQa({
         if (!companyParsed.success) fail("company_page_malformed");
         if (!companyParsed.data.opportunities.some(row => row.id === created.id && row.roleTitle === roleTitle)) fail("opening_missing_from_company_page_api");
         await gotoAndWait(desktopPage, `/explore/${slug}`);
-        try { await visible(desktopPage.getByText(roleTitle, { exact: true })); } catch { fail("opening_missing_from_company_page"); }
+        try { await visible(desktopPage.getByText(roleTitle, { exact: true }).first()); } catch { fail("opening_missing_from_company_page"); }
         await capture(desktopPage, desktopViewport, "opening", "opening-company-page");
         summary.opening.companyPage = { status: "verified", slug };
       }
@@ -566,7 +566,7 @@ export async function runEmployerQa({
       await captureWallPage(phonePage, phoneViewport);
       if (summary.opening.companyPage.status === "verified") {
         await gotoAndWait(phonePage, `/explore/${summary.opening.companyPage.slug}`);
-        try { await visible(phonePage.getByText(roleTitle, { exact: true })); } catch { fail("opening_missing_from_company_page"); }
+        try { await visible(phonePage.getByText(roleTitle, { exact: true }).first()); } catch { fail("opening_missing_from_company_page"); }
         await capture(phonePage, phoneViewport, "opening", "opening-company-page");
       }
 
