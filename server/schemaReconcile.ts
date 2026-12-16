@@ -10,6 +10,8 @@ import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_
 import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
 import { REASONS_COACH_ENABLED } from "../shared/reasonsCoach";
 import { REASONS_COACH_SCHEMA, validateReasonsCoachSchema } from "./reasonsCoachSchemaValidation";
+import { PUSH_STORAGE_BLUEPRINT } from "../shared/pushNotificationStorage";
+import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
 
 const feedbackDialect = new MySqlDialect();
 const feedbackSql = (value: SQL) => {
@@ -135,6 +137,88 @@ async function validateFeedbackSchemaGroup(db: FeedbackSchemaReader, schema: typ
         const expectedExpression = feedbackSchemaCheckExpression(check.expression), row = actual[0];
         return { key: `check:${expected.name}.${check.name}`, ok: actual.length === 1 && row !== undefined && row.ENFORCED === "YES"
           && expectedExpression !== null && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === expectedExpression };
+      }),
+    ];
+  });
+}
+
+// PUSH-backend (D-427/D-435, 0143): read-only readiness for the four locked
+// push tables. SELECT-only metadata reads; a failed or drifted definition keeps
+// readiness off. Supplemental ENUM guards are required but their AST is not
+// re-derived here; the migration's own strict guard owns that exact text.
+const PUSH_SUPPLEMENTAL_CHECKS: Readonly<Record<string, readonly string[]>> = {
+  webPushSubscriptions: ["web_push_subscriptions_enum_ck"],
+  webPushEvents: ["web_push_events_enum_ck"],
+  webPushDeliveries: ["web_push_deliveries_enum_ck"],
+};
+const pushNormalizedType = (sqlType: string) => feedbackSqlType(sqlType.replace(/\s+CHARACTER SET \w+\s+COLLATE \w+/i, ""));
+export async function validatePushSchema(db: FeedbackSchemaReader): Promise<Array<{ key: string; ok: boolean }>> {
+  const schema = Object.values(PUSH_STORAGE_BLUEPRINT);
+  const names = sql.join(schema.map(table => sql`${table.tableName.toLowerCase()}`), sql`, `);
+  const [rawTables] = await db.execute(sql`SELECT TABLE_NAME,ENGINE,TABLE_TYPE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const tables = z.array(feedbackTableRow).max(schema.length).parse(rawTables);
+  const [rawColumns] = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,ORDINAL_POSITION,DATETIME_PRECISION,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const columns = z.array(feedbackColumnRow).max(128).parse(rawColumns);
+  const [rawIndexes] = await db.execute(sql`SELECT TABLE_NAME,INDEX_NAME,COLUMN_NAME,SEQ_IN_INDEX,NON_UNIQUE,SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const indexes = z.array(feedbackIndexRow).max(128).parse(rawIndexes);
+  const [rawForeignKeys] = await db.execute(sql`SELECT k.TABLE_NAME,k.CONSTRAINT_NAME,k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,k.ORDINAL_POSITION,r.DELETE_RULE,r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND LOWER(k.TABLE_NAME) IN (${names}) AND k.REFERENCED_TABLE_NAME IS NOT NULL`);
+  const foreignKeys = z.array(feedbackForeignKeyRow).max(32).parse(rawForeignKeys);
+  const [rawChecks] = await db.execute(sql`SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,t.ENFORCED,c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.CONSTRAINT_TYPE='CHECK' AND LOWER(t.TABLE_NAME) IN (${names})`);
+  const constraints = z.array(feedbackCheckRow).max(64).parse(rawChecks);
+  return schema.flatMap(expected => {
+    const matchingTables = tables.filter(row => feedbackSame(row.TABLE_NAME, expected.tableName));
+    const belongs = (row: { TABLE_NAME: string }) => feedbackSame(row.TABLE_NAME, expected.tableName);
+    const expectedColumns = Object.entries(expected.columns).map(([name, column], position) => ({ name, ...column, ordinal: position + 1 }));
+    const expectedIndexes = [
+      { name: "PRIMARY", columns: expected.primaryKey, unique: true },
+      ...expected.indexes,
+    ];
+    const expectedChecks = [
+      ...expected.checks.map(check => ({ name: check.name, expression: check.expression as string | null })),
+      ...(PUSH_SUPPLEMENTAL_CHECKS[expected.tableName] ?? []).map(name => ({ name, expression: null })),
+    ];
+    return [
+      { key: `push:table:${expected.tableName}`, ok: matchingTables.length === 1 && matchingTables[0] !== undefined
+        && feedbackSame(matchingTables[0].ENGINE ?? "", "InnoDB") && matchingTables[0].TABLE_TYPE === "BASE TABLE" },
+      { key: `push:definition:${expected.tableName}.columns`, ok: columns.filter(belongs).length === expectedColumns.length },
+      ...expectedColumns.map(column => {
+        const matches = columns.filter(row => belongs(row) && feedbackSame(row.COLUMN_NAME, column.name));
+        const actual = matches[0];
+        const expectedType = pushNormalizedType(column.sqlType);
+        const ascii = /COLLATE ascii_bin$/i.test(column.sqlType);
+        return { key: `push:definition:${expected.tableName}.${column.name}`, ok: matches.length === 1 && actual !== undefined
+          && feedbackSqlType(actual.COLUMN_TYPE) === expectedType && actual.IS_NULLABLE === (column.nullable ? "YES" : "NO")
+          && actual.COLUMN_DEFAULT === (column.default ?? null) && actual.EXTRA.toLowerCase() === ""
+          && actual.ORDINAL_POSITION === column.ordinal
+          && actual.DATETIME_PRECISION === (expectedType === "datetime(3)" ? 3 : null)
+          && (!ascii || (actual.CHARACTER_SET_NAME === "ascii" && actual.COLLATION_NAME === "ascii_bin")) };
+      }),
+      { key: `push:definition:${expected.tableName}.indexes`, ok: indexes.filter(belongs).length === expectedIndexes.reduce((sum, index) => sum + index.columns.length, 0) },
+      ...expectedIndexes.map(index => {
+        const actual = indexes.filter(row => belongs(row) && feedbackSame(row.INDEX_NAME, index.name)).sort((left, right) => left.SEQ_IN_INDEX - right.SEQ_IN_INDEX);
+        return { key: `push:definition:${expected.tableName}.${index.name}`, ok: actual.length === index.columns.length && index.columns.every((column, position) => {
+          const row = actual[position];
+          return row !== undefined && feedbackSame(row.COLUMN_NAME ?? "", column) && row.SEQ_IN_INDEX === position + 1
+            && row.NON_UNIQUE === (index.unique ? 0 : 1) && row.SUB_PART === null;
+        }) };
+      }),
+      { key: `push:definition:${expected.tableName}.foreignKeys`, ok: foreignKeys.filter(belongs).length === expected.foreignKeys.length },
+      ...expected.foreignKeys.map(key => {
+        const matches = foreignKeys.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, key.name));
+        const actual = matches[0];
+        return { key: `push:definition:${expected.tableName}.${key.name}`, ok: matches.length === 1 && actual !== undefined && actual.ORDINAL_POSITION === 1
+          && feedbackSame(actual.COLUMN_NAME, key.columns[0] ?? "") && feedbackSame(actual.REFERENCED_TABLE_NAME, key.targetTable)
+          && feedbackSame(actual.REFERENCED_COLUMN_NAME, key.targetColumns[0] ?? "")
+          && actual.DELETE_RULE === key.onDelete
+          && (actual.UPDATE_RULE === key.onUpdate || key.onUpdate === "RESTRICT" && actual.UPDATE_RULE === "NO ACTION") };
+      }),
+      { key: `push:definition:${expected.tableName}.checks`, ok: constraints.filter(belongs).length === expectedChecks.length },
+      ...expectedChecks.map(check => {
+        const actual = constraints.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, check.name));
+        const row = actual[0];
+        const normalizedExpected = check.expression === null ? null : feedbackSchemaCheckExpression(check.expression);
+        return { key: `push:check:${expected.tableName}.${check.name}`, ok: actual.length === 1 && row !== undefined && row.ENFORCED === "YES"
+          && (check.expression === null || (normalizedExpected !== null && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === normalizedExpected)) };
       }),
     ];
   });
@@ -1583,6 +1667,11 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       checks.push(...await validateSessionRevocationsSchema(db));
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
+      // Validate the four push tables whenever any exists (a partial install fails) or push is on;
+      // schemas without migration 0143 keep their existing readiness contract unchanged.
+      if (WEB_PUSH_ENABLED || Object.values(PUSH_STORAGE_BLUEPRINT).some(table => tables.has(table.tableName.toLowerCase()))) {
+        checks.push(...await validatePushSchema(db));
+      }
       const feedbackOperationsPresent = FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA.some(table => tables.has(table.name.toLowerCase()));
       if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         // An operation receipt depends on the entire original group, even while off.
