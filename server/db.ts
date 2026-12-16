@@ -134,7 +134,7 @@ import { assertReferrerDmGateOpen, loadReferrerDmGate } from "./dmReferrerGate";
 import { DM_FOLLOW_REQUIRED, DM_FOLLOW_REQUIRED_ERROR } from "../shared/directMessages";
 import { decideAdminReferralApproval } from "./adminReferralApproval";
 import { REFERRER_DOCUMENT_ACCESS_STATUSES, actorAcceptanceEventOn, grantFromJoin, isAcceptingReferrer, isReferrerDocumentAccessActive, isReferrerDocumentAccessStatus, openAcceptanceDocumentGrantTx } from "./referrerDocumentAccess";
-import { directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
+import { boardTokenMatches, directEmployerDomainFromTargetUrl, employerCandidatesFromJobPageHtml, hostedEmployerCandidatesFromTargetUrl, hostedJobBoardIdentityFromTargetUrl, isHostedJobPlatform, officialEmployerDomainsFromJobPageHtml, publicEmployerPageUrls, verifiedEmployerDomainFromCandidates, verifiedEmployerDomainFromProtectedHostedListing, verifiedRedirectEmployerDomain, type EmployerDomainResolution, type EmployerResolutionOptions } from "./employerRouting";
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
@@ -1738,15 +1738,21 @@ async function resolveEmployerFromTargetUrl(targetRoleUrl: string): Promise<Empl
   if (!db) throw new Error("Database unavailable");
   const board = hostedJobBoardIdentityFromTargetUrl(targetRoleUrl);
   if (board) {
-    const sourceRows = await db.select({ domain: companyDomains.domain, companyName: companies.name, provider: companyJobSources.provider, boardToken: companyJobSources.boardToken })
+    // A link copied from an Ashby board keeps the org's display capitalisation
+    // (`jobs.ashbyhq.com/ElevenLabs/...`) while the source row stores the lower-case slug.
+    // Look for the exact token first, then for the lower-case one, and accept either only
+    // when boardTokenMatches confirms the two name the same board.
+    const tokenQuery = (token: string) => db.select({ domain: companyDomains.domain, companyName: companies.name, provider: companyJobSources.provider, boardToken: companyJobSources.boardToken })
       .from(companyJobSources)
       .innerJoin(companies, eq(companies.id, companyJobSources.companyId))
       .innerJoin(companyDomains, eq(companyDomains.companyId, companies.id))
-      .where(and(eq(companyJobSources.provider, board.provider), eq(companyJobSources.boardToken, board.boardToken), eq(companyJobSources.status, "verified"), eq(companies.status, "listed")))
+      .where(and(eq(companyJobSources.provider, board.provider), eq(companyJobSources.boardToken, token), eq(companyJobSources.status, "verified"), eq(companies.status, "listed")))
       .orderBy(desc(companyDomains.isPrimary), asc(companyDomains.id)).limit(1);
-    const source = sourceRows[0];
-    // The database's collation may fold case; source tokens themselves remain exact.
-    if (source?.provider === board.provider && source.boardToken === board.boardToken) {
+    const accepted = (row: { provider: string; boardToken: string } | undefined) => Boolean(row && row.provider === board.provider && boardTokenMatches(row.boardToken, board.boardToken));
+    let source = (await tokenQuery(board.boardToken))[0];
+    const lowered = board.boardToken.trim().toLowerCase();
+    if (!accepted(source) && lowered !== board.boardToken) source = (await tokenQuery(lowered))[0];
+    if (source && accepted(source)) {
       return { domain: source.domain.toLowerCase(), evidence: "verified-job-source", companyName: source.companyName };
     }
   }
