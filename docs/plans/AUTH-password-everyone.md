@@ -1,6 +1,8 @@
 # Email and password from the second sign-in, for seekers and referrers (D-494)
 
-**Owner, Dec 9 2026 (explicit say-so on the founder-locked login rule):** "let both users sign with username and password from second time. because browsers save username and password and users just move fast. currently otp is friction (work emails should be checked in background)".
+**Owner, Dec 9 2026 (explicit say-so on the founder-locked login rule):** "let both users sign with username and password from second time. because browsers save username and password and users just move fast. currently otp is friction ( work emails should be checked in background)".
+
+**Synced to D-495 (biometrics first), D-497 (no date gates) and D-510 (arrival prompt), Dec 16 2026 (D-519).** The device's face or fingerprint passkey comes first and the password is the fallback. `AUTH-passkey-first` built and merged the biometric step and the "Sign in with Face ID / fingerprint" button; this row adds the saved password where that step cannot run or was declined. Items 2 and 3 and the release row below say how.
 
 ## The person's moment
 
@@ -17,7 +19,11 @@
    - Seekers keep social sign-in, or email with code and link.
    - Referrers keep the work-email code with link.
    - The first code is what proves the email, so it is never skipped.
-2. **Right after a successful first sign-in, offer to save a password.**
+2. **After a successful first sign-in, offer to save a password only where the passkey step does not run (D-495 (2)).**
+   - The biometric step from `AUTH-passkey-first` comes first. The password sheet is offered only:
+     - on a device or browser with no platform authenticator, including unsupported and in-app browsers; or
+     - right after the person picks "Not now" on the biometric step.
+   - It is never shown after a passkey was just created. Each visit shows at most one biometric step and one password sheet.
    - Show one sheet, "Save a password so next time is one tap", with:
      - a hidden-but-present `autocomplete="username"` field holding the email;
      - a password field with `autocomplete="new-password"`;
@@ -25,9 +31,11 @@
    - On save, the browser offers to remember the pair.
    - "Not now" means it is offered again at the next code sign-in, at most once a week.
    - Settings always has "Set or change password".
-3. **The second time onward, password first.**
-   - The sign-in page shows email + password, using `autocomplete="username"` and `current-password` so browser autofill fills both.
-   - "Email me a code instead" stays one tap away.
+3. **The second time onward, the passkey comes first, then the password (D-495 (3)).**
+   - A device that holds a SkipWait passkey shows the primary "Sign in with Face ID / fingerprint" button from `AUTH-passkey-first` above the email field. Password and code are the fallbacks below it.
+   - Without a passkey on the device, the sign-in page leads with email + password. It uses `autocomplete="username"` and `current-password`, so browser autofill fills both.
+   - "Email me a code instead" stays one tap away in both cases.
+   - The arrival prompt (`AUTH-device-auto-prompt`, D-510) never offers a password. The password lives only on the sign-in form.
    - For referrers this is the referrer sign-in (`/sign-in` with "Give a referral", `/referrer`, `/referrer-setup`, `/referrer-home`, `/verify`). The username is the **work email** and the session is the same work-email account the code would open: same canonical person, same company. A referrer still never signs in to referrer surfaces with a personal email, social login or a password on a personal address (D-030 rest unchanged).
    - Forgot password goes through the existing reset flow, by email to that address.
 4. **The work email is checked in the background, not at every sign-in.**
@@ -52,6 +60,8 @@
 ## Rows
 
 ### `AUTH-password-everyone` (Tier 1)
+
+`AUTH-passkey-first` owns the same `client/src/pages/goal/sign-in/` files. Whichever row lands second merges main and keeps both changes (D-314). The passkey button stays first and the password fields sit below it.
 
 Build behind `PASSWORD_EVERYONE_ENABLED = false` in `shared/emailSignIn.ts` (source constant, no environment override in production).
 
@@ -81,9 +91,9 @@ Steps:
   - a bounce means stale;
   - the day-25 email is sent once.
 - Captures at 1280 and 390:
-  - the save sheet;
+  - the save sheet, on a device without a platform authenticator and after "Not now" on the biometric step;
   - the browser's save prompt, from a real Chromium run;
-  - the password-first page;
+  - the sign-in page on a device without a passkey (password first) and with one (passkey button first, password below);
   - the "Confirm you still work at" state.
 
 ### `AUTH-password-everyone-release` (Tier 1)
@@ -97,7 +107,7 @@ Steps:
   4. sign in by autofill;
   5. date the work email back 26 days and see the email;
   6. date it back 31 days and see the confirm step.
-- Watch 24 hours of sign-in events. Roll back by setting the switch to false.
+- The flip ships as soon as this proof passes on the exact commit. The 24-hour watch of sign-in events follows the flip as monitoring and holds nothing open (D-497). Roll back by setting the switch to false.
 
 ## Not changed
 

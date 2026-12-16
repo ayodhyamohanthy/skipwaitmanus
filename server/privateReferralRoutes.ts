@@ -1,6 +1,7 @@
 import { setRetryAfter } from "./retryAfter";
 import { ASK_RECONFIRM_ENABLED, askReconfirmBodySchema, askReconfirmParamsSchema, askReconfirmResponseSchema } from "../shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "../shared/moneyCopy";
+import { PASS_REOPENED_EMAIL_LINE } from "../shared/alertCopy";
 import { AskReconfirmError, VouchAnswerConflict, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, type VouchBasis } from "../shared/referralVouch";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
@@ -27,7 +28,7 @@ import { answerCodeLimit } from "./_core/otpCheckAnswer";
 import type { OtpVerifyResult } from "./workEmailOtp";
 import { createDecipheriv } from "node:crypto";
 import express, { type Express, type Request, type Response as ExpressResponse } from "express";
-import { validatePrivateDocument } from "./documentValidation";
+import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK, validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
 import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
@@ -79,11 +80,17 @@ type Account = Pick<User, "id" | "openId"> & Partial<Pick<User, "role" | "canoni
 type EmailAddress = { emailAddress: string; verification?: { status?: string } | null };
 type Identity = { account: Account; primaryEmail?: EmailAddress | null; emailAddresses?: EmailAddress[] };
 type Attachment = { id: number; fileName: string; mimeType: string; fileSize: number; fileKey?: string };
+type ResumeUploadSession = {
+  id: string; fileName: string; mimeType: string; expectedSize: number; receivedSize: number; nextChunkIndex: number;
+  status: "active" | "finalizing" | "completed" | "failed"; attachmentId: number | null;
+  chunks: Array<{ chunkIndex: number; storageKey: string; byteSize: number }>;
+};
 type PrivateNotification = { id: number; category: "referral" | "message" | "status" | "system"; title: string; body: string; readAt: Date | null; createdAt: Date; kind?: string | null; refId?: number | null };
 
 export type PrivateReferralRouteDeps = {
   resolveIdentity: (req: Request) => Promise<Identity | undefined>;
   dataUrlToBuffer: (dataUrl: string) => Buffer;
+  uploadActiveContentCheck?: boolean;
   sanitizeDocumentName: (fileName: string) => string;
   storagePut: (key: string, data: Buffer, mimeType: string) => Promise<{ key: string }>;
   storageGetSignedUrl: (key: string) => Promise<string>;
@@ -96,7 +103,7 @@ export type PrivateReferralRouteDeps = {
   createReferralAttachment: (ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   getAccessibleReferralAttachment: (userId: number, attachmentId: number) => Promise<(Attachment & { ownerId: number; referrerId?: number | null; referralRequestId?: number | null }) | undefined>;
   createResumeUploadSession?: (ownerId: number, input: { sessionId?: string; fileName: string; mimeType: string; expectedSize: number }) => Promise<{ id: string }>;
-  getResumeUploadSession?: (ownerId: number, sessionId: string) => Promise<{ id: string; fileName: string; mimeType: string; expectedSize: number; receivedSize: number; nextChunkIndex: number; status: "active" | "finalizing" | "completed" | "failed"; attachmentId: number | null; chunks: Array<{ chunkIndex: number; storageKey: string; byteSize: number }> } | undefined>;
+  getResumeUploadSession?: (ownerId: number, sessionId: string) => Promise<ResumeUploadSession | undefined>;
   appendResumeUploadChunk?: (ownerId: number, input: { sessionId: string; chunkIndex: number; storageKey: string; byteSize: number }) => Promise<{ nextChunkIndex: number; receivedSize: number; alreadyStored: boolean }>;
   claimResumeUploadFinalization?: (ownerId: number, sessionId: string, finalizationOwner: string) => Promise<{ outcome: "missing" | "claimed" | "finalizing" | "completed"; session?: { attachmentId: number | null } }>;
   clearUnattachedResumeUploads?: (ownerId: number) => Promise<{ cleared: number; fileKeys: string[] }>;
@@ -255,12 +262,12 @@ export type PrivateReferralRouteDeps = {
   revokeCreditedPaymentCredits?: (adminUserId: number, paymentId: number, note?: string) => Promise<{ paymentId: number; creditsRevoked: boolean; tokenCount: number; userId: number; role: string; provider: string; amount: number; currency: string }>;
   getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; recordedAt: Date }>;
   listAdminApprovalQueue?: (limit?: number) => Promise<unknown[]>;
-  resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
+  resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
   listJobs?: (input: { query?: string; location?: string }) => Promise<Array<Partial<typeof jobs.$inferSelect>>>;
   listSavedRoles?: (userId: number) => Promise<unknown[]>;
   setSavedRole?: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
   listUsersAdmin?: (limit?: number) => Promise<unknown[]>;
-  setUserSuspended?: (userId: number, suspended: boolean) => Promise<{ userId: number; suspended: boolean }>;
+  setUserSuspended?: (userId: number, suspended: boolean, options?: { reason?: string }) => Promise<{ userId: number; suspended: boolean }>;
 };
 
 /** A database driver message (query text and bound params) must never reach a client. */
@@ -363,15 +370,23 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   const isOpaqueReviewLinkToken = (value: string) => /^[a-zA-Z0-9]{32,64}$/.test(value);
   const passReasonOf = (body: unknown): string | null | undefined => { const value = (body as { passReason?: unknown } | undefined)?.passReason; return value === undefined || value === null ? null : isPassReasonCode(value) ? value : undefined; };
   const isOneClickDeclineReason = (value: unknown): value is "role_not_a_fit" | "cannot_support" | "timing" => value === "role_not_a_fit" || value === "cannot_support" || value === "timing";
-  const createPrivateAttachment = async (identity: Identity, fileName: string, mimeType: string, buffer: Buffer, fileKey?: string) => {
-    const validated = validatePrivateDocument({ fileName, mimeType, buffer });
-    const key = fileKey || (await deps.storagePut(`${privateDocumentPrefix(identity)}${Date.now()}-${deps.sanitizeDocumentName(validated.fileName)}`, buffer, validated.mimeType)).key;
-    const attachment = await deps.createReferralAttachment(identity.account.id, { fileName: validated.fileName, fileKey: key, mimeType: validated.mimeType, fileSize: validated.fileSize });
-    record({ actorUserId: identity.account.id, action: "document.uploaded", outcome: "success", resourceType: "attachment", resourceId: attachment.id, metadata: { mimeType: validated.mimeType, fileSize: validated.fileSize } });
-    return { id: attachment.id, fileName: validated.fileName, mimeType: validated.mimeType, fileSize: validated.fileSize, url: `/api/documents/${attachment.id}` };
-  };
+  const uploadedDocument = ({ id, fileName, mimeType, fileSize }: Attachment) =>
+    ({ id, fileName, mimeType, fileSize, url: `/api/documents/${id}` });
   const persistPrivateDocument = async (identity: Identity, fileName: string, mimeType: string, buffer: Buffer) => {
-    return createPrivateAttachment(identity, fileName, mimeType, buffer);
+    const prepared = await preparePrivateDocument({ fileName, mimeType, buffer }, deps.uploadActiveContentCheck);
+    const path = `${privateDocumentPrefix(identity)}${Date.now()}-${deps.sanitizeDocumentName(prepared.fileName)}`;
+    const { key } = await deps.storagePut(path, prepared.buffer, prepared.mimeType);
+    const file = { fileName: prepared.fileName, mimeType: prepared.mimeType, fileSize: prepared.fileSize };
+    const { id } = await deps.createReferralAttachment(identity.account.id, { ...file, fileKey: key });
+    record({ actorUserId: identity.account.id, action: "document.uploaded", outcome: "success", resourceType: "attachment", resourceId: id, metadata: { mimeType: file.mimeType, fileSize: file.fileSize } });
+    return uploadedDocument({ id, ...file });
+  };
+  const uploadError = (res: ExpressResponse, error: unknown) => {
+    if (error instanceof DocumentValidationError) return res.status(error.status).json({ error: error.message });
+    if (error instanceof Error && /^Resume upload data is (incomplete|invalid)$/.test(error.message)) {
+      return res.status(400).json({ error: error.message });
+    }
+    return res.status(500).json({ error: "We could not upload that document. Please try again." });
   };
   const workflowPrefixes = ["/api/company-referrals", "/api/documents", "/api/opportunities", "/api/personal-invites", "/api/referrer-fast-track", "/api/referral-share-cards", "/api/smart-pitch", "/api/credits", "/api/notifications", "/api/privacy", "/api/admin", "/api/chargebee"];
   const normalizedWorkflowRoute = (path: string) => path.replace(/\/\d+(?=\/|$)/g, "/:id").slice(0, 160);
@@ -636,7 +651,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!fileName || !mimeType || !dataUrl) return res.status(400).json({ error: "Document details are required" });
       const buffer = deps.dataUrlToBuffer(dataUrl);
       res.status(201).json(await persistPrivateDocument(identity, fileName, mimeType, buffer));
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not upload that document. Please try again."; const isValidationError = /PDF|Word|PNG|JPEG|document type|smaller than/i.test(message); res.status(/smaller than 10 MB/i.test(message) ? 413 : isValidationError ? 400 : 500).json({ error: message }); }
+    } catch (error) { uploadError(res, error); }
   });
   app.post("/api/documents/raw", rawDocumentBody, async (req, res) => {
     try {
@@ -646,7 +661,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const mimeType = (req.header("content-type") || "").split(";", 1)[0]?.trim() || "";
       if (!fileName || !privateDocumentMimeTypes.includes(mimeType) || !Buffer.isBuffer(req.body)) return res.status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
       res.status(201).json(await persistPrivateDocument(identity, fileName, mimeType, req.body));
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not upload that document. Please try again."; const isValidationError = /PDF|Word|PNG|JPEG|document type|smaller than/i.test(message); res.status(/smaller than 10 MB/i.test(message) ? 413 : isValidationError ? 400 : 500).json({ error: message }); }
+    } catch (error) { uploadError(res, error); }
   });
   app.post("/api/documents/opaque", legacyDocumentBody, async (req, res) => {
     try {
@@ -654,7 +669,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const { fileName, mimeType, encryptedContent, encryptionKey, initializationVector } = req.body as { fileName?: string; mimeType?: string; encryptedContent?: string; encryptionKey?: string; initializationVector?: string };
       if (!fileName || !mimeType || !privateDocumentMimeTypes.includes(mimeType)) return res.status(400).json({ error: "Use a PDF, Word document, PNG, or JPEG resume" });
       res.status(201).json(await persistPrivateDocument(identity, fileName, mimeType, opaqueDocumentBuffer({ encryptedContent, encryptionKey, initializationVector })));
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not upload that document. Please try again."; const isValidationError = /PDF|Word|PNG|JPEG|document type|smaller than|upload data/i.test(message); res.status(/smaller than 10 MB/i.test(message) ? 413 : isValidationError ? 400 : 500).json({ error: message }); }
+    } catch (error) { uploadError(res, error); }
   });
   app.get("/api/documents/debug/upload-starts", async (req, res) => { try { const identity = await deps.resolveIdentity(req); if (!identity) return res.status(401).json({ error: "Sign in to inspect your upload attempts" }); const starts = await deps.listMyUploadStarts?.(identity.account.id, new Date(Date.now() - 15 * 60 * 1000)) ?? []; res.set("Cache-Control", "private, no-store"); res.json({ starts }); } catch { res.status(500).json({ error: "Upload diagnostics are unavailable" }); } });
   app.post("/api/documents/uploads", async (req, res) => {
@@ -683,37 +698,74 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store"); res.json(progress);
     } catch (error) { const message = error instanceof Error ? error.message : "We could not save this resume fragment"; res.status(/invalid|incomplete|out of order|too large/i.test(message) ? 400 : 500).json({ error: message }); }
   });
+  const prepareChunks = async (session: ResumeUploadSession) => {
+    const pieces = await Promise.all(session.chunks.map(async (chunk, index) => {
+      if (chunk.chunkIndex !== index) throw new Error("Resume upload chunks are incomplete");
+      if (deps.storageGetBytes) {
+        const bytes = await deps.storageGetBytes(chunk.storageKey).catch(() => undefined);
+        if (!bytes) throw new Error("Resume upload fragment was not found");
+        return Buffer.from(bytes);
+      }
+      const signedUrl = await deps.storageGetSignedUrl(chunk.storageKey);
+      const response = await fetch(signedUrl).catch(() => undefined);
+      if (!response?.ok) throw new Error("Resume upload fragment was not found");
+      return Buffer.from(await response.arrayBuffer());
+    }));
+    const buffer = Buffer.concat(pieces);
+    if (buffer.length !== session.expectedSize) throw new Error("Resume upload size could not be verified");
+    return preparePrivateDocument({ fileName: session.fileName, mimeType: session.mimeType, buffer }, deps.uploadActiveContentCheck);
+  };
+  const replayUpload = async (res: ExpressResponse, ownerId: number, session: ResumeUploadSession) => {
+    const { attachmentId: id, fileName, mimeType, expectedSize } = session;
+    if (!id) return res.status(404).json({ error: "This private upload is no longer available" });
+    // An image may have been normalized before a rollback. Its transport size is not authoritative.
+    if (mimeType === "image/png" || mimeType === "image/jpeg") {
+      const attachment = await deps.getAccessibleReferralAttachment(ownerId, id);
+      if (attachment?.ownerId !== ownerId || attachment.id !== id) return res.status(404).json({ error: "This private upload is no longer available" });
+      return res.status(201).json(uploadedDocument(attachment));
+    }
+    return res.status(201).json(uploadedDocument({ id, fileName, mimeType, fileSize: expectedSize }));
+  };
   app.post("/api/documents/uploads/:sessionId/complete", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req); if (!identity) return res.status(401).json({ error: "Sign in to upload documents securely" });
       if (!deps.getResumeUploadSession || !deps.claimResumeUploadFinalization || !deps.completeResumeUploadSession) return res.status(503).json({ error: "Private uploads are temporarily unavailable" });
-      const initialSession = await deps.getResumeUploadSession(identity.account.id, req.params.sessionId); if (!initialSession) return res.status(404).json({ error: "This private upload is no longer available" });
-      let session: typeof initialSession | undefined = initialSession;
-      if (session.status === "completed" && session.attachmentId) return res.status(201).json({ id: session.attachmentId, fileName: session.fileName, mimeType: session.mimeType, fileSize: session.expectedSize, url: `/api/documents/${session.attachmentId}` });
+      const ownerId = identity.account.id;
+      const session = await deps.getResumeUploadSession(ownerId, req.params.sessionId);
+      if (!session) return res.status(404).json({ error: "This private upload is no longer available" });
+      if (session.status === "completed") return await replayUpload(res, ownerId, session);
       if ((session.status !== "active" && session.status !== "finalizing") || session.receivedSize !== session.expectedSize || session.chunks.length !== session.nextChunkIndex) return res.status(400).json({ error: "Your resume upload is incomplete. Please retry it." });
+      // Reject an active upload before taking its lease. A concurrent finalizer keeps its lease first.
+      const checkFirst = session.status === "active" && (deps.uploadActiveContentCheck ?? UPLOAD_ACTIVE_CONTENT_CHECK);
+      const prepared = checkFirst ? await prepareChunks(session) : undefined;
       const finalizationOwner = `${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-      const claim = await deps.claimResumeUploadFinalization(identity.account.id, session.id, finalizationOwner);
+      const claim = await deps.claimResumeUploadFinalization(ownerId, session.id, finalizationOwner);
       if (claim.outcome === "missing") return res.status(404).json({ error: "This private upload is no longer available" });
-      if (claim.outcome === "completed") { session = await deps.getResumeUploadSession(identity.account.id, session.id); if (session?.attachmentId) return res.status(201).json({ id: session.attachmentId, fileName: session.fileName, mimeType: session.mimeType, fileSize: session.expectedSize, url: `/api/documents/${session.attachmentId}` }); }
+      if (claim.outcome === "completed") {
+        const completed = await deps.getResumeUploadSession(ownerId, session.id);
+        if (!completed) return res.status(404).json({ error: "This private upload is no longer available" });
+        return await replayUpload(res, ownerId, completed);
+      }
       if (claim.outcome === "finalizing") {
-        const sessionId = initialSession.id;
-        for (let attempt = 0; attempt < 40; attempt += 1) { await new Promise(resolve => setTimeout(resolve, 50)); session = await deps.getResumeUploadSession(identity.account.id, sessionId); if (session?.status === "completed" && session.attachmentId) return res.status(201).json({ id: session.attachmentId, fileName: session.fileName, mimeType: session.mimeType, fileSize: session.expectedSize, url: `/api/documents/${session.attachmentId}` }); }
+        for (let attempt = 0; attempt < 40; attempt += 1) {
+          await new Promise(resolve => setTimeout(resolve, 50));
+          const current = await deps.getResumeUploadSession(ownerId, session.id);
+          if (current?.status === "completed") return await replayUpload(res, ownerId, current);
+        }
         return res.status(409).json({ error: "Your resume is still finishing. Retry completion." });
       }
-      if (!session) return res.status(404).json({ error: "This private upload is no longer available" });
-      const pieces = await Promise.all(session.chunks.map(async (chunk, index) => {
-        if (chunk.chunkIndex !== index) throw new Error("Resume upload chunks are incomplete");
-        if (deps.storageGetBytes) { const bytes = await deps.storageGetBytes(chunk.storageKey).catch(() => undefined); if (!bytes) throw new Error("Resume upload fragment was not found"); return Buffer.from(bytes); }
-        const signedUrl = await deps.storageGetSignedUrl(chunk.storageKey); let response: Response; try { response = await fetch(signedUrl); } catch { throw new Error("Resume upload fragment was not found"); }
-        if (!response.ok) throw new Error("Resume upload fragment was not found"); return Buffer.from(await response.arrayBuffer());
-      }));
-      const buffer = Buffer.concat(pieces); if (buffer.length !== session.expectedSize) throw new Error("Resume upload size could not be verified");
-      const validated = validatePrivateDocument({ fileName: session.fileName, mimeType: session.mimeType, buffer });
-      const permanentKey = `${privateDocumentPrefix(identity)}uploads/${session.id}/${deps.sanitizeDocumentName(validated.fileName)}`;
-      const stored = await deps.storagePut(permanentKey, buffer, validated.mimeType);
-      const attachment = await deps.completeResumeUploadSession(identity.account.id, session.id, finalizationOwner, { fileName: validated.fileName, fileKey: stored.key, mimeType: validated.mimeType, fileSize: buffer.length });
-      res.status(201).json({ ...attachment, url: `/api/documents/${attachment.id}` });
-    } catch (error) { const message = error instanceof Error ? error.message : "We could not finish your resume upload"; res.status(/incomplete|size|PDF|Word|PNG|JPEG|document type/i.test(message) ? 400 : /still finishing|lease changed/i.test(message) ? 409 : 500).json({ error: message }); }
+      const { fileName, mimeType, fileSize, buffer } = prepared ?? await prepareChunks(session);
+      const permanentKey = `${privateDocumentPrefix(identity)}uploads/${session.id}/${deps.sanitizeDocumentName(fileName)}`;
+      const stored = await deps.storagePut(permanentKey, buffer, mimeType);
+      const attachment = await deps.completeResumeUploadSession(ownerId, session.id, finalizationOwner, { fileName, fileKey: stored.key, mimeType, fileSize });
+      res.status(201).json(uploadedDocument(attachment));
+    } catch (error) {
+      if (error instanceof DocumentValidationError) return res.status(error.status).json({ error: error.message });
+      const message = error instanceof Error ? error.message : "";
+      if (message === "Resume upload chunks are incomplete" || message === "Resume upload size could not be verified") return res.status(400).json({ error: message });
+      if (/still finishing|lease changed/i.test(message)) return res.status(409).json({ error: "Your resume is still finishing. Retry completion." });
+      res.status(500).json({ error: message === "Resume upload fragment was not found" ? message : "We could not finish your resume upload" });
+    }
   });
   app.delete("/api/documents/draft", async (req, res) => {
     try { const identity = await deps.resolveIdentity(req); if (!identity) return res.status(401).json({ error: "Sign in to clear your private draft" }); if (!deps.clearUnattachedResumeUploads) return res.status(503).json({ error: "Draft cleanup is temporarily unavailable" }); const result = await deps.clearUnattachedResumeUploads(identity.account.id); record({ actorUserId: identity.account.id, action: "document.draft_cleared", outcome: "success", resourceType: "attachment", metadata: { cleared: result.cleared } }); res.json({ cleared: result.cleared }); }
@@ -734,15 +786,27 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       record({ actorUserId: identity.account.id, action: "document.accessed", outcome: "success", resourceType: "attachment", resourceId: attachmentId, metadata: { access: "authorized" } });
       res.set("Cache-Control", "private, no-store");
       res.set("X-Content-Type-Options", "nosniff");
+      const inline = req.query.view === "inline";
+      if (inline && attachment.mimeType !== "application/pdf") return res.status(415).send("Only PDFs can be opened here. Use Download for this file.");
+      if (inline && !deps.storageGetBytes) return res.status(503).send("We could not open this PDF. Use Download or try again.");
       const safeName = String(attachment.fileName || "document").replace(/[\r\n"\\]/g, "_");
-      res.set("Content-Disposition", `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`);
+      const disposition = `${inline ? "inline" : "attachment"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
       if (deps.storageGetBytes) {
         const bytes = await deps.storageGetBytes(attachment.fileKey || "").catch(() => undefined);
         if (!bytes) return res.status(404).send("Document not found");
+        const buffer = Buffer.from(bytes);
+        if (inline) {
+          // Only a validated PDF may be served inline. Never hand a preview off to a signed storage URL.
+          try { validatePrivateDocument({ fileName: safeName, mimeType: "application/pdf", buffer }); }
+          catch { return res.status(415).send("We could not open this PDF. Use Download for this file."); }
+        }
+        res.set("Content-Disposition", disposition);
         res.set("Content-Type", attachment.mimeType || "application/octet-stream");
-        return res.send(Buffer.from(bytes));
+        return res.send(buffer);
       }
-      const url = await deps.storageGetSignedUrl(attachment.fileKey || ""); res.redirect(307, url);
+      const url = await deps.storageGetSignedUrl(attachment.fileKey || "");
+      res.set("Content-Disposition", disposition);
+      return res.redirect(307, url);
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); res.status(502).send("We could not retrieve that document. Please try again."); }
   });
   app.get("/api/privacy/export", async (req, res) => {
@@ -1606,7 +1670,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null, ...(vouchBasis ? { vouchBasis } : {}) });
       record({ actorUserId: identity.account.id, action: `company_referral.one_click_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: requestId, companyDomain: result.companyDomain, metadata: { declineReason: result.declineReason ?? null } });
       if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
-      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. Your ask is open again to other verified employees there.</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
+      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
       res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This referral request can no longer be reviewed"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/verify your work email|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
@@ -1630,7 +1694,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (result.revision === undefined && deps.consumeReferrerReviewEmailLink) await deps.consumeReferrerReviewEmailLink(identity.account.id, linkToken);
       record({ actorUserId: identity.account.id, action: `company_referral.email_one_click_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: link.requestId, companyDomain: result.companyDomain, metadata: { declineReason: result.declineReason ?? null } });
       if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
-      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. Your ask is open again to other verified employees there.</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
+      if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. ${PASS_REOPENED_EMAIL_LINE}</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
       res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This private review link is unavailable"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/private review link|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
@@ -1952,8 +2016,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (typeof req.body?.suspended !== "boolean") return res.status(400).json({ error: "State whether the account should be suspended" });
       if (userId === identity.account.id && req.body.suspended) return res.status(400).json({ error: "You cannot suspend your own administrator account" });
       if (!deps.setUserSuspended) return res.status(503).json({ error: "User suspension is unavailable right now" });
-      const user = await deps.setUserSuspended(userId, req.body.suspended);
-      const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 500) : undefined;
+      const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) || undefined : undefined;
+      const user = await deps.setUserSuspended(userId, req.body.suspended, note ? { reason: note } : undefined);
       record({ actorUserId: identity.account.id, action: req.body.suspended ? "admin.user_suspended" : "admin.user_unsuspended", outcome: "success", resourceType: "user", resourceId: userId, metadata: { note: typeof note === "string" ? note : null } });
       res.set("Cache-Control", "private, no-store");
       res.json({ user });

@@ -45,6 +45,17 @@ export function normalizedEmployerKey(value: string) {
   return value.toLowerCase().replace(/&/g, " and ").replace(legalSuffixes, " ").replace(/[^a-z0-9]/g, "").trim();
 }
 
+/**
+ * A token copied from a job link and the token stored on a verified source name the same
+ * board when they differ only in ASCII case. Ashby keeps org slugs lower-case in the source
+ * row while the copied link keeps the org's display capitalisation, so
+ * `jobs.ashbyhq.com/ElevenLabs/...` must reach the `elevenlabs` board row. The comparison
+ * stays exact: only case is ignored, so no other token can match.
+ */
+export function boardTokenMatches(storedToken: string, urlToken: string) {
+  return storedToken.trim().toLowerCase() === urlToken.trim().toLowerCase();
+}
+
 export function isHostedJobPlatform(hostname: string) {
   const host = normalizedHost(hostname);
   return hostedJobPlatforms.some(platform => isHostOrSubdomain(host, platform));

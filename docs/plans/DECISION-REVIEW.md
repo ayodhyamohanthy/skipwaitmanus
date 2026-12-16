@@ -2817,6 +2817,43 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 - Action: execute D-373 (6) on the existing build row, retain the release dependency and source false flag, and clear only the obsolete dependency report through the official route. Human: a seeker/referrer opening a job wants original duties and fears stale or mismatched text; effort reduction (Fogg B = MAP) and uncertainty reduction (Hirsh, Mar & Peterson 2012, `docs/PSYCHOLOGY.md`) require actual readable content and honest fallback. Strongest counterargument: a fresh carrier supplies no missing runtime; source, provider, UI, exact CI and canonical acceptance remain explicit unfinished work. No new policy, D-ID, price, money, identity, schema, dependency, legal, provider setting or activation.
 - Cursor: D-278; historical qualifications and prior review debt remain. This is not a platform-wide or full-description 10/10 acceptance claim.
 
+## December 9, 2026 — RSEARCH-migration, Codex GPT-6 · f089
+
+Receipt: main `464147b669` through integrated `6402db2e4f`; D-460/D-475 and
+D-476–D-490, current AGENTS/BRIEF/PRD/BUILD_CONTINUITY and the prior claim-only
+carrier checked. PR #2408 source `aa03a26a42`; integrated `681a52df36` passed
+[CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091):
+372 journeys, including ten new MySQL migration cases and apply-twice (zero on
+run 2), all unit shards, typecheck and build. Final docs-head CI and production
+migration/checksum/readiness remain unverified; discovery stays off.
+
+Latest window: D-481–D-490 each **8/10** as an execution direction, pending its
+own named release proof; D-485's actual provider request and D-486's limited
+phone evidence are not expanded here. D-460/D-475 **9/10**, requiring explicit
+consent, current exclusions/blocks, native request charging and private interests.
+No new policy or owner-reserved choice. Top five current rows checked:
+PROCESS-git-stdout-bounds (D-480), AUDIT-domain-family-routing,
+AUDIT-talent-own-employer, AUDIT-upload-active-content and its release (D-490).
+The former is **9/10** pending actual bounded-reader proof; the four audit rows
+are **9/10** pending red-first repairs and their release checks. None is complete
+because it is registered. The migration's measured ENOBUFS is not a task block.
+
+Twenty oldest extant entries at cursor D-278 reviewed under current amendments:
+D-278, D-279, D-281–D-286, D-288, D-290–D-300. Each is **9/10** as a bounded
+source/history constraint, with obsolete model/review/owner-routing holds
+superseded by D-348/D-370/D-434/D-475. D-278's accepted-context privacy,
+D-281's coverage-neutral cost, D-283's scratch cleanup, D-290's user grant,
+D-293/D-298's exact-head CI, and D-297's time-bounded OTP safety remain active
+verification duties. Do not revive historical role gates, refund copy or a
+stale carrier. No decision is reopened or owner approval inferred.
+
+Human: an employed seeker fears discovery by their employer; explicit consent,
+opaque grants and current-access checks serve autonomy and uncertainty reduction
+(Ryan & Deci 2000; Hirsh, Mar & Peterson 2012, docs/PSYCHOLOGY.md). Strongest
+counterargument: a correct table does not prove anonymity or an API journey.
+Action: persist only empty additive storage, retain false switch, require actual
+production SQL proof before runtime consumers. No price, legal, login, spending,
+provider, dependency or public-copy change. Cursor: D-301.
 
 ### 2026-12-09, GPT-6.1 Sol · 8c8e (company sign-in continuation)
 
@@ -2964,6 +3001,14 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 - Action: record the required standing review only; no new product policy, decision ID or owner-reserved proposal. Strongest counterargument: green source code alone establishes neither a permitted-source matrix nor a live careers link. Keep release false pending that proof.
 - Cursor D-365. Prior history and outstanding acceptance remain explicit.
 
+### 2026-12-13, GPT-6.1 Sol · b0c0 (signed-in identity execution clarification)
+
+- Sources: main `cdb128a7c3` register, current task/caller contracts and the parent's read-only decision-review conclusion; prior carrier has only status/claim markers. This bounded docs step supplies no runtime or full acceptance proof; 42 existing tests are baseline only.
+- Since checkpoint D-512: D-513 9/10 active (runtime merged #2497/`aad762a7`); D-514 9/10 active (owner Privacy approval and source merged #2539/`cdb128a7`; real live proof separate). Cheapest remaining evidence: each existing row's exact-release and audience journey checks.
+- Top five registry-open rows: `P0-queue-json-canonical`, `SEARCH-universal`, `P0-search-500`, `P0-discovered-empty-board`, `P0-title-search`. D-166/D-200/D-370/D-019/D-153: 10/10 constraints; D-499: 9/10 active; D-500: 9/10 implementation; D-509: 8/10 active. Use existing JSON canonicalization, search failure/fallback and priority tests to settle implementation evidence; preserve priority/FIFO and required CI.
+- Rotation, applying later amendments: D-345 9/10 amended; D-346 9/10 amended; D-347 6/10 historical; D-348 10/10 widened; D-349 9/10 amended, no soak; D-350 9/10 amended; D-351 9/10 active; D-352 9/10, review superseded; D-353 9/10 amended; D-354 9/10 historical; D-355 9/10 historical; D-356 7/10 superseded; D-357 7/10 superseded; D-358 9/10 active; D-359 8/10 superseded; D-360 9/10 amended; D-361 9/10 active; D-362 9/10 superseded by D-365; D-363 9/10 amended; D-364 9/10 active. Retain current queue/core/CI/release proofs; do not restore historical model, review or date gates.
+- Selected D-493: 9/10 active; D-030/D-153/D-019: 10/10 constraints. Human: seekers/referrers want account certainty and fear the wrong identity; visibility of system status and recognition over recall (Nielsen 1/6, `docs/PSYCHOLOGY.md`) support truthful name/capability copy. Strongest counterargument: available account email cannot prove the credential address, and a user-keyed per-tab flag cannot identify an auth session. Action: clarify existing client contracts and owned integration scope; prove role states, alias limits, central successful-sign-out reset, global signed-out observation and storage limits in existing task tests/journeys. Preserve auth/privacy; no policy, new D-ID or owner-reserved change. Row stays `todo`, synced through D-514; implementation, CI and canonical acceptance pending.
+- Cursor D-365. No owner question or Gauge/Agent acceptance score is created by this docs step.
 ### 2026-12-11, GPT-6.1 Sol · c065 (feedback settlement migration continuation)
 
 - Receipt: current main `0af14c230b`, takeover `9983a301a`; latest actual review is 8d77's Neutrinos block (through D-512, cursor D-345). Entry docs/PRD, continuity/collaboration, gate, packet §7, D-206, D-345–D-364, D-370, D-472 and full D-480–D-513 read. Current-main integration remains pending (local merge-base `99e712621`). Incident #2509 remains active; the preflight recorded canonical 503 on failed API `82f16f0f82` at 14:05 UTC. Landings held; branch build allowed. No MySQL, CI or production pass claimed.

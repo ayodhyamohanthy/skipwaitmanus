@@ -9,11 +9,14 @@ const ON = { enabled: true, env: { TESTMAIL_NAMESPACE: "skipwaitqa" } };
 const OFF = { enabled: false, env: { TESTMAIL_NAMESPACE: "skipwaitqa" } };
 
 describe("sandbox email transport boundary (D-516)", () => {
-  it("ships dark as a source constant and reads no other environment name", () => {
-    expect(SANDBOX_EMAIL_TRANSPORT_ENABLED).toBe(false);
+  it("ships on since QA-test-inbox-signin (D-516), reads no other environment name, and false stays the rollback", () => {
+    expect(SANDBOX_EMAIL_TRANSPORT_ENABLED).toBe(true);
     expect(Object.keys(ON.env)).toEqual(["TESTMAIL_NAMESPACE"]);
     expect(TESTMAIL_NAMESPACE_PATTERN.test("skipwaitqa")).toBe(true);
     expect(TESTMAIL_NAMESPACE_PATTERN.test("abc123")).toBe(true);
+    // An explicit false disables admission regardless of the protected namespace: the rollback.
+    expect(sandboxEmailEnvelope(SANDBOX_SEEKER_EMAIL, OFF)).toBeNull();
+    expect(sandboxEmailEnvelope(SANDBOX_REFERRER_EMAIL, OFF)).toBeNull();
   });
 
   it("maps only the exact fixed sandbox accounts to distinct deterministic role mailboxes", () => {
@@ -48,15 +51,17 @@ describe("sandbox email transport boundary (D-516)", () => {
     expect(sandboxSeekerAdmitted(SANDBOX_SEEKER_EMAIL, config)).toBe(false);
   });
 
-  it("fails closed when the namespace is missing or the switch is off", () => {
-    for (const config of [OFF, { enabled: true, env: {} }, { enabled: true }, { env: { TESTMAIL_NAMESPACE: "skipwaitqa" } }]) {
+  it("fails closed when the namespace is missing or the switch is off, and admits the fixed accounts only with both", () => {
+    for (const config of [OFF, { enabled: true, env: {} }, { enabled: true }, { env: {} }]) {
       expect(sandboxEmailEnvelope(SANDBOX_SEEKER_EMAIL, config)).toBeNull();
       expect(sandboxEmailEnvelope(SANDBOX_REFERRER_EMAIL, config)).toBeNull();
       expect(sandboxEmailRecipientDomain(SANDBOX_SEEKER_EMAIL, config)).toBeNull();
       expect(sandboxSeekerAdmitted(SANDBOX_SEEKER_EMAIL, config)).toBe(false);
     }
-    // No injected configuration falls back to the shipped constant (false) and the process environment.
-    expect(sandboxEmailEnvelope(SANDBOX_SEEKER_EMAIL)).toBeNull();
+    // No injected switch falls back to the shipped constant (true since QA-test-inbox-signin); the protected
+    // namespace alone admits, and an empty process environment still fails closed.
+    expect(sandboxEmailEnvelope(SANDBOX_SEEKER_EMAIL, { env: { TESTMAIL_NAMESPACE: "skipwaitqa" } })).toMatchObject({ role: "seeker", tag: SANDBOX_EMAIL_TAGS.seeker });
+    expect(sandboxEmailEnvelope(SANDBOX_SEEKER_EMAIL, { env: {} })).toBeNull();
   });
 
   it.each([
