@@ -215,7 +215,7 @@ export function AgentSpendGrantControls({
       <fieldset className="mt-4 grid gap-2 text-g-body">
         <legend className="mb-2 text-g-label">Paid referrals</legend>
         <label className="flex min-h-11 items-center gap-3">
-          <input className="size-5 accent-g-ink" type="checkbox" checked={spendOn} onChange={event => { setSpendOn(event.target.checked); if (!event.target.checked) setCap(0); }} />
+          <input className="size-5 accent-g-ink" type="checkbox" checked={spendOn} onChange={event => { const on = event.target.checked; setSpendOn(on); setCap(current => (on ? Math.max(1, current || 1) : 0)); }} />
           Let this agent spend referrals from my balance
         </label>
         {spendOn ? (
