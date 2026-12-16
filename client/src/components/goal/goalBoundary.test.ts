@@ -79,6 +79,9 @@ MOVED_SURFACES.add("components/refer/PolicyCheck.tsx");
 MOVED_SURFACES.add("components/refer/RequestArt.tsx");
 MOVED_SURFACES.add("components/refer/MeritArt.tsx");
 MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
+// D-490 B4-5: the chat money-request notice and sender reminder, new and goal-native, mounted only by the
+// moved seeker/referrer conversations and the goal messages page; switch off.
+MOVED_SURFACES.add("pages/conversation/ChatMoneyGuard.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

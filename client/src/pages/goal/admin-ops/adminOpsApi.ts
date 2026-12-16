@@ -115,7 +115,7 @@ export async function loadPersonRequests(getToken: TokenSource, person: string):
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
-  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number() }),
+  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>;
 
