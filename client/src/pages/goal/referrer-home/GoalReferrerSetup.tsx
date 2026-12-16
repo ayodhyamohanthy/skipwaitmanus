@@ -11,6 +11,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { companyIdentity, fetchCompanyAccess, fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, saveReferrerPreferences, type CompanyAccess, type ReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { JOB_LEVELS, REFERRER_AREAS } from "@shared/jobFunctions";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 // Goal-local copy of the review-time estimate. A goal page stays inside its own tree, so it
 // does not import the kit SetupWizard module for a one-line formula.
@@ -164,6 +165,7 @@ function GoalSetupWizard({ initial, companyName, profileHandle, fetchToken, onSa
 }
 
 export default function GoalReferrerSetup() {
+  useGoalPageTitle("referrerSetup");
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
