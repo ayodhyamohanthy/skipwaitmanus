@@ -9,6 +9,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SignIn from "./SignIn";
+import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "@/components/auth/devicePromptStorage";
@@ -177,6 +178,30 @@ describe("login rule: referrer", () => {
       });
       expect(result).toBe("attempted");
       expect(runGoogle).not.toHaveBeenCalled();
+    }
+  });
+
+  // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer
+  // passkey signs into the work-email account only, is enrolled only in a work-email-code
+  // session, and its sign-in/management use referrer-only routes, never the seeker ones.
+  it("D-408: referrer passkeys stay work-email-only and on referrer routes, with the switch off until release", () => {
+    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
+    window.history.replaceState({}, "", "/sign-in?intent=referrer");
+    render(<SignIn />);
+    // Referrer surfaces never show a personal email, social login or password option; a passkey
+    // control may appear only when the switch and availability are on.
+    expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
+    expect(document.querySelector("input[type=password]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
+    for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
+      expect(referrerPasskey).toContain(route);
+    }
+    // The referrer module never calls a seeker passkey route.
+    expect(referrerPasskey).not.toMatch(/["'`]\/api\/auth\/passkey\/(login|register|list|revoke|availability)/);
+    // Referrer surfaces never offer a password or social provider as a new method.
+    for (const file of ["pages/goal/sign-in/GoalReferrerCodeForm.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx"]) {
+      expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/);
     }
   });
 });

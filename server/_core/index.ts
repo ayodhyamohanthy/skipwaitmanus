@@ -127,6 +127,7 @@ import { registerBothRolesPromptRoutes } from "../bothRolesPrompt";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
+import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -209,7 +210,7 @@ async function startServer() {
     : async (req: express.Request) => {
     const identity = await resolveDevIdentity(req);
     if (!identity) return undefined;
-    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey };
+    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
   registerReasonsCoachRoutes(app, { resolveIdentity });
@@ -262,6 +263,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerOtpLoginRoutes(app);
   registerGoogleOneTapRoutes(app);
   registerPasskeyLoginRoutes(app, { resolveIdentity });
+  // D-408 (2): work-email-bound referrer passkeys, behind their own off switch.
+  registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerReviewerLoginRoutes(app);
