@@ -18,6 +18,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { ADMIN_REVIEW_TABS, adminTabFor, type AdminReviewTab, isAdminReviewTab } from "./adminGoalCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide what's waiting." } as const;
 const BODY = "Pick a case, choose a decision and write the reviewer note. Every decision is recorded with its note in the case's audit trail.";
@@ -65,6 +66,7 @@ function CaseDetail({ item, choice, onChoice, note, onNote, deciding, error, onR
 }
 
 export default function GoalAdminReview() {
+  useGoalPageTitle("adminReview");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
