@@ -18,6 +18,7 @@ import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, t
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
 
@@ -128,6 +129,7 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
 }
 
 export default function GoalVerify() {
+  useGoalPageTitle("verify");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
