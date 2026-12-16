@@ -86,6 +86,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/queue` | `pages/MyCompanyInbox` | `D-048-p3-live-review-queue` | D-048-p3-live-review-queue: todo |
 | `/settings` | `pages/Settings` | `D-048-p3-settings` | D-048-p3-settings: to be added by its lane packet |
 | `/referrer` | `pages/Referrer` | `D-048-p3-referrer` | D-048-p3-referrer: todo |
+| `/refer` | `pages/ReferDoor` | `REFER-door` | REFER-door: built on the goal frame, build row live in the queue (D-508 (2), D-511) |
 | `/referrer/impact` | `pages/ReferrerImpact` | `D-048-p3-referrer` | D-048-p3-referrer: todo |
 | `/premium` | `pages/Premium` → `pages/goal/premium/GoalPremium` | `D-048-p3-premium` | Goal implementation on the task branch; selected-total, pause, referrer and recovery parity verified; draft review and release proof remain required. |
 | `/plans` | `?` | `D-048-p3-plans` | D-048-p3-plans: to be added by its lane packet |
@@ -178,12 +179,13 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `install/InstallPrompt.tsx` | app-wide, mounted once in `main.tsx` | `MOBILE-install` | Goal-native from the start; `MOBILE_INSTALL_PROMPT=true` on the `MOBILE-install-release` carrier (D-459; rollback is false); live activation unverified |
 | `referrer/VouchChoice.tsx` | `/inbox` (queue accept step), the referrer side of `/conversation`, `/email-review`, `/referrer?request=` | `REFER-honest-vouch` (D-511) | Goal-native from the start: two native radios, neither preselected, goal tokens only; the kit-styled `/referrer` claimed review reuses it until that page moves |
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
+| `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
 
 - `App.tsx` (owner row `D-048-F-app-wrapper`, with the global toaster; packet `docs/plans/D-048-F-app-wrapper.md`): `ErrorBoundary.tsx`, `PwaStatus.tsx`
-- `pages/AdminFlowHealth.tsx`: `admin/BaselineMetricsPanel.tsx`
+- `pages/AdminFlowHealth.tsx` (owner `D-048-p3-admin-ops`): `admin/BaselineMetricsPanel.tsx`; D-490 A1 adds `pages/goal/admin-ops/UnmatchedCompanyDomains.tsx` and `pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts` on the existing `/admin/flow-health`, with explicit attachment through the existing company PATCH. See [the routing packet](GAPS-dec9.md) for verification.
 - `pages/AdminOverview.tsx`: `admin/AdminOverviewView.tsx`, `admin/AdminSectionViews.tsx`, `admin/AdminShell.tsx`
 - `pages/AdminPaymentsReview.tsx`: `admin/PaymentReviewRow.tsx`
 - `pages/AdminReview.tsx`: `admin/ReviewCaseDetail.tsx`
@@ -213,6 +215,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Profile.tsx`: `profile/PrivacyControls.tsx`, `profile/ProfileForm.tsx`
 - `pages/PublicProfile.tsx`: `profile/PublicWorkGrid.tsx`
 - `pages/ReferralConversation.tsx`: `thread/ShareWinCard.tsx`, `thread/ThreadMain.tsx`
+- `pages/ReferDoor.tsx` (owner `REFER-door`, D-508 (2), D-511; goal-readable, fetch-free): `refer/PolicyCheck.tsx`, `refer/RequestArt.tsx`, `refer/MeritArt.tsx`, `refer/ReferDoorBand.tsx`
 - `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, built behind `REFERRAL_PACKET_ENABLED` off): `referrer/ReferralPacket.tsx`, beside Mark as referred; default-off and not enabled
 - `pages/ReferralRequest.tsx`: `SeekerCreditsCard.tsx`
 - `pages/Referrer.tsx`: `referrer/CapacitySettingsPanel.tsx`, `referrer/ClaimedReview.tsx`, `referrer/CoverageInviteBanner.tsx`, `referrer/ReferrerOverview.tsx`, `referrer/ReferrerSignInDialog.tsx`

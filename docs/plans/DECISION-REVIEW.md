@@ -2930,6 +2930,48 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 - Action: existing D-496 steps select the careers-link fallback because Keka's list needs a robots-disallowed path. Existing D-373 (6) restores fresh carriers and a real release dependency, as a supplemental execution ruling, not a new source policy. Human: seeker fears stale roles and wants the employer route; effort reduction (Fogg) and uncertainty reduction (Hirsh, Mar & Peterson, 2012) require truth. No Gauge/Agent pass manufactured from failure captures; no runtime/owner-reserved change.
 - Cursor D-345. Strongest counterargument: source evidence and fresh carriers still deliver neither jobs nor link. Both rows stay `todo`; sandbox, protected activation and canonical acceptance remain explicit.
 
+### 2026-12-11, GPT-6.1 Sol · 72a9 (careers-site acceptance standing review)
+
+- Receipt from the completed read-only Explore review: main `82f16f0f82bda20b288bf3a02408d9160fb7973c`, official claim `eb7b7668d`, status checkpoint `a69e20d6a`; current instructions through D-513, release packet and previous merged #2145 inspected. The latest retained cursor was D-345. Current claim source repairs, permitted-source matrix, browser journeys and switch flip remain unverified; no runtime or release pass claimed.
+- Since the retained review: D-513 9/10, active; the approved front door still needs actual runtime proof. Top-five open-row bases from the current picker registry: `P0-search-500`, D-499 9/10 (partial-failure search); `P0-email-code-server`, D-491 9/10 (IP/code/rate-limit proof); `P0-referrer-prefs-prompt`, D-492 9/10 (saved-preference/error journeys); `AUDIT-domain-family-routing`, D-019/D-153 10/10 correctness/truth constraints; `LANDING-link-first`, D-508/D-513 9/10 (approved runtime still owed).
+- Assigned row: D-496 9/10; D-452 10/10 source-permission constraint; D-373 (6) 10/10 completion-truth constraint; D-497 10/10 release-timing constraint: release when exact proof passes, without a date wait.
+- Human: a seeker opening a company's careers link wants current roles, fears a stale or wrong destination and expects the employer's real route; referrers expect requests grounded in that employer's jobs. Reduced effort (Fogg B = MAP) and uncertainty reduction (Hirsh, Mar & Peterson 2012, cited in `docs/PSYCHOLOGY.md`) support a truthful link and fallback, loop L1. They would thank us for a working route with honest limits; no Gauge/Agent scores are manufactured.
+- Next twenty entries from cursor D-345, with supplied reviewer ratings and current amendments:
+
+| Decision | Rating/status | Current implication |
+| --- | --- | --- |
+| D-345 | 8/10, active, bounded | Legal approval stays scoped; unavailable coordinator-only evidence cannot impose an indefinite hold. |
+| D-346 | 9/10, amended | Automated QA and deduplication remain valid; ordering yields to D-509. |
+| D-347 | 7/10, active, reaffirmed by D-370 | No independent-review gate; protected required CI and behavioral proof remain. |
+| D-348 | 9/10, active | Any capable session builds within actual ownership and required checks. |
+| D-349 | 9/10, amended | D-497 removes date waits while preserving exact release proof. |
+| D-350 | 8/10, amended | D-413 later reopens ATS/language/dark-mode work; do not revive stale holds. |
+| D-351 | 8/10, active | All required shards must pass; a failing aggregate is not green. |
+| D-352 | 7/10, superseded in review policy | D-370 replaces risky review routing; test integrity remains required. |
+| D-353 | 8/10, amended | Explicit-task claims remain valid; review routing is superseded, and D-413 supplies the later owner E2E record. |
+| D-354 | 9/10, amended | Sign-in presentation is separate from methods; D-406/D-408/D-510 preserve work identity. |
+| D-355 | 9/10, active | Refuse legacy checkout before a provider call; recovery supplies no sales authority. |
+| D-356 | 8/10, amended | D-370 makes out-of-owns notices universal; that is not a task-scope override. |
+| D-357 | 8/10, historical allowlist | The version allowlist is obsolete under D-370; capability and ownership govern. |
+| D-358 | 9/10, amended | Compact claims must show the assignment and D-509 priority counts. |
+| D-359 | 8/10, superseded model privileges | D-370 replaces model-specific privileges; retain actual session identity. |
+| D-360 | 9/10, amended | D-503 jobs-first and D-508 link-first journeys use permitted employer routes. |
+| D-361 | 9/10, active | Bound summaries, retain every newer ID and fully read applicable decisions. |
+| D-362 | 9/10, amended by D-365 | Public records expose no personal name or email. |
+| D-363 | 9/10, amended | D-439's honest waiting copy retains no-expiry and charging safeguards. |
+| D-364 | 10/10, active constraint | Automatic scheme completion retains unsafe-URL and company guards. |
+
+- Action: record the required standing review only; no new product policy, decision ID or owner-reserved proposal. Strongest counterargument: green source code alone establishes neither a permitted-source matrix nor a live careers link. Keep release false pending that proof.
+- Cursor D-365. Prior history and outstanding acceptance remain explicit.
+
+### 2026-12-13, GPT-6.1 Sol · b0c0 (signed-in identity execution clarification)
+
+- Sources: main `cdb128a7c3` register, current task/caller contracts and the parent's read-only decision-review conclusion; prior carrier has only status/claim markers. This bounded docs step supplies no runtime or full acceptance proof; 42 existing tests are baseline only.
+- Since checkpoint D-512: D-513 9/10 active (runtime merged #2497/`aad762a7`); D-514 9/10 active (owner Privacy approval and source merged #2539/`cdb128a7`; real live proof separate). Cheapest remaining evidence: each existing row's exact-release and audience journey checks.
+- Top five registry-open rows: `P0-queue-json-canonical`, `SEARCH-universal`, `P0-search-500`, `P0-discovered-empty-board`, `P0-title-search`. D-166/D-200/D-370/D-019/D-153: 10/10 constraints; D-499: 9/10 active; D-500: 9/10 implementation; D-509: 8/10 active. Use existing JSON canonicalization, search failure/fallback and priority tests to settle implementation evidence; preserve priority/FIFO and required CI.
+- Rotation, applying later amendments: D-345 9/10 amended; D-346 9/10 amended; D-347 6/10 historical; D-348 10/10 widened; D-349 9/10 amended, no soak; D-350 9/10 amended; D-351 9/10 active; D-352 9/10, review superseded; D-353 9/10 amended; D-354 9/10 historical; D-355 9/10 historical; D-356 7/10 superseded; D-357 7/10 superseded; D-358 9/10 active; D-359 8/10 superseded; D-360 9/10 amended; D-361 9/10 active; D-362 9/10 superseded by D-365; D-363 9/10 amended; D-364 9/10 active. Retain current queue/core/CI/release proofs; do not restore historical model, review or date gates.
+- Selected D-493: 9/10 active; D-030/D-153/D-019: 10/10 constraints. Human: seekers/referrers want account certainty and fear the wrong identity; visibility of system status and recognition over recall (Nielsen 1/6, `docs/PSYCHOLOGY.md`) support truthful name/capability copy. Strongest counterargument: available account email cannot prove the credential address, and a user-keyed per-tab flag cannot identify an auth session. Action: clarify existing client contracts and owned integration scope; prove role states, alias limits, central successful-sign-out reset, global signed-out observation and storage limits in existing task tests/journeys. Preserve auth/privacy; no policy, new D-ID or owner-reserved change. Row stays `todo`, synced through D-514; implementation, CI and canonical acceptance pending.
+- Cursor D-365. No owner question or Gauge/Agent acceptance score is created by this docs step.
 ### 2026-12-11, GPT-6.1 Sol · c065 (feedback settlement migration continuation)
 
 - Receipt: current main `0af14c230b`, takeover `9983a301a`; latest actual review is 8d77's Neutrinos block (through D-512, cursor D-345). Entry docs/PRD, continuity/collaboration, gate, packet §7, D-206, D-345–D-364, D-370, D-472 and full D-480–D-513 read. Current-main integration remains pending (local merge-base `99e712621`). Incident #2509 remains active; the preflight recorded canonical 503 on failed API `82f16f0f82` at 14:05 UTC. Landings held; branch build allowed. No MySQL, CI or production pass claimed.
@@ -2989,3 +3031,38 @@ Next active review entries after cursor D-258 (historical routing dispositions a
 | D-364 | 9/10 | URL completion preserves existing safety/company checks. |
 
 - Action: enforce the already approved canonical queue format through one parse-before-write function and an unconditional required-CI step. Existing production scripts are readers, so no picker/business behavior changes. Strongest counterargument: formatting cannot resolve real overlapping row edits; it only prevents whole-file churn. No new decision, owner-reserved action, runtime, schema, dependency, payment, legal, identity or activation change. Cursor D-365; focused and exact-CI results are reported separately, not inferred from this receipt.
+
+### 2026-12-13, GPT-6.1 Sol · fadd (domain-family MAKE GREEN; bounded review)
+
+- Receipt: official MAKE GREEN takeover `f7682d00a` on `agent/queue/audit-domain-family-routing`, with main `cdb128a7c3` already an ancestor and A1 already synced to D-514; [PR #2535 coordination receipt](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2535#issuecomment-7659874919). The primary session read current instructions/decisions through D-514, the full D-345–D-365 entries and current top P0 foundations. D-491–D-514 leave A1 acceptance unchanged; its existing functions, targets and raw-domain identity contract remain.
+- Since the prior section: D-513 **9/10 active** — restoring the actual link-first homepage addresses the proven gap between the reference export and live behavior; that baseline is known, while exact runtime/journey proof remains necessary. D-514 **9/10 active** — explicit choices, cleared state and link filters override the network-country default; browser location follows a tap, is rounded and not retained. The owner's Privacy sentence approval is confirmed in the entry, so it is no longer an unanswered owner question. VPN/coarse-country limits and actual location/fallback journeys keep the rating below 10.
+- Parent-reported top-five open-row foundations: D-513 **9/10** (actual homepage proof), D-499 **9/10** (partial-failure search and truthful recovery), D-491 **9/10** (IP limits, live-code family and honest 429s), D-492 **9/10** (saved preferences survive empty/loading/error states), D-490 **10/10 correctness constraint** for A1 (counted eligible employees must receive the request under the same company identity). These ratings apply existing rules; they do not certify those repairs.
+- Bounded continuation from cursor D-345, including D-365's amendment to D-362; current instructions and D-370 govern historical review/model clauses:
+
+| Decision | Rating/status | Evidence/action under current rules |
+| --- | --- | --- |
+| D-345 | 9/10 amended | Its legal authorization is scoped to runtime truth and named clauses; new rights/data uses remain reserved. Coordinator-only evidence cannot hold work; current review rules apply. |
+| D-346 | 9/10 amended | Live QA, captures and narrow re-syncs reduce coordination waste; current priority and D-370 review instructions govern the older sequence. |
+| D-347 | 9/10 amended | Auto-merge retains every required check. D-352's historical review change and D-370's current override must be read together; QA credentials follow the current protected route. |
+| D-348 | 10/10 active constraint | Any capable session builds under the same claims, packets and required CI; no model bottleneck. |
+| D-349 | 9/10 amended | The launch exception is bounded, not release proof; D-497's current no-date rule retains each row's actual acceptance. |
+| D-350 | 9/10 amended | WorkOS setup was owner-confirmed; do not repeat that setup question or treat it as sign-in/journey proof. Current row dispositions and release rules govern. |
+| D-351 | 9/10 active | All three full-suite shards feed the same required aggregate; faster parallelism cannot omit failures. Current CI shard passes still leave e2e failures. |
+| D-352 | 9/10 historical review requirement | Tests stay required; D-370 supersedes the independent-review gate, so A1 gains no extra review hold. |
+| D-353 | 9/10 amended | Scoped task claims and complete path classification remain useful; D-370 replaces review routing, and current required checks govern e2e. |
+| D-354 | 9/10 bounded/historical | Goal-page design could proceed without changing authentication; current owner-approved sign-in rules govern later method changes. |
+| D-355 | 9/10 bounded/historical | The named checkout scope correction does not authorize a price/sales change; refusal-before-provider proof belongs to that repair. |
+| D-356 | 9/10 superseded model limit | D-370 extends full edit rights to every session; required CI, task ownership and reserved matters remain. |
+| D-357 | 9/10 superseded model limit | The two-name restriction was widened by D-359 and superseded by D-370; never revive a version-name gate. |
+| D-358 | 9/10 active | Compact claim output preserves the assignment while the full board remains available; output bounds do not change eligibility. |
+| D-359 | 9/10 superseded model limit | D-370 gives all sessions the same rights; attribution and unique claim ownership still matter. |
+| D-360 | 9/10 amended | Company/title/link search needs permitted-source and real-job proof; current landing/copy rules amend the old wording, never justify invented coverage. |
+| D-361 | 9/10 active | Bounded summaries still name every newer decision and require its full read; short output grants no sync waiver. |
+| D-362 | 9/10 amended by D-365 | Support's address/phone removal was scoped; D-365 removes the founder line it introduced. Do not extend it to other contact/legal surfaces. |
+| D-363 | 9/10 amended | Waiting remains free until eligible visibility, then charges once with a hold on shortfall; current no-expiry/reconfirmation rules govern the old clock warning. |
+| D-364 | 9/10 active | Completing a missing URL scheme removes friction while explicit posting HTTPS, employer matching and link-safety checks remain. |
+| D-365 | 9/10 active, scoped | Keep personal name/mailbox out of shipped public surfaces; internal identity/alerts and existing contact details retain their stated exceptions. |
+
+- Human / growth L1 and L4: seekers fear a missed request or surprise charge; second-domain employees expect their company's real inbox. Uncertainty reduction (Hirsh, Mar & Peterson 2012, [`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)) supports consistent identity and an honest next step. Strongest counterargument: core, auxiliary and UI consumers can drift even with a correct helper. Use the same exact-listed-family helper at each planned boundary and prove the composed paths on real SQL, retaining raw credential/link domains and all money/privacy exclusions.
+- Evidence/action: core, auxiliary-consumer and admin UI source integration plus disposable MySQL setup are underway. Exact [CI 49025758414](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49025758414) failed only e2e; typecheck, all unit shards and build passed. The primary session's earlier [CI 49011859443 log](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49011859443) read records 566 passed, 2 skipped and 3 domain-family failures (quote, retry, secondary enrollment). Main [CI 48953898574](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48953898574) passed; fresh canonical readiness returned 200/ready on `cdb128a7c3`. Open [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509), light 7, still holds ordinary landing. Missing evidence is the planned consumer tests, real-MySQL/idempotency proof, read-only missed-referrer count, D-393 two-domain request, 1280/390 admin captures and exact-release acceptance, not owner approval. No new local test pass, runtime acceptance, owner-reserved change or new D-ID is claimed.
+- Cursor: next extant entry **D-366**.

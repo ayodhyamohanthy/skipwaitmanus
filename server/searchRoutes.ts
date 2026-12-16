@@ -56,7 +56,7 @@ export function registerSearchRoutes(app: Express, deps: SearchRouteDeps) {
           ? await deps.search(parsed.data.q, req.ip, parsed.data.loc, true)
           : await deps.search(parsed.data.q, req.ip, parsed.data.loc);
       const result = deps.reachWitness ? { ...found, discovered: withReachWitnesses(found.discovered, deps.reachWitness) } : found;
-      res.set("Cache-Control", result.discoveryState === "degraded" ? "private, no-store" : "public, max-age=30").json(result);
+      res.set("Cache-Control", result.discoveryState === "degraded" || result.catalogState === "unavailable" ? "private, no-store" : "public, max-age=30").json(result);
     } catch (error) {
       if (error instanceof CompanyDirectoryUnavailableError) {
         return res.status(503).set("Cache-Control", "no-store").json({ error: error.message });
