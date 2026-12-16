@@ -4848,8 +4848,8 @@
       "tier": 2,
       "lane": "mobile-install-everyone",
       "branch": "agent/queue/mobile-install-everyone",
-      "status": "todo",
-      "syncedTo": "D-488",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [
         "MOBILE-install-release"
       ],

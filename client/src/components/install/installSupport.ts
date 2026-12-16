@@ -246,13 +246,6 @@ export function afterFirstPaint(callback: () => void): () => void {
   return () => { cancelled = true; window.clearTimeout(timer); };
 }
 
-/** Test seam: clear the captured event and listeners between mounts that never shared a window. */
-export function resetInstallCaptureForTests(): void {
-  deferredPrompt = null;
-  installListeners.clear();
-  detachInstallCapture();
-}
-
 /** Keeps an eye on browser events that can change the bar's gate without a DOM mutation. */
 export function usePageRefresh(refresh: () => void, enabled = true): void {
   const current = useRef(refresh);
