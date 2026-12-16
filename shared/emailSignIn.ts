@@ -51,6 +51,9 @@ export const PASSWORD_EVERYONE_ENABLED = false;
 export const REFERRER_PASSWORD_SAVE_PATH = "/api/auth/password/referrer/save";
 export const REFERRER_PASSWORD_SIGN_IN_PATH = "/api/auth/password/referrer/sign-in";
 export const SEEKER_PASSWORD_SAVE_PATH = "/api/auth/password/seeker/save";
+/** D-494: the stale password session's "Confirm you still work at <Company>" action and its one-click link. */
+export const REFERRER_WORK_EMAIL_RENEWAL_PATH = "/api/referrer/work-email/renewal";
+export const REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH = "/api/referrer/work-email/renewal/send";
 
 const passwordEveryoneEmailSchema = z.string().trim().toLowerCase().max(320).email();
 const passwordEveryonePasswordSchema = z.string().min(1).max(256);
