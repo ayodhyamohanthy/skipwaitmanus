@@ -1572,14 +1572,14 @@
     },
     {
       "id": "JOBS-sources-review",
-      "title": "Rule yes or permanent no on every remaining job source (iCIMS, Oracle/Taleo, SuccessFactors, Jobvite, JazzHR, Breezy, Pinpoint, Comeet, Freshteam, Zoho Recruit, Darwinbox, Keka, Eightfold, Phenom, Avature, public-sector employer feeds, own-domain JobPosting via Common Crawl) from robots.txt and published terms",
+      "title": "Finish 17 source evidence dispositions with binary runtime admission and scoped NO reasons (D-524)",
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 3,
       "lane": "jobs-sources-review",
       "branch": "agent/queue/jobs-sources-review",
-      "status": "todo",
-      "syncedTo": "D-503",
+      "status": "done",
+      "syncedTo": "D-524",
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-global-search.md",
@@ -1587,7 +1587,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.1 (D-501). Docs only. Aggregators (LinkedIn, Indeed, Naukri, Glassdoor, Adzuna, Jooble) are out by rule and not reviewed; Workday/SmartRecruiters/BambooHR/Rippling stay permanent no. Record verdicts as a new decision naming JOBS-sources-readers. D-503 (3): rule each system in the route order (career-site feed, the employer's own pages and JobPosting data with its sitemaps, public-sector feeds, the employer's own feed); Workday stays with the owner (D-469).",
+      "note": "Packet §4.1, D-524 unblock ruling: done only for the revised documentation review upon protected merge. All 17 dated evidence dispositions are preserved; 0 new sources admitted. Original yes/permanent-no acceptance is explicitly amended, not claimed passed. Runtime admission stays NO for every new interface now: scoped PERMANENT NO for proven forbidden/internal/auth-only proposals, NOT CLEARED for missing applicable proof. JOBS-sources-readers owes per-interface permission closure before any provider code/admission and stays TODO with its dependency. Existing supported behavior/global exclusions unchanged; Workday stays owner-only under D-503/D-469. Required CI and protected landing tracked on the ruling PR.",
       "epic": "JOBS-global-search"
     },
     {
@@ -1669,14 +1669,14 @@
     },
     {
       "id": "JOBS-sources-readers",
-      "title": "Readers for every source JOBS-sources-review rules yes, through careerRead (robots, 1 req/s/host, backoff) with D-424 (3) ownership proof and jobs-index admission",
+      "title": "Close exact-interface source permission, then build permitted readers with employer proof and complete hourly lists (D-524)",
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 2,
       "lane": "jobs-sources-readers",
       "branch": "agent/queue/jobs-sources-readers",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-524",
       "dependsOn": [
         "JOBS-sources-review"
       ],
@@ -1684,9 +1684,12 @@
         "server/jobSources/",
         "server/careersSiteDetect.ts",
         "server/discoveredJobBoards.ts",
-        "docs/plans/JOBS-global-search.md"
+        "docs/plans/JOBS-global-search.md",
+        "docs/plans/SEARCH-job-sources.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.2 (D-501). One commit per provider with fixtures; no new switch (inherits jobs-index and careers-site switches). More than four yes verdicts: split into one row per provider (D-223).",
+      "note": "Packet §4.2, D-524: TODO includes unfinished permission closure; zero YES sources now cannot close this as an empty no-op. Follow D-503 order: public ATS career feed, employer pages/JobPosting/sitemaps, official public-sector feed, then claimed employer feed; exclusions and owner-only Workday stay. Before provider code/source admission, prove exact same-origin robots/redirects, applicable indexed-field versus commercial summary/full-description reuse terms, documented public/keyless interface, D-424 employer chain, full pagination, honest dates/counts and hourly viability. No jobs to test permission or probes after 403/429/blocked legal. Promote NOT CLEARED only with evidence and a new scoped decision plus source-table and reader syncedTo updates in the same change. careerRead checks robots, not terms: deny every new unproved source before provider I/O. Then fixtures, deny-before-I/O tests, integrated CI/canonical proof as applicable. One commit per provider; no new switch. More than four YES: provider rows under D-223. Only the three proof docs are added to owns; name/register exact extra typed admission/caller paths before editing if needed.",
       "epic": "JOBS-global-search"
     },
     {
@@ -3297,7 +3300,7 @@
       "tier": 2,
       "lane": "ops-tick-heartbeat",
       "branch": "agent/queue/ops-tick-heartbeat",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-482",
       "dependsOn": [],
       "owns": [
@@ -6854,6 +6857,9 @@
         "client/src/lib/companySeo.test.ts",
         "client/src/pages/ExploreDiscoveredCompany.tsx",
         "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/explore/CompanySeoLoading.tsx",
         "client/src/App.tsx",
         "client/src/lib/companyDirectory.ts",
         "client/src/lib/seo.ts",
@@ -6873,6 +6879,7 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
