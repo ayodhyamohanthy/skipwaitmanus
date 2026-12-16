@@ -332,4 +332,6 @@ Claude Code · db76 took over the quiet carrier through the picker and wrote
 
 - OUTCOME-migration: done — `a497682cd`, Claude Code · db76 (picker takeover), December 10, 2026 — `0145_referral_outcomes.sql` and its 22-scenario MySQL proof (see the build section above); production application/checksum follows the Deploy API `migrate-db` job after merge; switch off.
 
+- OUTCOME-storage: in progress — ZCode DeepSeek · 8cc8 — 2026-12-16 — branch agent/queue/outcome-storage
+
 - OUTCOME-tracking: packet authored — Cline GPT-6 · ef30, December 1, 2026 — [PR #1892](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1892), source `d034d9ea6`; registry 562 rows/555 unrelated objects preserved, six-child chain/file/link checks, 94 referral/privacy/session tests, 56 brief-contract tests, `pnpm check` and diff whitespace pass; initial CI's brief-size failure fixed at 10,217 bytes with limit unchanged; merge-commit auto-merge enabled, replacement required CI pending; runtime/migration/activation unimplemented and unverified.
