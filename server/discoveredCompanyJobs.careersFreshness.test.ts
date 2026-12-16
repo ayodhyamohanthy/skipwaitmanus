@@ -180,8 +180,8 @@ it("keeps the actual newer source timestamp when the lookup clock trails it and 
   expect(world.calls.length).toBe(reads);
 });
 
-it("leaves held answers and reads unchanged with the careers check off, including its default false switch", async () => {
-  expect(CAREERS_SITE_ENABLED).toBe(false);
+it("leaves held answers and reads unchanged with the careers check off; the default switch is on since SEARCH-careers-site-release and false is the rollback", async () => {
+  expect(CAREERS_SITE_ENABLED).toBe(true);
   const world = careersWorld();
   const first = await lookup(world.io);
   world.publish(changedRoles);
@@ -189,7 +189,7 @@ it("leaves held answers and reads unchanged with the careers check off, includin
   const reads = world.calls.length;
 
   expect(await lookup(world.io, { careersSite: false })).toBe(first);
-  expect(await track(lookupDiscoveredCompanyJobs(company, { io: world.io, now: () => Date.now() }))).toBe(first);
+  expect(await track(lookupDiscoveredCompanyJobs(company, { io: world.io, now: () => Date.now(), careersSite: false }))).toBe(first);
   expect(world.calls.length).toBe(reads);
 });
 

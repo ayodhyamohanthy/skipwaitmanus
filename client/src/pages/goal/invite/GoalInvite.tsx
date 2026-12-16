@@ -14,6 +14,7 @@ import { findListedCompanyByName, useCompanyDirectory } from "@/lib/companyDirec
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { JOB_FUNCTIONS, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { fetchPersonalInviteCode, requestCompany, type TokenSource } from "@/components/referrer-home/referrerData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type Mode = "request" | "invite";
 
@@ -144,6 +145,7 @@ function InvitePanel({ fetchToken, userId }: { fetchToken: TokenSource; userId: 
 }
 
 export default function GoalInvite() {
+  useGoalPageTitle("invite");
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const fromReferrer = new URLSearchParams(useSearch()).get("mode") === "invite";

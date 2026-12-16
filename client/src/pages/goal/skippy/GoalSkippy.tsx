@@ -14,6 +14,7 @@ import { openChargebeeCheckout } from "@/lib/chargebeeCheckout";
 import { money } from "@/components/plans/format";
 import { GoalButton, GoalNextStep, GoalStatus } from "@/components/goal";
 import { cn } from "@/lib/utils";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Get your ask ready." } as const;
 
@@ -76,6 +77,7 @@ async function turn(body: Record<string, unknown>): Promise<{ replies: string[];
 }
 
 export default function GoalSkippy() {
+  useGoalPageTitle("skippy");
   const { isSignedIn, isLoaded, getToken, openSignIn } = useAuth();
   const [messages, setMessages] = useState<Msg[]>([
     {
