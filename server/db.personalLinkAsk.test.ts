@@ -226,7 +226,7 @@ describe("the 7-day expiry of a personal-link ask its employee has not acted on"
     expect(askById()).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1, referenceId: "501#refund#1" })]);
     expect(walletOf()?.monthlyCreditsRemaining).toBe(3);
-    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your ask expired — credit returned" })]);
+    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your referral request expired — charge refunded" })]);
     expect(String(noticesFor()[0]?.body)).toContain(PERSONAL_LINK_LEAD);
     expect(String(noticesFor()[0]?.body)).not.toContain("No verified employee claimed");
     expect(metadataOf(releaseLogs()[0])).toEqual({ reason: "expired", creditReturned: true, referrerId: LINK_OWNER });
@@ -245,22 +245,22 @@ describe("the 7-day expiry of a personal-link ask its employee has not acted on"
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 0 })]);
     expect(walletOf()?.monthlyCreditsRemaining).toBe(2);
-    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your ask expired" })]);
+    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your referral request expired" })]);
     expect(String(noticesFor()[0]?.body)).toContain(PERSONAL_LINK_LEAD);
-    expect(String(noticesFor()[0]?.body)).toContain("could not be returned");
+    expect(String(noticesFor()[0]?.body)).toContain("could not be refunded");
     expect(metadataOf(releaseLogs()[0])).toEqual({ reason: "expired", creditReturned: false, referrerId: LINK_OWNER });
 
     seedHeldAsks({ ...stale({ debitTransactionId: null }), spends: [] });
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(store.rows(tokenTransactions)).toEqual([]);
-    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your ask expired — slot freed" })]);
+    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your referral request expired — slot freed" })]);
     expect(String(noticesFor()[0]?.body)).toContain(PERSONAL_LINK_LEAD);
 
     seedHeldAsks({ ...stale(), spends: [legacyDebitRow()] });
     expect(await expire()).toMatchObject({ expired: true, status: "closed" });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1, referenceId: "501" })]);
     expect(walletOf()?.monthlyCreditsRemaining).toBe(3);
-    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your ask expired — credit returned" })]);
+    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your referral request expired — charge refunded" })]);
     expect(String(noticesFor()[0]?.body)).toContain(PERSONAL_LINK_LEAD);
   });
 
@@ -270,7 +270,7 @@ describe("the 7-day expiry of a personal-link ask its employee has not acted on"
     expect(askById()).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf()).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1 })]);
     expect(walletOf()?.monthlyCreditsRemaining).toBe(3);
-    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your ask expired — credit returned" })]);
+    expect(noticesFor()).toEqual([expect.objectContaining({ title: "Your referral request expired — charge refunded" })]);
     expect(String(noticesFor()[0]?.body)).toMatch(/^No verified employee claimed it within 7 days\./);
     expect(String(noticesFor()[0]?.body)).not.toContain(PERSONAL_LINK_LEAD);
     expect(store.rows(referralAvailabilitySlots).map(row => row.status)).toEqual(["released"]);

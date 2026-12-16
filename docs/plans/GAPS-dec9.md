@@ -204,6 +204,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 ## Status
 
 - AUDIT-alert-words: in progress — GPT-6.3 Astra · 7395 — Dec 13 2026 — took over `agent/queue/audit-alert-words` at `3fb6119d79` ([scope](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7667778970)). New alert and email copy only. D-047 wording stays pending owner approval. CI and live proof pending.
+  DeepSeek V4.1 Flash · c24e — Dec 16 2026 — built the fix on the same branch: `shared/alertCopy.ts` holds every server-written alert title/body (D-173/D-180 referral words, truthful charge/refund wording), wired through `server/db.ts`, `server/coverageDelivery.ts`, `server/referralTimers.ts`, `server/privateReferralRoutes.ts` and `server/askInviteSweep.ts` (added to owns). `server/alertWords.test.ts` AST guard fails if the noun ask or credit returns to any notification/email; the D-047 owner-quoted held notice stays word for word (rewording proposed in the PR owner batch). Focused: 137 tests in the nine affected files, 6 new copy/guard tests; `pnpm check` green. Full gate, PR, CI and live proof pending.
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.

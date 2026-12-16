@@ -2366,6 +2366,7 @@
         "server/privateReferralRoutes.ts",
         "shared/alertCopy.ts",
         "shared/alertCopy.test.ts",
+        "server/askInviteSweep.ts",
         "server/db.askExpiry.test.ts",
         "server/db.coverageDelivery.test.ts",
         "server/db.legacyExpiryNotice.test.ts",
