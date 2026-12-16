@@ -2,8 +2,12 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, useQuery } from "@tanstack/react-query";
 import { z } from "zod";
 import { GoalButton } from "@/components/goal/GoalButton";
+import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
 import { usePasskeyAvailability, usePlatformPasskeySupport } from "@/components/goal/GoalPasskeySignIn";
 import { PasskeyStep } from "@/components/goal/PasskeyStep";
+import { PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
+import { rememberedSignInEmail } from "@/lib/rememberedSignInEmail";
+import { canOfferPasswordSave } from "./passwordOfferPolicy";
 import { consumePendingPostSignIn, hasSignInPromptThisVisit, isPasskeyOfferEligible } from "./passkeyOfferPolicy";
 import {
   postSignInCompletionReturnTo, readPostSignInCompletion,
@@ -51,6 +55,7 @@ export interface GoalPostSignInCompletionProps extends Pick<PostSignInCompletion
   search?: string;
   navigate?: PostSignInNavigate;
   onContinue?: (context: PostSignInContinuation) => void;
+  passwordEveryoneEnabled?: boolean;
 }
 type Attempt = PostSignInCompletion & { offerable: boolean };
 const assignDestination: PostSignInNavigate = target => window.location.assign(target);
@@ -58,11 +63,12 @@ const assignDestination: PostSignInNavigate = target => window.location.assign(t
 /** Mount before the auth frame: this owns only optional setup, with one heading supplied by the step. */
 export function GoalPostSignInCompletion({
   search = window.location.search, origin = window.location.origin, oneTapPay, visitStorage,
-  navigate = assignDestination, onContinue,
+  navigate = assignDestination, onContinue, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED,
 }: GoalPostSignInCompletionProps) {
   const [attempt, setAttempt] = useState<Attempt | null>(null);
   const [ready, setReady] = useState(false);
   const [done, setDone] = useState(false);
+  const [sheetEmail, setSheetEmail] = useState<string | null>(null);
   const consumed = useRef(false);
   const finished = useRef(false);
   // Never reuse another instance's account-list proof, even in the same long-lived tab.
@@ -108,22 +114,33 @@ export function GoalPostSignInCompletion({
     else navigate(context.returnTo);
   }, [attempt, onContinue, navigate, visitStorage]);
 
+  const offerPasswordSheet = useCallback((): boolean => {
+    if (!attempt || !passwordEveryoneEnabled || attempt.method === "password") return false;
+    if (sheetEmail) return true;
+    const email = rememberedSignInEmail("seeker").trim().toLowerCase();
+    if (!email || !canOfferPasswordSave(email, "seeker", Date.now())) return false;
+    setSheetEmail(email);
+    return true;
+  }, [attempt, passwordEveryoneEnabled, sheetEmail]);
+
   useEffect(() => {
     if (!attempt || done || ready) return;
-    if (!eligible || supported === false) { finish(); return; }
+    if (!eligible) { if (!offerPasswordSheet()) finish(); return; }
+    if (supported === false) { if (!offerPasswordSheet()) finish(); return; }
     if (supported !== true || availability.pending) return;
-    if (!availability.enabled) { finish(); return; }
+    if (!availability.enabled) { if (!offerPasswordSheet()) finish(); return; }
     if (credentials.isSuccess && !credentials.isFetching) {
       if (!hasSignInPromptThisVisit(visitStorage, attempt.visitNonce) && isPasskeyOfferEligible({
         method: attempt.method, currentAccountCredentialIds: credentials.data.credentials.map(credential => credential.id),
       }, undefined, visitStorage)) setReady(true);
-      else finish();
+      else if (!offerPasswordSheet()) finish();
     }
   }, [attempt, done, ready, eligible, supported, availability.pending, availability.enabled,
-    credentials.isSuccess, credentials.isFetching, credentials.data, visitStorage, finish]);
+    credentials.isSuccess, credentials.isFetching, credentials.data, visitStorage, finish, offerPasswordSheet]);
 
   if (!attempt || done) return null;
-  if (ready) return <PasskeyStep plane="seeker" enabled visitNonce={attempt.visitNonce} visitStorage={visitStorage} onComplete={finish} />;
+  if (sheetEmail) return <SavePasswordSheet email={sheetEmail} plane="seeker" endpoint={SEEKER_PASSWORD_SAVE_PATH} onDone={() => finish()} />;
+  if (ready) return <PasskeyStep plane="seeker" enabled visitNonce={attempt.visitNonce} visitStorage={visitStorage} onComplete={outcome => { if (outcome !== "saved" && offerPasswordSheet()) return; finish(); }} />;
   if (eligible && credentials.isError) return (
     <section className="g-scope mx-auto w-full min-w-0 max-w-md bg-g-surface p-4 font-g-sans text-g-ink gdesk:p-6">
       <h1 className="text-g-display text-balance">Set up faster sign-in</h1>
