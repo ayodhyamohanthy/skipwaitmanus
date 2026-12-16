@@ -1,6 +1,7 @@
 // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a person never sends a referral request to their own current
 // employer. One contract for the server refusal and the composer's refusal state.
 import { z } from "zod";
+import { isCorporateEmailDomain as isCorporateDomainName } from "./const";
 
 export const OWN_EMPLOYER = "own_employer" as const;
 
@@ -63,11 +64,12 @@ export function isOwnEmployer(workEmails: readonly PersonWorkEmail[], companyDom
 // server and its tests share one meaning.
 
 const TALENT_LEGAL_SUFFIXES = new Set(["ltd", "limited", "pvt", "private", "inc", "llc", "gmbh", "corp", "corporation"]);
+const NON_ALNUM_CHARACTERS = new RegExp("[^\\p{L}\\p{N}]+", "gu");
 
 /** NFKD-folded, lowercase, punctuation-stripped company text with trailing legal suffixes dropped. Empty when no letters/digits remain. */
 export function normalizeCompanyText(value: string): string {
   const words = value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").toLowerCase()
-    .replace(/[^a-z0-9]+/g, " ").trim().split(" ").filter(Boolean);
+    .replace(NON_ALNUM_CHARACTERS, " ").trim().split(" ").filter(Boolean);
   const kept = words.filter(word => !TALENT_LEGAL_SUFFIXES.has(word));
   return (kept.length ? kept : words).join(" ");
 }
@@ -136,15 +138,4 @@ export function talentEmployerIdentityOf(account: { companyName: string; billing
     if (label) names.add(label);
   }
   return { companyId: directory ? directory.companyId : null, names: Array.from(names), domains: Array.from(domains) };
-}
-
-// The same consumer-mailbox rule as shared/const.ts's isCorporateEmailDomain, kept local so this module stays import-free
-// from the client bundle's email rules; a mailbox domain can never prove or match an employer.
-const CONSUMER_MAILBOX = /^(?:gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|proton|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)(?:\.[a-z]{2,3}){1,2}$/;
-function isCorporateDomainName(domain: string): boolean {
-  const parts = domain.split(".");
-  for (let start = 0; start < parts.length - 1; start += 1) {
-    if (CONSUMER_MAILBOX.test(parts.slice(start).join("."))) return false;
-  }
-  return true;
 }

@@ -114,6 +114,7 @@ describe("shared own-employer predicates for talent", () => {
     expect(normalizeCompanyText("  Acme, Pvt. Ltd. ")).toBe("acme");
     expect(normalizeCompanyText("Acme Labs")).toBe("acme labs");
     expect(normalizeCompanyText("Ltd")).toBe("ltd");
+    expect(normalizeCompanyText(" 株式会社さくら ")).toBe("株式会社さくら");
   });
 
   it("builds an employer identity from the account and its directory company (all listed domains)", () => {
