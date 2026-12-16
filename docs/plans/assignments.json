@@ -2154,7 +2154,7 @@
       "lane": "shell-who-signed-in",
       "branch": "agent/queue/shell-who-signed-in",
       "status": "todo",
-      "syncedTo": "D-514",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "client/src/components/goal/GoalAppShell.tsx",
