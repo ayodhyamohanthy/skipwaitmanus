@@ -70,10 +70,12 @@ const requestsSeed = (): string => {
     rows.push(`(${id},${100 + id},1,'pending',0,NULL,'${BASE_DB}',NULL,NULL,NULL,NULL,'native-request-${id}')`);
   }
   rows.push(`(7,107,5,'pending',0,NULL,'${BASE_DB}',NULL,NULL,NULL,NULL,'native-request-7')`);
-  for (const id of [201, 202, 203, 204, 206, 207]) {
+  for (const id of [201, 202, 203, 204, 206]) {
     rows.push(`(${id},${id},1,'pending',0,NULL,'${BASE_DB}',NULL,NULL,NULL,NULL,'native-request-${id}')`);
   }
-  rows.push(`(205,205,1,'pending',0,NULL,'${BASE_DB}',NULL,NULL,NULL,NULL,NULL)`);
+  for (const id of [205, 207]) {
+    rows.push(`(${id},${id},1,'pending',0,NULL,'${BASE_DB}',NULL,NULL,NULL,NULL,NULL)`);
+  }
   return `INSERT INTO referralRequests (id,jobId,jobSeekerId,status,waitingForCoverage,coverageHeldAt,createdAt,referrerId,firstLookReferrerId,firstLookUntil,askRulesVersion,idempotencyKey) VALUES ${rows.join(",")};`;
 };
 
