@@ -4,7 +4,7 @@
 
 import { z } from "zod";
 import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
-import { parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import { stripHtml } from "./ashby";
 import type { fetch as undiciFetch } from "undici";
 
@@ -46,6 +46,13 @@ const leverPostingSchema = z.object({
     .nullable()
     .optional(),
   workplaceType: z.string().nullable().optional(),
+  // JOBS-search-scale: the posting's own structured salary range, when published.
+  salaryRange: z.object({
+    min: z.number().nullable().optional(),
+    max: z.number().nullable().optional(),
+    currency: z.string().nullable().optional(),
+    interval: z.string().nullable().optional(),
+  }).nullable().optional(),
   description: z.string().optional(),
   descriptionPlain: z.string().optional(),
   additionalPlain: z.string().optional(),
@@ -95,6 +102,13 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       ? item.descriptionPlain
       : stripHtml(item.description ?? "");
 
+    const salary = catalogSalaryFields({
+      min: item.salaryRange?.min, max: item.salaryRange?.max,
+      currency: item.salaryRange?.currency, period: item.salaryRange?.interval,
+    });
+
+    const employmentType = catalogEmploymentTypeFromSource(item.categories?.commitment);
+    const hasSalary = salary.salaryMin !== null || salary.salaryMax !== null;
     return {
       externalId: item.id,
       title: item.text,
@@ -105,6 +119,8 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       applyUrl: item.applyUrl || item.hostedUrl,
       snippet: snippetSource.slice(0, 400),
       publishedAt,
+      ...(employmentType ? { employmentType } : {}),
+      ...(hasSalary ? salary : {}),
     };
   });
 }

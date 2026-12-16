@@ -24,18 +24,20 @@
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { catalogJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
-import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
+import { fetchJobBoard, type CatalogEmploymentType, type CatalogSalaryPeriod, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
 import { createDrizzleCatalogSyncStore, JOB_CATALOG_SYNC_BUDGET_MS } from "./catalogSyncStore";
 import { fitCatalogFields, fitsCatalogIdentity } from "./catalogText";
 
 export {
-  createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch,
+  createDrizzleCatalogSyncStore, dueOldestFirst, statusAfterSuccessfulFetch, planCatalogDedupe,
   JOB_CATALOG_REFRESH_MS, JOB_CATALOG_FAILING_RETRY_MS, JOB_CATALOG_SYNC_BUDGET_MS,
   JOB_CATALOG_SYNC_BATCH, JOB_CATALOG_WRITE_CHUNK, JOB_CATALOG_CLOSE_CHUNK, SYNCABLE_SOURCE_STATUSES,
   planCatalogPublication, type CatalogPublicationPlan, type StoredCatalogJob,
+  type CatalogDuplicateRow, type CatalogDedupePlan,
 } from "./catalogSyncStore";
 
 /** A read that fails for a passing reason keeps the board's last good list this long before the source is marked failing. */
@@ -72,6 +74,13 @@ export type CatalogJobUpsert = {
   applyUrl: string;
   snippet: string;
   publishedAt: string | null;
+  /** JOBS-search-scale (0155): the reader's structured fields, null when the reader has none, and the dedupe key. */
+  employmentType: CatalogEmploymentType | null;
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
+  dedupeKey: string | null;
 };
 
 export type CatalogFetchPublication =
@@ -99,14 +108,15 @@ export type CatalogSyncStore = {
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
   const level = catalogJobLevel(job);
   const fitted = fitCatalogFields(job);
+  // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
+  const locations = job.locations.filter(location => !isPlaceholderLocation(location));
   return {
     companyId: source.companyId,
     sourceId: source.id,
     externalId: job.externalId,
     title: fitted.title,
     rawLocation: fitted.rawLocation,
-    // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
-    locations: job.locations.filter(location => !isPlaceholderLocation(location)),
+    locations,
     workMode: job.workMode,
     department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
@@ -114,6 +124,14 @@ export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): C
     applyUrl: job.applyUrl,
     snippet: job.snippet,
     publishedAt: job.publishedAt,
+    employmentType: job.employmentType ?? null,
+    salaryMin: job.salaryMin ?? null,
+    salaryMax: job.salaryMax ?? null,
+    salaryCurrency: job.salaryCurrency ?? null,
+    salaryPeriod: job.salaryPeriod ?? null,
+    dedupeKey: computeJobDedupeKey({
+      companyId: source.companyId, title: fitted.title, locations, rawLocation: fitted.rawLocation, applyUrl: job.applyUrl,
+    }),
   };
 }
 
