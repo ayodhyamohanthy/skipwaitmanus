@@ -1931,7 +1931,9 @@ export async function saveVerifiedWorkEmail(userId: number, email: string) {
   if (!isWorkEmailDomain(domain)) throw new Error("Use a verified company email, not a personal email domain");
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const previous = await db.select({ workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(profiles).where(eq(profiles.userId, userId)).limit(1);
-  await db.insert(profiles).values({ userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
+  const verifiedAt = new Date();
+  // D-494/D-529: a fresh code or one-click confirm renews the 30-day window and clears any bounce/confirm marker.
+  await db.insert(profiles).values({ userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: verifiedAt, workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: verifiedAt, workEmailBouncedAt: null, workEmailConfirmSentAt: null, isOnboarded: true } });
   const newlyVerifiedForDomain = previous[0]?.workEmailDomain !== domain || !previous[0]?.workEmailVerifiedAt;
   if (newlyVerifiedForDomain) {
     // D-062: a newly verified employee takes over their company's waiting and held asks, oldest first, up to
@@ -1942,6 +1944,66 @@ export async function saveVerifiedWorkEmail(userId: number, email: string) {
     catch (error) { console.warn("[coverage] enrollment hand-off skipped", { name: error instanceof Error ? error.name : "unknown" }); captureServerError(error, { area: "coverage_enrollment_handoff" }); }
   }
   return getProfileByUserId(userId);
+}
+
+/**
+ * D-494/D-529: an in-session code confirmed the same work domain, renewing its 30-day window without touching
+ * the account type, company or identity. Returns false when the profile no longer holds that verified domain.
+ */
+export async function renewVerifiedWorkEmail(userId: number, workEmailDomain: string, atMs: number): Promise<boolean> {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const domain = workEmailDomain.trim().toLowerCase();
+  if (!domain) return false;
+  const updated = await db.update(profiles).set({ workEmailVerifiedAt: new Date(atMs), workEmailBouncedAt: null, workEmailConfirmSentAt: null })
+    .where(and(eq(profiles.userId, userId), eq(profiles.accountType, "referrer"), eq(profiles.workEmailDomain, domain)));
+  return Number(updated[0]?.affectedRows ?? 0) > 0;
+}
+
+/** D-494: a bounced/suppressed work address makes its referrer password session stale at once. */
+export async function recordWorkEmailBouncedByEmail(email: string): Promise<void> {
+  const db = await getDb(); if (!db) return;
+  const normalized = email.trim().toLowerCase();
+  const domain = normalized.split("@")[1];
+  if (!domain || !isWorkEmailDomain(domain)) return;
+  const accounts = await db.select({ id: users.id }).from(users).where(or(eq(users.openId, `workemail_${normalized}`), eq(users.email, normalized))).limit(5);
+  if (!accounts.length) return;
+  await db.update(profiles).set({ workEmailBouncedAt: new Date() })
+    .where(and(inArray(profiles.userId, accounts.map(account => account.id)), eq(profiles.accountType, "referrer"), eq(profiles.workEmailDomain, domain)));
+}
+
+export type Day25WorkEmailCandidate = { userId: number; email: string; company: string };
+
+/** D-494: referrers whose work email has been verified for 25+ days, not bounced, and not yet asked to confirm. */
+export async function listDay25WorkEmailConfirmCandidates(cutoff: Date, limit: number): Promise<Day25WorkEmailCandidate[]> {
+  const db = await getDb();
+  if (!db) throw new Error("Database unavailable");
+  const rows = await db.select({ userId: profiles.userId, openId: users.openId, email: users.email, workEmailDomain: profiles.workEmailDomain, company: profiles.company })
+    .from(profiles).innerJoin(users, eq(users.id, profiles.userId))
+    .where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt), lte(profiles.workEmailVerifiedAt, cutoff), isNull(profiles.workEmailConfirmSentAt), isNull(profiles.workEmailBouncedAt), eq(users.suspended, false)))
+    .orderBy(asc(profiles.workEmailVerifiedAt)).limit(limit);
+  const candidates: Day25WorkEmailCandidate[] = [];
+  for (const row of rows) {
+    const rawEmail = row.openId.startsWith("workemail_") ? row.openId.slice("workemail_".length) : row.email ?? "";
+    const email = rawEmail.trim().toLowerCase();
+    const domain = (row.workEmailDomain ?? "").trim().toLowerCase();
+    if (!domain || !isWorkEmailDomain(domain) || email.split("@")[1] !== domain) continue;
+    const company = row.company?.trim() || domain;
+    candidates.push({ userId: row.userId, email, company });
+  }
+  return candidates;
+}
+
+/** D-060/D-494: at most one work-email confirm email per person per day. */
+export async function workEmailConfirmSentSince(userId: number, sinceMs: number): Promise<boolean> {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const rows = await db.select({ id: profiles.id }).from(profiles)
+    .where(and(eq(profiles.userId, userId), gte(profiles.workEmailConfirmSentAt, new Date(sinceMs)))).limit(1);
+  return rows.length > 0;
+}
+
+export async function markWorkEmailConfirmSent(userId: number, atMs: number): Promise<void> {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  await db.update(profiles).set({ workEmailConfirmSentAt: new Date(atMs) }).where(eq(profiles.userId, userId));
 }
 
 export async function saveProfile(userId: number, input: { accountType: "job_seeker" | "referrer"; headline?: string; location?: string; bio?: string; company?: string; currentTitle?: string; resumeUrl?: string; skills?: string; experience?: string; expertise?: string; referralCapacity?: number; }) {
