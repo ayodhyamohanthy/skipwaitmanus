@@ -22629,6 +22629,26 @@
         "design/goal-ui/captures/perf-explore-lcp/**"
       ],
       "note": "D-521. Refs #2566 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): /explore network-public at 390 reports LCP 4192 ms > 4000 ms. Reproduce with local slow-4G A/B before changing the first-paint graph or Ask drawer code; no dependency, paid service, copy or visual change."
+    },
+    {
+      "row": "TECH-catalog-deadline",
+      "packet": "docs/plans/TECH-catalog-deadline.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-catalog-deadline",
+      "title": "The public price book answers in seconds, never in 25",
+      "tier": 1,
+      "lane": "tech-catalog-deadline",
+      "branch": "agent/instinct/catalog-deadline",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-catalog-deadline.md",
+        "docs/plans/assignments.json",
+        "server/plansCatalogRoutes.ts",
+        "server/plansCatalogRoutes.test.ts"
+      ],
+      "note": "16 Dec: GET /api/plans/catalog answered 503 at 8.3s and 24.6s when Chargebee did not answer on a fresh container with no last-good round. The route now waits at most 5s, serves the last round it resolved, and warms one round at boot."
     }
   ]
 }
