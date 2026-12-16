@@ -132,9 +132,6 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     noStore(res);
     if (!enabled()) { notFound(res); return; }
     if (!req.is("application/json")) { res.status(400).json({ code: "invalid_input", error: "Send a JSON body." }); return; }
-    if (!isTrustedAuthPost(req)) {
-      res.status(403).json({ code: "forbidden_origin", error: "Use SkipWait to change a permission." }); return;
-    }
     express.json({ limit: BODY_LIMIT })(req, res, error => {
       if (error) {
         const failure = jsonBodyError(error);
@@ -143,6 +140,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
       next();
     });
   }, async (req, res) => {
+    if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden_origin", error: "Use SkipWait to change a permission." });
     let caller: GroupPlanDelegationCaller | undefined;
     try { caller = await deps.resolveCaller(req); } catch { caller = undefined; }
     if (!caller) return res.status(401).json({ code: "sign_in_required", error: "Sign in to consent to a permission." });
@@ -169,14 +167,12 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     noStore(res);
     if (!enabled()) { notFound(res); return; }
     if (!req.is("application/json")) { res.status(400).json({ code: "invalid_input", error: "Send a JSON body." }); return; }
-    if (!isTrustedAuthPost(req)) {
-      res.status(403).json({ code: "forbidden_origin", error: "Use SkipWait to change a permission." }); return;
-    }
     express.json({ limit: BODY_LIMIT })(req, res, error => {
       if (error) { const failure = jsonBodyError(error); res.status(failure.status).json({ code: "invalid_input", ...failure.body }); return; }
       next();
     });
   }, async (req, res) => {
+    if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden_origin", error: "Use SkipWait to change a permission." });
     let caller: GroupPlanDelegationCaller | undefined;
     try { caller = await deps.resolveCaller(req); } catch { caller = undefined; }
     if (!caller) return res.status(401).json({ code: "sign_in_required", error: "Sign in to revoke a permission." });
