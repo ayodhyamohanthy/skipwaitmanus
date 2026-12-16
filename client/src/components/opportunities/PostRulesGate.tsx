@@ -39,6 +39,8 @@ export type PostRulesGateProps = {
   disabledReason?: string;
   costLine?: ReactNode;
   reportHref?: string;
+  /** The composer keeps its own single Send button, so the embedded step hides this button. */
+  showRequest?: boolean;
 };
 
 export function PostRulesGate(props: PostRulesGateProps) {
@@ -86,15 +88,17 @@ export function PostRulesGate(props: PostRulesGateProps) {
       </ol>
       {props.costLine ? <div className="text-g-meta text-g-ink-2">{props.costLine}</div> : null}
       <div className="flex flex-wrap items-center gap-3">
-        <button
-          type="button"
-          disabled={disabled}
-          title={!complete ? "Answer every rule first" : props.disabledReason}
-          className="min-h-11 rounded-g-control bg-g-ink px-4 text-g-label text-g-surface disabled:cursor-not-allowed disabled:opacity-50"
-          onClick={props.onRequest}
-        >
-          {props.requestLabel ?? "Request a referral"}
-        </button>
+        {props.showRequest === false ? null : (
+          <button
+            type="button"
+            disabled={disabled}
+            title={!complete ? "Answer every rule first" : props.disabledReason}
+            className="min-h-11 rounded-g-control bg-g-ink px-4 text-g-label text-g-surface disabled:cursor-not-allowed disabled:opacity-50"
+            onClick={props.onRequest}
+          >
+            {props.requestLabel ?? "Request a referral"}
+          </button>
+        )}
         <a href={props.reportHref ?? "/report"} className="text-g-meta text-g-ink-2 underline underline-offset-[3px]">Report rules</a>
       </div>
       {!complete ? <p className="text-g-meta text-g-ink-3">Answer every rule to continue.</p> : null}
