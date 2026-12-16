@@ -32,6 +32,8 @@ const foreignKeys = DESIRED_FOREIGN_KEYS.map(key => ({ TABLE_NAME: key.table, CO
 async function reconcile(overrides: { columns?: ReturnType<typeof columns>; indexes?: ReturnType<typeof indexes>; constraints?: ReturnType<typeof constraints> } = {}) {
   const calls: string[] = [];
   vi.resetModules();
+  // Feedback has its own exhaustive readiness suites; isolate the pre-existing contract from the shipped switch.
+  vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: Parameters<MySqlDialect["sqlToQuery"]>[0]) => {
     const text = new MySqlDialect().sqlToQuery(query).sql;
     calls.push(text);
