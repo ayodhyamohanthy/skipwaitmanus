@@ -16,6 +16,9 @@ import { searchCompaniesForgiving } from "./companySearch";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import type { DiscoveredCompany } from "../shared/companies";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
+import { normalizePublicOpportunityPost } from "./companyReferralRequestRules";
+import { listOpportunityAskRules as storeListOpportunityAskRules } from "./opportunityAskRulesStore";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
 import { getCompanyDirectoryEntry, listAdminCompanies, listCompanyDirectory } from "./companyDirectory";
 import { CompanyConflictError, CompanyInputError, CompanyNotFoundError, createCompany, loadUnmatchedWorkDomainReport, updateCompany } from "./companyDirectoryAdmin";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
@@ -41,6 +44,8 @@ export type CompanyDirectoryRouteDeps = {
   retiredSlugTarget?: (slug: string) => Promise<string | undefined>;
   /** A company's live posts for the given domains (defaults to server/db.ts). */
   listCompanyOpportunities?: (domains: readonly string[], nowMs?: number) => Promise<unknown[]>;
+  /** RULES-ask (D-517): a post's stored rules and version by id, the same lookup the /wall route uses. */
+  listOpportunityAskRules?: (opportunityIds: readonly number[]) => Promise<Record<number, { rules: OpportunityAskRules; rulesVersion: string }>>;
   listAdminCompanies?: (query?: string) => Promise<AdminCompany[]>;
   createCompany?: (input: AdminCompanyCreate) => Promise<AdminCompany>;
   updateCompany?: (id: number, patch: AdminCompanyUpdate) => Promise<AdminCompany>;
@@ -171,7 +176,22 @@ export function registerCompanyDirectoryRoutes(app: Express, deps: CompanyDirect
     try {
       const company = await getOne(slug);
       if (!company) return res.status(404).set("Cache-Control", "public, max-age=30").json({ error: COMPANY_NOT_FOUND_ERROR });
-      const opportunities = await listOpportunities(company.domains, Date.now());
+      const rows = await listOpportunities(company.domains, Date.now());
+      // RULES-ask (D-517): a post's stored rules and version ride in the public JSON,
+      // the same lookup the /wall route uses; a rules read failure never hides the list.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const ids = rows.flatMap(row => {
+        const id = row && typeof row === "object" && !Array.isArray(row) ? (row as { id?: unknown }).id : null;
+        return typeof id === "number" ? [id] : [];
+      });
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = ids.length
+        ? await listRules(ids).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({}))
+        : {};
+      const opportunities = rows.map(row => {
+        const id = row && typeof row === "object" && !Array.isArray(row) ? (row as { id?: unknown }).id : null;
+        const stored = typeof id === "number" ? rulesById[id] : undefined;
+        return normalizePublicOpportunityPost(stored ? { ...(row as Record<string, unknown>), rules: stored.rules, rulesVersion: stored.rulesVersion } : row);
+      });
       res.set("Cache-Control", PUBLIC_CACHE).json(companyOpportunitiesResponseSchema.parse({ opportunities }));
     } catch (error) { failure(res, error, "We could not load this company's openings"); }
   });

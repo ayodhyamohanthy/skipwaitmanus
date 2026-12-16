@@ -11,6 +11,7 @@ import { JobsResultsList } from "./JobsResultsList";
 import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
+import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
@@ -28,6 +29,7 @@ export default function JobsResultsPage() {
   const { isSignedIn, openSignIn } = useAuth();
   const [, go] = useLocation();
   const nav = useJobsResultsNavigation();
+  const recordReach = useReachTelemetry();
   const desktop = useIsDesktop();
   const online = useOnlineStatus();
   const [notice, setNotice] = useState("");
@@ -87,6 +89,7 @@ export default function JobsResultsPage() {
     catch { setNotice("We could not save your progress on this device. Open the referral form and paste your job link to continue."); }
   };
   const request = (job: JobsResultsJob) => {
+    if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
     try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
