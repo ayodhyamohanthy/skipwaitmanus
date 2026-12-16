@@ -106,6 +106,8 @@ const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 // ADMIN-support-view (D-393): one person's whole state on one admin page.
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
+// FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
+const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -327,6 +329,7 @@ function Router() {
           <Route path="/admin/smoke" component={AdminSmoke} />
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
+          <Route path="/admin/feedback" component={AdminFeedback} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>
