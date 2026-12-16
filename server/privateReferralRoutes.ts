@@ -261,12 +261,12 @@ export type PrivateReferralRouteDeps = {
   revokeCreditedPaymentCredits?: (adminUserId: number, paymentId: number, note?: string) => Promise<{ paymentId: number; creditsRevoked: boolean; tokenCount: number; userId: number; role: string; provider: string; amount: number; currency: string }>;
   getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; recordedAt: Date }>;
   listAdminApprovalQueue?: (limit?: number) => Promise<unknown[]>;
-  resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
+  resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
   listJobs?: (input: { query?: string; location?: string }) => Promise<Array<Partial<typeof jobs.$inferSelect>>>;
   listSavedRoles?: (userId: number) => Promise<unknown[]>;
   setSavedRole?: (userId: number, jobId: number, saved: boolean) => Promise<{ saved: boolean }>;
   listUsersAdmin?: (limit?: number) => Promise<unknown[]>;
-  setUserSuspended?: (userId: number, suspended: boolean) => Promise<{ userId: number; suspended: boolean }>;
+  setUserSuspended?: (userId: number, suspended: boolean, options?: { reason?: string }) => Promise<{ userId: number; suspended: boolean }>;
 };
 
 /** A database driver message (query text and bound params) must never reach a client. */
@@ -2003,8 +2003,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (typeof req.body?.suspended !== "boolean") return res.status(400).json({ error: "State whether the account should be suspended" });
       if (userId === identity.account.id && req.body.suspended) return res.status(400).json({ error: "You cannot suspend your own administrator account" });
       if (!deps.setUserSuspended) return res.status(503).json({ error: "User suspension is unavailable right now" });
-      const user = await deps.setUserSuspended(userId, req.body.suspended);
-      const note = typeof req.body?.note === "string" ? req.body.note.slice(0, 500) : undefined;
+      const note = typeof req.body?.note === "string" ? req.body.note.trim().slice(0, 500) || undefined : undefined;
+      const user = await deps.setUserSuspended(userId, req.body.suspended, note ? { reason: note } : undefined);
       record({ actorUserId: identity.account.id, action: req.body.suspended ? "admin.user_suspended" : "admin.user_unsuspended", outcome: "success", resourceType: "user", resourceId: userId, metadata: { note: typeof note === "string" ? note : null } });
       res.set("Cache-Control", "private, no-store");
       res.json({ user });

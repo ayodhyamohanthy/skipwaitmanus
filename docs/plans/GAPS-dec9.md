@@ -203,7 +203,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
-- `AUDIT-appeal-path` in progress — GPT-6.3 Astra · 8492 took over at `a4e6024ff` on Dec 13 2026. [0156 reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7671241111). Storage, integration and live proof pending.
+- `AUDIT-appeal-path`: DeepSeek V4.1 Flash · c34e — Dec 16 2026 — B9 built on [#PR pending]: `shared/appeals.ts` contracts (14-day window from immutable `issuedAt`, exact boundary closed, one appeal per decision, bounded statement/answer), additive `0157_moderation_appeals.sql` (`moderationDecisions`, `moderationAppeals`, `moderationAppealAnswers`) with schema and reconcile metadata, `server/appeals.ts` (single-use notice token kept only as sha256; public token routes that work for a restricted or suspended person; signed-in non-owner refused; admin answer in the existing approval queue path with one emailed outcome), `/appeal/:token` page and Guidelines copy. 19 focused tests in `server/appeals.test.ts` pass. Not yet proven: production migration apply, live 1280/390 journey, exact-head CI, and the `/admin/approvals` UI rendering of `moderation_appeal` rows (server queue merges them; client vocabulary not yet updated).
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.

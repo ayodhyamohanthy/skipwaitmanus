@@ -2516,7 +2516,12 @@
         "client/src/pages/goal/admin-ops/",
         "server/_core/index.ts",
         "client/src/pages/Guidelines.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/Appeal.test.tsx",
+        "client/src/pages/goal/admin-approvals/",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/KIT_V4_BUILD_PLAN.md"
       ],
       "note": "Packet B9. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
