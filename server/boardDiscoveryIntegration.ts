@@ -10,9 +10,12 @@ import {
   type BoardDiscoveryBoardCandidate,
 } from "../shared/boardDiscovery";
 import { boardSourceFromUrl, jobsIndexDomainSchema, type JobsIndexStatus } from "../shared/jobsIndex";
+import { fetch as undiciFetch } from "undici";
 import {
-  COMMON_CRAWL_SCOPES, harvestBoardDiscoveryStep, type BoardDiscoveryTransport, type CommonCrawlScope,
+  COMMON_CRAWL_MAX_PAGE_BYTES, COMMON_CRAWL_SCOPES, harvestBoardDiscoveryStep, type BoardDiscoveryTransport, type CommonCrawlScope,
 } from "./boardDiscovery";
+import { JOB_SOURCE_USER_AGENT } from "./jobSources/fetch";
+import { pinnedDispatcher } from "./jobLinkPreview";
 import { createBoardDiscoveryStore, type BoardDiscoveryDatabase } from "./boardDiscoveryStore";
 import {
   boardDiscoveryCandidateClaimSchema, boardDiscoveryCandidateProofAuthoritySchema,
@@ -121,18 +124,54 @@ export type BoardDiscoverySweepDeps = {
 };
 
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
+/** Only the official Common Crawl index origin, DNS-pinned, redirect-free, timed out and byte-capped. */
+export const COMMON_CRAWL_ALLOWED_HOST = "index.commoncrawl.org";
+export const BOARD_DISCOVERY_REQUEST_TIMEOUT_MS = 15_000;
 const defaultTransport: BoardDiscoveryTransport = async url => {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch { return { ok: false, reason: "network" }; }
+  if (parsed.protocol !== "https:" || parsed.hostname !== COMMON_CRAWL_ALLOWED_HOST) return { ok: false, reason: "network" };
+  let dispatcher;
+  try { dispatcher = await pinnedDispatcher(parsed.hostname); } catch { return { ok: false, reason: "network" }; }
+  let response;
   try {
-    const response = await fetch(url, { headers: { "user-agent": "skipwait.me board discovery (+https://skipwait.me/contact)" } });
-    const retryAfter = response.headers.get("retry-after");
-    if (response.status === 403) return { ok: false, status: 403, retryAfter };
-    if (response.status === 429) return { ok: false, status: 429, retryAfter };
-    if (response.status === 503) return { ok: false, status: 503, retryAfter };
-    if (!response.ok) return { ok: false, status: response.status, reason: "http_error" };
-    return { ok: true, status: response.status, text: await response.text() };
+    response = await undiciFetch(url, {
+      dispatcher, redirect: "manual", signal: AbortSignal.timeout(BOARD_DISCOVERY_REQUEST_TIMEOUT_MS),
+      headers: { accept: "text/plain, application/json", "user-agent": JOB_SOURCE_USER_AGENT },
+    });
   } catch {
     return { ok: false, reason: "network" };
   }
+  const retryAfter = response.headers.get("retry-after");
+  if (!response.ok) {
+    await response.body?.cancel().catch(() => undefined);
+    return { ok: false, status: response.status, reason: "http_error", retryAfter };
+  }
+  const declared = Number(response.headers.get("content-length") || 0);
+  if (declared > COMMON_CRAWL_MAX_PAGE_BYTES) {
+    await response.body?.cancel().catch(() => undefined);
+    return { ok: false, reason: "over_cap" };
+  }
+  const reader = response.body?.getReader();
+  if (!reader) return { ok: false, reason: "network" };
+  let total = 0;
+  const chunks: Uint8Array[] = [];
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > COMMON_CRAWL_MAX_PAGE_BYTES) {
+        await reader.cancel().catch(() => undefined);
+        return { ok: false, reason: "over_cap" };
+      }
+      chunks.push(value);
+    }
+  } catch {
+    await reader.cancel().catch(() => undefined);
+    return { ok: false, reason: "network" };
+  }
+  return { ok: true, status: response.status, text: Buffer.concat(chunks).toString("utf8"), retryAfter };
 };
 
 /**
