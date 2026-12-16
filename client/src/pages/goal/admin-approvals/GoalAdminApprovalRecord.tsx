@@ -17,6 +17,7 @@ import { APPEAL_DECISION_LABELS } from "@shared/appeals";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { ACCESS_MESSAGE, ADMIN_DECISION_MONEY_NOTE, adminSignInHref, approvalStatus, approvalTitle, decisionFailureCopy, decisionFailureDetail, decisionFailureOf, decisionLabel, ENROLLMENT_MONEY_NOTE, holdsDecision, isApprovalKind, isResolved, KIND_LABEL, loadApprovalRecord, postApprovalDecision, RECORD_LOAD_FALLBACK, referralCreditGuidance, requiresDecisionNote, statusAfter, tokenCountLine, type ApprovalDecision, type ApprovalItem, type DecisionFailure, type EmployerApplicationItem, type HistoryEvent } from "./approvalsData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide this approval." } as const;
 const BODY = "Read the record and its history, then approve or reject it. The decision and its note are recorded on the item's audit trail.";
@@ -155,6 +156,7 @@ function History({ events }: { events: HistoryEvent[] }) {
 }
 
 export default function GoalAdminApprovalRecord() {
+  useGoalPageTitle("adminApprovalRecord");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [match, params] = useRoute<{ kind: string; id: string }>("/admin/approvals/:kind/:id");
   const routeKind = match ? params.kind : "";

@@ -8,6 +8,7 @@ import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 export const ADMIN_DOORS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin-review", label: "Review queue" },
+  { href: "/admin/feedback", label: "Feedback" },
 ] as const;
 
 export type AdminDoor = (typeof ADMIN_DOORS)[number]["href"];
