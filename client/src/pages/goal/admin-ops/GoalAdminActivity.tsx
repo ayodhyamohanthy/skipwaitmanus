@@ -15,6 +15,7 @@ import { ActivityTable } from "./ActivityTable";
 import { exportActivity, loadActivity, type ActivityQuery } from "./adminOpsApi";
 import { PersonRequestHistory } from "./PersonRequestHistory";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Diagnose the referral journey." } as const;
 const BODY = "Every sign-in, sign-in attempt and material workflow request is recorded with minimized metadata. Sign-in rows keep a masked email, a shortened network address and the device type for 90 days. No document contents or names, target URLs, OTPs, passwords, session tokens, referral text, invite codes, or payment credentials are stored.";
@@ -41,6 +42,7 @@ function saveBlob(blob: Blob, name: string) {
 }
 
 export default function GoalAdminActivity() {
+  useGoalPageTitle("adminActivity");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const [draft, setDraft] = useState<Required<ActivityQuery>>(() => ({ ...BLANK, person: personFromUrl() }));
