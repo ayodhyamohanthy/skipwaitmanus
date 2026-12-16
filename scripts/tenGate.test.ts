@@ -3,7 +3,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { needsTenGate, parseTenGateBody, tenGateViolations } from "./ten-gate.mjs";
 
-const GAUGE_OK = "Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8 — evidence: client/src/pages/goal/ask.test.tsx";
+const GAUGE_OK = "Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8 — evidence: [ask.test.tsx](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/main/client/src/pages/goal/ask.test.tsx)";
 const AGENT_OK = "Agent: read 2 · act 2 = 4/4 — evidence: https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1";
 const BODY_OK = `${GAUGE_OK}\n${AGENT_OK}`;
 const CLIENT_CHANGE = ["client/src/pages/ask.tsx"];
