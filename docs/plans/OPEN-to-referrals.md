@@ -469,7 +469,7 @@ replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
 ruling; it is not proof of a runtime implementation or activation.
 
 ## Status
-- OPEN-seeker-optin: in progress — DeepSeek V4.1 Flash · f180 — 2026-12-16 — branch agent/queue/open-seeker-optin-complete (D-531; runtime, tests and UI under construction).
+- OPEN-seeker-optin: done — 7639b727e — DeepSeek V4.1 Flash · f180 — 2026-12-16 — branch agent/queue/open-seeker-optin-complete: seeker consent store/routes, D-471 ceiling preview/editor UI, after-send and settings mounts; 22 server + 7 client tests green, switch off; required CI/release unverified.
 - OPEN-referrer-cards: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2194 merged only the evaluator and cursor; the route/service/store/adapter registration, `OpenCandidates`/`OpenCandidateInterest` UI and `GoalReferrerHome` mount are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-referrer-cards-complete`.
 - OPEN-interest-inbox: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2349 merged only docs and shared contracts; `server/openToReferralsInterest.ts`, `createCompanyReferralRequestInTx`, `InterestedInYou.tsx`, the `MyRequests` tabs and `requestsApi` wiring are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-interest-inbox-complete`.
 - OPEN-metrics: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2143 merged only the shared types and pure calculator; the Drizzle reader, admin route and admin panel are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-metrics-complete`.
