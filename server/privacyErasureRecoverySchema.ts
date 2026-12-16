@@ -56,7 +56,7 @@ export async function validatePrivacyErasureRecoverySchema(db: SchemaReader): Pr
     { key: "erasure-recovery:columns:count", ok: columns.length === expectedColumns.length },
     ...expectedColumns.map(([name, type, nullable]) => {
       const matches = columns.filter(row => lower(row.COLUMN_NAME) === lower(name));
-      return { key: `erasure-recovery:column:${name}`, ok: matches.length === 1 && matches[0]?.COLUMN_TYPE.toLowerCase() === type && matches[0]?.IS_NULLABLE === nullable };
+      return { key: `erasure-recovery:column:${name}`, ok: matches.length === 1 && matches[0]?.COLUMN_TYPE.toLowerCase() === type.toLowerCase() && matches[0]?.IS_NULLABLE === nullable };
     }),
     ...expectedIndexes.map(([name, nonUnique, columnNames]) => {
       const matches = indexes.filter(row => row.INDEX_NAME === name).sort((a, b) => a.SEQ_IN_INDEX - b.SEQ_IN_INDEX);
