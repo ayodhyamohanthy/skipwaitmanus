@@ -142,6 +142,16 @@ async function waitUntilAllowed({ getNowMs, sleep, notBeforeMs }) {
   if (waitMs > 0) await sleep(waitMs);
 }
 
+/**
+ * The server's 30 s resend cooldown is a fixed calendar bucket (`floor(now / window) * window`). Sending near the
+ * end of a bucket would let an immediate cooldown probe land in the next bucket and be accepted. Start the first
+ * send of the resend cell just after a bucket boundary, leaving the whole window for the probe.
+ */
+async function alignToFreshBucket({ getNowMs, sleep, windowMs }) {
+  const remainingMs = windowMs - (getNowMs() % windowMs);
+  if (remainingMs < 20_000) await sleep(remainingMs + 500);
+}
+
 /** Click the sign-in email form and wait for its send response; a bounded explicit Retry-After wait retries once. */
 async function submitEmailForCode({ page, account, getNowMs, sleep, redact, attempt = 0 }) {
   const responsePromise = page.waitForResponse(response =>
@@ -399,11 +409,27 @@ export async function runInboxSigninQa({
           if (response?.status() !== 200) fail("sign_in_page_unavailable");
           journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "start", secrets: sensitive, makeDir }));
           await page.locator(`#${account.emailFieldId}`).fill(account.email, { timeout: TIMEOUT });
+          if (cell.needsResend) await alignToFreshBucket({ getNowMs: nowMs, sleep, windowMs: OTP_RESEND_COOLDOWN_SECONDS * 1000 });
           const sent = await submitEmailForCode({ page, account, getNowMs: nowMs, sleep, redact });
           journey.clocks.requestStartedAt = iso(sent.requestStartedAt);
           journey.clocks.requestEndedAt = iso(sent.requestEndedAt);
           journey.counts.sends += 1;
           step("send", true, sent.status);
+          let resendNotBeforeMs = null;
+          if (cell.needsResend) {
+            // An immediate resend in the same fresh 30 s bucket proves the cooldown without spending a send.
+            const probeResponse = await context.request.post(`${ORIGIN}${account.sendPath}`, {
+              ...options,
+              data: { email: account.email },
+              headers: { Origin: ORIGIN },
+            });
+            const probeStatus = probeResponse.status();
+            const probeBody = await readJson(probeResponse);
+            const waitSeconds = Number(probeBody?.retryAfterSeconds);
+            step("resend-cooldown", probeStatus === 429 && waitSeconds > 0 && waitSeconds <= OTP_RESEND_COOLDOWN_SECONDS + 1, probeStatus, probeStatus === 429 ? null : "cooldown_missing");
+            if (probeStatus !== 429 || !(waitSeconds > 0)) fail("cooldown_missing");
+            resendNotBeforeMs = nowMs() + waitSeconds * 1000 + 1000;
+          }
           if (cell.path === "code") {
             await page.locator(`#${account.codeFieldId}`).waitFor({ state: "visible", timeout: TIMEOUT });
           }
@@ -434,18 +460,7 @@ export async function runInboxSigninQa({
           step("inbox", true);
           let challenge = polled.challenge;
           if (cell.needsResend) {
-            // An immediate resend proves the 30 s cooldown without spending a send.
-            const probeResponse = await context.request.post(`${ORIGIN}${account.sendPath}`, {
-              ...options,
-              data: { email: account.email },
-              headers: { Origin: ORIGIN },
-            });
-            const probeStatus = probeResponse.status();
-            const probeBody = await readJson(probeResponse);
-            const waitSeconds = Number(probeBody?.retryAfterSeconds);
-            step("resend-cooldown", probeStatus === 429 && waitSeconds > 0 && waitSeconds <= OTP_RESEND_COOLDOWN_SECONDS + 1, probeStatus, probeStatus === 429 ? null : "cooldown_missing");
-            if (probeStatus !== 429 || !(waitSeconds > 0)) fail("cooldown_missing");
-            await sleep(waitSeconds * 1000 + 1000);
+            await waitUntilAllowed({ getNowMs: nowMs, sleep, notBeforeMs: resendNotBeforeMs });
             const resendStartedAt = nowMs();
             const resend = await apiSendCode({ context, account, redact, sleep, getNowMs: nowMs });
             const resendEndedAt = nowMs();
