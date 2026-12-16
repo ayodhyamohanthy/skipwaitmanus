@@ -11,6 +11,7 @@ import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
 import { REASONS_COACH_ENABLED } from "../shared/reasonsCoach";
 import { REASONS_COACH_SCHEMA, validateReasonsCoachSchema } from "./reasonsCoachSchemaValidation";
 import { PUSH_STORAGE_BLUEPRINT } from "../shared/pushNotificationStorage";
+import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
 
 const feedbackDialect = new MySqlDialect();
 const feedbackSql = (value: SQL) => {
@@ -1666,7 +1667,11 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       checks.push(...await validateSessionRevocationsSchema(db));
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
-      checks.push(...await validatePushSchema(db));
+      // Validate the four push tables whenever any exists (a partial install fails) or push is on;
+      // schemas without migration 0143 keep their existing readiness contract unchanged.
+      if (WEB_PUSH_ENABLED || Object.values(PUSH_STORAGE_BLUEPRINT).some(table => tables.has(table.tableName.toLowerCase()))) {
+        checks.push(...await validatePushSchema(db));
+      }
       const feedbackOperationsPresent = FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA.some(table => tables.has(table.name.toLowerCase()));
       if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         // An operation receipt depends on the entire original group, even while off.
