@@ -38,7 +38,9 @@ describe("GoalCodeHelp", () => {
     const onResend = vi.fn();
     render(<GoalCodeHelp resendIn={0} resending onResend={onResend} />);
     const button = screen.getByRole("button", { name: "Sending…" });
-    expect((button as HTMLButtonElement).disabled).toBe(true);
+    expect(button.getAttribute("aria-disabled")).toBe("true");
+    expect(button.getAttribute("aria-busy")).toBe("true");
+    expect(button.getAttribute("disabled")).toBeNull();
     await userEvent.click(button);
     expect(onResend).not.toHaveBeenCalled();
   });

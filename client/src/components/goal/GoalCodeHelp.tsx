@@ -60,9 +60,10 @@ export function GoalCodeHelp({ resendIn, resending = false, onResend, className 
         ) : (
           <button
             type="button"
-            className="flex min-h-11 items-center gap-1 underline underline-offset-2 hover:no-underline disabled:cursor-not-allowed disabled:text-g-ink-3"
-            disabled={resending}
-            onClick={onResend}
+            className={`flex min-h-11 items-center gap-1 underline underline-offset-2 hover:no-underline ${resending ? "cursor-not-allowed text-g-ink-3" : ""}`}
+            aria-disabled={resending ? "true" : undefined}
+            aria-busy={resending ? "true" : undefined}
+            onClick={() => { if (!resending) onResend(); }}
           >
             <RefreshCw aria-hidden="true" className="size-4" />{resending ? "Sending…" : "Resend code"}
           </button>
