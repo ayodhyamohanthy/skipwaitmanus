@@ -80,3 +80,23 @@ export function createPrivacyErasureRecoveryTick(deps: ErasureRecoveryTickDeps =
     return { processed, failed, ...(firstError !== undefined ? { firstError } : {}) };
   };
 }
+
+export const ERASURE_RECOVERY_LOOP_INTERVAL_MS = 60_000;
+
+/** Container background loop: runs the bounded tick now and at least once a minute; safe to run in several instances. */
+export function startPrivacyErasureRecoveryLoop(deps: ErasureRecoveryTickDeps & { intervalMs?: number } = {}): () => void {
+  const intervalMs = Math.max(1_000, deps.intervalMs ?? ERASURE_RECOVERY_LOOP_INTERVAL_MS);
+  const tick = createPrivacyErasureRecoveryTick(deps);
+  let running = false;
+  const run = () => {
+    if (running) return;
+    running = true;
+    void tick({ nowMs: Date.now() })
+      .catch(error => { (deps.capture ?? captureServerError)(error, { job: "privacy-erasure-recovery-loop" }); })
+      .finally(() => { running = false; });
+  };
+  const timer = setInterval(run, intervalMs);
+  timer.unref?.();
+  run();
+  return () => clearInterval(timer);
+}

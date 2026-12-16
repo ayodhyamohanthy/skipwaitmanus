@@ -5,7 +5,7 @@ import {
   markErasureNoticeDispatch, releaseErasureLease,
 } from "./privacyErasureRecoveryState";
 import { createMemoryRecovery, TEST_ERASURE_RECIPIENT_KEY_RING } from "./privacyErasureRecoveryTestSupport";
-import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
+import { createPrivacyErasureRecoveryTick, startPrivacyErasureRecoveryLoop } from "./privacyErasureRecoveryTick";
 
 const T0 = new Date("2026-12-10T10:00:00.000Z");
 const at = (ms: number) => new Date(T0.getTime() + ms);
@@ -73,5 +73,16 @@ describe("privacy erasure recovery tick", () => {
     expect(output.failed).toBe(1);
     expect(errors).toHaveLength(1);
     expect(output.firstError).toBeInstanceOf(Error);
+  });
+
+  it("runs the production loop immediately and stops cleanly", async () => {
+    const memory = harness();
+    let due = 0;
+    const stop = startPrivacyErasureRecoveryLoop({
+      store: memory.persistence, listDue: async () => { due += 1; return []; }, confirmPurged: async () => true, intervalMs: 60_000,
+    });
+    await new Promise(resolve => setTimeout(resolve, 25));
+    stop();
+    expect(due).toBe(1);
   });
 });

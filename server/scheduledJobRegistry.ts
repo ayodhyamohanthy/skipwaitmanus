@@ -203,8 +203,8 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     // expiry) with a database readback and turns expired sending leases uncertain. Runs while creation is off.
     name: "privacy-erasure-recovery-tick",
     description: "Purges expired temporary erasure completion addresses with a readback and recovers expired dispatch leases as uncertain; bounded oldest-first, runs while erasure completion is off",
-    windowMs: 60_000,
-    leaseMs: 30_000,
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
     run: createPrivacyErasureRecoveryTick(),
   },
   {
