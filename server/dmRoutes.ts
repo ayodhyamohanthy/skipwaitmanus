@@ -117,7 +117,8 @@ export function registerDmRoutes(app: Express, deps: DmRouteDeps) {
       if (deps.countRecentMessagesBySender) { const legacyCount=await deps.countRecentMessagesBySender(actorUserId,new Date(Date.now()-3600_000)); if(legacyCount>=DM_RATE_LIMIT_PER_HOUR)return res.status(429).json({error:"You're sending messages too quickly. Try again in a few minutes."}); }
       const message = await send(actorUserId, counterpartUserId, body, idempotencyKey);
       record({ actorUserId, action: "dm.sent", outcome: "success", resourceType: "direct_message", metadata: { bodyLength: body.length, threadStarted: !existing } });
-      if (isGuardedMoneyRequest(body)) record({ actorUserId, action: "chat.money_request_detected", outcome: "success", resourceType: "direct_message", resourceId: message.id, metadata: { bodyLength: body.length } });
+      // A replayed idempotent send is the same message: count it once, not again.
+      if (!message.replayed && isGuardedMoneyRequest(body)) record({ actorUserId, action: "chat.money_request_detected", outcome: "success", resourceType: "direct_message", resourceId: message.id, metadata: { bodyLength: body.length } });
       res.status(message.replayed?200:201).json({ message });
     } catch (error) {
       if (error instanceof DirectMessageReferrerGateError || error instanceof DirectMessageFollowRequiredError) {

@@ -17,7 +17,7 @@ afterEach(() => { flag.enabled = true; });
 
 type Activity = { action: string; outcome?: string; resourceId?: string | number; metadata?: Record<string, unknown> };
 
-function dmApp(overrides: { messages?: Array<{ id: number; body: string; createdAt: Date; isMine: boolean }> } = {}) {
+function dmApp(overrides: { messages?: Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>; replayed?: boolean } = {}) {
   const app = express();
   app.use(express.json());
   const activity: Activity[] = [];
@@ -27,7 +27,7 @@ function dmApp(overrides: { messages?: Array<{ id: number; body: string; created
     recordActivity: async input => { activity.push(input as Activity); },
     listDmThreads: async () => [],
     listDmThread: async () => thread,
-    sendDirectMessage: async () => ({ id: 501, replayed: false as const }),
+    sendDirectMessage: async () => (overrides.replayed ? { id: 501, replayed: true as const } : { id: 501, replayed: false as const }),
     dmThreadExists: async () => true,
     dmRecipientExists: async () => true,
     isMutualFollow: async () => false,
@@ -90,6 +90,13 @@ describe("chat money guard: direct messages (D-490 B4-5)", () => {
     expect(detected).toHaveLength(1);
     expect(detected[0]).toMatchObject({ outcome: "success", resourceId: 501, metadata: { bodyLength: 25 } });
     expect(JSON.stringify(detected)).not.toContain("UPI");
+  });
+
+  it("does not count a replayed idempotent send again", async () => {
+    const { app, activity } = dmApp({ replayed: true });
+    const response = await request(app).post("/api/dms/threads/22").set("Idempotency-Key", "dm-test-key-00000004").set("x-test-user", "11").send({ body: "Please pay me $20 via UPI" });
+    expect(response.status).toBe(200);
+    expect(activity.filter(item => item.action === "chat.money_request_detected")).toHaveLength(0);
   });
 
   it("does not count an ordinary message or anything while the switch is off", async () => {
