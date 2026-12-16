@@ -93,3 +93,7 @@ declines it, the seeker sees `Deletion request · declined`, still signs in, and
 
 **Unchanged.** No admin role, login method, founder protection, session or identity rule changes; the
 admin demo remains the fixed reviewer identity and never gets company authority.
+
+## Status
+
+- PRIVACY-erasure-decline: in progress — DeepSeek V4.1 Flash · 2308 — 2026-12-16 — branch agent/queue/privacy-erasure-decline
