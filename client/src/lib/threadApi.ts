@@ -85,7 +85,7 @@ const detailSchema = z.object({
 });
 
 const conversationSchema = z.object({
-  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean() })).nullish(),
+  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean(), moneyRequest: z.literal(true).nullish() })).nullish(),
   referenceId: z.string().nullish(),
 });
 
@@ -127,7 +127,7 @@ export type ThreadRequest = {
   /** Accepting referrer only: their own answer to "How do you know this person?" (D-511); null when unanswered. */
   vouchBasis?: VouchBasis | null;
 };
-export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null };
+export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
 type TokenGetter = () => Promise<string | null>;
 
@@ -207,7 +207,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
 /** `poll` marks the open page's periodic refresh (FIRSTVISIT-chat-live): the same read, not logged as a fresh view. */
 export async function loadConversation(requestId: number, getToken: TokenGetter, options: { poll?: boolean } = {}): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
   const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation${options.poll ? "?poll=1" : ""}`, getToken));
-  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt })), referenceId: payload.referenceId ?? null };
+  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt, ...(message.moneyRequest ? { moneyRequest: true as const } : {}) })), referenceId: payload.referenceId ?? null };
 }
 
 export async function sendConversationMessage(requestId: number, body: string, getToken: TokenGetter) {
