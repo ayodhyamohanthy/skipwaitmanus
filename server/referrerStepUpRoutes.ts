@@ -17,12 +17,20 @@ import {
 } from "../shared/referrerStepUp";
 import { OTP_RESEND_COOLDOWN_SECONDS } from "./otpPolicy";
 import { sha256Hex, stepUpCodeHash } from "./referrerStepUp";
-import { defaultReferrerSessionGateDeps, installReferrerSessionGate, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
+import { defaultReferrerSessionGateDeps, hasPasswordSession, installReferrerSessionGate, referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { workEmailStorageKeys } from "./workEmailKey";
 import { requestIp } from "./_core/passwordLimits";
+import { passwordEveryoneOn } from "./_core/referrerPassword";
+import { referrerPasskeyWorkEmailSchema } from "@shared/referrerPasskeys";
+import { REFERRER_WORK_EMAIL_RENEWAL_PATH, REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH } from "@shared/emailSignIn";
 
 export type StepUpActivity = { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; metadata?: Record<string, string | number | boolean | null | undefined> };
+export type ReferrerRenewalDeps = {
+  sendConfirm: (input: { to: string; company: string }) => Promise<{ sent: boolean; reason?: string; retryAfterSeconds?: number }>;
+  hasSentToday: (userId: number, nowMs: number) => Promise<boolean>;
+  markSent: (userId: number, nowMs: number) => Promise<void>;
+};
 export type ReferrerStepUpRouteDeps = {
   resolveIdentity: (req: Request) => Promise<GateIdentity | undefined>;
   gate?: ReferrerSessionGateDeps;
@@ -35,6 +43,10 @@ export type ReferrerStepUpRouteDeps = {
   lock?: { activeUntil: (key: string, ip: string, now: number) => Promise<Date | null>; recordFailure: (key: string, ip: string, now: number) => Promise<void> };
   /** §0b.2: re-sign the caller's own pre-ssid cookie so this session gets a key. */
   reSignOwnCookie?: (req: Request, identity: GateIdentity) => Promise<{ token: string; sessionKey: string } | null>;
+  /** D-494: a fresh in-session code renews the 30-day work-email window. */
+  renewWorkEmail?: (userId: number, workEmailDomain: string, atMs: number) => Promise<boolean>;
+  /** D-494: the stale password session's one-click confirm email and its once-a-day marker. */
+  renewal?: ReferrerRenewalDeps;
   recordActivity?: (entry: StepUpActivity) => Promise<void>;
   captureError?: (error: unknown, context: Record<string, unknown>) => void;
 };
@@ -119,8 +131,8 @@ export async function reSignOwnCookie(
 }
 
 /** Production wiring for limits, locks, delivery and the own-cookie re-sign; each one is replaceable in tests. */
-async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, "sendCode" | "consumeLimits" | "refundLimits" | "lock" | "reSignOwnCookie" | "captureError">>> {
-  const [{ consumeLimits, refundLimits, limiterKey, activeLockUntil, recordVerifyFailure, otpEmailMessage, reportOtpSend }, { getDb, getUserByOpenId }, { sendTransactionalEmail }, { sdk }, { captureServerError }] = await Promise.all([
+async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, "sendCode" | "consumeLimits" | "refundLimits" | "lock" | "reSignOwnCookie" | "renewWorkEmail" | "renewal" | "captureError">>> {
+  const [{ consumeLimits, refundLimits, limiterKey, activeLockUntil, recordVerifyFailure, otpEmailMessage, reportOtpSend, workEmailOtpService }, { getDb, getUserByOpenId, renewVerifiedWorkEmail, workEmailConfirmSentSince, markWorkEmailConfirmSent, recordWorkEmailBouncedByEmail }, { sendTransactionalEmail, isHardBounceDelivery }, { sdk }, { captureServerError }] = await Promise.all([
     import("./workEmailOtp"), import("./db"), import("./emailDelivery"), import("./_core/sdk"), import("./sentry"),
   ]);
   const database = async () => { const value = await getDb(); if (!value) throw new Error("STEP_UP_DATABASE_UNAVAILABLE"); return value; };
@@ -129,6 +141,7 @@ async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, 
     sendCode: async ({ to, code }) => {
       const started = Date.now();
       const result = await sendTransactionalEmail({ to, ...otpEmailMessage(code) }).catch(() => ({ sent: false, reason: "delivery_failed" as const }));
+      if (!result.sent && isHardBounceDelivery(result)) { try { await recordWorkEmailBouncedByEmail(to); } catch { /* bounce recording never changes the send answer */ } }
       try { reportOtpSend({ event: "otp_send", plane: "w", latencyMs: Math.max(0, Date.now() - started), outcome: result.sent ? "sent" : result.reason === "not_configured" ? "not_configured" : result.reason === "suppressed" ? "suppressed" : "delivery_failed", ...("requestId" in result && result.requestId ? { requestId: result.requestId } : {}) }); } catch { /* the line never changes the answer */ }
       return result;
     },
@@ -149,6 +162,12 @@ async function productionDeps(): Promise<Required<Pick<ReferrerStepUpRouteDeps, 
       getUserByOpenId,
       createSessionToken: (openId, options) => sdk.createSessionToken(openId, options),
     }),
+    renewWorkEmail: (userId, workEmailDomain, atMs) => renewVerifiedWorkEmail(userId, workEmailDomain, atMs),
+    renewal: {
+      sendConfirm: ({ to, company }) => workEmailOtpService.sendCode(to, { plane: "r", confirmCompany: company }),
+      hasSentToday: (userId, nowMs) => workEmailConfirmSentSince(userId, nowMs - 86_400_000),
+      markSent: (userId, nowMs) => markWorkEmailConfirmSent(userId, nowMs),
+    },
     captureError: (error, context) => captureServerError(error, context),
   };
 }
@@ -260,6 +279,9 @@ export function registerReferrerStepUpRoutes(app: Express, deps: ReferrerStepUpR
       const matches = row.codeHash === stepUpCodeHash(challengeId, row.emailFingerprint, code);
       if (usable && matches && await g.store.consume(row.id, new Date(at), new Date(at + STEP_UP_PROOF_TTL_MS), STEP_UP_MAX_ATTEMPTS)) {
         await g.store.supersedeProofs(identity.account.id, row.sessionKeyHash, row.id, new Date(at));
+        // D-494/D-529: a fresh in-session code renews the 30-day work-email window. Fail-soft: the session proof stands.
+        try { await (deps.renewWorkEmail ?? (await prod()).renewWorkEmail)(identity.account.id, row.workEmailDomain, at); }
+        catch (error) { await capture(error, { route: `POST ${REFERRER_STEP_UP_VERIFY_PATH}`, step: "work_email_renewal" }); }
         record({ actorUserId: identity.account.id, action: "work_email.step_up_verified", outcome: "success", metadata: { domain: row.workEmailDomain } });
         return res.json({ verified: true, expiresAt: new Date(at + STEP_UP_PROOF_TTL_MS).toISOString() });
       }
@@ -274,6 +296,65 @@ export function registerReferrerStepUpRoutes(app: Express, deps: ReferrerStepUpR
     } catch (error) {
       await capture(error, { route: `POST ${REFERRER_STEP_UP_VERIFY_PATH}` });
       return res.status(500).json({ error: "We could not check the code. Nothing changed. Try again in a moment." });
+    }
+  });
+
+  /** The stale D-494 password session's own account, work address of record and company label. */
+  const renewalProfile = async (g: ReferrerSessionGateDeps, identity: GateIdentity) => {
+    const profile = await g.getProfile(identity.account.id);
+    const workEmailDomain = profile?.workEmailDomain?.trim().toLowerCase() ?? "";
+    if (!profile || profile.accountType !== "referrer" || !workEmailDomain || !isVerifiedEmployeeOfCompany(profile, workEmailDomain)) return undefined;
+    if (!identity.account.openId.startsWith("workemail_")) return undefined;
+    const parsed = referrerPasskeyWorkEmailSchema.safeParse(identity.account.openId.slice("workemail_".length));
+    if (!parsed.success || parsed.data.split("@")[1] !== workEmailDomain) return undefined;
+    return { profile, email: parsed.data, company: profile.company?.trim() || workEmailDomain };
+  };
+
+  // D-494: tell a stale work-email password session that one tap on "Confirm you still work at <Company>" is enough.
+  app.get(REFERRER_WORK_EMAIL_RENEWAL_PATH, async (req: Request, res: Response) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      if (!passwordEveryoneOn()) return res.json({ renewalRequired: false });
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to continue." });
+      const g = await gate();
+      const stale = (await hasPasswordSession(req, identity, g))
+        && !(await referrerSessionPasses(req, identity, g))
+        && Boolean(await renewalProfile(g, identity));
+      return res.json({ renewalRequired: stale });
+    } catch (error) {
+      await capture(error, { route: `GET ${REFERRER_WORK_EMAIL_RENEWAL_PATH}` });
+      return res.status(500).json({ error: "We could not check your work email. Try again in a moment." });
+    }
+  });
+
+  // D-494: send the D-406 one-click confirm link (code included) to the work address of record; at most one a day.
+  app.post(REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH, async (req: Request, res: Response) => {
+    res.set("Cache-Control", "private, no-store");
+    try {
+      if (!passwordEveryoneOn()) return res.status(404).json({ error: "Not found." });
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to continue." });
+      const g = await gate();
+      if (!(await hasPasswordSession(req, identity, g))) return res.status(403).json({ error: "Sign in with your work email and password to confirm it." });
+      const eligible = await renewalProfile(g, identity);
+      if (!eligible) return res.status(403).json({ error: "Verify your work email first." });
+      const at = now();
+      const renewal = deps.renewal ?? (await prod()).renewal;
+      if (await renewal.hasSentToday(identity.account.id, at)) return res.json({ sent: true });
+      const result: { sent: boolean; reason?: string; retryAfterSeconds?: number } = await renewal.sendConfirm({ to: eligible.email, company: eligible.company }).catch(() => ({ sent: false, reason: "delivery_failed" }));
+      if (!result.sent) {
+        if (result.reason === "rate_limited") return fail(res, 429, "step_up_rate_limited", "Wait a moment before requesting another email.", result.retryAfterSeconds ?? OTP_RESEND_COOLDOWN_SECONDS);
+        if (result.reason === "not_configured") return fail(res, 503, "step_up_unavailable", "Email delivery is not configured yet");
+        return fail(res, 502, "step_up_unavailable", "We could not deliver the email. Try again shortly.");
+      }
+      try { await renewal.markSent(identity.account.id, at); }
+      catch (error) { await capture(error, { route: `POST ${REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH}`, step: "confirm_marker" }); }
+      record({ actorUserId: identity.account.id, action: "work_email.renewal_sent", outcome: "success", metadata: { domain: eligible.profile.workEmailDomain ?? undefined } });
+      return res.json({ sent: true });
+    } catch (error) {
+      await capture(error, { route: `POST ${REFERRER_WORK_EMAIL_RENEWAL_SEND_PATH}` });
+      return res.status(500).json({ error: "We could not send the email. Nothing changed. Try again in a moment." });
     }
   });
 }
