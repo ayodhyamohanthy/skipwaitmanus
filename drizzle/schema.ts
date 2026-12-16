@@ -1083,6 +1083,19 @@ export const employerTalentIntroRequests = mysqlTable("employerTalentIntroReques
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("employer_talent_intro_pair_unique").on(table.employerUserId, table.seekerProfileUserId)]);
 
+// AUDIT-talent-own-employer (D-490 B6, 0156): a seeker's "hide me from" list for anonymous talent discovery.
+// One row per seeker per company key; the key is `c:<companyId>` for a directory company, else `d:<domain>` or
+// `n:<normalised name>` so a company outside the directory still hides by its own domain or name.
+export const seekerTalentHides = mysqlTable("seekerTalentHides", {
+  id: int("id").autoincrement().primaryKey(),
+  seekerUserId: int("seekerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").references(() => companies.id, { onDelete: "restrict" }),
+  companyKey: varchar("companyKey", { length: 255 }).notNull(),
+  companyName: varchar("companyName", { length: 160 }).notNull(),
+  companyDomain: varchar("companyDomain", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("seeker_talent_hides_seeker_company_unique").on(table.seekerUserId, table.companyKey), index("seeker_talent_hides_company_idx").on(table.companyId)]);
+
 // Contextual High-Intent Partner Modules: admin-curated third-party tooling
 // slots rendered inside seeker-facing role feeds.
 export const partnerModules = mysqlTable("partnerModules", {
@@ -2660,4 +2673,54 @@ export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
   check("feedback_status_write_uuid_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
   check("feedback_status_write_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
   check("feedback_status_write_reviewer_ck", sql`reviewedByUserId > 0`),
+]);
+
+// AUDIT-appeal-path (D-490 B9, 0157): the Guidelines' 14-day appeal path. One enforcement decision
+// (warning, restriction, suspension or ban) mints one single-use notice token (only its sha256 is kept);
+// one appeal may be submitted per decision inside the 14-day window; one immutable answer (upheld or
+// overturned) is recorded per appeal and emailed once to the person. Additive, empty tables.
+export const moderationDecisions = mysqlTable("moderationDecisions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  kind: mysqlEnum("kind", ["warning", "restriction", "suspension", "ban"]).notNull(),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  issuedByUserId: int("issuedByUserId").references(() => users.id, { onDelete: "set null" }),
+  issuedAt: timestamp("issuedAt").notNull(),
+  appealDeadlineAt: timestamp("appealDeadlineAt").notNull(),
+  noticeTokenHash: varchar("noticeTokenHash", { length: 64 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_decisions_notice_token_unique").on(table.noticeTokenHash),
+  index("moderation_decisions_user_idx").on(table.userId, table.issuedAt),
+  index("moderation_decisions_report_idx").on(table.reportId),
+  index("moderation_decisions_issuer_idx").on(table.issuedByUserId),
+]);
+
+export const moderationAppeals = mysqlTable("moderationAppeals", {
+  id: int("id").autoincrement().primaryKey(),
+  decisionId: int("decisionId").notNull().references(() => moderationDecisions.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  statement: text("statement").notNull(),
+  submittedAt: timestamp("submittedAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeals_decision_unique").on(table.decisionId),
+  index("moderation_appeals_user_idx").on(table.userId, table.submittedAt),
+]);
+
+export const moderationAppealAnswers = mysqlTable("moderationAppealAnswers", {
+  id: int("id").autoincrement().primaryKey(),
+  appealId: int("appealId").notNull().references(() => moderationAppeals.id, { onDelete: "cascade" }),
+  outcome: mysqlEnum("outcome", ["upheld", "overturned"]).notNull(),
+  note: varchar("note", { length: 500 }).notNull(),
+  answeredByUserId: int("answeredByUserId").references(() => users.id, { onDelete: "set null" }),
+  answeredAt: timestamp("answeredAt").notNull(),
+  emailStatus: varchar("emailStatus", { length: 16 }).default("pending").notNull(),
+  emailedAt: timestamp("emailedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeal_answers_appeal_unique").on(table.appealId),
+  index("moderation_appeal_answers_answered_idx").on(table.answeredAt),
+  index("moderation_appeal_answers_reviewer_idx").on(table.answeredByUserId),
 ]);
