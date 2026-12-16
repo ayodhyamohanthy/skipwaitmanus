@@ -119,8 +119,8 @@ async function redactPageForCapture(page, secrets) {
   }, secrets).catch(() => {});
 }
 
-async function capture(page, { outDir, viewport, pathKind, step, secrets, makeDir }) {
-  const name = `${viewport.label}-${pathKind}-${viewport.width}-${step}.png`;
+async function capture(page, { outDir, role, viewport, pathKind, step, secrets, makeDir }) {
+  const name = `${role}-${viewport.label}-${pathKind}-${viewport.width}-${step}.png`;
   await makeDir(outDir, { recursive: true });
   await redactPageForCapture(page, secrets);
   await page.screenshot({ path: path.join(outDir, name), fullPage: true, timeout: TIMEOUT }).catch(() => {});
@@ -397,7 +397,7 @@ export async function runInboxSigninQa({
           const page = await context.newPage();
           const response = await page.goto(`${ORIGIN}${account.signInPath}`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
           if (response?.status() !== 200) fail("sign_in_page_unavailable");
-          journey.captures.push(await capture(page, { outDir, viewport, pathKind: cell.path, step: "start", secrets: sensitive, makeDir }));
+          journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "start", secrets: sensitive, makeDir }));
           await page.locator(`#${account.emailFieldId}`).fill(account.email, { timeout: TIMEOUT });
           const sent = await submitEmailForCode({ page, account, getNowMs: nowMs, sleep, redact });
           journey.clocks.requestStartedAt = iso(sent.requestStartedAt);
@@ -407,7 +407,7 @@ export async function runInboxSigninQa({
           if (cell.path === "code") {
             await page.locator(`#${account.codeFieldId}`).waitFor({ state: "visible", timeout: TIMEOUT });
           }
-          journey.captures.push(await capture(page, { outDir, viewport, pathKind: cell.path, step: "sent", secrets: sensitive, makeDir }));
+          journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "sent", secrets: sensitive, makeDir }));
           let polled;
           try {
             polled = await pollForChallenge({
@@ -497,7 +497,7 @@ export async function runInboxSigninQa({
           } else {
             await page.goto(challenge.link, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
             await page.locator('[data-testid="email-link-confirm"]').waitFor({ state: "visible", timeout: TIMEOUT });
-            journey.captures.push(await capture(page, { outDir, viewport, pathKind: cell.path, step: "confirm", secrets: sensitive, makeDir }));
+            journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "confirm", secrets: sensitive, makeDir }));
             await page.locator('[data-testid="email-link-confirm"]').getByRole("button", { name: "Sign in", exact: true }).click({ timeout: TIMEOUT });
             step("link-confirmed", true);
           }
@@ -509,7 +509,7 @@ export async function runInboxSigninQa({
           step("authenticated", identityOk && hasSession, 200, identityOk && hasSession ? null : "identity_unverified");
           if (!identityOk || !hasSession) fail("identity_unverified");
           journey.clocks.completedAt = iso(nowMs());
-          journey.captures.push(await capture(page, { outDir, viewport, pathKind: cell.path, step: "destination", secrets: sensitive, makeDir }));
+          journey.captures.push(await capture(page, { outDir, role, viewport, pathKind: cell.path, step: "destination", secrets: sensitive, makeDir }));
           if (firstCell) {
             // Replay refusal for the spent code and for the still-live code from the resend: success consumed all live codes.
             const replayA = await checkReplay({ browser, viewport, account, challenge, redact });
