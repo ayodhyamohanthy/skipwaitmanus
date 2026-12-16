@@ -17,11 +17,13 @@ import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
+  useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
