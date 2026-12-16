@@ -12,6 +12,7 @@ import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -324,6 +325,7 @@ export default function GoalVerify() {
               </GoalField>
               {emailError ? <p role="alert" className="mt-2 text-g-meta text-g-crimson">{emailError}</p> : null}
             </div>
+            <ReferrerFears />
             <div className="mt-5 flex items-center justify-between gap-3">
               <GoalButton variant="ghost" onClick={() => setStep("company")}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
               <GoalButton variant="primary" touch="large" busy={sending} busyLabel="Sending…" disabledReason={!online ? "Reconnect to send the code." : undefined} onClick={() => { void sendCode("email"); }}>Send code<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
