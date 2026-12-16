@@ -20,6 +20,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
 
@@ -184,6 +185,7 @@ function Metric({ label, value }: { label: ReactNode; value: string | number }) 
 }
 
 export default function GoalReferrerHome() {
+  useGoalPageTitle("referrerHome");
   const { isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
