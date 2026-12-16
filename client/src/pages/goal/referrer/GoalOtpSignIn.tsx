@@ -6,13 +6,20 @@
 import { useState } from "react";
 import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
+import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
+import { PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
+import { ReferrerPasswordForm } from "../sign-in/ReferrerPasswordForm";
+import { canOfferPasswordSave, hasSignedInBefore, markFirstSignInDone } from "../sign-in/passwordOfferPolicy";
+import { ReferrerFears } from "@/components/refer/ReferrerFears";
+import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
 
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
-export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) {
+export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED }: { onSignedIn?: () => void; passwordEveryoneEnabled?: boolean } = {}) {
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
+  const [mode, setMode] = useState<"code" | "password" | "save">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
   const [remembered, setRemembered] = useState(() => rememberedSignInEmail("referrer") !== "");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
@@ -62,10 +69,22 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
+      recordReferDoorSignInFinish();
+      const normalized = email.trim().toLowerCase();
+      if (passwordEveryoneEnabled) {
+        markFirstSignInDone(normalized, "referrer");
+        if (canOfferPasswordSave(normalized, "referrer", Date.now())) { setMode("save"); return; }
+      }
       if (onSignedIn) onSignedIn(); else window.location.reload();
     } catch { setError("That code could not be verified."); } finally { setBusy(false); }
   };
 
+  if (passwordEveryoneEnabled && mode === "password") {
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+  }
+  if (passwordEveryoneEnabled && mode === "save") {
+    return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
+  }
   if (stage === "email") {
     return (
       <div className="w-full">
@@ -86,9 +105,11 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
               onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void send(); } }} />
           </GoalField>
         </div>
+        <ReferrerFears />
         {remembered ? <button type="button" className="mt-2 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => { forgetSignInEmail("referrer"); setRemembered(false); setEmail(""); setError(""); document.getElementById("goal-otp-referrer-email")?.focus(); }}>Not you? Forget this email</button> : null}
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
         <div className="mt-4"><GoalButton variant="primary" busy={busy} busyLabel="Sending code…" onClick={() => { void send(); }}>Send my code</GoalButton></div>
+        {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );
   }
