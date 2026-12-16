@@ -11,6 +11,7 @@
  */
 import express, { type Express, type Request, type Response } from "express";
 import { randomUUID } from "node:crypto";
+import { rateLimit } from "express-rate-limit";
 import { groupPlanIdSchema, groupPlanDelegationConsentInputSchema } from "../shared/groupPlan";
 import { jsonBodyError } from "./bodyErrors";
 import { readGroupPlanFlags } from "./groupPlanFlags";
@@ -78,6 +79,11 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
   const enabled = deps.enabled ?? (() => readGroupPlanFlags().groupPlanEnabled);
   const now = deps.now ?? Date.now;
   const newId = deps.newId ?? randomUUID;
+  const tooMany = (_req: Request, res: Response) => {
+    noStore(res).status(429).json({ code: "rate_limited", error: "Too many permission requests. Wait a minute and try again." });
+  };
+  const consentRateLimit = rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: "draft-7", legacyHeaders: false, handler: tooMany });
+  const revokeRateLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: tooMany });
 
   const noStore = (res: Response) => res.set("Cache-Control", "private, no-store");
   const notFound = (res: Response) => noStore(res).status(404).json({ code: "not_found", error: "Not found" });
@@ -128,7 +134,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     }
   });
 
-  app.post(GROUP_PLAN_DELEGATION_PATH, (req, res, next) => {
+  app.post(GROUP_PLAN_DELEGATION_PATH, consentRateLimit, (req, res, next) => {
     noStore(res);
     if (!enabled()) { notFound(res); return; }
     if (!req.is("application/json")) { res.status(400).json({ code: "invalid_input", error: "Send a JSON body." }); return; }
@@ -163,7 +169,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     }
   });
 
-  app.post(GROUP_PLAN_DELEGATION_REVOKE_PATH, (req, res, next) => {
+  app.post(GROUP_PLAN_DELEGATION_REVOKE_PATH, revokeRateLimit, (req, res, next) => {
     noStore(res);
     if (!enabled()) { notFound(res); return; }
     if (!req.is("application/json")) { res.status(400).json({ code: "invalid_input", error: "Send a JSON body." }); return; }
