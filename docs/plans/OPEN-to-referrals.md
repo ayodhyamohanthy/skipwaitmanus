@@ -469,6 +469,7 @@ replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
 ruling; it is not proof of a runtime implementation or activation.
 
 ## Status
+- OPEN-metrics: in progress — new-provider-9/deepseek-v4.1-flash-1214-free · bbba — 2026-12-16 — branch agent/queue/open-metrics-complete.
 - OPEN-seeker-optin: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2131 merged only the shared seeker contract and client model; the runtime the packet owns (`server/openToReferralsStore.ts`, `openToReferralsSeekerRoutes.ts`, `OpenToReferralsPrompt.tsx`, `useAskComposer` mount) is absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-seeker-optin-complete`.
 - OPEN-referrer-cards: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2194 merged only the evaluator and cursor; the route/service/store/adapter registration, `OpenCandidates`/`OpenCandidateInterest` UI and `GoalReferrerHome` mount are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-referrer-cards-complete`.
 - OPEN-interest-inbox: fresh carrier — ZCode · 6f6e — 2026-12-16 — D-531: PR #2349 merged only docs and shared contracts; `server/openToReferralsInterest.ts`, `createCompanyReferralRequestInTx`, `InterestedInYou.tsx`, the `MyRequests` tabs and `requestsApi` wiring are absent on main `43c9d1da7`, so the row keeps todo and moves to absent fresh carrier `agent/queue/open-interest-inbox-complete`.
