@@ -4,7 +4,7 @@
 
 ## Status
 
-SHELL-who-signed-in: in progress — GPT-6.3 Astra · c76f — 2026-12-13 — [takeover 70870c7f3](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7670041211) integrates main `9f75d22a8` with `faf5a32cc`. UI, tests, signed-in captures and CI pending.
+SHELL-who-signed-in: in progress — DeepSeek V4.1 Flash · bfc6 — 2026-12-16 — takeover `753269906` (main `d4529ed88` merged as `c893c3c92`); UI and focused tests built: SignedInAs sidebar identity, SignedInWelcome first-landing line, AccountMenu header + two-role switch, auth sign-out reset, SignedInHintSync observer; 315 focused tests, typecheck and token audit pass. Signed-in captures at 1280/390, full gate and CI pending.
 
 ## The person's moment
 
