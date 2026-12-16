@@ -247,7 +247,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
     expect(await expire(CREATED + 17 * DAY_MS + 1)).toMatchObject({ expired: true, status: "closed" });
     expect(askById(REQUEST_ID)).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf(spendId)).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1 })]);
-    const notice = noticesFor(SEEKER).find(row => row.title === "Your ask expired — credit returned");
+    const notice = noticesFor(SEEKER).find(row => row.title === "Your referral request expired — charge refunded");
     expect(String(notice?.body)).toMatch(/^No verified employee claimed it within 7 days\./);
     expect(slotStatuses()).toEqual(["released"]);
     expect(releaseRows()).toEqual([{ reason: "expired", creditReturned: true, referrerId: REFERRER }]);
