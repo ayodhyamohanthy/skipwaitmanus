@@ -5875,6 +5875,24 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-test-races",
+      "title": "Red main 9c232cd7: two load-dependent unit-test races (postSignInCompletion PasskeyStep mock, /messages DeviceAutoPrompt fetch)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-test-races.md",
+      "tier": 2,
+      "lane": "fix-red-main-test-races",
+      "branch": "agent/queue/fix-main-9c232cd7",
+      "status": "todo",
+      "syncedTo": "D-519",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/postSignInCompletion.test.tsx",
+        "client/src/pages/goal/messages/messagesSignInButton.test.tsx"
+      ],
+      "note": "Main CI runs 49691225898 (9c232cd76, shard 1, postSignInCompletion.test.tsx) and 49693830208 (9b432a6ed, shard 2, messagesSignInButton.test.tsx) failed on load-dependent races that pass in isolation. Fix on the picker red-main lock branch PR #2612: the PasskeyStep test mock now claims the prompt slot in a layout effect before its heading (like the real component), and the /messages test isolates D-510 DeviceAutoPrompt, which asks the public availability route 200 ms after a signed-out page load. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-pull-refresh-unmount was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
