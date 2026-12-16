@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const track = vi.hoisted(() => vi.fn());
 vi.mock("./clarity", () => ({ trackClarityEvent: track }));
 
-import { REFER_DOOR_EVENTS, recordReferDoorAnswer, recordReferDoorSignInStart } from "./referDoorTelemetry";
+import { REFER_DOOR_EVENTS, recordReferDoorAnswer, recordReferDoorSignInFinish, recordReferDoorSignInStart } from "./referDoorTelemetry";
 
 beforeEach(() => { track.mockReset(); });
 
@@ -28,6 +28,12 @@ describe("refer door counters", () => {
     expect(track.mock.calls).toEqual([[REFER_DOOR_EVENTS.signInStart]]);
   });
 
+  it("names a finished work-email sign-in as its own event", () => {
+    recordReferDoorSignInFinish();
+    expect(track.mock.calls).toEqual([[REFER_DOOR_EVENTS.signInFinish]]);
+    expect(REFER_DOOR_EVENTS.signInFinish).not.toBe(REFER_DOOR_EVENTS.signInStart);
+  });
+
   it("sends one argument only: no attributes, and no identity-shaped value", () => {
     recordReferDoorAnswer("no");
     recordReferDoorSignInStart();
@@ -41,6 +47,7 @@ describe("refer door counters", () => {
       "refer_door_answer_no",
       "refer_door_answer_unsure",
       "refer_door_answer_yes",
+      "refer_door_signin_finish",
       "refer_door_signin_start",
     ]);
   });
