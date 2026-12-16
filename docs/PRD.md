@@ -67,10 +67,10 @@ Every slice is tagged with the loop it feeds. Referrer supply is the bottleneck.
 - Under D-374 ("Drop the bonus lead"), the demand line carries no employer-bonus sentence. Both demand switches (`COMPANY_DEMAND_PUBLIC_ENABLED` and `COMPANY_DEMAND_ADMIN_ENABLED`) are enabled at release.
 - [D-490 A1](plans/GAPS-dec9.md#a1-audit-domain-family-routing-tier-1-p0), loops L1/L4. Eligible employees on every explicitly listed company domain can receive and review requests. A domain suffix alone never grants access. The admin can review suggested domains on `/admin/flow-health` when the unmatched-domain report is enabled. Only an explicit attachment changes directory ownership. See the packet for release evidence.
 
-## Claim-your-company (D-107, draft)
-Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM (off). No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. QA and delivery verification required before enablement.
+## Claim-your-company (D-107, released)
+Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
 
-Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
 ## Go-to-market (D-102, changeable)
 
