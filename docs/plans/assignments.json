@@ -1110,9 +1110,9 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-acceptance-20261211",
+      "branch": "agent/queue/search-careers-site-release-complete",
       "status": "todo",
-      "syncedTo": "D-513",
+      "syncedTo": "D-523",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
@@ -1125,7 +1125,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged.",
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged. D-523 (Dec 16): PR #2519 merged from the acceptance branch while CAREERS_SITE_ENABLED stayed false on main; the row keeps todo, its ID, lane, owns, dependency and order, moving to absent fresh carrier agent/queue/search-careers-site-release-complete.",
       "epic": "ROADMAP"
     },
     {
@@ -1823,9 +1823,13 @@
         "e2e/board-discovery.e2e.ts",
         "AGENTS.md",
         "docs/plans/SEARCH-board-discovery.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/scheduledJobsContract.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates."
+      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates. Integration build: owns shared/jobsIndex.ts (+test) for the 'discovery' origin, and server/scheduledJobsContract.test.ts for the pinned scheduled-name list (every prior job add edited it). Also owns docs/SYSTEM_MAP.md for the scheduled-job row."
     },
     {
       "id": "SEARCH-board-discovery-release",
