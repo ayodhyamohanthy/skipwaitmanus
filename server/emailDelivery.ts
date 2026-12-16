@@ -41,6 +41,14 @@ export function isUndeliverableRecipient(address: string): boolean {
   return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
 }
 
+/**
+ * D-494 background work-email check: a provider refusal of the recipient (422) or a suppressed address is the
+ * strongest signal that the person may have left, so it counts as stale at once. Transient failures do not.
+ */
+export function isHardBounceDelivery(result: Pick<TransactionalEmailResult, "sent" | "reason" | "providerStatus">): boolean {
+  return !result.sent && (result.reason === "suppressed" || (result.reason === "delivery_failed" && result.providerStatus === 422));
+}
+
 export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch; sandboxTransport?: SandboxEmailTransportConfig };
 
 const EMAIL_TIMEOUT_MS = 10_000;
