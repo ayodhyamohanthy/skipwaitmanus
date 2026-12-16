@@ -4461,8 +4461,8 @@
       "tier": 2,
       "lane": "feedback-admin-ui",
       "branch": "agent/queue/feedback-admin-ui",
-      "status": "todo",
-      "syncedTo": "D-472",
+      "status": "done",
+      "syncedTo": "D-526",
       "dependsOn": [
         "FEEDBACK-api"
       ],
