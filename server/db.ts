@@ -1036,10 +1036,19 @@ export const SAFETY_REPORT_REASONS = [
   "Something else",
 ] as const;
 
-export async function createSafetyReport(userId: number, input: { reason?: unknown; details?: unknown; referralRequestId?: unknown; reportedUserId?: unknown; urgent?: unknown }) {
+export async function createSafetyReport(userId: number, input: { reason?: unknown; details?: unknown; referralRequestId?: unknown; reportedUserId?: unknown; messageId?: unknown; urgent?: unknown }) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   if (typeof input.reason !== "string" || !(SAFETY_REPORT_REASONS as readonly string[]).includes(input.reason)) throw new Error("Choose the reason that fits best");
-  const details = typeof input.details === "string" ? input.details.trim().slice(0, 2000) : "";
+  const rawDetails = typeof input.details === "string" ? input.details.trim().slice(0, 2000) : "";
+  // D-490 B4-5: a one-tap chat report carries the message by reference only; its text is never copied here.
+  let messageRef: number | null = null;
+  if (input.messageId !== undefined && input.messageId !== null) {
+    messageRef = Number(input.messageId);
+    if (!Number.isInteger(messageRef) || messageRef <= 0) throw new Error("Invalid message reference");
+    const message = (await db.select({ senderId: messages.senderId, recipientId: messages.recipientId }).from(messages).where(eq(messages.id, messageRef)).limit(1))[0];
+    if (!message || (message.senderId !== userId && message.recipientId !== userId)) throw new Error("You can only report messages in your own conversations");
+  }
+  const details = messageRef === null ? rawDetails : `${rawDetails ? `${rawDetails} · ` : ""}Message #${messageRef}`.slice(0, 2000);
   let requestId: number | null = null;
   if (input.referralRequestId !== undefined && input.referralRequestId !== null) {
     requestId = Number(input.referralRequestId);
@@ -3857,7 +3866,7 @@ export async function getDomainIntegrity(limit = 100) {
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: emptySignInCodeFunnel() };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, signInCodes: emptySignInCodeFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
@@ -3887,6 +3896,8 @@ export async function getReferralFlowHealth() {
     instrumentation: {
       uploadedDocuments: activities.filter(activity => activity.action === "document.uploaded" && activity.outcome === "success").length,
       recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
+      // D-490 B4-5: a count only; no message text reaches admin flow health.
+      moneyRequestsDetected: activities.filter(activity => activity.action === "chat.money_request_detected").length,
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
     signInCodes: buildSignInCodeFunnel(codeEvents, Date.now()),
