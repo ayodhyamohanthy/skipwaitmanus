@@ -1,6 +1,7 @@
 import { and, asc, eq, inArray, isNull, isNotNull, lte, ne, or } from "drizzle-orm";
 import { askInviteLinks, notifications, operationalActivityLogs, referralRequests } from "../drizzle/schema";
 import { getDb } from "./db";
+import { inviteLinkExpiredNotice, inviteReservationExpiredClaimerNotice, inviteReservationExpiredSeekerNotice, reservedInviteClosedNotice } from "../shared/alertCopy";
 import type { LedgerTx } from "./creditLedger";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
@@ -82,12 +83,16 @@ export async function expireAskInviteLink(candidate: AskInviteSweepCandidate, no
     if (Number(updated[0]?.affectedRows ?? 0) !== 1) return { changed: false };
 
     if (reason === "link_expired") {
-      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "link-expired", "Your invite link expired", "The one-time link for your ask expired. Your ask is still waiting for a verified employee.");
+      const notice = inviteLinkExpiredNotice();
+      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "link-expired", notice.title, notice.body);
     } else if (reason === "reservation_expired") {
-      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "reservation-expired:seeker", "Your ask is back in the queue", "The employee could not take your ask in time. It is back in the company's waiting queue.");
-      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "reservation-expired:claimer", "Your invite reservation lapsed", "The ask is back in the company's waiting queue, so this link can no longer be used.");
+      const seekerNotice = inviteReservationExpiredSeekerNotice();
+      const claimerNotice = inviteReservationExpiredClaimerNotice();
+      await writeInviteNotice(tx, ask.jobSeekerId, ask.id, link.id, "reservation-expired:seeker", seekerNotice.title, seekerNotice.body);
+      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "reservation-expired:claimer", claimerNotice.title, claimerNotice.body);
     } else if (link.status === "claimed") {
-      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "ask-closed:claimer", "Your reserved ask is no longer available", "The ask closed before this reservation was completed, so the invite can no longer be used.");
+      const notice = reservedInviteClosedNotice();
+      await writeInviteNotice(tx, link.claimedByUserId, ask.id, link.id, "ask-closed:claimer", notice.title, notice.body);
     }
 
     await tx.insert(operationalActivityLogs).values({ actorUserId: null, action: "ask_invite.expired", outcome: "success", resourceType: "ask_invite", resourceId: String(link.id), metadata: JSON.stringify({ requestId: ask.id, linkId: link.id, outcome: reason }) });

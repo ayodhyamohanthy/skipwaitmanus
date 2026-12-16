@@ -2311,8 +2311,8 @@
       "tier": 2,
       "lane": "audit-analytics-consent",
       "branch": "agent/queue/audit-analytics-consent",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "functions/_middleware.ts",
@@ -2377,6 +2377,7 @@
         "server/privateReferralRoutes.ts",
         "shared/alertCopy.ts",
         "shared/alertCopy.test.ts",
+        "server/askInviteSweep.ts",
         "server/db.askExpiry.test.ts",
         "server/db.coverageDelivery.test.ts",
         "server/db.legacyExpiryNotice.test.ts",
