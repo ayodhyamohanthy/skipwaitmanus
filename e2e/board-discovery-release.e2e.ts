@@ -67,8 +67,8 @@ function probeFor(token: string): BoardProbe {
 function crawlFixture(url: string) {
   if (url === "https://index.commoncrawl.org/collinfo.json") {
     return { ok: true as const, status: 200, text: JSON.stringify([{
-      id: "CC-MAIN-2031-10", name: "Fixture index", timegate: "https://index.commoncrawl.org/CC-MAIN-2031-10/",
-      "cdx-api": "https://index.commoncrawl.org/CC-MAIN-2031-10-index", from: "2031-01-01T00:00:00", to: "2031-01-31T23:59:59",
+      id: "CC-MAIN-2031-09", name: "Fixture index", timegate: "https://index.commoncrawl.org/CC-MAIN-2031-09/",
+      "cdx-api": "https://index.commoncrawl.org/CC-MAIN-2031-09-index", from: "2031-01-01T00:00:00", to: "2031-01-31T23:59:59",
     }]) };
   }
   if (url.includes("showNumPages=true")) return { ok: true as const, status: 200, text: JSON.stringify({ pages: 1, blocks: 1, pageSize: 1 }) };
