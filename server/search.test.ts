@@ -303,6 +303,16 @@ describe("runUniversalSearch", () => {
     expect(result.discoveryState).toBe("ok");
   });
 
+  it("never waits on worldwide discovery for a job-title search (JOBS-search-scale section 4.4)", async () => {
+    const discover = vi.fn(async (): Promise<DiscoveryOutcome> => ({ companies: [{ name: "SOFEL", domain: "sofel.example", source: "wikidata" }], degraded: false }));
+    const result = await runUniversalSearch("software engineer", deps({ discover, searchJobs: async () => [job({ id: 7, title: "Software Engineer II" })] }));
+    expect(discover).not.toHaveBeenCalled();
+    expect(result.kind).toBe("job-title");
+    expect(result.discovered).toEqual([]);
+    expect(result.discoveryState).toBeUndefined();
+    expect(result.jobs.map(hit => hit.id)).toEqual([7]);
+  });
+
   it.each([["Notion", "notion.so"], ["Rippling", "rippling.com"], ["Square", "squareup.com"], ["Box", "box.com"]])("keeps %s alongside matching catalog jobs", async (name, domain) => {
     const candidate: DiscoveredCompany = { name, domain, source: "wikidata" };
     const result = await runUniversalSearch(name, deps({

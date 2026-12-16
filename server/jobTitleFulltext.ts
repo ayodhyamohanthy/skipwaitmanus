@@ -31,6 +31,24 @@ function booleanTerm(alternative: string): string | null {
   return tokens.every(isFulltextIndexedToken) ? `"${tokens.join(" ")}"` : null;
 }
 
+/** The boolean expression for one AND-group of alternatives, or null when the index holds none of them. */
+function booleanGroup(group: readonly string[]): string | null {
+  const rawTerms = Array.from(new Set(group
+    .map(alternative => booleanTerm(alternative))
+    .filter((term): term is string => term !== null)));
+  if (rawTerms.length === 0) return null;
+  // A shorter prefix covers a longer one ("dev*" matches every word "developer*" matches), so the
+  // longer term adds cost and no row. Phrases are kept as written.
+  const prefixes = rawTerms.filter(term => !term.startsWith('"')).map(term => term.slice(0, -1));
+  const terms = rawTerms.filter(term => {
+    if (term.startsWith('"')) return true;
+    const word = term.slice(0, -1);
+    return !prefixes.some(other => other !== word && word.startsWith(other));
+  });
+  // Single-term groups need no parentheses; MySQL's boolean full-text plan is about twice as fast without them.
+  return terms.length === 1 ? `+${terms[0]}` : `+(${terms.join(" ")})`;
+}
+
 export type TitleFulltextPlan =
   | { mode: "fulltext"; booleanQuery: string; phraseQuery: string | null }
   | { mode: "like" };
@@ -51,18 +69,15 @@ export function titleQueryFallsBackToLike(rawQuery: string): boolean {
  */
 export function buildTitleFulltext(rawQuery: string): TitleFulltextPlan {
   if (titleQueryFallsBackToLike(rawQuery)) return { mode: "like" };
-  const expressions: string[] = [];
+  const plans: string[] = [];
   for (const plan of buildJobTitleTermPlans(rawQuery)) {
-    const groups: string[] = [];
-    for (const group of plan) {
-      const terms = Array.from(new Set(group.alternatives.map(booleanTerm).filter((term): term is string => term !== null)));
-      if (terms.length === 0) continue;
-      groups.push(`+(${terms.join(" ")})`);
-    }
-    if (groups.length > 0) expressions.push(`(${groups.join(" ")})`);
+    const groups = plan.map(group => booleanGroup(group.alternatives)).filter((group): group is string => group !== null);
+    if (groups.length > 0) plans.push(groups.join(" "));
   }
-  if (expressions.length === 0) return { mode: "like" };
+  if (plans.length === 0) return { mode: "like" };
+  // A space between parenthesized plans is OR in boolean mode; a single plan needs no outer parentheses.
+  const booleanQuery = plans.length === 1 ? plans[0]! : plans.map(plan => `(${plan})`).join(" ");
   const phraseTokens = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
   const phraseQuery = phraseTokens.every(isFulltextIndexedToken) ? `"${phraseTokens.join(" ")}"` : null;
-  return { mode: "fulltext", booleanQuery: expressions.join(" "), phraseQuery };
+  return { mode: "fulltext", booleanQuery, phraseQuery };
 }

@@ -493,7 +493,12 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     }
   }
   const companies = matched.map(company => companyHit(company, snapshot.presentIds));
-  const outcome = await discoverSafely(deps, searchText, clientKey);
+  // A job-title search (D-500) never waits on worldwide company discovery: the title vocabulary already
+  // keeps loose Wikidata hits out of company-name classification, and a live Wikidata/Wikipedia round can
+  // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
+  // <= 300 ms). Company-name searches keep discovery exactly as before.
+  const titleSearch = queryHasJobTitleWords(searchText);
+  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
@@ -509,7 +514,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     query,
     companies,
     discovered,
-    ...(COMPANY_DISCOVERY_ENABLED && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
+    ...(COMPANY_DISCOVERY_ENABLED && !titleSearch && normalize(searchText).length >= COMPANY_DISCOVERY_MIN_QUERY ? { discoveryState: outcome.state } : {}),
     jobLink: null,
     jobs,
     catalogState,
@@ -638,14 +643,13 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
     // JOBS-search-scale (section 4.4): the FULLTEXT index answers the title read; the bounded ranking still
     // runs in searchCatalogJobs. Short/stopword-only queries keep the LIKE reading below.
     const match = sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
-    const phrase = fulltext.phraseQuery ? sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE)` : undefined;
+    // Phrase-first candidate order: exact, prefix and contains (the phrase) first; rankJobTitleWithSynonyms
+    // orders the bounded candidates afterwards. Re-evaluating MATCH in ORDER BY cost ~60 ms on 1M rows.
     const titleOrder = [
       ...(own ? [sql`(${own}) DESC`] : []),
       sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
       sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
       sql`(${like(catalogJobs.title, pattern)}) DESC`,
-      ...(phrase ? [sql`(${phrase}) DESC`] : []),
-      sql`(${match}) DESC`,
       sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
       desc(catalogJobs.publishedAt),
       desc(catalogJobs.id),

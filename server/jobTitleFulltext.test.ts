@@ -18,17 +18,17 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
   it("builds a boolean-mode MATCH query over every-word groups, compounds and reviewed synonyms", () => {
     expect(buildTitleFulltext("frontend developer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+(frontend* "front end") +(developer* engineer* dev*))',
+      booleanQuery: '+(frontend* "front end") +(engineer* dev*)',
       phraseQuery: '"frontend developer"',
     });
     expect(buildTitleFulltext("software engineer")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+(software*) +(engineer* developer* dev*)) (+(sde* "software development engineer" "software engineer"))',
+      booleanQuery: '(+software* +(engineer* dev*)) (+(sde* "software development engineer" "software engineer"))',
       phraseQuery: '"software engineer"',
     });
     expect(buildTitleFulltext("product manager")).toEqual({
       mode: "fulltext",
-      booleanQuery: '(+(product*) +(manager* mgr*)) (+("product manager"))',
+      booleanQuery: '(+product* +(manager* mgr*)) (+"product manager")',
       phraseQuery: '"product manager"',
     });
   });
@@ -66,6 +66,6 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
   it("bounds the query like the tokenizer bounds the groups", () => {
     const plan = buildTitleFulltext(Array.from({ length: 30 }, (_, index) => `engineer${index}x`).join(" "));
     expect(plan.mode).toBe("fulltext");
-    if (plan.mode === "fulltext") expect(plan.booleanQuery.match(/\+\(/g)).toHaveLength(8);
+    if (plan.mode === "fulltext") expect(plan.booleanQuery.match(/\+/g)).toHaveLength(8);
   });
 });

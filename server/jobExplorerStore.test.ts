@@ -9,7 +9,7 @@ import { createGazetteer, gazetteerSchema } from "./gazetteer";
 import { createJobPlaceResolver, type JobPlaceResolver } from "./jobPlaces";
 import {
   buildJobExplorerQueries, createJobExplorerStore, JobExplorerUnavailableError,
-  JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
+  JOB_EXPLORER_FACET_CACHE_TTL_MS, JOB_EXPLORER_SNAPSHOT_CONFIG, type JobExplorerDatabase, type JobExplorerSnapshot,
 } from "./jobExplorerStore";
 
 const connection = vi.hoisted(() => ({ getDb: vi.fn() }));
@@ -105,7 +105,7 @@ describe("job explorer SQL plan", () => {
   it("makes each of the six facets disjunctive while preserving q and the other five filters", () => {
     const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
     const own = { locations: "London", companies: "stripe", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
-    const qParam = "(+(engineer* developer* dev*))";
+    const qParam = "+(engineer* dev*)";
     for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
       const statement = render(plan.facets[key]);
@@ -140,7 +140,7 @@ describe("job explorer SQL plan", () => {
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
     const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).total);
     expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-    expect(fe.params).toEqual(['(+(frontend* "front end") +(developer* engineer* dev*))']);
+    expect(fe.params).toEqual(['+(frontend* "front end") +(engineer* dev*)']);
     expect(fe.params).not.toContain("%frontend%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
@@ -328,5 +328,46 @@ describe("job explorer store", () => {
     await expect(createJobExplorerStore({ database: async () => database, places: async () => placeResolver }).results(query())).rejects.toThrow("SQL connection lost");
     expect(execute).toHaveBeenCalledTimes(1);
     expect(presentCompanyIds).not.toHaveBeenCalled();
+  });
+
+  it("caches each normalized query's total and facets for 60 s while the page stays fresh (JOBS-search-scale section 4.4)", async () => {
+    const pageReply = [[row(1)], []];
+    const aggregates = [
+      [[{ total: "321" }], []],
+      [[{ locations: '["London"]', workMode: "hybrid", count: "120" }], []],
+      [[{ slug: "acme", name: "Acme", count: "125" }], []],
+      [[{ value: "hybrid", count: 130 }], []],
+      [[{ value: "7", count: "140" }], []],
+      [[{ value: jobFunction, count: 150 }], []],
+      [[{ value: "day", count: 160 }, { value: "week", count: 170 }, { value: "month", count: 180 }], []],
+    ];
+    const replies = [...aggregates, pageReply, pageReply, ...aggregates, pageReply];
+    let next = 0;
+    const execute = vi.fn(async (_statement: SQL): Promise<object> => {
+      const reply = replies[next++];
+      if (!reply) throw new Error("Unexpected SQL read");
+      return reply;
+    });
+    const presentCompanyIds = vi.fn(async (_ids: readonly number[]): Promise<ReadonlySet<number>> => new Set());
+    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds }) };
+    const clock = { at: now.getTime() };
+    const store = createJobExplorerStore({ database: async () => database, now: () => new Date(clock.at), places: async () => placeResolver });
+
+    const first = await store.results(query({ q: "engineer" }));
+    expect(execute).toHaveBeenCalledTimes(8);
+    expect(first.total).toBe(321);
+
+    // Same normalized query at another sort/offset: aggregates come from cache, the page is read fresh.
+    const second = await store.results(query({ q: "engineer", sort: "relevant", offset: 50 }));
+    expect(execute).toHaveBeenCalledTimes(9);
+    expect(second.total).toBe(first.total);
+    expect(second.facets).toEqual(first.facets);
+    expect(render(execute.mock.calls[8]![0] as SQL).sql).toContain("LIMIT ? OFFSET ?");
+
+    // After 60 s the same query reads the aggregates again.
+    clock.at += JOB_EXPLORER_FACET_CACHE_TTL_MS;
+    const refreshed = await store.results(query({ q: "engineer" }));
+    expect(execute).toHaveBeenCalledTimes(17);
+    expect(refreshed.total).toBe(321);
   });
 });
