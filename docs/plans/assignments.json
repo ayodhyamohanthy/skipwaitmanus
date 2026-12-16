@@ -2508,17 +2508,19 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-524",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Reproduce first, then fix.",
+      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
       "epic": "GAPS-dec9"
     },
     {
