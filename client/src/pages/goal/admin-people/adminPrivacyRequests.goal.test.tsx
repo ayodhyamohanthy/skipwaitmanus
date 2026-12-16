@@ -26,7 +26,7 @@ const REQUESTS = [
 type Reply = { ok: boolean; status: number; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, json: async () => body });
 
-function stub(overrides: { list?: Reply | (() => Promise<Reply>); review?: (body: unknown) => Reply } = {}) {
+function stub(overrides: { list?: Reply | (() => Promise<Reply>); review?: (body: unknown) => Reply | Promise<Reply> } = {}) {
   const list = () => (typeof overrides.list === "function" ? overrides.list() : overrides.list ?? reply({ requests: REQUESTS }));
   const review = overrides.review ?? ((body) => reply({ request: { id: 7, status: "in_review", ...(body as object) } }));
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
@@ -332,7 +332,7 @@ describe("goal /admin/privacy-requests erasure completion (D-436)", () => {
 // request with a resolution note. The account stays; the request is closed; ERASURE_COMPLETION_ENABLED stays false.
 describe("goal /admin/privacy-requests decline action (D-534)", () => {
   const DECLINE_COPY = "Declining closes the request and leaves the account in place. The person can ask again later.";
-  const DECLINE_RECOVERED = "The request was declined. Its confirmation was lost, so this page re-reads the request.";
+  const DECLINE_RECOVERED = "The request was declined. Its confirmation was lost, so this page re-read the request.";
   const noteField = () => screen.getByLabelText("Internal resolution note") as HTMLTextAreaElement;
   const declineCalls = (fetchMock: ReturnType<typeof stub>) => fetchMock.mock.calls.filter(([url, init]) => String(url).includes("/review") && String((init as RequestInit | undefined)?.body).includes("declined"));
   const listsOf = (fetchMock: { mock: { calls: unknown[][] } }) => fetchMock.mock.calls.filter(([url]) => String(url).startsWith("/api/admin/privacy-requests?")).length;
