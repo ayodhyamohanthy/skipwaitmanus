@@ -172,6 +172,9 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
           onOpenChange={handleOpenChange}
           company={company}
           isPostSelected={Boolean(composer.postSelection)}
+          postRules={composer.postRules}
+          postRuleAnswers={composer.postRuleAnswers}
+          onPostRuleChange={composer.onPostRuleChange}
           onChangeRole={() => composer.selectPost(null)}
           jobSelection={composer.jobSelection}
           onChangeJob={() => composer.selectJob(null)}

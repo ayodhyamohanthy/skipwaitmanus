@@ -9,6 +9,7 @@ const SHELL = `<!doctype html><html><head><title>t</title></head><body><div id="
 const LANDING = `<!doctype html><html><head><title>landing</title></head><body><div id="root"><main>landing</main></div></body></html>`;
 const COMPANY = { company: { slug: "openai", name: "OpenAI", initials: "O", industry: "AI research", location: "Global", functions: [], blurb: "b", domains: ["openai.com"], referrerPresence: "none" } };
 const JOBS = { jobs: [{ id: 1, title: "Engineer", locations: ["Remote"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: null }], nextCursor: null };
+const OPENINGS = { opportunities: [{ id: 7, roleTitle: "Backend Engineer", rules: [{ kind: "check", text: "Meet every must-have in the job post" }] }] };
 
 function context(slug: string, options: { shell?: Response | "throw"; method?: string } = {}) {
   const next = vi.fn(async () => new Response(LANDING, { status: 200, headers: { "content-type": "text/html" } }));
@@ -19,9 +20,9 @@ function context(slug: string, options: { shell?: Response | "throw"; method?: s
   const ctx = { params: { slug }, request: new Request(`https://skipwait.me/explore/${slug}`, { method: options.method ?? "GET" }), env: { ASSETS: { fetch: assets } }, next };
   return { ctx, next, assets };
 }
-function api(company: Response | "throw", jobs: Response | "throw" = new Response(JSON.stringify(JOBS))) {
+function api(company: Response | "throw", jobs: Response | "throw" = new Response(JSON.stringify(JOBS)), openings: Response | "throw" = new Response(JSON.stringify(OPENINGS))) {
   vi.stubGlobal("fetch", vi.fn(async (input: string) => {
-    const answer = String(input).endsWith("/jobs") ? jobs : company;
+    const answer = String(input).endsWith("/jobs") ? jobs : String(input).endsWith("/opportunities") ? openings : company;
     if (answer === "throw") throw new Error("network");
     return answer;
   }));
@@ -39,10 +40,26 @@ describe("functions/explore/[slug]", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("content-type")).toContain("text/html");
     expect(response.headers.get("cache-control")).toBe("public, max-age=300");
-    expect(html).toContain("<h1>Get referred at OpenAI.</h1>");
+    expect(html).toContain("<h1>How to get a referral at OpenAI.</h1>");
     expect(html).toContain("Engineer");
     expect(String(assets.mock.calls[0][0])).toBe("https://skipwait.me/app-shell");
     expect(next).not.toHaveBeenCalled();
+  });
+
+  it("renders employee-posted roles and their rules in the plain-fetch HTML (D-517)", async () => {
+    api(new Response(JSON.stringify(COMPANY)));
+    const html = await (await run(context("openai").ctx)).text();
+    expect(html).toContain("<h2>Roles shared by verified employees</h2>");
+    expect(html).toContain("<p>Backend Engineer</p>");
+    expect(html).toContain("1 rule before you ask");
+    expect(html).toContain("Meet every must-have in the job post (confirm)");
+  });
+
+  it("still renders the company when the opportunities read fails", async () => {
+    api(new Response(JSON.stringify(COMPANY)), new Response(JSON.stringify(JOBS)), "throw");
+    const html = await (await run(context("openai").ctx)).text();
+    expect(html).toContain("How to get a referral at OpenAI.");
+    expect(html).not.toContain("Roles shared by verified employees");
   });
 
   it("embeds only complete public company data and escapes script-breaking content", async () => {
@@ -60,7 +77,7 @@ describe("functions/explore/[slug]", () => {
   it("keeps readable metadata for an incomplete public detail but omits the client snapshot", async () => {
     api(new Response(JSON.stringify({ company: { slug: "openai", name: "OpenAI" } })));
     const html = await (await run(context("openai").ctx)).text();
-    expect(html).toContain("Get referred at OpenAI.");
+    expect(html).toContain("How to get a referral at OpenAI.");
     expect(html).not.toContain('id="skipwait-company-data"');
   });
 
@@ -87,8 +104,8 @@ describe("functions/explore/[slug]", () => {
     const { ctx } = context("openai");
     const response = await run({ ...ctx, env: { ...ctx.env, API: { fetch: binding }, API_ORIGIN: "https://elsewhere.example" } });
     expect(response.status).toBe(200);
-    expect(await response.text()).toContain("<h1>Get referred at OpenAI.</h1>");
-    expect(binding.mock.calls.map(call => String(call[0])).sort()).toEqual(["https://skipwait.me/api/companies/openai", "https://skipwait.me/api/companies/openai/jobs"]);
+    expect(await response.text()).toContain("<h1>How to get a referral at OpenAI.</h1>");
+    expect(binding.mock.calls.map(call => String(call[0])).sort()).toEqual(["https://skipwait.me/api/companies/openai", "https://skipwait.me/api/companies/openai/jobs", "https://skipwait.me/api/companies/openai/opportunities"]);
     expect(globalFetch).not.toHaveBeenCalled();
   });
 

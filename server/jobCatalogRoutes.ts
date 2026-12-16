@@ -15,6 +15,7 @@ import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
 
 export type StoredCatalogJob = {
@@ -43,6 +44,8 @@ export type StoredJobSource = {
   evidenceUrl: string;
   status: "verified" | "unverified" | "failing";
   lastFetchedAt: Date | null;
+  etag?: string | null;
+  lastCount?: number | null;
 };
 
 export type JobCatalogStore = {
@@ -118,7 +121,7 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
         const last = lastRefreshAt.get(source.id) ?? 0;
         if (now().getTime() - last > REFRESH_CACHE_MS) {
           lastRefreshAt.set(source.id, now().getTime());
-          deps.maybeRefresh({ id: source.id, companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, status: source.status });
+          deps.maybeRefresh({ ...source });
         }
       }
       const q = typeof req.query.q === "string" ? req.query.q.trim().toLowerCase().slice(0, 120) : "";
@@ -129,16 +132,20 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
-      const matchesLocation = location ? (await loadJobPlaceResolver()).matcher(location) : null;
+      const places = await loadJobPlaceResolver();
+      const matchesLocation = location ? places.matcher(location) : null;
       const filtered = queried.filter(
         (job) =>
           (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
           (!Number.isInteger(levelParam) || job.level === levelParam) &&
           (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
       );
-      const facets = { locations: {} as Record<string, number>, levels: {} as Record<string, number>, functions: {} as Record<string, number> };
+      // One location option per place, counted the way choosing it filters (FIRSTVISIT-location-facets).
+      const facets = {
+        locations: jobPlaceFacets(queried.map(job => ({ locations: job.locations, workMode: job.workMode, count: 1 })), places),
+        levels: {} as Record<string, number>, functions: {} as Record<string, number>,
+      };
       for (const job of queried) {
-        for (const l of job.locations) facets.locations[l] = (facets.locations[l] ?? 0) + 1;
         facets.levels[String(job.level)] = (facets.levels[String(job.level)] ?? 0) + 1;
         if (job.jobFunction) facets.functions[job.jobFunction] = (facets.functions[job.jobFunction] ?? 0) + 1;
       }
@@ -191,7 +198,7 @@ export async function createDrizzleJobCatalogStore(): Promise<JobCatalogStore> {
       const rows = await db.select().from(companyJobSources).where(eq(companyJobSources.companyId, companyId)).limit(1);
       const row = rows[0];
       if (!row) return null;
-      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt };
+      return { id: row.id, companyId: row.companyId, provider: row.provider, boardToken: row.boardToken, evidenceUrl: row.evidenceUrl, status: row.status, lastFetchedAt: row.lastFetchedAt, etag: row.etag, lastCount: row.lastCount };
     },
     async listCatalogJobs(companyId) {
       const rows = await db.select().from(catalogJobs).where(eq(catalogJobs.companyId, companyId));

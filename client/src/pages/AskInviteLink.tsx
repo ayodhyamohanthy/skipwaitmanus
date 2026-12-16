@@ -11,6 +11,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { BYOR_LINK } from "@/lib/flags";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { useRoute } from "wouter";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 const FAILURE_COPY = "We couldn’t open this referral request link. Try again in a moment.";
 
@@ -52,7 +53,7 @@ function PageFrame({ children }: { children: React.ReactNode }) {
     <main data-skipwait-screen="ask-invite-link" className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center px-5">
-          <a href="/" aria-label="skipwait.me home" className="inline-flex items-center"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" /></a>
+          <a href="/" aria-label="skipwait.me home" className="inline-flex items-center"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-[26px] w-auto" /></a>
         </div>
       </header>
       <div className="mx-auto max-w-3xl px-5 py-8">{children}</div>

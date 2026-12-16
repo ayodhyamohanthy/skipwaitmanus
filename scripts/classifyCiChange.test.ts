@@ -12,7 +12,7 @@
 // red), M1 (only a pull request against the default branch may fast-path) and
 // L1 (only a merge-base comparison may answer empty).
 import { afterEach, describe, expect, it } from "vitest";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -450,6 +450,32 @@ describe("readGitDiff: the real reader against real repositories", () => {
   /** The one decision shape a real pull request against main has. */
   const fromEvent = (base: string, head: string, diff: unknown) =>
     decide({ eventName: "pull_request", base, head, diff: diff as never, eventClaimedEmpty: true, baseIsDefaultBranch: true });
+
+  it("PROCESS-git-stdout-bounds: the classifier CLI preserves a differing tree's exit status", () => {
+    const { dir, git, base } = repo();
+    fs.writeFileSync(path.join(dir, "README.md"), "changed\n");
+    git("commit", "-am", "substantive change");
+    const script = path.join(__dirname, "classifyCiChange.mjs");
+    const head = git("rev-parse", "HEAD");
+    const env = {
+      ...process.env,
+      GITHUB_EVENT_NAME: "pull_request",
+      BASE_SHA: base,
+      HEAD_SHA: head,
+      BASE_IS_DEFAULT_BRANCH: "true",
+    };
+    for (const claimedEmpty of ["false", "true"]) {
+      const run = spawnSync(process.execPath, [script], {
+        cwd: dir,
+        encoding: "utf8",
+        env: { ...env, EVENT_CLAIMED_EMPTY: claimedEmpty },
+      });
+      expect(run.status).toBe(claimedEmpty === "true" ? 1 : 0);
+      expect(run.stdout).toContain("marker_only=false");
+      expect(run.stdout).toContain("changed_files=1");
+      expect(run.stdout).toContain(`contradiction=${claimedEmpty}`);
+    }
+  });
 
   it("A1/B2: an empty marker commit reads as zero changed files from a merge base", () => {
     const { dir, git, base } = repo();

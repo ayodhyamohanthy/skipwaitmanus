@@ -105,6 +105,8 @@ for (const width of [1280, 390]) {
       await capture(referrerPage, info, "claimed-private", width);
       await referrerPage.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const accept = referrerPage.getByRole("group", { name: "Accept this request" });
+      // D-511: the demo referrer has never worked with this seeker, so the honest answer is a profile match.
+      await accept.getByRole("radio", { name: /^Profile match/ }).check();
       await accept.getByRole("checkbox").check();
       await accept.getByRole("button", { name: "Accept", exact: true }).click();
       await expect(referrerPage.getByText("Fictional Title Journey Seeker", { exact: true }).first()).toBeVisible();

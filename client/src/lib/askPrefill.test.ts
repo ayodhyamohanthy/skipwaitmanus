@@ -123,3 +123,41 @@ describe("ask prefill hand-off", () => {
     expect(readAskPrefill(store, 1_001)).toBeNull();
   });
 });
+
+describe("extension fallback into the existing prefill reader", () => {
+  const link = "https://careers.wipro.com/jobs/42";
+  const query = `?jobUrl=${encodeURIComponent(link)}`;
+
+  it("returns an ephemeral sanitized link without storing or selecting a company", () => {
+    const storage = memoryStorage();
+    expect(readAskPrefill(storage, 100, `?jobUrl=${encodeURIComponent("https://user:secret@careers.wipro.com/jobs/42")}`))
+      .toEqual({ companySlug: null, targetRoleUrl: link, note: "", savedAt: 100 });
+    expect(storage.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it("preserves a saved session prefill, its note and routing selection", () => {
+    const storage = memoryStorage();
+    const saved = { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/previous", note: "My own reasons", opportunityId: 42 };
+    saveAskPrefill(saved, storage, 100);
+    expect(readAskPrefill(storage, 101, query)).toEqual({ ...saved, savedAt: 100 });
+  });
+
+  it("uses a fresh incoming link when the saved prefill expired", () => {
+    const storage = memoryStorage();
+    saveAskPrefill({ companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/previous", note: "" }, storage, 0);
+    expect(readAskPrefill(storage, ASK_PREFILL_TTL_MS + 1, query)?.targetRoleUrl).toBe(link);
+    expect(storage.getItem(ASK_PREFILL_KEY)).toBeNull();
+  });
+
+  it("still prefills when browser storage is missing, blocked or malformed", () => {
+    expect(readAskPrefill(null, 100, query)?.targetRoleUrl).toBe(link);
+    expect(readAskPrefill(throwingStorage, 100, query)?.targetRoleUrl).toBe(link);
+    const storage = memoryStorage();
+    storage.setItem(ASK_PREFILL_KEY, "{malformed");
+    expect(readAskPrefill(storage, 100, query)?.targetRoleUrl).toBe(link);
+  });
+
+  it("never admits an unsafe URL when storage is unavailable", () => {
+    expect(readAskPrefill(throwingStorage, 100, "?jobUrl=https%3A%2F%2F127.0.0.1%2Fprivate")).toBeNull();
+  });
+});

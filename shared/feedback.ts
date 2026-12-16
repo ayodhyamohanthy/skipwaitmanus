@@ -56,7 +56,7 @@ const staticPaths = new Set(`
   /thread /messages /share /inbox /queue /settings /referrer /referrer/impact /premium
   /plans /billing /privacy /terms /refunds /shipping /cancellations /about /how-it-works
   /contact /pricing /support /guidelines /job-referral-platforms
-  /what-is-skipwait /for-employees /how-to-apply-for-jobs /job-applying-platforms /skipwait-vs-job-boards /choosing-a-job-referral-platform /how-employees-refer-candidates /offline /wall /jobs
+  /what-is-skipwait /for-employees /how-to-apply-for-jobs /job-applying-platforms /skipwait-vs-job-boards /choosing-a-job-referral-platform /how-employees-refer-candidates /referral-request-message-template /how-to-ask-for-a-referral /how-to-get-a-referral-without-knowing-anyone /linkedin-referral-message-examples /referral-vs-cold-application /job-referral-platform-india /hi/job-referral-kaise-maange /hi/job-referral-platform /offline /wall /jobs
   /employer /employer/talent /employer/billing /employer/opportunities /post-opportunity
   /admin /admin/partners /admin/bonuses /admin/activity /admin/approvals /admin/payments
   /admin/catalog-sync /admin/privacy-requests /admin/flow-health /admin/token-recovery
@@ -162,6 +162,16 @@ export const feedbackSubmissionSchema = z.strictObject({
 export type FeedbackSubmission = z.infer<typeof feedbackSubmissionSchema>;
 export const feedbackSubmissionResultSchema = z.strictObject({ ok: z.literal(true), publicRef: publicRefSchema });
 export type FeedbackSubmissionResult = z.infer<typeof feedbackSubmissionResultSchema>;
+/** Acknowledgment only: the opaque browser nonce is HttpOnly and never a JSON field. */
+export const feedbackSessionResultSchema = z.strictObject({ ok: z.literal(true) });
+export type FeedbackSessionResult = z.infer<typeof feedbackSessionResultSchema>;
+/** Binary upload metadata mapped from checked headers; no client-supplied storage keys. */
+export const feedbackScreenshotUploadRequestSchema = z.strictObject({
+  clientRequestId: requestIdSchema.transform(value => value.toLowerCase()), sendAsUser: z.boolean(),
+});
+export type FeedbackScreenshotUploadRequest = z.infer<typeof feedbackScreenshotUploadRequestSchema>;
+export const feedbackScreenshotUploadResultSchema = z.strictObject({ uploadId: requestIdSchema });
+export type FeedbackScreenshotUploadResult = z.infer<typeof feedbackScreenshotUploadResultSchema>;
 
 const queryInteger = (maximum: number) => z.union([
   z.number(), z.string().regex(/^[1-9]\d{0,9}$/).transform(Number),
@@ -206,3 +216,19 @@ export const feedbackAdminStatusSchema = z.strictObject({
   clientRequestId: requestIdSchema, status: feedbackStatusSchema, adminNote: noteSchema.nullable().optional(),
 });
 export type FeedbackAdminStatus = z.infer<typeof feedbackAdminStatusSchema>;
+/** Immutable committed-result projection; reviewer identity stays in the private store. */
+export const feedbackAdminStatusResultSchema = z.strictObject({
+  ok: z.literal(true), status: feedbackStatusSchema, adminNote: noteSchema.nullable(), reviewedAt: timestampSchema,
+});
+export type FeedbackAdminStatusResult = z.infer<typeof feedbackAdminStatusResultSchema>;
+export const feedbackAdminScreenshotResultSchema = z.strictObject({
+  url: z.string().refine(value => {
+    if (!value.startsWith("https://") || /[\s\u0000-\u001f\u007f\\#]/.test(value)) return false;
+    try {
+      const url = new URL(value);
+      const authority = value.slice(8).split(/[/?#]/)[0] ?? "";
+      return url.protocol === "https:" && !url.username && !url.password && !authority.includes("@") && !url.hash;
+    } catch { return false; }
+  }, "Use an HTTPS URL without credentials or a fragment"),
+});
+export type FeedbackAdminScreenshotResult = z.infer<typeof feedbackAdminScreenshotResultSchema>;

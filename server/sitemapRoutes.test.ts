@@ -7,35 +7,30 @@ import { registerSitemapRoutes } from "./sitemapRoutes";
 const appFor = (deps: Parameters<typeof registerSitemapRoutes>[1]) => { const app = express(); registerSitemapRoutes(app, deps); return app; };
 
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
-  it("lists static routes, live jobs with lastmod, and company pages, stamped from the container", async () => {
-    const app = appFor({
-      listJobs: async () => [{ id: 7, updatedAt: new Date("2026-10-20T00:00:00Z") }, { id: "bad" as never }, {}],
-      listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}],
-    });
+  it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
+    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}] });
     const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/xml");
-    expect(res.text).toContain("<!-- live: jobs=1 (db), companies=1 (db), source=api-container -->");
+    // SEARCH-job-pages: /jobs?job=<id> is the app shell with a canonical at /jobs, so it is not a page to index.
+    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=1 (db), source=api-container -->");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
-    expect(res.text).toContain("<loc>https://skipwait.me/jobs?job=7</loc>");
-    expect(res.text).toContain("<lastmod>2026-10-20</lastmod>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
-    // 25 static routes, plus /how-it-works while MOBILE_LANDING_V2 is on, plus one job and one company.
-    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 26 : 25) + 2);
+    expect(res.text).not.toContain("/jobs?job=");
+    // 38 static routes (REFER-door adds /refer), plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
+    // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br.
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 41 : 39) + 1);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 
   it("a failing read is loud: error log, stamped note, static routes still served", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = appFor({
-      listJobs: async () => { throw new Error("db down"); },
-      listCompanySlugs: async () => [{ slug: "wipro" }],
-    });
+    const app = appFor({ listCompanySlugs: async () => { throw new Error("db down"); } });
     const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
-    expect(res.text).toContain("<!-- live: jobs=0 (error), companies=1 (db), source=api-container -->");
+    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=0 (error), source=api-container -->");
     expect(res.text).not.toContain("/jobs?job=");
-    expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
+    expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });

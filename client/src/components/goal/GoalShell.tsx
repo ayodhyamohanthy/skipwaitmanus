@@ -10,6 +10,7 @@ import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav
 import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
+import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
 import { useMobileAppShell } from "./mobileAppShell";
 
 export type GoalShellCredits =
@@ -25,7 +26,10 @@ export type GoalShellProps = {
   credits: GoalShellCredits;
   /** D-467: false marks a referrer surface and hides the seeker allowance. */
   referralCountLinked?: boolean;
-  account: { initials: string; menu?: ReactNode };
+  /** D-493: optional identity line beside the desktop sidebar avatar; phone keeps the avatar alone. */
+  account: { initials: string; menu?: ReactNode; identity?: SignedInIdentity | null };
+  /** D-493: one-time first-landing welcome line, mounted at the top of the content column. */
+  welcome?: ReactNode;
   languagePicker?: ReactNode;
   alertsHref: string;
   /** Designer review (W0): signed-out visitors get no bell — /alerts is a dead end without sign-in. */
@@ -37,6 +41,8 @@ export type GoalShellProps = {
   currentPath?: string;
   /** Reserved bottom-left sidebar slot for Claim offer pill (OFFER-claim-button-shell). */
   claimOfferSlot?: ReactNode;
+  /** Compact mobile top-bar slot for Claim offer pill when enabled (OFFER-claim-button-shell). */
+  phoneClaimOfferSlot?: ReactNode;
   /** Reserved bottom-left sidebar slot for Give Feedback trigger (FEEDBACK-ui). */
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
@@ -138,7 +144,8 @@ function AccountSlot({ account, variant }: { account: GoalShellProps["account"];
   if (variant !== "sidebar") return inner;
   if (!account.menu && !account.initials) return null;
   return (
-    <div className="flex w-full items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+      {account.identity ? <SignedInAs {...account.identity} /> : null}
       {inner}
     </div>
   );
@@ -151,6 +158,7 @@ export function GoalShell({
   credits,
   referralCountLinked = true,
   account,
+  welcome,
   languagePicker,
   alertsHref,
   showAlerts = true,
@@ -159,6 +167,7 @@ export function GoalShell({
   drawer,
   currentPath,
   claimOfferSlot,
+  phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
   agentsHref = null,
@@ -276,6 +285,7 @@ export function GoalShell({
         </span>
         <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
         <span className="ml-auto flex items-center gap-2">
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
@@ -293,6 +303,7 @@ export function GoalShell({
           rows and land in an implicit 4th row below a blank viewport. */}
       <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">
         {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
+        {welcome}
         {children}
       </main>
 

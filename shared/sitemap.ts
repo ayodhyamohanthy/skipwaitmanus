@@ -16,6 +16,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/plans", changefreq: "weekly", priority: "0.6" },
   { path: "/pricing", changefreq: "weekly", priority: "0.6" },
   { path: "/referrer", changefreq: "weekly", priority: "0.6" },
+  { path: "/refer", changefreq: "monthly", priority: "0.6" },
   { path: "/employer", changefreq: "monthly", priority: "0.4" },
   { path: "/what-is-skipwait", changefreq: "monthly", priority: "0.8" },
   { path: "/for-employees", changefreq: "monthly", priority: "0.6" },
@@ -25,6 +26,20 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/job-referral-platforms", changefreq: "monthly", priority: "0.6" },
   { path: "/choosing-a-job-referral-platform", changefreq: "monthly", priority: "0.6" },
   { path: "/how-employees-refer-candidates", changefreq: "monthly", priority: "0.6" },
+  { path: "/referral-request-message-template", changefreq: "monthly", priority: "0.7" },
+  { path: "/how-to-ask-for-a-referral", changefreq: "monthly", priority: "0.7" },
+  { path: "/how-to-get-a-referral-without-knowing-anyone", changefreq: "monthly", priority: "0.7" },
+  { path: "/linkedin-referral-message-examples", changefreq: "monthly", priority: "0.7" },
+  { path: "/referral-vs-cold-application", changefreq: "monthly", priority: "0.7" },
+  { path: "/job-referral-platform-india", changefreq: "monthly", priority: "0.7" },
+  { path: "/hi/job-referral-kaise-maange", changefreq: "monthly", priority: "0.6" },
+  { path: "/hi/job-referral-platform", changefreq: "monthly", priority: "0.6" },
+  { path: "/es", changefreq: "daily", priority: "1.0" },
+  { path: "/pt-br", changefreq: "daily", priority: "1.0" },
+  { path: "/es/como-pedir-un-referido", changefreq: "monthly", priority: "0.6" },
+  { path: "/es/elegir-plataforma-de-referidos", changefreq: "monthly", priority: "0.6" },
+  { path: "/pt-br/como-pedir-uma-indicacao", changefreq: "monthly", priority: "0.6" },
+  { path: "/pt-br/como-escolher-plataforma-de-indicacoes", changefreq: "monthly", priority: "0.6" },
   // Follows shared/publicRoutes.ts: /how-it-works is listed only while MOBILE_LANDING_V2 is on (D-414 rule 5).
   ...(MOBILE_LANDING_V2 ? [{ path: "/how-it-works", changefreq: "monthly", priority: "0.6" }] : []),
   { path: "/about", changefreq: "monthly", priority: "0.4" },
@@ -52,12 +67,13 @@ export function buildSitemapXml(entries: SitemapEntry[], liveNote: string): stri
 }
 
 /** Job detail entries; only URLs with a numeric id, lastmod when the row has one. */
-export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null }>): SitemapEntry[] {
+export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null; lastmod?: string | null }>): SitemapEntry[] {
   const entries: SitemapEntry[] = [];
   for (const job of jobs) {
     if (typeof job.id !== "number") continue;
     const entry: SitemapEntry = { loc: `${origin}/jobs?job=${job.id}`, changefreq: "weekly", priority: "0.6" };
-    const updatedAt = job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null;
+    // `lastmod` comes from the catalog read as YYYY-MM-DD; `updatedAt` is the older shape.
+    const updatedAt = job.lastmod ?? (job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null);
     if (updatedAt && /^\d{4}-\d{2}-\d{2}/.test(updatedAt)) entry.lastmod = updatedAt.slice(0, 10);
     entries.push(entry);
   }

@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
+// "/es" and "/pt-br" are prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing waves B + C).
 import { PUBLIC_PAGES, publicSnapshots } from "../scripts/prerender-public-pages";
 
 const robots = readFileSync(new URL("../client/public/robots.txt", import.meta.url), "utf8");
@@ -8,7 +9,7 @@ const sitemapFunction = readFileSync(new URL("../functions/sitemap.xml.ts", impo
 
 describe("public crawl coverage", () => {
   const advertised = STATIC_ROUTES.map(route => route.path);
-  const prerendered = new Set(["/", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
+  const prerendered = new Set(["/", "/es", "/pt-br", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
 
   it("gives crawlers a static page for every public route the sitemap advertises", () => {
     for (const path of advertised) expect(prerendered.has(path), `${path} is advertised in the sitemap but has no prerendered HTML`).toBe(true);
@@ -38,7 +39,7 @@ describe("sitemap.xml function at runtime", () => {
   it("lists live jobs and companies, stamped with the read outcome", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith("/api/jobs")) return new Response(JSON.stringify({ jobs: [{ id: 7, updatedAt: "2026-10-20T00:00:00Z" }] }), { status: 200 });
+      if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 1, page: 0, pageSize: 10000, jobs: [{ id: 7, lastmod: "2026-10-20" }] }), { status: 200 });
       if (url.endsWith("/api/companies")) return new Response(JSON.stringify({ companies: [{ slug: "wipro" }] }), { status: 200 });
       throw new Error(`unexpected fetch ${url}`);
     }));

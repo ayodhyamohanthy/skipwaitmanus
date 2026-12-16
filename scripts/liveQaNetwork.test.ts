@@ -90,7 +90,8 @@ describe("offline journey recovery", () => {
 
 describe("network workflow boundary", () => {
   it("has a separate scheduled and dispatchable job with evidence and bug filing", () => {
-    expect(workflowText).toMatch(/options: \[navigate, journeys, passkey, a11y, network, referrer-journey, seeker-journey\]/);
+    const options = workflowText.match(/      mode:\n[\s\S]*?options: \[([^\]\n]+)\]/)?.[1].split(",").map(value => value.trim());
+    expect(options).toContain("network");
     const job = workflowText.slice(workflowText.indexOf("\n  network:"));
     expect(job).toContain("github.event_name == 'schedule'");
     expect(job).toContain("inputs.mode == 'network'");

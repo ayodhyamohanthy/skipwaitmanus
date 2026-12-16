@@ -7,6 +7,23 @@ import {
 } from "./ashby";
 
 describe("ashby source fetch (D-174-job-sources-more)", () => {
+  it("keeps validators on the Ashby board JSON only and propagates 200 / 304", async () => {
+    const etag = '"ashby-v1"';
+    const urls: string[] = [];
+    let changed = true;
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchAshbyJobBoard>[1]>["fetchImpl"]> = async (url, options) => {
+      urls.push(String(url));
+      expect(options?.headers).toMatchObject({ "if-none-match": etag });
+      const response = changed ? new Response('{"jobs":[]}', { headers: { etag } }) : new Response(null, { status: 304 });
+      changed = false;
+      return response;
+    };
+    const source = { provider: "ashby", boardToken: "acme", etag };
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toMatchObject({ ok: true, notModified: false, etag, jobs: [] });
+    expect(await fetchAshbyJobBoard(source, { fetchImpl })).toEqual({ ok: true, notModified: true, etag, bytes: 0 });
+    expect(urls).toEqual(Array(2).fill("https://api.ashbyhq.com/posting-api/job-board/acme"));
+  });
+
   it("allows exactly the Ashby board API host", () => {
     expect(ASHBY_API_HOST).toBe("api.ashbyhq.com");
   });
@@ -59,6 +76,18 @@ describe("ashby source fetch (D-174-job-sources-more)", () => {
 });
 
 describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
+  it("excludes explicitly unlisted jobs while keeping public and legacy listing flags", () => {
+    const base = { title: "Engineer", jobUrl: "https://jobs.ashbyhq.com/acme/engineer" };
+    const jobs = parseAshbyJobs({ jobs: [
+      { ...base, id: "public", isListed: true },
+      { ...base, id: "unlisted", isListed: false },
+      { ...base, id: "missing-flag" },
+      { ...base, id: "null-flag", isListed: null },
+    ] });
+    expect(jobs.map(job => job.externalId)).toEqual(["public", "missing-flag", "null-flag"]);
+    for (const job of jobs) expect(job).not.toHaveProperty("isListed");
+  });
+
   it("keeps placeholder-only locations unknown while preserving explicit workplace types", () => {
     for (const location of ["N/A", " na ", "tBd", "none", "-"]) {
       const base = { id: "unknown-location", title: "Engineer", jobUrl: "https://example.com/jobs/1", location, secondaryLocations: [{ location: "TBD" }] };

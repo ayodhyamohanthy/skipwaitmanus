@@ -15,8 +15,11 @@ describe("TrustPrivacy", () => {
     }
     expect(text).toContain("we do not add your name, email or account details");
     expect(text).toContain("Wikimedia Foundation");
+    expect(text).toContain("Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse)");
     expect(text).toContain("page interactions and session replay");
     expect(text).toContain("analytics cookie choice");
+    // MOBILE-near-me-release (D-514): the owner-approved "Use my location" sentence, word for word.
+    expect(text).toContain("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
   });
 
   it("explains private referral safeguards and links users to their account controls", () => {
@@ -27,7 +30,15 @@ describe("TrustPrivacy", () => {
     expect(screen.getByRole("heading", { name: "The short version" })).toBeTruthy();
     expect(screen.getByText(/Resumes and identities stay private/i)).toBeTruthy();
     expect(screen.getByRole("heading", { name: /Conversation opens after acceptance/i })).toBeTruthy();
-    expect(screen.getByRole("link", { name: /open privacy controls/i }).getAttribute("href")).toBe("/settings");
+    const controls = screen.getByRole("link", { name: "Open privacy controls" });
+    expect(controls.getAttribute("href")).toBe("/settings");
+    expect(controls.getAttribute("data-testid")).toBe("goal-button");
+    expect(controls.classList.contains("border-g-ink")).toBe(true);
+    expect(controls.hasAttribute("data-g-primary")).toBe(false);
+    expect(controls.hasAttribute("type")).toBe(false);
+    expect(controls.getAttribute("aria-disabled")).not.toBe("true");
+    controls.focus();
+    expect(document.activeElement).toBe(controls);
   });
 
   it("keeps every live disclosure as a numbered section and never ships the kit draft banner", () => {

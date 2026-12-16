@@ -6,6 +6,7 @@
 // swappable component: the designer's final lockup SVG lands here.
 import { useEffect, useRef } from "react";
 import { cn } from "@/lib/utils";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 const ICON_VIEWBOX = "76 214 392 236";
 
@@ -34,7 +35,7 @@ export function GoalBrandIcon({ className }: { className?: string }) {
  *  header size 26px). The single image swap point for future logo updates. */
 export function GoalBrandMark({ className, iconClassName }: { className?: string; iconClassName?: string }) {
   return (
-    <img src="/brand/lockup.svg" alt="SkipWait.me" className={cn("h-[26px] w-auto", iconClassName, className)} />
+    <img src={BRAND_LOCKUP_SRC} alt="SkipWait.me" className={cn("h-[26px] w-auto", iconClassName, className)} />
   );
 }
 

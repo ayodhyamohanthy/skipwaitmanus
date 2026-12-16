@@ -1,0 +1,66 @@
+{
+  "kind": "local GoalShell fixture, no live account or provider",
+  "results": [
+    {
+      "width": 320,
+      "height": 568,
+      "box": {
+        "x": 38,
+        "y": 433.390625,
+        "width": 244,
+        "height": 44
+      },
+      "nav": {
+        "x": 0,
+        "y": 512,
+        "width": 320,
+        "height": 56
+      },
+      "metrics": {
+        "overflow": 0,
+        "top": 0
+      },
+      "violations": [],
+      "errors": []
+    },
+    {
+      "width": 390,
+      "height": 664,
+      "box": {
+        "x": 38,
+        "y": 433.390625,
+        "width": 314,
+        "height": 44
+      },
+      "nav": {
+        "x": 0,
+        "y": 608,
+        "width": 390,
+        "height": 56
+      },
+      "metrics": {
+        "overflow": 0,
+        "top": 0
+      },
+      "violations": [],
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "box": {
+        "x": 794,
+        "y": 1452.6875,
+        "width": 180,
+        "height": 40
+      },
+      "nav": null,
+      "metrics": {
+        "overflow": 0,
+        "top": 0
+      },
+      "violations": [],
+      "errors": []
+    }
+  ]
+}

@@ -6,12 +6,28 @@
 // baseline still reads as unavailable, never estimated. Fixtures are synthetic.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import GoalAdminFlowHealth, { GOAL_PAGE } from "./GoalAdminFlowHealth";
+import type * as ReachModule from "@shared/reach";
 
-const { authState } = vi.hoisted(() => ({ authState: { isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() } }));
+const { authState, reachSwitch } = vi.hoisted(() => ({
+  authState: { isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
+  reachSwitch: { enabled: false },
+}));
+vi.mock("@shared/reach", async importOriginal => ({
+  ...await importOriginal<typeof ReachModule>(),
+  get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; },
+}));
+
+// SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
+const waitTime = vi.hoisted(() => ({ on: false }));
+vi.mock("@shared/companyResponseTime", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/companyResponseTime")>();
+  return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
+});
+
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
@@ -22,8 +38,8 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 
-beforeEach(() => { authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { reachSwitch.enabled = false; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); waitTime.on = false; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, url: "http://localhost/api", json: async () => body });
@@ -194,5 +210,161 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("shows the sign-in code step counts when the server measured them, and hides the panel when absent", async () => {
+    stub({ health: reply({ health: { ...HEALTH, signInCodes: { windowDays: 30, sent: 20, resent: 3, verified: 9, peopleSent: 14, peopleFinished: 8, completionPct: 57 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const panel = await screen.findByRole("heading", { level: 2, name: "Sign-in code step" });
+    expect(panel).toBeTruthy();
+    const section = within(panel.closest("section") as HTMLElement);
+    expect(section.getByText("20")).toBeTruthy();
+    expect(section.getByText("3")).toBeTruthy();
+    expect(section.getByText("9")).toBeTruthy();
+    expect(section.getByText("57%")).toBeTruthy();
+    expect(section.getByText("8 of 14 people who were sent a code.")).toBeTruthy();
+    cleanup();
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: "Sign-in code step" })).toBeNull();
+  });
+});
+
+describe("independent search reach report", () => {
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+  start.setUTCHours(0, 0, 0, 0);
+  const generatedAt = new Date(start.getTime() + 86_400_000).toISOString();
+  const reachReport = {
+    version: 1, generatedAt, weekStart: start.toISOString().slice(0, 10), weekEndExclusive: generatedAt,
+    collectionStartedAt: start.toISOString(), resolvedSearches: 4, reachableSearches: 1,
+    presentUnavailableSearches: 1, noReferrerSearches: 2, unknownSearches: 0,
+    reach: 0.25, reachLowerBound: 0.25, reachUpperBound: 0.25,
+    dailySignedInSearchers: [], outreachState: "ok", topCompaniesWithoutReferrers: [],
+  };
+
+  it.each(["health", "revenue"] as const)("still renders valid reach when %s fails, and shares re-check and retry", async failed => {
+    reachSwitch.enabled = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/reach?")) return reply(reachReport);
+      if (url.includes(failed === "health" ? "flow-health" : "revenue")) return reply({ error: "Other report unavailable" }, 503);
+      return reply(url.includes("flow-health") ? { health: HEALTH, baseline: BASELINE } : { revenue: REVENUE });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("1 / 4")).toBeTruthy();
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/Other report unavailable/);
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(3));
+  });
+
+  it("keeps the single re-check busy until reach finishes after health", async () => {
+    reachSwitch.enabled = true;
+    const pending = Promise.withResolvers<Reply>();
+    const fetchMock = vi.fn(async (url: string) => url.includes("/reach?") ? pending.promise
+      : reply(url.includes("flow-health") ? { health: HEALTH, baseline: BASELINE } : { revenue: REVENUE }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(within(nextStep()).getByRole("button", { name: "Re-checking…" }).getAttribute("aria-busy")).toBe("true");
+    await act(async () => pending.resolve(reply(reachReport)));
+    await screen.findByText("1 / 4");
+    expect(within(nextStep()).getByRole("button", { name: "Re-check the flow" }).getAttribute("aria-busy")).not.toBe("true");
+  });
+});
+
+describe("goal /admin/flow-health first answers after delivery (D-438, switch off)", () => {
+  const TITLE = "First answers after delivery — last 90 days";
+  const ADMIN = {
+    version: 1, windowDays: 90, generatedAt: "2026-12-09T10:00:00.000Z",
+    answered: { sampleSize: 12, medianHours: 30 },
+    matured: { visibleRequests: 40, answeredWithin72Hours: 10, shareWithin72Hours: 0.25 },
+    excluded: { missingVisibility: 3, invalidClock: 1, unresolvedActor: 2 },
+  };
+  function stubWithAnswers(answer: () => Reply) {
+    const fetchMock = stub();
+    const rest = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url: string, init?: RequestInit) => {
+      if (url.includes("company-response-time")) return answer();
+      const other = await rest?.(url, init);
+      if (!other) throw new Error("the suite's own stub is missing");
+      return other;
+    });
+    return fetchMock;
+  }
+
+  it("off: the page makes its two requests only and shows no first-answer section", async () => {
+    const fetchMock = stubWithAnswers(() => reply(ADMIN));
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(calls(fetchMock, "flow-health").length).toBe(2));
+    expect(calls(fetchMock, "company-response-time")).toHaveLength(0);
+  });
+
+  it("on: the section sits after the baseline with both cohorts labelled, and the baseline keeps its own figures", async () => {
+    waitTime.on = true;
+    const fetchMock = stubWithAnswers(() => reply(ADMIN));
+    const { container } = renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    expect(await within(section).findByText("30 h")).toBeTruthy();
+    expect(within(section).getByText("25%")).toBeTruthy();
+    expect(section.textContent).toContain("Answered cohort: 12 requests");
+    expect(section.textContent).toContain("Matured cohort: 10 of 40 requests");
+    // The 28-day baseline is still there with its own median, untouched.
+    const baseline = screen.getByRole("heading", { level: 2, name: "Baseline" });
+    expect(screen.getByText("Median time to first decision")).toBeTruthy();
+    expect(screen.getByText("18 asks with an accept or pass.")).toBeTruthy();
+    expect(baseline.compareDocumentPosition(section) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(calls(fetchMock, "company-response-time").map(call => call[0])).toEqual(["/api/admin/company-response-time"]);
+    expect(new Headers((calls(fetchMock, "company-response-time")[0][1] as RequestInit).headers).get("authorization")).toBe("Bearer test-token");
+    // Still one black commit on the page.
+    expect(Array.from(container.querySelectorAll("[data-g-primary]")).map(node => node.textContent?.trim())).toEqual(["Re-check the flow"]);
+  });
+
+  it("on: one Re-check refreshes the page's reports and the first-answer figures together", async () => {
+    waitTime.on = true;
+    let median = 30;
+    const fetchMock = stubWithAnswers(() => reply({ ...ADMIN, answered: { sampleSize: 12, medianHours: median } }));
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    await within(section).findByText("30 h");
+    median = 20;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await within(section).findByText("20 h");
+    expect(calls(fetchMock, "flow-health")).toHaveLength(2);
+    expect(calls(fetchMock, "revenue")).toHaveLength(2);
+    expect(calls(fetchMock, "company-response-time")).toHaveLength(2);
+    expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+  });
+
+  it("on: a failed or contradictory first-answer read is unknown in its own section and the rest of the page stays", async () => {
+    waitTime.on = true;
+    for (const answer of [reply({ error: "unavailable" }, 503), reply({ error: "forbidden" }, 403), reply({ ...ADMIN, answered: { sampleSize: 0, medianHours: 30 } })]) {
+      stubWithAnswers(() => answer);
+      renderPage(<GoalAdminFlowHealth />);
+      const section = await screen.findByRole("region", { name: TITLE });
+      expect((await within(section).findByRole("status")).textContent).toBe("First-answer figures are unavailable. Nothing is shown as zero. Use Re-check the flow to try again.");
+      expect(section.textContent).not.toContain("30 h");
+      expect(screen.getByText("Requests created")).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2, name: "Baseline" })).toBeTruthy();
+      expect(screen.getByRole("heading", { level: 2, name: "Credit-pack payments" })).toBeTruthy();
+      cleanup();
+    }
+  });
+
+  it("on: an empty window reads as empty, not as a failure", async () => {
+    waitTime.on = true;
+    stubWithAnswers(() => reply({ ...ADMIN, answered: { sampleSize: 0, medianHours: null }, matured: { visibleRequests: 0, answeredWithin72Hours: 0, shareWithin72Hours: null }, excluded: { missingVisibility: 0, invalidClock: 0, unresolvedActor: 0 } }));
+    renderPage(<GoalAdminFlowHealth />);
+    const section = await screen.findByRole("region", { name: TITLE });
+    expect(await within(section).findByText("No first answer in the last 90 days yet.")).toBeTruthy();
+    expect(within(section).queryByRole("status")).toBeNull();
   });
 });

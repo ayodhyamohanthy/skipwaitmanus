@@ -6,10 +6,15 @@ import { QueryClient, QueryClientProvider, onlineManager } from "@tanstack/react
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import JobsResultsPage, { GOAL_PAGE } from "./JobsResultsPage";
+import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage";
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
-const { go, openSignIn, auth } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false } }));
+const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
+// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
+vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
+  ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
+  get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },
+}));
 vi.mock("wouter", () => ({ useLocation: () => ["/jobs", go] }));
 // On a phone /jobs sits in the app shell (MOBILE_APP_SHELL, D-459); its signed-out account reads are stubbed as in jobsAppShell.test.tsx.
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: true, isSignedIn: auth.isSignedIn, openSignIn }), useUser: () => ({ user: null }) }));
@@ -32,6 +37,7 @@ beforeEach(() => {
   client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: Infinity } } });
   desktop = true;
   auth.isSignedIn = false;
+  alertsFlag.on = false;
   openSignIn.mockClear();
   // Width queries answer like a real browser: "(min-width: 641px)" and the phone query "(max-width: 640px)" never both match.
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: query.includes("max-width") ? !desktop : desktop, addEventListener: vi.fn(), removeEventListener: vi.fn() })));
@@ -39,6 +45,8 @@ beforeEach(() => {
   onlineManager.setOnline(true);
   window.history.replaceState(null, "", "/jobs");
   localStorage.clear();
+  // No country default here (D-514): these cases pin the page itself; jobsLocationDefault.test.tsx pins the default.
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 
@@ -70,22 +78,28 @@ describe("catalog jobs goal page", () => {
     expect(apply.getAttribute("target")).toBe("_blank");
     expect(apply.getAttribute("rel")).toBe("noopener noreferrer");
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
-    expect(fetchMock.mock.calls.every(([url]) => String(url).startsWith("/api/jobs/results"))).toBe(true);
+    // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/jobs\/(results\?|\d+\/description$)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
   });
 
-  it("shows server disjunctive counts and preserves a selected zero-count option", async () => {
+  it("shows server disjunctive counts and preserves a selected zero-count location without inventing a suggestion count", async () => {
     window.history.replaceState(null, "", "/jobs?location=Paris&workMode=remote&level=2&function=Design&posted=day");
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
     const location = screen.getByRole("combobox", { name: /^Location/ });
-    expect(within(location).getByRole("option", { name: "London (14)" })).toBeTruthy();
-    expect(within(location).getByRole("option", { name: "Paris (0)" })).toBeTruthy();
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(location.getAttribute("aria-autocomplete")).toBe("list");
+    fireEvent.focus(location);
+    expect(location.getAttribute("aria-expanded")).toBe("true");
+    await screen.findByText(/suggestions are unavailable/);
+    expect((location as HTMLInputElement).value).toBe("Paris");
+    expect(screen.queryByRole("option", { name: "India (0)" })).toBeNull();
     expect(within(screen.getByRole("combobox", { name: /^Date posted/ })).getByRole("option", { name: "Past 7 days (12)" })).toBeTruthy();
     expect(within(screen.getByRole("combobox", { name: /^Work mode/ })).getByRole("option", { name: "Remote (0)" })).toBeTruthy();
-    expect(screen.getByText(/other filters applied/)).toBeTruthy();
+    expect(screen.getAllByText(/other filters applied/).length).toBeGreaterThan(0);
     expect(screen.getByText(/Date windows overlap/)).toBeTruthy();
     expect(screen.getAllByTestId("goal-num").some(node => node.textContent === "2")).toBe(true);
     fireEvent.change(location, { target: { value: "" } });
@@ -151,6 +165,23 @@ describe("catalog jobs goal page", () => {
     expect(new URLSearchParams(window.location.search).has("job")).toBe(false);
   });
 
+  it("filters by multi-select companies with live counts and switches between newest and most relevant sort in the URL (JOBS-filters-company-sort)", async () => {
+    const fetchMock = respond();
+    mount();
+    await screen.findByRole("heading", { name: "Summary" });
+    const sortSelect = screen.getByRole("combobox", { name: /^Sort/ }) as HTMLSelectElement;
+    expect(sortSelect.value).toBe("newest");
+    fireEvent.change(sortSelect, { target: { value: "relevant" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("sort")).toBe("relevant"));
+
+    fireEvent.click(screen.getByRole("button", { name: /^Company/ }));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Synthetic Co (14)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic"]));
+    fireEvent.click(await screen.findByRole("checkbox", { name: "Other Co (3)" }));
+    await waitFor(() => expect(new URLSearchParams(window.location.search).getAll("company")).toEqual(["synthetic", "other"]));
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("company=synthetic&company=other") && String(url).includes("sort=relevant"))).toBe(true);
+  });
+
   it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
@@ -162,5 +193,63 @@ describe("catalog jobs goal page", () => {
     expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("");
     window.history.forward();
     await waitFor(() => expect((screen.getByRole("combobox", { name: /^Work mode/ }) as HTMLSelectElement).value).toBe("hybrid"));
+  });
+});
+
+describe("ALERTS-ui: save this search as an alert", () => {
+  it("keeps title, location and work mode, and names the filters an alert does not keep", () => {
+    expect(jobsAlertFilters({ q: "Backend Engineer", location: "Bengaluru", workMode: "remote", level: 2, function: "Design", posted: "day" }))
+      .toEqual({ query: "Backend Engineer", location: "Bengaluru", workMode: "remote", omitted: ["level", "function", "date posted"] });
+    expect(jobsAlertFilters({ q: "", location: undefined })).toEqual({ query: "", location: null, workMode: null, omitted: [] });
+  });
+
+  it("offers nothing and asks for no alert data while the digest switch is off", async () => {
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru");
+    const fetchMock = respond(); mount();
+    await screen.findByText(/match this search/);
+    expect(screen.queryByTestId("save-search-alert")).toBeNull();
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+
+  it("with the switch on, offers this exact search under the count and sends a signed-out person to sign in", async () => {
+    alertsFlag.on = true;
+    window.history.replaceState(null, "", "/jobs?query=Backend%20Engineer&location=Bengaluru&workMode=remote&level=2");
+    const fetchMock = respond(); mount();
+    const offer = await screen.findByTestId("save-search-alert");
+    expect(within(offer).getByText(/Sign in to save “Backend Engineer” in Bengaluru · Remote\./)).toBeTruthy();
+    expect(within(offer).getByText("Your level filter is not part of the alert.")).toBeTruthy();
+    fireEvent.click(within(offer).getByRole("button", { name: "Alert me to new matching jobs" }));
+    expect(openSignIn).toHaveBeenCalledWith({ returnTo: expect.stringContaining("/jobs?") });
+    expect(fetchMock.mock.calls.some(([input]) => String(input).includes("seeker-job-alerts"))).toBe(false);
+  });
+});
+
+describe("a link to one role", () => {
+  it("offers a retry when the role cannot be loaded, instead of saying it does not exist", async () => {
+    window.history.replaceState(null, "", "/jobs?job=99");
+    let failing = true;
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/99")) return failing ? jsonResponse({ error: "unavailable" }, 503) : jsonResponse({ job: resultJob(99) });
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/We could not load this role/);
+    expect(screen.queryByText(/not in these results/)).toBeNull();
+    failing = false;
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByRole("heading", { name: "Platform Engineer 99", level: 2 });
+  });
+
+  it("keeps the not-in-these-results message for a role the API says is gone", async () => {
+    window.history.replaceState(null, "", "/jobs?job=98");
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/98")) return jsonResponse({ error: "Unknown job" }, 404);
+      return jsonResponse(resultPage());
+    }));
+    mount();
+    await screen.findByText(/This job is not in these results/);
+    expect(screen.queryByText(/We could not load this role/)).toBeNull();
   });
 });

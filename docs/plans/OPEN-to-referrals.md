@@ -404,7 +404,73 @@ Paths: `server/openToReferralsReferrerRoutes.ts`, `server/openToReferralsReferre
 
 Keep switch false and pilot empty; use current work-email verification, no new age cutoff. 0131 adds no mutex shared with external block/work-email writers: prove safe locking/gap-range reads and concurrent changes on real MySQL or report blocked. Register routes only after the real adapter passes this gate. Test off/auth/rate/schema refusals; D-471 ceiling, policy, privacy filters and k; cursor scope/staleness; role ownership, replay, pair/quota races/rollback; real-MySQL isolation and cross-user behavior; UI privacy, loading/empty/error/offline and lost-response retry. No activation or production proof is implied.
 
+## OPEN-interest-inbox integration preflight — December 7, 2026
+
+**Historical preflight — technical-ruling blocker resolved by D-480 (2)(b).**
+The [executed receipt](../qa/open-interest-inbox-preflight-20261207.md) records
+that, at that checkpoint, the strict interest-decision body could not carry the
+seeker's résumé/note, and the ordinary creator owned its transaction with no
+transaction-sharing seam. Its 101 passing focused tests are historical baseline
+evidence, not current acceptance proof.
+Do not implement acceptance as separate creator and interest commits. Lock the
+seeker-confirmed request-selection contract and typed same-transaction creator
+integration first, preserving existing quote/spend, privacy, ownership and replay
+checks. The prerequisite source adapters and mounts remain unimplemented despite
+merged partial carriers. D-480 resolves the contract/atomicity ruling, not its
+implementation: source runtime/UI remain unimplemented and acceptance/CI/release
+unverified, with the switch false and pilot list empty.
+
+10/10 precheck: a seeker reviewing interest sees the real company/role, exact
+cost and their selected note/résumé before confirming. Keyboard/screen-reader,
+1280/390/320, supported-language, empty/error/slow/offline paths preserve choices;
+retry creates one request/debit and only the referrer's later acceptance opens
+identity/documents/messaging. Human: autonomy and uncertainty reduction
+(`docs/PSYCHOLOGY.md`, Ryan & Deci 2000; Hirsh, Mar & Peterson 2012) require explicit
+selection and truthful progress. They would thank us for control and no partial
+charge. No surface or new product policy is supplied by this handoff.
+
+### D-480 (2)(b) implementation ruling — December 7, 2026
+
+Acceptance never auto-attaches a résumé or synthesizes a pitch. **Accept & prepare
+request** routes the seeker into the existing `/ask` composer prefilled with the
+interest's `companySlug`, `catalogJobId` and bound `openInterestRef`, or uses an
+inline composer for owned `attachmentIds`, `personalPitch` and confirmed
+`acceptedCost` validated by `acceptedAskCostSchema`. Extend
+`openReferralDecisionInputSchema`'s `accept` branch in `shared/openToReferrals.ts`
+with required `attachmentIds` (1–3 positive integers) and `personalPitch` (trimmed,
+non-empty reason).
+
+The canonical seeker inbox API contract will be exported from
+`shared/openToReferrals.ts`, using the existing
+`client/src/components/requests/requestsApi.ts` fetch/response boundary. The typed
+endpoints will be `GET /api/open-referrals/seeker/interests` and
+`POST /api/open-referrals/seeker/interests/:interestRef/decision`; both are
+default-off and `no-store`.
+
+Request creation is direct-referrer-only through the existing D-050 personal-link
+routing. Never accept a referrer ID from the request body: derive and bind the
+target from the locked interest. Refuse if verified company access, blocked-pair,
+role or consent checks fail.
+
+Extract `createCompanyReferralRequestInTx(tx, userId, input)` in `server/db.ts`,
+keeping `createCompanyReferralRequest` as its thin transaction wrapper.
+`openToReferralsInterest.ts` must run request creation, banded debit,
+`openReferralInterests` transition (`state = 'accepted'`, `referralRequestId`) and
+`open_referrals.interest_accepted` / `request_created` events inside one MySQL
+transaction, with the seeker-confirmed cost. D-480 adds
+`shared/openToReferrals.ts`, `shared/openToReferrals.test.ts`, `server/db.ts`,
+`server/_core/index.ts`, `client/src/components/requests/requestsApi.ts` and
+`client/src/pages/myRequests.openToReferrals.test.tsx` to `OPEN-interest-inbox.owns`,
+along with `server/db.opportunityFirstLook.test.ts`. Its existing in-memory
+fixture executes the real `createCompanyReferralRequest` DB transaction; extend
+it with coverage for the creator wrapper and OPEN rollback/replay regression.
+This in-memory transaction rollback/replay proof is distinct from, and does not
+replace, mandatory real-MySQL acceptance/e2e proof. This preserves main's
+ruling; it is not proof of a runtime implementation or activation.
+
 ## Status
+- OPEN-release: pilot wait removed, not built — Claude Fable 5.2 · c904 — 2026-12-09 — D-497 amends D-425 (4): no two-week pilot at named companies and no second word to widen. The release turns the feature on for every listed company once sandbox QA and captures pass; this packet's pilot wording is read under D-497; the pass numbers are watched after release; off at once on a privacy complaint.
+- OPEN-interest-inbox: in progress — GPT-6.1 Sol · 2255 — 2026-12-08 — [PR #2349](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2349): implementation begins with these typed endpoints and atomicity; source runtime/UI acceptance, CI and release remain unverified, switch off, pilot empty.
 - OPEN-referrer-cards: integration and compatibility fix complete — GPT-6.1 Sol · f7df — 2026-12-06 — carrier [draft PR #2194](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2194), `agent/queue/open-referrer-cards`: shared contracts, filtered cohort evaluator and signed cursor implemented; focused suites 192/192, evaluator suite 40/40, and `pnpm check` green. Actual routes/services/UI, required CI and signed-in/live acceptance remain unverified; switch off, pilot list empty.
 - OPEN-metrics: takeover — GPT-6.1 Sol · d626 — 2026-12-05 — `agent/queue/open-metrics` at `6bbdcfcb1`: strict aggregate contract and source-injected pure calculator; red-first 2 missing-module suites, then focused 16/16, `pnpm check` and whitespace check passed. Drizzle reads, private admin route/panel, required CI and signed-in/live proof remain unimplemented/unverified; feature off, no commit or publication by this worker.
 - OPEN-seeker-optin: current-main integration/implementation under way — Codex GPT-6 · de10 — 2026-12-06 — `agent/session/de10-open-seeker-optin`: integrating `origin/main` `27d24e590`; historical preview block resolved by D-471 maximum-fields preview; runtime/UI/CI and acceptance UNVERIFIED; `OPEN_TO_REFERRALS_ENABLED = false`, pilot list empty.

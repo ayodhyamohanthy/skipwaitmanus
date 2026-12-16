@@ -1,6 +1,12 @@
-import { readFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { ownerDirectWarning, queueGateViolation } from "./queue-gate.mjs";
+
+const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const tasks = [{ id: "PROCESS-queue-gate", branch: "agent/queue/process-queue-gate" }];
@@ -62,6 +68,57 @@ describe("PROCESS-queue-gate", () => {
     expect(openRows.length).toBeGreaterThan(0);
     for (const task of openRows) {
       expect(queueGateViolation({ tasks: assignments.tasks, branch: task.branch, changed: [], labels: [] }), task.id).toBeNull();
+    }
+  });
+
+  it("PROCESS-git-stdout-bounds (#2240): runQueueGate CLI rejects an unregistered branch even when assignments.json exceeds 1.2 MiB", () => {
+    const dir = mkdtempSync(join(tmpdir(), "queue-gate-large-"));
+    try {
+      const git = (...args: string[]) =>
+        execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+          cwd: dir,
+          stdio: "pipe",
+        });
+      mkdirSync(join(dir, "scripts"));
+      for (const f of ["queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) {
+        copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+      }
+      mkdirSync(join(dir, "docs", "plans"), { recursive: true });
+      const fillerTasks = Array.from({ length: 1400 }, (_, i) => ({
+        id: `FILL-${i}`,
+        branch: `agent/queue/fill-${i}`,
+        status: "done",
+        note: "y".repeat(900),
+      }));
+      writeFileSync(
+        join(dir, "docs", "plans", "assignments.json"),
+        JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a" }, ...fillerTasks] }),
+      );
+      git("init", "-q", "-b", "main");
+      git("add", ".");
+      git("commit", "-q", "-m", "base");
+      git("update-ref", "refs/remotes/origin/main", "HEAD");
+      git("checkout", "-q", "-b", "agent/instinct/unregistered-large");
+      mkdirSync(join(dir, "server"), { recursive: true });
+      writeFileSync(join(dir, "server", "x.ts"), "export const x = 1;\n");
+      git("add", ".");
+      git("commit", "-q", "-m", "change");
+
+      const run = spawnSync(process.execPath, ["scripts/queue-gate.mjs"], {
+        cwd: dir,
+        encoding: "utf8",
+        env: {
+          ...process.env,
+          GITHUB_EVENT_NAME: "pull_request",
+          GITHUB_HEAD_REF: "agent/instinct/unregistered-large",
+          GITHUB_EVENT_PATH: "",
+        },
+      });
+      expect(run.status).toBe(1);
+      expect(`${run.stdout}${run.stderr}`).not.toContain("ENOBUFS");
+      expect(`${run.stdout}${run.stderr}`).toContain(NO_ROW);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
     }
   });
 });
