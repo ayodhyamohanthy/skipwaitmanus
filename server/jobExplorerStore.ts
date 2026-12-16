@@ -8,6 +8,7 @@ import {
   type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildPhraseCollapsedGroups } from "../shared/jobTitleTerms";
+import { buildTitleFulltext } from "./jobTitleFulltext";
 import { computePresentCompanyIds } from "./companyDirectory";
 import { getDb, likeSearchPattern } from "./db";
 import { jobPlaceFacets } from "./jobPlaceFacets";
@@ -78,6 +79,12 @@ function titleExpandedGroupsSql(rawQuery: string): SQL | undefined {
 }
 
 function titleSearchPredicate(rawQuery: string): SQL {
+  // JOBS-search-scale (section 4.4): MATCH ... AGAINST in boolean mode over the P0-title-search terms and
+  // synonyms on the FULLTEXT index; LIKE is the fallback only for the queries the minimum word length drops.
+  const fulltext = buildTitleFulltext(rawQuery);
+  if (fulltext.mode === "fulltext") {
+    return sql`MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
+  }
   const pattern = likeSearchPattern(rawQuery);
   const expanded = titleExpandedGroupsSql(rawQuery);
   if (!expanded) {
@@ -92,6 +99,14 @@ function pageOrderBy(query: JobsResultsQuery): SQL {
   if (query.sort !== "relevant" || !trimmed) return newestOrder;
   const pattern = likeSearchPattern(trimmed);
   const prefixPattern = `${pattern.slice(1)}`;
+  const fulltext = buildTitleFulltext(trimmed);
+  if (fulltext.mode === "fulltext") {
+    // Relevance ranking, with phrase matches first (JOBS-search-scale section 4.4).
+    const phraseClause = fulltext.phraseQuery
+      ? sql`, MATCH(j.title) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE) DESC`
+      : sql``;
+    return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${phraseClause}, MATCH(j.title) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE) DESC, ${newestOrder}`;
+  }
   const expanded = titleExpandedGroupsSql(trimmed);
   const titleTermsClause = expanded ? sql`, (${expanded}) DESC` : sql``;
   return sql`(LOWER(j.title) = ${trimmed.toLowerCase()}) DESC, (j.title LIKE ${prefixPattern}) DESC, (j.title LIKE ${pattern}) DESC${titleTermsClause}, (LOWER(c.name) = ${trimmed.toLowerCase()}) DESC, ${newestOrder}`;

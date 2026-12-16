@@ -15,6 +15,7 @@ import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, queryHasJobTitleWords, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
+import { buildTitleFulltext } from "./jobTitleFulltext";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchJobLinkSchema, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
@@ -592,17 +593,82 @@ function reportTermsFallback(error: unknown): void {
  * bound kept whichever company's rows the database happened to hold first, so "software engineer" answered
  * with one company's jobs.
  */
-async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobCandidateRow[]> {
+export async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobCandidateRow[]> {
   const db = await getDb();
   if (!db) throw new SearchRecoveryError("catalog_read");
   return withPlainFallback(
     withPatterns => readCatalogJobRows(db, query, candidateLimit, location, ownCompanyIds, withPatterns),
-    buildJobTitleTermGroups(query).length > 0, reportTermsFallback);
+    buildTitleFulltext(query).mode === "fulltext" || buildJobTitleTermGroups(query).length > 0, reportTermsFallback);
 }
 
 async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<CatalogJobCandidateRow[]> {
   const pattern = likeSearchPattern(query);
   const own = ownCompanyIds.length > 0 ? inArray(catalogJobs.companyId, [...ownCompanyIds]) : undefined;
+  const eligibilityBase: SQL = sql`${isNull(catalogJobs.closedAt)} AND ${eq(companyJobSources.status, "verified")} AND ${eq(companiesTable.status, "listed")}`;
+  const limit = Math.min(Math.max(candidateLimit, 1), 200);
+  const columns = {
+    id: catalogJobs.id,
+    companyId: catalogJobs.companyId,
+    companySlug: companiesTable.slug,
+    companyName: companiesTable.name,
+    title: catalogJobs.title,
+    locations: catalogJobs.locations,
+    applyUrl: catalogJobs.applyUrl,
+    publishedAt: catalogJobs.publishedAt,
+    level: catalogJobs.level,
+    closedAt: catalogJobs.closedAt,
+    workMode: catalogJobs.workMode,
+  };
+  const rowsFrom = () => db
+    .select(columns)
+    .from(catalogJobs)
+    .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)));
+  const placeFilterFor = async (match: SQL): Promise<SQL | undefined> => {
+    if (!location) return undefined;
+    const placeValues = await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
+      .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
+      .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
+      .where(and(eligibilityBase, match));
+    const safePlaceValues = placeValues.filter(value => catalogLocationsSchema.safeParse(value.locations).success && typeof value.workMode === "string");
+    return jobPlaceFilter(location, safePlaceValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode });
+  };
+  const fulltext = withPatterns ? buildTitleFulltext(query) : { mode: "like" as const };
+  if (fulltext.mode === "fulltext") {
+    // JOBS-search-scale (section 4.4): the FULLTEXT index answers the title read; the bounded ranking still
+    // runs in searchCatalogJobs. Short/stopword-only queries keep the LIKE reading below.
+    const match = sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.booleanQuery} IN BOOLEAN MODE)`;
+    const phrase = fulltext.phraseQuery ? sql`MATCH(${catalogJobs.title}) AGAINST (${fulltext.phraseQuery} IN BOOLEAN MODE)` : undefined;
+    const titleOrder = [
+      ...(own ? [sql`(${own}) DESC`] : []),
+      sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
+      sql`(${like(catalogJobs.title, pattern.slice(1))}) DESC`,
+      sql`(${like(catalogJobs.title, pattern)}) DESC`,
+      ...(phrase ? [sql`(${phrase}) DESC`] : []),
+      sql`(${match}) DESC`,
+      sql`(${catalogJobs.publishedAt} IS NULL) ASC`,
+      desc(catalogJobs.publishedAt),
+      desc(catalogJobs.id),
+    ];
+    const titleMatch: SQL = own ? (or(own, match) ?? match) : match;
+    const placeFilter = await placeFilterFor(titleMatch);
+    const primary = await rowsFrom().where(and(...[eligibilityBase, titleMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
+    if (primary.length >= limit) return primary;
+    // A term the title does not say may be the company's own name: the directory table is small and the
+    // matching company ids read through the existing companyId index.
+    const companyTerms = titleTermsSql(query, sql`NULL`, sql`${companiesTable.name}`);
+    const companyIds = companyTerms ? (await db.select({ id: companiesTable.id }).from(companiesTable)
+      .where(and(eq(companiesTable.status, "listed"), companyTerms)).limit(200)).map(row => row.id) : [];
+    const secondary: SQL[] = [];
+    if (companyIds.length > 0) secondary.push(inArray(catalogJobs.companyId, companyIds));
+    // A place holding the whole phrase (P0-title-search rank 5) only when the query names no job-title word.
+    if (!queryHasJobTitleWords(query)) secondary.push(like(catalogJobs.locations, pattern));
+    if (secondary.length === 0) return primary;
+    const secondaryMatch = or(...secondary)!;
+    const extra = await rowsFrom().where(and(...[eligibilityBase, secondaryMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
+    const seen = new Set(primary.map(row => row.id));
+    return [...primary, ...extra.filter(row => !seen.has(row.id))].slice(0, limit);
+  }
   const terms = withPatterns ? titleTermsSql(query, sql`${catalogJobs.title}`, sql`${companiesTable.name}`) : undefined;
   // The plain reading (P0-title-search): the whole phrase, or every word group, anywhere in the title.
   const termGroups = buildJobTitleTermGroups(query);
@@ -612,13 +678,10 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
   const titleWordsMatch = termGroups.length > 0
     ? (collapsedGroups ? or(groupSql(termGroups), groupSql(collapsedGroups)) : groupSql(termGroups))
     : undefined;
-  const queryMatch = terms
-    ? or(own, terms, like(catalogJobs.locations, pattern))
-    : or(own, like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern));
-  const eligibility = and(
-    isNull(catalogJobs.closedAt), eq(companyJobSources.status, "verified"), eq(companiesTable.status, "listed"),
-    queryMatch,
-  );
+  const queryMatch: SQL = terms
+    ? (or(own, terms, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern))
+    : (or(own, like(catalogJobs.title, pattern), titleWordsMatch, like(catalogJobs.locations, pattern)) ?? like(catalogJobs.locations, pattern));
+  const eligibility = and(eligibilityBase, queryMatch)!;
   const order = [
     ...(own ? [sql`(${own}) DESC`] : []),
     sql`(${catalogJobs.title} = ${query.trim()}) DESC`,
@@ -630,33 +693,8 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
     desc(catalogJobs.publishedAt),
     desc(catalogJobs.id),
   ];
-  const placeValues = location ? await db.selectDistinct({ locations: catalogJobs.locations, workMode: catalogJobs.workMode })
-    .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
-    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
-    .where(eligibility) : [];
-  const safePlaceValues = placeValues.filter(value => catalogLocationsSchema.safeParse(value.locations).success && typeof value.workMode === "string");
-  const placeFilter = location ? await jobPlaceFilter(location, safePlaceValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode }) : undefined;
-  const rows = await db
-    .select({
-      id: catalogJobs.id,
-      companyId: catalogJobs.companyId,
-      companySlug: companiesTable.slug,
-      companyName: companiesTable.name,
-      title: catalogJobs.title,
-      locations: catalogJobs.locations,
-      applyUrl: catalogJobs.applyUrl,
-      publishedAt: catalogJobs.publishedAt,
-      level: catalogJobs.level,
-      closedAt: catalogJobs.closedAt,
-      workMode: catalogJobs.workMode,
-    })
-    .from(catalogJobs)
-    .innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
-    .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
-    .where(and(eligibility, placeFilter))
-    .orderBy(...order)
-    .limit(Math.min(Math.max(candidateLimit, 1), 200));
-  return rows;
+  const placeFilter = await placeFilterFor(queryMatch);
+  return rowsFrom().where(and(...[eligibility, ...(placeFilter ? [placeFilter] : [])])).orderBy(...order).limit(limit);
 }
 
 const APPLY_URL_VARIANTS = 8;
