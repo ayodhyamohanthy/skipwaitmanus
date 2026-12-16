@@ -81,8 +81,20 @@ describe("model router", () => {
     expect(calls).toHaveLength(1);
     const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
     expect(calls[0].url).toBe("https://api.example.test/v1/chat/completions");
-    expect(body).toMatchObject({ model: "model-from-config", max_tokens: 64, messages: [{ role: "system", content: "be brief" }, { role: "user", content: "draft my pitch" }] });
+    expect(body).toMatchObject({ model: "model-from-config", max_completion_tokens: 64, reasoning_effort: "none", messages: [{ role: "system", content: "be brief" }, { role: "user", content: "draft my pitch" }] });
+    expect(body).not.toHaveProperty("max_tokens");
+    expect(body).not.toHaveProperty("temperature");
     expect((calls[0].init.headers as Record<string, string>).Authorization).toBe("Bearer sk_router_test_key");
+  });
+
+  it("D-485: sends the GPT-5-family request shape that gpt-5.4-mini accepts", async () => {
+    process.env.AI_MODEL = "gpt-5.4-mini";
+    const calls = stubFetch(async () => completion("ok"));
+    await expect(routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK })).resolves.toBe("ok");
+    const body = JSON.parse(String(calls[0].init.body)) as Record<string, unknown>;
+    expect(body).toMatchObject({ model: "gpt-5.4-mini", max_completion_tokens: 700, reasoning_effort: "none" });
+    expect(body).not.toHaveProperty("max_tokens");
+    expect(body).not.toHaveProperty("temperature");
   });
 
   it("passes a deadline to the provider so a hung model cannot hang a request", async () => {
@@ -91,7 +103,7 @@ describe("model router", () => {
     await routeChat({ ...IDENTITY, system: "s", user: "u", fallback: FALLBACK });
     expect(calls[0].init.signal).toBeInstanceOf(AbortSignal);
     expect(timeout).toHaveBeenCalledWith(30_000);
-    expect(z.object({ max_tokens: z.literal(700) }).parse(JSON.parse(String(calls[0].init.body)))).toEqual({ max_tokens: 700 });
+    expect(z.object({ max_completion_tokens: z.literal(700) }).parse(JSON.parse(String(calls[0].init.body)))).toEqual({ max_completion_tokens: 700 });
   });
 
   it("falls back instead of throwing when the provider answers with an error", async () => {
