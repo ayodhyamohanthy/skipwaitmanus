@@ -590,8 +590,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
-      "status": "todo",
-      "syncedTo": "D-518",
+      "status": "owner",
+      "syncedTo": "D-520",
       "dependsOn": [
         "QA-test-inbox-signin"
       ],
@@ -610,7 +610,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Parked at owner by D-520 (2), Dec 16 2026: the remaining acceptance needs the owner to add the protected TESTMAIL_API_KEY and TESTMAIL_NAMESPACE repository secrets and to authorize one Workers Logs read for a sanitized production otp_send sample; it returns to todo in the change that records that. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -21861,6 +21861,39 @@
         "AGENTS.md"
       ],
       "note": "Owner, Dec 13 2026 (D-515): \"no matter what no waiting. every agent should have work\". Picker-only; no runtime change.",
+      "epic": "D-212"
+    },
+    {
+      "id": "PICKER-speed-dec16",
+      "title": "Recover build speed: salvage-and-continue takeovers, no mark-done pull requests, documentation lands through a red live release (D-520)",
+      "row": "PICKER",
+      "packet": "docs/plans/PICKER-speed-dec16.md",
+      "tier": 2,
+      "lane": "picker-speed-dec16",
+      "branch": "agent/queue/picker-speed-dec16",
+      "status": "todo",
+      "syncedTo": "D-520",
+      "dependsOn": [],
+      "owns": [
+        "scripts/salvage-worktree.mjs",
+        "scripts/salvageWorktree.test.ts",
+        "scripts/nextTaskSpeed.test.ts",
+        "scripts/nextTaskText.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/autoLand.mjs",
+        "scripts/autoLand.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTask.test.ts",
+        "docs/plans/PICKER-speed-dec16.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md",
+        "docs/DELEGATION.md",
+        "docs/BUILD_CONTINUITY.md",
+        "docs/SYSTEM_MAP.md",
+        "docs/PROGRAMS.md",
+        "AGENTS.md"
+      ],
+      "note": "Owner, Dec 16 2026 (D-520): \"Start what you can do . Fix all issues\". Picker and agent-docs only; no runtime change. Docs part lands from the Claude Code session branch under D-200; the picker change lands from this row branch.",
       "epic": "D-212"
     },
     {
