@@ -47,7 +47,7 @@ describe.each(["completion", "model list"] as const)("legacy %s transport", oper
     expect(url).toBe(`https://legacy.example.test/v1/${operation === "completion" ? "chat/completions" : "models"}`);
     expect(init?.signal).toBe(signal);
     expect(init?.method ?? "GET").toBe(operation === "completion" ? "POST" : "GET");
-    if (operation === "completion") expect(init?.body).toBe(JSON.stringify({ messages, model: "test-model", max_tokens: 64 }));
+    if (operation === "completion") expect(init?.body).toBe(JSON.stringify({ messages, model: "test-model", max_completion_tokens: 64, reasoning_effort: "none" }));
   });
 
   it("aborts a pending fetch at the supplied deadline without retrying", async () => {
@@ -108,6 +108,6 @@ it("preserves multimodal serialization, token limits and one usage record for a 
     responseFormat: { type: "json_object" }, costContext: { tool: "smart_pitch", planId: "test-plan", userId: 41001 },
   }, { retry: "none", signal })).resolves.toEqual({ ...completion, usage });
   expect(fetchMock).toHaveBeenCalledTimes(1);
-  expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({ messages: multimodal, model: "test-model", max_tokens: 400, response_format: { type: "json_object" } }));
+  expect(fetchMock.mock.calls[0][1]?.body).toBe(JSON.stringify({ messages: multimodal, model: "test-model", max_completion_tokens: 400, reasoning_effort: "none", response_format: { type: "json_object" } }));
   expect(costLog.recordAiToolCall).toHaveBeenCalledExactlyOnceWith({ tool: "smart_pitch", model: "test-model", tokensIn: 70, tokensOut: 30, planId: "test-plan", userId: 41001 });
 });
