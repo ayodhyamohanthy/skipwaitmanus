@@ -7,7 +7,7 @@
 | Parent / status | `SHARE-waiting-request`, shared §3b `ROADMAP`; each row records one Status line here |
 | Source audit | Main `55f7eaab0b323752104822cae17e947865ec2f8a`, December 1, 2026; architect claim `1ddba9368`, Cline GPT-6 · 1d9a |
 | Prior outcome | Re-sync PR #1870, head `5af49f88d`, merged; D-428–D-430 requirements survive this split. No sharing implementation was found. |
-| Decisions | Original packet through D-430; December 7 SHARE-storage execution ruling checked through D-478 (§3.1.1). D-019(e), D-030/D-057/D-245, D-034/D-047, D-055, D-087/D-089, D-097, D-147, D-153/D-173/D-180, D-200/D-223, D-323, D-393, D-414/D-415, D-426–D-430 remain binding. |
+| Decisions | Original packet through D-430; December 7 SHARE-storage execution ruling checked through D-478 (§3.1.1); December 10 preview and publication-binding ruling D-507 (§3.1.3). D-019(e), D-030/D-057/D-245, D-034/D-047, D-055, D-087/D-089, D-097, D-147, D-153/D-173/D-180, D-200/D-223, D-323, D-393, D-414/D-415, D-426–D-430 remain binding. |
 | Goal / loop | L2: a seeker's own network brings verified employees into the existing private referral flow |
 | Tier / branches | Privacy/storage/API/UI/QA/release Tier 1; branches and exact owned files in §5 |
 | Switch | Shared `REQUEST_SHARING_ENABLED = false`; no new environment variable, provider, dependency or secret |
@@ -208,6 +208,9 @@ current facts alone does not supply that proof. Exact preview transport and
 original-publication binding remain API/UI/storage integration acceptance work;
 this step introduces no policy, column, DTO change or claimed consent mechanism.
 The Human and 10/10 precheck in §3.1.1 remain unchanged and unachieved.
+This limitation is resolved by D-507 (§3.1.3): a server preview route, a
+versioned publication digest echoed on create and a separate additive
+`requestSharePublications` table.
 
 Local contract-step evidence on HEAD `f4c10a0ee` with main `636ccfc9` prepared
 for merge: `pnpm vitest run shared/requestSharing.test.ts
@@ -216,6 +219,87 @@ unchanged source (12 failed, 117 passed; exit 1), then passed after the one-line
 kind correction (2 files, 129 passed; exit 0). Post-change `pnpm check` exited 0
 in 189.908 seconds. Each command had a 900-second bound and none timed out.
 These are local contract/typecheck results, not query, store or release proof.
+
+#### 3.1.3 December 10 preview and publication-binding ruling (D-507)
+
+Independent unblock `Claude Code · db76` (lock `agent/architect/share-storage-runtime`)
+answers the SHARE-storage block by `Cline GPT-6 · fef1` (draft #2377, `1cddc7f8a`)
+and the open question in [#2158 comment 7482803021](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158#issuecomment-7482803021),
+checked against main and decisions through D-506. The locked contract had no
+server preview and kept no record of what a link published, while
+`server/companyDirectoryAdmin.ts` `updateCompany` can rename a company or move a
+secondary domain to another company. These contracts close that gap; they are
+binding acceptance for the named rows, not an implementation.
+
+1. **Preview route (SHARE-api).** `GET /api/company-referrals/:id/share-link/preview`,
+   owner only, answers 200 `requestSharePreviewSchema`:
+   `{companyName, roleTitle, text, publicationDigest}`, strict. It runs the same
+   §3.1.2 chain and `prepareRequestShare` as create, under the same switch,
+   owner, neutral 404, `not_shareable` 409, sanitized 503 and
+   `private, no-store` rules as the metadata read. It creates nothing, takes no
+   quota or share lock and uses no cap slot.
+2. **Publication digest (SHARE-storage).** Lowercase hex SHA-256 of
+   `JSON.stringify(["skipwait.request-share.publication.v1", companyId, companyName, roleSource, roleTitle])`,
+   where `companyId` is the listed directory company the chain resolved,
+   `companyName` and `roleTitle` are the prepared public facts and `roleSource`
+   is `catalog`, `presentation` or `missing`. Only the server computes it; the
+   client echoes it. A new version string is required for any change to the
+   tuple. It is a dedicated receipt, never a reused operation UUID, token hash,
+   request fingerprint, timestamp or activity row.
+3. **Create (SHARE-storage contract, SHARE-api route).** The body becomes exactly
+   `{operationId, publicationDigest}`; `publicationDigest` matches
+   `^[a-f0-9]{64}$`. Inside quota → request → share, after the chain recheck,
+   the server recomputes the digest. A mismatch answers 409
+   `{error:'preview_changed'}` (new error code) with no link, publication row or
+   cap slot. A replay of a committed `operationId` with the same digest stays
+   `already_created`; with a different digest it is 400 `invalid_input` with no
+   effect. The UI therefore mints a fresh `operationId` for each preview it shows
+   and keeps it across retries of that preview.
+4. **Binding table (SHARE-publication-migration).** Additive and separate, so
+   0134 and its exact-column check stay untouched:
+
+   ```sql
+   CREATE TABLE requestSharePublications (
+     linkId INT UNSIGNED NOT NULL,
+     companyId INT NOT NULL,
+     publicationDigest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+     createdAt DATETIME(3) NOT NULL,
+     PRIMARY KEY (linkId),
+     CONSTRAINT requestSharePublications_link_fk FOREIGN KEY (linkId)
+       REFERENCES requestShareLinks (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+     CONSTRAINT requestSharePublications_ids_ck CHECK (companyId > 0),
+     CONSTRAINT requestSharePublications_digest_ck CHECK (CHAR_LENGTH(publicationDigest) = 64)
+   ) ENGINE=InnoDB;
+   ```
+
+   No FK to `companies`: no server path deletes a company today, and the schema
+   cascades its domains if one ever does; an FK would turn that into a refusal.
+   The stored id is a witness compared with the current chain, where a missing
+   company already denies. Guarded creation,
+   incompatible-definition refusal, apply-twice and populated replay follow the
+   0134 pattern. The application validates lowercase hex at the boundary.
+5. **Write and read (SHARE-storage).** The publication row is inserted in the
+   same transaction as its link, by no other path; revoke and expiry never
+   touch it; it is retained with its link. Every public read and resolve, after
+   the full current chain and guards, requires the row and an equal current
+   digest (which covers `companyId`); a missing row or any difference is the
+   neutral unavailable 404, never stale or substituted facts.
+6. **Owner metadata.** The `active` variant becomes
+   `{state:'active', expiresAt, canCreate:false, publicationCurrent:boolean}`:
+   `false` when the current projection's digest differs from the stored one.
+   SHARE-ui then says the link stopped working because the company or role
+   details changed, and offers revoke, then a new preview and create.
+7. **QA (SHARE-qa).** Prove that a company rename or a secondary-domain move
+   after publication closes the token page and shows `publicationCurrent:false`
+   to the owner, that `preview_changed` takes no cap slot, and that the preview
+   the owner saw is byte-for-byte the created post.
+
+Strongest counter-argument: a harmless rename (a capital letter fixed) closes a
+live link. Renames are rare and admin-only, the owner is told plainly, and
+publishing a company name the owner never saw is worse. Storing the old text
+instead was rejected: it would keep serving stale or retargeted facts and put
+share text in storage, which §3.5 excludes. No price, money, login, legal,
+identity, routing or switch change; sharing stays off.
 
 #### December 8 API dependency recovery (D-373 (6))
 
@@ -255,8 +339,9 @@ Changeable abuse default: five new links per canonical person per rolling seven 
 
 Contracts use strict shared Zod schemas, reject extra fields and parse DB/output values. All paths gate `REQUEST_SHARING_ENABLED` first: off gives 404 before identity/store/provider work; no UI or browser fetch. Same shared source governs client/server; release flips it only after QA. No changes to BYOR switches.
 
-- `POST /api/company-referrals/:id/share-link` takes exactly `{operationId:UUID}`; owner, same-origin JSON guard. New success: 201 `{state:'created',url,expiresAt,companyName,roleTitle,text}`; replay: 200 `{state:'already_created',expiresAt}`. Missing/non-owned: neutral 404; ineligible: 409; cap: 429 `{error:'weekly_link_cap',nextSlotAt}`. No request creation/charge on any path.
-- `GET /api/company-referrals/:id/share-link` returns owner-only `{state:'none'|'active'|'revoked'|'expired',expiresAt:ISO|null,canCreate:boolean}`; never token/hash/URL/other-person identity. UI derives no authorization from this hint.
+- `GET /api/company-referrals/:id/share-link/preview` (D-507, §3.1.3) returns the owner-only exact preview `{companyName,roleTitle,text,publicationDigest}`; it creates nothing and uses no cap slot.
+- `POST /api/company-referrals/:id/share-link` takes exactly `{operationId:UUID,publicationDigest}` (D-507); owner, same-origin JSON guard. New success: 201 `{state:'created',url,expiresAt,companyName,roleTitle,text}`; replay: 200 `{state:'already_created',expiresAt}`. Missing/non-owned: neutral 404; ineligible: 409; changed since the preview: 409 `{error:'preview_changed'}` with no cap slot; cap: 429 `{error:'weekly_link_cap',nextSlotAt}`. No request creation/charge on any path.
+- `GET /api/company-referrals/:id/share-link` returns owner-only `{state:'none'|'active'|'revoked'|'expired',expiresAt:ISO|null,canCreate:boolean}`, plus `publicationCurrent:boolean` on `active` (D-507); never token/hash/URL/other-person identity. UI derives no authorization from this hint.
 - `POST /api/company-referrals/:id/share-link/revoke`, strict empty JSON, returns `{revoked:boolean}`. Missing/non-owned 404; repeating revoke succeeds without another effect.
 - `GET /api/request-shares/:token`: either `{state:'open',companyName,roleTitle}` or neutral unavailable 404; no requester/assignee IDs, note, files, job URL, counts or eligibility facts. HTML/JSON carry `private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive` on error too. Initial HTML has generic metadata; no token page in sitemap/prerender/service-worker runtime caches. Do not fetch external content from this route.
 - `POST /api/request-shares/:token/resolve`, strict empty JSON and trusted JSON origin, needs current work-email-code proof and same-company verified account. A token is never that proof. Signed-out: 401; step-up needed: 403 existing `work_email_code_required`; other-company: generic `not_available` with ordinary `/referrer` setup action, no target/request data. A valid same-company result is one of `{state:'review',nextHref:'/queue?request=<id>'}`, `{state:'waiting'}`, `{state:'awaiting_reconfirm'}`, `{state:'held'}`, `{state:'not_available'}`. Only this authenticated, fully authorized response may carry the existing local queue target; validate its exact numeric-path contract. Never put it in public landing JSON, prepared text or outbound share URL. The existing `/queue` selection code reads this private target and still rechecks inbox membership/preview. Replace the token page in local navigation when continuing.
@@ -275,6 +360,7 @@ Contracts row locks this prospective DDL before SQL; no migration number is rese
 
 - `requestShareQuotas`: `canonicalPersonId INT PRIMARY KEY` FK to `canonicalPeople` RESTRICT, `createdAt DATETIME(3) NOT NULL`. Its row is the serializing lock, never a stored rolling balance. Owner resolution must supply an existing canonical person; missing/ambiguous identity is a retryable denial, never a fallback per-user quota.
 - `requestShareLinks`: `id INT UNSIGNED AUTO_INCREMENT PK`; `requestId INT NOT NULL` FK to referrals RESTRICT; `canonicalPersonId INT NOT NULL` FK RESTRICT; `operationId CHAR(36) ASCII BINARY NOT NULL`; `tokenHash CHAR(64) ASCII BINARY NOT NULL UNIQUE`; `activeRequestKey VARCHAR(64) ASCII BINARY NULL UNIQUE` (`share:<requestId>` only while active); `state ENUM('active','revoked','expired') NOT NULL`; `createdAt,expiresAt DATETIME(3) NOT NULL`; `revokedAt DATETIME(3) NULL`. Unique `(canonicalPersonId,operationId)`; indexes `(canonicalPersonId,createdAt,id)`, `(requestId,id)`, `(state,expiresAt,id)`. Check expiry after creation and consistent active-key/state/revokedAt. No raw URL/token, share text, identity display, job URL, arbitrary metadata or document content.
+- `requestSharePublications` (D-507, §3.1.3, separate migration): `linkId INT UNSIGNED PK` FK to `requestShareLinks` RESTRICT, `companyId INT NOT NULL` (no FK), `publicationDigest CHAR(64) ASCII BINARY NOT NULL`, `createdAt DATETIME(3) NOT NULL`. Written with its link in create's transaction only; the publication receipt every public read compares. No share text.
 
 No mutation path other than share management takes a quota/share lock. Public reads dynamically reject changed request state; no integration into payment/referral transition transactions is required. Resolve is a read decision, not a durable access grant. Under create's quota→request→share locks, expire a stale active generation before the cap/insert; rollback all writes on failure. Revoke takes request→share (never quota), avoiding a reverse lock path. Person merge is outside scope; aliases resolve existing canonical ownership, and an identity change cannot silently transfer a link/cap. Preserve restrictive FKs and fail safely pending normal operator handling.
 
@@ -406,7 +492,8 @@ The original December 1 registration inserted six children immediately before th
 |---|---|---|
 | `SHARE-contracts` / `agent/queue/share-contracts` / 1 | none | `shared/requestSharing.ts`, `shared/requestSharing.test.ts`, `server/requestSharingContracts.test.ts`; strict API/persistence/state schemas, pure prepared text and off switch. No runtime. |
 | `SHARE-migration` / `agent/queue/share-migration` / 1 | SHARE-contracts | `drizzle/deploy/*_request_sharing.sql` (allocate exact free number against main/open reservations before editing), `e2e/request-sharing-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md` migration/status; additive SQL, real apply-twice/drift and production checksum/application proof. |
-| `SHARE-storage` / `agent/queue/share-storage-runtime` / 1 | SHARE-migration, XP-request-role-title | Continue the unfinished `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers and `e2e/request-sharing-store.e2e.ts` output after partial #2158. Its internal publication-kind correction in `shared/requestSharing.ts` and contract/consumer tests is already merged; preserve it. Canonical quota, hash-only lifecycle, query/guard/source-change and real-MySQL proof remain. Existing identity/title/block helpers are read-only inputs; no private-bit/predicate/public-job change. |
+| `SHARE-publication-migration` / `agent/queue/share-publication-migration` / 1 | SHARE-migration | `drizzle/deploy/*_request_share_publications.sql` (allocate the next free number against main and open reservations), `e2e/request-share-publications-migration.e2e.ts`, `docs/KIT_V4_BUILD_PLAN.md` migration/status; the D-507 table in §3.1.3 with guarded creation, incompatible-definition refusal, real apply-twice/populated-replay and production checksum/application proof. 0134 untouched. |
+| `SHARE-storage` / `agent/queue/share-storage-runtime` / 1 | SHARE-migration, SHARE-publication-migration, XP-request-role-title | Continue the unfinished `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/requestShareStore.ts`, `server/requestShareEligibility.ts`, their `.test.ts` peers and `e2e/request-sharing-store.e2e.ts` output after partial #2158. Its internal publication-kind correction in `shared/requestSharing.ts` and contract/consumer tests is already merged; preserve it. Canonical quota, hash-only lifecycle, query/guard/source-change and real-MySQL proof remain, plus the D-507 contract change (preview schema, digest, create body, `preview_changed`, `publicationCurrent`), publication model, write and comparison (§3.1.3). Existing identity/title/block helpers are read-only inputs; no private-bit/predicate/public-job change. |
 | `SHARE-api` / `agent/queue/share-api` / 1 | SHARE-storage | `server/requestSharing.ts`, `server/requestShareRoutes.ts`, their `.test.ts` peers, `server/_core/index.ts`, `shared/telemetryScrub.ts`, `shared/telemetryScrub.test.ts`, `server/referrerSessionGate.ts`, `server/referrerSessionGate.test.ts`, `AGENTS.md`, `docs/PRD.md`; owner/public/resolve routes, native work-code gate and safe observability. No delivery fork. |
 | `SHARE-ui` / `agent/queue/share-ui` / 1 | SHARE-api | `client/src/components/requests/RequestShareSheet.tsx`, `requestSharingApi.ts` and their test peers in that folder; `client/src/pages/RequestShare.tsx`, `requestShare.test.tsx`, `MyRequests.tsx`, `myRequests.share.test.tsx`; `client/src/pages/explore/AskDrawer.tsx`, `useAskComposer.tsx`, `askDrawer.share.test.tsx`; `client/src/App.tsx`, `client/src/lib/clarity.ts`, `client/src/lib/clarity.test.ts`, `functions/_middleware.ts`, `scripts/seoRouteCoverage.test.ts`, `vite.config.ts`, `design/goal-ui/captures/request-sharing/`; mounted flow and token-page security/cache exclusion, still off. |
 | `SHARE-qa` / `agent/queue/share-qa` / 1 | SHARE-ui | `e2e/request-sharing.e2e.ts`, `scripts/live-qa-request-sharing.mjs`, `.github/workflows/live-qa.yml`, `docs/qa/request-sharing.md`, `design/goal-ui/captures/request-sharing/`; local/MySQL and D-393 demo-only QA; no production activation/post. |
@@ -452,3 +539,5 @@ SHARE-contracts: implemented — GPT-6.1 Sol · e707 — 2026-12-01 — `agent/q
 SHARE-storage: partial contract checkpoint merged — GPT-6.1 Sol · f053 — [#2158](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2158), head `60fc6f237`, merge `67f112bbb`; 129 focused contract checks and typecheck plus 0134 migration proof were supplied, not a durable store. Fresh `agent/queue/share-storage-runtime` retains the unfinished query/model/quota/lifecycle/MySQL output and exact-preview/publication-binding requirement; off.
 
 SHARE-api: prerequisite recovery — GPT-6.1 Sol · d2e7 — 2026-12-08 — official claim `d77307463`, branch `agent/queue/share-api`; separate docs-only recovery preserves #2158 and restores the unfinished storage carrier, no API/stub or runtime proof supplied; exact-preview/publication binding and complete storage remain required, sharing off.
+
+SHARE-storage: unblocked — Claude Code · db76 — 2026-12-10 — D-507 (§3.1.3) answers the fef1 block (#2377 `1cddc7f8a`) and #2158 comment 7482803021: server preview route, versioned publication digest echoed on create, additive `requestSharePublications` table via new row `SHARE-publication-migration`, `publicationCurrent` on owner metadata. Ruling only; no runtime, migration or activation; sharing off.

@@ -64,7 +64,11 @@ describe("canonical location sync and company filtering (Refs #1996)", () => {
     const all = await request(app).get("/api/companies/example/jobs");
     expect(all.status).toBe(200);
     const catalog = companyJobsResponseSchema.parse(all.body);
-    expect(catalog.facets.locations).toEqual({ Chicago: 10, "New York": 1, Seattle: 1, "London, UK": 1 });
+    // One option per place, labelled as the location box labels it (FIRSTVISIT-location-facets).
+    expect(catalog.facets.locations).toEqual({
+      "Chicago, Illinois, United States": 10, "New York, United States": 1,
+      "Seattle, Washington, United States": 1, "London, England, United Kingdom": 1,
+    });
     expect(catalog.syncedAt).toBe(now.toISOString());
 
     const filtered = await request(app).get("/api/companies/example/jobs").query({ location: "Chicago" });
@@ -73,6 +77,8 @@ describe("canonical location sync and company filtering (Refs #1996)", () => {
     expect(result.jobs.map(job => job.externalId).sort()).toEqual(["1", "10", "2", "3", "4", "5", "6", "7", "8", "9"]);
     expect(result.jobs.find(job => job.externalId === "2")?.rawLocation).toBe("Chicago, IL");
     expect(result.jobs.find(job => job.externalId === "9")?.locations).toEqual(["Chicago", "New York"]);
+    const chosen = await request(app).get("/api/companies/example/jobs").query({ location: "Chicago, Illinois, United States" });
+    expect(companyJobsResponseSchema.parse(chosen.body).jobs).toHaveLength(10);
     expect(syncStore.markFetchFailed).not.toHaveBeenCalled();
   });
 });

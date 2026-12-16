@@ -1,0 +1,453 @@
+{
+  "issue": "BUG-2344",
+  "origin": "https://skipwait.me",
+  "route": "/explore/wipro",
+  "viewport": {
+    "width": 390,
+    "height": 844
+  },
+  "startedAt": "2026-12-10T16:36:06.287Z",
+  "budget": {
+    "lcpMs": 4000,
+    "commitMs": 5000
+  },
+  "conditions": {
+    "latencyMs": 150,
+    "downloadBytesPerSecond": 200000,
+    "uploadBytesPerSecond": 93750,
+    "cpuRate": 4,
+    "cacheDisabled": true,
+    "serviceWorkers": "block",
+    "pollingMs": 50,
+    "settleMs": 1500
+  },
+  "releaseBefore": {
+    "observedAt": "2026-12-10T16:36:06.652Z",
+    "api": {
+      "status": 200,
+      "ready": true,
+      "sha": "359da08dbf884a9b8a3cb16eb246684052bd8443"
+    },
+    "web": {
+      "status": 200,
+      "sha": "893127bf6073e60775aa37f93a4daa877af60adb"
+    }
+  },
+  "status": 200,
+  "fails": [
+    "LCP 4280 ms exceeds 4000 ms",
+    "Commit usable 5436 ms exceeds 5000 ms"
+  ],
+  "blockedRequests": [
+    {
+      "method": "POST",
+      "url": "https://skipwait.me/api/csp-report"
+    },
+    {
+      "method": "POST",
+      "url": "https://skipwait.me/cdn-cgi/rum"
+    },
+    {
+      "method": "POST",
+      "url": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/"
+    }
+  ],
+  "errors": {
+    "console": [
+      "Failed to load resource: net::ERR_FAILED",
+      "Failed to load resource: net::ERR_FAILED",
+      "Failed to load resource: net::ERR_FAILED"
+    ],
+    "page": [],
+    "requests": [
+      {
+        "method": "POST",
+        "url": "https://skipwait.me/api/csp-report",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "method": "POST",
+        "url": "https://skipwait.me/cdn-cgi/rum",
+        "error": "net::ERR_FAILED"
+      },
+      {
+        "method": "POST",
+        "url": "https://o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+        "error": "net::ERR_FAILED"
+      }
+    ],
+    "http": []
+  },
+  "browser": "151.0.7922.34",
+  "finalUrl": "https://skipwait.me/explore/wipro",
+  "lcpMs": 4280,
+  "commitMs": 5436,
+  "lcpExactMs": 4280,
+  "commitExactMs": 5436.200000000186,
+  "lcp": {
+    "startTime": 4280,
+    "renderTime": 4280,
+    "loadTime": 0,
+    "size": 34224,
+    "id": "",
+    "url": null,
+    "element": {
+      "tag": "P",
+      "text": "Your name and resume stay private until an employee accepts. Employees are never paid. No referral is guaranteed. skipwait.me is independent and not affiliated with Wipro.",
+      "id": "",
+      "class": ""
+    }
+  },
+  "lcpEntries": [
+    {
+      "startTime": 4280,
+      "renderTime": 4280,
+      "loadTime": 0,
+      "size": 34224,
+      "id": "",
+      "url": null,
+      "element": {
+        "tag": "P",
+        "text": "Your name and resume stay private until an employee accepts. Employees are never paid. No referral is guaranteed. skipwait.me is independent and not affiliated with Wipro.",
+        "id": "",
+        "class": ""
+      }
+    }
+  ],
+  "measuredAtPerformanceMs": 6957.9000000003725,
+  "documentWebSha": "893127bf6073e60775aa37f93a4daa877af60adb",
+  "navigation": {
+    "startTime": 0,
+    "duration": 4877.200000000186,
+    "navigationId": 797,
+    "workerStart": 0,
+    "workerRouterEvaluationStart": 0,
+    "workerCacheLookupStart": 0,
+    "redirectStart": 0,
+    "redirectEnd": 0,
+    "fetchStart": 0.30000000074505806,
+    "domainLookupStart": 0.30000000074505806,
+    "domainLookupEnd": 0.30000000074505806,
+    "connectStart": 8.400000000372529,
+    "secureConnectionStart": 301.1000000005588,
+    "connectEnd": 371.20000000018626,
+    "requestStart": 371.5,
+    "responseStart": 908.9000000003725,
+    "firstInterimResponseStart": 0,
+    "finalResponseHeadersStart": 908.9000000003725,
+    "responseEnd": 960.1000000005588,
+    "transferSize": 4641,
+    "encodedBodySize": 4341,
+    "decodedBodySize": 13529,
+    "responseStatus": 200,
+    "unloadEventStart": 0,
+    "unloadEventEnd": 0,
+    "domInteractive": 1775.5,
+    "domContentLoadedEventStart": 4867.200000000186,
+    "domContentLoadedEventEnd": 4867.200000000186,
+    "domComplete": 4874.200000000186,
+    "loadEventStart": 4874.300000000745,
+    "loadEventEnd": 4877.200000000186,
+    "redirectCount": 0,
+    "activationStart": 0,
+    "criticalCHRestart": 0
+  },
+  "resourceCount": 57,
+  "resourceRanking": "encodedBodySize || transferSize || decodedBodySize; descending; unavailable cross-origin sizes remain zero",
+  "largest20Resources": [
+    {
+      "url": "https://skipwait.me/assets/index-BknIlR4b.js",
+      "initiatorType": "script",
+      "startTime": 1032.1000000005588,
+      "duration": 3279.7999999998137,
+      "fetchStart": 1032.1000000005588,
+      "requestStart": 1415.800000000745,
+      "responseStart": 1714.800000000745,
+      "responseEnd": 4311.9000000003725,
+      "transferSize": 303242,
+      "encodedBodySize": 302942,
+      "decodedBodySize": 950961
+    },
+    {
+      "url": "https://skipwait.me/assets/index-Dq-ir3rs.css",
+      "initiatorType": "link",
+      "startTime": 1032.1000000005588,
+      "duration": 640.3999999994412,
+      "fetchStart": 1032.1000000005588,
+      "requestStart": 1173.7000000001863,
+      "responseStart": 1295.4000000003725,
+      "responseEnd": 1672.5,
+      "transferSize": 56259,
+      "encodedBodySize": 55959,
+      "decodedBodySize": 260797
+    },
+    {
+      "url": "https://skipwait.me/assets/jetbrains-mono-latin-500-normal-BWZEU5yA.woff2",
+      "initiatorType": "css",
+      "startTime": 5347.300000000745,
+      "duration": 442.69999999925494,
+      "fetchStart": 5347.300000000745,
+      "requestStart": 5484.300000000745,
+      "responseStart": 5644,
+      "responseEnd": 5790,
+      "transferSize": 22132,
+      "encodedBodySize": 21832,
+      "decodedBodySize": 21832
+    },
+    {
+      "url": "https://skipwait.me/assets/instrument-sans-latin-600-normal-B7fBEWYG.woff2",
+      "initiatorType": "css",
+      "startTime": 1786.4000000003725,
+      "duration": 666.2999999998137,
+      "fetchStart": 1786.4000000003725,
+      "requestStart": 1928.2000000001863,
+      "responseStart": 2175.4000000003725,
+      "responseEnd": 2452.7000000001863,
+      "transferSize": 17708,
+      "encodedBodySize": 17408,
+      "decodedBodySize": 17408
+    },
+    {
+      "url": "https://skipwait.me/assets/useAskComposer-B6k5tHAf.js",
+      "initiatorType": "other",
+      "startTime": 1039.2000000001863,
+      "duration": 2253.5,
+      "fetchStart": 1039.2000000001863,
+      "requestStart": 2870.9000000003725,
+      "responseStart": 2999.4000000003725,
+      "responseEnd": 3292.7000000001863,
+      "transferSize": 17687,
+      "encodedBodySize": 17387,
+      "decodedBodySize": 48635
+    },
+    {
+      "url": "https://skipwait.me/brand/landing/fonts/sw-instrument-sans-500.woff2",
+      "initiatorType": "link",
+      "startTime": 1025.4000000003725,
+      "duration": 1120,
+      "fetchStart": 1025.4000000003725,
+      "requestStart": 1396.7000000001863,
+      "responseStart": 1809.5,
+      "responseEnd": 2145.4000000003725,
+      "transferSize": 17532,
+      "encodedBodySize": 17232,
+      "decodedBodySize": 17232
+    },
+    {
+      "url": "https://skipwait.me/assets/instrument-sans-latin-500-normal-Dk9ku72i.woff2",
+      "initiatorType": "css",
+      "startTime": 4969.100000000559,
+      "duration": 378.59999999962747,
+      "fetchStart": 4969.100000000559,
+      "requestStart": 5024.4000000003725,
+      "responseStart": 5106.4000000003725,
+      "responseEnd": 5347.700000000186,
+      "transferSize": 17532,
+      "encodedBodySize": 17232,
+      "decodedBodySize": 17232
+    },
+    {
+      "url": "https://skipwait.me/assets/instrument-sans-latin-700-normal-CYfAanHo.woff2",
+      "initiatorType": "css",
+      "startTime": 4970,
+      "duration": 399.90000000037253,
+      "fetchStart": 4970,
+      "requestStart": 5027.700000000186,
+      "responseStart": 5169.600000000559,
+      "responseEnd": 5369.9000000003725,
+      "transferSize": 17312,
+      "encodedBodySize": 17012,
+      "decodedBodySize": 17012
+    },
+    {
+      "url": "https://skipwait.me/brand/landing/fonts/sw-instrument-sans-400.woff2",
+      "initiatorType": "link",
+      "startTime": 1031.5,
+      "duration": 768.5,
+      "fetchStart": 1031.5,
+      "requestStart": 1404.300000000745,
+      "responseStart": 1649.9000000003725,
+      "responseEnd": 1800,
+      "transferSize": 17160,
+      "encodedBodySize": 16860,
+      "decodedBodySize": 16860
+    },
+    {
+      "url": "https://skipwait.me/assets/instrument-sans-latin-400-normal-DRC__1Mx.woff2",
+      "initiatorType": "css",
+      "startTime": 1784.6000000005588,
+      "duration": 503.09999999962747,
+      "fetchStart": 1784.6000000005588,
+      "requestStart": 1848.1000000005588,
+      "responseStart": 1997.800000000745,
+      "responseEnd": 2287.7000000001863,
+      "transferSize": 17160,
+      "encodedBodySize": 16860,
+      "decodedBodySize": 16860
+    },
+    {
+      "url": "https://skipwait.me/assets/ExploreCompany-CXpwavlb.js",
+      "initiatorType": "other",
+      "startTime": 1033.300000000745,
+      "duration": 969.0999999996275,
+      "fetchStart": 1033.300000000745,
+      "requestStart": 1458.4000000003725,
+      "responseStart": 1775.6000000005588,
+      "responseEnd": 2002.4000000003725,
+      "transferSize": 10877,
+      "encodedBodySize": 10577,
+      "decodedBodySize": 32905
+    },
+    {
+      "url": "https://skipwait.me/assets/seo-D49YgS4d.js",
+      "initiatorType": "other",
+      "startTime": 1039.2000000001863,
+      "duration": 2193.5,
+      "fetchStart": 1039.2000000001863,
+      "requestStart": 2818.4000000003725,
+      "responseStart": 3100.600000000559,
+      "responseEnd": 3232.7000000001863,
+      "transferSize": 5490,
+      "encodedBodySize": 5190,
+      "decodedBodySize": 15889
+    },
+    {
+      "url": "https://skipwait.me/assets/extensionHandoff-CtJml3_O.js",
+      "initiatorType": "other",
+      "startTime": 1046.2000000001863,
+      "duration": 3131.4000000003725,
+      "fetchStart": 1046.2000000001863,
+      "requestStart": 3926.5,
+      "responseStart": 4028.9000000003725,
+      "responseEnd": 4177.600000000559,
+      "transferSize": 4980,
+      "encodedBodySize": 4680,
+      "decodedBodySize": 14214
+    },
+    {
+      "url": "https://skipwait.me/assets/referralUrl-Bfngu23u.js",
+      "initiatorType": "other",
+      "startTime": 1035.7000000001863,
+      "duration": 1725.2000000001863,
+      "fetchStart": 1035.7000000001863,
+      "requestStart": 2553.100000000559,
+      "responseStart": 2698.7000000001863,
+      "responseEnd": 2760.9000000003725,
+      "transferSize": 1728,
+      "encodedBodySize": 1428,
+      "decodedBodySize": 3096
+    },
+    {
+      "url": "https://skipwait.me/assets/jobLinkPrefill-D-ddhsgc.js",
+      "initiatorType": "other",
+      "startTime": 1035.6000000005588,
+      "duration": 1733.5999999996275,
+      "fetchStart": 1035.6000000005588,
+      "requestStart": 2465.2000000001863,
+      "responseStart": 2699.600000000559,
+      "responseEnd": 2769.2000000001863,
+      "transferSize": 1694,
+      "encodedBodySize": 1394,
+      "decodedBodySize": 2841
+    },
+    {
+      "url": "https://skipwait.me/assets/CareersPageLink-RJzpuEgt.js",
+      "initiatorType": "other",
+      "startTime": 1034.6000000005588,
+      "duration": 1321,
+      "fetchStart": 1034.6000000005588,
+      "requestStart": 2120.4000000003725,
+      "responseStart": 2309.300000000745,
+      "responseEnd": 2355.600000000559,
+      "transferSize": 1549,
+      "encodedBodySize": 1249,
+      "decodedBodySize": 2714
+    },
+    {
+      "url": "https://skipwait.me/assets/referralBonus-DzJDzNq1.js",
+      "initiatorType": "other",
+      "startTime": 1047.6000000005588,
+      "duration": 3279.899999999441,
+      "fetchStart": 1047.6000000005588,
+      "requestStart": 4154.600000000559,
+      "responseStart": 4247.600000000559,
+      "responseEnd": 4327.5,
+      "transferSize": 1460,
+      "encodedBodySize": 1160,
+      "decodedBodySize": 2454
+    },
+    {
+      "url": "https://skipwait.me/assets/careersSite-DaT5Y_c0.js",
+      "initiatorType": "other",
+      "startTime": 1035.5,
+      "duration": 1523.1000000005588,
+      "fetchStart": 1035.5,
+      "requestStart": 2341.4000000003725,
+      "responseStart": 2532.2000000001863,
+      "responseEnd": 2558.600000000559,
+      "transferSize": 1388,
+      "encodedBodySize": 1088,
+      "decodedBodySize": 2273
+    },
+    {
+      "url": "https://skipwait.me/assets/resumeUpload-mL8r6PqC.js",
+      "initiatorType": "other",
+      "startTime": 1046.300000000745,
+      "duration": 3079.2999999998137,
+      "fetchStart": 1046.300000000745,
+      "requestStart": 3926.5,
+      "responseStart": 4018.9000000003725,
+      "responseEnd": 4125.600000000559,
+      "transferSize": 1368,
+      "encodedBodySize": 1068,
+      "decodedBodySize": 2346
+    },
+    {
+      "url": "https://skipwait.me/assets/GoalDrawer-D5WxMkJJ.js",
+      "initiatorType": "other",
+      "startTime": 1041.9000000003725,
+      "duration": 2319.5999999996275,
+      "fetchStart": 1041.9000000003725,
+      "requestStart": 3182.100000000559,
+      "responseStart": 3309.9000000003725,
+      "responseEnd": 3361.5,
+      "transferSize": 1309,
+      "encodedBodySize": 1009,
+      "decodedBodySize": 2497
+    }
+  ],
+  "primaryElements": [
+    {
+      "tag": "BUTTON",
+      "text": "Ask for a referral",
+      "id": "",
+      "class": "inline-flex items-center justify-center gap-2 rounded-g-control border border-transparent text-g-label whitespace-nowrap transition-colors duration-(--g-dur-hover) ease-g-out select-none h-(--g-control-h) px-[14px] max-gdesk:h-12 bg-g-primary text-g-on-primary hover:bg-g-primary-pressed active:bg-g-primary-pressed hover:not-active:bg-g-primary-hover gdesk:min-w-[280px]"
+    }
+  ],
+  "overflow": {
+    "viewportWidth": 390,
+    "documentWidth": 390,
+    "bodyWidth": 390,
+    "overflowingElements": []
+  },
+  "budgetFails": [
+    "LCP 4280 ms exceeds 4000 ms",
+    "Commit usable 5436 ms exceeds 5000 ms"
+  ],
+  "screenshot": "public-wipro-390.png",
+  "releaseAfter": {
+    "observedAt": "2026-12-10T16:36:15.531Z",
+    "api": {
+      "status": 200,
+      "ready": true,
+      "sha": "359da08dbf884a9b8a3cb16eb246684052bd8443"
+    },
+    "web": {
+      "status": 200,
+      "sha": "893127bf6073e60775aa37f93a4daa877af60adb"
+    }
+  },
+  "releaseStable": true,
+  "finishedAt": "2026-12-10T16:36:15.531Z",
+  "pass": false
+}

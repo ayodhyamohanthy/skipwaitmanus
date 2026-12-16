@@ -320,7 +320,28 @@ export function verifyMergedPull(pull, { repo, tryGit, mainRef = "origin/main" }
   const parents = (tryGit("rev-list", "--parents", "-n", "1", mergeSha) ?? "").split(/\s+/).filter(Boolean).slice(1);
   if (parents.length >= 2 && !parents.slice(1).includes(pull.head.sha)) return none;
   if (!parents.length) return none;
+  // PICKER-empty-landing: a merge that carried only markers and merges of main landed nothing.
+  if (emptyLandingOf({ mergeSha, headSha: pull.head.sha }, tryGit)) return none;
   return { state: "merged", number: pull.number, mergeSha };
+}
+
+/**
+ * PICKER-empty-landing: a merged pull request whose own commits change no file is no landing. PR #2418 (Dec 9 2026)
+ * merged ten picker markers and a merge of main from the D-057 `.routes` branch with 0 files, and the board read
+ * `.routes` as landed while its runtime was never built. Empty only when provable from local git: the merge commit's
+ * tree equals its first parent's (main before the merge) AND no non-merge commit the head adds beyond that parent
+ * changes a file. A file-changing commit whose change main already had stays a landing (the work landed another way).
+ * Anything unreadable is not proven empty, so the existing evidence stands. tryGit(...args) returns output or null.
+ */
+export function emptyLandingOf({ mergeSha, headSha }, tryGit) {
+  const sha = /^[0-9a-f]{40}$/;
+  if (!sha.test(String(mergeSha ?? "")) || !sha.test(String(headSha ?? ""))) return false;
+  const tree = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^{tree}`);
+  const before = tryGit("rev-parse", "--verify", "--quiet", `${mergeSha}^1^{tree}`);
+  if (!tree || !before || tree.trim() !== before.trim()) return false;
+  if (tryGit("cat-file", "-e", `${headSha}^{commit}`) === null) return false;
+  const files = tryGit("log", "--no-merges", "--format=", "--name-only", `${mergeSha}^1..${headSha}`);
+  return files !== null && files.trim() === "";
 }
 
 const PAGE_SIZE = 100;
@@ -1073,7 +1094,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const packetFinding = packet && pr ? latestFindings(lock, id) : null;
     const ci = pr ? ciOnTip(prCi.get(work) ?? { state: "unknown" }, info?.tipSha) : { state: "unknown" };
     // A squash merge leaves the branch unmerged in git; GitHub's merged pull request says it landed.
-    const landedBefore = info ? Boolean(info.merged) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
+    // PICKER-empty-landing: a tip that reached main only through an empty landing (the loader's emptyLanding) is no
+    // landing; the loader also leaves empty landings out of mergedHeads and the verified older read.
+    const landedBefore = info ? (Boolean(info.merged) && info.emptyLanding !== true) || Boolean(info.tipSha && mergedHeads.get(work)?.has(info.tipSha)) : mergedHeads.has(task.branch);
     // PICKER-landed-marker-continuity: a verified merged pull request from the row's branch keeps it landed when the
     // branch is gone (S1) or was recreated with only this row's empty picker markers (S2). Unknown is never landed.
     const continuity = landedEvidence?.get?.(task.branch)?.state === "merged"
@@ -1927,6 +1950,36 @@ export function releaseLandingHold(release) {
   return red.length ? { sha: release.sha, lights: red.map(l => l.number), incidents: release.incidents ?? [] } : null;
 }
 
+/**
+ * The one documentation-path rule (D-200 docs-only landing; D-520 (5) documentation through a red live release), shared
+ * by the queue gate and the picker so CI and the picker never disagree: anything under docs/ or app/docs/, the task
+ * list, root Markdown, and Markdown directly in .github/.
+ */
+export function isDocumentPath(path) {
+  if (typeof path !== "string" || path.length === 0) return false;
+  if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
+  if (path === "docs/plans/assignments.json") return true;
+  if (path.endsWith(".md") && !path.includes("/")) return true;
+  if (!path.startsWith(".github/")) return false;
+  const underGithub = path.slice(".github/".length);
+  return underGithub.endsWith(".md") && !underGithub.includes("/");
+}
+
+/** True only for a known, non-empty list of paths that are all documentation. */
+export const documentationOnly = paths => Array.isArray(paths) && paths.length > 0 && paths.every(isDocumentPath);
+
+/**
+ * D-520 (5), owner Dec 16 2026: while the live release is red, a pull request whose tip changes only documentation may
+ * still land (an incident held every landing for 44 hours). Only paths the loader read on the exact tip count; unknown
+ * or empty paths are not documentation. Runtime, switched-off code included, stays held except the registered fix.
+ */
+export function documentationLanding({ work, branches, prFacts }) {
+  if (!work) return false;
+  const facts = prFacts?.get?.(work);
+  const tip = branches?.get?.(work)?.tipSha;
+  return Boolean(facts && tip && facts.tipSha === tip) && documentationOnly(facts.paths);
+}
+
 // Only an explicit association in the authoritative main registry grants repair priority (auto-land reads it too, D-376).
 export function releaseFixTasks(tasks, hold) {
   if (!hold) return [];
@@ -1974,8 +2027,9 @@ function pickWithin(input) {
   for (let attempt = 0; attempt < Math.max(25, input.tasks.length + 1); attempt++) {
     const pick = pickNextTaskLegacy({ ...input, avoid });
     const stage = pick.kind === "continue" ? pick.of : pick.kind;
-    if (releaseHold && stage === "land" && !repairIds.includes(pick.task?.id)) {
-      const reason = `live release ${releaseHold.sha.slice(0, 8)} has red lights ${releaseHold.lights.join(", ")}; landings only are held except its registered fix (D-212)`;
+    if (releaseHold && stage === "land" && !repairIds.includes(pick.task?.id)
+      && !documentationLanding({ work: pick.work, branches: input.branches, prFacts: input.prFacts })) {
+      const reason = `live release ${releaseHold.sha.slice(0, 8)} has red lights ${releaseHold.lights.join(", ")}; landings only are held except its registered fix and documentation-only pull requests (D-212, D-520 (5))`;
       if (input.only) return done({ kind: "ineligible", task: pick.task, reason });
       firstHeld ??= { kind: "wait", reason };
       avoid.add(pick.task.id);

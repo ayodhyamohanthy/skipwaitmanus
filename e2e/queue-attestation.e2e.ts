@@ -55,13 +55,19 @@ test("the attestation is shown before Accept", async ({ newContext, referrerPage
   await opener.click();
   await expect(step).toBeVisible();
   await expect(step.getByRole("button", { name: "Accept", exact: true })).toHaveAttribute("aria-disabled", "true");
+  // REFER-honest-vouch: the form's question opens unanswered, and the tick alone does not enable Accept.
+  const vouch = step.getByRole("group", { name: "How do you know this person?" });
+  await expect(vouch.getByRole("radio", { name: "I know their work" })).not.toBeChecked();
+  await expect(vouch.getByRole("radio", { name: "Profile match: I haven’t worked with them" })).not.toBeChecked();
+  await step.getByRole("checkbox").check();
+  await expect(step.getByRole("button", { name: "Accept", exact: true })).toHaveAttribute("aria-disabled", "true");
   expect(decisions).toBe(0);
   await expect(page).toHaveURL(/\/queue/);
   page.off("request", countDecision);
   const accept = page.waitForRequest(isDecision);
-  await step.getByRole("checkbox").check();
+  await vouch.getByRole("radio", { name: "Profile match: I haven’t worked with them" }).check();
   await step.getByRole("button", { name: "Accept", exact: true }).click();
   const acceptBody = JSON.parse((await accept).postData() ?? "{}") as Record<string, unknown>;
-  expect(acceptBody).toMatchObject({ decision: "approved", ethicsConfirmed: true });
+  expect(acceptBody).toMatchObject({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" });
   await expect(page).toHaveURL(/\/conversation\/\d+/);
 });
