@@ -384,6 +384,60 @@ jobs:
           path: live-qa/inbox/
           retention-days: 14
 
+  # QA-final-safety (D-481, packet §2.2): manual dispatch only. The fixed D-393 demo seeker and referrer file a
+  # QA-marked report, block/unblock both ways, and file a QA-named company suggestion; administrator dismiss and
+  # reject run only with the optional REVIEWER_ADMIN_PASSWORD admin demo and fail closed without it. Only the
+  # redacted summary and captures are uploaded.
+  safety:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'safety'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
+      - name: Prove the demo safety journeys
+        id: safety
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
+        run: node scripts/live-qa-safety.mjs
+      - name: Upload redacted safety evidence
+        if: ${{ always() && hashFiles('live-qa/safety/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-safety-${{ steps.safety.outputs.web_sha || github.run_id }}
+          path: live-qa/safety/
+          retention-days: 14
+
   # SEEKER-meanwhile-release: real public alternatives only; deliberate error/offline faults are not bug reports.
   meanwhile:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'
@@ -478,58 +532,4 @@ jobs:
         with:
           name: live-qa-network-${{ steps.network.outputs.web_sha || github.run_id }}
           path: live-qa/network/
-          retention-days: 14
-
-  # QA-final-safety (D-481, packet §2.2): manual dispatch only. The fixed D-393 demo seeker and referrer file a
-  # QA-marked report, block/unblock both ways, and file a QA-named company suggestion; administrator dismiss and
-  # reject run only with the optional REVIEWER_ADMIN_PASSWORD admin demo and fail closed without it. Only the
-  # redacted summary and captures are uploaded.
-  safety:
-    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'safety'
-    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
-    runs-on: ubuntu-24.04
-    permissions:
-      contents: read
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          ref: ${{ github.ref }}
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-      - name: Install dependencies
-        run: pnpm install --frozen-lockfile
-      - name: Cache the Playwright browser
-        uses: actions/cache@v4
-        with:
-          path: ~/.cache/ms-playwright
-          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      - name: Install Chromium
-        run: pnpm exec playwright install --with-deps chromium
-      - name: Mask the demo passwords
-        env:
-          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
-          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-          ADMIN: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
-        shell: bash
-        run: |
-          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
-          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
-          if [ -n "$ADMIN" ]; then echo "::add-mask::$ADMIN"; fi
-      - name: Prove the demo safety journeys
-        id: safety
-        env:
-          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
-          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
-          REVIEWER_ADMIN_PASSWORD: ${{ secrets.REVIEWER_ADMIN_PASSWORD }}
-        run: node scripts/live-qa-safety.mjs
-      - name: Upload redacted safety evidence
-        if: ${{ always() && hashFiles('live-qa/safety/summary.json') != '' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: live-qa-safety-${{ steps.safety.outputs.web_sha || github.run_id }}
-          path: live-qa/safety/
           retention-days: 14

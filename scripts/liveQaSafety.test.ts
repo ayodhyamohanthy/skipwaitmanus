@@ -233,7 +233,8 @@ describe("safety QA completeness", () => {
 
 describe("Live QA safety workflow", () => {
   const start = WORKFLOW.indexOf("\n  safety:\n");
-  const job = WORKFLOW.slice(start, WORKFLOW.indexOf("\n  # QA-final-privacy", start) > 0 ? WORKFLOW.indexOf("\n  # QA-final-privacy", start) : undefined);
+  const nextJob = WORKFLOW.slice(start + 1).search(/\n  # [A-Za-z0-9-]+:/);
+  const job = nextJob < 0 ? WORKFLOW.slice(start) : WORKFLOW.slice(start, start + 1 + nextJob);
 
   it("is a manual dispatch option isolated from scheduled navigation and deploy runs", () => {
     const options = WORKFLOW.match(/options: \[(navigate[^\]\n]+)\]/)?.[1].split(", ").map(value => value.trim());
