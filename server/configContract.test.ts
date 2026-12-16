@@ -307,3 +307,23 @@ describe("sandbox email transport config contract (D-516)", () => {
     }
   });
 });
+
+// PUSH-backend (D-427/D-435): the three push keys are blank server contracts forwarded to the container;
+// every one stays out of client builds and Wrangler vars until the release provisions them.
+describe("browser push config contract", () => {
+  const keys = ["PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY"];
+  it("declares each push key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+  });
+  it("forwards each push key to the API container only", () => {
+    const forwarded = workerPassthroughKeys();
+    for (const key of keys) {
+      expect(forwarded).toContain(key);
+      expect(key.startsWith("VITE_")).toBe(false);
+      for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+        expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+      }
+    }
+  });
+});
