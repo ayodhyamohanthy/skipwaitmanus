@@ -37,3 +37,12 @@ Owner, Dec 16 2026: "Start what you can do . Fix all issues", after a measured s
 - Docs pull request #2647 (D-520, row, P0 parked, `AGENTS.md` slimmed): auto-merge on, waiting on required CI.
 - Picker pull request: built and tested locally (salvage 6/6, speed 10/10, all picker suites green; 9 failures
   identical on unmodified main are this cloud container's environment, not this change).
+- Open pull request sweep (Dec 16): closed the 8 whose rows are already `done` on main (#558, #1207, #1429, #1658,
+  #1659, #1721, #1751, #2419; branches kept). #2254 (PAYFORWARD-contracts-backend) and #2265
+  (PREP-contracts-backend) are green but conflict with main: auto-merge is on, and they land once a make-green
+  session merges main. #2408 (RSEARCH-migration) carries migration 0153 behind main's 0154/0155 and is left to the
+  picker's landing step. The other ~60 PRs with no queue row are ignored by the picker and left for their authors.
+- Found while landing: the ruleset "main: green CI only (D-082)" requires branches to be up to date
+  (`strict`), so every PR re-runs CI each time main moves. CI already handles `merge_group`; turning on GitHub's
+  merge queue is the owner's settings change.
+
