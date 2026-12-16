@@ -13,6 +13,7 @@ import { GoalAppShell, GoalButton, GoalNextStep, GoalNum, useOnlineStatus } from
 import { readApiJson } from "@/lib/apiResponse";
 import { DM_SEND_WORKFLOW, beginPendingSend, clearPendingSend, normalizeMessageBody, readPendingSend } from "@/lib/idempotentSend";
 import { ChatMoneyNotice, ChatMoneyReminder } from "@/pages/conversation/ChatMoneyGuard";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type DmThreadSummary = { counterpartUserId: number; counterpartLabel: string; lastMessageBody: string; lastMessageIsMine: boolean; lastMessageAt: string; unreadCount: number };
 type DmThreadMessage = { id: number; body: string; createdAt: string; isMine: boolean; moneyRequest?: true };
@@ -108,6 +109,7 @@ function ChatRow({ item, onOpen }: { item: DmThreadSummary; onOpen: () => void }
 }
 
 export default function GoalMessages() {
+  useGoalPageTitle("messages");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const online = useOnlineStatus();
   const [threads, setThreads] = useState<DmThreadSummary[] | null>(null);
