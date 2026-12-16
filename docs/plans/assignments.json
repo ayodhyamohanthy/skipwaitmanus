@@ -3331,8 +3331,8 @@
       "tier": 2,
       "lane": "qa-final-employer",
       "branch": "agent/queue/qa-final-employer",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
@@ -3340,7 +3340,35 @@
         "scripts/liveQaEmployer.mjs",
         "scripts/liveQaEmployer.test.ts"
       ],
-      "note": "D-481, packet §2.3. View only on billing: no checkout or payment (D-065).",
+      "note": "D-481, packet §2.3. D-536 (Dec 16 2026): built the manual-only employer Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-employer.mjs, scripts/liveQaEmployer.mjs and scripts/liveQaEmployer.test.ts. The fixed demo employer opens /employer, /employer/talent, /employer/billing (view only: purchase and sponsor mutations are blocked at the browser boundary) and /employer/opportunities at 1280 and 390 with every shown number compared with the API; unlock is probed only when the balance cannot pay and an intro request goes only up to seeker consent. The fixed demo referrer publishes a QA-marked walk-in opening on /post-opportunity, verifies My openings, /wall and the company page when one exists, and closes it. The demo referrer's reviewer.skipwait.me domain has no listed company page, registered as EMPLOYER-opening-company-page (Tier 2, todo). No checkout, payment or sponsorship purchase.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "EMPLOYER-opening-company-page",
+      "title": "A verified employee's opening at a company domain without a listed company page gets a real public company page (/explore/:slug) with factual fields only; listed company slugs always win (D-536)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EMPLOYER-opening-company-page.md",
+      "tier": 2,
+      "lane": "employer-opening-company-page",
+      "branch": "agent/queue/employer-opening-company-page",
+      "status": "todo",
+      "syncedTo": "D-536",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/companyDirectory.ts",
+        "server/companyDirectoryRoutes.ts",
+        "shared/companies.ts",
+        "client/src/lib/companyDirectory.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/components/opportunities/MyOpenings.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "server/companyDirectoryRoutes.test.ts",
+        "server/opportunityRoutes.test.ts",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "docs/plans/EMPLOYER-opening-company-page.md"
+      ],
+      "note": "D-536, packet §2. The fixed demo referrer's domain reviewer.skipwait.me is not a listed company, so publishCompanyOpportunity stores companyDomain reviewer.skipwait.me, GET /api/companies/reviewer/opportunities and /explore/reviewer answer 404, and the opening appears only on /wall while MyOpenings promises a company page. Failing test first: unlisted verified-domain openings resolve a factual minimal company page via companySlugFromDomain (name = domain, empty invented fields, existing public projection, no owner ids/emails); listed slugs always win; closed/expired or unknown slug stays 404; /explore/<slug> and MyOpenings show/link the real page. No migration, switch, price, money, legal, login or identity change.",
       "epic": "FINAL-open-all"
     },
     {
