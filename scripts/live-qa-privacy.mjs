@@ -70,9 +70,9 @@ export async function runPrivacyQa({
     stableRelease: false,
     signIn: { ok: false, identityVerified: false, status: null },
     phases: {
-      export: { status: "not_started", verified: false, requestedInRun: false, reusedExisting: false, byteSize: null, counts: null },
+      export: { status: "not_started", verified: false, requestedInRun: false, reusedExisting: false, byteSize: null, downloadedBytes: 0, counts: null },
       deletion: { status: "not_started", requestedInRun: false, reusedExisting: false },
-      admin: { status: "not_started", provided: false, declineSupported: null },
+      admin: { status: "not_started", provided: false, declineSupported: null, blocker: null },
     },
     steps: [],
     failureCode: null,
@@ -224,7 +224,17 @@ export async function runPrivacyQa({
     if (!String(headers["content-type"] ?? "").toLowerCase().startsWith("application/zip")
       || !/attachment/i.test(String(headers["content-disposition"] ?? ""))
       || !cacheControl.split(",").some(value => value.trim().toLowerCase() === "no-store")) fail("export_download_headers_invalid");
-    const bytes = await downloadReply.body().catch(() => null);
+    // The browser fetch feeds a Blob download; read the same session's ZIP bytes through the context request
+    // so the archive content is verified from the server rather than an evicted page-response body.
+    const directReply = await context.request.get(`${ORIGIN}${downloadPath}`, options).catch(() => null);
+    if (!directReply || directReply.status() !== 200) fail("export_download_failed");
+    const directHeaders = directReply.headers();
+    const directCache = directHeaders["cache-control"] ?? "";
+    if (!String(directHeaders["content-type"] ?? "").toLowerCase().startsWith("application/zip")
+      || !/attachment/i.test(String(directHeaders["content-disposition"] ?? ""))
+      || !directCache.split(",").some(value => value.trim().toLowerCase() === "no-store")) fail("export_download_headers_invalid");
+    const bytes = await directReply.body().catch(() => null);
+    summary.phases.export.downloadedBytes = bytes?.byteLength ?? 0;
     if (!bytes) fail("export_download_failed");
     let archive;
     try { archive = readExportArchive(bytes); } catch (error) { fail(error instanceof PrivacyQaError ? error.code : "export_archive_unreadable"); }
@@ -439,10 +449,12 @@ export async function runPrivacyQa({
     if (!readiness.ready) {
       summary.phases.admin.status = "blocked";
       summary.phases.admin.declineSupported = false;
+      summary.phases.admin.blocker = readiness.code;
       summary.phases.deletion.status = "blocked";
-      summary.failureCode ??= readiness.code;
+      // Capture the read-only confirm dialog first so a real UI defect is reported under its own code.
       await deletionPreview(desktopPage, VIEWPORTS[0]);
       await deletionPreview(phonePage, VIEWPORTS[1]);
+      summary.failureCode ??= readiness.code;
     } else {
       summary.phases.admin.declineSupported = true;
       await runDeletionAndAdmin(desktopPage, phonePage, readiness);
