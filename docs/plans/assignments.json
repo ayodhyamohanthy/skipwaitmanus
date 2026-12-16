@@ -5640,7 +5640,7 @@
       "lane": "reach-invite-contracts",
       "branch": "agent/queue/reach-invite-contracts",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-532",
       "dependsOn": [],
       "owns": [
         "shared/reachInvites.ts",
@@ -5653,7 +5653,7 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md"
       ],
-      "note": "D-531, packet sections 4.4/5. Lock strict Zod shapes in shared/reachInvites.ts for the two weekly invitation counts (verified referrers who arrived through an invite; seekers who arrived through one), the canonical-person arrival event (authoritative app-supplied arrival time, invitation channel, role evidence) and the coverage state (ok/partial/unavailable with stated coverage, never zero for incomplete attribution); extend shared/reach.ts reachReportSchema additively with the invite field and update server/reachRoutes.ts buildReachReport plus its tests to emit the honest unavailable placeholder when no invitation evidence exists yet. Red-first contract tests: reject extra query/email/userId/IP/hash fields, unsafe counts, wrong week/day, zero-for-incomplete coverage and mismatched totals; valid shapes and unavailable states round-trip. No runtime collection, switch, storage or UI change.",
+      "note": "D-532, packet sections 4.4/5. Lock strict Zod shapes in shared/reachInvites.ts for the two weekly invitation counts (verified referrers who arrived through an invite; seekers who arrived through one), the canonical-person arrival event (authoritative app-supplied arrival time, invitation channel, role evidence) and the coverage state (ok/partial/unavailable with stated coverage, never zero for incomplete attribution); extend shared/reach.ts reachReportSchema additively with the invite field and update server/reachRoutes.ts buildReachReport plus its tests to emit the honest unavailable placeholder when no invitation evidence exists yet. Red-first contract tests: reject extra query/email/userId/IP/hash fields, unsafe counts, wrong week/day, zero-for-incomplete coverage and mismatched totals; valid shapes and unavailable states round-trip. No runtime collection, switch, storage or UI change.",
       "epic": "ROADMAP"
     },
     {
@@ -5665,7 +5665,7 @@
       "lane": "reach-invite-migration",
       "branch": "agent/queue/reach-invite-migration",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-contracts"
       ],
@@ -5681,7 +5681,7 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md"
       ],
-      "note": "D-531, packet sections 4.4/5. Next free deploy SQL number on main at build time; guarded additive InnoDB/utf8mb4 tables (ASCII binary keys) for canonical-person arrival events and collection coverage: app-supplied UTC arrival timestamp, invitation channel, role evidence, unique canonical-person dedupe key (never admin-visible), and a coverage marker so pre-collection or incomplete weeks report unavailable with coverage stated; no email, IP, query, free-text or per-person admin exposure, no backfill, 90-day retention aligned with reach counts. Drizzle models, schemaReconcile parity, apply-twice real-MySQL e2e and migration applied before backend code; record checksum and production migration acceptance.",
+      "note": "D-532, packet sections 4.4/5. Next free deploy SQL number on main at build time; guarded additive InnoDB/utf8mb4 tables (ASCII binary keys) for canonical-person arrival events and collection coverage: app-supplied UTC arrival timestamp, invitation channel, role evidence, unique canonical-person dedupe key (never admin-visible), and a coverage marker so pre-collection or incomplete weeks report unavailable with coverage stated; no email, IP, query, free-text or per-person admin exposure, no backfill, 90-day retention aligned with reach counts. Drizzle models, schemaReconcile parity, apply-twice real-MySQL e2e and migration applied before backend code; record checksum and production migration acceptance.",
       "epic": "ROADMAP"
     },
     {
@@ -5693,7 +5693,7 @@
       "lane": "reach-invite-backend",
       "branch": "agent/queue/reach-invite-backend",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-migration"
       ],
@@ -5713,7 +5713,7 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md"
       ],
-      "note": "D-531, packet sections 4.4/5. Record authoritative invitation arrival events at the canonical person from invitation-completion and identity evidence (company coverage invite completion through completeWorkEmailOtpEnrollment/fulfillCompanyCoverageInvitation and personal referral invite claim through claimPersonalReferralInvite); dedupe one arrival per canonical person across login aliases and channels; arrival time comes from authoritative identity evidence, never reward, claim or current work-email verification dates; incomplete or pre-collection attribution is unavailable with stated coverage, never zero, and an authoritative zero is valid only for a fully covered period. Integrate both weekly counts into the strict GET /api/admin/reach report, extend reach-telemetry-retention to prune arrival rows at the 90-day boundary, keep all admin output aggregate-only (no canonical person, email, hash or channel-per-person), and make no wallet, referral, provider, directory or notification side effects. Collection switch stays off.",
+      "note": "D-532, packet sections 4.4/5. Record authoritative invitation arrival events at the canonical person from invitation-completion and identity evidence (company coverage invite completion through completeWorkEmailOtpEnrollment/fulfillCompanyCoverageInvitation and personal referral invite claim through claimPersonalReferralInvite); dedupe one arrival per canonical person across login aliases and channels; arrival time comes from authoritative identity evidence, never reward, claim or current work-email verification dates; incomplete or pre-collection attribution is unavailable with stated coverage, never zero, and an authoritative zero is valid only for a fully covered period. Integrate both weekly counts into the strict GET /api/admin/reach report, extend reach-telemetry-retention to prune arrival rows at the 90-day boundary, keep all admin output aggregate-only (no canonical person, email, hash or channel-per-person), and make no wallet, referral, provider, directory or notification side effects. Collection switch stays off.",
       "epic": "ROADMAP"
     },
     {
@@ -5725,7 +5725,7 @@
       "lane": "reach-invite-ui",
       "branch": "agent/queue/reach-invite-ui",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-backend",
         "REACH-ui"
@@ -5739,7 +5739,7 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md"
       ],
-      "note": "D-531, packet sections 4.4/5/7. Extend the existing flat Search reach section (no new page, nav, chart or visual redesign) with the two weekly invitation counts and stated coverage: loading, unavailable/partial, empty, error, offline and retry states stay truthful and never show zero for incomplete or pre-collection attribution; keep account/week isolation and no-store refresh, 1280/390/320 captures and responsive checks, aggregate-only privacy (no per-person data). Hidden while REACH_TELEMETRY_ENABLED is off; release acceptance stays with REACH-dashboard.",
+      "note": "D-532, packet sections 4.4/5/7. Extend the existing flat Search reach section (no new page, nav, chart or visual redesign) with the two weekly invitation counts and stated coverage: loading, unavailable/partial, empty, error, offline and retry states stay truthful and never show zero for incomplete or pre-collection attribution; keep account/week isolation and no-store refresh, 1280/390/320 captures and responsive checks, aggregate-only privacy (no per-person data). Hidden while REACH_TELEMETRY_ENABLED is off; release acceptance stays with REACH-dashboard.",
       "epic": "ROADMAP"
     },
     {
@@ -5751,7 +5751,7 @@
       "lane": "reach-dashboard",
       "branch": "agent/queue/reach-dashboard-release",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-532",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui",
@@ -5771,7 +5771,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-531 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
@@ -6749,9 +6749,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-seeker",
-      "branch": "agent/queue/open-seeker-optin",
+      "branch": "agent/queue/open-seeker-optin-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6765,7 +6765,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390.",
+      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsStore.ts, server/openToReferralsSeekerRoutes.ts, client/src/components/requests/OpenToReferralsPrompt.tsx, useAskComposer mount and their tests.",
       "epic": "OPEN"
     },
     {
@@ -6775,9 +6775,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-referrer",
-      "branch": "agent/queue/open-referrer-cards",
+      "branch": "agent/queue/open-referrer-cards-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6798,7 +6798,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
       "epic": "OPEN"
     },
     {
@@ -6808,9 +6808,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-inbox",
-      "branch": "agent/queue/open-interest-inbox",
+      "branch": "agent/queue/open-interest-inbox-complete",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-seeker-optin",
         "OPEN-referrer-cards"
@@ -6832,7 +6832,7 @@
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsInterest.ts, createCompanyReferralRequestInTx in server/db.ts, InterestedInYou.tsx, MyRequests tabs and requestsApi wiring.",
       "epic": "OPEN"
     },
     {
@@ -6842,9 +6842,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 2,
       "lane": "open-metrics",
-      "branch": "agent/queue/open-metrics",
+      "branch": "agent/queue/open-metrics-complete",
       "status": "todo",
-      "syncedTo": "D-473",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6856,7 +6856,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
       "epic": "OPEN"
     },
     {
@@ -6868,7 +6868,7 @@
       "lane": "open-release",
       "branch": "agent/queue/open-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
@@ -6879,7 +6879,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint.",
+      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint. D-531 (Dec 16): stays todo behind OPEN-interest-inbox and OPEN-metrics; their runtime is absent on main, so no switch flips yet.",
       "epic": "OPEN"
     },
     {
