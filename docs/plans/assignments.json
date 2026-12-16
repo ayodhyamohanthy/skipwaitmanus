@@ -5632,6 +5632,117 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "REACH-invite-contracts",
+      "title": "Weekly invitation arrival contracts: strict schemas for the two invite-origin counts, arrival evidence and honest coverage state (Base, D-450 (5))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-invite-contracts",
+      "branch": "agent/queue/reach-invite-contracts",
+      "status": "todo",
+      "syncedTo": "D-532",
+      "dependsOn": [],
+      "owns": [
+        "shared/reachInvites.ts",
+        "shared/reachInvites.test.ts",
+        "shared/reach.ts",
+        "shared/reach.test.ts",
+        "server/reachRoutes.ts",
+        "server/reachRoutes.test.ts",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-532, packet sections 4.4/5. Lock strict Zod shapes in shared/reachInvites.ts for the two weekly invitation counts (verified referrers who arrived through an invite; seekers who arrived through one), the canonical-person arrival event (authoritative app-supplied arrival time, invitation channel, role evidence) and the coverage state (ok/partial/unavailable with stated coverage, never zero for incomplete attribution); extend shared/reach.ts reachReportSchema additively with the invite field and update server/reachRoutes.ts buildReachReport plus its tests to emit the honest unavailable placeholder when no invitation evidence exists yet. Red-first contract tests: reject extra query/email/userId/IP/hash fields, unsafe counts, wrong week/day, zero-for-incomplete coverage and mismatched totals; valid shapes and unavailable states round-trip. No runtime collection, switch, storage or UI change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-invite-migration",
+      "title": "Weekly invitation arrival storage: additive arrival-event and collection-coverage tables, migration-first (Base, D-450 (5))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-invite-migration",
+      "branch": "agent/queue/reach-invite-migration",
+      "status": "todo",
+      "syncedTo": "D-532",
+      "dependsOn": [
+        "REACH-invite-contracts"
+      ],
+      "owns": [
+        "drizzle/deploy/",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/reachSchema.test.ts",
+        "server/reachInviteMigration.test.ts",
+        "e2e/reach-invite-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-532, packet sections 4.4/5. Next free deploy SQL number on main at build time; guarded additive InnoDB/utf8mb4 tables (ASCII binary keys) for canonical-person arrival events and collection coverage: app-supplied UTC arrival timestamp, invitation channel, role evidence, unique canonical-person dedupe key (never admin-visible), and a coverage marker so pre-collection or incomplete weeks report unavailable with coverage stated; no email, IP, query, free-text or per-person admin exposure, no backfill, 90-day retention aligned with reach counts. Drizzle models, schemaReconcile parity, apply-twice real-MySQL e2e and migration applied before backend code; record checksum and production migration acceptance.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-invite-backend",
+      "title": "Weekly invitation arrivals: record authoritative arrival events at the canonical person and report the two counts with honest coverage (Base, D-450 (5))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 1,
+      "lane": "reach-invite-backend",
+      "branch": "agent/queue/reach-invite-backend",
+      "status": "todo",
+      "syncedTo": "D-532",
+      "dependsOn": [
+        "REACH-invite-migration"
+      ],
+      "owns": [
+        "server/reachInvites.ts",
+        "server/reachInvites.test.ts",
+        "server/reachInviteStore.ts",
+        "server/reachInviteStore.test.ts",
+        "server/reachRoutes.ts",
+        "server/reachRoutes.test.ts",
+        "server/reachRetention.ts",
+        "server/reachRetention.test.ts",
+        "server/db.ts",
+        "server/privateReferralRoutes.ts",
+        "server/_core/index.ts",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-532, packet sections 4.4/5. Record authoritative invitation arrival events at the canonical person from invitation-completion and identity evidence (company coverage invite completion through completeWorkEmailOtpEnrollment/fulfillCompanyCoverageInvitation and personal referral invite claim through claimPersonalReferralInvite); dedupe one arrival per canonical person across login aliases and channels; arrival time comes from authoritative identity evidence, never reward, claim or current work-email verification dates; incomplete or pre-collection attribution is unavailable with stated coverage, never zero, and an authoritative zero is valid only for a fully covered period. Integrate both weekly counts into the strict GET /api/admin/reach report, extend reach-telemetry-retention to prune arrival rows at the 90-day boundary, keep all admin output aggregate-only (no canonical person, email, hash or channel-per-person), and make no wallet, referral, provider, directory or notification side effects. Collection switch stays off.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "REACH-invite-ui",
+      "title": "Show the two weekly invitation counts in the Search reach admin panel with honest coverage, loading, error and offline states (Base, D-450 (5))",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REACH-dashboard.md",
+      "tier": 2,
+      "lane": "reach-invite-ui",
+      "branch": "agent/queue/reach-invite-ui",
+      "status": "todo",
+      "syncedTo": "D-532",
+      "dependsOn": [
+        "REACH-invite-backend",
+        "REACH-ui"
+      ],
+      "owns": [
+        "client/src/pages/goal/admin-ops/GoalReachPanel.tsx",
+        "client/src/pages/goal/admin-ops/GoalReachPanel.test.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "design/goal-ui/captures/reach/**",
+        "docs/plans/REACH-dashboard.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "D-532, packet sections 4.4/5/7. Extend the existing flat Search reach section (no new page, nav, chart or visual redesign) with the two weekly invitation counts and stated coverage: loading, unavailable/partial, empty, error, offline and retry states stay truthful and never show zero for incomplete or pre-collection attribution; keep account/week isolation and no-store refresh, 1280/390/320 captures and responsive checks, aggregate-only privacy (no per-person data). Hidden while REACH_TELEMETRY_ENABLED is off; release acceptance stays with REACH-dashboard.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "REACH-dashboard",
       "title": "Weekly reach and the most-searched companies with no referrer, for the founder's outreach list (Base, D-429)",
       "row": "ROADMAP",
@@ -5640,10 +5751,11 @@
       "lane": "reach-dashboard",
       "branch": "agent/queue/reach-dashboard-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-532",
       "dependsOn": [
         "REACH-backend",
-        "REACH-ui"
+        "REACH-ui",
+        "REACH-invite-ui"
       ],
       "owns": [
         "shared/reach.ts (switch only)",
@@ -5656,9 +5768,10 @@
         "docs/GROWTH_STRATEGY.md",
         "docs/PRD.md",
         "docs/BUGFREE_GATE.md",
+        "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance is pending: retained release owner must register subsequent file-owned contract/attribution-backend/UI-proof children in this packet to establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
     },
     {
