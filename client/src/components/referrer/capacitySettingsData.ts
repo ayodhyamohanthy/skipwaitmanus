@@ -61,9 +61,14 @@ export async function fetchCapacitySettings(getToken: TokenSource): Promise<Capa
   };
 }
 
-/** Keeps every saved area; the chosen function moves to the front as the primary lane. */
+/**
+ * The chosen function moves to the front as the primary lane and every other saved area is kept. Choosing none
+ * ("Choose a function") clears them all: the form loads only known functions, so an empty choice is the person's own
+ * (FIRSTVISIT-referrer-settings-truth: it used to resend the old list and still answer "SETTINGS SAVED").
+ */
 export function orderAreas(primary: string, saved: readonly string[]): string[] {
-  if (!primary || !knownFunction(primary)) return saved.filter(knownFunction);
+  if (!primary) return [];
+  if (!knownFunction(primary)) return saved.filter(knownFunction);
   return [primary, ...saved.filter(area => area !== primary && knownFunction(area))];
 }
 

@@ -24,16 +24,19 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     expect(flat(doc.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     expect(flat(container.querySelector("h1")?.textContent ?? null)).toBe(flat(GOAL_LANDING_H1));
     for (const copy of [
-      GLOBAL_LANDING.eyebrow,
-      GLOBAL_LANDING.support,
-      ...GLOBAL_LANDING.choice,
-      GLOBAL_LANDING.beforeSignin,
+      // LANDING-link-first (D-508): the bar's two tabs and its commit, then the band in pictures and marks.
+      GLOBAL_LANDING.barLinkTab,
+      GLOBAL_LANDING.barSearchTab,
+      GLOBAL_LANDING.barBeta,
+      GLOBAL_LANDING.barCommitLink,
+      GLOBAL_LANDING.referrerLink,
       ...GLOBAL_LANDING.qualifier,
-      GLOBAL_LANDING.storyEyebrow,
       ...GLOBAL_LANDING.storyH2,
-      ...GLOBAL_LANDING.steps.flatMap(step => [step.title, step.body]),
-      GLOBAL_LANDING.fairH3,
-      ...GLOBAL_LANDING.fairParagraphs,
+      ...GLOBAL_LANDING.storySteps,
+      GLOBAL_LANDING.storyAccept,
+      GLOBAL_LANDING.storyPass,
+      // Each mark's one line is in the HTML before anyone presses it, for people and agents alike (D-443).
+      ...GLOBAL_LANDING.rules.flatMap(rule => [rule.label, rule.line]),
     ]) {
       expect(snap, `snapshot missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
       expect(page, `page missing: ${copy.slice(0, 40)}`).toContain(flat(copy));
@@ -45,43 +48,48 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     }
   });
 
-  it("mounting keeps a query typed into the snapshot's no-JS form, with focus", () => {
-    const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean };
+  it("mounting keeps what was typed into the snapshot's no-JS bar, with focus and the tab picked there", () => {
+    const w = window as { __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingMode?: string };
     w.__swLandingQuery = "acme";
     w.__swLandingFocus = true;
+    w.__swLandingMode = "search";
     const { container } = render(<GoalLandingV9 />);
-    const input = container.querySelector('input[placeholder="Search companies"]') as HTMLInputElement;
+    const input = container.querySelector("[data-sw-bar-input]") as HTMLInputElement;
     expect(input.value).toBe("acme");
     expect(document.activeElement).toBe(input);
+    expect(container.querySelector('[data-testid="landing-bar"]')?.getAttribute("data-mode")).toBe("search");
     delete w.__swLandingQuery;
     delete w.__swLandingFocus;
+    delete w.__swLandingMode;
   });
 
-  it("the snapshot's no-JS form is a working GET to /explore and keeps typed input across mount", () => {
+  it("the snapshot's no-JS bar is a working GET to the request form and keeps typed input across mount", () => {
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
-    const form = doc.querySelector('form[action="/explore"][method="get"]');
+    // LANDING-link-first (D-508): a pasted job link reaches /ask?jobUrl= even before the bundle loads.
+    const form = doc.querySelector('form[action="/ask"][method="get"]');
     expect(form).not.toBeNull();
-    expect(form?.querySelector('input[name="q"]')).not.toBeNull();
+    expect(form?.querySelector('input[name="jobUrl"]')).not.toBeNull();
     expect(form?.querySelector('button[type="submit"]')).not.toBeNull();
-    // The snapshot mirrors typed input + focus into globals the mounted page reads.
+    // The snapshot mirrors typed input, focus and the picked tab into globals the mounted page reads.
     expect(landingSnapshot([])).toContain("__swLandingQuery");
     expect(landingSnapshot([])).toContain("__swLandingFocus");
+    expect(landingSnapshot([])).toContain("__swLandingMode");
   });
 
   // BUG-1989: on a slow phone the live check found no usable primary action on "/" at all. Both paints carry
   // the same marked commit and the same working GET form.
-  it("marks the hero's one black commit and search field the same way before and after mount", () => {
+  it("marks the hero's one black commit and its field the same way before and after mount", () => {
     const { container } = render(<GoalLandingV9 />);
     const doc = new DOMParser().parseFromString(landingSnapshot([]), "text/html");
     for (const [source, scope] of [["mounted goal landing", container], ["crawler landing snapshot", doc.querySelector('[data-skipwait-snapshot="landing"]')]] as const) {
       const primaries = Array.from(scope?.querySelectorAll('[data-g-primary="true"]') ?? []);
       expect(primaries, source).toHaveLength(1);
       expect(primaries[0]?.matches('button[type="submit"]'), source).toBe(true);
-      expect(flat(primaries[0]?.textContent ?? null), source).toContain("Search");
+      expect(flat(primaries[0]?.textContent ?? null), source).toContain(flat(GLOBAL_LANDING.barCommitLink));
       const form = primaries[0]?.closest("form");
-      expect(form?.getAttribute("action"), source).toBe("/explore");
+      expect(form?.getAttribute("action"), source).toBe("/ask");
       expect(form?.getAttribute("method"), source).toBe("get");
-      expect(form?.querySelector('input[type="search"][name="q"]'), source).not.toBeNull();
+      expect(form?.querySelector('input[type="text"][name="jobUrl"]'), source).not.toBeNull();
     }
   });
 
@@ -90,7 +98,8 @@ describe("landing first paint matches the goal page (D-048-fix-landing-load-flas
     w.__swLandingScrollY = 600;
     const spy = vi.spyOn(window, "scrollTo").mockImplementation(() => {});
     render(<GoalLandingV9 />);
-    expect(spy).toHaveBeenCalledWith(0, 600);
+    // At once, not as a glide (BUG-2386): the visitor was already there.
+    expect(spy).toHaveBeenCalledWith({ top: 600, left: 0, behavior: "instant" });
     expect(w.__swLandingScrollY).toBe(0);
     spy.mockRestore();
     delete w.__swLandingScrollY;

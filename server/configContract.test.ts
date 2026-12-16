@@ -27,6 +27,24 @@ it("BYOR release preserves the local defaults and production build inputs", () =
   expect(build).toMatch(/^\s+VITE_BYOR_LINK:\s+"true"$/m);
 });
 
+// SHARE-impact-card-release (D-106, D-426): production turns the referrer impact card on through the
+// reviewed release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for the web).
+// Both readers accept only the exact string "true"; local examples stay false so a fresh clone is off.
+it("impact card release turns both production switches on and keeps the local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SHARE_IMPACT_CARD_ENABLED=false$/m);
+  expect(example).toMatch(/^VITE_SHARE_IMPACT_CARD=false$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SHARE_IMPACT_CARD_ENABLED"\s*:\s*"true"/);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_SHARE_IMPACT_CARD:\s+"true"$/m);
+  // The server key reaches the container; the web key is a build input only and never a Worker secret.
+  expect(workerPassthroughKeys()).toContain("SHARE_IMPACT_CARD_ENABLED");
+  expect(workerPassthroughKeys()).not.toContain("VITE_SHARE_IMPACT_CARD");
+});
+
 it("demo test billing defaults off and reaches the server through the Worker", () => {
   expect(readFileSync(join(ROOT, ".env.example"), "utf8")).toMatch(/^DEMO_TEST_BILLING_ENABLED=false$/m);
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");
@@ -51,6 +69,34 @@ it("keeps the referrer passkey test override out of deployment configuration", (
       expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
     }
   }
+});
+
+describe("One Tap config contract", () => {
+  it("declares a blank public audience and forwards it to the API container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    const values = [...example.matchAll(/^VITE_GOOGLE_ONE_TAP_CLIENT_ID=(.*)$/gm)].map(match => match[1]);
+    expect(values).toEqual([""]);
+    expect(workerPassthroughKeys()).toContain("VITE_GOOGLE_ONE_TAP_CLIENT_ID");
+  });
+
+  it("builds the browser with only the public repository variable", () => {
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const values = [...build.matchAll(/^\s+VITE_GOOGLE_ONE_TAP_CLIENT_ID:\s*(.+)$/gm)].map(match => match[1].trim());
+    expect(values).toEqual(["${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}"]);
+  });
+
+  it("keeps server aliases and prompt activation out of environment config", () => {
+    const example = exampleKeys();
+    const forwarded = workerPassthroughKeys();
+    const deployed = [".github/workflows/deploy-pages.yml", "wrangler.jsonc", "wrangler.toml"]
+      .map(file => readFileSync(join(ROOT, file), "utf8"));
+    for (const key of ["GOOGLE_ONE_TAP_CLIENT_ID", "DEVICE_AUTO_PROMPT_ENABLED", "VITE_DEVICE_AUTO_PROMPT_ENABLED"]) {
+      expect(example.has(key)).toBe(false);
+      expect(forwarded).not.toContain(key);
+      for (const config of deployed) expect(config).not.toMatch(new RegExp(`\\b${key}\\b`));
+    }
+  });
 });
 
 // Ambient toolchain keys that are never application config.
@@ -234,5 +280,30 @@ describe("config contract", () => {
     // key that reuses the name, so it is a defect too.
     const stale = [...platformOwned.keys()].filter(key => !env.has(key)).sort();
     expect(stale, `allowlisted keys nothing reads any more (drop them): ${stale.join(", ")}`).toEqual([]);
+  });
+});
+
+// QA-sandbox-email-transport (D-516/D-482): the protected namespace is server routing configuration wired
+// through the release secrets path to the container; the Testmail API key is Actions-only.
+describe("sandbox email transport config contract (D-516)", () => {
+  it("declares both Testmail names blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^TESTMAIL_NAMESPACE=$/m);
+    expect(example).toMatch(/^TESTMAIL_API_KEY=$/m);
+  });
+
+  it("forwards only TESTMAIL_NAMESPACE to the API container", () => {
+    const forwarded = workerPassthroughKeys();
+    expect(forwarded).toContain("TESTMAIL_NAMESPACE");
+    expect(forwarded).not.toContain("TESTMAIL_API_KEY");
+  });
+
+  it("passes the namespace through the deploy workflow and never names the API key there", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/deploy-api.yml"), "utf8");
+    expect(workflow).toContain("TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}");
+    expect(workflow).not.toMatch(/\bTESTMAIL_API_KEY\b/);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("TESTMAIL_API_KEY");
+    }
   });
 });

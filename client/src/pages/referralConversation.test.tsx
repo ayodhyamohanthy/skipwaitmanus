@@ -160,7 +160,7 @@ describe("ReferralConversation thread", () => {
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).includes("/one-click-review")) {
         const body = JSON.parse(String(init?.body));
-        if (body.decision === "approved") return ok({ status: "approved", companyDomain: "acme.com" });
+        if (body.decision === "approved") { expect(body).toEqual({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }); return ok({ status: "approved", vouchBasis: "known_work", replayed: false }); }
         expect(body).toEqual({ decision: "declined", declineReason: "timing" });
         return ok({ status: "passed", companyDomain: "acme.com", declineReason: "timing" });
       }
@@ -182,6 +182,10 @@ describe("ReferralConversation thread", () => {
     const acceptButton = await screen.findByRole("button", { name: "Accept" });
     expect(acceptButton.getAttribute("aria-disabled")).toBe("true");
     fireEvent.click(screen.getByLabelText(/refer only through/));
+    // REFER-honest-vouch: the official-process tick alone is not enough; the answer is explicit and never preselected.
+    expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    expect((await screen.findByRole("button", { name: "Accept" })).getAttribute("aria-disabled")).toBe("true");
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/one-click-review", expect.objectContaining({ method: "POST" })));
   });
@@ -309,6 +313,25 @@ describe("ReferralConversation thread", () => {
     fireEvent.click(screen.getByRole("button", { name: /Mark as referred/ }));
     fireEvent.click(await screen.findByRole("button", { name: /Confirm/ }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/company-referrals/601/progress", expect.objectContaining({ method: "POST" })));
+  });
+
+  // FIRSTVISIT-hired-ending (§2.22): after the seeker marks Hired the server now serves the closed request to the
+  // referrer who accepted it (server/hiredEnding.test.ts), so the page shows the happy ending and the thank-you
+  // message instead of "This thread isn't available."
+  it("shows the referrer the Hired ending, the thank-you and a file whose access has ended", async () => {
+    stubFetch(url => {
+      if (url.endsWith("/mine")) return ok({ requests: [] });
+      if (url.endsWith("/preview")) return fail(404, "claimed");
+      if (url.endsWith("/conversation")) return ok({ messages: [{ id: 1, body: "Thank you for opening the door.", createdAt: "2026-12-09T05:06:00.000Z", isMine: false }], progressStatus: "closed", referenceId: "TC-4410" });
+      return ok({ request: { ...referrerPreview, status: "closed", referrerId: 9, candidateName: "Asha R.", attachments: [{ id: 7, fileName: "asha-resume.pdf", mimeType: "application/pdf", fileSize: 2048 }] } });
+    });
+    renderPage();
+    expect(await screen.findByText("Hired. Thank you for opening this door.")).toBeTruthy();
+    expect(await screen.findByText("Thank you for opening the door.")).toBeTruthy();
+    expect(screen.getAllByText("Asha R.").length).toBeGreaterThan(0);
+    expect(screen.queryByText(/This thread isn.t available/)).toBeNull();
+    expect(screen.queryByRole("link", { name: /asha-resume\.pdf/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /Mark as referred/ })).toBeNull();
   });
 
   it("sends the optional portal reference ID with Mark as referred", async () => {
@@ -485,11 +508,14 @@ describe("ReferralConversation thread", () => {
     });
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     fireEvent.click(screen.getByLabelText(/refer only through/));
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     const confirmation = await screen.findByRole("group", { name: "Accept this request" });
     expect((await screen.findByRole("alert")).textContent).toBe("Another verified employee already accepted this request");
     expect(confirmation).toBeTruthy();
+    // A retry keeps the referrer's own answer.
+    expect((screen.getByRole("radio", { name: "Profile match: I haven’t worked with them" }) as HTMLInputElement).checked).toBe(true);
   });
 
   it("surfaces a failed message send without losing the draft", async () => {
@@ -574,11 +600,12 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
 
   it("accepts only after the official-process attestation, through one-click review", async () => {
     const vibrate = nativeHaptics();
-    const fetchMock = pendingFetch(url => (url.includes("/one-click-review") ? ok({ status: "approved", companyDomain: "acme.com" }) : undefined));
+    const fetchMock = pendingFetch(url => (url.includes("/one-click-review") ? ok({ status: "approved", vouchBasis: "profile_match", replayed: false }) : undefined));
     stubFetch(fetchMock);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
     const group = await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(within(group).getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     expect(within(group).getByText(/both see names, and you.ll get the resume/)).toBeTruthy();
     const accept = within(group).getByRole("button", { name: /^Accept/ });
     expect(accept.getAttribute("aria-disabled")).toBe("true");
@@ -591,16 +618,17 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     expect(vibrate).toHaveBeenCalledExactlyOnceWith(10);
     await waitFor(() => expect(fetchMock).toHaveBeenCalledWith(
       "/api/company-referrals/601/one-click-review",
-      expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true }) }),
+      expect.objectContaining({ method: "POST", body: JSON.stringify({ decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" }) }),
     ));
   });
 
   it.each([{ enabled: false, phone: true }, { enabled: true, phone: false }])("accepts without a tick when native=$enabled and phone=$phone", async ({ enabled, phone }) => {
     const vibrate = nativeHaptics(enabled, phone);
-    const fetchMock = pendingFetch(url => url.includes("/one-click-review") ? ok({ status: "approved", companyDomain: "acme.com" }) : undefined);
+    const fetchMock = pendingFetch(url => url.includes("/one-click-review") ? ok({ status: "approved", vouchBasis: "known_work", replayed: false }) : undefined);
     stubFetch(fetchMock);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByLabelText(/refer only through/));
     fireEvent.click(screen.getByRole("button", { name: "Accept" }));
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => url.includes("/one-click-review"))).toBe(true));
@@ -615,7 +643,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     stubFetch(fetchMock);
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: kind === "accept" ? "Accept & connect" : "Mark as referred" }));
-    if (kind === "accept") fireEvent.click(screen.getByLabelText(/refer only through/));
+    if (kind === "accept") { fireEvent.click(screen.getByRole("radio", { name: "I know their work" })); fireEvent.click(screen.getByLabelText(/refer only through/)); }
     const commit = screen.getByRole("button", { name: kind === "accept" ? "Accept" : "Confirm" });
     fireEvent.click(commit);
     fireEvent.click(commit);
@@ -655,6 +683,7 @@ describe("ReferralConversation referrer goal page (D-048-p3-conversation)", () =
     renderPage();
     fireEvent.click(await screen.findByRole("button", { name: /Accept & connect/ }));
     const group = await screen.findByRole("group", { name: "Accept this request" });
+    fireEvent.click(within(group).getByRole("radio", { name: "I know their work" }));
     fireEvent.click(within(group).getByLabelText(/official process/i));
     fireEvent.click(within(group).getByRole("button", { name: /^Accept/ }));
     expect((await screen.findByRole("alert")).textContent).toContain("Another verified employee already accepted this request");

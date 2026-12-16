@@ -2,8 +2,8 @@
 import { z } from "zod";
 import { jobsResultsJobSchema } from "./jobsResults";
 
-/** Source-controlled; the separate release row owns activation. */
-export const JOB_FULL_DESCRIPTION_ENABLED = false;
+/** Source-controlled. On since SEARCH-full-description-release (D-465 (6), D-497); false is the rollback. */
+export const JOB_FULL_DESCRIPTION_ENABLED = true;
 export const JOB_DESCRIPTION_CACHE_TTL_MS = 900_000;
 /** Text lengths count UTF-16 code units, matching JavaScript/Zod string lengths. */
 export const JOB_DESCRIPTION_LIMITS = Object.freeze({

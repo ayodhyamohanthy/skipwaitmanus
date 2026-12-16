@@ -15,6 +15,7 @@ import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
 import { LandingContentProvider } from "@/lib/landingLocale";
 import { landingContentFor } from "@shared/landingLocales";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
@@ -49,6 +50,7 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -62,6 +64,8 @@ const AdminActivity = lazy(() => import("./pages/AdminActivity"));
 const AdminOverview = lazy(() => import("./pages/AdminOverview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
+// WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
+const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
@@ -187,6 +191,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>
@@ -235,6 +240,9 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/warm-paths">
+            {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
           <Route path="/inbox">
             <AppShell><UnifiedInbox /></AppShell>
           </Route>

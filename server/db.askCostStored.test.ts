@@ -409,6 +409,29 @@ describe("BANDED-spend real create transaction", () => {
     expect(rows.tokenTransactions.filter(row => row.kind === "credit_spend")).toHaveLength(0);
     expect(rows.bandedReferralBalances[0].includedRemaining).toBe(2);
   });
+  it("P0: a waiting company request with no job link is delivered and spent at its stored level", async () => {
+    rows.profiles = [];
+    const waiting = await send({ targetRoleUrl: undefined, openCompanyRequest: true, selectedCompany: { name: "Acme", domains: ["acme.com"] } });
+    expect(rows.askCosts[0]).toMatchObject({ jobLevel: 2, creditCost: 1 });
+    rows.referralRequests[0].debitTransactionId = null;
+    rows.profiles = [referrerProfile(REFERRER)];
+    expect(await tryDeliverWaitingAsk(waiting.requestId, NOW)).toMatchObject({ outcome: "delivered" });
+    await tryDeliverWaitingAsk(waiting.requestId, NOW);
+    expect(rows.referralRequests[0].waitingForCoverage).toBe(false);
+    expect(rows.bandedReferralBalances[0].includedRemaining).toBe(1);
+    expect(rows.tokenTransactions.filter(row => row.kind === "credit_spend")).toHaveLength(1);
+  });
+  it("first visibility spends at the level stored at creation, never a level re-read from the link", async () => {
+    rows.profiles = [];
+    rows.tokenBalances[0].monthlyCreditsRemaining = 0;
+    const waiting = await send();
+    rows.askCosts[0].jobLevel = 5;
+    rows.referralRequests[0].debitTransactionId = null;
+    rows.profiles = [referrerProfile(REFERRER)];
+    expect(await tryDeliverWaitingAsk(waiting.requestId, NOW)).toMatchObject({ outcome: "held" });
+    expect(rows.tokenTransactions.filter(row => row.kind === "credit_spend")).toHaveLength(0);
+    expect(rows.bandedReferralBalances[0].includedRemaining).toBe(2);
+  });
   it("F1: refuses across calendar rollover atomically, then reconfirms with the same key", async () => {
     rows.bandedReferralBalances = [balance(0)];
     rows.tokenBalances[0].monthlyCycleKey = "2026-09";
