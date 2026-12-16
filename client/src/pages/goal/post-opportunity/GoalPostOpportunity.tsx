@@ -5,17 +5,18 @@
 // Data/API flow is the kit's: useReferrerAccess gates, POST /api/opportunities
 // publishes, MyOpenings is reused read-only.
 import { ArrowLeft, ArrowRight, BadgeCheck, CalendarDays, Check, Clock3, Lock } from "lucide-react";
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalField, GoalSkeletonRows, GoalTextInput } from "@/components/goal";
-import MyOpenings from "@/components/opportunities/MyOpenings";
+import MyOpenings, { OpportunityRulesEditor, opportunityRuleErrors } from "@/components/opportunities/MyOpenings";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { completeTargetRoleUrl } from "@shared/referralUrl";
+import { opportunityAskRulesSchema, type OpportunityAskRule } from "@shared/opportunityAskRules";
 
 type OpportunityMode = "hiring_now" | "walk_in";
 function localInputToIso(value: string) { if (!value) return undefined; const date = new Date(value); return Number.isNaN(date.getTime()) ? undefined : date.toISOString(); }
@@ -42,9 +43,33 @@ function GoalPostOpportunityBody() {
   const [published, setPublished] = useState<{ companyDomain: string; roleTitle: string } | null>(null);
   const [view, setView] = useState<"wizard" | "openings">("wizard");
   const [showPosterFirstName, setShowPosterFirstName] = useState(false);
+  // RULES-referrer-posts (D-517): up to five rules a seeker must follow before asking.
+  const [rules, setRules] = useState<OpportunityAskRule[]>([]);
+  const [lastRules, setLastRules] = useState<OpportunityAskRule[]>([]);
+  const [serverRuleError, setServerRuleError] = useState<{ index: number; message: string } | null>(null);
   const access = useReferrerAccess();
   const totalSteps = mode === "walk_in" ? 3 : 2;
-  const canProceed = step === 1 ? Boolean(roleTitle.trim()) : step === 2 ? mode === "hiring_now" || Boolean(walkInAt) : true;
+  const ruleErrors = opportunityRuleErrors(rules);
+  const rulesValid = Object.keys(ruleErrors).length === 0;
+  const mergedRuleErrors = serverRuleError ? { ...ruleErrors, [serverRuleError.index]: serverRuleError.message } : ruleErrors;
+  const changeRules = (next: OpportunityAskRule[]) => { setRules(next); setServerRuleError(null); };
+  const canProceed = (step === 1 ? Boolean(roleTitle.trim()) : step === 2 ? mode === "hiring_now" || Boolean(walkInAt) : true) && rulesValid;
+  // "Reuse my last rules": the poster's previous post's rules, when there are any.
+  useEffect(() => {
+    if (!isSignedIn || access.status !== "verified") return;
+    let cancelled = false;
+    void (async () => {
+      try {
+        const token = await getToken();
+        const response = await fetch("/api/opportunities/last-rules", { credentials: "include", headers: token ? { Authorization: `Bearer ${token}` } : {} });
+        if (!response.ok) return;
+        const payload = await readApiJson<Record<string, unknown>>(response, "rules");
+        const parsed = opportunityAskRulesSchema.safeParse(payload.rules);
+        if (!cancelled && parsed.success && parsed.data.length > 0) setLastRules(parsed.data);
+      } catch { /* optional prefill: a failed read simply hides the reuse control */ }
+    })();
+    return () => { cancelled = true; };
+  }, [isSignedIn, access.status]); // eslint-disable-line react-hooks/exhaustive-deps -- getToken is a stable callback; recalling it only on access changes keeps the optional prefill to one read.
 
   const publish = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -52,9 +77,11 @@ function GoalPostOpportunityBody() {
     setPublishing(true); setError("");
     try {
       const token = await getToken();
-      const response = await fetch("/api/opportunities", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ kind: mode, roleTitle, targetRoleUrl: targetRoleUrl || undefined, location: location || undefined, compensation: compensation.trim() || undefined, walkInAt: localInputToIso(walkInAt), walkInEndsAt: localInputToIso(walkInEndsAt), ...(showPosterFirstName ? { showPosterFirstName: true } : {}) }) });
-      const payload = await readApiJson<{ opportunity?: { companyDomain: string; roleTitle: string }; error?: string }>(response, "We could not publish that opportunity");
-      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired(); if (!response.ok || !payload.opportunity) throw new Error(payload.error || "We could not publish that opportunity");
+      const response = await fetch("/api/opportunities", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json", ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify({ kind: mode, roleTitle, targetRoleUrl: targetRoleUrl || undefined, location: location || undefined, compensation: compensation.trim() || undefined, walkInAt: localInputToIso(walkInAt), walkInEndsAt: localInputToIso(walkInEndsAt), ...(showPosterFirstName ? { showPosterFirstName: true } : {}), ...(rules.length ? { rules: rules.map(rule => ({ kind: rule.kind, text: rule.text.trim() })) } : {}) }) });
+      const payload = await readApiJson<{ opportunity?: { companyDomain: string; roleTitle: string }; error?: string; ruleIndex?: unknown }>(response, "We could not publish that opportunity");
+      if (isWorkEmailCodeRequired(response.status, payload)) notifyWorkEmailCodeRequired();
+      if (!response.ok && typeof payload.ruleIndex === "number" && typeof payload.error === "string") setServerRuleError({ index: payload.ruleIndex, message: payload.error });
+      if (!response.ok || !payload.opportunity) throw new Error(payload.error || "We could not publish that opportunity");
       setPublished(payload.opportunity);
     } catch (reason) { setError(reason instanceof Error ? reason.message : "We could not publish that opportunity"); } finally { setPublishing(false); }
   };
@@ -125,6 +152,20 @@ function GoalPostOpportunityBody() {
               <GoalField label="Compensation (optional)" htmlFor="goal-opp-comp" help="One line for the public pay range. Leave blank if you prefer not to share."><GoalTextInput id="goal-opp-comp" aria-label="Compensation" value={compensation} onChange={event => setCompensation(event.target.value.slice(0, 80))} placeholder="₹12–18 LPA or $80k–$110k" /></GoalField>
               <label className="flex items-start gap-3 rounded-[10px] border border-g-hairline p-4"><input type="checkbox" checked={showPosterFirstName} onChange={event => setShowPosterFirstName(event.target.checked)} className="mt-0.5 h-4 w-4 accent-g-ink" /><span><strong className="block text-g-label text-g-ink">Show my first name</strong><span className="mt-1 block text-g-meta leading-[1.5] text-g-ink-3">Candidates see just your first name on the card. Your last name and work email never appear.</span></span></label>
               {mode === "walk_in" ? <GoalField label="Starts at" htmlFor="goal-opp-start"><input id="goal-opp-start" aria-label="Starts at" required type="datetime-local" value={walkInAt} onChange={event => setWalkInAt(event.target.value)} className={inputClass} /></GoalField> : null}
+            </div>
+            <div className="mt-6 rounded-[10px] border border-g-hairline p-4">
+              <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">RULES BEFORE SOMEONE ASKS · OPTIONAL</p>
+              <p className="mt-2 text-g-meta leading-[1.55] text-g-ink-2">Add up to 5 rules a seeker must follow before asking. They read the rules first, and every request arrives already answering them. Leave this empty and your post works as before.</p>
+              <div className="mt-3">
+                <OpportunityRulesEditor
+                  idPrefix="post-opportunity-rules"
+                  rules={rules}
+                  onChange={changeRules}
+                  errors={mergedRuleErrors}
+                  lastRules={lastRules}
+                  onReuseLast={lastRules.length ? () => changeRules(lastRules.map(rule => ({ kind: rule.kind, text: rule.text }))) : undefined}
+                />
+              </div>
             </div>
           </>
         ) : (

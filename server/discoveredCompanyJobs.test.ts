@@ -212,6 +212,63 @@ describe("lookupDiscoveredCompanyJobs", () => {
       total: 0,
     });
   });
+  it.each([
+    { scenario: "empty", board: { name: "Amazon", jobs: [] } },
+    { scenario: "different-name", board: { name: "Amazon Tours", jobs: [{ shortcode: "one", title: "Tour Guide", url: "https://apply.workable.com/j/one" }] } },
+  ])("FIRSTVISIT-discovery-ranking: refuses Amazon's $scenario guessed Workable board", async ({ board }) => {
+    const widgetUrl = "https://apply.workable.com/api/v1/widget/accounts/amazon";
+    const { io, calls } = fakeIo({ [widgetUrl]: { json: board } });
+    expect(await lookupDiscoveredCompanyJobs({ name: "Amazon", domain: "amazon.it" }, { io, now: () => T0 })).toMatchObject({
+      state: "none", source: null, jobs: [], total: 0,
+    });
+    expect(calls).toContain(widgetUrl);
+  });
+
+  const emptyOfficialBoards: { provider: string; boardUrl: string; replies: Record<string, Reply> }[] = [
+    {
+      provider: "greenhouse", boardUrl: "https://job-boards.greenhouse.io/zalando", replies: {
+        "https://boards-api.greenhouse.io/v1/boards/zalando": { json: { name: "Zalando Hiring" } },
+        "https://boards-api.greenhouse.io/v1/boards/zalando/jobs": { json: { jobs: [] } },
+      },
+    },
+    {
+      provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/zalando", replies: {
+        "https://api.ashbyhq.com/posting-api/job-board/zalando": { json: { jobs: [] } },
+        "https://jobs.ashbyhq.com/zalando": { text: ashbyPage("zalando", "Zalando Hiring", "https://hiring.example") },
+      },
+    },
+    ...["", "eu."].map(region => ({
+      provider: "lever", boardUrl: `https://jobs.${region}lever.co/zalando`, replies: {
+        [`https://api.${region}lever.co/v0/postings/zalando?mode=json`]: { json: [] },
+        [`https://jobs.${region}lever.co/zalando`]: { text: "<title>Zalando Hiring</title>" },
+      },
+    })),
+    ...["de", "com"].map(region => ({
+      provider: "personio", boardUrl: `https://zalando-hiring.jobs.personio.${region}`, replies: {
+        [`https://zalando-hiring.jobs.personio.${region}/xml?language=en`]: { text: "<workzag-jobs></workzag-jobs>" },
+      },
+    })),
+    {
+      provider: "teamtailor", boardUrl: "https://zalando-hiring.teamtailor.com", replies: {
+        "https://zalando-hiring.teamtailor.com/jobs.rss": { text: "<rss><channel><title>Zalando Hiring</title></channel></rss>" },
+      },
+    },
+    {
+      provider: "recruitee", boardUrl: "https://zalando-hiring.recruitee.com", replies: {
+        "https://zalando-hiring.recruitee.com/api/offers/": { json: { offers: [] } },
+      },
+    },
+  ];
+
+  it.each(emptyOfficialBoards)("preserves the empty $provider board at $boardUrl proven by the official careers page", async ({ provider, boardUrl, replies }) => {
+    const { io } = fakeIo({
+      ...replies,
+      "https://zalando.de/careers": { text: `<a href="${boardUrl}">Careers</a>` },
+    });
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0, careersSite: true })).toMatchObject({
+      state: "listed", source: { provider, boardUrl }, jobs: [], total: 0,
+    });
+  });
 });
 
 const job = (over: Partial<DiscoveredJob> & { id: string }): DiscoveredJob => ({

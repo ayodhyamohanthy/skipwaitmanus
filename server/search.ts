@@ -16,7 +16,7 @@ import { COMPANY_NAME_ALIASES } from "../shared/companyNameAliases";
 import { JOB_CATALOG_ENABLED } from "../shared/jobCatalog";
 import { buildJobTitleTermGroups, buildJobTitleTermPlans, buildPhraseCollapsedGroups, classifyTextSearchKind, jobTitleTermPattern, queryHasJobTitleWords, rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
 import { splitTrailingLocation } from "./locationSearch";
-import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
+import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchJobLinkSchema, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
 import { catalogJobs, companies as companiesTable, companyJobSources } from "../drizzle/schema";
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
@@ -29,6 +29,7 @@ import { previewJobLink, type JobLinkPreview } from "./jobLinkPreview";
 import { loadJobPlaceResolver } from "./jobPlaces";
 import { jobPlaceFilter } from "./jobPlaceFilter";
 import { captureServerError } from "./sentry";
+import { catalogLocationsSchema, createCatalogRowValidator, isTransientCatalogError, readCatalogWithRetry, reportSearchFailure, SearchRecoveryError, type CatalogJobCandidateRow } from "./searchRecovery";
 
 /** What the input is, before any data is read. */
 export type SearchInputShape = "job-link" | "company-website" | "text";
@@ -113,17 +114,26 @@ export function searchCatalogJobs(rows: readonly CatalogJobRow[], query: string,
  * D-441: with a location, jobs there come first (ranked as usual), then jobs elsewhere fill the answer,
  * so a seeker sees "none in your location" and the other locations instead of an empty list.
  */
-export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobRow[]> {
+export async function rankedSearchJobs(deps: Pick<UniversalSearchDeps, "searchJobs">, query: string, location?: string, ownCompanyIds: readonly number[] = [], validator = createCatalogRowValidator()): Promise<CatalogJobRow[]> {
   // The extra argument travels only when the search names a company, so every other read is exactly as before.
   const own = ownCompanyIds.length > 0 ? new Set(ownCompanyIds) : undefined;
-  const read = (place?: string) => own
+  const read = async (place?: string) => validator.validate(await readCatalogWithRetry(() => own
     ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place, ownCompanyIds)
-    : place === undefined ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5) : deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place);
+    : place === undefined ? deps.searchJobs(query, SEARCH_JOB_LIMIT * 5) : deps.searchJobs(query, SEARCH_JOB_LIMIT * 5, place)));
   const candidates = await read();
-  if (!location) return searchCatalogJobs(candidates, query, SEARCH_JOB_LIMIT, own);
-  const matches = (await loadJobPlaceResolver()).matcher(location);
-  const local = searchCatalogJobs((await read(location))
-    .filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
+  if (!location) {
+    validator.assertAvailable();
+    return searchCatalogJobs(candidates, query, SEARCH_JOB_LIMIT, own);
+  }
+  let matches: ReturnType<Awaited<ReturnType<typeof loadJobPlaceResolver>>["matcher"]>;
+  try {
+    matches = (await loadJobPlaceResolver()).matcher(location);
+  } catch {
+    throw new SearchRecoveryError("location_resolver");
+  }
+  const localCandidates = await read(location);
+  validator.assertAvailable();
+  const local = searchCatalogJobs(localCandidates.filter(row => matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT, own);
   const elsewhere = searchCatalogJobs(candidates.filter(row => !matches(row.locations, row.workMode)), query, SEARCH_JOB_LIMIT - local.length, own);
   return [...local.map(row => ({ ...row, locationMatch: true })), ...elsewhere.map(row => ({ ...row, locationMatch: false }))];
 }
@@ -142,7 +152,7 @@ export type UniversalSearchDeps = {
    * Candidate rows for a text query (bounded), only rows naming `location` when given (D-441); ranking happens here.
    * `ownCompanyIds` (D-500 follow-up) are the companies the search names: their open jobs are candidates too, and come first.
    */
-  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<CatalogJobRow[]>;
+  searchJobs: (query: string, candidateLimit: number, location?: string, ownCompanyIds?: readonly number[]) => Promise<CatalogJobCandidateRow[]>;
   catalogEnabled: () => boolean;
 };
 
@@ -259,7 +269,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const query = rawQuery.trim();
   const shape = classifySearchInput(query);
   const snapshot = await deps.loadDirectory();
-  const catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
+  let catalogState: SearchResponse["catalogState"] = deps.catalogEnabled() ? "ok" : "unavailable";
 
   if (shape !== "text") {
     const url = completeTargetRoleUrl(query);
@@ -267,8 +277,9 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
     let jobLink: SearchJobLink | null = null;
     if (shape === "job-link" && isValidTargetRoleUrl(url)) {
       try {
-        jobLink = jobLinkOf(await deps.preview(url), snapshot);
+        jobLink = searchJobLinkSchema.parse(jobLinkOf(await deps.preview(url), snapshot));
       } catch {
+        reportSearchFailure("job_link_preview");
         jobLink = null;
       }
     }
@@ -309,16 +320,38 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // D-441: "software engineer bengaluru" searches "software engineer" with Bengaluru first, unless the
   // location box already says where. A company whose own name ends with a place still matches whole.
   const whole = matchedFor(query);
-  const split = location || whole.length > 0 ? null : await splitTrailingLocation(query);
+  let split: Awaited<ReturnType<typeof splitTrailingLocation>> = null;
+  if (!location && whole.length === 0) {
+    try {
+      split = await splitTrailingLocation(query);
+    } catch {
+      catalogState = "unavailable";
+      reportSearchFailure("location_split");
+    }
+  }
   let matched = whole.length > 0 || !split ? whole : matchedFor(split.query);
   let searchText = split && whole.length === 0 ? split.query : query;
   const effectiveLocation = location ?? (searchText === query ? undefined : split?.location);
+  // A failed optional source is attempted only once per request, including the typo pre-read.
+  const validator = createCatalogRowValidator();
+  const readJobs = async (text: string, own: readonly number[] = []): Promise<CatalogJobRow[]> => {
+    if (catalogState === "unavailable") return [];
+    try {
+      return await rankedSearchJobs(deps, text, effectiveLocation, own, validator);
+    } catch (error) {
+      catalogState = "unavailable";
+      if (!(error instanceof SearchRecoveryError && error.reported)) {
+        reportSearchFailure(error instanceof SearchRecoveryError ? error.failure : "catalog_read");
+      }
+      return [];
+    }
+  };
   // SEARCH-company-typos (D-498): only a search that found no company, no job and names no job title is a typo
   // candidate; the jobs read for that check is reused when nothing is corrected.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
   if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
-    uncorrectedJobs = catalogState === "ok" ? await rankedSearchJobs(deps, searchText, effectiveLocation) : [];
+    uncorrectedJobs = await readJobs(searchText);
     if (uncorrectedJobs.length === 0) {
       const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
       if (forgiven.correctedQuery) {
@@ -336,7 +369,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
-  const rankedJobs = catalogState === "ok" ? uncorrectedJobs ?? await rankedSearchJobs(deps, searchText, effectiveLocation, own) : [];
+  const rankedJobs = uncorrectedJobs ?? await readJobs(searchText, own);
   const jobs = rankedJobs.map(row => jobHit(row, snapshot.presentIds, locationDetails));
   const locationResult: SearchResponse["locationResult"] = locationDetails && effectiveLocation ? {
     location: effectiveLocation,
@@ -366,15 +399,6 @@ async function loadDirectorySnapshot(): Promise<DirectorySnapshot> {
   const own = domains.filter(row => ids.has(row.companyId));
   const candidates = await source.loadReferrerCandidates(Array.from(new Set(own.map(row => row.domain.trim().toLowerCase()))));
   return { companies: assembleCompanies(listed, own, new Set<number>()), presentIds: computePresentCompanyIds(own, candidates) };
-}
-
-function parseLocations(value: string): string[] {
-  try {
-    const parsed: unknown = JSON.parse(value);
-    return Array.isArray(parsed) ? parsed.filter((item): item is string => typeof item === "string") : [];
-  } catch {
-    return [];
-  }
 }
 
 /** MySQL's ICU class for "a letter or digit". Every pattern is a bound parameter, never SQL text. */
@@ -407,8 +431,10 @@ export async function withPlainFallback<T>(read: (withPatterns: boolean) => Prom
   try {
     return await read(true);
   } catch (error) {
+    if (isTransientCatalogError(error)) throw error;
+    const result = await read(false);
     report(error);
-    return read(false);
+    return result;
   }
 }
 
@@ -439,15 +465,15 @@ function reportTermsFallback(error: unknown): void {
  * bound kept whichever company's rows the database happened to hold first, so "software engineer" answered
  * with one company's jobs.
  */
-async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobRow[]> {
+async function searchCatalogJobRows(query: string, candidateLimit: number, location?: string, ownCompanyIds: readonly number[] = []): Promise<CatalogJobCandidateRow[]> {
   const db = await getDb();
-  if (!db) return [];
+  if (!db) throw new SearchRecoveryError("catalog_read");
   return withPlainFallback(
     withPatterns => readCatalogJobRows(db, query, candidateLimit, location, ownCompanyIds, withPatterns),
     buildJobTitleTermGroups(query).length > 0, reportTermsFallback);
 }
 
-async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<CatalogJobRow[]> {
+async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getDb>>>, query: string, candidateLimit: number, location: string | undefined, ownCompanyIds: readonly number[], withPatterns: boolean): Promise<CatalogJobCandidateRow[]> {
   const pattern = likeSearchPattern(query);
   const own = ownCompanyIds.length > 0 ? inArray(catalogJobs.companyId, [...ownCompanyIds]) : undefined;
   const terms = withPatterns ? titleTermsSql(query, sql`${catalogJobs.title}`, sql`${companiesTable.name}`) : undefined;
@@ -481,7 +507,8 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
     .from(catalogJobs).innerJoin(companiesTable, eq(companiesTable.id, catalogJobs.companyId))
     .innerJoin(companyJobSources, and(eq(companyJobSources.id, catalogJobs.sourceId), eq(companyJobSources.companyId, catalogJobs.companyId)))
     .where(eligibility) : [];
-  const placeFilter = location ? await jobPlaceFilter(location, placeValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode }) : undefined;
+  const safePlaceValues = placeValues.filter(value => catalogLocationsSchema.safeParse(value.locations).success && typeof value.workMode === "string");
+  const placeFilter = location ? await jobPlaceFilter(location, safePlaceValues, { locations: catalogJobs.locations, workMode: catalogJobs.workMode }) : undefined;
   const rows = await db
     .select({
       id: catalogJobs.id,
@@ -502,12 +529,7 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
     .where(and(eligibility, placeFilter))
     .orderBy(...order)
     .limit(Math.min(Math.max(candidateLimit, 1), 200));
-  return rows.map(row => ({
-    ...row,
-    locations: parseLocations(row.locations),
-    publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
-    closedAt: row.closedAt ? row.closedAt.toISOString() : null,
-  }));
+  return rows;
 }
 
 /** Production wiring: the same sources the existing directory, discovery, preview and catalog surfaces read. */

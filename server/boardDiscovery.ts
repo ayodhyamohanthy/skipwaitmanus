@@ -145,3 +145,166 @@ export function parseCommonCrawlBoardPage(text: string): CommonCrawlBoardPageRes
   }
   return { ok: true, candidates };
 }
+
+// ---------------------------------------------------------------- transport composition (runtime row)
+// SEARCH-board-discovery-runtime (D-465, D-504): the harvester composes the durable store with the
+// existing bounded parsers and one injectable HTTP transport. It never selects a latest collection
+// for a scope that has one pinned, never reads a WARC body, never retries a consumed request, and
+// never runs while the store says the scope is capped or complete. No scheduler mounts it
+// (integration owns mounting), and the activation switch stays off in shared/boardDiscovery.ts.
+import type { BoardDiscoveryStore, BoardDiscoveryRequest, BoardDiscoveryCommitPageInput } from "./boardDiscoveryStoreContracts";
+import type { BoardDiscoveryCursorState } from "./boardDiscoveryRows";
+const INDEX_HOST = "index.commoncrawl.org";
+/** Official metadata endpoint returning the published archive list (`latestCommonCrawlCollection`). */
+export const COMMON_CRAWL_COLLECTION_LIST_URL = `https://${INDEX_HOST}/collinfo.json`;
+
+/** One raw transport answer. `retryAfter` is the upstream Retry-After header value, when present. */
+export type BoardDiscoveryResponse =
+  | { ok: true; status: number; text: string; retryAfter?: string | null }
+  | { ok: false; status?: number; reason?: string; retryAfter?: string | null };
+export type BoardDiscoveryTransport = (url: string) => Promise<BoardDiscoveryResponse>;
+
+/** Parse a Retry-After header (delta-seconds or HTTP date) into the exact UTC instant; never in the past. */
+export function boardDiscoveryRetryAfter(value: string | null | undefined, nowMs: number): string | null {
+  if (!value) return null;
+  const seconds = /^\d+$/.test(value.trim()) ? Number(value.trim()) : NaN;
+  if (Number.isFinite(seconds)) return new Date(nowMs + seconds * 1_000).toISOString();
+  const date = Date.parse(value);
+  return Number.isFinite(date) && date > nowMs ? new Date(date).toISOString() : null;
+}
+
+type FailureCode = "http_403" | "http_429" | "http_503" | "http_error" | "network";
+function responseFailure(response: Extract<BoardDiscoveryResponse, { ok: false }>): FailureCode {
+  const status = response.status;
+  if (status === 403 || response.reason === "http_403") return "http_403";
+  if (status === 429 || response.reason === "http_429") return "http_429";
+  if (status === 503 || response.reason === "http_503") return "http_503";
+  if (response.reason === "http_error") return "http_error";
+  return "network";
+}
+
+export type BoardDiscoveryHarvestResult =
+  | { status: "off" | "policy_disallowed" | "invalid_input" | "storage_error" | "stale" }
+  | { status: "progress"; cursor: null }
+  | { status: "busy" | "backoff"; retryAt: string }
+  | { status: "complete" }
+  | { status: "capped"; limit: "monthly_requests" | "scope_pages" | "step_attempts" }
+  | { status: "step"; kind: "metadata" | "count" | "page"; committed: boolean; next: "metadata" | "count" | "page" | "complete" | "capped" }
+  | { status: "failed"; code: string; backoffUntil: string };
+
+export type BoardDiscoveryHarvestInput = {
+  store: Pick<BoardDiscoveryStore, "readProgress" | "reserveRequest" | "commitPage" | "recordSourceFailure">;
+  transport: BoardDiscoveryTransport;
+  source: "common_crawl";
+  month: string;
+  scope: CommonCrawlScope;
+  owner: string;
+  now: () => Date;
+};
+
+/**
+ * Run one bounded step of the harvester for one scope. It reads the durable progress, reserves exactly
+ * the next step, performs that single request through the injected transport (the guarded fetch in
+ * production), then commits the parsed success or records the failure with its cooldown. Capped or
+ * complete progress ends without a request. Requests are never retried here: an uncertain response is
+ * recorded as a failure so the store's unknown-send cooldown applies before another dispatch.
+ */
+export async function harvestBoardDiscoveryStep(input: BoardDiscoveryHarvestInput): Promise<BoardDiscoveryHarvestResult> {
+  const at = input.now();
+  if (!Number.isFinite(at.getTime())) return { status: "invalid_input" };
+  const now = at.toISOString();
+  const progress = await input.store.readProgress({ source: input.source, month: input.month, scope: input.scope, now });
+  if (progress.status !== "progress") return refused(progress.status);
+  const cursor = progress.cursor;
+  if (cursor === null) {
+    const reserved = await input.store.reserveRequest({
+      source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: 0,
+      kind: "metadata", page: null, collection: null, totalPages: null,
+    });
+    if (reserved.status !== "reserved") return reserveOutcome(reserved);
+    return performStep(input, reserved.request);
+  }
+  if (cursor.state === "complete") return { status: "complete" };
+  if (cursor.state === "capped") return { status: "capped", limit: cursor.totalPages === null ? "monthly_requests" : "scope_pages" };
+  const reserved = await input.store.reserveRequest(
+    cursor.collectionId === null
+      ? { source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor.version, kind: "metadata", page: null, collection: null, totalPages: null }
+      : cursor.totalPages === null
+        ? { source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor.version, kind: "count", collection: { id: cursor.collectionId, endpoint: cursor.collectionEndpoint ?? "" }, page: null, totalPages: null }
+        : { source: input.source, month: input.month, scope: input.scope, owner: input.owner, now, cursorVersion: cursor.version, kind: "page", collection: { id: cursor.collectionId, endpoint: cursor.collectionEndpoint ?? "" }, page: cursor.nextPage, totalPages: cursor.totalPages },
+  );
+  if (reserved.status !== "reserved") return reserveOutcome(reserved);
+  return performStep(input, reserved.request);
+}
+
+function refused(status: string): BoardDiscoveryHarvestResult {
+  if (status === "off" || status === "policy_disallowed" || status === "invalid_input" || status === "storage_error") {
+    return { status };
+  }
+  return { status: "stale" };
+}
+
+function reserveOutcome(result:
+  | { status: "off" | "policy_disallowed" | "invalid_input" | "storage_error" | "stale" }
+  | { status: "busy" | "backoff"; retryAt: string }
+  | { status: "complete" }
+  | { status: "capped"; limit: "monthly_requests" | "scope_pages" | "step_attempts" }
+  | { status: "reserved"; request: BoardDiscoveryRequest }): BoardDiscoveryHarvestResult {
+  if (result.status === "reserved") return { status: "stale" };
+  if (result.status === "capped") return { status: "capped", limit: result.limit };
+  return result;
+}
+
+async function recordInvalid(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest, at: string): Promise<BoardDiscoveryHarvestResult> {
+  const failed = await input.store.recordSourceFailure({ request, now: at, code: "invalid_schema", retryAfter: null });
+  return failed.status === "recorded" || failed.status === "replay"
+    ? { status: "failed", code: "invalid_schema", backoffUntil: failed.backoffUntil }
+    : { status: "stale" };
+}
+
+async function performStep(input: BoardDiscoveryHarvestInput, request: BoardDiscoveryRequest): Promise<BoardDiscoveryHarvestResult> {
+  const urlResult = request.kind === "metadata"
+    ? { ok: true as const, url: COMMON_CRAWL_COLLECTION_LIST_URL }
+    : commonCrawlIndexUrl(request.collection, request.scope, request.kind === "page" ? request.page : null);
+  if (!urlResult.ok) return recordInvalid(input, request, input.now().toISOString());
+  const response = await input.transport(urlResult.url);
+  if (!response.ok) {
+    const currentMs = input.now().getTime();
+    const code = responseFailure(response);
+    // http_error (e.g. 404/410/5xx) maps to the closed network/store cooldown; upstream 403/429/503 keep their own.
+    const mapped = code === "http_error" ? "network" : code;
+    const failed = await input.store.recordSourceFailure({
+      request, now: input.now().toISOString(), code: mapped, retryAfter: boardDiscoveryRetryAfter(response.retryAfter, currentMs),
+    });
+    return failed.status === "recorded" || failed.status === "replay"
+      ? { status: "failed", code: mapped, backoffUntil: failed.backoffUntil }
+      : { status: "stale" };
+  }
+  const at = input.now().toISOString();
+  let result: BoardDiscoveryCommitPageInput["result"];
+  if (request.kind === "metadata") {
+    let payload: unknown;
+    try { payload = JSON.parse(response.text); } catch { return recordInvalid(input, request, at); }
+    const collections = latestCommonCrawlCollection(payload);
+    if (!collections.ok) return recordInvalid(input, request, at);
+    result = { kind: "metadata", collection: collections.collection };
+  } else if (request.kind === "count") {
+    let payload: unknown;
+    try { payload = JSON.parse(response.text); } catch { return recordInvalid(input, request, at); }
+    const count = commonCrawlPageCountSchema.safeParse(payload);
+    if (!count.success) return recordInvalid(input, request, at);
+    result = { kind: "count", count: count.data };
+  } else {
+    const page = parseCommonCrawlBoardPage(response.text);
+    if (!page.ok) return recordInvalid(input, request, at);
+    result = { kind: "page", candidates: [...page.candidates] };
+  }
+  const committed = await input.store.commitPage({ request, now: at, result });
+  if (committed.status !== "committed" && committed.status !== "replay") return { status: "stale" };
+  return { status: "step", kind: request.kind, committed: true, next: cursorStateOf(committed.cursor) };
+}
+
+const cursorStateOf = (cursor: BoardDiscoveryCursorState): "metadata" | "count" | "page" | "complete" | "capped" =>
+  cursor.state === "complete" ? "complete"
+    : cursor.state === "capped" ? "capped"
+      : cursor.collectionId === null ? "metadata" : cursor.totalPages === null ? "count" : "page";
