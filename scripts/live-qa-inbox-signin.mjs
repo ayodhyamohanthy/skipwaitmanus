@@ -246,7 +246,9 @@ async function checkNegativeVerify({ browser, viewport, account, challenge, sink
       return response.status();
     };
     const other = accountForOther(account.role);
-    const wrongRoleStatus = await post(other.verifyPath, account.email);
+    // Wrong role is the other fixed account's address offered this role's code on this role's verify route:
+    // the code belongs to a different address, so the server refuses before any identity work.
+    const wrongRoleStatus = await post(account.verifyPath, other.email);
     const sinkStatus = await post(account.verifyPath, sink);
     const ok = ![200, 201].includes(wrongRoleStatus) && ![200, 201].includes(sinkStatus)
       && await assertNoSession(context);

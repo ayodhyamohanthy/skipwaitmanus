@@ -33,7 +33,7 @@ export const FIXED_ACCOUNTS = Object.freeze({
   seeker: Object.freeze({
     role: "seeker",
     email: SANDBOX_SEEKER_EMAIL,
-    tag: "seeker",
+    tag: "qa-seeker",
     plane: "s",
     signInPath: "/sign-in?intent=seeker",
     destination: "/explore",
@@ -46,7 +46,7 @@ export const FIXED_ACCOUNTS = Object.freeze({
   referrer: Object.freeze({
     role: "referrer",
     email: SANDBOX_REFERRER_EMAIL,
-    tag: "referrer",
+    tag: "qa-referrer",
     plane: "r",
     signInPath: "/sign-in?intent=referrer",
     destination: "/referrer-setup",
@@ -70,7 +70,8 @@ export const JOURNEY_PLAN = Object.freeze([
   Object.freeze({ viewport: 1280, label: "desktop", path: "link", needsResend: false }),
 ]);
 
-const NAMESPACE_RE = /^[a-z0-9](?:[a-z0-9-]{0,30}[a-z0-9])?$/;
+// QA-sandbox-email-transport: the server's protected route requires lowercase alphanumeric 3..48 characters.
+const NAMESPACE_RE = /^[a-z0-9]{3,48}$/;
 const API_KEY_RE = /^[A-Za-z0-9._:-]{1,256}$/;
 const SAFE_CODE_RE = /^[a-z0-9_.:-]{1,80}$/i;
 const SAFE_CAPTURE_RE = /^[A-Za-z0-9/_.-]{1,200}$/;
@@ -122,7 +123,7 @@ export function inboxSigninConfig(env = {}) {
   if (!apiKey) missing.push("TESTMAIL_API_KEY");
   if (!namespace) missing.push("TESTMAIL_NAMESPACE");
   if (apiKey && !API_KEY_RE.test(apiKey)) invalid.push("TESTMAIL_API_KEY");
-  if (namespace && (!NAMESPACE_RE.test(namespace) || namespace.length > 32)) invalid.push("TESTMAIL_NAMESPACE");
+  if (namespace && !NAMESPACE_RE.test(namespace)) invalid.push("TESTMAIL_NAMESPACE");
   if (missing.length || invalid.length) throw new InboxSigninConfigError({ missing, invalid });
   return { apiKey, namespace };
 }
@@ -130,7 +131,7 @@ export function inboxSigninConfig(env = {}) {
 /** Deterministic Testmail envelope for the exact fixed role; no caller can override the tag or domain. */
 export function sinkAddress(namespace, role) {
   const value = String(namespace ?? "").trim();
-  if (!NAMESPACE_RE.test(value) || value.length > 32) throw new RangeError("invalid TESTMAIL_NAMESPACE");
+  if (!NAMESPACE_RE.test(value)) throw new RangeError("invalid TESTMAIL_NAMESPACE");
   const account = accountFor(role);
   return `${value}.${account.tag}@${INBOX_HOST}`;
 }
@@ -213,7 +214,8 @@ export function parseMailboxResponse(text) {
   return { count: body.count, limit: body.limit, offset: body.offset, emails };
 }
 
-const decodeHtmlEntities = value => value.replace(/&amp;/gi, "&").replace(/&#x26;/gi, "&").replace(/&#38;/g, "&");
+// One pass only: unescaping a decoded "&" again would let "&amp;amp;" or "&amp;#38;" turn into "&".
+const decodeHtmlEntities = value => value.replace(/&(?:amp|#x26|#38);/gi, "&");
 
 const extractLinks = email => {
   const text = `${email.text ?? ""}\n${decodeHtmlEntities(email.html ?? "")}`;

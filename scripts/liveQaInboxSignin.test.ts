@@ -5,6 +5,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests.ts";
+import { SANDBOX_EMAIL_TAGS, TESTMAIL_NAMESPACE_PATTERN } from "../server/sandboxEmailTransport";
 import {
   CANONICAL_ORIGIN,
   FIXED_ACCOUNTS,
@@ -44,7 +45,7 @@ const mail = ({
   code = "482913",
   id = "m-1",
   timestamp = NOW,
-  tag = role as string,
+  tag = FIXED_ACCOUNTS[role].tag,
   to = sinkAddress(NAMESPACE, role),
   email = FIXED_ACCOUNTS[role].email,
   plane = FIXED_ACCOUNTS[role].plane,
@@ -106,7 +107,7 @@ describe("focused Inbox sign-in configuration fails closed", () => {
   });
 
   it("rejects a malformed namespace, API key or control characters without echoing the value", () => {
-    const badValues = ["bad namespace", "ns.example.com", "-leading", "trailing-", "a/b", "ns\nline", "A".repeat(80), "ключ"];
+    const badValues = ["bad namespace", "ns.example.com", "-leading", "trailing-", "skipwait-qa", "ab", "a".repeat(49), "a/b", "ns\nline", "A".repeat(80), "ключ"];
     for (const value of badValues) {
       try {
         inboxSigninConfig({ TESTMAIL_API_KEY: SECRET, TESTMAIL_NAMESPACE: value });
@@ -134,12 +135,20 @@ describe("focused Inbox sign-in configuration fails closed", () => {
     expect(FIXED_ACCOUNTS.seeker.email).not.toBe(FIXED_ACCOUNTS.referrer.email);
     expect(FIXED_ACCOUNTS.seeker.plane).toBe("s");
     expect(FIXED_ACCOUNTS.referrer.plane).toBe("r");
+    // QA-sandbox-email-transport maps the two fixed accounts to these exact deterministic role tags.
+    expect(FIXED_ACCOUNTS.seeker.tag).toBe(SANDBOX_EMAIL_TAGS.seeker);
+    expect(FIXED_ACCOUNTS.referrer.tag).toBe(SANDBOX_EMAIL_TAGS.referrer);
     expect(FIXED_ACCOUNTS.seeker.tag).not.toBe(FIXED_ACCOUNTS.referrer.tag);
     expect(sinkAddress(NAMESPACE, "seeker")).toBe(`${NAMESPACE}.${FIXED_ACCOUNTS.seeker.tag}@inbox.testmail.app`);
     expect(sinkAddress(NAMESPACE, "referrer")).toBe(`${NAMESPACE}.${FIXED_ACCOUNTS.referrer.tag}@inbox.testmail.app`);
     expect(sinkAddress(NAMESPACE, "seeker")).not.toBe(sinkAddress(NAMESPACE, "referrer"));
     expect(() => sinkAddress(NAMESPACE, "employer" as never)).toThrow();
     expect(() => sinkAddress("bad namespace", "seeker")).toThrow();
+    // QA-sandbox-email-transport accepts lowercase alphanumeric 3..48 only: no hyphen, no longer form.
+    expect(() => sinkAddress("skipwait-qa", "seeker")).toThrow();
+    expect(() => sinkAddress("ab", "seeker")).toThrow();
+    expect(() => sinkAddress("a".repeat(49), "seeker")).toThrow();
+    expect(NAMESPACE).toMatch(TESTMAIL_NAMESPACE_PATTERN);
     expect(OTP_RESEND_COOLDOWN_SECONDS).toBe(30);
   });
 });
@@ -190,7 +199,7 @@ describe("Testmail query and response validation", () => {
     expect(parsed.count).toBe(1);
     expect(parsed.emails[0]).toMatchObject({
       id: "17",
-      tag: "seeker",
+      tag: FIXED_ACCOUNTS.seeker.tag,
       to: sinkAddress(NAMESPACE, "seeker"),
       timestamp: NOW,
       subject: "482913 is your skipwait.me sign-in code",
@@ -270,7 +279,7 @@ describe("in-memory challenge correlation and negative cases", () => {
     const base = { role: "seeker" as const, namespace: NAMESPACE };
     const rejects = [
       { email: mail({ to: sinkAddress(NAMESPACE, "referrer") }), reason: "wrong_recipient" },
-      { email: mail({ tag: "referrer" }), reason: "wrong_role" },
+      { email: mail({ tag: FIXED_ACCOUNTS.referrer.tag }), reason: "wrong_role" },
       { email: mail({ subject: "999999 is your skipwait.me sign-in code" }), reason: "subject_mismatch" },
       { email: mail({ text: "Your skipwait.me sign-in code is 111111.\n\nOr sign in with one click:\n" + linkFor("seeker", "482913") }), reason: "code_mismatch" },
       { email: mail({ text: "Your skipwait.me sign-in code is 482913.\n\nOr sign in with one click:\nhttp://skipwait.me/sign-in#email-link&e=seeker%40reviewer.skipwait.me&c=482913&p=s" }), reason: "wrong_link" },

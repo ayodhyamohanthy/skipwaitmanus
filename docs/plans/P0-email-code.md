@@ -69,7 +69,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Remaining acceptance (D-491, execution ruling D-516)
 
-- `QA-test-inbox-signin` — Buffy · d4fd — 2026-12-16 — build-ahead on `agent/queue/qa-test-inbox-signin`: focused Testmail helpers, `inbox-signin` runner and workflow with 23 deterministic tests (64 across three workflow suites), typecheck pass; live inbox proof, redacted 1280/390 captures, owner secrets and guarded transport activation remain unverified while `QA-sandbox-email-transport` is unfinished. Draft PR only.
+- `QA-test-inbox-signin` — DeepSeek V4.1 Flash · e54e (takeover after Buffy · d4fd) — 2026-12-16 — on `agent/queue/qa-test-inbox-signin`, PR #2592, integrated with merged transport main `4ef5f01d0`: helper role tags/namespace aligned to `server/sandboxEmailTransport`, wrong-role negative check corrected, CodeQL double-unescape fixed, `ciMarkerSkip` Playwright job pin 10 → 11. Focused 209 tests across 8 suites and typecheck pass; live inbox proof, redacted 1280/390 captures, owner secrets and the guarded transport flip remain unverified.
 
 The repair merged in [PR #2459](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2459); [PR #2460](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2460) continues its acceptance. Its `1ac0239d83` checkpoint passed [required CI 48789247906](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48789247906), which does not establish delivery.
 
