@@ -1801,7 +1801,7 @@
       "tier": 2,
       "lane": "search-board-discovery-integration",
       "branch": "agent/queue/search-board-discovery-integration",
-      "status": "todo",
+      "status": "in progress",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
@@ -1823,9 +1823,12 @@
         "e2e/board-discovery.e2e.ts",
         "AGENTS.md",
         "docs/plans/SEARCH-board-discovery.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/scheduledJobsContract.test.ts"
       ],
-      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates."
+      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates. Integration build: owns shared/jobsIndex.ts (+test) for the 'discovery' origin, and server/scheduledJobsContract.test.ts for the pinned scheduled-name list (every prior job add edited it)."
     },
     {
       "id": "SEARCH-board-discovery-release",
