@@ -22000,7 +22000,7 @@
       "row": "RULES-ask",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-ask",
       "title": "Seekers read a post's rules first, answer each, see the cost, and send one specific request per post; rules in public JSON and prerendered pages",
