@@ -38,6 +38,7 @@ import { registrableDomain } from "./discoveredCompanyJobs";
 import { guardedBoardIo, type BoardIo } from "./discoveredJobBoards";
 import { getDb } from "./db";
 import { countIndexAdditions, createBoardProof, createDrizzleJobsIndexStore, createJobsIndex, type JobsIndexContext } from "./jobsIndex";
+import { JOBS_INDEX_SEED } from "./jobsIndexSeed";
 import { fetchGuardedText, type GuardedFetchFailure, type GuardedFetchResult, type GuardedTextResult } from "./jobSources/fetch";
 import type { JobRunContext } from "./scheduledJobRunner";
 
@@ -257,28 +258,11 @@ export function createPoliteBoardIo(base: BoardIo, robots: RobotsGate, guardOrPa
 export type SweepCandidate = JobsIndexCandidate & { origin: JobsIndexOrigin; nameTrusted: boolean };
 
 /**
- * Curated last-priority candidates: real companies and their official domains only. Nothing here asserts a
- * board; each is admitted only if a public board passes the D-424 (3) proof at check time.
+ * Curated last-priority candidates (JOBS-index-seed-global): real employers and their official domains only, proven
+ * boards first. Nothing here asserts a board; each is admitted only if a public board passes the D-424 (3) proof at
+ * check time. The list lives in ./jobsIndexSeed; it is re-exported so the sweep stays its one consumer.
  */
-export const JOBS_INDEX_SEED: readonly JobsIndexCandidate[] = [
-  { name: "Airbnb", domain: "airbnb.com" }, { name: "Figma", domain: "figma.com" }, { name: "Dropbox", domain: "dropbox.com" },
-  { name: "Robinhood", domain: "robinhood.com" }, { name: "Reddit", domain: "reddit.com" }, { name: "Pinterest", domain: "pinterest.com" },
-  { name: "Lyft", domain: "lyft.com" }, { name: "GitLab", domain: "gitlab.com" }, { name: "Cloudflare", domain: "cloudflare.com" },
-  { name: "Datadog", domain: "datadoghq.com" }, { name: "Twilio", domain: "twilio.com" }, { name: "Okta", domain: "okta.com" },
-  { name: "Asana", domain: "asana.com" }, { name: "Duolingo", domain: "duolingo.com" }, { name: "Instacart", domain: "instacart.com" },
-  { name: "Databricks", domain: "databricks.com" }, { name: "Ramp", domain: "ramp.com" }, { name: "Linear", domain: "linear.app" },
-  { name: "Vercel", domain: "vercel.com" }, { name: "Supabase", domain: "supabase.com" }, { name: "Plaid", domain: "plaid.com" },
-  { name: "Palantir", domain: "palantir.com" }, { name: "Spotify", domain: "spotify.com" }, { name: "Anthropic", domain: "anthropic.com" },
-  { name: "Notion", domain: "notion.so" }, { name: "Brex", domain: "brex.com" }, { name: "Gusto", domain: "gusto.com" },
-  { name: "Affirm", domain: "affirm.com" }, { name: "Airtable", domain: "airtable.com" }, { name: "Webflow", domain: "webflow.com" },
-  { name: "Samsara", domain: "samsara.com" }, { name: "Toast", domain: "toasttab.com" }, { name: "Monzo", domain: "monzo.com" },
-  { name: "Coursera", domain: "coursera.org" }, { name: "Elastic", domain: "elastic.co" }, { name: "HashiCorp", domain: "hashicorp.com" },
-  { name: "Cockroach Labs", domain: "cockroachlabs.com" }, { name: "Mixpanel", domain: "mixpanel.com" }, { name: "Amplitude", domain: "amplitude.com" },
-  { name: "Grammarly", domain: "grammarly.com" }, { name: "Zapier", domain: "zapier.com" }, { name: "Retool", domain: "retool.com" },
-  { name: "Scale AI", domain: "scale.com" }, { name: "Deel", domain: "deel.com" }, { name: "Chime", domain: "chime.com" },
-  { name: "Squarespace", domain: "squarespace.com" }, { name: "Postman", domain: "postman.com" }, { name: "Canva", domain: "canva.com" },
-  { name: "Wealthsimple", domain: "wealthsimple.com" }, { name: "Celonis", domain: "celonis.com" },
-];
+export { JOBS_INDEX_SEED };
 
 export type JobsIndexSweepStore = {
   countDailyAdditions(nowMs: number): Promise<number>;

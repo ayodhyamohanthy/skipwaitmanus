@@ -20,6 +20,9 @@ MOVED_SURFACES.add("components/requests/RequestStates.tsx");
 MOVED_SURFACES.add("pages/TrustPrivacy.tsx");
 // D-332: retained checkout recovery uses Goal primitives under D-048-K-kit-plans-legacy.
 MOVED_SURFACES.add("components/plans/PendingCheckoutReturn.tsx");
+MOVED_SURFACES.add("components/SeekerSignIn.tsx");
+MOVED_SURFACES.add("components/seeker-sign-in/PasswordForm.tsx");
+MOVED_SURFACES.add("components/seeker-sign-in/CheckEmailStep.tsx");
 // P0 (Nov 24): the job-link line draws a mismatch with the crimson GoalFieldError; it is rendered only by the moved
 // AskDrawer and Ask pages.
 MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
@@ -43,6 +46,10 @@ MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
 MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
 MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
+// ALERTS-ui (D-455, D-475): saved job searches on /alerts and the "Alert me" offer on job-title results, new and goal-native,
+// mounted only by the goal /alerts page and the moved Explore and /jobs results; switch ALERTS_DIGEST_ENABLED off.
+MOVED_SURFACES.add("components/alerts/SavedJobAlerts.tsx");
+MOVED_SURFACES.add("pages/explore/SaveSearchAlertButton.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
@@ -63,6 +70,15 @@ MOVED_SURFACES.add("components/admin/DiscoveredCompaniesView.tsx");
 MOVED_SURFACES.add("components/referrer/ReferralPacket.tsx");
 // LOC-typeahead (D-464): new Goal-native combobox shared by moved Explore and jobs views.
 MOVED_SURFACES.add("components/location/LocationPicker.tsx");
+// D-514: "Use my location", goal-native, mounted only by the moved Explore location box.
+MOVED_SURFACES.add("components/location/NearMeButton.tsx");
+// REFER-door (D-508 (2), D-511): the referrer's door and its four parts, new and goal-native
+// (GoalStaticFrame, GoalButton, GoalFilterChip and goal tokens only), mounted by nothing else.
+MOVED_SURFACES.add("pages/ReferDoor.tsx");
+MOVED_SURFACES.add("components/refer/PolicyCheck.tsx");
+MOVED_SURFACES.add("components/refer/RequestArt.tsx");
+MOVED_SURFACES.add("components/refer/MeritArt.tsx");
+MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

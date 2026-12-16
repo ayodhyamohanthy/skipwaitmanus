@@ -21,6 +21,17 @@ beforeEach(() => {
 afterEach(cleanup);
 
 describe("referral packet controls", () => {
+  it("offers the referrer's own honest answer to the form's relationship question, copyable like every field", async () => {
+    const answered = buildReferralPacket({
+      id: 601, status: "approved", referrerId: 77, candidateName: "Avery Lee", targetRoleUrl: null, pitch: null, vouchBasis: "profile_match",
+      attachments: [{ id: 9, fileName: "Avery_CV.pdf", url: "/api/documents/9" }],
+    }, 77);
+    render(<ReferralPacket packet={answered} />);
+    expect(screen.getByText("How do you know this person?")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy how do you know this person?" }));
+    await waitFor(() => expect(writeText).toHaveBeenCalledWith("Profile match: I haven’t worked with them."));
+  });
+
   it("has labelled copy controls, selectable values and just one authorized résumé link", () => {
     render(<ReferralPacket packet={packet} />);
     expect(screen.getByRole("heading", { name: "Referral packet" })).toBeTruthy();

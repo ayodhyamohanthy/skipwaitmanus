@@ -9,7 +9,9 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, Goal
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
+import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
+import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
@@ -211,7 +213,9 @@ export default function GoalReferrerHome() {
       ? { reason: "Review the referral requests waiting for you.", href: "/queue", label: "Open referral queue" }
       : view?.paused
         ? { reason: "Your referral queue is paused. Update your preferences when you are ready.", href: "/referrer-setup", label: "Review referral settings" }
-        : { reason: "Set your roles and monthly capacity so people can find the right referrer.", href: "/referrer-setup", label: "Set referral preferences" };
+        : view?.hasPreferences
+          ? null
+          : { reason: "Set your roles and monthly capacity so people can find the right referrer.", href: "/referrer-setup", label: "Set referral preferences" };
 
   return (
     <main data-skipwait-screen="referrer-home" data-goal-page="referrer-home" className="g-scope mx-auto w-full max-w-[1120px] bg-g-canvas px-4 py-6 font-g-sans text-g-ink gdesk:px-8 gdesk:py-8">
@@ -243,8 +247,12 @@ export default function GoalReferrerHome() {
           </>
         ) : (
           <>
-            <GoalNextStep reason={nextStep.reason}>
-              <GoalButton variant="primary" touch="large" asChild><Link href={nextStep.href}>{nextStep.label}</Link></GoalButton>
+            <GoalNextStep reason={nextStep?.reason ?? "Your referral preferences are saved. You can update them whenever you need."}>
+              {nextStep ? (
+                <GoalButton variant="primary" touch="large" asChild><Link href={nextStep.href}>{nextStep.label}</Link></GoalButton>
+              ) : (
+                <Link href="/referrer-setup" className="mt-3 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Edit referral settings</Link>
+              )}
             </GoalNextStep>
 
             {view.reverifyDue ? <ReverifyNotice companyName={company?.name ?? "work"} daysLeft={view.reverifyDaysLeft} /> : null}
@@ -285,6 +293,8 @@ export default function GoalReferrerHome() {
                 )}
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
                 {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
+                {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
+                {REFERRER_DM_KIT_ENABLED ? <ReferrerDmKit companyName={company?.name ?? home.data?.access.domain ?? "your company"} /> : null}
                 <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Your private referral record">
                   <h2 className="text-g-label font-semibold text-g-ink">Your private record</h2>
                   <dl className="mt-3 grid grid-cols-2 gap-3">

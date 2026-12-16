@@ -33,8 +33,10 @@ export function prNumberOf(url) {
 /**
  * Board rows that may land now, with the branch and the CI-green head the board saw.
  * `rows` are statusBoard rows; `tasks` the task list; `prCi` maps a branch to its CI state ({ state, sha }).
+ * `branches` (the loader's branch facts, optional): PICKER-empty-landing, a pull request whose branch carries no
+ * file-changing commit beyond main (only picker markers and merges of main) never qualifies; PR #2418 landed that way.
  */
-export function autoLandCandidates({ rows, tasks, prCi, release = null }) {
+export function autoLandCandidates({ rows, tasks, prCi, release = null, branches = null }) {
   const byId = new Map((tasks ?? []).map(task => [task.id, task]));
   // D-212/D-376: a red live release holds every landing except its registered fix. Unknown adds no hold.
   const hold = releaseLandingHold(release);
@@ -48,6 +50,7 @@ export function autoLandCandidates({ rows, tasks, prCi, release = null }) {
     if (!number || !task || task.status === "done" || task.status === "owner") continue;
     const ci = prCi?.get?.(task.branch);
     if (ci?.state !== "green" || !/^[0-9a-f]{40}$/.test(ci.sha ?? "")) continue;
+    if (branches && branches.get(task.branch)?.work !== true) continue;
     out.push({ rank: levelRank(row.priority), candidate: { id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null } });
   }
   // PICKER-priority (D-509): the highest level lands first; board order is kept inside a level and for rows with none.

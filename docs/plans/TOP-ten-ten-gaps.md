@@ -219,12 +219,40 @@ claimed for this unmounted contract-only slice.
   1. `UNFURL-invite-links` (Tier 2, `todo`, dependsOn: `[]`) — `shared/inviteUnfurl.ts`, `shared/inviteUnfurl.test.ts`, `server/inviteUnfurlRoutes.ts`, `server/inviteUnfurlRoutes.test.ts`, `server/_core/index.ts`, `functions/refer/[companySlug]/[vanityAlias].ts`, `functions/fast/[linkCode].ts`, `functions/r/[token].ts`, `scripts/inviteUnfurlEdge.test.ts`, `AGENTS.md`.
   2. `UNFURL-invite-release` (Tier 2, `todo`, dependsOn: `["UNFURL-invite-links"]`) — flips `INVITE_UNFURL_ENABLED = true`, `curl` + crawler unfurl proof on `/refer/...`, `/fast/...` and `/r/...` verifying `noindex`, zero token consumption and zero PII leakage, 24 h Sentry watch.
 
+### Integration and verification (December 8, D-480 checked)
+
+The build also owns `shared/inviteUnfurlPage.ts`, `server/inviteUnfurlStore.ts`
+and its SELECT-only query tests, `functions/_middleware.ts`, and the existing
+server/client Sentry modules and privacy tests. These integrate the three Pages
+handlers with the mounted API, preserve `no-referrer` through outer middleware,
+and remove descriptor queries from captured exception/extra text. They add no
+provider, schema, environment variable or activation.
+
+The metadata reader returns listed company slug/name only. The original private
+link remains solely in the canonical and `og:url` destinations; preview text
+contains no participant, request, file or screen-name fields. Pages uses the
+fixed `API` service binding without visitor credentials, caps metadata at 4 KiB,
+and falls back within 2.5 seconds with private/no-store/noindex/no-referrer.
+`INVITE_UNFURL_ENABLED=false` retains the existing browser flow; the release row
+still owns enabled canonical crawling, claimability and its 24-hour watch.
+
+Red-first regressions reproduced middleware overriding `no-referrer` and descriptor
+secrets reaching actual server/client SDK transports. The 121-test focused run
+covers those repairs, route rate limits, malformed/oversized/slow dependencies,
+unchanged SPA scripts, strict projections, hashed invite lookup and SELECT-only
+SQL with no writes. `pnpm check`, `pnpm build`, migration lint, deploy-trigger
+coverage and token audit pass. The full local suite was stopped after failures in untouched picker-lock,
+clone-tidy and reasons-coach tests; it is not a passing gate. The two tooling
+suites were rerun separately to retain concrete diagnostics. Exact required CI
+must pass before landing; canonical enabled acceptance remains with the release.
+
+
 ---
 
 ## Feature 5: Privacy-safe ATS referral-confirmation proof via candidate-received ATS acknowledgement (`ATS-CONFIRM-*`, D-179, D-475)
 
 ### Why it is a 10/10 gap
-In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to technically validate completed referrals while noting that employer-admin Harvest/Lever API keys require HR partnership and over-broad HR read scopes. However, in real life, when an employee submits a referral in **Greenhouse, Lever, Ashby, Workday or SmartRecruiters**, the ATS immediately emails the candidate a standardized referral confirmation link/notice (or gives the employee an ATS referral confirmation ID / candidate portal URL on the employer's ATS domain). Today SkipWait only has an unverified click (`Mark as referred` / `I got the referral email`), and `D-179` requires distinguishing **"Reported by referrer"** from **"ATS-confirmed"** in UI and copy without ever risking HR credentials or over-broad data collection!
+In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to technically validate completed referrals without employer-admin keys or over-broad HR access. D-475 adds optional candidate-uploaded receipt evidence. No universal acknowledgement format, delivery or provider coverage is established: a generic application email or an ATS-domain link does not prove a referral. Unsupported or insufficient evidence stays self-reported. The product must distinguish **"Reported submitted by referrer"** from **"Confirmed from ATS referral receipt"**, without changing any lifecycle or money rule.
 
 - **Human (`docs/PSYCHOLOGY.md`):**
   1. **Who & when:** a seeker wondering whether their accepted referral was actually entered into the employer's ATS, and an honest referrer who wants clean proof they completed it.
@@ -233,15 +261,26 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 - **Invariants:**
   - Switch `ATS_RECEIPT_PROOF_ENABLED = false` (`shared/atsReferralProof.ts`).
   - Zero employer API keys, zero OAuth inbox read access, zero money/ledger coupling (D-038 / D-219 unchanged).
-  - Supports verifiable `.eml` DKIM-signed ATS referral-receipt upload (parsed & DKIM-verified in memory against known ATS sender domains `greenhouse.io`, `hire.lever.co`, `ashbyhq.com`, `myworkday.com`, `smartrecruiters.com` matching the request's company & candidate email, storing **only** the boolean verdict, ATS provider enum, header timestamp and SHA-256 message-id replay digest — **never** storing the raw email body!). Unconfirmed referrals display honestly as *"Reported submitted by referrer"* per D-179's product truth rule.
+  - The proposed `.eml` path verifies the original message in memory against the five packet-approved ATS sender roots (`greenhouse.io`, `hire.lever.co`, `ashbyhq.com`, `myworkday.com`, `smartrecruiters.com`). Confirmation also needs recognized signed referral content matching the request's company, verified candidate alias, job and accepting referrer. Only the boolean verdict, provider enum, signed header timestamp and SHA-256 message-id replay digest may persist; no raw message/body, address, URL, header or signature. Runtime verification and coverage remain unimplemented/unverified by the contracts row.
 - **Rows:**
   1. `ATS-CONFIRM-contracts` (Tier 1, `todo`, dependsOn: `[]`) — `shared/atsReferralProof.ts`, `shared/atsReferralProof.test.ts` (DKIM header + ATS domain + company/recipient match schemas, zero raw-body storage).
   2. `ATS-CONFIRM-backend-ui` (Tier 1, `todo`, dependsOn: `["ATS-CONFIRM-contracts"]`) — `drizzle/deploy/*_ats_referral_proofs.sql`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/atsReferralProof.ts`, `server/atsReferralProof.test.ts`, `server/privacyErasureSteps.ts`, `client/src/components/requests/AtsProofBadge.tsx`, `client/src/components/requests/atsProofBadge.test.tsx`, `docs/plans/GOAL_UI_COVERAGE.md`, `AGENTS.md`.
   3. `ATS-CONFIRM-release` (Tier 1, `todo`, dependsOn: `["ATS-CONFIRM-backend-ui"]`) — flips `ATS_RECEIPT_PROOF_ENABLED = true` after MySQL apply-twice, DKIM fixture verification (valid Greenhouse/Lever/Ashby/Workday `.eml` passes, forged/wrong-company `.eml` rejected), 1280/390 captures and 24 h Sentry watch.
 
+### ATS contract handoff (`ATS-CONFIRM-contracts`, D-179/D-475)
+
+- `shared/atsReferralProof.ts` exports the default-off switch, five provider/domain roots, truthful provenance copy, strict DKIM/evidence/request-context/decision/storage/status schemas and inferred types, plus `assessAtsReferralReceipt`. There are no existing runtime callers. The function is a pure match/projection over **trusted, parsed verifier output**, not a signature verifier, endpoint or write authority. Never accept its evidence/context objects from an upload JSON body or trust an incoming `Authentication-Results` claim.
+- The backend verifies the original bytes and DNS key, binds the exact parsed fields to that same signature, accepts only RSA-SHA256 or Ed25519-SHA256, verifies the complete body, refuses any `l=` body-length tag and requires singular signed From/To/Subject/Date/Message-ID fields. Repeated names in `h=` for oversigning remain allowed. [RFC 6376 §§8.2 and 8.15](https://www.rfc-editor.org/rfc/rfc6376#section-8.2) explain partial-body and extra-header attacks; schema fixtures are not cryptographic proof.
+- A provider-specific, tested parser must recognize referral submission, not just keywords or an application acknowledgement, and extract company, canonical job URL and credited referrer from protected content. It binds only exact directory domains and the authorized request participants' verified email aliases. Only email domains fold case; local parts, dots and plus tags remain exact. If any fact cannot be established, leave the referral self-reported. Receipts must fall between that request's acceptance and the server's current time.
+- Only `atsReferralProofRecordSchema` is eligible for durable receipt payload: `{ verified: true, provider, headerTimestamp, messageIdDigest }`. Refusals contain a closed non-PII reason and create no proof. Conversation status omits the digest and all participant/message data, and renders only after actual reported submission through the existing participant/access gate. No receipt changes completion, grant, timer, wallet, refund or reward state.
+- `ATS-CONFIRM-backend-ui` owns authenticated owner/request binding, bounded binary upload and parsing, original-header ambiguity checks, DNS/crypto deadlines, real signed/forged template fixtures, canonical job matching, and a transactionally globally unique digest. Compute SHA-256 from the signed Message-ID after unfolding/outer whitespace removal, never from an arbitrary uploaded header. Same-request retries return the existing proof; another request/person cannot reuse it. Own the migration-before-runtime, erasure, uncertain-response recovery and accepted-thread badge there; no raw bytes or parsed identity may reach storage, logs, telemetry or errors. Candidate-uploaded email verification is distinct from public job crawling; D-469's Workday crawler prohibition is unchanged.
+- Contract tests exercise match/refusal, schema privacy, serialization, protected-header/body rules, domain suffixes, all five providers and time boundaries. They do not verify `.eml` signatures, provider templates, database uniqueness, mounted UI or a live release. No dependency, schema, provider, money, legal or activation change belongs to this child. The retained backend/UI and release rows still owe those proofs; `ATS_RECEIPT_PROOF_ENABLED` remains false.
+
 ## Status
 
+- UNFURL-invite-links: GPT-6.1 Sol · e3cf — 2026-12-08 — [PR #2346](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2346), main `2241271122` integrated; 7 focused files / 92 tests, token audit, migration lint and deploy-trigger checks pass; local typecheck stopped without diagnostics and build stopped at 60 s, both unverified; [CI 48119751102](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48119751102) on takeover `f5bc573894`: typecheck, all unit shards/aggregate and production build pass, E2E fails unchanged `0137` line 313 / MySQL 3141 ([prerequisite #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), active owner ZCode GPT-6.1 Sol · 4c83); post-merge required CI and canonical release pending; switch off.
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
+- `ATS-CONFIRM-contracts`: MAKE GREEN takeover — GPT-6.1 Sol · b697 — 2026-12-08 — [PR #2256](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2256), current-main merge `2077258f44`; typecheck, unit shards, production build and CodeQL pass on exact CI run [48072833995](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48072833995), while E2E remains red before ATS code at inherited migration `0137_board_discovery.sql` (BUG-2366, owned by GPT-6.1 Sol · 5415). Switch stays off; backend/UI/release proof remains separate.
 - `AGENT-PAY-contracts`: landing pending — GPT-6.1 Sol · 2b29 — 2026-12-07 — [PR #2257](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2257), integration with main `42316d21e`; focused 3 files / 195 tests pass; full typecheck timed out at 300 s without diagnostics; protected CI/landing pending. Switch stays off.
 - AUTOFILL-contracts-backend: backend verified — GPT-6.1 Sol · 83c7 — 2026-12-06 — [PR #2262](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2262), integrated `7392e9dae`, [exact CI green](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47679838090); protected landing and UI/timing/canonical release acceptance pending. Picker report attempts failed; latest returned `STOP: authoritative ref refresh failed`, with no marker written; PR comments carry the delivered evidence.
 - CLARIFY-contracts: GPT-6.1 Sol · 6bf5, 2026-12-06 — takeover `40ecf8c7c`, main integration `f534cdf30`; 83 focused/config tests and scoped TypeScript passed (71 contract cases rechecked after the final code edit); full `pnpm check` timed out without diagnostics, exact required CI and backend/migration/UI/release unverified.

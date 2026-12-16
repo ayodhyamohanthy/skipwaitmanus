@@ -2,6 +2,7 @@
  * Refs #2087, #2326: start Explore's static page graph beside the app entry, avoiding a second download
  * waterfall on slow networks. Adapted from unpublished PR #2102, head a40b911e, with CSS and path validation.
  * Vite's manifest owns the graph; dynamic imports, fonts and images never become route preload hints.
+ * Refs #2344: the company shell also leaves out the landing-only font preloads.
  */
 import { z } from "zod";
 
@@ -10,6 +11,17 @@ export const VITE_MANIFEST_PATH = ".vite/manifest.json";
 /** Each module must match the public route's lazy import in client/src/App.tsx. */
 export const ROUTE_PAGE_MODULES = Object.freeze({
   "/explore": "src/pages/Explore.tsx",
+});
+
+/**
+ * Refs #2178: signed-in routes have no file of their own, so Cloudflare Pages served them the landing's index.html with
+ * no page hint, and on slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox, one round trip after another
+ * before its heading painted. Each route lists its lazy page modules in load order; App.tsx and each page's own lazy
+ * import must match (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
+ */
+export const SIGNED_IN_ROUTE_MODULES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
+  "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
 });
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
@@ -72,6 +84,19 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
   };
 }
 
+/** A route with several lazy levels: each level's static graph in load order, once per asset. */
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+  if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
+  const modules = new Set<string>();
+  const styles = new Set<string>();
+  for (const pageModule of pageModules) {
+    const files = pagePreloadFiles(manifest, pageModule, alreadyLoaded);
+    for (const file of files.modules) modules.add(file);
+    for (const file of files.styles) styles.add(file);
+  }
+  return { modules: Array.from(modules), styles: Array.from(styles) };
+}
+
 /** Vite emits double-quoted absolute asset URLs for the entry script, modulepreloads and stylesheets. */
 export function shellAssetFiles(html: string): Set<string> {
   return new Set(Array.from(html.matchAll(/(?:src|href)="\/(assets\/[^"]+)"/g), match => match[1]));
@@ -87,4 +112,15 @@ export function withPagePreloads(html: string, files: PagePreloadFiles): string 
   const links = modules.map(file => `<link rel="modulepreload" crossorigin href="/${file}" />`).join("")
     + styles.map(file => `<link rel="stylesheet" href="/${file}" />`).join("");
   return html.replace("</head>", () => `${links}</head>`);
+}
+
+/**
+ * Refs #2344: index.html preloads the landing's headline font for the landing's own LCP. Only the landing pages
+ * use it (`.sw-landing` in client/src/index.css), so on a company page those two files only take a slow phone's
+ * bandwidth from the stylesheet and the app script that every first paint waits for.
+ */
+const LANDING_FONT_PRELOAD = /[ \t]*<link\b[^>]*\brel="preload"[^>]*\bhref="\/brand\/landing\/fonts\/[^"]+"[^>]*>[ \t]*\r?\n?/g;
+
+export function withoutLandingFontPreloads(html: string): string {
+  return html.replace(LANDING_FONT_PRELOAD, "");
 }

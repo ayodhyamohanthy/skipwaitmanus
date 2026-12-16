@@ -22,8 +22,9 @@
 // without a database; the transaction boundary lives in catalogSyncStore.ts.
 
 import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
-import { assignJobLevel } from "../../shared/jobLevel";
+import { catalogJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { isPlaceholderLocation } from "../jobPlaces";
 import { captureServerError } from "../sentry";
 import type { JobRunContext, JobRunOutput } from "../scheduledJobRunner";
 import { fetchJobBoard, type FetchJobBoardResult, type NormalizedCatalogJob } from "./greenhouse";
@@ -96,7 +97,7 @@ export type CatalogSyncStore = {
  * refuse the board. The places, work mode, level and function were read from the provider's full text before the cut.
  */
 export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): CatalogJobUpsert {
-  const level = assignJobLevel({ title: job.title, description: job.snippet, url: job.applyUrl });
+  const level = catalogJobLevel(job);
   const fitted = fitCatalogFields(job);
   return {
     companyId: source.companyId,
@@ -104,11 +105,12 @@ export function toUpsert(source: CatalogSourceRow, job: NormalizedCatalogJob): C
     externalId: job.externalId,
     title: fitted.title,
     rawLocation: fitted.rawLocation,
-    locations: job.locations,
+    // "LOCATION", "TBD": a board's placeholder is no place to filter by (FIRSTVISIT-location-facets).
+    locations: job.locations.filter(location => !isPlaceholderLocation(location)),
     workMode: job.workMode,
     department: fitted.department,
     jobFunction: classifyJobFunction(`${job.title} ${job.department ?? ""}`),
-    level: level.level,
+    level,
     applyUrl: job.applyUrl,
     snippet: job.snippet,
     publishedAt: job.publishedAt,

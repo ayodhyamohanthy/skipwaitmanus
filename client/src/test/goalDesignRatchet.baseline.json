@@ -46,12 +46,6 @@
   ],
   "allow": [
     {
-      "file": "client/src/components/SeekerSignIn.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/alerts/SavedAlerts.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -83,18 +77,6 @@
     },
     {
       "file": "client/src/components/referrer/ClaimedReview.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/seeker-sign-in/CheckEmailStep.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/seeker-sign-in/PasswordForm.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"

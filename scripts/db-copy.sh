@@ -108,6 +108,17 @@ sandbox-ledger-check)
   echo "sandbox seeker identity confirmed"
   newq -D "$TARGET_DB" -e "START TRANSACTION READ ONLY; SELECT b.role, b.monthlyCycleKey, b.monthlyCreditsRemaining AS actual, COALESCE(SUM(t.tokenCount), 0) AS expected, b.monthlyCreditsRemaining - COALESCE(SUM(t.tokenCount), 0) AS delta FROM tokenBalances b LEFT JOIN tokenTransactions t ON t.userId = b.userId AND t.role = b.role AND t.sourceCycleKey = b.monthlyCycleKey AND (t.source = 'monthly_allowance' OR t.source LIKE 'banded:free:%') WHERE b.userId = 128 AND b.role = 'job_seeker' GROUP BY b.id, b.role, b.monthlyCycleKey, b.monthlyCreditsRemaining; ROLLBACK;"
   ;;
+session-revocations-check)
+  [ "$TARGET_DB" = skipwait ] || { echo "session-revocations-check requires TARGET_DB=skipwait"; exit 2; }
+  # D-437 prerequisite: metadata only. Never read session receipts, users, tokens or cookies.
+  newq -D "$TARGET_DB" -e "START TRANSACTION READ ONLY;
+    SELECT TABLE_NAME, TABLE_TYPE, ENGINE, TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sessionRevocations';
+    SELECT COLUMN_NAME, COLUMN_TYPE, CHARACTER_SET_NAME, COLLATION_NAME, IS_NULLABLE, COLUMN_DEFAULT, EXTRA, DATETIME_PRECISION, GENERATION_EXPRESSION FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sessionRevocations' ORDER BY ORDINAL_POSITION;
+    SELECT INDEX_NAME, NON_UNIQUE, SEQ_IN_INDEX, COLUMN_NAME, SUB_PART, INDEX_TYPE, IS_VISIBLE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='sessionRevocations' ORDER BY INDEX_NAME, SEQ_IN_INDEX;
+    SELECT t.CONSTRAINT_NAME, t.CONSTRAINT_TYPE, t.ENFORCED, c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t LEFT JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.TABLE_NAME='sessionRevocations' ORDER BY t.CONSTRAINT_NAME;
+    SELECT k.CONSTRAINT_NAME, k.COLUMN_NAME, k.ORDINAL_POSITION, k.REFERENCED_TABLE_SCHEMA=DATABASE() AS SAME_DATABASE, k.REFERENCED_TABLE_NAME, k.REFERENCED_COLUMN_NAME, r.UPDATE_RULE, r.DELETE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND k.TABLE_NAME='sessionRevocations' ORDER BY k.CONSTRAINT_NAME, k.ORDINAL_POSITION;
+    ROLLBACK;"
+  ;;
 verify)
   fail=0
   S_OLD=$(sig oldq "$OLD_NAME" | tr '\n' ' '); S_NEW=$(sig newq "$TARGET_DB" | tr '\n' ' ')

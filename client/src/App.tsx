@@ -50,6 +50,7 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -190,6 +191,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>

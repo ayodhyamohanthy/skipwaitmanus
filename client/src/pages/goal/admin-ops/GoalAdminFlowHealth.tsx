@@ -1,8 +1,5 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops): "See where the referral flow
-// needs work." The surface is read-mostly (D-048-admin.md §3), so the one next
-// step is the re-check that runs the same two GETs the kit page makes; every
-// section, figure and wording below stays as AdminFlowHealth.tsx shows it
-// (guardrail 1). Fixtures in the tests are synthetic.
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
+// aggregate reports. Domain review (D-490 A1) has its own read and action.
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
@@ -17,6 +14,7 @@ import { loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
+import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
 
@@ -24,9 +22,9 @@ export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." }
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
   const reach = useReachReport();
   // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
   const responseTime = useAdminCompanyResponseTime();
@@ -76,6 +74,8 @@ export default function GoalAdminFlowHealth() {
               ? <GoalStatus status="waiting" label={`${health.funnel.waitingForCoverage} waiting for coverage`} />
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
+
+          <UnmatchedCompanyDomains key={userId} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
 

@@ -26,6 +26,8 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { applySeo } from "@/lib/seo";
+import { countConfirmedVouch, readConfirmedAcceptance, recoverAcceptance } from "@/lib/vouchAcceptance";
+import type { VouchBasis } from "@shared/referralVouch";
 import { GoalOtpSignIn } from "./GoalOtpSignIn";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 
@@ -318,6 +320,8 @@ export default function GoalReferrer() {
   const [decision, setDecision] = useState<"" | "approved" | "passed">("");
   const [deciding, setDeciding] = useState(false);
   const [message, setMessage] = useState("");
+  // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry after an error keeps the choice.
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [activeDocument, setActiveDocument] = useState(0);
   const [inboxReady, setInboxReady] = useState(false);
   const [claimedRequest, setClaimedRequest] = useState<ClaimedCompanyRequest | null>(null);
@@ -381,19 +385,29 @@ export default function GoalReferrer() {
   }, [claimedRequest, employeeSignInEmail, go, hasClaimedRequestId, inboxError, inboxReady, isSignedIn, safeReturnTo, verified, view]);
 
   const decide = async (approved: boolean) => {
-    if (!claimedRequest || deciding) return;
+    if (!claimedRequest || deciding || (approved && !vouch)) return;
     setDeciding(true); setInboxError("");
     try {
-      await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined }) });
+      const result = await companyFetch(`/api/company-referrals/${claimedRequest.id}/review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ decision: approved ? "approved" : "declined", message: message.trim() || undefined, ...(approved && vouch ? { vouchBasis: vouch } : {}) }) });
+      if (approved) {
+        const confirmed = readConfirmedAcceptance(result);
+        if (!confirmed) throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
+        countConfirmedVouch(confirmed);
+      }
       setDecision(approved ? "approved" : "passed");
-    } catch (error) { setInboxError(error instanceof Error ? error.message : "We could not record this referral decision"); }
+    } catch (error) {
+      // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
+      const recovered = approved ? await recoverAcceptance(claimedRequest.id, path => companyFetch(path)) : null;
+      if (recovered) setDecision("approved");
+      else setInboxError(error instanceof Error ? error.message : "We could not record this referral decision");
+    }
     finally { setDeciding(false); }
   };
 
   if (decision) return <DecisionRecorded decision={decision} request={claimedRequest} onMessage={requestId => go(`/conversation/${requestId}?from=inbox`)} />;
 
   if (isSignedIn && verified && hasClaimedRequestId) {
-    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} onDecide={approved => { void decide(approved); }} />;
+    if (claimedRequest) return <ClaimedReview request={claimedRequest} activeDocument={activeDocument} setActiveDocument={setActiveDocument} message={message} setMessage={setMessage} deciding={deciding} error={inboxError} vouch={vouch} setVouch={setVouch} onDecide={approved => { void decide(approved); }} />;
     return (
       <ReviewFrame screen={inboxReady ? "referrer-review-unavailable" : "referrer-loading"} eyebrow="PRIVATE REVIEW" title="Private request" backHref="/inbox">
         <div className="mt-7 max-w-xl">

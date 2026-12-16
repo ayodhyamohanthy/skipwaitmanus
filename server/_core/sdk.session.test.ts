@@ -4,6 +4,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ getUserByOpenId: vi.fn(), revokeUserSessions: vi.fn() }));
 vi.mock("../db", () => mocks);
+vi.mock("./sessionRevocations", () => ({ isSessionChainRevoked: vi.fn(async () => false), revokeSessionChain: vi.fn(async () => {}) }));
 vi.mock("./env", () => ({ ENV: { cookieSecret: "test-secret-at-least-32-characters-long", appId: "skipwait-app" } }));
 import { decodeJwt, SignJWT } from "jose";
 import { sdk, type SessionPayload } from "./sdk";
@@ -127,9 +128,9 @@ describe("the session key (ssid)", () => {
     expect((await sdk.verifySession(await sdk.createSessionToken("user-1", { ssid: kept })))?.ssid).toBe(kept);
   });
 
-  it("reads back only the UUID shape", async () => {
-    expect((await sdk.verifySession(await forged({ ssid: "not-a-uuid" })))?.ssid).toBeUndefined();
-    expect((await sdk.verifySession(await forged({})))?.ssid).toBeUndefined();
+  it("rejects malformed explicit chains and derives a UUID only for a missing legacy chain", async () => {
+    expect(await sdk.verifySession(await forged({ ssid: "not-a-uuid" }))).toBeNull();
+    expect((await sdk.verifySession(await forged({})))?.ssid).toMatch(UUID);
   });
 });
 

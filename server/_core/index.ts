@@ -3,6 +3,7 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 
 initServerSentry();
@@ -58,8 +59,11 @@ import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
+import { warmJobPlaceResolver } from "../jobPlaces";
+import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
+import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
@@ -108,7 +112,7 @@ import { sendReferrerReviewEmail } from "../referrerReviewEmail";
 import { sendSlotOpenedAlertEmail } from "../slotOpenedAlertEmail";
 import { sendTransactionalEmail } from "../emailDelivery";
 import { workEmailOtpService } from "../workEmailOtp";
-import { createWorkosAuthRoutesRegistrar, currentWorkosSessionId, configuredWorkosClientId, resolveWorkosIdentity, workosConfigured } from "./workosAuth";
+import { createWorkosAuthRoutesRegistrar, currentWorkosSessionId, configuredWorkosClientId, registerGoogleOneTapRoutes, resolveWorkosIdentity, workosConfigured } from "./workosAuth";
 import { WorkOS } from "@workos-inc/node";
 import { registerAccountSessionRoutes } from "../accountSessions";
 import { registerAccountPreferenceRoutes } from "../accountPreferences";
@@ -118,6 +122,7 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
+import { registerCompanySlugRedirects } from "../companySlugAliases";
 import { registerReviewerLoginRoutes } from "./reviewerLogin";
 import { sessionRenewal } from "./sessionRenewal";
 import { registerPaymentRoutes, findRazorpayOrdersByReceipt, paypalConfigured, razorpayConfigured, razorpayOrderInPaise } from "../payments";
@@ -159,6 +164,7 @@ async function startServer() {
   // DB must never delay or crash boot; /api/health reports the flag as-is.
   // Recovery retries read-only validation with backoff until it passes.
   startSchemaReconcileRecovery();
+  warmJobPlaceResolver();
   // Managed deployments terminate TLS at a trusted reverse proxy. This lets
   // req.hostname and req.protocol reflect the canonical public host/protocol.
   // `true` stays intentional: the Worker (src/worker.ts, shared/clientIp.ts)
@@ -172,6 +178,8 @@ async function startServer() {
   app.set("trust proxy", true);
   app.disable("x-powered-by");
   app.use(globalSecurityHeaders);
+  // Crawler reads bypass sessions and activity observers; the route captures only closed errors.
+  registerInviteUnfurlRoutes(app);
   // Every API 5xx must reach Sentry and the owner, sign-in and webhooks included.
   app.use(httpErrorCaptureMiddleware);
   app.use(materialErrorAlertMiddleware);
@@ -243,6 +251,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // Referrer OTP-first login is a public surface, always registered.
   app.use("/api", sessionRenewal);
   registerReferrerOtpLoginRoutes(app);
+  registerGoogleOneTapRoutes(app);
   registerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
@@ -271,16 +280,22 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSearchRoutes(app, { search: universalSearch, reachWitness });
   // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
   registerReachRoutes(app, { resolveIdentity });
+  // JOBS-coverage-report: administrator-only aggregate stored-catalog snapshot, independent of reach collection.
+  registerJobsCoverageRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.
   registerPublicMcpRoutes(app, { search: universalSearch, getCompany: getCompanyDirectoryEntry, companyJobs: createPublicCompanyJobsReader() });
   // SEARCH-worldwide-company-jobs (D-423): a worldwide company's jobs from its public board; 404 while DISCOVERED_JOBS_ENABLED is false.
   registerDiscoveredJobsRoutes(app);
   registerLocationRoutes(app);
+  // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
+  registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
   // forwards it here: the sitemap's live reads come straight from the DB.
-  registerSitemapRoutes(app, { listJobs: publicCatalogJobs(db.listJobs), listCompanySlugs: async () => (await listCompanyDirectory()).companies });
+  // SEARCH-job-pages: the sitemap lists only real pages. Job URLs return once a job has its own path and its own
+  // server-rendered content, in a sitemap of their own.
+  registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
   // and then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test seeker).
@@ -464,6 +479,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // captured by Sentry (when configured) before the final handlers respond.
   app.use(markErrorReported);
   app.use(sentryErrorMiddleware);
+  // EXPLORE-clean-slugs: a retired /explore address 301s to the company's current one before the SPA answers.
+  registerCompanySlugRedirects(app);
   // development mode uses Vite, production mode uses static files
   if (process.env.NODE_ENV === "development") {
     // API catch-all: unmatched /api/* paths return JSON 404 instead of SPA HTML

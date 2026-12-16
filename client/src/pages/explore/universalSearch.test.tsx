@@ -121,6 +121,24 @@ describe("useUniversalSearch", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("does not turn an unavailable catalog into a no-match", async () => {
+    stub(200, answer({ catalogState: "unavailable" }));
+    const { result } = renderHook(() => useUniversalSearch("designer", true), { wrapper });
+    await waitFor(() => expect(result.current.status).toBe("ready"));
+    expect(result.current.noMatch).toBe(false);
+  });
+
+  it("carries truthful server copy after exactly one retry", async () => {
+    const fetchMock = stub(503, { error: "private server details" });
+    const { result } = renderHook(() => useUniversalSearch("designer", true), { wrapper });
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    expect(result.current.status).toBe("loading");
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 2_000 });
+    expect(result.current.errorMessage).toBe("Search hit a problem on our side. Try again in a moment.");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(result.current.noMatch).toBe(false);
+  });
+
   it("sends nothing while the switch is off", async () => {
     const fetchMock = stub(200, answer());
     const { result } = renderHook(() => useUniversalSearch("acme", false), { wrapper });
