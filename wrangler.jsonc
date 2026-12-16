@@ -10,6 +10,11 @@
   "workers_dev": false,
   "routes": [
     { "pattern": "skipwait.me/api/*", "zone_name": "skipwait.me" },
+    // skipwait.tech is the product's public site (2026-12-16); it reaches the same
+    // API and sitemap through its own zone.
+    { "pattern": "skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "www.skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "skipwait.tech/sitemap.xml", "zone_name": "skipwait.tech" },
     // The sitemap is served by the container (direct DB reads); Pages keeps its function as the fallback shape.
     { "pattern": "skipwait.me/sitemap.xml", "zone_name": "skipwait.me" }
   ],
