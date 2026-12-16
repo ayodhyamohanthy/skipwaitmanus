@@ -159,6 +159,8 @@ export const LANDING_ES: LandingContent = {
     cookieBody: "Las esenciales mantienen tu sesión iniciada. Las analíticas opcionales nos ayudan a mejorar: nunca se venden, nunca anuncios.",
     cookieAcceptAll: "Aceptar todas",
     cookieEssential: "Solo esenciales",
+    cookieEssentialOnly: "Solo cookies esenciales: mantienen tu sesión iniciada y el sitio funcionando.",
+    cookieDismiss: "Entendido",
     featuredOnLabel: "Destacado en",
     madeWithCare: "Hecho con cuidado, en beta.",
     referrerLink: "Puedo referir en mi empresa",
