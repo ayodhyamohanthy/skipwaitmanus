@@ -217,6 +217,15 @@ describe("the worldwide jobs lookup reads the board the official page proves", (
     expect((await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).state).toBe("none");
     expect(calls.some(url => url.includes("smartrecruiters"))).toBe(false);
   });
+  it("settles the lookup on none when the company's own robots.txt refuses our crawler (D-500)", async () => {
+    const { io, calls } = world({
+      "https://example.com/robots.txt": { status: 403 },
+      "https://www.example.com/robots.txt": { status: 403 },
+    });
+    expect(await detectCareersSite(example, { io, now: () => T0 })).toMatchObject({ state: "none", careersUrl: null });
+    expect(await lookupDiscoveredCompanyJobs(example, { io, now: () => T0, careersSite: true })).toMatchObject({ state: "none", source: null, jobs: [], total: 0 });
+    expect(calls).not.toContain("https://example.com/");
+  });
 });
 
 describe("the switch (CAREERS_SITE_ENABLED, off until SEARCH-careers-site-release)", () => {

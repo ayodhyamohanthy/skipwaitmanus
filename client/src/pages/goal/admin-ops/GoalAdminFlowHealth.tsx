@@ -17,11 +17,13 @@ import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
+  useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
@@ -136,6 +138,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>

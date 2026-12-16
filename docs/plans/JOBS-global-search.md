@@ -3,7 +3,8 @@
 **Owner, Dec 9 2026:** "end goal: i want all global jobs to be able to be fetched freely be it by search through company name or job title or url. like linkedin job search and filters".
 
 **Status:** registered by D-501. Order: after the P0 search rows (`docs/plans/P0-search-coverage.md`) and the P0 sign-in rows, ahead of the password and passkey rows.
-- JOBS-sources-review: research checkpoint — GPT-6.1 Sol · 7f9c — 2026-12-11 — [draft #2513](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2513) records [17-source permission evidence](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11); focused checks passed (5 tests, registry/scope); §4.1 acceptance OPEN pending governing terms, binary decision and required CI; no new source or reader approved.
+- JOBS-sources-review: [D-524 disposition ruling](SEARCH-job-sources.md#d-524-dispositions--2026-12-16) — unblock `ZCode DeepSeek · c90a` — 2026-12-16 — 17 evidence dispositions, zero new sources admitted; §4.1's original acceptance is explicitly amended. Documentation completion is upon protected merge; required CI and landing are tracked on the ruling PR. `JOBS-sources-readers` stays TODO and owes §4.2 permission closure before any new provider code or admission.
+- Historical checkpoints — GPT-6.1 Sol · 7f9c (2026-12-11, [draft #2513](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2513), `e0bad6126`) and GPT-6.1 Sol · 888f (2026-12-12, [draft #2542](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2542), `1b5981bf2`) preserve the [17-source evidence](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11) and its supplements; neither passed the original yes/permanent-no acceptance or approved a reader.
 
 ## 1. The person and the moment
 
@@ -71,12 +72,14 @@ D-501 moves every one of these up, in the order in section 5.
 - `docs/DECISIONS.md`
 - `docs/plans/assignments.json`
 
-**Work:** one ruling table for every remaining source. For each source:
-- robots.txt for the exact read path;
-- a quote and URL from its published terms, with the date read;
-- the public keyless endpoint, if any;
-- the ownership proof available (D-424 (3));
-- verdict: **yes** or **permanent no**.
+**Work and revised finite acceptance ([D-524](../DECISIONS.md), 2026-12-16):** one disposition for each of the 17 remaining source groups, preserving its dated evidence and making missing proof explicit:
+- robots.txt for the exact proposed read path, including redirects;
+- a quote, URL, read date and applicability scope from published terms, or the precise unresolved gap;
+- the documented public keyless interface, if verified;
+- the official employer-to-tenant ownership proof available (D-424 (3)), or what is missing;
+- binary **runtime admission: YES / NO**. YES requires all exact-interface access/reuse, robots, public/keyless and employer proofs. Explain NO as scoped **PERMANENT NO** for a proven forbidden/internal/auth-only proposal, or **NOT CLEARED** for incomplete/applicability evidence. HTTP errors, TLS failures, marketing terms and embeds alone prove neither a universal ban nor permission.
+
+D-524 **amends** the original demand that every negative be permanent; it does not claim that original acceptance passed. All 17 evidence dispositions plus the ruling complete this documentation review upon protected merge. **Zero new sources are admitted now.** Unfinished per-interface permission closure belongs to §4.2 before provider code or source admission; existing supported behavior and conditional own-domain `JobPosting` reads are unchanged.
 
 **Sources to rule on:**
 - iCIMS
@@ -97,23 +100,28 @@ D-501 moves every one of these up, in the order in section 5.
 - official public-sector employer feeds (for example USAJOBS for US federal jobs)
 - schema.org `JobPosting` found through Common Crawl on employers' own domains
 
-Aggregators are out by rule; do not review them. Record the verdicts as a new decision entry that names `JOBS-sources-readers`.
+Aggregators are out by rule; do not review them. D-524 records the dispositions and names `JOBS-sources-readers` as the owner of unfinished permission closure.
 
-**Research checkpoint — 2026-12-11; §4.1 acceptance OPEN.** The [17-category permission evidence table](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11) records dated source excerpts, exact-path robots/access observations and source-specific gaps; it does not satisfy the original **yes / permanent no** requirement above. Read receipt: `GPT-6.1 Sol · 7f9c`, main `82f16f0f82`, D-452/D-469/D-501/D-503/D-509/D-513, with `7544ac29e` as the earlier supported-source baseline; [coordination start](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617534391). Missing governing tenant terms and the [binary-acceptance question](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617883738) remain pending, with no answer claimed. No new decision or source approval is supplied; no new reader may start from this evidence-only checkpoint, even if its documentation carrier merges. The `JOBS-sources-readers` dependency is unchanged; the new decision entry, reader `syncedTo`, required CI and any live proof remain pending.
+**Historical research checkpoint — 2026-12-11.** The [17-category evidence table](SEARCH-job-sources.md#remaining-source-permission-evidence--2026-12-11) recorded excerpts, exact-path robots/access observations and gaps, leaving the original **yes / permanent no** acceptance open. Read receipt: `GPT-6.1 Sol · 7f9c`, main `82f16f0f82`, D-452/D-469/D-501/D-503/D-509/D-513, with `7544ac29e` as the supported-source baseline; [coordination start](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617534391). The [binary-acceptance question](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7617883738) was unanswered at that checkpoint. D-524 now answers the acceptance question and transfers missing proof to §4.2; it supplies no new source permission. The original evidence and its limits remain historical; required CI/protected landing belong to the ruling carrier, and reader/live proof remains separate.
 
 ### 4.2 `JOBS-sources-readers` (Tier 2; depends on `JOBS-sources-review`)
 
-One reader per "yes" source, reusing the existing pieces:
-- `server/jobSources/careerRead.ts`: robots, one request a second per host, named crawler, 429/403 backoff;
-- the D-424 (3) ownership proof;
-- the jobs-index admission.
+**TODO — permission closure, then permitted readers (D-524).** Zero current YES sources is not an empty completion of this row. It retains its review dependency and must finish the missing per-interface proof before any provider code or source admission.
+
+**Owns:** retain `server/jobSources/`, `server/careersSiteDetect.ts`, `server/discoveredJobBoards.ts` and this packet; add exactly `docs/plans/SEARCH-job-sources.md`, `docs/DECISIONS.md` and `docs/plans/assignments.json` for the proof transition. If a selected interface needs typed admission or caller changes beyond those owns, name the exact paths and register them under the normal scope protocol before editing; no blanket shared-runtime expansion.
+
+**Ordered work:**
+1. Follow D-503 (3) per system: the ATS's published public career-site feed; the employer's own careers pages and `JobPosting`/advertised sitemaps; official public-sector feeds; then the employer's own feed when it claims its page. Workday stays owner-only under D-503; all existing global exclusions stand. Common Crawl is URL metadata discovery only, never WARC/content or archive-as-permission.
+2. Before any job-list/detail request, close the exact interface's same-origin robots rules and redirect semantics, the applicable published terms for indexed fields versus summaries/full descriptions and commercial reuse, the documented public/keyless scope, and the official employer → tenant chain under D-424 (3). Record verbatim excerpts, URLs, read dates and unresolved conditions. Do not fetch jobs to test permission, probe after 403/429, or route around blocked legal pages. A promising alternate route is still NOT CLEARED until this proof is complete.
+3. Prove a viable D-503 contract: full pagination with no silent cap, removals on the next complete read, honest source publication/check dates and last-complete count, and an hourly cadence within the permitted limits. A last-30-days/four-hour feed or ten-job RSS window alone cannot establish parity. Record these limits before choosing a reader; test them with fixtures after admission proof.
+4. Before promoting any NOT CLEARED interface to YES, record its evidence and a **new scoped decision**, updating the source table and this row's `syncedTo` in the same change. Until then the new source must be denied before provider I/O. `server/jobSources/careerRead.ts` checks robots, pacing and backoff, **not terms**; that missing runtime terms check is not admission. Keep existing supported providers/conditional own-domain reads intact.
+5. Only then implement one reader per YES interface, reusing `careerRead`, the D-424 (3) proof and jobs-index admission. Supply fixtures for completeness, dates/counts and failures plus deny-before-I/O tests for prohibited or unproved routes; a failed read keeps the honest careers-link/request fallback. Complete ordinary integrated CI and applicable sandbox/canonical proof before release claims.
 
 Rules:
-- One commit per provider, each with fixtures and tests.
+- **One commit per provider**, each with fixtures and tests.
 - A reader inherits the existing jobs-index and careers-site switches; it adds no new switch.
-- `SMARTRECRUITERS`-style exclusions stay pinned by tests.
-
-If the review returns more than four yes verdicts, split this row into one row per provider (D-223).
+- `SMARTRECRUITERS`-style exclusions stay pinned by tests; no changes to Workday, SmartRecruiters, BambooHR, Rippling, LinkedIn, Indeed, Naukri, Glassdoor or aggregator exclusions.
+- More than four YES sources: split this row into one row per provider (D-223).
 
 ### 4.3 `JOBS-search-scale-migration` (Tier 1; additive SQL only)
 
@@ -255,6 +263,8 @@ Then the password and passkey rows.
 ## Status
 The D-501 and D-503 entries describe the work as it stood on their registration dates.
 
+- JOBS-search-scale-migration: takeover — Claude Code · 226f — 2026-12-16 — branch agent/queue/jobs-search-scale-migration-mirrors, draft [PR #2688](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2688) — 0155 Drizzle/reconcile mirrors: six nullable ASCII columns on `catalogJobs`, ordinary `catalog_jobs_dedupe_idx`, explicit FULLTEXT `catalog_jobs_title_fulltext` metadata (never a BTREE surrogate), read-only reconcile rejects missing columns/index or wrong type/prefix/visibility; the two catalog sync e2e fixtures now apply `0155_catalog_jobs_search.sql` so the migrated Drizzle model matches their tables (fixing the e2e journeys red); focused 397 tests, `pnpm check`/audits/build 0, full vitest 20,192 pass with 3 unrelated macOS `/var` flakes; PR CI rerun and landing pending.
+- JOBS-sources-readers: in progress — ZCode DeepSeek V4.1 Flash · ecdb — 2026-12-16 — branch agent/queue/jobs-sources-readers, D-524. Added `server/jobSources/sourceAdmission.ts`: one typed runtime admission registry (the eight providers supported before the review admitted; all 17 D-524 disposition groups NO with their scoped PERMANENT NO / NOT CLEARED reason and decision). `probeBoard`, `fetchJobBoard` and `readCareerBoard` now deny an unadmitted provider before any provider I/O (no robots.txt, page, feed or retry). Focused 9 files / 276 tests and `pnpm check` pass. Per-interface permission closure for the 17 NOT CLEARED/PERMANENT NO groups (no job requests to test permission) and any reader for a newly admitted interface remain; required CI and landing pending.
 - JOBS-url-any: in progress — Claude Code · 226f — 2026-12-16 — branch agent/queue/jobs-url-any, PR #2657. Pasted-link answer: canonical apply-URL catalog match, one permitted-board job read with its board queued for admission, own-domain JobPosting, forbidden-host company only from exact reviewed evidence or unambiguous link text (never fetched), otherwise nothing prefilled. Focused 270 tests pass, `pnpm check`/token audit/migration lint/deploy triggers/build 0; full vitest 19,771 pass with 3 unrelated macOS `/var` path failures (`branchHygiene`, `syncClone`, `syncTidy`); PR CI, main CI, deploys and live check pending.
 - JOBS-search-scale-migration: migration landed — Claude Code · 226f — 2026-12-16 — branch agent/queue/jobs-search-scale-migration, PR #2606 merged as d4529ed88. `0155_catalog_jobs_search.sql` adds the six nullable columns and the FULLTEXT-title/nonunique-dedupe indexes behind a complete read-only preflight; `scripts/catalogJobsSearchMigration.test.ts` 6/6; `e2e/catalog-jobs-search-migration.{e2e,fixture,config}.ts` 21/21 on MySQL 8.0.46; local `e2e-server prepare` applied 84 then 0 (`apply 0155…`, `skip 0155…`) with only the expected extra-column warnings. PR CI green including e2e journeys; main CI green on d4529ed88 (earlier `ffa8a496a` CI red was an unrelated flaky route test); Deploy API 49688476079 `migrate-db`: `apply 0155_catalog_jobs_search.sql`, `migration gate passed: 1 applied`, deploy green; live `RUNTIME CONVERGED: release=d4529ed882d6 state=ready direct_origin=closed`. `pnpm check`, token audit, migration lint, deploy triggers, decision-id check, scope-check and `pnpm build` 0; full vitest 19,251 pass with only unrelated flakes green in isolation or the macOS `/var` syncTidy case. Remaining work moves to fresh carrier (D-373 (6)): the `drizzle/schema.ts` and `server/schemaReconcile.ts` mirrors preserving explicit FULLTEXT metadata; the row stays todo.
 - JOBS-search-scale-migration: takeover — Claude Code · 226f — 2026-12-15 — branch agent/queue/jobs-search-scale-migration — takes over the quiet claim; no SQL yet. §4.3 now reserves 0155 because 0154 landed for RULES-migration (`a61ab2fa5`); 0155 is free on main and every published origin branch.
