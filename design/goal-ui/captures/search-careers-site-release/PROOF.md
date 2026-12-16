@@ -351,3 +351,28 @@ Per-process cache: one check per viewed company per container per 24 h (125 read
 Local gate on merged tree: focused 10 files / 241 tests, `tsc --noEmit` 0, `pnpm build`
 0, token audit OK (592 files), migration lint OK, deploy triggers OK.
 Full suite, required CI, deploy, 1280/390 captures and the 24 h watch follow the PR.
+
+## December 16 DeepSeek 4.1 Flash · 119b — takeover and switch-on pin repairs
+
+Took over `agent/queue/search-careers-site-release-complete` from ZCode · 71bf;
+salvaged the uncommitted PROOF.md (`11f2d020e`) and merged main `37fb47b05` /
+`eb1a4d803` (`107d6b88d`, `ea6decf1f`). Full CI on PR #2709 found two switch-on
+interactions the focused run missed:
+
+- `server/jobSources/careerBoards.test.ts` (Swiggy): robots.txt answering 403 made
+  the careers-site check report degraded and turned the settled `none` lookup back
+  into endless `degraded`. `server/careersSite.ts` now treats a robots.txt that
+  definitively refuses our crawler or redirects away as nothing to read here
+  (D-500), while page-stage failures and the one-hour host backoff stay degraded
+  and uncached (pinned by `server/careersSite.release.test.ts`). New regression
+  test in `server/careersSite.test.ts`.
+- `e2e/company-jobs.e2e.ts`: the synthetic preview now answers the new
+  `GET /api/careers-site` read with `careersUrl: null`.
+
+Re-verified: 7 focused suites / 110 tests pass (including `careerBoards.test.ts`
+and `careersSite.release.test.ts`), `pnpm check` 0, `pnpm build` 0, token audit,
+migration lint, deploy triggers and `git diff --check` pass. Local full suite:
+20,248 passed, 4 failed in one parallel run; `profileRoutes.test.ts`,
+`accountSessions.test.ts` and `adminActivity.test.ts` pass individually (the
+PR's exact-head CI is the authoritative full run). Manual e2e needs the CI MySQL
+service; PR CI runs it.
