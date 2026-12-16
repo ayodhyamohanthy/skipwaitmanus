@@ -30,6 +30,7 @@ import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchC
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -369,6 +370,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <li key={message.id} className="border-b border-g-hairline py-3">
                     <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : asker}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
                     <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                    {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                   </li>
                 );
               })}
@@ -387,6 +389,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
                 </div>
                 {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
               </form>
             ) : null}
           </section>
