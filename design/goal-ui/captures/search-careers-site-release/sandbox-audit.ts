@@ -52,6 +52,7 @@ const companies = z.array(companySchema).parse([
   { name: "Zendesk", domain: "zendesk.com", intendedExample: "restricted board linked-unread" },
   { name: "WP Engine", domain: "wpengine.com", intendedExample: "restricted board linked-unread" },
   { name: "XWP", domain: "xwp.co", intendedExample: "restricted board linked-unread" },
+  { name: "Neutrinos", domain: "neutrinos.com", intendedExample: "official careers link; Keka tenant linked-unread (D-496)" },
   { name: "Example", domain: "example.com", intendedExample: "none" },
 ]);
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
