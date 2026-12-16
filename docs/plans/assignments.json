@@ -19819,6 +19819,25 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-527",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PRIVACY-azure-processor",
+      "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
+      "tier": 1,
+      "lane": "privacy-azure-processor",
+      "branch": "agent/queue/privacy-azure-processor",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "D-527 (owner, Dec 16): add \"Microsoft Azure stores account and referral data in our database;\" after the Cloudflare clause in the §05 provider paragraph, set updated to 16 Dec 2026, pin the clause and placement in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-526",
       "status": "todo",
       "epic": "ROADMAP",
