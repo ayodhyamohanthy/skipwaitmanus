@@ -68,6 +68,7 @@ Receiver implementation uses the existing Goal screens and preview service. Exte
 
 ## Status
 
+- EXTENSION-mv3-package: in progress — DeepSeek V4.1 Flash · 4d7b — 2026-12-16 — [PR #2648](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2648) commit `87b5cdca3`: `extension/` MV3 popup (activeTab-only manifest, sanitized host/path preview, one black commit to `https://skipwait.me/start?jobUrl=…&src=ext`, fallback to company search, retry/error states, en/es/pt-BR copy) and deterministic `scripts/build-extension.mjs` for Chromium and Firefox targets. 57 focused tests, 108 with scope/queue suites, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; ZIP SHA-256 identical across three timezones. Unpacked Chromium through the live receiver, store captures/listing and founder upload remain with `EXTENSION-refer-me` / `EXTENSION-store-publish`; exact PR CI pending.
 - EXTENSION-mv3-package: in progress — GPT-6.1 Sol · ecd3 — takeover 2026-12-12 — main `f8d59f2608` integrated by `4275c5cf26`; dedicated popup DOM-test ownership and entry bundle contract added; runtime, tests, browser and CI still unverified.
 - EXTENSION-mv3-package: historical contribution — ZCode GPT-6.1 Sol · e98c — 2026-12-11 — package acceptance contract recorded at `6f802801b9`; runtime, tests, browser and CI unverified.
 - Packet written and split into `EXTENSION-handoff`, `EXTENSION-mv3-package`, `EXTENSION-refer-me` (QA + store kit) and `EXTENSION-store-publish` (`owner` fee/upload step) (D-475) — Claude Code — 2026-12-05.
