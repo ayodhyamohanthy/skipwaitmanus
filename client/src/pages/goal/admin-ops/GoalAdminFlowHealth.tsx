@@ -136,6 +136,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>

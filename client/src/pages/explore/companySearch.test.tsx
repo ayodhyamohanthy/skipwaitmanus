@@ -1042,3 +1042,28 @@ describe("explicit Explore reach selections", () => {
     expect(go).toHaveBeenLastCalledWith("/explore/wipro");
   });
 });
+
+describe("Enter and Find take the top company suggestion (AUDIT-first-minute-polish, B8)", () => {
+  it("pressing Enter opens the top suggested company instead of asking the visitor to pick", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
+    renderExplore();
+    const box = screen.getByRole("combobox", { name: "Search companies" });
+    fireEvent.change(box, { target: { value: "alpha" } });
+    await screen.findByRole("listbox", { name: "Company suggestions" });
+    fireEvent.keyDown(box, { key: "Enter" });
+    expect(go).toHaveBeenCalledWith("/explore/wipro");
+  });
+
+  it("Find is enabled and opens the top suggested company when the search answers with several companies", async () => {
+    flag.on = true;
+    stub(() => ({ status: 200, body: { companies: [searchRow("wipro"), searchRow("tcs")] } }));
+    renderExplore();
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "alpha" } });
+    await screen.findByRole("listbox", { name: "Company suggestions" });
+    const commit = screen.getByRole("button", { name: "Find your company" });
+    expect(commit.getAttribute("aria-disabled")).toBeNull();
+    fireEvent.click(commit);
+    expect(go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
+  });
+});

@@ -790,6 +790,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();
+      // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
+      // sheet then says "referral request" rather than inventing one.
+      const sentRoleTitle = jobSelection?.title ?? "";
       setDiscoveryPick(null);
       setPostSelection(null);
       setPostRuleAnswers([]);
@@ -802,6 +805,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
+        requestId: created.requestId,
+        roleTitle: sentRoleTitle,
+        // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
+        waitingForCoverage: created.waitingForCoverage,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
