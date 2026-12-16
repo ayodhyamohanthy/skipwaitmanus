@@ -220,11 +220,18 @@ export const groupHostedPageBindingSchema = z.strictObject({
 export type GroupHostedPageBinding = z.infer<typeof groupHostedPageBindingSchema>;
 
 export type GroupHostedPageState = "created" | "requested" | "succeeded" | "cancelled" | "acknowledged";
+export type GroupProviderInvoiceLineItem = Readonly<{
+  lineItemId: string; entityId: string | null; entityType: string;
+  quantity: number; amount: number; unitAmount: number | null;
+  discountAmount: number | null; taxAmount: number | null; pricingModel: string | null;
+  dateFrom: Date | null; dateTo: Date | null; subscriptionId: string | null;
+}>;
 export type GroupProviderInvoice = Readonly<{
   invoiceId: string; customerId: string; subscriptionId: string | null;
   status: "paid" | "posted" | "payment_due" | "not_paid" | "voided" | "pending";
   currency: "INR" | "USD"; total: number; amountPaid: number; amountDue: number;
   paidAt: Date | null; resourceVersion: number | null; paid: boolean;
+  lineItems: readonly GroupProviderInvoiceLineItem[]; lineItemsNextOffset: string | null;
 }>;
 export type GroupProviderSubscriptionItem = Readonly<{
   itemPriceId: string; itemType: "plan" | "addon" | "charge";
@@ -261,12 +268,20 @@ const hostedPageResponseSchema = z.object({
     }).nullish(),
   }),
 });
+const invoiceLineItemSchema = z.object({
+  id: providerValue(100), entity_id: providerValue(100).nullish(), entity_type: providerValue(50),
+  quantity: z.number().int().min(1).max(4_294_967_295), amount: groupPlanMinorSchema,
+  unit_amount: groupPlanMinorSchema.nullish(), discount_amount: groupPlanMinorSchema.nullish(),
+  tax_amount: groupPlanMinorSchema.nullish(), pricing_model: providerValue(50).nullish(),
+  date_from: providerDate.nullish(), date_to: providerDate.nullish(), subscription_id: providerValue(50).nullish(),
+});
 const invoiceResponseSchema = z.object({
   invoice: z.object({
     id: providerValue(50), customer_id: providerValue(50), subscription_id: providerValue(50).nullish(),
     status: z.enum(["paid", "posted", "payment_due", "not_paid", "voided", "pending"]),
     currency_code: groupPlanCurrencySchema, total: groupPlanMinorSchema, amount_paid: groupPlanMinorSchema,
     amount_due: groupPlanMinorSchema, paid_at: providerDate.nullish(), resource_version: providerResourceVersion,
+    line_items: z.array(invoiceLineItemSchema).min(1).max(500), line_items_next_offset: providerValue(1000).nullish(),
   }),
 });
 const subscriptionItemSchema = z.object({
@@ -327,14 +342,30 @@ function projectInvoice(invoice: z.infer<typeof invoiceResponseSchema>["invoice"
     resourceVersion: invoice.resource_version ?? null,
     // Status/amount facts only: never settlement proof until matched to the stored intent and buyer.
     paid: invoice.status === "paid" && invoice.amount_due === 0 && invoice.total > 0 && invoice.amount_paid >= invoice.total,
+    lineItemsNextOffset: invoice.line_items_next_offset ?? null,
+    lineItems: invoice.line_items.map(item => ({
+      lineItemId: item.id, entityId: item.entity_id ?? null, entityType: item.entity_type,
+      quantity: item.quantity, amount: item.amount, unitAmount: item.unit_amount ?? null,
+      discountAmount: item.discount_amount ?? null, taxAmount: item.tax_amount ?? null,
+      pricingModel: item.pricing_model ?? null, dateFrom: item.date_from ?? null,
+      dateTo: item.date_to ?? null, subscriptionId: item.subscription_id ?? null,
+    })),
   };
 }
 
-export async function retrieveGroupInvoice(credentials: ChargebeeSite, invoiceId: string): Promise<GroupProviderInvoice> {
+export async function retrieveGroupInvoice(
+  credentials: ChargebeeSite, invoiceId: string, lineItemsOffset?: string,
+): Promise<GroupProviderInvoice> {
   validatedReadCredentials(credentials);
   const id = providerValue(50).safeParse(invoiceId);
   if (!id.success) throw new GroupProviderRefusal("invalid_input", "Invalid Group provider invoice reference.");
-  const body = await readProvider(credentials, `/invoices/${idPath(id.data)}`, invoiceResponseSchema);
+  const query = new URLSearchParams({ line_items_limit: "300" });
+  if (lineItemsOffset !== undefined) {
+    const offset = providerValue(1000).safeParse(lineItemsOffset);
+    if (!offset.success) throw new GroupProviderRefusal("invalid_input", "Invalid Group provider invoice line-items offset.");
+    query.set("line_items_offset", offset.data);
+  }
+  const body = await readProvider(credentials, `/invoices/${idPath(id.data)}?${query.toString()}`, invoiceResponseSchema);
   if (body.invoice.id !== id.data) {
     throw new GroupProviderRefusal("invalid_response", "Provider invoice did not match the requested invoice.", 502);
   }

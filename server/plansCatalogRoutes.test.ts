@@ -107,6 +107,41 @@ describe("GET /api/plans/catalog", () => {
     expect(partial.body.plans.find((plan: { id: string }) => plan.id === "momentum").terms[0].available).toBe(false);
   });
 
+  it("answers inside the response deadline while the provider is still thinking", async () => {
+    const configured = { credentials: () => ({ environment: "test" as const, site: "fixture-deadline", apiKey: "fixture-key" }) };
+    clearPriceAvailabilityCache();
+    const startedAt = Date.now();
+    const answered = await request(appFor({ availableFor: undefined, ...configured, responseDeadlineMs: 60, lookup: () => new Promise(() => {}) }))
+      .get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(answered.status).toBe(503);
+    expect(answered.headers["cache-control"]).toBe("no-store");
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+  });
+
+  it("serves the last resolved round when the provider is still thinking at the deadline", async () => {
+    const configured = { credentials: () => ({ environment: "test" as const, site: "fixture-deadline-stale", apiKey: "fixture-key" }) };
+    clearPriceAvailabilityCache();
+    let lookupImpl: (credentials: unknown, itemPriceId: string) => Promise<unknown> = async (_credentials, itemPriceId) => {
+      if (itemPriceId === "skipwait_start_30d-INR") return { id: itemPriceId, status: "active", currency_code: "INR", price: 29_900, period_unit: "month", period: 1, item_type: "plan" };
+      return null;
+    };
+    const app = appFor({ availableFor: undefined, ...configured, responseDeadlineMs: 60, lookup: (c, id) => lookupImpl(c, id) as never });
+    const resolved = await request(app).get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(resolved.status).toBe(200);
+    expect(resolved.body.plans.find((plan: { id: string }) => plan.id === "start").terms[0].available).toBe(true);
+
+    // The provider now hangs, and the answers it gave are past their short "missing"
+    // TTL, so the route has to fall back to the round it resolved.
+    clearPriceAvailabilityCache();
+    lookupImpl = () => new Promise(() => {});
+    const startedAt = Date.now();
+    const stale = await request(app).get("/api/plans/catalog").set(EDGE_COUNTRY_HEADER, "IN");
+    expect(stale.status).toBe(200);
+    expect(stale.body.plans.find((plan: { id: string }) => plan.id === "start").terms[0].available).toBe(true);
+    expect(stale.headers["cache-control"]).toBe("no-store");
+    expect(Date.now() - startedAt).toBeLessThan(2_000);
+  });
+
   it("serves the last resolved availability - not a 503 - when a later probe round fails entirely", async () => {
     const configured = { credentials: () => ({ environment: "test" as const, site: "fixture-stale", apiKey: "fixture-key" }) };
     let lookupImpl: (credentials: unknown, itemPriceId: string) => Promise<unknown> = async (_credentials, itemPriceId) => {

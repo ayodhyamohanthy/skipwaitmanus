@@ -2,9 +2,10 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft, Bell } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
@@ -194,6 +195,16 @@ export function GoalShell({
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
+  // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
+  // that calls applySeo/applyPageTitle sets its own title; when it did not, the
+  // shell's page name is the fallback. The version is captured during this
+  // render, before children's effects run, so a title written in the same
+  // commit wins.
+  const versionAtRender = useRef(0);
+  versionAtRender.current = seoTitleVersion();
+  useEffect(() => {
+    applyShellTitle(pageTitle, versionAtRender.current);
+  }, [pageTitle]);
   return (
     <div
       data-testid="goal-shell"
@@ -283,7 +294,8 @@ export function GoalShell({
           {/* A detail screen's back arrow takes this door's place, so the bar fits a 320 px phone; every tab keeps it. */}
           {!verifiedReferrer && !app.backHref ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
         </span>
-        <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
+        {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
+        <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
           {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}

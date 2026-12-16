@@ -10,6 +10,7 @@ import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { currencyFractionDigits, formatBonus, type PublicBonus } from "@shared/referralBonus";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Keep every published referral bonus sourced and current." } as const;
 
@@ -46,6 +47,7 @@ type FormState = { amount: string; currency: string; upTo: boolean; scopeNote: s
 const emptyForm = (): FormState => ({ amount: "", currency: "INR", upTo: false, scopeNote: "", sourceUrl: "", checkedAt: new Date().toISOString().slice(0, 10) });
 
 export default function GoalAdminBonuses() {
+  useGoalPageTitle("adminBonuses");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const client = useQueryClient();
   const [selected, setSelected] = useState<AdminRow | null>(null);
