@@ -3300,7 +3300,7 @@
       "tier": 2,
       "lane": "ops-tick-heartbeat",
       "branch": "agent/queue/ops-tick-heartbeat",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-482",
       "dependsOn": [],
       "owns": [
