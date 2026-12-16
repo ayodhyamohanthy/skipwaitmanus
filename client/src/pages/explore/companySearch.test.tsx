@@ -70,7 +70,7 @@ const json = (status: number, body: unknown) => ({ ok: status >= 200 && status <
 type SearchAnswer = { status: number; body: unknown };
 /** D-394: /explore now reads GET /api/search; the legacy company body is wrapped into the universal answer so every existing pin keeps its meaning. */
 function universalAnswer(q: string, body: unknown): unknown {
-  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[] };
+  const legacy = body as { companies?: Array<Record<string, unknown>>; discovered?: unknown[]; discoveryState?: string; correctedQuery?: string; suggestions?: unknown[]; catalogState?: "ok" | "unavailable" };
   const companies = (legacy.companies ?? []).map(row => {
     const { openToReferrals: _drop, ...rest } = row;
     return { ...rest, referrerPresence: "none" };
@@ -86,7 +86,8 @@ function universalAnswer(q: string, body: unknown): unknown {
     ...(legacy.suggestions ? { suggestions: legacy.suggestions } : {}),
     jobLink: null,
     jobs: [],
-    catalogState: "unavailable",
+    // A healthy empty answer proves no-match; an unavailable catalog must opt in explicitly below.
+    catalogState: legacy.catalogState ?? "ok",
   };
 }
 function stub(search: (q: string, params?: URLSearchParams) => SearchAnswer | Promise<SearchAnswer>, directory: () => SearchAnswer | Promise<SearchAnswer> = () => ({ status: 200, body: DIRECTORY })) {
@@ -133,7 +134,7 @@ beforeEach(() => {
   go.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
 
 describe("the switch (dark in this test environment; production and preview builds resolve it through vite.typeahead-flag.ts)", () => {
   it("is false here: no VITE_COMPANY_TYPEAHEAD is set and vitest does not apply the vite.config define; main-branch builds ship it on after the 2026-11-18 release flip", async () => {
@@ -433,14 +434,20 @@ describe("switch on: typeahead on /explore", () => {
     expectNoQueryInEvents("tata");
   });
 
-  it("error: a failed search shows a retry line, the client filter still works, no event fires, and Try again re-runs the search", async () => {
+  it("error: a failed search retries once, keeps the client filter and offers manual recovery", async () => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
     let fail = true;
     const fetchMock = stub(() => (fail ? { status: 500, body: { error: "boom" } } : { status: 200, body: { companies: [searchRow("tcs")] } }));
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "tcs" } });
-    const alert = await screen.findByRole("alert");
+    await waitFor(() => expect(searchCalls(fetchMock)).toHaveLength(1));
+    expect(screen.getByTestId("company-search-loading")).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+    const alert = await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(alert.textContent).toContain("We couldn’t search companies.");
+    expect(alert.textContent).toContain("Search hit a problem on our side. Try again in a moment.");
+    expect(alert.textContent).not.toContain("Check your connection");
     const retry = within(alert).getByRole("button", { name: "Try again" });
     expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
     expect(screen.queryByRole("listbox")).toBeNull();
@@ -448,15 +455,46 @@ describe("switch on: typeahead on /explore", () => {
     expect(screen.queryByTestId("company-search-loading")).toBeNull();
     expect(events).toEqual([]);
     expectNoAvailabilityText();
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(Array(2).fill("/api/companies/search?q=tcs&typos=1"));
     fail = false;
     fireEvent.click(retry);
     await screen.findByRole("option", { name: "TCS" });
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=tcs&typos=1", "/api/companies/search?q=tcs&typos=1"]);
+    expect(searchCalls(fetchMock)).toEqual(Array(3).fill("/api/companies/search?q=tcs&typos=1"));
     expect(screen.queryByRole("alert")).toBeNull();
     expect(events).toEqual(["journey_company_suggested"]);
     expectNoAvailabilityText();
     expectNoQueryInEvents("tcs");
+  });
+
+  it.each([true, false])("fetch failure shows truthful copy after recovery fails (online %s)", async online => {
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(online);
+    const fetchMock = stub(() => { throw new TypeError("private transport details"); });
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    const alert = await screen.findByRole("alert", {}, { timeout: 2_500 });
+    expect(alert.textContent).toContain(online ? "Search hit a problem on our side. Try again in a moment." : "Check your connection and try again.");
+    if (online) expect(alert.textContent).not.toContain("Check your connection");
+    expect(searchCalls(fetchMock)).toHaveLength(2);
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(events).toEqual([]);
+    expectNoQueryInEvents("zzqx");
+  });
+
+  it("shows unavailable jobs without claiming the query has no match", async () => {
+    const fetchMock = stub(() => ({ status: 200, body: { companies: [], catalogState: "unavailable" } }));
+    renderExplore();
+    await screen.findByTestId("goal-directory-summary");
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
+    const status = await screen.findByTestId("company-search-catalog-unavailable");
+    expect(status.textContent).toContain("Job search is briefly unavailable.");
+    expect(screen.queryByTestId("company-search-no-match")).toBeNull();
+    expect(screen.queryByText("No matching companies yet")).toBeNull();
+    expect(events).toEqual([]);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
+    fireEvent.click(within(status).getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(searchCalls(fetchMock)).toHaveLength(2));
+    expectNoQueryInEvents("zzqx");
   });
 
   it("empty: a blank box asks nothing and shows no search state; an answer with no company shows the no-match path, with no availability text", async () => {
@@ -578,7 +616,7 @@ describe("switch on: search and directory filter stay distinct and truthful", ()
     renderExplore();
     await screen.findByTestId("goal-directory-summary");
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "zzqx" } });
-    await screen.findByRole("alert");
+    await screen.findByRole("alert", {}, { timeout: 2_500 });
     expect(document.body.textContent ?? "").not.toMatch(EMPTY_CLAIM);
     expect(screen.queryByTestId("company-search-no-match")).toBeNull();
     expect(events).toEqual([]);
@@ -617,14 +655,16 @@ describe("useCompanySearch states", () => {
     let fail = true;
     const fetchMock = stub(() => (fail ? { status: 503, body: {} } : { status: 200, body: { companies: [] } }));
     const { result } = renderHook(() => useCompanySearch("zeta", true), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 2_500 });
     expect(result.current.suggestions).toEqual([]);
     expect(result.current.noMatch).toBe(false);
+    expect(result.current.errorMessage).toBe("Search hit a problem on our side. Try again in a moment.");
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
     fail = false;
     act(() => { result.current.retry(); });
     await waitFor(() => expect(result.current.status).toBe("ready"));
     expect(result.current.noMatch).toBe(true);
-    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
+    expect(searchCalls(fetchMock)).toEqual(["/api/companies/search?q=zeta", "/api/companies/search?q=zeta", "/api/companies/search?q=zeta"]);
   });
 
   it("idle and sends nothing when the switch is off", async () => {
@@ -769,11 +809,13 @@ describe("invalid input (route 400) is not a connection failure", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     const { result } = renderHook(() => useCompanySearch("wip", true), { wrapper });
-    await waitFor(() => expect(result.current.status).toBe("error"));
+    await waitFor(() => expect(result.current.status).toBe("error"), { timeout: 2_500 });
+    expect(result.current.errorMessage).toBe("Search hit a problem on our side. Try again in a moment.");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     drop = false;
     act(() => { result.current.retry(); });
     await waitFor(() => expect(result.current.status).toBe("ready"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("switch on, /explore: an actual 400 shows no retry line, no paste-a-link, no event, and the client filter keeps working", async () => {

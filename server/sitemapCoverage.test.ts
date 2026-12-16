@@ -39,7 +39,7 @@ describe("sitemap.xml function at runtime", () => {
   it("lists live jobs and companies, stamped with the read outcome", async () => {
     vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
       const url = String(input);
-      if (url.endsWith("/api/jobs")) return new Response(JSON.stringify({ jobs: [{ id: 7, updatedAt: "2026-10-20T00:00:00Z" }] }), { status: 200 });
+      if (url.includes("/api/jobs/sitemap")) return new Response(JSON.stringify({ total: 1, page: 0, pageSize: 10000, jobs: [{ id: 7, lastmod: "2026-10-20" }] }), { status: 200 });
       if (url.endsWith("/api/companies")) return new Response(JSON.stringify({ companies: [{ slug: "wipro" }] }), { status: 200 });
       throw new Error(`unexpected fetch ${url}`);
     }));
