@@ -6,10 +6,20 @@
 // baseline still reads as unavailable, never estimated. Fixtures are synthetic.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { assertGoalPage } from "@/test/goalPageContract";
 import GoalAdminFlowHealth, { GOAL_PAGE } from "./GoalAdminFlowHealth";
+import type * as ReachModule from "@shared/reach";
+
+const { authState, reachSwitch } = vi.hoisted(() => ({
+  authState: { isSignedIn: true, userId: "admin-a", getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() },
+  reachSwitch: { enabled: false },
+}));
+vi.mock("@shared/reach", async importOriginal => ({
+  ...await importOriginal<typeof ReachModule>(),
+  get REACH_TELEMETRY_ENABLED() { return reachSwitch.enabled; },
+}));
 
 // SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
 const waitTime = vi.hoisted(() => ({ on: false }));
@@ -18,7 +28,6 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
   return { ...actual, get COMPANY_RESPONSE_TIME_ENABLED() { return waitTime.on; } };
 });
 
-const { authState } = vi.hoisted(() => ({ authState: { isSignedIn: true, getToken: vi.fn().mockResolvedValue("test-token"), openSignIn: vi.fn() } }));
 
 // SignInButton is deliberately absent: a page that wraps GoalButton in it nests
 // one <button> inside another, which only a real browser reports.
@@ -29,7 +38,7 @@ vi.mock("wouter", () => ({
   useSearch: () => "",
 }));
 
-beforeEach(() => { authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
+beforeEach(() => { reachSwitch.enabled = false; authState.isSignedIn = true; authState.getToken.mockResolvedValue("test-token"); });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); waitTime.on = false; });
 
 type Reply = { ok: boolean; status: number; url: string; json: () => Promise<unknown> };
@@ -201,6 +210,53 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     fireEvent.click(signIn);
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("independent search reach report", () => {
+  const start = new Date();
+  start.setUTCDate(start.getUTCDate() - (start.getUTCDay() + 6) % 7);
+  start.setUTCHours(0, 0, 0, 0);
+  const generatedAt = new Date(start.getTime() + 86_400_000).toISOString();
+  const reachReport = {
+    version: 1, generatedAt, weekStart: start.toISOString().slice(0, 10), weekEndExclusive: generatedAt,
+    collectionStartedAt: start.toISOString(), resolvedSearches: 4, reachableSearches: 1,
+    presentUnavailableSearches: 1, noReferrerSearches: 2, unknownSearches: 0,
+    reach: 0.25, reachLowerBound: 0.25, reachUpperBound: 0.25,
+    dailySignedInSearchers: [], outreachState: "ok", topCompaniesWithoutReferrers: [],
+  };
+
+  it.each(["health", "revenue"] as const)("still renders valid reach when %s fails, and shares re-check and retry", async failed => {
+    reachSwitch.enabled = true;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/reach?")) return reply(reachReport);
+      if (url.includes(failed === "health" ? "flow-health" : "revenue")) return reply({ error: "Other report unavailable" }, 503);
+      return reply(url.includes("flow-health") ? { health: HEALTH, baseline: BASELINE } : { revenue: REVENUE });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = renderPage(<GoalAdminFlowHealth />);
+    expect(await screen.findByText("1 / 4")).toBeTruthy();
+    expect(screen.getByText("25%")).toBeTruthy();
+    expect(screen.getByRole("alert").textContent).toMatch(/Other report unavailable/);
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(2));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(3));
+  });
+
+  it("keeps the single re-check busy until reach finishes after health", async () => {
+    reachSwitch.enabled = true;
+    const pending = Promise.withResolvers<Reply>();
+    const fetchMock = vi.fn(async (url: string) => url.includes("/reach?") ? pending.promise
+      : reply(url.includes("flow-health") ? { health: HEALTH, baseline: BASELINE } : { revenue: REVENUE }));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(within(nextStep()).getByRole("button", { name: "Re-checking…" }).getAttribute("aria-busy")).toBe("true");
+    await act(async () => pending.resolve(reply(reachReport)));
+    await screen.findByText("1 / 4");
+    expect(within(nextStep()).getByRole("button", { name: "Re-check the flow" }).getAttribute("aria-busy")).not.toBe("true");
   });
 });
 
