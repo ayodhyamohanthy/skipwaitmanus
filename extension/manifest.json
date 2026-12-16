@@ -3,7 +3,7 @@
   "name": "Refer me on SkipWait",
   "short_name": "Refer me",
   "version": "1.0.0",
-  "description": "Open any job posting in SkipWait with the link already filled in. Reads only this tab's URL when you click; nothing else is collected.",
+  "description": "Open any job posting in SkipWait with the link already filled in. Reads only this tab's URL on click; nothing else is collected.",
   "permissions": ["activeTab"],
   "icons": {
     "16": "icons/icon16.png",

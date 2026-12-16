@@ -254,6 +254,15 @@ describe("buildExtension", () => {
 });
 
 describe("source manifest pins", () => {
+  it("stays inside Chrome Web Store manifest field limits", () => {
+    const manifest = JSON.parse(readFileSync(join(SOURCE, "manifest.json"), "utf8"));
+    expect(manifest.description.length).toBeLessThanOrEqual(132);
+    expect(manifest.name.length).toBeLessThanOrEqual(45);
+    expect(manifest.short_name.length).toBeLessThanOrEqual(12);
+    expect(manifest.version).toMatch(/^\d+(?:\.\d+){0,3}$/);
+    expect(manifest.default_locale).toBeUndefined();
+  });
+
   it("requests only activeTab and declares no collection surfaces", () => {
     const manifest = JSON.parse(readFileSync(join(SOURCE, "manifest.json"), "utf8"));
     expect(manifest.permissions).toEqual(["activeTab"]);
