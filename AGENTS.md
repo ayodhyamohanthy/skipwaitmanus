@@ -690,6 +690,10 @@ trusted admission and refresh on main, so activation belongs to
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
+## Browser push integration (D-427/D-435)
+
+`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
