@@ -125,7 +125,7 @@ dependency or spending change.
 ## Status
 
 JOBS-neutrinos-board: source-policy checkpoint — GPT-6.1 Sol · 8d77 — 2026-12-11 — preserved `560f25b8e`, takeover `e097dccff`, integration `a6d26e83b`; Keka robots refusal and missing canonical fallback proven; fresh carriers retain release/Neutrinos acceptance, neither done.
-- JOBS-neutrinos-board: waiting on SEARCH-careers-site-release — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211, PR #2658 draft at `032055cd6`; Dec 16 live re-read matches the source-policy record (Keka disallowed data path, no JobPosting, no board/seed); focused source-policy guard added in `server/jobSources/seed.test.ts` (13/13 with `shared/jobSourceSeed.test.ts`), typecheck and scope clean. D-523 (PR #2670, main `aedc67c72`) returned `SEARCH-careers-site-release` to `todo`, so this row now waits on it; canonical Neutrinos link/jobs proof still unverified.
+- JOBS-neutrinos-board: done — b6a5c3772 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3721 — 2026-12-17 — source-policy guard (`server/jobSources/seed.test.ts`: no `go-neutrinos` seed, Keka not a catalog provider, robots-refused data path) and packet checkpoint; `SEARCH-careers-site-release` is done with `CAREERS_SITE_ENABLED = true` on main; live canonical proof in the December 17 resolution below; full gate on merged main `b8338d8ac` — `pnpm check`, token audit, migration lint, deploy triggers, scope-check and build pass, full vitest 20,614 pass with 3 macOS `/var` script-env failures plus 2 load-flaky tests that pass serially; exact-head CI, merge and deploy pending.
 
 ## December 16 re-verification (ZCode · 0374)
 
@@ -156,3 +156,13 @@ Focused guard added in `server/jobSources/seed.test.ts`: no seed entry for
 `go-neutrinos`, `keka` is not a catalog provider, and `permittedCareerRead`
 refuses the Keka data document through robots while reading only the allowed
 shell.
+
+## December 17 resolution
+
+`SEARCH-careers-site-release` is done on `main` and `CAREERS_SITE_ENABLED = true`
+(`shared/careersSite.ts`). Live canonical proof: `GET /api/careers-site?name=Neutrinos&domain=neutrinos.com`
+returns 200 with `careersUrl: https://www.neutrinos.com/careers/`; rendered
+`/explore/go-neutrinos` at 1280 and 390 shows the careers link and "No listed jobs
+we can read yet for Neutrinos. Its jobs may be on its own careers site.";
+`/jobs?q=Neutrinos` shows "0 roles match this search." No seed entry or Keka data
+request exists. PR #2658 carries the source-policy guard and this record.
