@@ -2079,7 +2079,7 @@
       "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
       "tier": 1,
       "lane": "auth-device-referrer",
-      "branch": "agent/queue/device-signin-referrer-passkeys-full",
+      "branch": "agent/queue/device-signin-referrer-passkeys-complete",
       "status": "todo",
       "syncedTo": "D-495",
       "dependsOn": [
@@ -2094,7 +2094,7 @@
         "client/src/pages/signIn.test.tsx",
         "docs/plans/DEVICE-SIGNIN-referrer.md"
       ],
-      "note": "Owner D-408, superseding D-333 (a). Referrer surfaces never offer personal email, social or password. D-475: PR #1754 landed policy helper only; moved to fresh carrier agent/queue/device-signin-referrer-passkeys-full to complete passkeyReferrer.ts routes, GoalReferrerCodeForm UI and loginRule/signIn tests behind REFERRER_PASSKEY_SIGNIN_ENABLED = false. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first.",
+      "note": "Owner D-408, superseding D-333 (a). Referrer entry never offers personal email, social or password. D-373 (6) continuation: PR #1754/#2175 landed the policy helper and session-projection checkpoints only; current main lacks server/_core/passkeyReferrer.ts routes and GoalReferrerCodeForm UI. Moved to fresh carrier agent/queue/device-signin-referrer-passkeys-complete to complete work-account WebAuthn routes/UI, exact-credential retirement, OTP renewal, 30-day freshness and cross-account/suspension negatives. REFERRER_PASSKEY_SIGNIN_ENABLED stays false. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. Preserve #1754/#2175 and every published checkpoint.",
       "epic": "D-172"
     },
     {
@@ -2218,7 +2218,7 @@
       "tier": 1,
       "lane": "audit-talent-own-employer",
       "branch": "agent/queue/audit-talent-own-employer",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
@@ -2318,7 +2318,14 @@
         "client/src/components/CookieConsent.tsx",
         "client/src/components/CookieConsent.test.tsx",
         "client/src/main.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "client/src/lib/clarityConfig.ts",
+        "vitest.setup.ts",
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "scripts/qa/bug-1948-explore-composer.mjs"
       ],
       "note": "Packet A5. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
