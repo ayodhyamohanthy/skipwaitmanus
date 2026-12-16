@@ -1,4 +1,5 @@
 import type { Express, Request } from "express";
+import { z } from "zod";
 import { findRazorpayOrdersByReceipt, razorpayConfigured, razorpayOrderInPaise, type ActivityInput } from "./payments";
 import { UNLOCK_CREDIT_PACKS, type UnlockCreditPackId } from "./db";
 
@@ -36,6 +37,10 @@ export type EmployerRouteDeps = {
   updatePartnerModule?: (moduleId: number, patch: PartnerModulePatch) => Promise<unknown>;
   listAllPartnerModules?: () => Promise<unknown[]>;
   listEmployerSpendHistory: (userId: number, limit?: number) => Promise<unknown[]>;
+  /** AUDIT-talent-own-employer (D-490 B6): the signed-in seeker's "hide me from" list for talent discovery. */
+  listSeekerTalentHides?: (seekerUserId: number) => Promise<unknown[]>;
+  addSeekerTalentHide?: (seekerUserId: number, input: { companyId?: number | null; companyName?: string | null; companyDomain?: string | null }) => Promise<unknown>;
+  removeSeekerTalentHide?: (seekerUserId: number, hideId: number) => Promise<{ removed: boolean }>;
   prepareUnlockCreditCheckout?: (input: { checkoutKey:string; userId:number; pack:UnlockCreditPackId; amount:number; currency:string }) => Promise<{id:number;intentId?:number;providerOrderId:string|null;providerReceipt:string;status:string;amount:number;currency:string;pack:UnlockCreditPackId;action:"bound"|"busy"|"blocked"|"create"|"reconcile";createLeaseOwner?:string|null}>;
   bindUnlockCreditProviderOrder?: (input:{intentId:number;orderId:string;amount:number;currency:string;leaseOwner?:string}) => Promise<unknown>;
   markUnlockCheckoutRequiresReview?: (intentId:number,reason:string)=>Promise<void>;
@@ -147,7 +152,7 @@ export function registerEmployerRoutes(app: Express, deps: EmployerRouteDeps) {
       const displayRef = req.params.displayRef; const seekerUserId = await deps.resolveEmployerTalentRef(gate.identity.account.id, displayRef);
       if (!seekerUserId) return res.status(404).json({ error: "Talent profile not found" });
       const result = await deps.spendEmployerUnlockCredit(gate.identity.account.id, seekerUserId);
-      if (!result.ok) { if (result.reason === "insufficient_credits") return res.status(402).json({ error: "Not enough unlock credits", credits: result.credits ?? 0 }); return res.status(409).json({ error: "Open an employer account before unlocking talent" }); }
+      if (!result.ok) { if (result.reason === "insufficient_credits") return res.status(402).json({ error: "Not enough unlock credits", credits: result.credits ?? 0 }); if (result.reason === "unavailable_talent") return res.status(404).json({ error: "Talent profile not found" }); return res.status(409).json({ error: "Open an employer account before unlocking talent" }); }
       record({ actorUserId: gate.identity.account.id, action: "employer.talent_unlocked", outcome: "success", resourceType: "profile_unlock", resourceId: displayRef, metadata: { remainingCredits: result.remaining } });
       if (!result.alreadyUnlocked) await deps.createNotification?.(seekerUserId, "referral", "An employer unlocked your profile", "An employer on skipwait.me unlocked your anonymized profile. You stay in control of contact requests.");
       res.status(result.alreadyUnlocked ? 200 : 201).json({ unlocked: true, remaining: result.remaining });
@@ -294,5 +299,51 @@ export function registerEmployerRoutes(app: Express, deps: EmployerRouteDeps) {
       record({ actorUserId: gate.identity.account.id, action: "admin.sponsorship_ended", outcome: "success", resourceType: "opportunity", resourceId: opportunityId });
       res.json({ sponsorship: result });
     } catch (error) { res.status(409).json({ error: error instanceof Error ? error.message : "We could not end this sponsorship" }); }
+  });
+
+  // AUDIT-talent-own-employer (D-490 B6): a seeker's "hide me from" list for anonymous employer talent discovery.
+  // Sign-in only (no employer role needed): any signed-in person may hide companies from talent searches.
+  const hideInputSchema = z.object({
+    companyId: z.number().int().positive().optional(),
+    companyName: z.string().trim().min(1).max(160).optional(),
+    companyDomain: z.string().trim().min(3).max(255).optional(),
+  }).strict();
+  const hideStore = async () => (await import("./db"));
+  app.get("/api/talent/hides", async (req, res) => {
+    try {
+      const gate = await requireIdentity(req);
+      if ("error" in gate) return res.status(gate.error.status).json(gate.error.body);
+      const list = deps.listSeekerTalentHides ?? (await hideStore()).listSeekerTalentHides;
+      res.set("Cache-Control", "private, no-store");
+      res.json({ hides: await list(gate.identity.account.id) });
+    } catch { res.status(500).json({ error: "We could not load your hidden companies" }); }
+  });
+  app.post("/api/talent/hides", async (req, res) => {
+    try {
+      const gate = await requireIdentity(req);
+      if ("error" in gate) return res.status(gate.error.status).json(gate.error.body);
+      const parsed = hideInputSchema.safeParse(req.body ?? {});
+      if (!parsed.success || (parsed.data.companyId === undefined && !parsed.data.companyName && !parsed.data.companyDomain)) return res.status(400).json({ error: "Choose a company to hide from" });
+      const add = deps.addSeekerTalentHide ?? (await hideStore()).addSeekerTalentHide;
+      const hide = await add(gate.identity.account.id, parsed.data);
+      record({ actorUserId: gate.identity.account.id, action: "talent.hide_added", outcome: "success", resourceType: "talent_hide" });
+      res.status(201).json({ hide });
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "We could not add this company";
+      res.status(message === "This company could not be found" ? 404 : 400).json({ error: message });
+    }
+  });
+  app.delete("/api/talent/hides/:hideId", async (req, res) => {
+    try {
+      const gate = await requireIdentity(req);
+      if ("error" in gate) return res.status(gate.error.status).json(gate.error.body);
+      const hideId = Number(req.params.hideId);
+      if (!Number.isInteger(hideId) || hideId <= 0) return res.status(400).json({ error: "Invalid company reference" });
+      const remove = deps.removeSeekerTalentHide ?? (await hideStore()).removeSeekerTalentHide;
+      const result = await remove(gate.identity.account.id, hideId);
+      if (!result.removed) return res.status(404).json({ error: "That hidden company could not be found" });
+      record({ actorUserId: gate.identity.account.id, action: "talent.hide_removed", outcome: "success", resourceType: "talent_hide", resourceId: hideId });
+      res.json({ removed: true });
+    } catch { res.status(500).json({ error: "We could not remove this company" }); }
   });
 }

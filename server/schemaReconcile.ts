@@ -1,7 +1,7 @@
 import { getTableName, is, SQL, sql } from "drizzle-orm";
 import { getTableConfig, MySqlColumn, MySqlDialect } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { userFeedback, feedbackScreenshotUploads, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources } from "../drizzle/schema";
+import { userFeedback, feedbackScreenshotUploads, feedbackScreenshotOperations, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources, seekerTalentHides } from "../drizzle/schema";
 import { GIVE_FEEDBACK_ENABLED } from "../shared/feedback";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
@@ -23,7 +23,7 @@ const feedbackSqlType = (value: string) => value.split(/('(?:''|[^'])*')/g).map(
 // Separate, explicitly optional group: these are contracts, not row consumers.
 // Do not add them to the always-required DESIRED_* groups or generalize their exemption.
 // The immutable deploy SQL is independently compared with every declaration in tests.
-export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbackStatusWrites].map(table => {
+const feedbackSchemaMetadata = (table: Parameters<typeof getTableConfig>[0]) => {
   const config = getTableConfig(table);
   const columns = config.columns.map((column, position) => {
     const fullType = column.getSQLType();
@@ -57,7 +57,9 @@ export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbac
       deleteRule: (key.onDelete ?? "restrict").toUpperCase(), updateRule: (key.onUpdate ?? "restrict").toUpperCase() };
   });
   return { name: config.name, columns, indexes, foreignKeys, checks: config.checks.map(check => ({ name: check.name, expression: feedbackSql(check.value) })) };
-});
+};
+export const FEEDBACK_SCHEMA = [userFeedback, feedbackScreenshotUploads, feedbackStatusWrites].map(feedbackSchemaMetadata);
+export const FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA = [feedbackScreenshotOperations].map(feedbackSchemaMetadata);
 
 interface FeedbackSchemaReader { execute(query: SQL): Promise<readonly [object, object]> }
 const feedbackInteger = z.union([z.number().int().nonnegative(), z.string().regex(/^\d+$/).transform(Number)]);
@@ -72,15 +74,21 @@ const feedbackForeignKeyRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAIN
   REFERENCED_TABLE_NAME: z.string(), REFERENCED_COLUMN_NAME: z.string(), ORDINAL_POSITION: feedbackInteger,
   DELETE_RULE: z.string(), UPDATE_RULE: z.string() });
 const feedbackCheckRow = z.strictObject({ TABLE_NAME: z.string(), CONSTRAINT_NAME: z.string(), ENFORCED: z.enum(["YES", "NO"]), CHECK_CLAUSE: z.string() });
-const feedbackNames = sql.join(FEEDBACK_SCHEMA.map(table => sql`${table.name.toLowerCase()}`), sql`, `);
 const feedbackSame = (left: string, right: string) => left.toLowerCase() === right.toLowerCase();
 
 // SELECT-only metadata validation; never queries feedback rows or issues DDL.
 // Every string column has explicit collation, so a utf8mb4 table may inherit any
 // utf8mb4 default. CHECK definitions are compared through a bounded AST grammar.
 export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: boolean = GIVE_FEEDBACK_ENABLED): Promise<Array<{ key: string; ok: boolean }>> {
+  return validateFeedbackSchemaGroup(db, FEEDBACK_SCHEMA, enabled);
+}
+export async function validateFeedbackUploadSettlementSchema(db: FeedbackSchemaReader, enabled: boolean = GIVE_FEEDBACK_ENABLED): Promise<Array<{ key: string; ok: boolean }>> {
+  return validateFeedbackSchemaGroup(db, FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA, enabled);
+}
+async function validateFeedbackSchemaGroup(db: FeedbackSchemaReader, schema: typeof FEEDBACK_SCHEMA, enabled: boolean): Promise<Array<{ key: string; ok: boolean }>> {
+  const feedbackNames = sql.join(schema.map(table => sql`${table.name.toLowerCase()}`), sql`, `);
   const [rawTables] = await db.execute(sql`SELECT TABLE_NAME,ENGINE,TABLE_TYPE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
-  const tables = z.array(feedbackTableRow).max(3).parse(rawTables);
+  const tables = z.array(feedbackTableRow).max(schema.length).parse(rawTables);
   if (tables.length === 0 && !enabled) return [];
   const [rawColumns] = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,ORDINAL_POSITION,DATETIME_PRECISION,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${feedbackNames})`);
   const columns = z.array(feedbackColumnRow).max(128).parse(rawColumns);
@@ -90,7 +98,7 @@ export async function validateFeedbackSchema(db: FeedbackSchemaReader, enabled: 
   const foreignKeys = z.array(feedbackForeignKeyRow).max(16).parse(rawForeignKeys);
   const [rawChecks] = await db.execute(sql`SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,t.ENFORCED,c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.CONSTRAINT_TYPE='CHECK' AND LOWER(t.TABLE_NAME) IN (${feedbackNames})`);
   const constraints = z.array(feedbackCheckRow).max(64).parse(rawChecks);
-  return FEEDBACK_SCHEMA.flatMap(expected => {
+  return schema.flatMap(expected => {
     const matching = tables.filter(row => feedbackSame(row.TABLE_NAME, expected.name)), actualTable = matching[0];
     const belongs = (row: { TABLE_NAME: string }) => feedbackSame(row.TABLE_NAME, expected.name);
     return [
@@ -500,6 +508,21 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   { table: "employerAccounts", createSql: `CREATE TABLE IF NOT EXISTS \`employerAccounts\` (\`id\` int AUTO_INCREMENT NOT NULL, \`userId\` int NOT NULL, \`companyName\` varchar(160) NOT NULL, \`billingEmail\` varchar(320) NOT NULL, \`credits\` int NOT NULL DEFAULT 0, \`budgetMonthlyUsdCents\` int NOT NULL DEFAULT 0, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`employerAccounts_id\` PRIMARY KEY(\`id\`))` },
   { table: "employerTalentRefs", createSql: `CREATE TABLE IF NOT EXISTS \`employerTalentRefs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`employerUserId\` int NOT NULL, \`seekerProfileUserId\` int NOT NULL, \`publicRef\` varchar(64) NOT NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT \`employerTalentRefs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`employer_talent_refs_public_unique\` UNIQUE(\`publicRef\`), CONSTRAINT \`employer_talent_refs_pair_unique\` UNIQUE(\`employerUserId\`,\`seekerProfileUserId\`), INDEX \`employer_talent_refs_scope_idx\` (\`employerUserId\`,\`publicRef\`))` },
   { table: "employerTalentIntroRequests", createSql: `CREATE TABLE IF NOT EXISTS \`employerTalentIntroRequests\` (\`id\` int AUTO_INCREMENT NOT NULL, \`employerUserId\` int NOT NULL, \`seekerProfileUserId\` int NOT NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT \`employerTalentIntroRequests_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`employer_talent_intro_pair_unique\` UNIQUE(\`employerUserId\`,\`seekerProfileUserId\`))` },
+  // AUDIT-talent-own-employer (0156, D-490 B6): a seeker's "hide me from" list. Additive, empty; no backfill.
+  { table: "seekerTalentHides", createSql: `CREATE TABLE IF NOT EXISTS seekerTalentHides (
+  id INT NOT NULL AUTO_INCREMENT,
+  seekerUserId INT NOT NULL,
+  companyId INT NULL,
+  companyKey VARCHAR(255) NOT NULL,
+  companyName VARCHAR(160) NOT NULL,
+  companyDomain VARCHAR(255) NULL,
+  createdAt TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (id),
+  UNIQUE KEY seeker_talent_hides_seeker_company_unique (seekerUserId,companyKey),
+  KEY seeker_talent_hides_company_idx (companyId),
+  CONSTRAINT seeker_talent_hides_seeker_fk FOREIGN KEY (seekerUserId) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT seeker_talent_hides_company_fk FOREIGN KEY (companyId) REFERENCES companies (id) ON DELETE RESTRICT
+)` },
   { table: "profileUnlocks", createSql: `CREATE TABLE IF NOT EXISTS \`profileUnlocks\` (\`id\` int AUTO_INCREMENT NOT NULL, \`employerUserId\` int NOT NULL, \`seekerProfileUserId\` int NOT NULL, \`unlockedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`creditsSpent\` int NOT NULL, CONSTRAINT \`profileUnlocks_id\` PRIMARY KEY(\`id\`))` },
   { table: "partnerModules", createSql: `CREATE TABLE IF NOT EXISTS \`partnerModules\` (\`id\` int AUTO_INCREMENT NOT NULL, \`partnerName\` varchar(160) NOT NULL, \`category\` ENUM('interview_prep','resume_vetting','skill_assessment','other') NOT NULL, \`headline\` varchar(255) NOT NULL, \`description\` text NOT NULL, \`targetRoles\` text, \`ctaLabel\` varchar(80) NOT NULL, \`ctaUrl\` varchar(1024) NOT NULL, \`isActive\` boolean NOT NULL DEFAULT true, \`impressions\` int NOT NULL DEFAULT 0, \`clicks\` int NOT NULL DEFAULT 0, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`partnerModules_id\` PRIMARY KEY(\`id\`))` },
   { table: "userFollows", createSql: `CREATE TABLE IF NOT EXISTS \`userFollows\` (\`id\` int AUTO_INCREMENT NOT NULL, \`followerUserId\` int NOT NULL, \`followingUserId\` int NOT NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, CONSTRAINT \`userFollows_id\` PRIMARY KEY(\`id\`), UNIQUE INDEX \`user_follows_pair_unique\`(\`followerUserId\`, \`followingUserId\`), INDEX \`user_follows_following_idx\`(\`followingUserId\`))` },
@@ -869,6 +892,21 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "bandedCheckoutIntents", column: "replayDeadline", definition: "TIMESTAMP NOT NULL" },
   { table: "bandedCheckoutIntents", column: "lastCheckedAt", definition: "TIMESTAMP NULL" },
   { table: "bandedCheckoutIntents", column: "fulfilledAt", definition: "TIMESTAMP NULL" },
+  // RULES-referrer-posts (0154, D-517): rules on a post and the answered rules version, answers and
+  // decline rule on a request. All nullable with no backfill; existing posts and asks keep today's flow.
+  { table: "companyOpportunities", column: "askRules", definition: "JSON NULL" },
+  { table: "companyOpportunities", column: "askRulesVersion", definition: "VARCHAR(64) NULL" },
+  { table: "referralRequests", column: "askRulesVersion", definition: "VARCHAR(64) NULL" },
+  { table: "referralRequests", column: "askRuleAnswers", definition: "JSON NULL" },
+  { table: "referralRequests", column: "declineRuleIndex", definition: "TINYINT NULL" },
+  // AUDIT-talent-own-employer (0156, D-490 B6): hide list columns; all nullable except the owner rows.
+  { table: "seekerTalentHides", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "seekerTalentHides", column: "seekerUserId", definition: "INT NOT NULL" },
+  { table: "seekerTalentHides", column: "companyId", definition: "INT NULL" },
+  { table: "seekerTalentHides", column: "companyKey", definition: "VARCHAR(255) NOT NULL" },
+  { table: "seekerTalentHides", column: "companyName", definition: "VARCHAR(160) NOT NULL" },
+  { table: "seekerTalentHides", column: "companyDomain", definition: "VARCHAR(255) NULL" },
+  { table: "seekerTalentHides", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -1043,6 +1081,13 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "bandedCheckoutIntents", name: "banded_intents_invoice_unique", columns: "`site`,`invoiceId`" },
   { table: "bandedCheckoutIntents", name: "banded_intents_reconcile_idx", columns: "`status`,`lastCheckedAt`,`createdAt`", nonUnique: true },
   { table: "bandedCheckoutIntents", name: "banded_intents_recovery_idx", columns: "`userId`,`site`,`createdAt`", nonUnique: true },
+  // D-517 (0154): one request per canonical person per post. A plain ask has a NULL opportunityId and
+  // MySQL allows many NULLs in a unique key, so today's asks are unaffected.
+  { table: "referralRequests", name: "referral_requests_opportunity_seeker_unique", columns: "`opportunityId`,`jobSeekerId`" },
+  // AUDIT-talent-own-employer (0156, D-490 B6): one hide row per seeker per company key.
+  { table: "seekerTalentHides", name: "PRIMARY", columns: "`id`" },
+  { table: "seekerTalentHides", name: "seeker_talent_hides_seeker_company_unique", columns: "`seekerUserId`,`companyKey`" },
+  { table: "seekerTalentHides", name: "seeker_talent_hides_company_idx", columns: "`companyId`", nonUnique: true },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1147,6 +1192,9 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "companySeoSnapshots", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
   { table: "sessionRevocations", column: "userId", referencedTable: "users", referencedColumn: "id" },
 
+  // AUDIT-talent-own-employer (0156, D-490 B6).
+  { table: "seekerTalentHides", column: "seekerUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "seekerTalentHides", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.
@@ -1435,8 +1483,13 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       checks.push(...await validateSessionRevocationsSchema(db));
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
-      if (GIVE_FEEDBACK_ENABLED || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
-        checks.push(...await validateFeedbackSchema(db));
+      const feedbackOperationsPresent = FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA.some(table => tables.has(table.name.toLowerCase()));
+      if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
+        // An operation receipt depends on the entire original group, even while off.
+        checks.push(...await validateFeedbackSchema(db, GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent));
+      }
+      if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent) {
+        checks.push(...await validateFeedbackUploadSettlementSchema(db));
       }
       if (REASONS_COACH_ENABLED || REASONS_COACH_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         checks.push(...await validateReasonsCoachSchema(db));
