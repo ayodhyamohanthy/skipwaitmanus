@@ -117,6 +117,8 @@ Uploads are checked for type, extension, magic bytes and size only (`server/docu
 
 This is structure checking, not antivirus.
 
+**Upload contract.** After authentication, `preparePrivateDocument` in `server/documentValidation.ts` takes the validated bytes from raw, data URL and opaque uploads or reassembled chunks before permanent storage. With the source switch `UPLOAD_ACTIVE_CONTENT_CHECK=false`, existing behavior continues. When enabled, it checks PDF and Word structure and re-encodes PNG and JPEG with `sharp` to remove metadata. Retries keep the same public metadata. No schema change or external service is needed.
+
 **Release:** turn the switch on after fixture tests and a live upload journey. Also report, without names, how many stored files would now fail.
 
 **Also from the full audit (3.B2), with a false-refusal check.** The auditor allowed "an `/OpenAction` that only sets the view" and required that clean exports pass. Both were lost in the relay, and both matter, because a wrong refusal tells an honest seeker "This file has macros or scripts":
@@ -205,4 +207,5 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
+- AUDIT-upload-active-content — done — DeepSeek V4.1 Flash · 803c — 2026-12-16 — merged main and finished the build on `agent/queue/audit-upload-active-content`: `preparePrivateDocument` checks PDF/Word structure and strips image metadata behind `UPLOAD_ACTIVE_CONTENT_CHECK=false` across all four upload routes (JSON, raw, opaque, chunked); 71 focused tests pass, `pnpm check`, design-token audit, migration lint, deploy triggers and `pnpm build` pass, full Vitest 19,318 passed (one pre-existing macOS `/private/var` path failure in `scripts/syncTidy.test.ts`, also failing on main). Release row `AUDIT-upload-active-content-release` remains for activation, live journey and stored-file count.
 - AUDIT-domain-family-routing: GPT-6.3 Astra · aa90 — Dec 13 2026 — integrated main in `1cb77ed6f` and wired listed-domain routing and the explicit admin hint on [#2535](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2535). CI, missed-referrer count, sandbox and release evidence pending. Claude Code · bc7f — Dec 15 2026 — took over the red carrier: the cap fixtures read the company-family `in (...)` filter, the queue source pin names the family filter, and BRIEF is back under 10 KB; CI, missed-referrer count, sandbox and release evidence pending.
