@@ -6,8 +6,8 @@ import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 /**
  * Sliding session renewal for every role (seeker, referrer, admin). A valid session
  * token older than a day is replaced with a fresh one on the next /api request, so an
- * active person stays signed in and an idle one is signed out after 30 days.
- * Never throws: a renewal failure leaves the current cookie working until it expires.
+ * active person stays signed in and an idle one is signed out after 365 days (D-437).
+ * Never throws: a renewal failure keeps the current cookie; authorization still checks durable revocation.
  */
 export async function sessionRenewal(req: Request, res: Response, next: NextFunction) {
   try {

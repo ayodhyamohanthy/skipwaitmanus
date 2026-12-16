@@ -61,6 +61,27 @@ describe("accepted referral packet", () => {
     }
   });
 
+  it("answers the form's 'How do you know this person?' with the referrer's own stored answer, after the job link", () => {
+    expect(buildReferralPacket({ ...source, vouchBasis: "known_work" }, 77)?.fields).toEqual([
+      { key: "name", label: "Full name", value: "Avery Lee" },
+      { key: "job", label: "Job link", value: source.targetRoleUrl },
+      { key: "relationship", label: "How do you know this person?", value: "I know their work." },
+      { key: "reasons", label: "Seeker’s reasons", value: "Built reliable services.\nLed an on-call rotation." },
+    ]);
+    expect(buildReferralPacket({ ...source, vouchBasis: "profile_match" }, 77)?.fields.find(field => field.key === "relationship")?.value).toBe("Profile match: I haven’t worked with them.");
+  });
+
+  it("never invents an answer for a legacy acceptance or an unknown stored value", () => {
+    for (const vouchBasis of [null, undefined, "friend"]) {
+      const packet = buildReferralPacket({ ...source, vouchBasis }, 77);
+      expect(packet?.fields.map(field => field.key)).toEqual(["name", "job", "reasons"]);
+    }
+  });
+
+  it("gives another referrer nothing, answer included", () => {
+    expect(buildReferralPacket({ ...source, vouchBasis: "known_work" }, 78)).toBeNull();
+  });
+
   it("rejects malformed sources and strict output additions", () => {
     expect(buildReferralPacket({ ...source, referrerId: null }, 77)).toBeNull();
     expect(buildReferralPacket({ ...source, candidateName: 5 }, 77)).toBeNull();

@@ -551,10 +551,12 @@ describe("MySQL sweep candidates", () => {
 });
 
 describe("jobs-index-sweep registration", () => {
-  it("runs hourly, last in the tick, and does nothing while switched off", async () => {
+  it("runs hourly, last in the tick, and once released reaches its store instead of skipping", async () => {
     const { SCHEDULED_JOBS } = await import("./scheduledJobRegistry");
     const job = SCHEDULED_JOBS[SCHEDULED_JOBS.length - 1];
     expect(job).toMatchObject({ name: "jobs-index-sweep", windowMs: 60 * 60_000, leaseMs: 10 * 60_000 });
-    await expect(job.run(run)).resolves.toEqual({ processed: 0, added: 0, failed: 0, skipped: "flag_off" });
+    // No database in a unit run: the released sweep fails the window visibly, never a silent "flag_off".
+    expect(process.env.DATABASE_URL).toBeUndefined();
+    await expect(job.run(run)).rejects.toThrow("jobs index: database unavailable");
   });
 });

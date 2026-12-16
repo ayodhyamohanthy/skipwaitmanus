@@ -1,13 +1,14 @@
 import { setRetryAfter } from "./retryAfter";
 import { ASK_RECONFIRM_ENABLED, askReconfirmBodySchema, askReconfirmParamsSchema, askReconfirmResponseSchema } from "../shared/askReconfirm";
 import { ASK_RECONFIRM_ERROR } from "../shared/moneyCopy";
-import { AskReconfirmError, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
+import { AskReconfirmError, VouchAnswerConflict, countWaitingPoolRequestsForReferrer as defaultCountWaitingPoolRequestsForReferrer, reconfirmWaitingAsk } from "./db";
+import { parseVouchBasis, VOUCH_REQUIRED_ERROR, type VouchBasis } from "../shared/referralVouch";
 import { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
 import { REQUEST_INBOX_LINK_ENABLED, publicScreenName, screenNameInputSchema, screenNameRefusalFor, type PublicReferralLinkPayload } from "../shared/requestInboxLink";
 import { ScreenNameRefusedError, screenNameRefusalStatus } from "./referrerScreenName";
 import { publicOutboundOrigin } from "./_core/authPostGuard";
 import { dispatchReferralReviewDeliveries } from "./referralReviewDispatch";
-import type { jobs } from "../drizzle/schema";
+import type { jobs, User } from "../drizzle/schema";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
 import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
@@ -21,12 +22,15 @@ import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "./otpPolicy";
 import { isPassReasonCode, passReasonSeekerLabel } from "../shared/passReasons";
 import { randomUUID } from "node:crypto";
 import { resolveTrustedClientIp } from "./_core/trustedClientIp";
+import { requestIp } from "./_core/passwordLimits";
+import { answerCodeLimit } from "./_core/otpCheckAnswer";
+import type { OtpVerifyResult } from "./workEmailOtp";
 import { createDecipheriv } from "node:crypto";
 import express, { type Express, type Request, type Response as ExpressResponse } from "express";
 import { validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
-import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, listReferrerThankYous } from "./db";
+import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
 import type { CreateCompanyReferralInput, ReferrerImpactSummary } from "./db";
 import { draftSmartReferralPitch } from "./ai";
 import { sendReferrerReviewEmail } from "./referrerReviewEmail";
@@ -56,11 +60,22 @@ import { REFERRER_SESSION_LOCAL } from "./referrerSessionGate";
 import { resolveAskNote } from "../shared/askNote";
 import { landedJourneyRequestSchema, type LandedJourneyRequest, type LandedJourneyState, type ReferrerThankYouWall } from "../shared/landedJourney";
 import { isOpportunityExpired, myOpportunitiesResponseSchema, opportunityAskSelectionSchema, OPPORTUNITY_TTL_MS } from "../shared/companyOpportunities";
+import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
+import type { OpportunityAskRules } from "../shared/opportunityAskRules";
+import {
+  checkOpportunityAskRules,
+  lastPosterOpportunityAskRules as storeLastPosterOpportunityAskRules,
+  listOpportunityAskRules as storeListOpportunityAskRules,
+  savePublishedOpportunityAskRules as storeSavePublishedOpportunityAskRules,
+  updatePosterOpportunityAskRules as storeUpdatePosterOpportunityAskRules,
+  withOpportunityAskRules,
+  type UpdatePosterAskRulesResult,
+} from "./opportunityAskRulesStore";
 import type { AskInviteMine } from "../shared/askInvites";
 import { registerAdminActivityRoutes, type ActivityListInput, type AdminActivityDeps } from "./adminActivity";
 import { registerAdminSupportRoutes } from "./adminSupportRoutes";
 
-type Account = { id: number; openId: string; role?: "user" | "admin" };
+type Account = Pick<User, "id" | "openId"> & Partial<Pick<User, "role" | "canonicalPersonId">>;
 type EmailAddress = { emailAddress: string; verification?: { status?: string } | null };
 type Identity = { account: Account; primaryEmail?: EmailAddress | null; emailAddresses?: EmailAddress[] };
 type Attachment = { id: number; fileName: string; mimeType: string; fileSize: number; fileKey?: string };
@@ -90,10 +105,12 @@ export type PrivateReferralRouteDeps = {
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
   getMyProfile?: typeof getMyProfile;
   getReferrerPreferences?: typeof getReferrerPreferences;
+  /** The monthly capacity read model that GET /api/referrer/home serves (FIRSTVISIT-referrer-settings-truth). */
+  getReferrerHome?: (userId: number) => ReturnType<typeof getReferrerHome>;
   getPrivateReferrerImpactSummary?: (userId: number) => Promise<{ reviewed: number; approved: number; introductions: number; interviews: number; offers: number }>;
   getReferrerImpactSummary?: (userId: number) => Promise<ReferrerImpactSummary>;
   getOwnedResumeAttachmentForPitch?: (userId: number, attachmentId: number) => Promise<{ id: number; fileKey: string; mimeType: string }>;
-  draftSmartReferralPitch?: (input: { companyDomain: string; targetRoleUrl: string; resumeUrl?: string; resumeMimeType?: string }) => Promise<string>;
+  draftSmartReferralPitch?: typeof draftSmartReferralPitch;
   getOrCreateReferralShareCard?: (userId: number, requestId: number) => Promise<{ shareToken: string; companyDomain: string; status: ReferralStatus; isActive: boolean }>;
   revokeReferralShareCard?: (userId: number, requestId: number) => Promise<{ revoked: boolean }>;
   getPublicReferralShareCard?: (shareToken: string) => Promise<{ companyDomain: string; status: ReferralStatus; inviteCode?: string | null } | undefined>;
@@ -153,8 +170,8 @@ export type PrivateReferralRouteDeps = {
   referredDeadlineEnabled?: boolean;
   lapseReferredTx: (tx: any, requestId: number, nowMs: number) => Promise<{ lapsed: boolean; reason?: string }>;
   getClaimedCompanyReferralDetail: (userId: number, requestId: number) => Promise<({ attachments: Attachment[] } & Record<string, unknown>) | undefined>;
-  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string }) => Promise<{ status: string }>;
-  oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; revision?: number; replayed?: boolean; reopened?: boolean }>;
+  reviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis }) => Promise<{ status: string }>;
+  oneClickReviewReferralRequest?: (userId: number, input: { requestId: number; decision: "approved" | "declined"; declineReason?: "role_not_a_fit" | "cannot_support" | "timing"; passReason?: string | null; reviewLinkToken?: string; vouchBasis?: VouchBasis }) => Promise<{ status: string; companyDomain: string; jobSeekerId?: number; declineReason?: string; revision?: number; replayed?: boolean; reopened?: boolean; vouchBasis?: VouchBasis | null }>;
   countRecentMessagesBySender?: (userId: number, since: Date) => Promise<number>;
   listReferralLedger?: () => Promise<Array<{ id: number; ref: string; status: string; company: string; jobTitle: string; jobLocation: string | null; seekerEmail: string | null; referrerEmail: string | null; createdAt: Date | string; updatedAt: Date | string }>>;
   getUserEmailById?: (userId: number) => Promise<string | null>;
@@ -172,7 +189,8 @@ export type PrivateReferralRouteDeps = {
   getActiveReferrerSlackWebhooks?: (referrerIds: number[]) => Promise<Array<{ referrerId: number; webhookUrl: string }>>;
   sendReferrerSlackDelivery?: (input: { to: string; companyDomain: string; reviewUrl: string }) => Promise<{ sent: boolean; reason: string }>;
   sendWorkEmailOtp?: (input: { email: string; ip?: string }) => Promise<{ sent: boolean; reason: string; retryAfterSeconds?: number }>;
-  verifyWorkEmailOtp?: (input: { email: string; code: string; ip?: string }) => Promise<boolean>;
+  /** The typed check (P0-email-code-server, D-491 (3)); a yes/no answer still works and maps to ok or wrong. */
+  verifyWorkEmailOtp?: (input: { email: string; code: string; ip?: string }) => Promise<boolean | OtpVerifyResult>;
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
@@ -190,6 +208,11 @@ export type PrivateReferralRouteDeps = {
   listMyCompanyOpportunities?: (userId: number, nowMs?: number) => Promise<unknown[]>;
   renewCompanyOpportunity?: (userId: number, opportunityId: number, nowMs?: number) => Promise<{ id: number; renewed: true; expiresAt: Date } | undefined>;
   closeCompanyOpportunity?: (userId: number, opportunityId: number) => Promise<{ id: number; closed: true } | undefined>;
+  /** RULES-referrer-posts (D-517): the poster's rules on a post. */
+  savePublishedOpportunityAskRules?: (opportunityId: number, rules: OpportunityAskRules) => Promise<string | null>;
+  updatePosterOpportunityAskRules?: (userId: number, opportunityId: number, rules: OpportunityAskRules) => Promise<UpdatePosterAskRulesResult>;
+  lastPosterOpportunityAskRules?: (userId: number) => Promise<{ rules: OpportunityAskRules; rulesVersion: string } | null>;
+  listOpportunityAskRules?: (opportunityIds: readonly number[]) => Promise<Record<number, { rules: OpportunityAskRules; rulesVersion: string }>>;
   recordActivity?: (input: { actorUserId?: number; action: string; outcome: "success" | "failure" | "denied"; resourceType?: string; resourceId?: string | number; companyDomain?: string; metadata?: Record<string, string | number | boolean | null | undefined> }) => Promise<void>;
   listMyUploadStarts?: (userId: number, since: Date) => Promise<Array<{ sessionId: string | null; clientUploadId: string | null; fileName: string | null; createdAt: Date }>>;
   listOperationalActivity?: (input: ActivityListInput) => Promise<unknown[]>;
@@ -380,17 +403,26 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try {
       const opportunities = await deps.listPublicCompanyOpportunities();
       const nowMs = Date.now();
-      const live = opportunities.filter(row => !isOpportunityExpired(wallRowExpiresAt(row), nowMs))
+      const open = opportunities.filter(row => !isOpportunityExpired(wallRowExpiresAt(row), nowMs));
+      // RULES-referrer-posts (D-517): the public wall JSON carries a post's rules and
+      // their version, readable without JavaScript (D-443). A rules read failure never
+      // hides the wall, and a post with no rules reads exactly as before.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const openIds = open.flatMap(row => { const id = (row as { id?: unknown } | null)?.id; return typeof id === "number" ? [id] : []; });
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = openIds.length ? await listRules(openIds).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({})) : {};
+      const live = open
         // The wall is a public read: map to the explicit card shape so owner
         // name/email/flag columns can never ride along, however the store row
         // was shaped. The poster projection arrives already opt-in-gated.
         .map(row => {
           const source = row as Record<string, unknown>;
+          const storedRules = typeof source.id === "number" ? rulesById[source.id] : undefined;
           return {
             id: source.id, companyDomain: source.companyDomain, kind: source.kind, roleTitle: source.roleTitle,
             targetRoleUrl: source.targetRoleUrl ?? null, location: source.location ?? null, compensation: source.compensation ?? null,
             walkInAt: source.walkInAt ?? null, walkInEndsAt: source.walkInEndsAt ?? null, createdAt: source.createdAt,
             expiresAt: source.expiresAt ?? null, isSponsored: source.isSponsored === true,
+            ...(storedRules ? { rules: storedRules.rules, rulesVersion: storedRules.rulesVersion } : {}),
             poster: (source.poster as { kind: string; firstName?: string } | undefined)?.kind === "firstName" && typeof (source.poster as { firstName?: unknown }).firstName === "string"
               ? { kind: "firstName" as const, firstName: (source.poster as { firstName: string }).firstName }
               : { kind: "anonymous" as const },
@@ -408,8 +440,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!identity) return res.status(401).json({ error: "Sign in to see your openings" });
       if (!deps.listMyCompanyOpportunities) return res.status(503).json({ error: "Your openings are unavailable right now" });
       const opportunities = await deps.listMyCompanyOpportunities(identity.account.id, Date.now());
+      // RULES-referrer-posts (D-517): an own post carries its stored rules when it has any,
+      // so MyOpenings shows them and can edit them. A rules read failure never hides the list.
+      const listRules = deps.listOpportunityAskRules ?? storeListOpportunityAskRules;
+      const ids = (opportunities as ReadonlyArray<{ id?: unknown } | null>).flatMap(post => (post && typeof post.id === "number" ? [post.id] : []));
+      const rulesById: Record<number, { rules: OpportunityAskRules; rulesVersion: string }> = ids.length ? await listRules(ids).catch((): Record<number, { rules: OpportunityAskRules; rulesVersion: string }> => ({})) : {};
       res.set("Cache-Control", "private, no-store");
-      res.json(myOpportunitiesResponseSchema.parse({ opportunities }));
+      res.json(myOpportunitiesResponseSchema.parse({ opportunities: withOpportunityAskRules(opportunities as ReadonlyArray<{ id?: unknown }>, rulesById) }));
     } catch { res.status(500).json({ error: "We could not load your openings" }); }
   });
   app.get("/api/jobs", async (req, res) => {
@@ -501,16 +538,66 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // verified-referrer rule), never a sign-in email presented on the session.
       const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
       if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before publishing" });
-      const { kind, roleTitle, targetRoleUrl, location, compensation, walkInAt, walkInEndsAt, showPosterFirstName } = req.body as { kind?: string; roleTitle?: string; targetRoleUrl?: string; location?: string; compensation?: string; walkInAt?: string; walkInEndsAt?: string; showPosterFirstName?: unknown };
+      const { kind, roleTitle, targetRoleUrl, location, compensation, walkInAt, walkInEndsAt, showPosterFirstName, rules } = req.body as { kind?: string; roleTitle?: string; targetRoleUrl?: string; location?: string; compensation?: string; walkInAt?: string; walkInEndsAt?: string; showPosterFirstName?: unknown; rules?: unknown };
       if ((kind !== "hiring_now" && kind !== "walk_in") || !roleTitle?.trim()) return res.status(400).json({ error: "Choose Hiring now or Walk-in and add the role" });
+      // RULES-referrer-posts (D-517): the poster's rules are checked with the same shared
+      // validator a field shows, before anything is published or written.
+      const rulesCheck = checkOpportunityAskRules(rules);
+      if (!rulesCheck.ok) return res.status(400).json({ error: rulesCheck.message, ruleIndex: rulesCheck.ruleIndex });
       const safeCompensation = typeof compensation === "string" && compensation.trim() ? compensation.trim().slice(0, 80) : undefined;
       const parseDate = (value?: string) => { if (!value) return undefined; const date = new Date(value); return Number.isNaN(date.getTime()) ? undefined : date; };
       if ((walkInAt && !parseDate(walkInAt)) || (walkInEndsAt && !parseDate(walkInEndsAt))) return res.status(400).json({ error: "Use valid walk-in dates" });
       // Only the exact boolean true shows a first name; every other value stays anonymous.
       const opportunity = await deps.publishCompanyOpportunity(identity.account.id, { kind, roleTitle, targetRoleUrl, location, compensation: safeCompensation, walkInAt: parseDate(walkInAt), walkInEndsAt: parseDate(walkInEndsAt), showPosterFirstName: showPosterFirstName === true });
-      const logged = opportunity as { id?: number; companyDomain?: string }; record({ actorUserId: identity.account.id, action: "opportunity.published", outcome: "success", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { kind, posterNamed: showPosterFirstName === true } });
-      res.status(201).json({ opportunity });
+      const logged = opportunity as { id?: number; companyDomain?: string };
+      let posted: unknown = opportunity;
+      if (rulesCheck.rules.length > 0 && typeof logged.id === "number") {
+        try {
+          const saveRules = deps.savePublishedOpportunityAskRules ?? storeSavePublishedOpportunityAskRules;
+          const rulesVersion = await saveRules(logged.id, rulesCheck.rules);
+          posted = { ...logged, rules: rulesCheck.rules, rulesVersion };
+        } catch (error) {
+          captureServerError(error instanceof Error ? error : new Error("Opportunity rules could not be saved"), { area: "opportunity_rules_save", opportunityId: logged.id });
+          record({ actorUserId: identity.account.id, action: "opportunity.rules_save_failed", outcome: "failure", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { ruleCount: rulesCheck.rules.length } });
+          return res.status(500).json({ error: "Your opening is live, but its rules could not be saved. Add them from Your openings." });
+        }
+      }
+      record({ actorUserId: identity.account.id, action: "opportunity.published", outcome: "success", resourceType: "opportunity", resourceId: logged.id, companyDomain: logged.companyDomain, metadata: { kind, posterNamed: showPosterFirstName === true, ruleCount: rulesCheck.rules.length } });
+      res.status(201).json({ opportunity: posted });
     } catch (error) { res.status(400).json({ error: error instanceof Error ? error.message : "We could not publish that opportunity" }); }
+  });
+  // RULES-referrer-posts (D-517): the poster's previous rules, to prefill the next post's rules.
+  app.get("/api/opportunities/last-rules", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to reuse your rules" });
+      const last = await (deps.lastPosterOpportunityAskRules ?? storeLastPosterOpportunityAskRules)(identity.account.id);
+      res.set("Cache-Control", "private, no-store");
+      res.json(last ? { rules: last.rules, rulesVersion: last.rulesVersion } : { rules: [], rulesVersion: null });
+    } catch { res.status(500).json({ error: "We could not load your last rules right now" }); }
+  });
+  // RULES-referrer-posts (D-517): edit one owned post's rules. The same shared check runs here,
+  // the session needs the work-email proof, and editing never changes a request already sent.
+  app.put("/api/opportunities/:id/rules", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      const opportunityId = Number(req.params.id);
+      if (!identity) return res.status(401).json({ error: "Sign in to update your opening's rules" });
+      if (!Number.isInteger(opportunityId) || opportunityId <= 0) return res.status(400).json({ error: "Invalid opening reference" });
+      if (res.locals[REFERRER_SESSION_LOCAL] === false) return res.status(403).json(workEmailCodeRequiredBody());
+      const access = await deps.getVerifiedWorkEmailAccess?.(identity.account.id);
+      if (!access?.workEmailDomain) return res.status(403).json({ error: "Verify your work email before updating rules" });
+      const checked = checkOpportunityAskRules((req.body as { rules?: unknown } | undefined)?.rules);
+      if (!checked.ok) return res.status(400).json({ error: checked.message, ruleIndex: checked.ruleIndex });
+      const updateRules = deps.updatePosterOpportunityAskRules ?? storeUpdatePosterOpportunityAskRules;
+      const result = await updateRules(identity.account.id, opportunityId, checked.rules);
+      if (result.status === "invalid") return res.status(400).json({ error: result.message, ruleIndex: result.ruleIndex });
+      if (result.status === "not_found") return res.status(404).json({ error: "This opening is not available" });
+      if (result.status === "unavailable") return res.status(503).json({ error: "Your openings are unavailable right now" });
+      record({ actorUserId: identity.account.id, action: "opportunity.rules_updated", outcome: "success", resourceType: "opportunity", resourceId: opportunityId, metadata: { ruleCount: result.rules.length } });
+      res.set("Cache-Control", "private, no-store");
+      res.json({ rules: result.rules, rulesVersion: result.rulesVersion });
+    } catch { res.status(500).json({ error: "We could not save those rules right now" }); }
   });
   // One-tap renew/close for the poster's own openings; a foreign or missing id
   // answers 404 so post ids are not enumerable, and only success is recorded.
@@ -710,7 +797,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!identity) return res.status(401).json({ error: "Sign in before verifying a work email" });
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       if (!deps.sendWorkEmailOtp) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
-      const result = await deps.sendWorkEmailOtp({ email, ip: resolveTrustedClientIp(req) });
+      // P0-email-code-server (D-491 (2)): the visitor's own address, never the container's.
+      const result = await deps.sendWorkEmailOtp({ email, ip: requestIp(req) });
       if (result.sent) { record({ actorUserId: identity.account.id, action: "work_email.otp_sent", outcome: "success", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "" } }); return res.json({ sent: true }); }
       if (result.reason === "rate_limited") { const retryAfterSeconds = result.retryAfterSeconds ?? 600; res.set("Retry-After", String(retryAfterSeconds)); return res.status(429).json({ error: retryAfterSeconds <= OTP_RESEND_COOLDOWN_SECONDS ? "Wait a moment before requesting another code." : "Too many code requests. Wait before trying again.", retryAfterSeconds }); }
       if (result.reason === "invalid_email") return res.status(400).json({ error: "Enter a valid work email address" });
@@ -726,8 +814,14 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       const code = typeof req.body?.code === "string" ? req.body.code.trim() : "";
       if (!deps.verifyWorkEmailOtp) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
-      const verified = await deps.verifyWorkEmailOtp({ email, code, ip: resolveTrustedClientIp(req) });
-      if (verified) {
+      const answer = await deps.verifyWorkEmailOtp({ email, code, ip: requestIp(req) });
+      const checked: OtpVerifyResult = typeof answer === "boolean" ? (answer ? { status: "ok" } : { status: "wrong" }) : answer;
+      if (checked.status === "rate_limited" || checked.status === "locked") {
+        record({ actorUserId: identity.account.id, action: "work_email.otp_verified", outcome: "denied", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "", reason: checked.status } });
+        answerCodeLimit(res, checked);
+        return;
+      }
+      if (checked.status === "ok") {
         const issued = await deps.issueWorkEmailEnrollmentReceipt?.({ email, userId: identity.account.id });
         if (!issued) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
         record({ actorUserId: identity.account.id, action: "work_email.otp_verified", outcome: "success", resourceType: "work_email_otp", metadata: { domain: email.split("@")[1] ?? "" } });
@@ -1190,7 +1284,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const requestedCompany = typeof companyDomain === "string" && /^[a-z0-9][a-z0-9.-]{1,251}[a-z0-9]$/i.test(companyDomain.trim()) ? companyDomain.trim().toLowerCase() : new URL(targetRoleUrl).hostname.replace(/^www\./, "").toLowerCase();
       let resumeUrl: string | undefined;
       if (attachment.mimeType === "application/pdf") { try { resumeUrl = await deps.storageGetSignedUrl(attachment.fileKey); } catch { resumeUrl = undefined; } }
-      const draft = await (deps.draftSmartReferralPitch ?? draftSmartReferralPitch)({ companyDomain: requestedCompany, targetRoleUrl: normalizeTargetRoleUrl(targetRoleUrl), resumeUrl, resumeMimeType: attachment.mimeType });
+      const draft = await (deps.draftSmartReferralPitch ?? draftSmartReferralPitch)({ canonicalPersonId: identity.account.canonicalPersonId, companyDomain: requestedCompany, targetRoleUrl: normalizeTargetRoleUrl(targetRoleUrl), resumeUrl, resumeMimeType: attachment.mimeType });
       record({ actorUserId: identity.account.id, action: "smart_pitch.drafted", outcome: "success", resourceType: "attachment", resourceId: attachment.id, companyDomain: requestedCompany, metadata: { pdfUsed: Boolean(resumeUrl) } });
       res.set("Cache-Control", "private, no-store");
       res.json({ draft });
@@ -1385,15 +1479,18 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // BUG-2077: the inbox asks with ?parts=inbox for the verdict and its two lists only, in one call that never reads an
       // inbox for an unverified account, so its referring side no longer waits for a separate access check.
       const skipHomeSections = !verified || req.query.parts === "inbox";
-      const [preferences, fresh, completed, profile, impact, thankYous] = await Promise.all([
+      const [preferences, fresh, completed, profile, impact, thankYous, home] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
         section("profile", () => (deps.getMyProfile ?? getMyProfile)(userId), skipHomeSections),
         section("impact", () => (deps.getPrivateReferrerImpactSummary ?? getPrivateReferrerImpactSummary)(userId), skipHomeSections),
         section("thankYous", () => (deps.listReferrerThankYous ?? listReferrerThankYous)(userId), skipHomeSections),
+        // FIRSTVISIT-referrer-settings-truth: the home shows this month's capacity from the same read model as
+        // GET /api/referrer/home, inside the page's one request.
+        section("home", () => (deps.getReferrerHome ?? getReferrerHome)(userId), skipHomeSections),
       ]);
-      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, failed, unavailable });
+      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });
   app.post("/api/company-referrals/availability/open", async (req, res) => {
@@ -1469,6 +1566,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.status(/not in your account/i.test(message) ? 404 : /no longer be withdrawn|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState });
     }
   });
+  // REFER-honest-vouch (D-511): every new acceptance names how the referrer knows the seeker; a retry naming a
+  // different answer than the stored one is a 409 that changed nothing, so the client rereads before saying "saved".
+  const vouchConflict = (error: unknown, res: ExpressResponse): boolean => {
+    if (!(error instanceof VouchAnswerConflict)) return false;
+    res.status(409).json({ error: error.message, code: error.code, currentState: error.currentState });
+    return true;
+  };
+  /** An acceptance's answer for the response: the stored one (null for a legacy acceptance) and whether it was new. */
+  const acceptanceAnswer = (result: { vouchBasis?: VouchBasis | null; replayed?: boolean }) => ({ vouchBasis: result.vouchBasis ?? null, replayed: result.replayed === true });
   app.post("/api/company-referrals/:requestId/review", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req); const requestId = Number(req.params.requestId);
@@ -1476,12 +1582,14 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const message = typeof req.body?.message === "string" ? req.body.message.slice(0, 3000) : undefined;
       if (!identity) return res.status(401).json({ error: "Sign in to review a private request" });
       if (!Number.isInteger(requestId) || requestId <= 0 || (decision !== "approved" && decision !== "declined")) return res.status(400).json({ error: "Choose approve or decline for this referral request" });
+      const vouchBasis = decision === "approved" ? parseVouchBasis(req.body?.vouchBasis) : null;
+      if (decision === "approved" && !vouchBasis) return res.status(400).json({ error: VOUCH_REQUIRED_ERROR });
       if (await isRequestBlocked(identity.account.id, requestId)) return blockedThreadDeny(identity.account.id, requestId, res);
       if (!deps.reviewReferralRequest) return res.status(501).json({ error: "Reviewing requests is not available yet" });
-      const result = await deps.reviewReferralRequest(identity.account.id, { requestId, decision, message });
+      const result = await deps.reviewReferralRequest(identity.account.id, { requestId, decision, message, ...(vouchBasis ? { vouchBasis } : {}) });
       record({ actorUserId: identity.account.id, action: `company_referral.${decision}`, outcome: "success", resourceType: "referral_request", resourceId: requestId });
       res.json(result);
-    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(409).json({ error: error instanceof Error ? error.message : "This referral request can no longer be reviewed", currentState }); }
+    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(409).json({ error: error instanceof Error ? error.message : "This referral request can no longer be reviewed", currentState }); }
   });
   app.post("/api/company-referrals/:requestId/one-click-review", async (req, res) => {
     try {
@@ -1491,14 +1599,16 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // An accept reveals names both ways and the resume, so it must be an explicit confirmed act (the kit
       // checkbox the thread and queue both show); a bare approve call is refused before any state change.
       if (decision === "approved" && req.body?.ethicsConfirmed !== true) return res.status(400).json({ error: "Confirm you will refer only through the company's official process before accepting" });
+      const vouchBasis = decision === "approved" ? parseVouchBasis(req.body?.vouchBasis) : null;
+      if (decision === "approved" && !vouchBasis) return res.status(400).json({ error: VOUCH_REQUIRED_ERROR });
       if (await isRequestBlocked(identity.account.id, requestId)) return blockedThreadDeny(identity.account.id, requestId, res);
       if (!deps.oneClickReviewReferralRequest) return res.status(503).json({ error: "One-click review is unavailable right now" });
-      const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null });
+      const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null, ...(vouchBasis ? { vouchBasis } : {}) });
       record({ actorUserId: identity.account.id, action: `company_referral.one_click_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: requestId, companyDomain: result.companyDomain, metadata: { declineReason: result.declineReason ?? null } });
       if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
       if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. Your ask is open again to other verified employees there.</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
-      res.set("Cache-Control", "private, no-store"); res.json({ status: result.status, declineReason: result.declineReason });
-    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); const message = error instanceof Error ? error.message : "This referral request can no longer be reviewed"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/verify your work email|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
+      res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason });
+    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This referral request can no longer be reviewed"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/verify your work email|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
   app.get("/api/referrer-review-links/:linkToken", async (req,res)=>{try{const identity=await deps.resolveIdentity(req);const linkToken=req.params.linkToken;if(!identity)return res.status(401).json({error:"Sign in with your verified company email to use this private review link"});if(!isOpaqueReviewLinkToken(linkToken))return res.status(400).json({error:"This private review link is invalid"});if(!deps.resolveReferrerReviewEmailLink)return res.status(503).json({error:"Email review is unavailable right now"});const link=await deps.resolveReferrerReviewEmailLink(identity.account.id,linkToken);if(await isRequestBlocked(identity.account.id,link.requestId))return blockedThreadDeny(identity.account.id,link.requestId,res);res.set("Cache-Control","private, no-store");res.json({review:{ready:true,decisions:["approved","role_not_a_fit","cannot_support","timing"]}});}catch(error){if(error instanceof BlockCheckUnavailableError) return referralUnavailable(res);const message=error instanceof Error?error.message:"This private review link is unavailable";res.status(409).json({error:message});}});
   app.post("/api/referrer-review-links/:linkToken/decision", async (req, res) => {
@@ -1514,13 +1624,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // Same confirmed-accept rule as the dashboard route: names and the resume are revealed on accept.
       // Checked after the link is proven to be this referrer's, so a foreign link keeps its neutral answer.
       if (decision === "approved" && req.body?.ethicsConfirmed !== true) return res.status(400).json({ error: "Confirm you will refer only through the company's official process before accepting" });
-      const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId: link.requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null, reviewLinkToken: linkToken });
+      const vouchBasis = decision === "approved" ? parseVouchBasis(req.body?.vouchBasis) : null;
+      if (decision === "approved" && !vouchBasis) return res.status(400).json({ error: VOUCH_REQUIRED_ERROR });
+      const result = await deps.oneClickReviewReferralRequest(identity.account.id, { requestId: link.requestId, decision, declineReason: decision === "declined" ? declineReason : undefined, passReason: decision === "declined" ? passReasonOf(req.body) : null, reviewLinkToken: linkToken, ...(vouchBasis ? { vouchBasis } : {}) });
       if (result.revision === undefined && deps.consumeReferrerReviewEmailLink) await deps.consumeReferrerReviewEmailLink(identity.account.id, linkToken);
       record({ actorUserId: identity.account.id, action: `company_referral.email_one_click_${decision}`, outcome: "success", resourceType: "referral_request", resourceId: link.requestId, companyDomain: result.companyDomain, metadata: { declineReason: result.declineReason ?? null } });
       if (result.revision === undefined && result.jobSeekerId) notifyInApp(result.jobSeekerId, decision === "approved" ? `Your referral request was accepted at ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? "A verified employee accepted your private request." : `The employee can't help right now${passReasonSeekerLabel(passReasonOf(req.body)) ? ` (${passReasonSeekerLabel(passReasonOf(req.body))})` : ""}. Your request stays active for other employees.`);
       if (!result.replayed && result.jobSeekerId) notifyEmail(result.jobSeekerId, decision === "approved" ? `Your referral was accepted — ${result.companyDomain}` : `Update on your referral request — ${result.companyDomain}`, decision === "approved" ? `<p>A verified employee at <strong>${escapeHtml(result.companyDomain)}</strong> accepted your private referral request.</p>` : result.reopened ? `<p>The employee who was reviewing your request at <strong>${escapeHtml(result.companyDomain)}</strong> can't take it on right now. Your ask is open again to other verified employees there.</p>` : `<p>Your request at <strong>${escapeHtml(result.companyDomain)}</strong> remains visible to other verified employees.</p>`);
-      res.set("Cache-Control", "private, no-store"); res.json({ status: result.status, declineReason: result.declineReason });
-    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); const message = error instanceof Error ? error.message : "This private review link is unavailable"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/private review link|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
+      res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason });
+    } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This private review link is unavailable"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/private review link|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
   app.post("/api/company-referrals/:requestId/progress", async (req, res) => {
     const requestId = Number(req.params.requestId);
@@ -1561,7 +1673,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       }
       const messages = await deps.listReferralConversation(actorUserId, requestId);
       const progress = await deps.getApprovedReferralProgressStatus?.(actorUserId, requestId);
-      record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
+      // FIRSTVISIT-chat-live: the open page refreshes with ?poll=1 every few seconds. It is the same authorised read
+      // with the same answer; only this "viewed" row is skipped, so an open thread does not write one per refresh.
+      // Refusals above and below are always recorded.
+      if (req.query.poll !== "1") record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
       res.set("Cache-Control", "private, no-store");
       res.json({ messages, progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
     } catch (error) {

@@ -194,7 +194,7 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     // D-219 (6) / D-214 (3): the legacy credit packs are paused, so /pricing
     // states the pause and never lists a pack price. Re-enabling packs on this
     // page therefore fails this guard until the copy is updated on purpose.
-    expect(screen.getByText(/old referral packs are paused/)).toBeTruthy();
+    expect(screen.getByText(/(?:legacy|old) referral packs.*paused/i)).toBeTruthy();
     expect(screen.queryByText(firstPackClaim("INR")!)).toBeNull();
     const text = document.body.textContent ?? "";
     // "₹1,299" was the old Max price and now equals the frozen Senior to Executive INR price - dropped from the retired list.

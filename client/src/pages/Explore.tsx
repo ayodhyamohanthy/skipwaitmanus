@@ -27,13 +27,18 @@ import {
   GoalSearchInput,
   GoalSkeletonRows,
   GoalTextInput,
+  useIsDesktop,
 } from "@/components/goal";
-import { LOCATION_SUGGESTIONS, PREFERRED_LOCATION_MAX } from "@shared/jobLocation";
-import { savePreferredLocation, usePreferredLocation } from "@/lib/preferredLocation";
+import { LocationPicker } from "@/components/location/LocationPicker";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { NearMeButton } from "@/components/location/NearMeButton";
+import { locationSourceHelp } from "@shared/locationDefault";
 import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
 import { trackClarityEvent } from "@/lib/clarity";
+import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import { AskDrawer } from "./explore/AskDrawer";
@@ -42,6 +47,7 @@ import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { SearchCorrection } from "./explore/SearchCorrection";
 import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
@@ -57,6 +63,7 @@ import CookieConsent from "@/components/CookieConsent";
 // claim the page's own test could not make.
 export default function Explore() {
   const [, navigate] = useLocation();
+  const phone = !useIsDesktop();
   const search = useSearch();
   const directory = useCompanyDirectory();
   const companies = directory.data?.companies;
@@ -79,8 +86,11 @@ export default function Explore() {
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
   // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
-  const preferredLocation = usePreferredLocation();
-  const companySearch = useUniversalSearch(query, typeahead, preferredLocation);
+  // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
+  const preferredLocation = useDefaultedPreferredLocation();
+  // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
+  const [exactFor, setExactFor] = useState<string | null>(null);
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
@@ -94,7 +104,7 @@ export default function Explore() {
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
   // When the query does match rows the chip hides, the filter empty state is the truthful line and stays.
   // Invalid input speaks for itself (the typeahead's invalid line), so the directory never claims the company is missing.
-  const searchSpeaks = typeahead && (companySearch.status === "invalid" || (!queryMatched && (companySearch.status === "loading" || companySearch.status === "error" || (companySearch.status === "ready" && (companySearch.suggestions.length > 0 || companySearch.discovered.length > 0 || companySearch.jobs.length > 0 || companySearch.jobLink !== null)))));
+  const searchSpeaks = typeahead && (companySearch.status === "invalid" || (!queryMatched && (companySearch.status === "loading" || companySearch.status === "error" || (companySearch.status === "ready" && (companySearch.suggestions.length > 0 || companySearch.discovered.length > 0 || companySearch.jobs.length > 0 || companySearch.jobLink !== null || companySearch.catalogState === "unavailable")))));
 
   useEffect(() => { applySeo({ title: "Find a referral", description: exploreDescription(companies ?? []) ?? publicRoute("/explore")?.description, path: "/explore" }); }, [companies]);
 
@@ -284,7 +294,7 @@ export default function Explore() {
         <GoalNextStep reason="Search for your company, then request a referral.">
           <div>
             {typeahead ? (
-              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} />
+              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSearchInstead={setExactFor} />
             ) : (
               <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
             )}
@@ -320,6 +330,9 @@ export default function Explore() {
         </GoalNextStep>
         </div>
         {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
+            and any results it returned, so they can never sit over the search, the commit or a result. */}
+        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
@@ -349,7 +362,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
-      <CookieConsent />
+      {phone ? null : <CookieConsent />}
     </GoalAppShell>
   );
 }
@@ -392,6 +405,7 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
  */
 function LocationBox({ saved }: { saved: string }) {
   const id = useId();
+  const source = usePreferredLocationSource();
   const [value, setValue] = useState(saved);
   useEffect(() => { setValue(current => (current.trim() === saved ? current : saved)); }, [saved]);
   useEffect(() => {
@@ -404,18 +418,19 @@ function LocationBox({ saved }: { saved: string }) {
   }, [value, saved]);
   return (
     <div className="mt-3">
-      <GoalField label="Your location" htmlFor={`${id}-location`} help="Optional. Jobs there are shown first.">
-        <div className="flex min-w-0 items-center gap-2">
-          <GoalTextInput id={`${id}-location`} list={`${id}-places`} placeholder="Any location, e.g. Bengaluru or Remote" autoComplete="address-level2" maxLength={PREFERRED_LOCATION_MAX} value={value} onChange={event => setValue(event.target.value)} />
-          {value ? <GoalButton variant="ghost" onClick={() => { setValue(""); savePreferredLocation(""); }}>Clear</GoalButton> : null}
-        </div>
-        <datalist id={`${id}-places`}>{LOCATION_SUGGESTIONS.map(place => <option key={place} value={place} />)}</datalist>
+      <GoalField label="Your location" htmlFor={`${id}-location`} help={value.trim() === saved ? locationSourceHelp(source, Boolean(saved)) : locationSourceHelp("typed", Boolean(value.trim()))}>
+        <LocationPicker id={`${id}-location`} label="Your location" value={value} onChange={next => { setValue(next); if (!next) savePreferredLocation(""); }} />
       </GoalField>
+      {/* D-468/D-514: the browser asks for permission only after this tap; the place found is saved, the position never. */}
+      <NearMeButton
+        onPlace={label => { setValue(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
+        onFallback={() => document.getElementById(`${id}-location`)?.focus()}
+      />
     </div>
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void }) {
+function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered, onSearchInstead }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void; onSearchInstead(query: string): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
@@ -474,6 +489,7 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
           className="h-11 w-full rounded-g-control border border-g-control-edge bg-g-surface pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3 max-gdesk:h-12"
         />
       </div>
+      {status === "ready" ? <SearchCorrection query={query} correctedQuery={search.correctedQuery ?? null} didYouMean={search.didYouMean ?? []} onSearchInstead={() => onSearchInstead(query)} /> : null}
       {open ? (
         <ul id={listId} role="listbox" aria-label="Company suggestions" className="mt-1 grid rounded-g-control border border-g-control-edge bg-g-surface py-1 shadow-g-popover">
           {options.map((option, index) => (
@@ -522,11 +538,17 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
       {search.discoveryState === "degraded" && status === "ready" ? (
         <p data-testid="company-discovery-degraded" role="status" className="mt-3 text-g-meta text-g-ink-3">Worldwide company search is briefly limited, so an unlisted company may not appear right now. Directory companies still show, and the ask page accepts a pasted job link.</p>
       ) : null}
+      {search.catalogState === "unavailable" && status === "ready" ? (
+        <div data-testid="company-search-catalog-unavailable" role="status" className="mt-3 text-g-meta text-g-ink-3">
+          <p>Job search is briefly unavailable. Company matches still show.</p>
+          <button type="button" onClick={search.retry} className="min-h-11 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Try again</button>
+        </div>
+      ) : null}
       {status === "loading" ? (
         <p data-testid="company-search-loading" role="status" aria-busy="true" className="mt-3 text-g-meta text-g-ink-3">Searching companies…</p>
       ) : null}
       {status === "error" ? (
-        <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body="Check your connection and try again." retry={{ label: "Try again", onClick: search.retry }} />
+        <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body={search.errorMessage ?? SEARCH_SERVER_ERROR} retry={{ label: "Try again", onClick: search.retry }} />
       ) : null}
       {status === "invalid" ? (
         <p data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{search.invalidReason === "too-long" ? INVALID_TOO_LONG : INVALID_REFUSED}</p>

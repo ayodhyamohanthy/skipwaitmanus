@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import React from "react";
+import React, { useState } from "react";
+import type { VouchBasis } from "@shared/referralVouch";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
@@ -14,9 +15,14 @@ import { ClaimedReview, type ClaimedCompanyRequest } from "./ClaimedReview";
 
 afterEach(() => { cleanup(); });
 
+function Review({ request, onDecide }: { request: ClaimedCompanyRequest; onDecide: (approved: boolean) => void }) {
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
+  return <ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" vouch={vouch} setVouch={setVouch} onDecide={onDecide} />;
+}
+
 function renderReview(request: ClaimedCompanyRequest) {
   const onDecide = vi.fn();
-  render(<ClaimedReview request={request} activeDocument={0} setActiveDocument={() => undefined} message="" setMessage={() => undefined} deciding={false} error="" onDecide={onDecide} />);
+  render(<Review request={request} onDecide={onDecide} />);
   return { onDecide };
 }
 
@@ -32,8 +38,19 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
     expect(document.querySelector("iframe")).toBeNull();
     expect(screen.queryByRole("link", { name: /Download/ })).toBeNull();
     expect(screen.queryByText(ACCESS_ENDED)).toBeNull();
+    // REFER-honest-vouch: approving waits for the referrer's own answer; neither is preselected, and passing needs none.
+    expect(screen.getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
     fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
     expect(onDecide).toHaveBeenCalledWith(true);
+  });
+
+  it("declining needs no answer", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    fireEvent.click(screen.getByRole("button", { name: "Decline respectfully" }));
+    expect(onDecide).toHaveBeenCalledWith(false);
   });
 
   it("after acceptance, a named file without a link says access ended, never 'ready after acceptance'", () => {

@@ -1,0 +1,104 @@
+# Email and password from the second sign-in, for seekers and referrers (D-494)
+
+**Owner, Dec 9 2026 (explicit say-so on the founder-locked login rule):** "let both users sign with username and password from second time. because browsers save username and password and users just move fast. currently otp is friction (work emails should be checked in background)".
+
+## The person's moment
+
+- **A returning referrer** opens skipwait.me to look at a request.
+  - Today they must type their work email, switch to their mail app, wait for a code (which can take a minute, see D-491) and type it, on every visit.
+  - The browser can't save anything for them because there is no password.
+  - They want to be in within a few seconds. What they fear is being locked out or being asked to prove themselves again.
+- **A returning seeker** can already use "Use a password instead" (D-049). But the code is the default, and the browser is never prompted to save a password.
+- **Principle:** reduce effort on a repeated task (Fogg's behaviour model: ability). Saved credentials turn sign-in into one tap. Recorded in `docs/PSYCHOLOGY.md`.
+
+## What changes
+
+1. **First sign-in stays as it is:**
+   - Seekers keep social sign-in, or email with code and link.
+   - Referrers keep the work-email code with link.
+   - The first code is what proves the email, so it is never skipped.
+2. **Right after a successful first sign-in, offer to save a password.**
+   - Show one sheet, "Save a password so next time is one tap", with:
+     - a hidden-but-present `autocomplete="username"` field holding the email;
+     - a password field with `autocomplete="new-password"`;
+     - a **Save** button and a "Not now" link.
+   - On save, the browser offers to remember the pair.
+   - "Not now" means it is offered again at the next code sign-in, at most once a week.
+   - Settings always has "Set or change password".
+3. **The second time onward, password first.**
+   - The sign-in page shows email + password, using `autocomplete="username"` and `current-password` so browser autofill fills both.
+   - "Email me a code instead" stays one tap away.
+   - For referrers this is the referrer sign-in (`/sign-in` with "Give a referral", `/referrer`, `/referrer-setup`, `/referrer-home`, `/verify`). The username is the **work email** and the session is the same work-email account the code would open: same canonical person, same company. A referrer still never signs in to referrer surfaces with a personal email, social login or a password on a personal address (D-030 rest unchanged).
+   - Forgot password goes through the existing reset flow, by email to that address.
+4. **The work email is checked in the background, not at every sign-in.**
+   - A referrer password session counts as verified at the company while the work email was verified in the last **30 days**. This is the same window D-408 set for referrer passkeys (`server/_core/passkeyReferrerPolicy.ts`).
+   - **Day 25:** the scheduled job (today the dry-run `work-email-reverify-sweep`, `server/workEmailReverifySweep.ts`) sends one email to the work address: "Still at <Company>? Tap to confirm." This is the D-406 one-click link (code included). Tapping it renews the 30 days. No sign-in is needed, and nothing is blocked.
+   - **Day 30 unconfirmed:** the password still signs them in. Seeker use (asking for referrals) is unaffected.
+     - The referrer surfaces show one next step, "Confirm you still work at <Company>", with a button that sends the same link.
+     - Requests are not shown or routed to them until they confirm. The existing referrer-access verdict reports `code_required`, so no request is lost or charged (D-034).
+   - **Bounced work email** (the D-491 suppression list says undeliverable): treat as unconfirmed at once. This is the strongest background signal that they left.
+   - Send at most one such email per person per day, honouring preferences (D-060).
+5. **Step-up stays where it protects others.** Reviewing and accepting requests inside the 30-day window no longer asks for a fresh code (this amends D-057/D-245 for password and passkey sessions on the work-email account). The in-session step-up stays for a personal-login session (D-057), which is a different account.
+
+## Security bounds
+
+- **Passwords are held by WorkOS** (the D-049 plumbing: `server/_core/passwordAuthRoutes.ts`, `passwordSignIn.ts`, `passwordWorkosClient.ts`, `passwordLimits.ts`). SkipWait never hashes or stores a password.
+  - A referrer password is a WorkOS credential on the work email. It may be created only from a session that just proved that work email by code, and its sign-in resolves to the existing `workemail_<address>` account. It never creates or merges another person.
+  - If WorkOS cannot hold it without creating a second identity, stop and report the exact blocker. Do not build a password store.
+- Rate limits and lockouts use `requestIp(req)` (D-491). WorkOS's breached-password and strength checks apply.
+- **The honest cost:** for up to 30 days, someone who has left the company can still see requests at that company. Today that requires access to their work mailbox at each sign-in. Each request shows only what D-019(e) allows before acceptance, and no money moves to a referrer (D-055). The bounce signal and the day-25 email shorten the window.
+- A suspended account is refused by every path, as today.
+
+## Rows
+
+### `AUTH-password-everyone` (Tier 1)
+
+Build behind `PASSWORD_EVERYONE_ENABLED = false` in `shared/emailSignIn.ts` (source constant, no environment override in production).
+
+**Owns:**
+- `shared/emailSignIn.ts`
+- `server/_core/password*.ts`
+- `server/_core/otpLogin.ts` (the post-code offer flag only)
+- new `server/_core/referrerPassword.ts`
+- `server/workEmailReverifySweep.ts`, `server/workEmailReverify*.ts`
+- `server/referrerSessionGate.ts`
+- `shared/referrerAccess.ts`
+- `client/src/pages/goal/sign-in/`
+- `client/src/pages/goal/referrer/GoalOtpSignIn.tsx`
+- new `client/src/components/goal/SavePasswordSheet.tsx`
+- `client/src/pages/goal/settings/`
+- tests beside each
+- this packet
+
+Steps:
+- Reproduce first: a test showing a returning referrer has no password path today.
+- Then build items 2 to 5.
+- With the switch off, every current pin, including `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx`, passes unchanged.
+- With it on, new pins prove:
+  - a referrer password signs in only the work-email account;
+  - a personal-email password still never opens a referrer surface;
+  - 30 days stale means `code_required`;
+  - a bounce means stale;
+  - the day-25 email is sent once.
+- Captures at 1280 and 390:
+  - the save sheet;
+  - the browser's save prompt, from a real Chromium run;
+  - the password-first page;
+  - the "Confirm you still work at" state.
+
+### `AUTH-password-everyone-release` (Tier 1)
+
+- Turn the switch on.
+- Update the login-rule pins and this file's "Login rule" section to the on state.
+- Prove the full flow on the D-393 sandbox, signed in as both demo accounts:
+  1. first code;
+  2. save password;
+  3. sign out;
+  4. sign in by autofill;
+  5. date the work email back 26 days and see the email;
+  6. date it back 31 days and see the confirm step.
+- Watch 24 hours of sign-in events. Roll back by setting the switch to false.
+
+## Not changed
+
+Social sign-in for seekers, the code and link (still the first sign-in and the fallback), passkeys (D-408), the founder super-administrator rule (D-400), money, Terms and Privacy. If the release row finds the Privacy text does not cover a saved password held by WorkOS, it brings one line to the owner (D-434) and stops there.

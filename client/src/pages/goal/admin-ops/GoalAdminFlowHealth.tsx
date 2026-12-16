@@ -1,8 +1,5 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops): "See where the referral flow
-// needs work." The surface is read-mostly (D-048-admin.md §3), so the one next
-// step is the re-check that runs the same two GETs the kit page makes; every
-// section, figure and wording below stays as AdminFlowHealth.tsx shows it
-// (guardrail 1). Fixtures in the tests are synthetic.
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
+// aggregate reports. Domain review (D-490 A1) has its own read and action.
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
@@ -11,18 +8,24 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalErrorState, GoalSkeletonRows } from "@/components/goal/GoalStates";
 import { GoalStatus } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { useAdminCompanyResponseTime } from "@/lib/companyResponseTimeApi";
+import { COMPANY_RESPONSE_TIME_ENABLED } from "@shared/companyResponseTime";
 import { loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
+import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
+import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
+  const responseTime = useAdminCompanyResponseTime();
 
   if (!isSignedIn) {
     return (
@@ -38,14 +41,17 @@ export default function GoalAdminFlowHealth() {
 
   const health = report.data?.health;
   const revenue = report.data?.revenue;
-  const recheck = () => void report.refetch();
+  const recheck = () => {
+    void report.refetch();
+    if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
+  };
 
   return (
     <AdminGoalFrame screen="admin-flow-health">
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
-      <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+      <GoalNextStep reason="Re-check refreshes the flow figures without changing any requests or payments.">
+        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {report.error ? (
@@ -66,7 +72,13 @@ export default function GoalAdminFlowHealth() {
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
 
+          <UnmatchedCompanyDomains key={userId} />
+
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
+
+          {COMPANY_RESPONSE_TIME_ENABLED ? (
+            <GoalResponseTimePanel className="mt-5" status={responseTime.isError ? "error" : responseTime.data ? "ready" : "loading"} report={responseTime.isError ? null : responseTime.data ?? null} />
+          ) : null}
 
           <OpsPanel className="mt-5" icon={BarChart3} title="Credit-pack payments" subtitle="Minor-unit totals from the payment ledger, settled in the currency each checkout was billed in.">
             {revenue.totalsByCurrency.length ? (

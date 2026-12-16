@@ -28,7 +28,8 @@ Behind `MOBILE_LANDING_V2` (on since MOBILE-v2-release, D-435 (4); rollback is f
 Behind `MOBILE_SIGNIN_V2` (on since MOBILE-v2-release, D-435 (4); rollback is false). A: the role chosen on the landing arrives selected ("You chose I want a referral · Switch"), never asked twice; the header Sign in shows both role cards first. C: seeker screen = "Sign in to get referred.", email field, one black "Email me a sign-in link", "Continue with Google" visible, Microsoft/GitHub/LinkedIn/Slack/password under "More ways to sign in", one line of small print. Referrer screen = "Sign in with your work email.", work email, "Send my code", "We'll send a code to confirm you work there. We use it only for that.", "Always free. Referrers are never paid." The login rule is unchanged (D-030/D-049/D-406/D-408): referrer surfaces offer only the work-email code; `loginRule.test.tsx` and `signIn.test.tsx` keep every pin. Owns `client/src/pages/goal/sign-in/GoalSignInPage.tsx`, `GoalSeekerForm.tsx`, `GoalReferrerCodeForm.tsx`, `GoalAuthFrame.tsx`, `client/src/pages/goal/sign-in/mobileSignIn.test.tsx`, this packet.
 
 ### MOBILE-both-prompt (Tier 1) - after PRIVACY-own-employer-guard
-Behind `BOTH_ROLES_PROMPT` (off). Once per person, right after their first request is sent, a bottom sheet: "Where do you work now?" / "Verify your work email and you can refer good people at your company too." / "Your colleagues never see that you're looking. Requests never go to your own employer." / work email / "Verify my work email" / "Not now". It uses the existing in-portal work-email verification (D-057); a dismissal or a verification is stored on the account so it never shows again. Verified people get the Queue tab (existing behaviour). A referrer signed in with only a work email who opens Find is first asked to add a personal login (D-057) so their job search is not tied to their work identity. Owns `client/src/components/requests/BothRolesSheet.tsx`, its test, the mount in `client/src/pages/explore/useAskComposer.tsx` (sent state only), `shared/bothRolesPrompt.ts`, the account-preference read/write it needs, this packet.
+
+Behind `BOTH_ROLES_PROMPT` (off). Once per person, right after their first request is sent, a bottom sheet: "Where do you work now?" / "Verify your work email and you can refer good people at your company too." / "Requests you've already sent stay unchanged. New requests won't go to your own employer." / work email / "Verify my work email" / "Not now". It uses the existing in-portal work-email verification (D-057); a dismissal or a verification is stored on the account so it never shows again. Verified people get the Queue tab (existing behaviour). A referrer signed in with only a work email who opens Find is first asked to add a personal login (D-057) so their job search is not tied to their work identity. Owns `client/src/components/requests/BothRolesSheet.tsx`, its test, the mount in `client/src/pages/explore/useAskComposer.tsx` (sent state only), `shared/bothRolesPrompt.ts`, the account-preference read/write it needs, this packet.
 
 ### D-089.ui (existing row) - placement approved by D-414 (2)
 Built as packet `docs/plans/D-089-request-inbox.md` §4.8, §4.9 and §5.2 specify.
@@ -47,11 +48,86 @@ D-421 kept `MOBILE_LANDING_V2`, `MOBILE_SIGNIN_V2` and `BOTH_ROLES_PROMPT` off; 
 in MOBILE-v2-release after agent journeys at 390 and 320, with the comparison after launch and the real-phone check the founder's (D-434).
 
 ### MOBILE-both-prompt-release (Tier 2, owner Dec 3: "pusht o production whatever is built")
- Turn on the built "you can be both" sheet: `BOTH_ROLES_PROMPT = true` in `shared/bothRolesPrompt.ts`, keeping `false` as the rollback. The prerequisite repair now persists dismissal through an authenticated, idempotent POST and the existing operational activity log, serializes by canonical person, removes that receipt during account erasure, and keeps the privacy copy prospective: requests already sent stay unchanged; new requests do not go to a verified own employer. Before the flip: its tests pass with the switch on (an explicit off-value test stays); `pnpm check`, focused tests, `pnpm build`; captures of the sheet after a demo seeker's first request at 390 and 1280, the dismissed state and the verified-already state (no sheet). After deploy: the demo seeker's first-request journey on skipwait.me shows the sheet once, the work-email verification inside it uses the in-portal path (`/api/work-email/otp/*`, D-057), and 24 hours of Sentry are clean. Human: right after asking for help, a seeker may be most open to helping others too (reciprocity); the sheet asks once, explains what happens to an existing request, and never pressures them.
 
+Turn on the built "you can be both" sheet: `BOTH_ROLES_PROMPT = true` in `shared/bothRolesPrompt.ts`, keeping `false` as the rollback. The prerequisite repair now persists dismissal through an authenticated, idempotent POST and the existing operational activity log, serializes by canonical person, removes that receipt during account erasure, and keeps the privacy copy prospective: requests already sent stay unchanged; new requests do not go to a verified own employer. Before the flip: its tests pass with the switch on (an explicit off-value test stays); `pnpm check`, focused tests, `pnpm build`; captures of the sheet after a demo seeker's first request at 390 and 1280, the dismissed state and the verified-already state (no sheet). After deploy: the demo seeker's first-request journey on skipwait.me shows the sheet once, the work-email verification inside it uses the in-portal path (`/api/work-email/otp/*`, D-057), and 24 hours of Sentry are clean.
+
+#### Release precheck (proof pending)
+
+Human: immediately after sending a first request, a seeker wants control, fears exposing their search to colleagues, and expects "Not now" to survive reloads and linked logins. Reciprocity (Cialdini, _Influence_) invites helping others without implying anyone has helped them yet; autonomy (Ryan & Deci 2000) requires a durable, voluntary choice. Both principles are cited in [PSYCHOLOGY.md](../PSYCHOLOGY.md#principles-we-use-and-what-each-means-here). They would thank us only if declining is respected and the privacy explanation is true.
+
+- Capture the sheet, code, verified, dismissed and already-verified states at 1280x800, 390x664 and 320x568. Check every currently supported language and country entry context; current sheet copy comes from `shared/bothRolesPrompt.ts` and is English. Record fallback and gaps rather than claim translation or real-device proof.
+- Use keyboard and a screen reader; record actual focus on opening (dialog, without opening the email keyboard), Tab containment and visible focus, announced title/labels/errors, code-field focus, Done focus and return to the sent state on close. Source intent and component tests do not establish the browser result.
+- Prove slow, offline and error recovery: failed eligibility reads leave the sent request usable; verification retains the typed address; wrong, expired or rate-limited codes and failed enrollment have an honest retry. A failed dismissal offers Retry or "Dismiss for now", without claiming the choice was saved.
+- Match the prospective privacy sentence in `BOTH_ROLES_COPY.privacy`: "Requests you've already sent stay unchanged. New requests won't go to your own employer." Check the own-employer guard across canonical-person aliases; verification must not rewrite an existing request.
+- Re-run first-send eligibility, alias, cross-user, already-verified and durable dismissal/replay checks in the existing shared/server/client suites and `e2e/both-roles-prompt.e2e.ts`. The prompt read and dismissal must create or change no referral request or ledger entry; dismissal writes only its operational receipt. Capture before/after evidence without account values. These checks and a release Gauge assessment remain pending for this candidate.
+
+#### c363 continuation and local validation tooling
+
+Repo-safe preflight receipt: the primary resumed `MOBILE-both-prompt-release` as `GPT-6.1 Sol · c363` on `agent/queue/mobile-both-prompt-flip`, following takeover `4cd714666` and claim `204ff7900`. Its current-instruction read used main `46e2e3c`, decisions D-475 through D-478, this packet, `AGENTS.md`, `docs/BRIEF.md`, `docs/PRD.md` and the [previous PR #2115 outcome](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2115#issuecomment-7456802653). The tooling worker also read current `origin/main` `7766836c4`; no newer numbered decision or change to these target paths was found. Goal: loops L4/L6, invite an employed seeker to help others while preserving their sent request and voluntary choice.
+
+Planned paths for this bounded tooling checkpoint: `@e2e/bothRolesPromptRelease.ts`, rename `@e2e/both-roles-prompt-release.e2e.ts` to `@e2e/both-roles-prompt-release.release.ts`, new `@e2e/bothRolesPromptRelease.config.ts`, `@docs/plans/MOBILE-app-flow.md` and `@design/goal-ui/captures/mobile-both-prompt-release/README.md`. The three release QA files extend the row's literal `owns` under D-370's full edit rights; they isolate the true-switch proof without changing the ordinary CI config or runtime. The existing `e2e/both-roles-prompt.e2e.ts` remains in ordinary CI. No dependency, schema, migration or deployment change belongs to this checkpoint.
+
+Before repair, `pnpm exec playwright test -c e2e/playwright.config.ts --list both-roles-prompt-release` incorrectly collected all six true-switch release cases while the source flag was false. The renamed suite now has an explicit config: one worker, no retries, automatic traces/video/screenshots off, a fresh API on port 33163 with `reuseExistingServer: false`, and an explicit already-prepared loopback `E2E_DATABASE_URL` required before execution. Discovery needs no server or database. The helper still requires literal true source for an actual candidate, hashes the renamed suite and config, and puts its temporary Vite env beside the assigned worktree under this session's approved OpenCode scratch root. It never changes the flag or mocks eligibility. Command outcomes and remaining proof are in the [evidence README](../../design/goal-ui/captures/mobile-both-prompt-release/README.md); canonical QA prerequisites below remain open.
+
+#### Canonical QA disposition (D-480, activation pending)
+
+The demo seeker's request history remains intact. Live-QA cleanup withdraws requests and preserves their rows; `server/bothRolesPromptStore.ts` reads the person's first two requests across all statuses and aliases, so cleanup cannot restore first-request eligibility. The [prior PR #2115 acceptance comment](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2115#issuecomment-7456802653) records the original fresh-actor/code-delivery gap.
+
+D-480 (2)(c) supplies the current technical disposition: use a dedicated run-scoped ephemeral seeker in the isolated local MySQL release journeys for positive first-request and in-portal verification proof; canonical checks preserve the demo history, expect an honest `show: false`, verify the deployed flag and authenticated contract with zero 5xx, and retain 1280/390/320 captures plus the full post-release Sentry interval. No fresh production identity, deleted request history or relaxed production predicate is needed. The existing local helper simulates send/DNS/delivery only; OTP verification, the enrollment receipt, ownership, dismissal and requests use the real local handlers and database.
+
+The earlier request for a coordinator acceptance amendment is resolved by D-480; it is not a standing task block. Positive local journeys and captures still precede activation. Canonical signed-in checks and a full enabled-release 24-hour watch remain unverified. The prior pre-release Sentry baseline is dated off-state evidence, not a post-release watch.
+
+#### December 8 verification continuation
+
+Earlier make-green `1c9391649`, `GPT-6.1 Sol · b3e0`, retained PR #2282 and
+main `b34b0e806`. D-480's local-positive/canonical-contract disposition governs;
+the source switch remains false until actual enabled-candidate proof. The
+reported company-selection bottleneck is repaired only in the existing client
+test: scope the identical link role/name to its company row and independently
+run all three negative-response scenarios under the unchanged timeout. E2E
+helper types are named at their owning module; no runtime, eligibility, auth,
+ledger, schema, dependency, source-switch or workflow change is introduced.
+
+Exact predecessor CI 47964145671 fails before journeys at inherited
+`0137_board_discovery.sql:313`, MySQL 3141. PR #2356 was the earlier collation-only
+attempt; current scratch-schema repair belongs to BUG-2366 / GPT-6.1 Sol · 5415
+([ownership transfer](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366#issuecomment-7507079021)). A clean isolated source checkout reuses the
+existing installed package store without installation. Local enabled-browser,
+captures, canonical and 24-hour acceptance remain unverified, not inferred from
+ordinary CI or a missing local database binary.
+
+After the final tooling edit, the five focused shared/server/store/erasure/client
+suites pass **65 tests**. The first-request/dismissal mount case finishes in
+11.489 s under the unchanged 20 s timeout; all three negative-response cases
+pass independently. The release helper/suite/config pass strict TypeScript
+using repository compiler options. Dedicated Playwright discovery exits zero
+with six cases; ordinary discovery finds zero release cases as intended.
+Token, migration and deploy-trigger audits pass. These are deterministic tooling
+checks, not executed enabled browser journeys or screenshots. The exact
+takeover's CI 47982288898 passes typecheck, all unit shards/aggregate and build,
+but the new source checkpoint still requires its own CI. No switch is flipped.
+
+#### 5651 takeover: cache-isolation tooling only
+
+`GPT-6.1 Sol · 5651` retains PR #2282 with main `2241271122` integrated. The only
+helper change sets Vite `cacheDir` to `join(envDir, "vite-cache")`, avoiding the
+symlinked shared `node_modules` cache while preserving temporary-directory
+`finally` cleanup, literal true-source prerequisite and all network guards.
+The original fails the explicit-cache assertion; four isolated shutdown/failure
+checks, six-case discovery and strict release-tooling TypeScript now pass.
+Observed takeover [CI 48000884274](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48000884274),
+head `5a16960624`, passes typecheck, all unit shards/aggregate and production build;
+E2E fails at schema preparation before journeys. BUG-2366 / 5415 owns that repair,
+not this cache checkpoint. Exact new CI, enabled-browser/captures, canonical and
+24-hour release proof remain unverified; source stays false. No browser or root
+`pnpm check` / `pnpm build` ran in this bounded checkpoint.
 
 ## Status
 
+- MOBILE-both-prompt-release: make-green continuation — GPT-6.1 Sol · b9aa — 2026-12-09 — detached integration HEAD `6987243c455f`, task branch origin tip `a0bc771c372a`, main `54d052591649`; frozen install passed and six release cases were discovered. No isolated MySQL server/container runtime is available on this host, so safe schema preparation and browser execution could not start (0 cases, no captures or accounts created). Exact CI 48071336548 confirms immutable `0137_board_discovery.sql:313` MySQL 3141 before journeys; BUG-2366 remains separately owned by GPT-6.1 Sol · 5415. `BOTH_ROLES_PROMPT` remains false; positive local, canonical and 24 h evidence remains unverified.
+- MOBILE-both-prompt-release: make-green takeover — GPT-6.1 Sol · 9939 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), head `b18ee9a1ca`, main `2241271122`; focused prompt suites 5 files/65 tests pass (44.33s); exact CI 48071336548 passes typecheck, all unit shards and build, but E2E fails before app startup at `0137_board_discovery.sql:313` (MySQL 3141; shared BUG-2366 / GPT-6.1 Sol · 5415); dedicated disposable MySQL proof is in progress; `BOTH_ROLES_PROMPT` stays false and enabled-browser/canonical/24 h proof remains unverified.
+- MOBILE-both-prompt-release: make-green takeover — GPT-6.1 Sol · 5651 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), integrated main `2241271122`; cache-isolation tooling only, four cleanup checks + six-case discovery + strict release TypeScript pass; observed CI 48000884274 fails before journeys at schema preparation (BUG-2366 / 5415), new exact CI pending; source false and enabled-browser/canonical/24 h proof unverified.
+- MOBILE-both-prompt-release: make-green — GPT-6.1 Sol · b3e0 — 2026-12-08 — retained [PR #2282](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2282), main `b34b0e806`; scoped query tests/named tooling types, 65 focused tests + strict E2E typecheck and 6-case discovery pass; new exact CI pending, source false and enabled-browser/canonical/24 h proof unverified.
 - MOBILE-both-prompt-release: unblocked by D-480 (2)(c) — Claude Code — 2026-12-07 — never delete request history; prove positive first-request + in-portal OTP sheet in dedicated local MySQL E2E (`e2e/both-roles-prompt-release.release.ts`, added to `owns` with its config/helper), capture 1280/390/320 states, flip `BOTH_ROLES_PROMPT = true`, and verify canonical `/api/account/both-roles-prompt` contract + 24 h Sentry watch.
 - MOBILE-both-prompt-release: GPT-6.1 Sol · 1d6f — 2026-12-04 — prerequisite repair adds durable canonical-person dismissal, erasure cleanup, truthful prospective privacy copy and retryable client persistence; focused 63/63, `pnpm check`, `pnpm build`, token audit, detector and isolated MySQL 8/8 green; live first-request journey, 390/1280 release captures and 24 h Sentry remain unverified; `BOTH_ROLES_PROMPT` stays false.
 - Human: A seeker who just sent a first request wants control and a clear next step, fears exposing the search to colleagues, and expects “Not now” to mean not again. Reciprocity is the honest reason to offer the second role; durable choice and prospective privacy copy preserve autonomy and trust.

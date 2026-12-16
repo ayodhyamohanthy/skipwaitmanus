@@ -83,6 +83,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/profile",
   "/queue",
   "/r/:token",
+  "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
   "/referrer-home",
@@ -115,6 +116,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/skipwait-vs-job-boards",
   "/what-is-skipwait",
   "/wallet",
+  "/warm-paths",
   "/work",
   "/admin",
   "/admin/activity",
@@ -176,10 +178,10 @@ const CSP_POLICY = [
   "form-action 'self'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io",
-  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
+  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/",
+  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/",
+  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
 
@@ -199,6 +201,32 @@ export function isVerificationFile(pathname: string): boolean {
   return /^\/yandex_[0-9a-f]+(?:\.html)?$/.test(pathname);
 }
 
+/**
+ * Paths an earlier version of the site served, still linked from old pages and
+ * still crawled (Search Console, 12/11/26: 29 not-found URLs, all of them these
+ * shapes). Each answers with the page that replaced it instead of a 404, so an
+ * old bookmark or a stale link lands somewhere useful.
+ *
+ * `/`, `/$`, `/umami` and `/cdn-cgi/l/email-protection` are deliberately absent:
+ * they were never pages (a malformed link, an analytics script path and a
+ * Cloudflare email-obfuscation artifact), so there is nothing to redirect to.
+ */
+export const LEGACY_PAGE_REDIRECTS: Readonly<Record<string, string>> = {
+  "/login": "/sign-in",
+  "/role-select": "/sign-in",
+  "/privacy-policy": "/privacy",
+  "/terms-and-conditions": "/terms",
+  "/subscribe": "/plans",
+  "/leaderboard": "/explore",
+  "/careers": "/jobs",
+};
+
+/** The 301 target for a retired path, or null when the path was never one of them. */
+export function legacyRedirectTarget(pathname: string): string | null {
+  const trimmed = pathname.length > 1 ? pathname.replace(/\/+$/, "") : pathname;
+  return LEGACY_PAGE_REDIRECTS[trimmed.toLowerCase()] ?? null;
+}
+
 export const onRequest: PagesFunction = async context => {
   const url = new URL(context.request.url);
 
@@ -211,13 +239,23 @@ export const onRequest: PagesFunction = async context => {
     });
   }
 
+  // A retired path answers with its replacement, query string intact.
+  const legacyTarget = legacyRedirectTarget(url.pathname);
+  if (legacyTarget) {
+    return new Response(null, {
+      status: 301,
+      headers: { location: `${legacyTarget}${url.search}`, "cache-control": "public, max-age=3600" },
+    });
+  }
+
   const response = await context.next();
   const headers = new Headers(response.headers);
   headers.set("Strict-Transport-Security", "max-age=15552000; includeSubDomains");
-  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=()");
+  // D-514: geolocation for this site only, so "Use my location" can ask after a tap; never for frames.
+  headers.set("Permissions-Policy", "camera=(), microphone=(), geolocation=(self)");
   headers.set("X-Frame-Options", "DENY");
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("Referrer-Policy", referrerPolicyFor(url.pathname));
+  headers.set("Referrer-Policy", response.headers.get("Referrer-Policy") === "no-referrer" ? "no-referrer" : referrerPolicyFor(url.pathname));
   headers.delete("Content-Security-Policy-Report-Only");
   headers.set("Content-Security-Policy", CSP_POLICY);
   const contentType = headers.get("content-type") || "";

@@ -25,7 +25,7 @@ describe("Referrer one-click review actions", () => {
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
       prepareReferrerReviewEmailNotifications: async requestId => requestId === 81 ? [{ referrerId: 2, email: "employee@acme.com", linkToken: token, companyDomain: "acme.com" }] : [],
       sendReferrerReviewEmail: async input => { sent.push(input); return { sent: true, reason: "sent" }; },
-      oneClickReviewReferralRequest: async (userId, input) => { if (userId !== 2) throw new Error("This referral request is no longer available"); reviews.push({ userId, ...input }); return { status: input.decision === "declined" ? "passed" : input.decision, companyDomain: "acme.com", declineReason: input.declineReason }; },
+      oneClickReviewReferralRequest: async (userId, input) => { if (userId !== 2) throw new Error("This referral request is no longer available"); reviews.push({ userId, ...input }); return { status: input.decision === "declined" ? "passed" : input.decision, companyDomain: "acme.com", declineReason: input.declineReason, vouchBasis: input.vouchBasis ?? null, replayed: false }; },
       resolveReferrerReviewEmailLink: async (userId, linkToken) => { if (userId !== 2 || linkToken !== token || consumed.includes(linkToken)) throw new Error("This private review link is unavailable"); return { requestId: 81 }; },
       consumeReferrerReviewEmailLink: async (_userId, linkToken) => { consumed.push(linkToken); },
       getBlockedReferralRequestIds: async () => new Set<number>(),
@@ -43,7 +43,7 @@ describe("Referrer one-click review actions", () => {
     expect(emailBare.status).toBe(400);
     expect(emailBare.body.error).toMatch(/official process/);
     expect(reviews).toEqual([]);
-    const confirmed = await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true });
+    const confirmed = await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
     expect(confirmed.status).toBe(200);
   });
 
@@ -51,11 +51,11 @@ describe("Referrer one-click review actions", () => {
     const { app, reviews } = appFor();
     expect((await request(app).post("/api/company-referrals/81/one-click-review").send({ decision: "approved" })).status).toBe(401);
     expect((await request(app).post("/api/company-referrals/81/one-click-review").set("x-test-user", "employee").send({ decision: "declined", declineReason: "free text" })).status).toBe(400);
-    const accepted = await request(app).post("/api/company-referrals/81/one-click-review").set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true });
-    expect(accepted.status).toBe(200); expect(accepted.body).toEqual({ status: "approved" });
+    const accepted = await request(app).post("/api/company-referrals/81/one-click-review").set("x-test-user", "employee").send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
+    expect(accepted.status).toBe(200); expect(accepted.body).toEqual({ status: "approved", vouchBasis: "known_work", replayed: false });
     const declined = await request(app).post("/api/company-referrals/81/one-click-review").set("x-test-user", "employee").send({ decision: "declined", declineReason: "timing" });
     expect(declined.status).toBe(200); expect(declined.body).toEqual({ status: "passed", declineReason: "timing" });
-    expect(reviews).toEqual([{ userId: 2, requestId: 81, decision: "approved", declineReason: undefined, passReason: null }, { userId: 2, requestId: 81, decision: "declined", declineReason: "timing", passReason: null }]);
+    expect(reviews).toEqual([{ userId: 2, requestId: 81, decision: "approved", declineReason: undefined, passReason: null, vouchBasis: "known_work" }, { userId: 2, requestId: 81, decision: "declined", declineReason: "timing", passReason: null }]);
   });
 
   it("accepts a kit pass reason code, rejects unknown codes, and never needs a name", async () => {
@@ -82,7 +82,7 @@ describe("Referrer one-click review actions", () => {
     const created = await request(app).post("/api/company-referrals").set("Idempotency-Key", "00000000-0000-4000-8000-000000000001").set("x-test-user", "seeker").send({ targetRoleUrl: "https://careers.acme.com/jobs/design", attachmentIds: [1] });
     expect(created.status).toBe(201); expect(sent).toEqual([{ to: "employee@acme.com", companyDomain: "acme.com", reviewUrl: expect.stringMatching(new RegExp(`/email-review/${token}$`)) }]); expect(JSON.stringify(sent)).not.toMatch(/resume|candidate|requestId|queue/i);
     expect((await request(app).post(`/api/referrer-review-links/${token}/decision`).send({ decision: "approved" })).status).toBe(401);
-    expect((await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "outsider").send({ decision: "approved", ethicsConfirmed: true })).status).toBe(409);
+    expect((await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "outsider").send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(409);
     const acted = await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "declined", declineReason: "role_not_a_fit" });
     expect(acted.status).toBe(200); expect(acted.body).toEqual({ status: "passed", declineReason: "role_not_a_fit" }); expect(JSON.stringify(acted.body)).not.toMatch(/request|email|token|company/i); expect(consumed).toEqual([token]);
     expect((await request(app).post(`/api/referrer-review-links/${token}/decision`).set("x-test-user", "employee").send({ decision: "declined", declineReason: "role_not_a_fit" })).status).toBe(409);
