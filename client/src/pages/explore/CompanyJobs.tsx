@@ -107,7 +107,8 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink }: CompanyJobsP
       <GoalButton variant="ghost" flush className="mt-1" busy={query.isFetching} busyLabel="Trying again…" disabledReason={!online ? "Go online to try again" : undefined} onClick={() => { void query.refetch(); }}>Try again</GoalButton>
     </div>;
   } else if (!available) {
-    body = <p className="mt-4 text-g-meta text-g-ink-2">We can’t list careers-site jobs right now. You can still request a referral with a job link.</p>;
+    // B8 (D-490, D-431 (4)): a company with no readable source is not an outage; the page keeps the careers link below and this line says what is true.
+    body = <p className="mt-4 text-g-meta text-g-ink-2">No listed jobs we can read yet for {company.name}. Its jobs may be on its own careers site.</p>;
   } else if (shownJobs.length === 0) {
     body = <div className="mt-4 text-g-meta text-g-ink-2">
       <p>{hasFilters || needle ? "No listed jobs match these filters." : "No jobs were returned by this careers source."}</p>
