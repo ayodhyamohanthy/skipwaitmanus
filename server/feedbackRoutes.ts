@@ -97,11 +97,19 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
   const enabled = deps.enabled ?? (() => GIVE_FEEDBACK_ENABLED);
   const now = () => (deps.now ?? (() => new Date()))();
   const session = deps.session;
-  const limiter: FeedbackRateLimiter = deps.rateLimiter ?? createFeedbackRateLimiter();
+  const submissionLimiter: FeedbackRateLimiter = deps.rateLimiter ?? createFeedbackRateLimiter();
+  const adminLimiter: FeedbackRateLimiter = deps.rateLimiter ?? createFeedbackRateLimiter({ limit: 120 });
+  const uploadLimiter: FeedbackRateLimiter = deps.rateLimiter ?? createFeedbackRateLimiter({ limit: 20 });
 
   const gate = (_req: Request, res: Response, next: () => void) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) { res.status(404).json(NOT_FOUND); return; }
+    next();
+  };
+  /** Explicit route-level rate-limit middleware (CodeQL sees the limiter on the handler chain). */
+  const limited = (limiter: FeedbackRateLimiter, message: string) => (req: Request, res: Response, next: () => void) => {
+    const wait = limiter.check(requestIp(req));
+    if (wait !== null) { setRetryAfter(res, Math.ceil(wait / 1000)); res.status(429).json({ error: message }); return; }
     next();
   };
   const record = (entry: Parameters<NonNullable<FeedbackRouteDeps["recordActivity"]>>[0]) => {
@@ -114,7 +122,7 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
     catch (error) { sessionError(res, error); }
   });
 
-  app.post("/api/feedback", gate, (req, res, next) => {
+  app.post("/api/feedback", gate, limited(submissionLimiter, "Too many feedback submissions from this connection. Try again later."), (req, res, next) => {
     if (!isTrustedAuthPost(req)) { res.status(403).json({ error: "Use SkipWait to send feedback." }); return; }
     next();
   }, (req, res, next) => {
@@ -125,8 +133,6 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
   }, (req, res) => {
     void (async () => {
       try {
-        const wait = limiter.check(requestIp(req));
-        if (wait !== null) { setRetryAfter(res, Math.ceil(wait / 1000)); res.status(429).json({ error: "Too many feedback submissions from this connection. Try again later." }); return; }
         const parsed = feedbackSubmissionSchema.safeParse(req.body);
         if (!parsed.success) { res.status(400).json({ error: STORE_ERROR.invalid_submission }); return; }
         const input: FeedbackSubmission = parsed.data;
@@ -140,7 +146,7 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
   });
 
   // Private R2 screenshot upload: one validated image, bound to the acknowledged request/session.
-  app.post("/api/feedback/screenshot", gate, (req, res, next) => {
+  app.post("/api/feedback/screenshot", gate, limited(uploadLimiter, "Too many screenshot uploads from this connection. Try again later."), (req, res, next) => {
     if (!isSameOriginUpload(req)) { res.status(403).json({ error: "Use SkipWait to upload a screenshot." }); return; }
     next();
   }, express.raw({ type: () => true, limit: MAX_SCREENSHOT_BYTES }), (req, res) => {
@@ -178,7 +184,7 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
     } catch (error) { failure(res, error); return null; }
   };
 
-  app.get("/api/admin/feedback", gate, async (req, res) => {
+  app.get("/api/admin/feedback", gate, limited(adminLimiter, "Too many admin feedback requests. Try again later."), async (req, res) => {
     const actor = await requireAdmin(req, res); if (!actor) return;
     const query = parseQuery(req.query);
     if (!query) { res.status(400).json({ error: "Invalid feedback list query." }); return; }
@@ -189,7 +195,7 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
     } catch (error) { failure(res, error); }
   });
 
-  app.post("/api/admin/feedback/:id/status", gate, express.json({ limit: JSON_BODY_LIMIT }), async (req, res) => {
+  app.post("/api/admin/feedback/:id/status", gate, limited(adminLimiter, "Too many admin feedback requests. Try again later."), express.json({ limit: JSON_BODY_LIMIT }), async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) { res.status(400).json({ error: "Invalid feedback reference." }); return; }
     if (!isTrustedAuthPost(req)) { res.status(403).json({ error: "Use SkipWait to update feedback." }); return; }
@@ -206,7 +212,7 @@ export function registerFeedbackRoutes(app: Express, deps: FeedbackRouteDeps): v
     } catch (error) { failure(res, error); }
   });
 
-  app.get("/api/admin/feedback/:id/screenshot", gate, async (req, res) => {
+  app.get("/api/admin/feedback/:id/screenshot", gate, limited(adminLimiter, "Too many admin feedback requests. Try again later."), async (req, res) => {
     const id = Number(req.params.id);
     if (!Number.isInteger(id) || id < 1 || id > 2_147_483_647) { res.status(400).json({ error: "Invalid feedback reference." }); return; }
     const actor = await requireAdmin(req, res); if (!actor) return;

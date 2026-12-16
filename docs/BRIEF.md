@@ -46,7 +46,6 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: protected auto-merge on green CI; no review/model gate. QA secrets: Actions.
 - [Candidate contracts](plans/REFERRER-search.md): off.
 - [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
-- [Feedback foundation](plans/FEEDBACK-give-feedback.md): nonce/contracts and replay-safe submission/triage stores; real-MySQL concurrency/rollback proof. `GIVE_FEEDBACK_ENABLED=false`, no mounted route; R2/route/erasure/client composition and live proof unverified.
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.
