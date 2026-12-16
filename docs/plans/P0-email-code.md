@@ -65,6 +65,7 @@ In the ZeptoMail dashboard, open the email logs for a slow sign-in email and com
 
 ## Status
 
+- `P0-email-code-server` — unblocked again by D-521 (DeepSeek-V4.1-Flash · 124d) — 2026-12-16: the dependency `QA-test-inbox-signin` merged at `663d921eb` with `SANDBOX_EMAIL_TRANSPORT_ENABLED = true`, the API is live on that SHA, both protected Testmail secret names exist, and draft PR #2634 carries the Workers Logs reader. Not parked at `owner`. Next on the carrier `agent/queue/p0-email-code-live-acceptance-20261211`: finish and land PR #2634, dispatch `Live QA (signed in)` mode `inbox-signin` on main for the real-inbox proof, and read one sanitized production `otp_send` sample through the authorized reader.
 - `P0-email-code-server` — SubQ Savant 1.4 Free · 0cab — 2026-12-14 — acceptance-only carrier: runtime merged in #2459 (`359da08db`); incident #2509 closed 2026-12-13 and its repair row done, so no landing hold; D-516 landed in PR #2543 (`QA-sandbox-email-transport` → `QA-test-inbox-signin`); QA-test-inbox done (`b28c48216`); D-518 unblocked the row and hands out `QA-sandbox-email-transport` next; production `otp_send` sample and timed sandbox inbox/sign-in proof remain pending. No new runtime in this carrier.
 
 ## Remaining acceptance (D-491, execution ruling D-516)
