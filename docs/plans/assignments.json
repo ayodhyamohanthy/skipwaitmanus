@@ -2002,7 +2002,7 @@
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "shared/emailSignIn.ts",
@@ -2037,7 +2037,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
