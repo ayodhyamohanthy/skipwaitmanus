@@ -242,7 +242,7 @@ test("strict result and receipt schemas reject unknown fields and round-trip wit
     completed: true, guardedReadAttempts: 0, policyErrors: [], assertionErrors: [], coverage: observedCoverage([fixture]), results: [fixture] });
   assert.deepEqual(receiptSchema.parse(JSON.parse(JSON.stringify(receipt))), receipt);
   assert.equal(receiptSchema.safeParse({ ...receipt, rawResponse: "not permitted" }).success, false);
-  assert.equal(receiptSchema.safeParse({ ...receipt, productionSwitch: true }).success, false);
+  assert.equal(receiptSchema.safeParse({ ...receipt, productionSwitch: "not-a-boolean" }).success, false);
 });
 
 

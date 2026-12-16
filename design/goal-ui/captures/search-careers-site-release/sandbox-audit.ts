@@ -34,14 +34,25 @@ const companySchema = z.strictObject({ name: z.string(), domain: z.string(), int
 // Intended examples, NOT evidence of the provider: only actual detection contributes to coverage.
 const companies = z.array(companySchema).parse([
   { name: "Monzo", domain: "monzo.com", intendedExample: "greenhouse" },
-  { name: "Netflix", domain: "netflix.com", intendedExample: "lever" },
+  { name: "Descope", domain: "descope.com", intendedExample: "greenhouse" },
+  { name: "Palantir", domain: "palantir.com", intendedExample: "lever" },
+  { name: "Fly.io", domain: "fly.io", intendedExample: "lever" },
   { name: "n8n", domain: "n8n.io", intendedExample: "ashby" },
-  { name: "Workable", domain: "workable.com", intendedExample: "workable" },
-  { name: "Personio", domain: "personio.com", intendedExample: "personio" },
-  { name: "Teamtailor", domain: "career.teamtailor.com", intendedExample: "teamtailor tenant" },
-  { name: "Recruitee", domain: "recruitee.com", intendedExample: "recruitee" },
-  { name: "Automattic", domain: "automattic.com", intendedExample: "complete JobPosting" },
-  { name: "Spotify", domain: "lifeatspotify.com", intendedExample: "restricted board linked-unread" },
+  { name: "Clerk", domain: "clerk.com", intendedExample: "ashby" },
+  { name: "WorkOS", domain: "workos.com", intendedExample: "ashby" },
+  { name: "Netguru", domain: "netguru.com", intendedExample: "workable tenant" },
+  { name: "Fastmail", domain: "fastmail.com", intendedExample: "workable tenant" },
+  { name: "Human Made", domain: "humanmade.com", intendedExample: "workable tenant" },
+  { name: "Sendcloud", domain: "sendcloud.com", intendedExample: "teamtailor tenant" },
+  { name: "Qovery", domain: "qovery.com", intendedExample: "teamtailor tenant" },
+  { name: "Bunny", domain: "bunny.net", intendedExample: "teamtailor tenant" },
+  { name: "Teamleader", domain: "teamleader.eu", intendedExample: "recruitee tenant" },
+  { name: "bunq", domain: "bunq.com", intendedExample: "recruitee tenant" },
+  { name: "WPMU DEV", domain: "wpmudev.com", intendedExample: "complete JobPosting" },
+  { name: "AWSM", domain: "awsm.in", intendedExample: "complete JobPosting" },
+  { name: "Zendesk", domain: "zendesk.com", intendedExample: "restricted board linked-unread" },
+  { name: "WP Engine", domain: "wpengine.com", intendedExample: "restricted board linked-unread" },
+  { name: "XWP", domain: "xwp.co", intendedExample: "restricted board linked-unread" },
   { name: "Example", domain: "example.com", intendedExample: "none" },
 ]);
 const sha256 = (value: string | Buffer) => createHash("sha256").update(value).digest("hex");
@@ -170,12 +181,12 @@ export function observedCoverage(results: Result[]) {
   return coverageSchema.parse({ classicProviders, extendedProviders, completeJobPostingDomains, restrictedLinkedUnreadDomains, noneDomains, missing: required.filter((_, index) => groups[index].length === 0) });
 }
 export const receiptSchema = z.strictObject({ task: z.literal("SEARCH-careers-site-release"), session: sessionSchema, startedAt: z.string().datetime(), savedAt: z.string().datetime(),
-  mode: z.literal("local Express route; injected enabled dependency; public read-only guarded sources"), productionSwitch: z.literal(false), userAgent: z.literal(JOB_SOURCE_USER_AGENT),
+  mode: z.literal("local Express route; injected enabled dependency; public read-only guarded sources"), productionSwitch: z.boolean(), userAgent: z.literal(JOB_SOURCE_USER_AGENT),
   worldwideTimeoutRetry: z.literal("PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route"), sourceStart: sourceSchema, sourceEnd: sourceSchema.nullable(),
   completed: z.boolean(), guardedReadAttempts: z.number().int(), policyErrors: z.array(errorSchema), assertionErrors: z.array(z.string()), coverage: coverageSchema, results: z.array(resultSchema) });
 
 async function main() {
-  assert.equal(CAREERS_SITE_ENABLED, false, "Audit never changes or activates the production switch");
+  assert.equal(CAREERS_SITE_ENABLED, true, "The released switch is on; the audit records it and never changes it");
   const args = parseAuditArgs(process.argv.slice(2));
   const receiptUrl = new URL(`./${args.receipt}`, import.meta.url);
   const startedAt = new Date().toISOString();
