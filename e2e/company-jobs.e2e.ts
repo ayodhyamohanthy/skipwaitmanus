@@ -69,10 +69,13 @@ for (const width of [1280, 390]) {
         return json({ error: "Synthetic browse must not write" }, 405);
       }
       if (url.pathname === "/api/trpc/auth.me") return json([{ result: { data: { json: null } } }]);
+      if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
       if (url.pathname === "/api/companies/example-works") return json({ company: { ...COMPANY, ...(presence ? { referrerPresence: presence } : {}) } });
       if (url.pathname === "/api/companies/example-works/jobs") return failJobs ? json({ error: "Synthetic unavailable source" }, 503) : json(catalog);
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
+      // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
+      if (url.pathname === "/api/locations/default") return json({ place: null });
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });

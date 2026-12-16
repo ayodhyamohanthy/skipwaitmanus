@@ -13,6 +13,8 @@
 
 import contentJson from "../../design/goal-ui/content.json";
 import hindiJson from "./locales/hi.json";
+import spanishJson from "./locales/es.json";
+import portugueseJson from "./locales/pt.json";
 
 export type Tree = Record<string, unknown>;
 export type PluralNode = Record<string, string>;
@@ -186,7 +188,7 @@ const ENGLISH_TREE = contentJson as unknown as Tree;
 // Per-language rows may register complete catalogues before human review.
 // Visibility remains governed by reviewed in shared/languages.ts; Hindi stays
 // hidden pending fluent-human money, credit, legal and trust review.
-const LOCALE_TREES: Partial<Record<string, Tree>> = { hi: hindiJson };
+const LOCALE_TREES: Partial<Record<string, Tree>> = { hi: hindiJson, es: spanishJson, pt: portugueseJson };
 
 export function translate(code: string, keyPath: string, params?: TranslateParams, count?: number): TranslateResult {
   const localeTree = code === "en" ? ENGLISH_TREE : LOCALE_TREES[code];

@@ -8,6 +8,7 @@ import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatus
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
 import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
+import { setPrefetchHint } from "@/components/referrer-home/referrerData";
 
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 
@@ -212,8 +213,55 @@ const referringBundleSchema = z.object({
  * gets no rows here; a list the bundle could not load falls back to the separate reads.
  */
 export async function fetchReferringRowsWithVerdict(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[] }> {
-  const bundle = await getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, "We could not load your referrer conversations");
+  const started = await startedInboxBundle(getToken, true);
+  const bundle = started ?? await getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, "We could not load your referrer conversations");
   if (!isVerifiedReferrer(bundle.access)) return { fresh: [], completed: [] };
+  setPrefetchHint(true);
   if (!bundle.inboxNew || !bundle.inboxCompleted) return fetchReferringRows(getToken);
   return { fresh: bundle.inboxNew.requests, completed: bundle.inboxCompleted.requests };
+}
+
+type ReferringBundle = z.infer<typeof referringBundleSchema>;
+/** How long the bundle index.html started at page load stays usable; the referrer home uses the same 15 s. */
+export const INBOX_PREFETCH_MAX_AGE_MS = 15_000;
+let started: { at: number; bundle: Promise<ReferringBundle | null>; rowsTaken: boolean } | undefined;
+
+/**
+ * BUG-2178: index.html starts `/api/referrer/home-bundle?parts=inbox` at page load in a browser that loaded a referrer
+ * bundle before (the home hint), or right after an early access check says a verified, code-free referrer on a device
+ * where someone signed in, so the inbox need not wait for the app, sign-in and the access check one after another.
+ * Only a cookie-only session uses it (no WorkOS token): its cookie is the identity every other inbox read sends. The rows
+ * read it once, so a later refetch asks the server; the access verdict may read it too. Null means "ask normally".
+ */
+async function startedInboxBundle(getToken: TokenSource, forRows: boolean): Promise<ReferringBundle | null> {
+  const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };
+  const fresh = holder.__swInboxBundle;
+  if (fresh) {
+    holder.__swInboxBundle = undefined;
+    started = { at: fresh.at, bundle: readStartedInboxBundle(fresh.response), rowsTaken: false };
+  }
+  const current = started;
+  if (!current || (forRows && current.rowsTaken) || Date.now() - current.at > INBOX_PREFETCH_MAX_AGE_MS) return null;
+  if (forRows) current.rowsTaken = true;
+  if ((await getToken()) !== null) return null;
+  return current.bundle;
+}
+
+/** The early bundle's verdict for the access check, without using up the rows (BUG-2178). */
+export function peekStartedInboxBundle(getToken: TokenSource): Promise<ReferringBundle | null> {
+  return startedInboxBundle(getToken, false);
+}
+
+async function readStartedInboxBundle(response: Promise<Response | null>): Promise<ReferringBundle | null> {
+  try {
+    const answer = await response;
+    // Null: the early access check said this session is no verified, code-free referrer, so nothing was requested.
+    if (!answer) return null;
+    // Signed out, or refused (a seeker, or a personal login that needs the work-email code): stop starting it early
+    // in this browser until the next verified referrer bundle sets the hint again.
+    if (answer.status === 401 || answer.status === 403) setPrefetchHint(false);
+    if (!answer.ok) return null;
+    const parsed = referringBundleSchema.safeParse(await answer.json());
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 }

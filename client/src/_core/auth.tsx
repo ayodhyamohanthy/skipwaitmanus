@@ -5,6 +5,8 @@ import { trpc } from "@/lib/trpc";
 import { identifyClarity } from "@/lib/clarity";
 import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
+import { resetSignedInWelcome } from "@/lib/signedInWelcome";
+import { DeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -121,6 +123,9 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     try { await auth.signOut({ navigate: false }); } catch {}
     setGlobalAccessToken(null);
     try { sessionStorage.removeItem("manus-cookie"); } catch {}
+    // D-493: only a successful sign-out clears the per-tab welcome mark, before the redirect;
+    // a failed sign-out throws above and never reaches here.
+    resetSignedInWelcome();
     await utils.auth.me.cancel();
     utils.auth.me.setData(undefined, null);
     // Callers may bring the person back to a same-origin page (e.g. an OAuth consent screen with its query).
@@ -142,7 +147,7 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
     [isLoaded, signedIn, getToken, signOut, user, openSignIn],
   );
 
-  return <CompatContext.Provider value={value}>{children}</CompatContext.Provider>;
+  return <CompatContext.Provider value={value}>{children}<DeviceAutoPrompt authLoaded={isLoaded} signedIn={signedIn} /></CompatContext.Provider>;
 }
 
 function ServerSessionCompatProvider({ children }: { children: React.ReactNode }) {

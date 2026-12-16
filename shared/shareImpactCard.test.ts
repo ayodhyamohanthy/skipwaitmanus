@@ -24,6 +24,7 @@ describe("referrer impact card", () => {
     expect(IMPACT_CARD_COPY.referredLine).not.toMatch(/link/i);
     expect(IMPACT_CARD_COPY.medianReplyLabel).toMatch(/all time/i);
     expect(IMPACT_CARD_COPY.acceptRateLabel).toMatch(/all time/i);
+    expect(IMPACT_CARD_COPY.acceptRateLabel).toBe("requests accepted, all time");
     expect(impactCardText(input)).not.toMatch(/through my link/i);
     expect(impactCardLinkedIn(input)).not.toMatch(/through my link/i);
   });
@@ -76,17 +77,21 @@ describe("referrer impact card", () => {
     expect(text).toContain("QuietFalcon · Verified at Kestrel Pay");
     expect(text).toContain("3 referrals into Kestrel Pay this month.");
     expect(text).toContain("3h median first reply, all time");
-    expect(text).toContain("64% asks accepted, all time");
+    expect(text).toContain("64% requests accepted, all time");
+    expect(text).not.toContain("asks accepted");
     expect(text).toContain("https://skipwait.me/refer/kestrel-pay/quietfalcon");
   });
   it("drops stat lines that have no value", () => {
     const text = impactCardText({ ...input, stats: { referredThisMonth: 3, medianFirstReplyHours: null, acceptRatePct: null } });
     expect(text).not.toContain("median first reply");
     expect(text).not.toContain("asks accepted");
+    expect(text).not.toContain("requests accepted");
   });
   it("linkedin post never names seekers and stays honest", () => {
     const post = impactCardLinkedIn(input);
     expect(post).toContain("I help people get referred into Kestrel Pay.");
+    expect(post).toContain("64% requests accepted, all time");
+    expect(post).not.toContain("asks accepted");
     expect(post).toContain("Ask me for a referral: https://skipwait.me/refer/kestrel-pay/quietfalcon");
     expect(post).not.toMatch(/hired|guaranteed/i);
   });

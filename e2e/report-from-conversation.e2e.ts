@@ -57,6 +57,11 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
 
   const accept = referrerPage.waitForRequest(isDecision);
   await referrerPage.getByRole("button", { name: "Accept & connect" }).click();
+  // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
+  const acceptStep = referrerPage.getByRole("group", { name: "Accept this request" });
+  await acceptStep.getByRole("radio", { name: "I know their work" }).check();
+  await acceptStep.getByRole("checkbox").check();
+  await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
   await accept;
   await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}`));
 

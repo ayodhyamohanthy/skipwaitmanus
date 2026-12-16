@@ -7,10 +7,31 @@
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
 import { hreflangFor } from "@shared/hreflang";
+import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
 
-const SITE = "https://skipwait.me";
-const SUFFIX = " · skipwait.me";
+/** The host this page is being read on; skipwait.tech describes itself, not .me. */
+function siteOrigin(): string {
+  return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
+}
+/** The title names the host the page is read on; the wordmark in the page body stays as it is. */
+function hostBrand() {
+  return publicBrandHost(typeof location !== "undefined" ? location.hostname : null);
+}
+function suffix() {
+  return ` · ${hostBrand()}`;
+}
+function renameBrand(title: string) {
+  const brand = hostBrand();
+  return brand === "skipwait.me" ? title : title.replace(/skipwait\.me/g, brand);
+}
 const JSON_LD_MARKER = "data-skipwait-jsonld";
+
+// Post-deploy asset marker. Changing this string re-hashes every chunk that
+// imports this module, which forces Cloudflare Pages to re-upload the lazy
+// chunk graph: Pages skips re-upload of objects with identical content
+// hashes, so after a regional propagation gap a redeploy of the same commit
+// never repairs the gap (see docs/plans/I18N-es-pt-landing.md, 2026-12-07).
+export const SEO_ASSET_BUILD = "2026-12-07-seo-asset-bump-1";
 
 function upsertMeta(attribute: "name" | "property", key: string, content: string) {
   if (typeof document === "undefined") return;
@@ -28,9 +49,10 @@ function upsertCanonical(href: string) {
 
 export function applySeo(input: { title?: string; fullTitle?: string; description?: string; path?: string; jsonLd?: unknown }) {
   if (typeof document === "undefined") return;
+  document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
-  const url = `${SITE}${path}`;
-  const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
+  const url = `${siteOrigin()}${path}`;
+  const title = renameBrand(input.fullTitle ?? (input.title ? `${input.title}${suffix()}` : `${hostBrand()} — Job Referrals`));
   document.title = title;
   if (input.description) {
     upsertMeta("name", "description", input.description);
@@ -45,7 +67,7 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
     const link = document.createElement("link");
     link.rel = "alternate";
     link.hreflang = item.hreflang;
-    link.href = `${SITE}${item.path}`;
+    link.href = `${siteOrigin()}${item.path}`;
     document.head.appendChild(link);
   }
 
@@ -82,7 +104,7 @@ export function jobsJsonLd(jobs: Array<{ id: number; title: string; company: str
         hiringOrganization: { "@type": "Organization", name: job.company },
         jobLocation: job.location ? { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location } } : undefined,
         employmentType: job.seniority || undefined,
-        url: `${SITE}/jobs?job=${job.id}`,
+        url: `${siteOrigin()}/jobs?job=${job.id}`,
         datePosted: new Date().toISOString().slice(0, 10),
       },
     })),

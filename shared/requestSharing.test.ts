@@ -27,7 +27,7 @@ const publication = {
   companyName: facts.companyName,
   status: "pending" as const,
   visibility: "waiting" as const,
-  isPrivate: false as const,
+  kind: "company_request" as const,
   role: { source: "catalog" as const, title: facts.roleTitle },
 };
 const created = {
@@ -45,6 +45,24 @@ describe("request sharing publication", () => {
     expect(REQUEST_SHARING_ENABLED).toBe(false);
   });
 
+  it.each([false, true])("refuses the former isPrivate:%s shape with or without the native kind", isPrivate => {
+    const legacy = {
+      companyName: publication.companyName,
+      status: publication.status,
+      visibility: publication.visibility,
+      isPrivate,
+      role: publication.role,
+    };
+    expect(requestSharePublicationSchema.safeParse(legacy).success).toBe(false);
+    expect(requestSharePublicationSchema.safeParse({ ...publication, isPrivate }).success).toBe(false);
+  });
+
+  it.each(["public_job", "private_job", "custom_request", "legacy_request", "job", "", null, undefined])(
+    "refuses a missing or unsupported publication kind: %j", kind => {
+      expect(requestSharePublicationSchema.safeParse({ ...publication, kind }).success).toBe(false);
+    },
+  );
+
   it.each(["waiting", "visible"] as const)("prepares an existing %s request without private fields", visibility => {
     const input = { ...publication, visibility };
     expect(requestSharePublicationSchema.parse(roundTrip(input))).toEqual(input);
@@ -52,6 +70,8 @@ describe("request sharing publication", () => {
   });
 
   it.each(["catalog", "presentation"] as const)("accepts a trusted %s title", source => {
+    const input = { ...publication, role: { source, title: "R&D Engineer — 東京" } };
+    expect(requestSharePublicationSchema.parse(roundTrip(input)).role).toEqual(input.role);
     expect(prepareRequestShare({ ...publication, role: { source, title: "R&D Engineer — 東京" } }).roleTitle)
       .toBe("R&D Engineer — 東京");
   });
@@ -79,6 +99,14 @@ describe("request sharing publication", () => {
     expect(requestSharePublicationSchema.safeParse({ ...publication, ...patch }).success).toBe(false);
   });
 
+  it.each(["title", "job", "requestId", "jobId", "idempotencyKey", "isPrivateReferral", "reasons", "files", "canonicalPersonId"])(
+    "rejects raw %s data instead of stripping it into a minimal projection", field => {
+      const input = { ...publication, [field]: "private canary" };
+      expect(requestSharePublicationSchema.safeParse(input).success).toBe(false);
+      expect(() => prepareRequestShare(input)).toThrow();
+    },
+  );
+
   it.each([
     "", "   ", " Leading", "Trailing ", "x".repeat(201), "<b>Engineer</b>",
     "Engineer\nPrivate name", "Engineer\u0000", "Engineer\u007f", "Engineer\u202e", "Engineer\u200b",
@@ -93,7 +121,7 @@ describe("request sharing publication", () => {
 describe("share management wire contracts", () => {
   it("accepts exactly one canonical UUID operation receipt", () => {
     expect(requestShareCreateInputSchema.parse(roundTrip({ operationId }))).toEqual({ operationId });
-    for (const value of [{}, { operationId: "bad" }, { operationId: `${operationId}\n` }, { operationId: operationId.toUpperCase() }, { operationId, token }, { operationId, requestId: 1 }]) {
+    for (const value of [{}, { operationId: "bad" }, { operationId: `${operationId}\n` }, { operationId: operationId.toUpperCase() }, { operationId, token }, { operationId, requestId: 1 }, { operationId, kind: "company_request" }, { operationId, ...publication }]) {
       expect(requestShareCreateInputSchema.safeParse(value).success).toBe(false);
     }
   });
@@ -180,7 +208,7 @@ describe("share management wire contracts", () => {
 describe("public and authorized continuation projections", () => {
   it("publishes only company and safe role, never the request's private target", () => {
     expect(requestSharePublicSchema.parse(roundTrip({ state: "open", ...facts }))).toEqual({ state: "open", ...facts });
-    for (const privateField of ["requestId", "requesterId", "referrerId", "note", "files", "jobUrl", "location", "count", "isEligible", "tokenHash", "nextHref"]) {
+    for (const privateField of ["requestId", "requesterId", "referrerId", "note", "files", "jobUrl", "location", "count", "isEligible", "tokenHash", "nextHref", "kind", "isPrivate", "isPrivateReferral", "role", "status", "visibility"]) {
       expect(requestSharePublicSchema.safeParse({ state: "open", ...facts, [privateField]: "private" }).success).toBe(false);
     }
     expect(requestSharePublicSchema.safeParse({ state: "closed", ...facts }).success).toBe(false);

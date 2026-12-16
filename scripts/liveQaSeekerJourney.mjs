@@ -97,7 +97,8 @@ export function allowMutation({ audience, email, method, pathname, body, key, ro
   if (audience !== "referrer") return false;
   return match[2] === "step-back" ? row.status === "approved"
     : match[2] === "one-click-review" && row.status === "pending"
-      && body?.decision === "approved" && body?.ethicsConfirmed === true && Object.keys(body).length === 2;
+      // D-511: the demo referrer has never worked with the demo seeker, so its only honest answer is a profile match.
+      && body?.decision === "approved" && body?.ethicsConfirmed === true && body?.vouchBasis === "profile_match" && Object.keys(body).length === 3;
 }
 export function stepResult(step, width, route, action, assertion) {
   return stepSchema.parse({ route: `${route}#${step}`, step, width, audience: "seeker", action, assertion, status: null, captures: [], snapshots: [], fails: [] });

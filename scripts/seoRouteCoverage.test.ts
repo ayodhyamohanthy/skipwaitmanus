@@ -92,8 +92,8 @@ describe("the indexable surface stays inside the screens that exist", () => {
   });
 
   it("still gives every sitemap URL a prerendered page for crawlers", () => {
-    // "/es" is prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing wave B).
-    const prerendered = new Set(["/", "/es", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
+    // "/es" and "/pt-br" are prerendered by the landing snapshot step, like "/" (I18N-es-pt-landing waves B + C).
+    const prerendered = new Set(["/", "/es", "/pt-br", ...PUBLIC_PAGES.map(page => page.route), ...publicSnapshots().map(page => page.route)]);
     for (const entry of STATIC_ROUTES) {
       expect(prerendered.has(entry.path), `${entry.path} is in the sitemap but has no prerendered HTML`).toBe(true);
     }

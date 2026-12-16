@@ -5,6 +5,9 @@ import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referre
 import type { CompanySeoSnapshotPayload } from "../server/companySeoSnapshot";
 import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../shared/groupPlan";
 import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
+import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
+import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
+import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "../shared/opportunityAskRules";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -34,6 +37,94 @@ export const users = mysqlTable("users", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   lastSignedIn: timestamp("lastSignedIn").defaultNow().notNull(),
 }, table => [index("users_canonical_person_idx").on(table.canonicalPersonId)]);
+
+// 0138: binary identifiers, lossless micro-USD and application-sampled UTC.
+const coachAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const coachPrincipal = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(18) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const coachFundingState = customType<{ data: "disabled" | "unfunded" | "authorized" | "expired" | "revoked"; driverData: string }>({
+  dataType: () => "enum('disabled','unfunded','authorized','expired','revoked') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const coachReceiptState = customType<{ data: "reserved" | "succeeded" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('reserved','succeeded','failed','unknown') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const reasonsCoachFundingPools = mysqlTable("reasonsCoachFundingPools", {
+  id: coachAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  fundingAccountRef: coachAsciiChar("fundingAccountRef", { length: 64 }).notNull(),
+  state: coachFundingState("state").notNull().default("disabled"),
+  lifetimeCeilingMicros: bigint("lifetimeCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  dailyCeilingMicros: bigint("dailyCeilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull().default(0),
+  policyJson: json("policyJson").$type<ReasonsCoachPolicy>().default(sql`NULL`),
+  fundingEvidenceRef: coachAsciiChar("fundingEvidenceRef", { length: 64 }).default(sql`NULL`),
+  hardStopEvidenceRef: coachAsciiChar("hardStopEvidenceRef", { length: 64 }).default(sql`NULL`),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  uniqueIndex("coach_funding_account_unique").on(table.fundingAccountRef),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachFundingPools.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachControl = mysqlTable("reasonsCoachControl", {
+  id: tinyint("id", { unsigned: true }).notNull().primaryKey(),
+  enabled: tinyint("enabled", { unsigned: true }).notNull().default(0),
+  activePoolId: coachAsciiChar("activePoolId", { length: 36 }).default(sql`NULL`),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull().default(0),
+  rootKeyCheck: coachAsciiChar("rootKeyCheck", { length: 64 }).default(sql`NULL`),
+  highWaterAt: datetime("highWaterAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  index("coach_control_pool_idx").on(table.activePoolId),
+  foreignKey({ name: "coach_control_pool_fk", columns: [table.activePoolId], foreignColumns: [reasonsCoachFundingPools.id] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachControl.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachGlobalDays = mysqlTable("reasonsCoachGlobalDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull().primaryKey(),
+  requestCount: smallint("requestCount", { unsigned: true }).notNull().default(0),
+  ceilingMicros: bigint("ceilingMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+  consumedMicros: bigint("consumedMicros", { mode: "bigint", unsigned: true }).notNull().default(sql`0`),
+}, () => Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachGlobalDays.checks).map(([name, expression]) => check(name, sql.raw(expression))));
+
+export const reasonsCoachUserDays = mysqlTable("reasonsCoachUserDays", {
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  principal: coachPrincipal("principal").notNull(),
+  requestCount: tinyint("requestCount", { unsigned: true }).notNull().default(0),
+}, table => [
+  primaryKey({ columns: [table.dayUtc, table.principal] }),
+  index("coach_user_principal_day_idx").on(table.principal, table.dayUtc),
+  foreignKey({ name: "coach_user_day_fk", columns: [table.dayUtc], foreignColumns: [reasonsCoachGlobalDays.dayUtc] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachUserDays.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
+
+export const reasonsCoachReceipts = mysqlTable("reasonsCoachReceipts", {
+  principal: coachPrincipal("principal").notNull(),
+  keyDigest: coachAsciiChar("keyDigest", { length: 64 }).notNull(),
+  accountId: int("accountId").notNull(),
+  inputHmac: coachAsciiChar("inputHmac", { length: 64 }).notNull(),
+  inputVersion: smallint("inputVersion", { unsigned: true }).notNull(),
+  hmacVersion: smallint("hmacVersion", { unsigned: true }).notNull(),
+  poolId: coachAsciiChar("poolId", { length: 36 }).notNull(),
+  policyRevision: int("policyRevision", { unsigned: true }).notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  liabilityMicros: bigint("liabilityMicros", { mode: "bigint", unsigned: true }).notNull(),
+  state: coachReceiptState("state").notNull().default("reserved"),
+  reservedAt: datetime("reservedAt", { mode: "date", fsp: 3 }).notNull(),
+  dispatchedAt: datetime("dispatchedAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+  completedAt: datetime("completedAt", { mode: "date", fsp: 3 }).default(sql`NULL`),
+}, table => [
+  primaryKey({ columns: [table.principal, table.keyDigest] }),
+  index("coach_receipt_account_principal_idx").on(table.accountId, table.principal),
+  index("coach_receipt_pool_idx").on(table.poolId),
+  index("coach_receipt_day_principal_idx").on(table.dayUtc, table.principal),
+  foreignKey({ name: "coach_receipt_account_fk", columns: [table.accountId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "coach_receipt_pool_fk", columns: [table.poolId], foreignColumns: [reasonsCoachFundingPools.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "coach_receipt_user_day_fk", columns: [table.dayUtc, table.principal], foreignColumns: [reasonsCoachUserDays.dayUtc, reasonsCoachUserDays.principal] }).onDelete("restrict").onUpdate("restrict"),
+  ...Object.entries(REASONS_COACH_STORAGE.tables.reasonsCoachReceipts.checks).map(([name, expression]) => check(name, sql.raw(expression))),
+]);
 
 // DEVICE-SIGNIN-passkeys: passkey credentials for seeker sign-in (owner, Oct 26).
 // A credential belongs to exactly one account (openId). Public key and counter are
@@ -71,6 +162,21 @@ const continuityAsciiSubject = customType<{ data: string; driverData: string }>(
 const continuityUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 255 | 320 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
+
+// 0135: session-chain revocations are additive storage. Readiness checks the
+// exact deployed contract; startup reconciliation never creates or alters it.
+export const sessionRevocations = mysqlTable("sessionRevocations", {
+  sessionChainId: continuityAsciiChar("sessionChainId", { length: 36 }).notNull().primaryKey(),
+  userId: int("userId").notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }).notNull(),
+  reason: mysqlEnum("reason", ["logout"]).notNull(),
+}, table => [
+  index("session_revocations_user_idx").on(table.userId),
+  foreignKey({ name: "session_revocations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("session_revocations_user_ck", sql`userId > 0`),
+  check("session_revocations_uuid_ck", sql`REGEXP_LIKE(sessionChainId, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')`),
+  check("session_revocations_reason_ck", sql`reason = 'logout'`),
+]);
 
 export const identityEmailOwners = mysqlTable("identityEmailOwners", {
   normalizedVerifiedEmail: continuityUtf8Varchar("normalizedVerifiedEmail", { length: 320 }).notNull().primaryKey(),
@@ -381,6 +487,15 @@ export const companyDomains = mysqlTable("companyDomains", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_domains_domain_unique").on(table.domain), index("company_domains_company_idx").on(table.companyId)]);
 
+// EXPLORE-clean-slugs (0149): a retired company slug keeps resolving to its company, so an address
+// that was public once still lands on the page. Written only by the slug rename migration; read by
+// the /explore/:slug redirect. `retiredSlug` is the whole key: one company may retire several.
+export const companySlugAliases = mysqlTable("companySlugAliases", {
+  retiredSlug: varchar("retiredSlug", { length: 64 }).primaryKey(),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).defaultNow().notNull(),
+}, table => [index("company_slug_aliases_company_idx").on(table.companyId)]);
+
 // D-099 slice A (D-374, 0127): one current, sourced referral-bonus figure per
 // company, entered by an admin who read it on the employer's own site. The
 // employer sets and pays its own programme; skipwait.me never pays referrers
@@ -435,19 +550,27 @@ export const companyJobSources = mysqlTable("companyJobSources", {
   updatedAt: timestamp("updatedAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_job_sources_provider_token_unique").on(table.provider, table.boardToken), index("company_job_sources_company_idx").on(table.companyId)]);
 
+/**
+ * The catalogJobs text columns a provider fills, and how many characters each holds (P0-catalog-field-clamp,
+ * JOBS-engine §3.5). The catalog sync fits provider text to these lengths (server/jobSources/catalogText.ts), so the
+ * limit always follows the column. A longer value makes MySQL refuse the whole board (ER_DATA_TOO_LONG). Changing a
+ * length here is a column change and still needs its own additive migration.
+ */
+export const CATALOG_JOB_TEXT_LIMITS = { externalId: 190, title: 300, rawLocation: 300, department: 200, applyUrl: 2048 } as const;
+
 export const catalogJobs = mysqlTable("catalogJobs", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
   sourceId: int("sourceId").notNull().references(() => companyJobSources.id, { onDelete: "cascade" }),
-  externalId: varchar("externalId", { length: 190 }).notNull(),
-  title: varchar("title", { length: 300 }).notNull(),
-  rawLocation: varchar("rawLocation", { length: 300 }),
+  externalId: varchar("externalId", { length: CATALOG_JOB_TEXT_LIMITS.externalId }).notNull(),
+  title: varchar("title", { length: CATALOG_JOB_TEXT_LIMITS.title }).notNull(),
+  rawLocation: varchar("rawLocation", { length: CATALOG_JOB_TEXT_LIMITS.rawLocation }),
   locations: text("locations").notNull(), // JSON array of normalized location labels
   workMode: mysqlEnum("workMode", ["onsite", "hybrid", "remote", "unknown"]).default("unknown").notNull(),
-  department: varchar("department", { length: 200 }),
+  department: varchar("department", { length: CATALOG_JOB_TEXT_LIMITS.department }),
   jobFunction: varchar("jobFunction", { length: 60 }), // classifyJobFunction; null when unknown
   level: int("level").notNull(), // 1-10 per packet section 4.3 (assignJobLevel)
-  applyUrl: varchar("applyUrl", { length: 2048 }).notNull(),
+  applyUrl: varchar("applyUrl", { length: CATALOG_JOB_TEXT_LIMITS.applyUrl }).notNull(),
   snippet: varchar("snippet", { length: 400 }).notNull().default(""),
   publishedAt: timestamp("publishedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
@@ -481,6 +604,166 @@ export const companySeoSnapshots = mysqlTable("companySeoSnapshots", {
   index("company_seo_snapshots_company_idx").on(table.companyId),
   foreignKey({ name: "company_seo_snapshots_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("set null").onUpdate("restrict"),
 ]);
+
+// SEARCH-board-discovery (0137): public candidates only, not directory/source admission.
+// Keep BIGINT driver values lossless; strict store reads must enforce safe integers.
+const boardDiscoveryAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 20 | 21 | 63 | 80 | 100 | 255 | 2000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const boardDiscoveryAsciiChar = customType<{ data: string; driverData: string; config: { length: 7 | 15 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const boardDiscoveryName = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(160) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+// Buffer avoids the built-in binary builder's lossy UTF-8 string conversion.
+const boardDiscoveryLeaseOwner = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "binary(16)" });
+// Uppercase ENUM preserves custom collation in drizzle-kit's snapshot (see feedback).
+const boardDiscoverySource = customType<{ data: BoardDiscoverySource; driverData: string }>({
+  dataType: () => "ENUM('common_crawl','wikidata') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryOutcome = customType<{ data: "pending" | "proving" | "proven" | "no_proof" | "source_unavailable" | "identity_conflict"; driverData: string }>({
+  dataType: () => "ENUM('pending','proving','proven','no_proof','source_unavailable','identity_conflict') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryCursorState = customType<{ data: "pending" | "reading" | "complete" | "capped" | "source_unavailable"; driverData: string }>({
+  dataType: () => "ENUM('pending','reading','complete','capped','source_unavailable') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryInflightKind = customType<{ data: "metadata" | "count" | "page"; driverData: string }>({
+  dataType: () => "ENUM('metadata','count','page') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const boardDiscoveryError = customType<{ data: "policy_disallowed" | "http_403" | "http_429" | "http_503" | "network" | "invalid_schema" | "over_cap" | "storage" | "identity_conflict" | "no_proof"; driverData: string }>({
+  dataType: () => "ENUM('policy_disallowed','http_403','http_429','http_503','network','invalid_schema','over_cap','storage','identity_conflict','no_proof') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const boardDiscoveryCandidates = mysqlTable("boardDiscoveryCandidates", {
+  id: bigint("id", { mode: "bigint", unsigned: true }).autoincrement().primaryKey(),
+  source: boardDiscoverySource("source").notNull(),
+  provider: boardDiscoveryAsciiVarchar("provider", { length: 20 }).$type<BoardDiscoveryProvider>(),
+  token: boardDiscoveryAsciiVarchar("token", { length: 63 }),
+  boardUrl: boardDiscoveryAsciiVarchar("boardUrl", { length: 2000 }),
+  domain: boardDiscoveryAsciiVarchar("domain", { length: 255 }),
+  name: boardDiscoveryName("name"),
+  entityId: boardDiscoveryAsciiVarchar("entityId", { length: 21 }),
+  employeeCount: bigint("employeeCount", { mode: "bigint", unsigned: true }),
+  conflictBoardUrl: boardDiscoveryAsciiVarchar("conflictBoardUrl", { length: 2000 }),
+  conflictEntityId: boardDiscoveryAsciiVarchar("conflictEntityId", { length: 21 }),
+  firstSeen: datetime("firstSeen", { fsp: 3 }).notNull(),
+  lastSeen: datetime("lastSeen", { fsp: 3 }).notNull(),
+  lastTriedMonth: boardDiscoveryAsciiChar("lastTriedMonth", { length: 7 }),
+  nextEligibleAt: datetime("nextEligibleAt", { fsp: 3 }).notNull(),
+  outcome: boardDiscoveryOutcome("outcome").default("pending").notNull(),
+  liveJobCount: int("liveJobCount", { unsigned: true }),
+  liveJobObservedAt: datetime("liveJobObservedAt", { fsp: 3 }),
+  resolvedDomain: boardDiscoveryAsciiVarchar("resolvedDomain", { length: 255 }),
+  resolvedName: boardDiscoveryName("resolvedName"),
+  proofProvider: boardDiscoveryAsciiVarchar("proofProvider", { length: 20 }).$type<BoardDiscoveryProvider>(),
+  proofToken: boardDiscoveryAsciiVarchar("proofToken", { length: 63 }),
+  proofBoardUrl: boardDiscoveryAsciiVarchar("proofBoardUrl", { length: 2000 }),
+  leaseOwner: boardDiscoveryLeaseOwner("leaseOwner"),
+  leaseUntil: datetime("leaseUntil", { fsp: 3 }),
+  fence: bigint("fence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  lastError: boardDiscoveryError("lastError"),
+}, table => [
+  uniqueIndex("bd_candidates_board_uq").on(table.provider, table.token),
+  uniqueIndex("bd_candidates_domain_uq").on(table.domain),
+  index("bd_candidates_due_idx").on(table.outcome, table.nextEligibleAt, table.id),
+  check("bd_candidates_fence_ck", sql`(fence <= 9007199254740991)`),
+  check("bd_candidates_employeeCount_ck", sql`((employeeCount IS NULL) OR (employeeCount <= 9007199254740991))`),
+  check("bd_candidates_branch_ck", sql`(((source = 'common_crawl') AND (provider IS NOT NULL) AND (token IS NOT NULL) AND (boardUrl IS NOT NULL) AND (domain IS NULL) AND (name IS NULL) AND (entityId IS NULL) AND (employeeCount IS NULL) AND (conflictEntityId IS NULL)) OR ((source = 'wikidata') AND (domain IS NOT NULL) AND (name IS NOT NULL) AND (entityId IS NOT NULL) AND (provider IS NULL) AND (token IS NULL) AND (boardUrl IS NULL) AND (conflictBoardUrl IS NULL)))`),
+  check("bd_candidates_provider_ck", sql`((provider IS NULL) OR (provider IN ('greenhouse', 'lever', 'ashby', 'workable', 'personio', 'teamtailor', 'recruitee')))`),
+  check("bd_candidates_proofProvider_ck", sql`((proofProvider IS NULL) OR (proofProvider IN ('greenhouse', 'lever', 'ashby', 'workable', 'personio', 'teamtailor', 'recruitee')))`),
+  check("bd_candidates_token_ck", sql`((token IS NULL) OR (REGEXP_LIKE(token, '^[a-z0-9][a-z0-9-]{0,62}$', 'c') AND (REGEXP_LIKE(token, '^(www|api|app|apply|jobs|careers|help|support|status|blog|static|cdn|assets|login|embed|j|v0|v1|posting-api|postings)$', 'c') = 0)))`),
+  check("bd_candidates_proofToken_ck", sql`((proofToken IS NULL) OR (REGEXP_LIKE(proofToken, '^[a-z0-9][a-z0-9-]{0,62}$', 'c') AND (REGEXP_LIKE(proofToken, '^(www|api|app|apply|jobs|careers|help|support|status|blog|static|cdn|assets|login|embed|j|v0|v1|posting-api|postings)$', 'c') = 0)))`),
+  check("bd_candidates_domain_ck", sql`((domain IS NULL) OR (REGEXP_LIKE(domain, '^(?=.{4,255}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*[.][a-z]{2,63}$', 'c') AND ((SUBSTRING_INDEX(domain, '.', -1) IN ('test', 'example', 'invalid', 'localhost', 'local', 'internal', 'onion', 'arpa')) = 0) AND (REGEXP_LIKE(domain, '(^|[.])(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)([.][a-z]{2,3}){1,2}$', 'c') = 0)))`),
+  check("bd_candidates_resolvedDomain_ck", sql`((resolvedDomain IS NULL) OR (REGEXP_LIKE(resolvedDomain, '^(?=.{4,255}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?([.][a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)*[.][a-z]{2,63}$', 'c') AND ((SUBSTRING_INDEX(resolvedDomain, '.', -1) IN ('test', 'example', 'invalid', 'localhost', 'local', 'internal', 'onion', 'arpa')) = 0) AND (REGEXP_LIKE(resolvedDomain, '(^|[.])(gmail|googlemail|yahoo|ymail|rocketmail|hotmail|outlook|live|msn|icloud|aol|protonmail|gmx|zohomail|yandex|rediffmail|rediff|tutanota|fastmail|qq|163|126|naver|daum|seznam|mailinator|guerrillamail|yopmail)([.][a-z]{2,3}){1,2}$', 'c') = 0)))`),
+  check("bd_candidates_entityId_ck", sql`((entityId IS NULL) OR REGEXP_LIKE(entityId, '^Q[1-9][0-9]*$', 'c'))`),
+  check("bd_candidates_conflictEntityId_ck", sql`((conflictEntityId IS NULL) OR REGEXP_LIKE(conflictEntityId, '^Q[1-9][0-9]*$', 'c'))`),
+  check("bd_candidates_boardUrl_length_ck", sql`((boardUrl IS NULL) OR (CHAR_LENGTH(TRIM(boardUrl)) > 0))`),
+  check("bd_candidates_conflictBoardUrl_length_ck", sql`((conflictBoardUrl IS NULL) OR (CHAR_LENGTH(TRIM(conflictBoardUrl)) > 0))`),
+  check("bd_candidates_name_length_ck", sql`((name IS NULL) OR (CHAR_LENGTH(TRIM(name)) > 0))`),
+  check("bd_candidates_resolvedName_length_ck", sql`((resolvedName IS NULL) OR (CHAR_LENGTH(TRIM(resolvedName)) > 0))`),
+  check("bd_candidates_proofBoardUrl_length_ck", sql`((proofBoardUrl IS NULL) OR (CHAR_LENGTH(TRIM(proofBoardUrl)) > 0))`),
+  check("bd_candidates_month_ck", sql`((lastTriedMonth IS NULL) OR REGEXP_LIKE(lastTriedMonth, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c'))`),
+  check("bd_candidates_seen_ck", sql`(firstSeen <= lastSeen)`),
+  check("bd_candidates_live_ck", sql`((liveJobCount IS NULL) = (liveJobObservedAt IS NULL))`),
+  check("bd_candidates_lease_ck", sql`((leaseOwner IS NULL) = (leaseUntil IS NULL))`),
+  check("bd_candidates_proving_ck", sql`(((outcome = 'proving') = 0) OR (leaseOwner IS NOT NULL))`),
+  check("bd_candidates_proof_pair_ck", sql`(((resolvedDomain IS NULL) AND (resolvedName IS NULL) AND (proofProvider IS NULL) AND (proofToken IS NULL) AND (proofBoardUrl IS NULL)) OR ((resolvedDomain IS NOT NULL) AND (resolvedName IS NOT NULL) AND (proofProvider IS NOT NULL) AND (proofToken IS NOT NULL) AND (proofBoardUrl IS NOT NULL)))`),
+  check("bd_candidates_proven_ck", sql`(((outcome = 'proven') = 0) OR (resolvedDomain IS NOT NULL))`),
+  check("bd_candidates_board_proof_ck", sql`((proofProvider IS NULL) OR (source = 'wikidata') OR ((provider = proofProvider) AND (token = proofToken) AND (boardUrl = proofBoardUrl)))`),
+  check("bd_candidates_company_proof_ck", sql`((resolvedDomain IS NULL) OR (source = 'common_crawl') OR (domain = resolvedDomain))`),
+  check("bd_candidates_conflict_ck", sql`((((outcome = 'identity_conflict') = 0) AND (conflictBoardUrl IS NULL) AND (conflictEntityId IS NULL)) OR ((outcome = 'identity_conflict') AND (leaseOwner IS NULL) AND (resolvedDomain IS NULL) AND (((source = 'common_crawl') AND (conflictBoardUrl IS NOT NULL) AND (boardUrl <> conflictBoardUrl)) OR ((source = 'wikidata') AND (conflictEntityId IS NOT NULL) AND (entityId <> conflictEntityId)))))`),
+]);
+
+export const boardDiscoveryMonths = mysqlTable("boardDiscoveryMonths", {
+  source: boardDiscoverySource("source").notNull(),
+  month: boardDiscoveryAsciiChar("month", { length: 7 }).notNull(),
+  requestsUsed: smallint("requestsUsed", { unsigned: true }).default(0).notNull(),
+}, table => [
+  primaryKey({ columns: [table.source, table.month] }),
+  check("bd_months_month_ck", sql`REGEXP_LIKE(month, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c')`),
+  check("bd_months_requests_ck", sql`(requestsUsed <= 100)`),
+]);
+
+export const boardDiscoveryCursors = mysqlTable("boardDiscoveryCursors", {
+  source: boardDiscoverySource("source").notNull(),
+  month: boardDiscoveryAsciiChar("month", { length: 7 }).notNull(),
+  scope: boardDiscoveryAsciiVarchar("scope", { length: 80 }).notNull(),
+  collectionId: boardDiscoveryAsciiChar("collectionId", { length: 15 }),
+  collectionEndpoint: boardDiscoveryAsciiVarchar("collectionEndpoint", { length: 100 }),
+  totalPages: bigint("totalPages", { mode: "bigint", unsigned: true }),
+  nextPage: bigint("nextPage", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  dataDispatches: tinyint("dataDispatches", { unsigned: true }).default(0).notNull(),
+  retryCount: tinyint("retryCount", { unsigned: true }).default(0).notNull(),
+  version: bigint("version", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  state: boardDiscoveryCursorState("state").default("pending").notNull(),
+}, table => [
+  primaryKey({ columns: [table.source, table.month, table.scope] }),
+  foreignKey({ name: "bd_cursors_month_fk", columns: [table.source, table.month], foreignColumns: [boardDiscoveryMonths.source, boardDiscoveryMonths.month] }).onDelete("restrict").onUpdate("restrict"),
+  check("bd_cursors_month_ck", sql`REGEXP_LIKE(month, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c')`),
+  check("bd_cursors_scope_length_ck", sql`((scope IS NULL) OR (CHAR_LENGTH(TRIM(scope)) > 0))`),
+  check("bd_cursors_collectionId_length_ck", sql`((collectionId IS NULL) OR (CHAR_LENGTH(TRIM(collectionId)) > 0))`),
+  check("bd_cursors_collectionEndpoint_length_ck", sql`((collectionEndpoint IS NULL) OR (CHAR_LENGTH(TRIM(collectionEndpoint)) > 0))`),
+  check("bd_cursors_collection_ck", sql`((collectionId IS NULL) = (collectionEndpoint IS NULL))`),
+  check("bd_cursors_totalPages_ck", sql`((totalPages IS NULL) OR (totalPages <= 9007199254740991))`),
+  check("bd_cursors_nextPage_ck", sql`(nextPage <= 9007199254740991)`),
+  check("bd_cursors_version_ck", sql`(version <= 9007199254740991)`),
+  check("bd_cursors_page_bound_ck", sql`((totalPages IS NULL) OR (nextPage <= totalPages))`),
+  check("bd_cursors_dispatches_ck", sql`(dataDispatches <= 10)`),
+  check("bd_cursors_retries_ck", sql`(retryCount <= 3)`),
+]);
+
+export const boardDiscoverySources = mysqlTable("boardDiscoverySources", {
+  source: boardDiscoverySource("source").notNull().primaryKey(),
+  leaseOwner: boardDiscoveryLeaseOwner("leaseOwner"),
+  leaseUntil: datetime("leaseUntil", { fsp: 3 }),
+  fence: bigint("fence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  nextDispatchAt: datetime("nextDispatchAt", { fsp: 3 }).notNull(),
+  backoffUntil: datetime("backoffUntil", { fsp: 3 }),
+  requestSequence: bigint("requestSequence", { mode: "bigint", unsigned: true }).default(sql`0`).notNull(),
+  inflightMonth: boardDiscoveryAsciiChar("inflightMonth", { length: 7 }),
+  inflightScope: boardDiscoveryAsciiVarchar("inflightScope", { length: 80 }),
+  inflightPage: bigint("inflightPage", { mode: "bigint", unsigned: true }),
+  inflightKind: boardDiscoveryInflightKind("inflightKind"),
+  lastError: boardDiscoveryError("lastError"),
+}, table => [
+  check("bd_sources_lease_ck", sql`((leaseOwner IS NULL) = (leaseUntil IS NULL))`),
+  check("bd_sources_fence_ck", sql`(fence <= 9007199254740991)`),
+  check("bd_sources_requestSequence_ck", sql`(requestSequence <= 9007199254740991)`),
+  check("bd_sources_inflightPage_ck", sql`((inflightPage IS NULL) OR (inflightPage <= 9007199254740991))`),
+  check("bd_sources_month_ck", sql`((inflightMonth IS NULL) OR REGEXP_LIKE(inflightMonth, '^[0-9]{4}-(0[1-9]|1[0-2])$', 'c'))`),
+  check("bd_sources_inflightScope_length_ck", sql`((inflightScope IS NULL) OR (CHAR_LENGTH(TRIM(inflightScope)) > 0))`),
+  check("bd_sources_inflight_ck", sql`(((inflightKind IS NULL) AND (inflightMonth IS NULL) AND (inflightScope IS NULL) AND (inflightPage IS NULL)) OR ((inflightKind IS NOT NULL) AND (inflightMonth IS NOT NULL) AND (inflightScope IS NOT NULL) AND (((inflightKind = 'page') AND (inflightPage IS NOT NULL)) OR ((inflightKind IN ('metadata', 'count')) AND (inflightPage IS NULL)))))`),
+]);
+
+export type BoardDiscoveryCandidateRow = typeof boardDiscoveryCandidates.$inferSelect;
+export type InsertBoardDiscoveryCandidate = typeof boardDiscoveryCandidates.$inferInsert;
+export type BoardDiscoveryMonthRow = typeof boardDiscoveryMonths.$inferSelect;
+export type InsertBoardDiscoveryMonth = typeof boardDiscoveryMonths.$inferInsert;
+export type BoardDiscoveryCursorRow = typeof boardDiscoveryCursors.$inferSelect;
+export type InsertBoardDiscoveryCursor = typeof boardDiscoveryCursors.$inferInsert;
+export type BoardDiscoverySourceRow = typeof boardDiscoverySources.$inferSelect;
+export type InsertBoardDiscoverySource = typeof boardDiscoverySources.$inferInsert;
 
 // REACH (0132, D-429): aggregate company-resolution telemetry. Contracts: shared/reach.ts. The column types,
 // collations, keys and checks match drizzle/deploy/0132_reach_telemetry.sql exactly, so a drizzle-kit push builds
@@ -697,6 +980,10 @@ export const companyOpportunities = mysqlTable("companyOpportunities", {
   expiresAt: timestamp("expiresAt").notNull(),
   // D-022: the poster chose to show their first name (never the last name).
   showPosterFirstName: boolean("showPosterFirstName").default(false).notNull(),
+  // RULES-referrer-posts (D-517, 0154): up to five rules the poster asks a seeker to follow, and the
+  // version digest of those ordered rules. NULL keeps today's D-022 flow exactly.
+  askRules: json("askRules").$type<OpportunityAskRules>(),
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   // Sponsored Role Engine: paid placement window + tier. NULL while organic.
   sponsoredUntil: timestamp("sponsoredUntil"),
   sponsoredTier: mysqlEnum("sponsoredTier", ["standard", "featured", "spotlight"]),
@@ -796,6 +1083,19 @@ export const employerTalentIntroRequests = mysqlTable("employerTalentIntroReques
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("employer_talent_intro_pair_unique").on(table.employerUserId, table.seekerProfileUserId)]);
 
+// AUDIT-talent-own-employer (D-490 B6, 0156): a seeker's "hide me from" list for anonymous talent discovery.
+// One row per seeker per company key; the key is `c:<companyId>` for a directory company, else `d:<domain>` or
+// `n:<normalised name>` so a company outside the directory still hides by its own domain or name.
+export const seekerTalentHides = mysqlTable("seekerTalentHides", {
+  id: int("id").autoincrement().primaryKey(),
+  seekerUserId: int("seekerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").references(() => companies.id, { onDelete: "restrict" }),
+  companyKey: varchar("companyKey", { length: 255 }).notNull(),
+  companyName: varchar("companyName", { length: 160 }).notNull(),
+  companyDomain: varchar("companyDomain", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("seeker_talent_hides_seeker_company_unique").on(table.seekerUserId, table.companyKey), index("seeker_talent_hides_company_idx").on(table.companyId)]);
+
 // Contextual High-Intent Partner Modules: admin-curated third-party tooling
 // slots rendered inside seeker-facing role feeds.
 export const partnerModules = mysqlTable("partnerModules", {
@@ -841,6 +1141,11 @@ export const referralRequests = mysqlTable("referralRequests", {
   opportunityId: int("opportunityId").references(() => companyOpportunities.id, { onDelete: "set null" }),
   firstLookReferrerId: int("firstLookReferrerId").references(() => users.id, { onDelete: "set null" }),
   firstLookUntil: timestamp("firstLookUntil"),
+  // RULES-referrer-posts (D-517, 0154): the rules version the seeker answered, their answer for each
+  // rule on the post, and the rule index a decline named (NULL for "Not a fit for this role").
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
+  askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
+  declineRuleIndex: tinyint("declineRuleIndex"),
   // D-034/D-047/D-061 (migration 0095): when an available referrer could first
   // see the ask (starts the 7-day clock; null while it waits for coverage), and
   // when coverage opened but the seeker had no credit, so the ask is held
@@ -849,7 +1154,7 @@ export const referralRequests = mysqlTable("referralRequests", {
   coverageHeldAt: timestamp("coverageHeldAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey)]);
+}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),
@@ -862,6 +1167,10 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   resultingRevision: int("resultingRevision").notNull(),
   // Optional portal reference recorded on mark-as-referred (queue task 16).
   referenceId: varchar("referenceId", { length: 64 }),
+  // REFER-honest-vouch (0148, D-511): the accepting referrer's answer to "How do you know this person?" on a
+  // genuine pending -> approved acceptance (shared/referralVouch.ts admits known_work | profile_match). NULL is
+  // unanswered: every older event, and every non-acceptance event.
+  vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
 
@@ -2198,7 +2507,7 @@ export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
 const feedbackAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
   dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
-const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 512 }; configRequired: true }>({
+const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 256 | 512 | 2048 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
 const feedbackUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 320 | 1000 }; configRequired: true }>({
@@ -2313,6 +2622,39 @@ export const feedbackScreenshotUploads = mysqlTable("feedbackScreenshotUploads",
     AND (consumedAt IS NULL OR consumedAt >= storedAt AND consumedAt <= updatedAt)
     AND (deletePendingAt IS NULL OR deletePendingAt >= createdAt AND deletePendingAt <= updatedAt)
     AND (deletedAt IS NULL OR deletedAt >= deletePendingAt AND deletedAt <= updatedAt)`),
+]);
+
+// FEEDBACK-upload-settlement-migration (0152): one retained multipart receipt per upload.
+// Parent-key equality and immutable admission/terminal transitions are lock-owned runtime rules.
+const feedbackTerminalEvidenceColumn = customType<{ data: "completed" | "no_such_upload" | "never_admitted"; driverData: string }>({
+  dataType: () => "ENUM('completed','no_such_upload','never_admitted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+export const feedbackScreenshotOperations = mysqlTable("feedbackScreenshotOperations", {
+  uploadId: feedbackAsciiChar("uploadId", { length: 36 }).notNull().primaryKey(),
+  objectKey: feedbackAsciiVarchar("objectKey", { length: 512 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  providerUploadId: feedbackAsciiVarchar("providerUploadId", { length: 2048 }),
+  partETag: feedbackAsciiVarchar("partETag", { length: 256 }),
+  terminalEvidence: feedbackTerminalEvidenceColumn("terminalEvidence"),
+  terminalAt: datetime("terminalAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_operation_object_key_unique").on(table.objectKey),
+  foreignKey({ name: "feedback_operation_upload_fk", columns: [table.uploadId], foreignColumns: [feedbackScreenshotUploads.uploadId] }).onDelete("restrict"),
+  check("feedback_operation_uuid_ck", sql`REGEXP_LIKE(uploadId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_operation_hash_ck", sql`REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_operation_key_ck", sql`REGEXP_LIKE(objectKey, CONCAT(_ascii'^feedback-screenshots/[0-9]{4}-(0[1-9]|1[0-2])/', uploadId, _ascii'_[0-9a-f]{8}[.](png|jpg|webp)$'), 'c')
+    AND REGEXP_LIKE(objectKey, _ascii'[^ -~]', 'c') = 0`),
+  // A negative character class also rejects a trailing newline; preserve printable spaces/quotes.
+  check("feedback_operation_opaque_ck", sql`(providerUploadId IS NULL OR (CHAR_LENGTH(providerUploadId) BETWEEN 1 AND 2048 AND REGEXP_LIKE(providerUploadId, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR (CHAR_LENGTH(partETag) BETWEEN 1 AND 256 AND REGEXP_LIKE(partETag, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR providerUploadId IS NOT NULL)`),
+  check("feedback_operation_terminal_ck", sql`(terminalEvidence IS NULL) = (terminalAt IS NULL)
+    AND (terminalEvidence IS NULL OR (terminalEvidence = 'completed' AND providerUploadId IS NOT NULL AND partETag IS NOT NULL)
+      OR (terminalEvidence = 'no_such_upload' AND providerUploadId IS NOT NULL)
+      OR (terminalEvidence = 'never_admitted' AND providerUploadId IS NULL AND partETag IS NULL))`),
+  check("feedback_operation_time_ck", sql`updatedAt >= createdAt AND (terminalAt IS NULL OR terminalAt >= createdAt AND terminalAt <= updatedAt)`),
 ]);
 
 // One immutable result per admin write, including older writes retried after later triage.

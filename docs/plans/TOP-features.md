@@ -137,6 +137,25 @@ captures remain; enabled canonical acceptance is still unverified.
    Ordinary CI/live/money/privacy gates remain; escalate only a demonstrated
    founder-reserved device/account step. Keep release todo until all proof passes.
 
+### Canonical Meanwhile QA (manual, read-only)
+
+`gh workflow run live-qa.yml --ref <release-branch> -f mode=meanwhile -f roles=seeker`
+runs `scripts/live-qa-meanwhile.mjs` through the existing Actions-only demo
+credential transport. `scripts/liveQaMeanwhile.mjs` validates the real directory,
+similar-route response and complete visitor/seeker × 320/390/1280 evidence matrix.
+Off, empty, malformed, stale, future-dated or mismatched success evidence fails
+before sign-in; no fixture response can certify activation. The mode records
+actual success, title/location filtering, empty results, alternative navigation,
+and explicitly simulated optional-network error/offline suppression with the
+original request retained. Screenshots and accessible trees accompany every step;
+web/API release drift fails. No request, document, payment or provider mutation is
+submitted. This is UI verification, not the separate 24-hour production watch.
+
+The release row also owns the five QA source/test paths, the existing workflow
+and its workflow-contract tests, and the execution/review documentation below.
+No new secret, runtime flag, dependency or product/API contract is introduced.
+
+
 ## 3. `MATCH-best-bets`: your best referral bets, before you type (seeker, Tier 2, after `SEARCH-jobs-index`)
 
 **Human:** a seeker with a résumé but no clear list of where to aim. They want to know where they'd be a strong candidate and where someone can actually refer them. They fear spraying requests and being ignored. They expect the product to know them after one upload. **Principle:** intent before they type (D-442 gauge 1); endowed progress; the IKEA effect (they pick, we suggest).
@@ -153,8 +172,9 @@ captures remain; enabled canonical acceptance is still unverified.
 
 ## Status
 
+- MATCH-best-bets: takeover — GPT-6.1 Sol · 4b4d — 2026-12-07 — [PR #2276](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2276); registration only, source absent; runtime/validation/activation unverified; `BEST_BETS_ENABLED=false` remains required; separate release row retained.
 - REFER-packet-release: in progress — GPT-6.1 Sol · 441a — 2026-12-06 — QA checker and existing journey wiring based on `b4468d979`; missing-helper red reproduced, 3 focused suites/56 tests, both JavaScript syntax checks, `tsx` runner-import smoke, `pnpm check` and `git diff --check` pass; draft PR #2160 carries the release checkpoint, canonical QA not yet rerun; prior PR #2135 merged, dark baseline retained; canonical signed-in on-state and 24h Sentry proof still unverified; `REFERRAL_PACKET_ENABLED=false`.
 - REFER-packet: registration repair — GPT-6.1 Sol · 8092 — 2026-12-05 — PR #2135; fixes the established registration misses (initial baseline 3 failed/73 passed) and preserves the existing DiscoveredCompaniesView entry; focused run 6 suites/123 tests, `pnpm check` and `git diff --check` pass; PR CI/landing and canonical activation remain unverified, switch off.
 - Dec 3 2026: registered by Claude Code · a746 (D-456). No switch is turned on by this packet.
 - SEEKER-meanwhile: dark implementation done — GPT-6.1 Sol · c9a7 / aebd — 2026-12-07 — [PR #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122) merged `5542d59be`; exact green CI/deploy links and [canonical dark proof](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122#issuecomment-7442067620) above; fixture/build/repair history retained; activation unverified.
-- SEEKER-meanwhile-release: execution ruling — GPT-6.1 Sol · d3dc — 2026-12-07 — [parent #2122](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2122) reconciled; retained release todo follows preflight → protected verification deployment → enabled canonical captures + actual release-specific 24h Sentry watch; scoped reads verified, acceptance pending; `MEANWHILE_ENABLED=false`.
+- SEEKER-meanwhile-release: validated preparation; activation unverified — GPT-6.1 Sol · a40d — 2026-12-07 — retained draft [PR #2295](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2295); main `e03c21628` integrated; 9 suites/359 tests, `pnpm check`, build and structural audits pass. [Fresh public reads and visitor captures](../../design/goal-ui/captures/seeker-meanwhile/preflight-20261207-a40d/README.md) leave a qualifying live pair unproven; 320 scroll indicator and accessibility remain unverified. Exact required CI, protected verification deployment, enabled visitor/seeker journeys and actual release-specific 24h Sentry watch remain pending; draft/todo, `MEANWHILE_ENABLED=false`.

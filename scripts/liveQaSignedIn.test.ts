@@ -178,7 +178,7 @@ describe("constants", () => {
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
     expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
-    expect(ROUTES.referrer).toEqual(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
+    expect(ROUTES.referrer).toEqual(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
     expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
@@ -516,6 +516,32 @@ describe("runLiveQa", () => {
     expect(refused.code).toBe(1);
     expect(manual.lines.join("\n")).toMatch(/::error::REVIEWER_REFERRER_PASSWORD not set/);
     expect(manual.calls).toEqual([]);
+  });
+
+  it("captures referrer home and setup at both widths after one sign-in without other writes", async () => {
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["referrer"], passwords: { referrer: REFERRER_PW } });
+    expect(code).toBe(0);
+    expect(summary.roles).toHaveLength(1);
+    expect(summary.roles[0]).toMatchObject({ role: "referrer", signIn: { ok: true, status: 200 } });
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in referrer@reviewer.skipwait.me`,
+    ]);
+    for (const route of ["/referrer-home", "/referrer-setup"]) {
+      expect(summary.roles[0].routes.filter((r: { route: string }) => r.route === route)).toMatchObject(VIEWPORTS.map(({ width }) => ({
+        route, width, status: 200, title: `Title ${route}`, finalPath: route,
+        capture: `referrer/${route.slice(1)}-${width}.png`,
+        accountMenuCapture: `referrer/${route.slice(1)}-${width}-account-menu.png`,
+        fails: [], findings: [],
+      })));
+      for (const { width } of VIEWPORTS) {
+        expect(h.calls).toContain(`GOTO ${ORIGIN}${route} ${width}`);
+        expect(h.files.get(path.join("live-qa", "referrer", `${route.slice(1)}-${width}.png`))).toBe("png");
+        expect(h.files.get(path.join("live-qa", "referrer", `${route.slice(1)}-${width}-account-menu.png`))).toBe("png");
+        expect(h.summaries.join("")).toContain(`| referrer | ${route} | ${width} | 200 | Title ${route} | ok |`);
+      }
+    }
+    expect(JSON.parse(h.files.get(path.join("live-qa", "summary.json")) ?? "{}")).toEqual(summary);
   });
 
   it("runs one role on request", async () => {

@@ -27,7 +27,8 @@ const JOB_LIMIT = 10;
 const SITE = "https://skipwait.me";
 
 export type PublicMcpDeps = {
-  search: (query: string, clientKey?: string, location?: string) => Promise<SearchResponse>;
+  /** Called with correctTypos on (D-498), so an agent gets the same typo help as the search box. */
+  search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => Promise<SearchResponse>;
   getCompany: (slug: string) => Promise<PublicCompany | undefined>;
   companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
   now?: () => number;
@@ -90,6 +91,9 @@ function searchView(answer: SearchResponse) {
     jobs: answer.jobs.slice(0, JOB_LIMIT).map(job => ({ title: job.title, company: job.companyName, locations: job.locations, applyOnCareersSite: job.applyUrl, insiders: insiders(job.referrerPresence, job.companyName), requestPage: pageUrl(job.companySlug) })),
     ...(answer.jobLink ? { jobLink: { url: answer.jobLink.url, company: answer.jobLink.companyName, role: answer.jobLink.roleTitle, requestPage: answer.jobLink.companySlug ? pageUrl(answer.jobLink.companySlug) : `${SITE}/ask` } } : {}),
     ...(answer.catalogState === "unavailable" ? { note: "Job listings are unavailable right now; companies are still searchable." } : {}),
+    // SEARCH-company-typos (D-498): a clear company-name typo is answered for the company meant, and says so.
+    ...(answer.correctedQuery ? { showingResultsFor: answer.correctedQuery, searchedFor: answer.query } : {}),
+    ...(answer.suggestions ? { didYouMean: answer.suggestions.map(company => ({ name: company.name, slug: company.slug, requestPage: pageUrl(company.slug) })) } : {}),
   };
 }
 
@@ -98,7 +102,7 @@ async function callTool(name: unknown, args: unknown, clientKey: string, deps: P
   if (name === "search_referrals") {
     const parsed = searchArgs.safeParse(input);
     if (!parsed.success) return toolError("Send a query of 1 to 200 characters, and an optional location of up to 80.");
-    return textResult(searchView(await deps.search(parsed.data.query, clientKey, parsed.data.location)));
+    return textResult(searchView(await deps.search(parsed.data.query, clientKey, parsed.data.location, false, true)));
   }
   if (name === "get_company") {
     const parsed = companyArgs.safeParse(input);

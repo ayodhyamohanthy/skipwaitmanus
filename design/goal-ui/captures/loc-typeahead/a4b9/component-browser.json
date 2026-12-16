@@ -1,0 +1,23 @@
+{
+  "scope": "Actual component and Goal CSS in an isolated local harness; not full app/signed-in/canonical proof",
+  "evidence": [
+    {
+      "width": 1280,
+      "inputHeight": 44,
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "width": 390,
+      "inputHeight": 48,
+      "overflow": false,
+      "errors": []
+    },
+    {
+      "width": 320,
+      "inputHeight": 48,
+      "overflow": false,
+      "errors": []
+    }
+  ]
+}

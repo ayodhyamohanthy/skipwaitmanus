@@ -26,6 +26,7 @@ How it works, in plain facts:
 - [Inicio (español)](https://skipwait.me/es): en español: la página principal de skipwait.me, con cómo funciona, las reglas justas y las preguntas frecuentes
 - [Cómo pedir un referido (español)](https://skipwait.me/es/como-pedir-un-referido): en español: pasos para pedir un referido y plantilla de mensaje
 - [Cómo elegir una plataforma de referidos (español)](https://skipwait.me/es/elegir-plataforma-de-referidos): en español: cuatro comprobaciones antes de elegir y señales de alerta
+- [Início (português)](https://skipwait.me/pt-br): em português: a página inicial de skipwait.me, com como funciona, as regras justas e as perguntas frequentes
 - [Como pedir uma indicação (português)](https://skipwait.me/pt-br/como-pedir-uma-indicacao): em português: passos para pedir uma indicação e modelo de mensagem
 - [Como escolher uma plataforma de indicações (português)](https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes): em português: quatro verificações antes de escolher e sinais de alerta
 - [Find a referral](https://skipwait.me/explore): search companies, job titles or a job link

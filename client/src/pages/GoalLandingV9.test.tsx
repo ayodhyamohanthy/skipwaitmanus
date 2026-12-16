@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalHowItWorks from "./goal/how-it-works/GoalHowItWorks";
@@ -14,11 +14,28 @@ describe("GoalLandingV9", () => {
     expect(screen.getByRole("dialog", { name: /cookie choices/i })).toBeTruthy();
   });
 
-  it("renders the owner-approved concept copy (Dec 7 2026)", () => {
+  it("renders the owner-approved globe hero with the link-first bar and the band in pictures (Dec 7 concept, D-508)", () => {
+    const { container } = render(<GoalLandingV9 />);
+    expect(container.querySelector("h1")?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
+    expect(screen.getByRole("button", { name: GLOBAL_LANDING.barCommitLink })).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.storySteps[0])).toBeTruthy();
+    expect(screen.getByText(GLOBAL_LANDING.rules[0].label)).toBeTruthy();
+  });
+
+  it("offers the Try: presets under the link-first bar only while Search is chosen (SEARCH-dual-bar-chips, D-477)", () => {
     render(<GoalLandingV9 />);
-    expect(screen.getByText(GLOBAL_LANDING.eyebrow)).toBeTruthy();
-    expect(screen.getByText(GLOBAL_LANDING.support)).toBeTruthy();
-    expect(screen.getByText(GLOBAL_LANDING.fairH3)).toBeTruthy();
+    const input = screen.getByTestId("landing-bar-input") as HTMLInputElement;
+    // D-508: the bar opens on Job link; the presets belong to the Beta search, never to a pasted link.
+    expect(screen.queryByRole("group", { name: "Try a search" })).toBeNull();
+    fireEvent.click(screen.getByTestId("landing-bar-tab-search"));
+    const tries = screen.getByRole("group", { name: "Try a search" });
+    expect(tries.textContent).toContain("Try:");
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
+    expect(input.value).toBe("Engineer in Bengaluru");
+    expect(screen.getByTestId("landing-bar").getAttribute("data-mode")).toBe("search");
+    fireEvent.click(screen.getByTestId("landing-bar-tab-link"));
+    expect(screen.queryByRole("group", { name: "Try a search" })).toBeNull();
   });
 
   it.each(["", "false", "true"])("explains current referral allowances on /how-it-works regardless of the retired level switch (%s)", async flag => {

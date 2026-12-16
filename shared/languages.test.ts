@@ -18,12 +18,12 @@ describe("D-093 language registry", () => {
   });
 
   it("shows only reviewed English while capture is enabled", () => {
-    expect(visibleLanguages().map(entry => entry.code)).toEqual(["en"]);
+    expect(visibleLanguages().map(entry => entry.code)).toEqual(["en", "es", "pt"]);
     expect(isVisibleLanguage("en")).toBe(true);
     expect(isVisibleLanguage("te")).toBe(false);
-    // I18N-es-pt-landing: es/pt stay hidden until a recorded native-level review flips reviewed.
-    expect(isVisibleLanguage("es")).toBe(false);
-    expect(isVisibleLanguage("pt")).toBe(false);
+    // I18N-es-pt-landing: es/pt reviewed by native-level reviewers (Dec 7 2026), now visible.
+    expect(isVisibleLanguage("es")).toBe(true);
+    expect(isVisibleLanguage("pt")).toBe(true);
     expect(isVisibleLanguage(null)).toBe(false);
     expect(LANGUAGE_CAPTURE_ENABLED).toBe(true);
   });
