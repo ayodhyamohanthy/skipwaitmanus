@@ -2012,7 +2012,7 @@
       "tier": 1,
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
@@ -2639,8 +2639,8 @@
       "tier": 2,
       "lane": "audit-message-builder",
       "branch": "agent/queue/audit-message-builder",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-533",
       "dependsOn": [],
       "owns": [
         "client/src/App.tsx",
@@ -2653,7 +2653,7 @@
         "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B11. Reproduce first, then fix.",
+      "note": "Packet B11 evidence gate (Dec 16 2026): both guides are live since Dec 7 2026 but no session can read search performance — no Search Console credential or reader in the repo or secrets, live HTML carries the unsubstituted VITE_ANALYTICS_ENDPOINT placeholder, VITE_CLARITY_PROJECT_ID is absent from repository secrets (AUDIT-analytics-consent), and no server page-view counter exists. The numbers are only in the owner's Search Console dashboard (D-434 (3)). Parked at owner: the owner pastes 28-day Search Console impressions/clicks for /referral-request-message-template and /linkedin-referral-message-examples once; visitors -> todo and build B11 as specified, none -> close as not needed. No code built.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3244,8 +3244,8 @@
       "tier": 2,
       "lane": "qa-final-privacy",
       "branch": "agent/queue/qa-final-privacy",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-534",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
@@ -3253,7 +3253,54 @@
         "scripts/liveQaPrivacy.mjs",
         "scripts/liveQaPrivacy.test.ts"
       ],
-      "note": "D-481, packet §2.1. Never complete erasure on a demo account; no money.",
+      "note": "D-481, packet §2.1. D-534 (Dec 16 2026): built the manual-only privacy Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-privacy.mjs, scripts/liveQaPrivacy.mjs and scripts/liveQaPrivacy.test.ts. As the demo seeker at 1280 and 390 it requests or reuses the personal-data export, waits for the hourly sweep, downloads and validates the ZIP (exact sections, account identity, ownership fields, no foreign emails or sensitive fields, unauthenticated download refused). It never completes erasure: the account-deletion confirm/received UI is verified, and a deletion request is submitted only when a signed-in administrator can decline it. Two missing prerequisites found outside owns are registered by D-534: PRIVACY-erasure-decline (the review route cannot decline, 409) and QA-admin-demo-access (no production admin QA credential). Never complete erasure on a demo account; no money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "PRIVACY-erasure-decline",
+      "title": "Administrators can decline an account-deletion request: audited status, cleared active key, admin control and tests (D-436, D-534)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-decline.md",
+      "tier": 1,
+      "lane": "privacy-erasure-decline",
+      "branch": "agent/queue/privacy-erasure-decline",
+      "status": "todo",
+      "syncedTo": "D-534",
+      "dependsOn": [],
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/db.ts",
+        "shared/privacyErasure.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPeopleData.ts",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "server/privacyRoutes.test.ts",
+        "docs/plans/PRIVACY-erasure-decline.md"
+      ],
+      "note": "D-534, packet §1. Failing test first: POST /api/admin/privacy-requests/7/review as admin with { status: \"declined\", resolution } currently answers 409 and must answer 200 with status declined; reviewPrivacyRequest sets status declined, clears activeKey, stamps reviewedByUserId/reviewedAt, stores the resolution note, refuses terminal requests with 409 and leaves identity/credits/documents untouched; route audit admin.privacy_request_reviewed metadata status declined; goal /admin/privacy-requests gains a deliberate Decline request action with note, loading/error and server re-read. No migration (status/resolution columns exist). ERASURE_COMPLETION_ENABLED stays false; never completes erasure; no price, legal, login or identity change.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-admin-demo-access",
+      "title": "Live QA can act as the administrator demo on production: scoped owner-approved admin QA credential and REVIEWER_ALLOW_ADMIN release path (D-393, D-534)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-decline.md",
+      "tier": 1,
+      "lane": "qa-admin-demo-access",
+      "branch": "agent/queue/qa-admin-demo-access",
+      "status": "owner",
+      "syncedTo": "D-534",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/reviewer-qa-passwords.yml",
+        ".github/workflows/deploy-api.yml",
+        ".github/workflows/live-qa.yml",
+        "scripts/build-deploy-secrets.mjs",
+        "server/configContract.test.ts",
+        "server/_core/reviewerLogin.test.ts",
+        "docs/plans/PRIVACY-erasure-decline.md"
+      ],
+      "note": "D-534, packet §2. Owner decision and secret provisioning (D-434 reserved): the admin demo admin@reviewer.skipwait.me exists only with REVIEWER_ALLOW_ADMIN=true plus REVIEWER_ADMIN_PASSWORD_HASH; neither is provisioned in production, and no REVIEWER_ADMIN_PASSWORD repository secret or reset path exists. Choose option 1 (approve a production admin QA account limited to the fixed reviewer identity: add REVIEWER_ADMIN_PASSWORD, derive its hash in the protected reset path and enable the reviewed flag) or option 2 (rule an admin decline is done manually by the founder/administrator during Live QA). Failing tests/acceptance: config-contract and reviewerLogin tests prove the gated admin demo still refuses without the flag/hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in admin demo alone reaches /api/admin/privacy-requests; then the Live QA privacy mode completes the admin decline at 1280 and 390 once PRIVACY-erasure-decline lands. No owner role, login, founder protection or identity rule changes; no agent enables the admin demo in production.",
       "epic": "FINAL-open-all"
     },
     {
@@ -7151,7 +7198,7 @@
       "tier": 1,
       "lane": "share-migration",
       "branch": "agent/queue/share-publication-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration"
@@ -18066,7 +18113,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider-lifecycle-complete",
+      "branch": "agent/queue/group-provider-mapping-complete",
       "status": "todo",
       "syncedTo": "D-522",
       "dependsOn": [
@@ -18079,7 +18126,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6))."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6))."
     },
     {
       "id": "GROUP-migration",
@@ -18796,7 +18843,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "server/founderAdminRole.test.ts"
+        "server/founderAdminRole.test.ts",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177."
     },

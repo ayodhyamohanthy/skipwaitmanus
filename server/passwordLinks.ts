@@ -6,14 +6,16 @@ import { passwordLinkEmailLimits } from "./_core/passwordLimits";
 import { reportPasswordFailure, type PasswordRouteContext } from "./_core/passwordResponses";
 import type { PasswordWorkosClient } from "./_core/passwordWorkosClient";
 import { classifyWorkosPasswordError, workosErrorCodes } from "./_core/workosPasswordErrors";
+import { passwordEveryoneOn } from "./_core/referrerPassword";
 import { captureServerError } from "./sentry";
 
 /**
  * Every emailed seeker password link (D-049, D-078 rulings 2, 3 and 6), each run after the HTTP answer:
  *  - requestWorkosPasswordReset is the one place a link is requested: it skips a referrer's work email before any
- *    WorkOS call, applies one durable send cap per address, has WorkOS create the reset token, and emails a link to
- *    SkipWait's own /reset-password through SkipWait's sender. It never uses the URL WorkOS built, so the hosted
- *    authkit.app page is never linked (D-030); a mismatched dashboard Password reset URL is still reported.
+ *    WorkOS call (except D-494's work-email password, once set), applies one durable send cap per address, has
+ *    WorkOS create the reset token, and emails a link to SkipWait's own /reset-password through SkipWait's sender.
+ *    It never uses the URL WorkOS built, so the hosted authkit.app page is never linked (D-030); a mismatched
+ *    dashboard Password reset URL is still reported.
  *  - startPasswordSetup (sign-up) creates a WorkOS user without a password when none exists, then sends the link.
  *  - startPasswordReset (/forgot) resets an existing WorkOS user, or a code-only seeker who has none yet.
  * Failures are reported with no email, token or link; nothing is retried around them.
@@ -35,7 +37,7 @@ function resetUrlPointsHome(url: string, origin: string): boolean {
 
 export async function requestWorkosPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string, purpose: PasswordLinkPurpose): Promise<void> {
   try {
-    if ((await ctx.emailStanding(email)) === "referrer_work_email") return;
+    if ((await ctx.emailStanding(email)) === "referrer_work_email" && !passwordEveryoneOn()) return;
     const origin = configuredPublicOrigin();
     if (!origin) return reportPasswordFailure("reset_email", "origin_not_configured", undefined);
     const cap = await consumeDurableLimits(passwordLinkEmailLimits(email), { store: ctx.store, now: ctx.now() });
@@ -88,10 +90,10 @@ export async function startPasswordSetup(ctx: LinkContext, client: PasswordWorko
 export async function startPasswordReset(ctx: LinkContext, client: PasswordWorkosClient, email: string): Promise<void> {
   try {
     const standing = await ctx.emailStanding(email);
-    if (standing === "referrer_work_email") return;
+    if (standing === "referrer_work_email" && !passwordEveryoneOn()) return;
     if (!(await hasWorkosUser(client, email))) {
-      // A seeker who only ever signed in with an emailed code has no WorkOS user yet: create one without a
-      // password (WorkOS marks the email verified when the reset succeeds), then send the reset.
+      // D-494: a referrer's work-email password may be created only from a work-email-code session; a work email
+      // with no WorkOS credential has no password to reset. A code-only seeker gets a user without a password.
       if (standing !== "verified_seeker") return;
       await client.createUser({ email });
     }
