@@ -17,7 +17,7 @@ on:
         description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or ai (server/ai.ts helpers after the AI_MODEL flip)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, inbox, meanwhile, ai]
+        options: [navigate, privacy, employer, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, ai, inbox, meanwhile]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]

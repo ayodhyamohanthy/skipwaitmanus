@@ -108,7 +108,7 @@ describe("live QA Meanwhile mode", () => {
   const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, ai\]/);
+    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile\]/);
     expect(LIVE_QA).toContain("inputs.mode != 'meanwhile'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'");
     expect(job).toContain("ref: ${{ github.ref }}");
