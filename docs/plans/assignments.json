@@ -2531,6 +2531,25 @@
       "epic": "GAPS-dec9"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "syncedTo": "D-530",
+      "status": "todo",
+      "epic": "GAPS-dec9",
+      "id": "PRIVACY-chat-check-line",
+      "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
+      "tier": 1,
+      "lane": "privacy-chat-check-line",
+      "branch": "agent/queue/privacy-chat-check-line",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
       "id": "AUDIT-chat-money-guard-release",
       "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
       "row": "ROADMAP",
@@ -2538,19 +2557,17 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "owner",
-      "syncedTo": "D-524",
+      "status": "todo",
+      "syncedTo": "D-530",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
-        "client/src/pages/TrustPrivacy.tsx",
-        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
+      "note": "Packet B4-5. Back to todo by D-530 (Dec 16 2026): the owner approved the corrected Privacy sentence and PRIVACY-chat-check-line publishes it, so this row no longer edits the policy. Flip CHAT_MONEY_GUARD_ENABLED to true after the sandbox 1280/390 conversation between the demo accounts (matching and clean messages), the one-tap report reaching the admin queue and required CI. If the code no longer matches the published sentence, correct one of them before the flip. Rollback: the constant back to false; the 24 h Sentry watch follows the flip.",
       "epic": "GAPS-dec9"
     },
     {
