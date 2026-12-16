@@ -17866,9 +17866,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider",
+      "branch": "agent/queue/group-provider-complete",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-522",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -17879,7 +17879,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged."
     },
     {
       "id": "GROUP-migration",
@@ -17955,9 +17955,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-quote",
-      "branch": "agent/queue/group-quote",
-      "status": "done",
-      "syncedTo": "D-400",
+      "branch": "agent/queue/group-quote-complete",
+      "status": "todo",
+      "syncedTo": "D-522",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -17968,7 +17968,7 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms."
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency."
     },
     {
       "id": "GROUP-checkout",
@@ -17977,9 +17977,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-checkout",
-      "branch": "agent/queue/group-checkout",
+      "branch": "agent/queue/group-checkout-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-522",
       "dependsOn": [
         "GROUP-orders",
         "GROUP-quote",
@@ -17996,7 +17996,7 @@
         "server/bandedCheckoutStore.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1646 merged only a docs handoff; the checkout runtime files remain absent, so this row keeps todo on absent fresh carrier agent/queue/group-checkout-complete with the same ID, order, lane, tier, owns and dependencies."
     },
     {
       "id": "GROUP-payments",
@@ -18005,9 +18005,9 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-payments",
-      "branch": "agent/queue/group-payments",
+      "branch": "agent/queue/group-payments-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-522",
       "dependsOn": [
         "GROUP-checkout"
       ],
@@ -18021,7 +18021,7 @@
         "server/chargebeeRoutes.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1633 merged zero files and server/groupPlanPayments.ts/groupPlanPaymentStore.ts are absent, so the row keeps todo on absent fresh carrier agent/queue/group-payments-complete with the same ID, order, lane, tier, owns and dependency."
     },
     {
       "id": "GROUP-claim",
@@ -18072,6 +18072,26 @@
       "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
     },
     {
+      "id": "GROUP-email-day-claim",
+      "title": "Group Plan: additive migration for atomic per-recipient/day activation-email send claims",
+      "row": "GROUP",
+      "packet": "docs/plans/GROUP-plan-split.md",
+      "tier": 1,
+      "lane": "group-email-day-claim",
+      "branch": "agent/queue/group-email-day-claim",
+      "status": "todo",
+      "syncedTo": "D-522",
+      "dependsOn": [
+        "GROUP-migration"
+      ],
+      "epic": "GROUP",
+      "owns": [
+        "drizzle/deploy/*_group_email_day_claim.sql",
+        "docs/plans/GROUP-plan-split.md"
+      ],
+      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged."
+    },
+    {
       "id": "GROUP-notifications",
       "title": "Group Plan: paid-allocation activation emails have durable capped delivery and truthful status",
       "row": "GROUP",
@@ -18080,9 +18100,10 @@
       "lane": "group-notifications",
       "branch": "agent/queue/group-notifications",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-522",
       "dependsOn": [
-        "GROUP-payments"
+        "GROUP-payments",
+        "GROUP-email-day-claim"
       ],
       "epic": "GROUP",
       "owns": [
@@ -18090,7 +18111,7 @@
         "server/groupPlanNotifications.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): depends on GROUP-payments and new migration-first GROUP-email-day-claim; claim links use the existing mintClaimToken/hashedClaimToken contract (a locator, never login authority) and D-060 transactional email without marketing preference; no new preference store."
     },
     {
       "id": "GROUP-recovery",
