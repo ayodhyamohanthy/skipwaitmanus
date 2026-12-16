@@ -24,12 +24,14 @@ function kitClassNames(): Set<string> {
   return names;
 }
 
-const { go, routeState, searchState, authState, accessState } = vi.hoisted(() => ({
+const { go, routeState, searchState, authState, accessState, flags } = vi.hoisted(() => ({
   go: vi.fn(),
   routeState: { path: "/explore", slug: "wipro" },
   searchState: { value: "" },
   authState: { isLoaded: true, isSignedIn: true },
   accessState: { status: "unverified" as "unverified" | "verified" | "signed-out" },
+  /** SEARCH-dual-bar-chips (D-477): the place field shows only where the universal search runs. */
+  flags: { typeahead: false },
 }));
 
 vi.mock("@/_core/auth", () => ({
@@ -43,6 +45,10 @@ vi.mock("wouter", () => ({
   useLocation: () => [routeState.path, go],
   useSearch: () => searchState.value,
   useRoute: () => [true, { slug: routeState.slug }],
+}));
+vi.mock("./explore/useCompanySearch", async importOriginal => ({
+  ...(await importOriginal<typeof import("./explore/useCompanySearch")>()),
+  get COMPANY_TYPEAHEAD_ENABLED() { return flags.typeahead; },
 }));
 
 // The server directory (GET /api/companies) in its reference state: the five
@@ -75,6 +81,12 @@ function stubDirectory(directory: CompanyDirectoryResponse = ALL_OPEN, opportuni
     if (path === "/api/profile/setup") return json(200, setup(options.resume ?? null));
     if (path === "/api/ask-drafts") return json(200, { draft: { companySlug: "wipro", targetRoleUrl: "https://careers.wipro.com/jobs/1", note: "Shipped a design system used by 40 teams.", updatedAt: "x" } });
     if (path === "/api/company-referrals" && method === "POST") return json(options.send?.status ?? 200, options.send?.body ?? CREATED);
+    if (path.startsWith("/api/search")) {
+      // SEARCH-dual-bar-chips (D-477): with the typeahead on, /explore reads GET /api/search; a healthy,
+      // empty answer keeps every other test's meaning (the directory filter still shows its own rows).
+      const q = new URL(path, "http://x").searchParams.get("q") ?? "";
+      return json(200, { kind: "job-title", query: q, companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
+    }
     if (path.endsWith("/opportunities")) return json(200, { opportunities });
     const slug = path.startsWith("/api/companies/") ? decodeURIComponent(path.slice("/api/companies/".length)) : "";
     const found = directory.companies.find(item => item.slug === slug);
@@ -736,5 +748,87 @@ describe("Goal redesign of the find surfaces", () => {
     const fresh = await screen.findByTestId("goal-drawer");
     expect(within(fresh).getByLabelText(/Job link/)).toBeTruthy();
     expect(within(fresh).queryByText("Referral request sent to Wipro.")).toBeNull();
+  });
+});
+
+
+
+// SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline divider, the place
+// field and the one black commit, with a Try: row of quick presets that fill the words and the place
+// cleanly on click. D-508 keeps the link-first bar on / (Job link first, Search tagged BETA), so this bar
+// is /explore's. D-176: no availability words beside the bar, the chips or the place.
+describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
+  // The place field shows where the universal search runs (the typeahead switch, on in production builds).
+  beforeEach(() => { flags.typeahead = true; });
+  const barOf = async () => {
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    return screen.getByTestId("search-dual-bar");
+  };
+  const words = () => screen.getByRole("combobox", { name: "Search companies" }) as HTMLInputElement;
+  const place = () => screen.getByRole("combobox", { name: "Your location" }) as HTMLInputElement;
+  afterEach(() => {
+    flags.typeahead = false;
+    window.localStorage.removeItem("skipwait:preferred-location");
+    window.localStorage.removeItem("skipwait:preferred-location-source");
+  });
+
+  it("holds the words, a place field and the one black commit in one bordered pill", async () => {
+    const bar = await barOf();
+    expect(within(bar).getByRole("combobox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).getByRole("combobox", { name: "Your location" })).toBeTruthy();
+    expect(words().placeholder).toBe("Job title, company or job link");
+    expect(place().placeholder).toBe("City, country or Remote");
+    const commit = within(bar).getByRole("button", { name: "Find your company" });
+    expect(commit.getAttribute("data-g-primary")).toBe("true");
+    expect(bar.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    // One bordered pill: the hairline divider sits between the words and the place (border-g-hairline).
+    expect(bar.className).toContain("border-g-control-edge");
+    expect(bar.querySelectorAll(".border-g-hairline").length).toBeGreaterThanOrEqual(1);
+    // D-176: the bar never frames availability or a waiting count.
+    expect(bar.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
+  });
+
+  it("shows a Try: row of presets and fills the words and the place cleanly on click", async () => {
+    await barOf();
+    const tries = screen.getByRole("group", { name: "Try a search" });
+    expect(tries.textContent).toContain("Try:");
+    expect(within(tries).getAllByRole("button").map(button => button.textContent)).toEqual(["Wipro", "Stripe", "Engineer in Bengaluru", "Remote roles"]);
+    fireEvent.click(within(tries).getByRole("button", { name: "Wipro" }));
+    expect(words().value).toBe("Wipro");
+    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^1 company$/);
+    fireEvent.click(within(tries).getByRole("button", { name: "Engineer in Bengaluru" }));
+    expect(words().value).toBe("Engineer");
+    expect(place().value).toBe("Bengaluru");
+    expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Bengaluru");
+    fireEvent.click(within(tries).getByRole("button", { name: "Remote roles" }));
+    expect(words().value).toBe("roles");
+    expect(place().value).toBe("Remote");
+    // No availability suffix on any chip and no hardcoded waiting count (D-176, D-086).
+    expect(tries.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
+  });
+
+  it("leaves the place as the seeker set it when a company chip is picked, and saves a typed place", async () => {
+    await barOf();
+    fireEvent.change(place(), { target: { value: "Pune" } });
+    await waitFor(() => expect(window.localStorage.getItem("skipwait:preferred-location")).toBe("Pune"));
+    fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
+    expect(words().value).toBe("Stripe");
+    expect(place().value).toBe("Pune");
+  });
+
+  it("shows no place field when the universal search is off: there is nothing to rank there", async () => {
+    flags.typeahead = false;
+    stubDirectory();
+    renderWithQuery(<Explore />);
+    await screen.findByTestId("goal-directory-summary");
+    const bar = screen.getByTestId("search-dual-bar");
+    expect(within(bar).getByRole("searchbox", { name: "Search companies" })).toBeTruthy();
+    expect(within(bar).queryByRole("combobox")).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Your location" })).toBeNull();
+    // The Try: presets still fill the words.
+    fireEvent.click(within(screen.getByRole("group", { name: "Try a search" })).getByRole("button", { name: "Stripe" }));
+    expect((screen.getByRole("searchbox", { name: "Search companies" }) as HTMLInputElement).value).toBe("Stripe");
   });
 });
