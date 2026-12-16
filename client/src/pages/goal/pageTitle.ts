@@ -12,6 +12,7 @@ export const GOAL_PAGE_TITLES = {
   adminApprovalRecord: "Approval record",
   adminBonuses: "Admin bonuses",
   adminCatalogSync: "Catalog sync",
+  adminFeedback: "Feedback",
   adminFlowHealth: "Flow health",
   adminMoneyCheck: "Money check",
   adminOverview: "Admin overview",
