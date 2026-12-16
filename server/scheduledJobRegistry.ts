@@ -1,5 +1,6 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
@@ -185,6 +186,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createCareersSiteRefresh(),
+  },
+  {
+    // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
+    // bounded monthly/per-scope caps. Does nothing while BOARD_DISCOVERY_ENABLED is false.
+    name: "board-discovery-sweep",
+    description: "Resumes the current UTC month's Common Crawl board discovery within its monthly request budget, one request at a time and with source backoff",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createBoardDiscoverySweepJob(),
   },
   {
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it
