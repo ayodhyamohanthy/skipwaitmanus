@@ -430,3 +430,27 @@ describe("sandbox email transport delivery check (D-516)", () => {
     expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "seeker@reviewer.skipwait.me" }));
   });
 });
+
+// D-494/D-529: the day-25 / renewal confirm email and the persisted bounce signal.
+describe("work-email re-check delivery (D-494)", () => {
+  const at = 1_900_000_000_000;
+  beforeEach(() => { vi.mocked(resolveMx).mockResolvedValue([{ exchange: "mail.acme.com", priority: 10 }]); });
+
+  it("passes the confirm company through to the sender", async () => {
+    connectedDatabase();
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" }));
+    await createWorkEmailOtpService({ sendEmail, now: () => at }).sendCode("ref@acme.com", { plane: "r", confirmCompany: "Acme" });
+    expect(sendEmail).toHaveBeenCalledWith(expect.objectContaining({ to: "ref@acme.com", confirmCompany: "Acme" }));
+  });
+
+  it("reports a hard bounce for a refused recipient or suppression, not for a transient failure or seeker mail", async () => {
+    connectedDatabase();
+    const bounced: string[] = [];
+    const onHardBounce = async (email: string) => { bounced.push(email); };
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 422 })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.7" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "suppressed" })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.8" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 503 })), now: () => at, onHardBounce }).sendCode("ref@acme.com", { ip: "198.51.100.9" });
+    await createWorkEmailOtpService({ sendEmail: vi.fn(async () => ({ sent: false, reason: "delivery_failed", providerStatus: 422 })), now: () => at, onHardBounce }).sendCode("asha@gmail.com", { seeker: true, ip: "198.51.100.10" });
+    expect(bounced).toEqual(["ref@acme.com", "ref@acme.com"]);
+  });
+});
