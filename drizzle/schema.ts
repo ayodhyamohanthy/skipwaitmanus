@@ -7,6 +7,7 @@ import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../share
 import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
 import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
 import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
+import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "../shared/opportunityAskRules";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -979,6 +980,10 @@ export const companyOpportunities = mysqlTable("companyOpportunities", {
   expiresAt: timestamp("expiresAt").notNull(),
   // D-022: the poster chose to show their first name (never the last name).
   showPosterFirstName: boolean("showPosterFirstName").default(false).notNull(),
+  // RULES-referrer-posts (D-517, 0154): up to five rules the poster asks a seeker to follow, and the
+  // version digest of those ordered rules. NULL keeps today's D-022 flow exactly.
+  askRules: json("askRules").$type<OpportunityAskRules>(),
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   // Sponsored Role Engine: paid placement window + tier. NULL while organic.
   sponsoredUntil: timestamp("sponsoredUntil"),
   sponsoredTier: mysqlEnum("sponsoredTier", ["standard", "featured", "spotlight"]),
@@ -1078,6 +1083,19 @@ export const employerTalentIntroRequests = mysqlTable("employerTalentIntroReques
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("employer_talent_intro_pair_unique").on(table.employerUserId, table.seekerProfileUserId)]);
 
+// AUDIT-talent-own-employer (D-490 B6, 0156): a seeker's "hide me from" list for anonymous talent discovery.
+// One row per seeker per company key; the key is `c:<companyId>` for a directory company, else `d:<domain>` or
+// `n:<normalised name>` so a company outside the directory still hides by its own domain or name.
+export const seekerTalentHides = mysqlTable("seekerTalentHides", {
+  id: int("id").autoincrement().primaryKey(),
+  seekerUserId: int("seekerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").references(() => companies.id, { onDelete: "restrict" }),
+  companyKey: varchar("companyKey", { length: 255 }).notNull(),
+  companyName: varchar("companyName", { length: 160 }).notNull(),
+  companyDomain: varchar("companyDomain", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("seeker_talent_hides_seeker_company_unique").on(table.seekerUserId, table.companyKey), index("seeker_talent_hides_company_idx").on(table.companyId)]);
+
 // Contextual High-Intent Partner Modules: admin-curated third-party tooling
 // slots rendered inside seeker-facing role feeds.
 export const partnerModules = mysqlTable("partnerModules", {
@@ -1123,6 +1141,11 @@ export const referralRequests = mysqlTable("referralRequests", {
   opportunityId: int("opportunityId").references(() => companyOpportunities.id, { onDelete: "set null" }),
   firstLookReferrerId: int("firstLookReferrerId").references(() => users.id, { onDelete: "set null" }),
   firstLookUntil: timestamp("firstLookUntil"),
+  // RULES-referrer-posts (D-517, 0154): the rules version the seeker answered, their answer for each
+  // rule on the post, and the rule index a decline named (NULL for "Not a fit for this role").
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
+  askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
+  declineRuleIndex: tinyint("declineRuleIndex"),
   // D-034/D-047/D-061 (migration 0095): when an available referrer could first
   // see the ask (starts the 7-day clock; null while it waits for coverage), and
   // when coverage opened but the seeker had no credit, so the ask is held
@@ -1131,7 +1154,7 @@ export const referralRequests = mysqlTable("referralRequests", {
   coverageHeldAt: timestamp("coverageHeldAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey)]);
+}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),

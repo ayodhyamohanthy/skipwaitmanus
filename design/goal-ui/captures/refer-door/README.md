@@ -33,3 +33,10 @@ companies → Sign in → the breadcrumb "Home" → Yes → Not sure → No. Ent
 
 Not checked here: Safari, Firefox, a physical phone, and a screen-reader pass by a person. A no-JavaScript
 read of the page is covered by `scripts/prerenderOutput.test.ts` against the served `refer.html`.
+
+Live on `2c6218be4` (PR #2586, Pages deploy): `https://skipwait.me/refer` answers 200 with the policy
+question and all five rules. The landing entry reads `href="/refer"` and lands on it; Yes gives the
+commit above; No removes it and shows the pass line. No sideways scroll at 1280 or 390, and the commit
+ends at 425 of 664 on a 390 phone. `live-1280-refer-{first-screen,yes,no}.png` and
+`live-390-refer-first-screen.png` are from that check, taken in the same headless Chrome with reduced
+motion.

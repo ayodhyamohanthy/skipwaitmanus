@@ -103,6 +103,13 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
   const copy = COPY[intent];
+  // D-510: the device prompt reads the live role, including a captured email-link plane r.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (roleChosen || link.status !== "absent") root.dataset.authIntent = intent;
+    else delete root.dataset.authIntent;
+    return () => { delete root.dataset.authIntent; };
+  }, [roleChosen, intent, link.status]);
 
   // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
   // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.

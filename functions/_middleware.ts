@@ -18,6 +18,8 @@
  * this file disagree. Keep that test green when adding a route.
  */
 
+import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
+
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
 export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/",
@@ -169,7 +171,13 @@ export function isKnownRoute(pathname: string): boolean {
 const CANONICAL_HOST = "skipwait.me";
 const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
 
-/** Browser security policy for Pages, assets, errors, and API proxy responses. */
+/**
+ * Browser security policy for Pages, assets, errors, and API proxy responses.
+ * D-490 A5: Microsoft Clarity's documented hosts (Clarity CSP guide, read 2026-12-16):
+ * the loader is https://www.clarity.ms/tag/<projectId>, and collection load-balances across
+ * https://*.clarity.ms and https://c.bing.com. The visitor's choice still decides analytics storage.
+ */
+const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
 const CSP_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -178,10 +186,10 @@ const CSP_POLICY = [
   "form-action 'self'",
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
-  "style-src 'self' 'unsafe-inline'",
-  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io",
-  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com",
+  "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
+  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
+  "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
 
@@ -265,5 +273,13 @@ export const onRequest: PagesFunction = async context => {
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.
   const status = response.status === 200 && isHtml && !isKnownRoute(url.pathname) && !isVerificationFile(url.pathname) ? 404 : response.status;
+  // skipwait.tech serves the product on its own origin: the page it renders must
+  // describe .tech (canonical, og:url, structured data, alternates, internal
+  // links), never the .me origin. Any other host is untouched.
+  if (isHtml && isProductHost(url.hostname)) {
+    const rewritten = rewriteOriginForHost(await response.text(), url.hostname);
+    headers.delete("content-length");
+    return new Response(rewritten, { status, statusText: response.statusText, headers });
+  }
   return new Response(response.body, { status, statusText: response.statusText, headers });
 };
