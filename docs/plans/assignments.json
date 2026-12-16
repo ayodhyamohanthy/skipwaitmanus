@@ -7193,7 +7193,7 @@
       "tier": 1,
       "lane": "share-migration",
       "branch": "agent/queue/share-publication-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration"
