@@ -1,0 +1,29 @@
+{
+  "generatedAt": "2026-12-16T19:04:12.028Z",
+  "widths": [
+    1280,
+    390,
+    320
+  ],
+  "modalStates": [
+    "bug-report",
+    "feature-request",
+    "general-feedback"
+  ],
+  "adminPage": "admin-feedback",
+  "publicRefs": {
+    "bugReport": "FB-2065543815479424694",
+    "featureRequest": "FB-11575521992961576687",
+    "anonymousGeneralFeedback": "FB-2361454293959267222"
+  },
+  "screenshot": {
+    "mimeType": "image/png",
+    "bytes": 16,
+    "storedAsReceipt": true,
+    "providerStubbed": true
+  },
+  "adminTriage": {
+    "status": "triaged",
+    "noteRecorded": true
+  }
+}

@@ -79,8 +79,8 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); });
 
 describe("feedback screenshot write-settlement blocker (no live R2)", () => {
-  it("keeps feedback dark and confirms the actual adapter's random suffix is only returned after ACK", async () => {
-    expect(GIVE_FEEDBACK_ENABLED).toBe(false);
+  it("ships feedback on (false is the rollback) and confirms the actual adapter's random suffix is only returned after ACK", async () => {
+    expect(GIVE_FEEDBACK_ENABLED).toBe(true);
     const { storagePut } = await import("./storageCloudflare");
     const result = await storagePut(intendedKey, bytes, "image/png");
     expect(result.key).toMatch(new RegExp(`^${basename}_[0-9a-f]{8}\\.png$`));
