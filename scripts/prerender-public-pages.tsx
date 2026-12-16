@@ -68,6 +68,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/contact", load: () => import("../client/src/pages/Contact") },
   { route: "/pricing", load: () => import("../client/src/pages/Pricing") },
   { route: "/support", load: () => import("../client/src/pages/Support") },
+  { route: "/status", load: () => import("../client/src/pages/Status") },
   // REFER-door (D-508 (2), D-511): the referrer's door, before any work email. Its
   // policy question, all three answers' guidance and the five employer-rules points
   // are in this HTML, so people and agents read them without the bundle (D-443).

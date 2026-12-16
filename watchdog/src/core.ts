@@ -186,6 +186,7 @@ export type Action =
   | { channel: "issue"; op: "open" | "close"; title: string; body: string };
 
 export const ISSUE_PREFIX = "SkipWait DOWN:";
+export const STATUS_REPO = "ayodhyamohanthy/skipwaitmanus";
 
 const WEEK_MS = 7 * 24 * 60 * 60_000;
 /** The most recent Monday 03:30 UTC (09:00 IST) at or before nowMs. */
