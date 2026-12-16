@@ -12,6 +12,7 @@ import { workEmailOtpService } from "../workEmailOtp";
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthReason } from "../authEvents";
 import { captureServerError } from "../sentry";
+import { passwordEveryoneOn } from "./referrerPassword";
 
 /**
  * Referrer OTP-first login: the work-email OTP IS the sign-in.
@@ -104,7 +105,7 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       const token = await sdk.createSessionToken(openId, { name: account.name ?? email, amr: "work_email_otp" });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       otpEvent(req, "auth.work_email_code_verified", "success", email, { userId: account.id });
-      res.json({ signedIn: true, role: account.role, email });
+      res.json({ signedIn: true, role: account.role, email, ...(passwordEveryoneOn() ? { savePasswordOffer: true } : {}) });
     } catch (error) {
       const email = normalizeEmail(req.body?.email);
       if (error instanceof OtpLockedError) { otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "locked" }); res.set("Retry-After", String(error.retryAfterSeconds)); return res.status(429).json({ error: "Too many tries. Try again later.", retryAfterSeconds: error.retryAfterSeconds, lockedUntil: error.lockedUntil.toISOString() }); }
