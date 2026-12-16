@@ -58,6 +58,18 @@ import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } 
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
 
+/**
+ * Hosts this Worker answers on. skipwait.tech is the product's public site, so
+ * it reaches the same API; www variants are included because both zones serve
+ * the app on the bare and www hostnames.
+ */
+const PUBLIC_API_HOSTS = new Set([
+  "skipwait.me",
+  "www.skipwait.me",
+  "skipwait.tech",
+  "www.skipwait.tech",
+]);
+
 type WorkerEnv = Record<string, unknown> & { SkipwaitApi: DurableObjectNamespace; API_RELEASE?: string };
 
 function releaseOf(env: WorkerEnv): string {
@@ -74,7 +86,7 @@ export default {
     // forwarded host headers: callers can supply them, while request.url is set
     // by Cloudflare from the matched route.
     const url = new URL(request.url);
-    if (url.protocol !== "https:" || url.hostname !== "skipwait.me" || !(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")) {
+    if (url.protocol !== "https:" || !PUBLIC_API_HOSTS.has(url.hostname) || !(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
     }
     // Internal routes (the scheduled-jobs tick) are reachable only from
