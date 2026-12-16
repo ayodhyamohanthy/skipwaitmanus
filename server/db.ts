@@ -151,6 +151,20 @@ export class ReferrerEmploymentAuthorityError extends ContinuityRefusalError {
   }
 }
 
+async function readManagedReferrerEmploymentTx(tx: ContinuityTx, owner: { person: { id: number }; user: { id: number } }, now: Date): Promise<ReferrerEmploymentEligibility> {
+  const events = await tx.select({ canonicalPersonId: referrerEmploymentEvents.canonicalPersonId, canonicalUserId: referrerEmploymentEvents.canonicalUserId })
+    .from(referrerEmploymentEvents).where(or(eq(referrerEmploymentEvents.canonicalPersonId, owner.person.id), eq(referrerEmploymentEvents.canonicalUserId, owner.user.id)));
+  if (events.some(event => event.canonicalPersonId !== owner.person.id || event.canonicalUserId !== owner.user.id)) throw new ReferrerEmploymentAuthorityError("identity_review_required");
+  if (events.length === 0) {
+    const retired = (await tx.select({ id: verifiedLoginAliases.id }).from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.canonicalUserId, owner.user.id), isNotNull(verifiedLoginAliases.retiredAt))).limit(1))[0];
+    if (retired) throw new ReferrerEmploymentAuthorityError("identity_review_required");
+    return { managed: false };
+  }
+  const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, now);
+  if (current.employment !== "verified" || current.companyDomain === null) throw new ReferrerEmploymentAuthorityError("stale_employment");
+  return { managed: true, companyDomain: current.companyDomain, employmentVersion: current.employmentVersion };
+}
+
 /**
  * D-057 employment-access.callers: acquire the current-employment authority
  * before any request row lock. Accounts with continuity employment history
@@ -160,27 +174,23 @@ export class ReferrerEmploymentAuthorityError extends ContinuityRefusalError {
  * canonical owner lock still serializes a concurrent employment change.
  */
 export async function readReferrerCallerEmploymentTx(tx: ContinuityTx, input: { userId: number; now: Date }): Promise<ReferrerEmploymentEligibility> {
-  const discovered = (await tx.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, input.userId)).limit(1))[0];
+  const discovered = (await tx.select({ canonicalPersonId: users.canonicalPersonId, sessionsValidAfter: users.sessionsValidAfter }).from(users).where(eq(users.id, input.userId)).limit(1))[0];
   if (!discovered) return { managed: false };
-  if (discovered.canonicalPersonId === null || discovered.canonicalPersonId === undefined) {
-    const event = (await tx.select({ version: referrerEmploymentEvents.employmentVersion }).from(referrerEmploymentEvents).where(eq(referrerEmploymentEvents.canonicalUserId, input.userId)).limit(1))[0];
-    const retired = (await tx.select({ id: verifiedLoginAliases.id }).from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.canonicalUserId, input.userId), isNotNull(verifiedLoginAliases.retiredAt))).limit(1))[0];
-    if (event || retired) throw new ReferrerEmploymentAuthorityError("identity_review_required");
+  const eventProbe = (await tx.select({ version: referrerEmploymentEvents.employmentVersion }).from(referrerEmploymentEvents).where(eq(referrerEmploymentEvents.canonicalUserId, input.userId)).limit(1))[0];
+  const retiredProbe = eventProbe ? undefined : (await tx.select({ id: verifiedLoginAliases.id }).from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.canonicalUserId, input.userId), isNotNull(verifiedLoginAliases.retiredAt))).limit(1))[0];
+  const canonicalPersonId = discovered.canonicalPersonId;
+  if (canonicalPersonId === null || canonicalPersonId === undefined) {
+    if (eventProbe || retiredProbe) throw new ReferrerEmploymentAuthorityError("identity_review_required");
     return { managed: false };
   }
+  if (!eventProbe && !retiredProbe) {
+    const person = (await tx.select({ sessionsValidAfter: canonicalPeople.sessionsValidAfter }).from(canonicalPeople).where(eq(canonicalPeople.id, canonicalPersonId)).limit(1))[0];
+    const userEpoch = discovered.sessionsValidAfter, personEpoch = person?.sessionsValidAfter;
+    if (!person || !(personEpoch instanceof Date) || !Number.isFinite(personEpoch.getTime()) || !(userEpoch instanceof Date) || !Number.isFinite(userEpoch.getTime())) return { managed: false };
+  }
   try {
-    const owner = await lockContinuityUserTx(tx, input.userId, discovered.canonicalPersonId);
-    const events = await tx.select({ canonicalPersonId: referrerEmploymentEvents.canonicalPersonId, canonicalUserId: referrerEmploymentEvents.canonicalUserId })
-      .from(referrerEmploymentEvents).where(or(eq(referrerEmploymentEvents.canonicalPersonId, owner.person.id), eq(referrerEmploymentEvents.canonicalUserId, owner.user.id)));
-    if (events.some(event => event.canonicalPersonId !== owner.person.id || event.canonicalUserId !== owner.user.id)) throw new ReferrerEmploymentAuthorityError("identity_review_required");
-    if (events.length === 0) {
-      const retired = (await tx.select({ id: verifiedLoginAliases.id }).from(verifiedLoginAliases).where(and(eq(verifiedLoginAliases.canonicalUserId, owner.user.id), isNotNull(verifiedLoginAliases.retiredAt))).limit(1))[0];
-      if (retired) throw new ReferrerEmploymentAuthorityError("identity_review_required");
-      return { managed: false };
-    }
-    const current = await readContinuityEmploymentTx(tx, owner.person.id, owner.user.id, input.now);
-    if (current.employment !== "verified" || current.companyDomain === null) throw new ReferrerEmploymentAuthorityError("stale_employment");
-    return { managed: true, companyDomain: current.companyDomain, employmentVersion: current.employmentVersion };
+    const owner = await lockContinuityUserTx(tx, input.userId, canonicalPersonId);
+    return await readManagedReferrerEmploymentTx(tx, owner, input.now);
   } catch (error) {
     if (error instanceof ReferrerEmploymentAuthorityError) throw error;
     if (error instanceof ContinuityRefusalError) throw new ReferrerEmploymentAuthorityError(error.code);
