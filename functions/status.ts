@@ -2,7 +2,7 @@
 // fed by the existing watchdog probe definitions. No new paid service, no internal
 // hostnames and no provider or error text in the page. A check with no recent answer
 // is rendered as unknown, never up.
-import { PROBES, evaluateProbe, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
+import { PROBES, STATUS_REPO, evaluateProbe, type Fetched, type ProbeName, type ProbeOutcome } from "../watchdog/src/core";
 
 export type StatusState = "up" | "degraded" | "down" | "unknown";
 export type StatusService = { readonly name: string; readonly state: StatusState; readonly lastCheckedAt: string | null };
@@ -24,7 +24,7 @@ const SERVICE_BY_PROBE: Record<ProbeName, string> = {
 export const STATUS_HISTORY_DAYS = 30;
 const DAY_MS = 86_400_000;
 const INCIDENT_PREFIX = "SkipWait DOWN:";
-const GITHUB_ISSUES = "https://api.github.com/repos/ayodhyamohanthy/skipwaitmanus/issues?state=all&labels=incident&per_page=100";
+const githubIssues = () => `https://api.github.com/repos/${STATUS_REPO}/issues?state=all&labels=incident&per_page=100`;
 
 type Env = { API?: Fetcher; API_ORIGIN?: string; ASSETS?: Fetcher };
 type Fetcher = { fetch: (input: Request | URL | string, init?: RequestInit) => Promise<Response> };
@@ -90,7 +90,7 @@ export function renderStatusHtml(status: PublicStatus, nowMs: number): string {
 /** Incidents come from the watchdog's existing public incident issues, limited to 30 days. */
 export async function readIncidents(nowMs: number): Promise<StatusIncident[]> {
   try {
-    const response = await fetch(GITHUB_ISSUES, { headers: { Accept: "application/vnd.github+json", "User-Agent": "skipwait-status" }, signal: AbortSignal.timeout(4_000) });
+    const response = await fetch(githubIssues(), { headers: { Accept: "application/vnd.github+json", "User-Agent": "skipwait-status" }, signal: AbortSignal.timeout(4_000) });
     if (!response.ok) return [];
     const items = await response.json() as Array<{ title?: unknown; created_at?: unknown; closed_at?: unknown }>;
     const since = nowMs - STATUS_HISTORY_DAYS * DAY_MS;
