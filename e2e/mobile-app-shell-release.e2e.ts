@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -167,7 +167,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
   await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
   await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
-  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: resumePdfBuffer() });
   const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
   const { status } = await sendAsk(page);
   expectCreated(status);

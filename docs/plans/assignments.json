@@ -1110,9 +1110,9 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-acceptance-20261211",
+      "branch": "agent/queue/search-careers-site-release-complete",
       "status": "todo",
-      "syncedTo": "D-513",
+      "syncedTo": "D-523",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
@@ -1125,7 +1125,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged.",
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged. D-523 (Dec 16): PR #2519 merged from the acceptance branch while CAREERS_SITE_ENABLED stayed false on main; the row keeps todo, its ID, lane, owns, dependency and order, moving to absent fresh carrier agent/queue/search-careers-site-release-complete.",
       "epic": "ROADMAP"
     },
     {
