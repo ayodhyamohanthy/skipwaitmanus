@@ -7,6 +7,7 @@ import { ReferrerOtpSignIn } from "@/components/ReferrerOtpSignIn";
 import { GoalSeekerSignIn } from "@/components/goal/GoalSeekerSignIn";
 import { safeReturnTo } from "@/lib/referrerSignIn";
 import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
+import { recordConfirmedPasskeyRemoval } from "@/pages/goal/sign-in/passkeyOfferPolicy";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT } from "@shared/moneyCopy";
 import { QueryClient, useQuery } from "@tanstack/react-query";
@@ -74,6 +75,7 @@ export function PasskeyManagement() {
         setError("We could not confirm removal. Reload the list to check whether the passkey is still saved before trying again.");
         return;
       }
+      recordConfirmedPasskeyRemoval(credentialId);
       setConfirmId(null); setNotice("Passkey removed. It can no longer sign in to SkipWait.");
       await credentials.refetch();
     } catch {
