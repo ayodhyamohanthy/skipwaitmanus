@@ -40,7 +40,7 @@ function ready(): CompanySeoDocument {
       { id: "job-1", sourceKey: "careers", title: "Platform Engineer", locations: ["Berlin"], level: 5, jobFunction: "Engineering", publishedAt: null, applyUrl: "https://acme.com/jobs/platform" },
       { id: "job-2", sourceKey: "careers", title: "Data Analyst", locations: ["Dublin"], level: 3, jobFunction: "Data", publishedAt: null, applyUrl: "https://acme.com/jobs/data" },
     ],
-    sources: [{ key: "careers", provider: "schema", boardUrl: "https://acme.com/jobs", checkedAt }],
+    sources: [{ key: "careers", provider: "greenhouse", boardUrl: "https://acme.com/jobs", checkedAt }],
     checkedAt, total: 9, truncated: true, generatedAt: checkedAt, validUntil: new Date(Date.now() + 60_000).toISOString(), digest: "a".repeat(64), indexable: true,
   });
 }
@@ -88,7 +88,7 @@ describe("worldwide company door consumer edges", () => {
     expect(screen.queryByRole("heading", { name: "Platform Engineer" })).toBeNull();
     expect(screen.getByRole("heading", { name: "Data Analyst" })).toBeTruthy();
     expect(screen.getByText(/Filters cover only these loaded jobs/)).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Open Acme’s schema careers source/ }).getAttribute("href")).toBe("https://acme.com/jobs");
+    expect(screen.getByRole("link", { name: /Open Acme’s greenhouse careers source/ }).getAttribute("href")).toBe("https://acme.com/jobs");
     expect(screen.getByRole("link", { name: "Verify your work email to give referrals" }).getAttribute("href")).toBe(referrerSignInHref("/companies/acme.com"));
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
   });

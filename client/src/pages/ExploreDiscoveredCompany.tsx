@@ -15,6 +15,10 @@ import NotFound from "./NotFound";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 
 const TEXT_LINK = "inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
+function levelLabel(value: number): string {
+  const label = JOB_LEVEL_LABELS[value as keyof typeof JOB_LEVEL_LABELS];
+  return label ?? String(value);
+}
 const SELECT_CLASS = "h-(--g-control-h) w-full min-w-0 rounded-g-control border border-g-control-edge bg-g-surface px-3 text-g-body text-g-ink max-gdesk:h-12";
 type IdentifiedDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 type WorldwideLookup = Extract<CompanySeoLookup, { kind: "worldwide" }>;
@@ -104,15 +108,15 @@ function SnapshotJobs({ document, startRequest }: { document: IdentifiedDocument
   const query = keyword.trim().toLocaleLowerCase();
   const filtered = jobs.filter(job => (!query || `${job.title} ${job.jobFunction ?? ""}`.toLocaleLowerCase().includes(query)) && (!location || job.locations.includes(location)) && (!level || String(job.level) === level) && (!jobFunction || job.jobFunction === jobFunction));
   const hasFilters = Boolean(keyword || location || level || jobFunction);
-  const locations = [...new Set(jobs.flatMap(job => job.locations))].sort();
-  const levels = [...new Set(jobs.map(job => job.level))].sort((a, b) => a - b);
-  const functions = [...new Set(jobs.flatMap(job => job.jobFunction ? [job.jobFunction] : []))].sort();
+  const locations = Array.from(new Set(jobs.flatMap(job => job.locations))).sort();
+  const levels = Array.from(new Set(jobs.map(job => job.level))).sort((a, b) => a - b);
+  const functions = Array.from(new Set(jobs.flatMap(job => job.jobFunction ? [job.jobFunction] : []))).sort();
   return <>
     <div className="mt-4 grid min-w-0 gap-3">
       <GoalSearchInput label={`Search loaded jobs at ${document.name}`} placeholder="Title or team…" value={keyword} onChange={setKeyword} />
       <div className="grid min-w-0 gap-3 gdesk:grid-cols-3">
         <GoalField label="Location" htmlFor={`${id}-location`}><select id={`${id}-location`} className={SELECT_CLASS} value={location} onChange={event => setLocation(event.target.value)}><option value="">All locations</option>{locations.map(value => <option key={value}>{value}</option>)}</select></GoalField>
-        <GoalField label="Experience level" htmlFor={`${id}-level`}><select id={`${id}-level`} className={SELECT_CLASS} value={level} onChange={event => setLevel(event.target.value)}><option value="">All levels</option>{levels.map(value => <option key={value} value={String(value)}>{JOB_LEVEL_LABELS[value]}</option>)}</select></GoalField>
+        <GoalField label="Experience level" htmlFor={`${id}-level`}><select id={`${id}-level`} className={SELECT_CLASS} value={level} onChange={event => setLevel(event.target.value)}><option value="">All levels</option>{levels.map(value => <option key={value} value={String(value)}>{levelLabel(value)}</option>)}</select></GoalField>
         <GoalField label="Job function" htmlFor={`${id}-function`}><select id={`${id}-function`} className={SELECT_CLASS} value={jobFunction} onChange={event => setJobFunction(event.target.value)}><option value="">All functions</option>{functions.map(value => <option key={value}>{value}</option>)}</select></GoalField>
       </div>
       {hasFilters ? <GoalButton variant="ghost" flush className="justify-self-start" onClick={() => { setKeyword(""); setLocation(""); setLevel(""); setJobFunction(""); }}>Clear filters</GoalButton> : null}
@@ -123,7 +127,7 @@ function SnapshotJobs({ document, startRequest }: { document: IdentifiedDocument
       {filtered.map(job => <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
         <div className="min-w-0 flex-1">
           <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
-          <p className="mt-1 break-words text-g-meta text-g-ink-3">{[job.locations.join(" · ") || "Location not stated", JOB_LEVEL_LABELS[job.level], job.jobFunction].filter(Boolean).join(" · ")}</p>
+          <p className="mt-1 break-words text-g-meta text-g-ink-3">{[job.locations.join(" · ") || "Location not stated", levelLabel(job.level), job.jobFunction].filter(Boolean).join(" · ")}</p>
           {job.publishedAt ? <p className="mt-1 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
         </div>
         <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">

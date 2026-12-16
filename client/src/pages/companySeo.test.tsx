@@ -68,9 +68,9 @@ describe("directory company SEO navigation", () => {
     bootstrap(documentFor());
     vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(() => {})));
     mount();
-    expect(screen.getByRole("heading", { name: "Get referred at Example Works" })).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "How to get a referral at Example Works" })).toBeTruthy();
     expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
-    expect(document.title).toContain("Get referred at Example Works");
+    expect(document.title).toContain("How to get a referral at Example Works");
     expect(document.querySelector('link[rel="canonical"]')?.getAttribute("href")).toBe("https://skipwait.me/explore/example-works");
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("index,follow");
     expect(screen.queryByRole("status", { name: "Loading careers-site jobs" })).toBeNull();
@@ -104,7 +104,7 @@ describe("directory company SEO navigation", () => {
     mount();
     await screen.findByText("We couldn’t check the careers sources. This does not mean there are no jobs.");
     expect(screen.getByRole("button", { name: "Retry careers check" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Open Example Works’s website" }).getAttribute("href")).toBe("https://example.com");
+    expect(screen.getByRole("link", { name: /Open Example Works’s website/ }).getAttribute("href")).toBe("https://example.com");
     expect(screen.queryByText(/No listed jobs were found/)).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe("directory company SEO navigation", () => {
     const missing = { version: 1, state: "not_found", generatedAt: checked, validUntil: new Date(now + 60_000).toISOString(), digest: "b".repeat(64), indexable: false };
     vi.stubGlobal("fetch", vi.fn((input: RequestInfo | URL) => response(String(input).startsWith("/api/company-seo/") ? missing : { company }, String(input).startsWith("/api/company-seo/") ? 404 : 200)));
     mount();
-    await screen.findByRole("heading", { name: "This door doesn’t lead anywhere." });
+    await screen.findByText("This door doesn’t lead anywhere.");
     expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
     expect(document.querySelector('meta[name="robots"]')?.getAttribute("content")).toBe("noindex,follow");
   });

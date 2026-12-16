@@ -84,7 +84,7 @@ export function applySeo(input: SeoInput) {
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
   if (ownedSeo?.path === path) return;
   if (ownedSeo?.description && !input.description) {
-    for (const tag of document.querySelectorAll('meta[name="description"], meta[property="og:description"]')) {
+    for (const tag of Array.from(document.querySelectorAll('meta[name="description"], meta[property="og:description"]'))) {
       if (tag.getAttribute("content") === ownedSeo.description) tag.remove();
     }
   }
