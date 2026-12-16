@@ -6768,7 +6768,7 @@
       "tier": 1,
       "lane": "seo-company-backend",
       "branch": "agent/queue/seo-company-backend-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-migration"
