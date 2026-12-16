@@ -19,8 +19,10 @@ Owner, Dec 16 2026: "Start what you can do . Fix all issues", after a measured s
      salvage and continue in a detached worktree instead of reporting blocked; the landing steps say a
      merged pull request is already done and no follow-up "mark done" pull request is opened.
    - `scripts/nextTaskCore.mjs`, `scripts/autoLand.mjs`, `scripts/next-task.mjs`: while the live
-     release is red (D-212 lights 4-7), a pull request whose tip changes only documentation
-     (`isDocumentPath`) may be handed out to land and is auto-landed (D-520 (5)). Runtime stays held.
+     release is red (D-212 lights 4-7), a pull request whose exact tip changes only documentation
+     may be handed out to land and is auto-landed (D-520 (5)). Runtime stays held. The documentation
+     rule (`isDocumentPath`) moves from `scripts/queue-gate.mjs` into `scripts/nextTaskCore.mjs` so CI
+     and the picker share one definition.
    - Tests: `scripts/salvageWorktree.test.ts`, `scripts/nextTaskSpeed.test.ts`.
 
 ## Acceptance
@@ -32,4 +34,6 @@ Owner, Dec 16 2026: "Start what you can do . Fix all issues", after a measured s
 
 ## Status
 
-- Docs pull request: in progress — Claude Code.
+- Docs pull request #2647 (D-520, row, P0 parked, `AGENTS.md` slimmed): auto-merge on, waiting on required CI.
+- Picker pull request: built and tested locally (salvage 6/6, speed 10/10, all picker suites green; 9 failures
+  identical on unmodified main are this cloud container's environment, not this change).
