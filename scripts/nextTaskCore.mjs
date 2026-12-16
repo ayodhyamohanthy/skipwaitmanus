@@ -1950,6 +1950,36 @@ export function releaseLandingHold(release) {
   return red.length ? { sha: release.sha, lights: red.map(l => l.number), incidents: release.incidents ?? [] } : null;
 }
 
+/**
+ * The one documentation-path rule (D-200 docs-only landing; D-520 (5) documentation through a red live release), shared
+ * by the queue gate and the picker so CI and the picker never disagree: anything under docs/ or app/docs/, the task
+ * list, root Markdown, and Markdown directly in .github/.
+ */
+export function isDocumentPath(path) {
+  if (typeof path !== "string" || path.length === 0) return false;
+  if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
+  if (path === "docs/plans/assignments.json") return true;
+  if (path.endsWith(".md") && !path.includes("/")) return true;
+  if (!path.startsWith(".github/")) return false;
+  const underGithub = path.slice(".github/".length);
+  return underGithub.endsWith(".md") && !underGithub.includes("/");
+}
+
+/** True only for a known, non-empty list of paths that are all documentation. */
+export const documentationOnly = paths => Array.isArray(paths) && paths.length > 0 && paths.every(isDocumentPath);
+
+/**
+ * D-520 (5), owner Dec 16 2026: while the live release is red, a pull request whose tip changes only documentation may
+ * still land (an incident held every landing for 44 hours). Only paths the loader read on the exact tip count; unknown
+ * or empty paths are not documentation. Runtime, switched-off code included, stays held except the registered fix.
+ */
+export function documentationLanding({ work, branches, prFacts }) {
+  if (!work) return false;
+  const facts = prFacts?.get?.(work);
+  const tip = branches?.get?.(work)?.tipSha;
+  return Boolean(facts && tip && facts.tipSha === tip) && documentationOnly(facts.paths);
+}
+
 // Only an explicit association in the authoritative main registry grants repair priority (auto-land reads it too, D-376).
 export function releaseFixTasks(tasks, hold) {
   if (!hold) return [];
@@ -1997,8 +2027,9 @@ function pickWithin(input) {
   for (let attempt = 0; attempt < Math.max(25, input.tasks.length + 1); attempt++) {
     const pick = pickNextTaskLegacy({ ...input, avoid });
     const stage = pick.kind === "continue" ? pick.of : pick.kind;
-    if (releaseHold && stage === "land" && !repairIds.includes(pick.task?.id)) {
-      const reason = `live release ${releaseHold.sha.slice(0, 8)} has red lights ${releaseHold.lights.join(", ")}; landings only are held except its registered fix (D-212)`;
+    if (releaseHold && stage === "land" && !repairIds.includes(pick.task?.id)
+      && !documentationLanding({ work: pick.work, branches: input.branches, prFacts: input.prFacts })) {
+      const reason = `live release ${releaseHold.sha.slice(0, 8)} has red lights ${releaseHold.lights.join(", ")}; landings only are held except its registered fix and documentation-only pull requests (D-212, D-520 (5))`;
       if (input.only) return done({ kind: "ineligible", task: pick.task, reason });
       firstHeld ??= { kind: "wait", reason };
       avoid.add(pick.task.id);
