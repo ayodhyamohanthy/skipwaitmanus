@@ -949,7 +949,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
-      "status": "todo",
+      "status": "owner",
       "syncedTo": "D-511",
       "dependsOn": [
         "AUTH-device-auto-prompt",
@@ -960,7 +960,7 @@
         "wrangler.jsonc",
         "docs/plans/AUTH-device-auto-prompt.md"
       ],
-      "note": "Packet docs/plans/AUTH-device-auto-prompt.md (D-510, D-497: flips as soon as its proof passes; the 24 h Sentry watch follows). Owner steps: the Google Cloud OAuth web client ID and the real-device check.",
+      "note": "Parked at owner, Dec 16 2026 (D-520 (2), D-434 (3)): the flip waits on owner-only items no session can supply: (1) create the Google Cloud OAuth web client ID for One Tap (origins https://skipwait.me and https://www.skipwait.me) and set it as the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable (currently unset; live Pages uses vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID); (2) the owner's real-device check (iPhone Face ID, Android fingerprint). Agent-side build landed in PR #2581 and the device-auto-prompt e2e runs in CI; flipping DEVICE_AUTO_PROMPT_ENABLED with an empty client ID is a no-op (client returns before Google init). Returns to todo in the change that records the owner's action. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
     },
     {
@@ -5536,7 +5536,7 @@
       "lane": "reach-ui",
       "branch": "agent/queue/reach-ui-completion",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-519",
       "dependsOn": [
         "REACH-backend"
       ],
@@ -5546,6 +5546,7 @@
         "client/src/pages/explore/universalSearch.ts",
         "client/src/pages/Explore.tsx",
         "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/explore.bonusLine.test.tsx",
         "client/src/pages/goal/discovery/JobsCatalogAnswer.tsx",
         "client/src/pages/goal/discovery/GoalJobs.tsx",
         "client/src/pages/explore/companySearch.test.tsx",
