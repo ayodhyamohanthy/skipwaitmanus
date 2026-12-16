@@ -2,6 +2,7 @@ import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
+import { createPushNotificationSweep } from "./pushNotificationSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -204,5 +205,13 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createJobsIndexSweep(),
+  },
+  {
+    // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
+    name: "push-notification-sweep",
+    description: "Recovers due browser push handoffs, expires stale events and subscriptions and purges receipts in bounded batches; runs while the switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPushNotificationSweep(),
   },
 ];
