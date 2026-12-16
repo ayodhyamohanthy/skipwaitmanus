@@ -41,7 +41,7 @@ People increasingly reach a product through an assistant, such as a chatbot answ
 Every pull request that changes a user surface or a public endpoint adds `Agent: read n · act n = n/4` next to its [30-second gauge](./MAGIC_GAUGE.md) line. Each half scores 0 (fails), 1 (partly) or 2 (passes).
 - Evidence for Read is a plain `curl` of the changed page showing its facts in the HTML.
 - Evidence for Act is the action done through the agent API, or a Playwright run that finds every control by role and name.
-- 4/4 is the bar. Lower ships only with the gap named and queued.
+- 4/4 is the bar, and only 4/4 ships (D-528), apart from a P0 fix, whose row stays open until it is back at 4/4.
 
 ## Where we stand (Dec 2 2026, checked with `curl`; fix through the queue)
 1. **Read:** a plain fetch of `/explore/openai` returned the home page's shell. **Fixed by AGENT-READ-company-pages:** `functions/explore/[slug].ts` fills the clean app shell (`app-shell.html`, saved by the build) with the company's live facts. That covers its name, blurb, whether verified employees have joined, up to 20 open jobs, the request link and Organization/BreadcrumbList/ItemList JSON-LD, rendered by `shared/companyPageHtml.ts`. It reads the API through the `API` service binding in `wrangler.toml`, because a Pages Function's same-zone fetch never reaches the API Worker. Every failure, including an API 404, serves today's page unchanged with its own status (on Dec 2 a 404 path turned every company page into a 404 for about three hours before this rule).
