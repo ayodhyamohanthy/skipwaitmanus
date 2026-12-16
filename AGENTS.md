@@ -45,7 +45,7 @@ Packet `docs/plans/PICKER-priority.md`.
 ## Build speed recovery (D-520, owner, Dec 16 2026)
 
 The owner: "Start what you can do . Fix all issues". Four standing rules:
-- **Owner-blocked rows wait at `owner`, not at the top of the queue.** `P0-email-code-server` is parked until the owner adds the Testmail secrets and authorizes the Workers Logs read.
+- **Owner-blocked rows wait at `owner`, not at the top of the queue.** `P0-email-code-server` was parked there until the owner's action; D-525 (Dec 16) records it (Testmail proof passed, the `otp_send` read authorized) and the row is back in the queue.
 - **Another worktree's unsaved work never blocks a takeover the picker handed you.** Save it with `node scripts/salvage-worktree.mjs <path>` (that folder is never touched), work in your own detached worktree and push with `git push origin HEAD:<branch>`. Never report the row blocked for it.
 - **A merged pull request is already done.** Never open a pull request only to set `status: done` or record evidence; put the evidence in your `--report` note.
 - **Documentation lands through a red live release.** While D-212 lights 4-7 are red, a pull request that changes only documentation may land; runtime stays held except the registered fix, and a red main still holds everything but its fix.
