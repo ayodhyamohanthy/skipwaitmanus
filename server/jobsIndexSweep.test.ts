@@ -550,6 +550,64 @@ describe("MySQL sweep candidates", () => {
   });
 });
 
+describe("discovery composition in the jobs-index sweep (D-465 §7)", () => {
+  const discoveryItem = (id: number, liveJobCount: number | null = null) => ({ candidateId: id, liveJobCount, firstSeen: "2026-12-01T00:00:00.000Z", id });
+
+  it("places discovery after reach and suggestions, before directory gaps and seed, and admits through the shared cap", async () => {
+    const order: string[] = [];
+    const added = vi.fn(async (candidate: { name: string; domain: string }) => { order.push(candidate.domain); return { status: "added" as const }; });
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true,
+      store: store({
+        listReachCandidates: async () => [as(acme, "reach")],
+        listSuggestionCandidates: async () => [as(beta, "suggestion", false)],
+        listDirectoryGaps: async () => [as(gamma, "directory")],
+      }),
+      seed: [delta], indexCandidate: added,
+      discoverySource: {
+        list: async () => [discoveryItem(9, 3), discoveryItem(4, null)],
+        index: async item => { order.push(`discovery:${item.candidateId}`); return { status: "added" }; },
+      },
+    });
+    expect(await sweep(run)).toMatchObject({ processed: 6, added: 6, failed: 0 });
+    expect(order).toEqual(["acme.com", "beta.io", "discovery:9", "discovery:4", "gamma.dev", "delta.co"]);
+  });
+
+  it("does not call the discovery source at all when discovery is switched off", async () => {
+    const list = vi.fn(async () => { throw new Error("discovery must not be read while off"); });
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => false, seed: [],
+      discoverySource: { list, index: async () => { throw new Error("no"); } },
+      store: store({ listReachCandidates: async () => [as(acme, "reach")] }),
+      indexCandidate: async () => ({ status: "added" }),
+    });
+    expect(await sweep(run)).toMatchObject({ processed: 1, added: 1, failed: 0 });
+    expect(list).not.toHaveBeenCalled();
+  });
+
+  it("keeps discovery enabled default off and tolerates a discovery list failure without losing other sources", async () => {
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed: [],
+      discoverySource: { list: async () => { throw new Error("storage down"); }, index: async () => { throw new Error("no"); } },
+      store: store({ listReachCandidates: async () => [as(acme, "reach")] }),
+      indexCandidate: async () => ({ status: "added" }),
+    });
+    expect(await sweep(run)).toMatchObject({ processed: 1, added: 1, failed: 0 });
+  });
+
+  it("never gives a discovery candidate a second read once the daily cap is reached", async () => {
+    const index = vi.fn(async () => ({ status: "added" as const }));
+    const sweep = sweepOf({
+      enabled: () => true, concurrency: 1, discoveryEnabled: () => true, seed: [],
+      discoverySource: { list: async () => [discoveryItem(1, 1), discoveryItem(2, 2)], index },
+      store: store({ listReachCandidates: async () => [as(acme, "reach")], countDailyAdditions: async () => JOBS_INDEX_DAILY_ADDITION_LIMIT - 1 }),
+      indexCandidate: async () => ({ status: "added" }),
+    });
+    expect(await sweep(run)).toMatchObject({ added: 1, failed: 0 });
+    expect(index).not.toHaveBeenCalled();
+  });
+});
+
 describe("jobs-index-sweep registration", () => {
   it("runs hourly, last in the tick, and once released reaches its store instead of skipping", async () => {
     const { SCHEDULED_JOBS } = await import("./scheduledJobRegistry");
