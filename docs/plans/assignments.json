@@ -6986,9 +6986,9 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 1,
       "lane": "seo-company-backend",
-      "branch": "agent/queue/seo-company-backend-runtime",
-      "status": "done",
-      "syncedTo": "D-478",
+      "branch": "agent/queue/seo-company-backend-complete",
+      "status": "todo",
+      "syncedTo": "D-537",
       "dependsOn": [
         "SEO-company-migration"
       ],
@@ -7014,9 +7014,15 @@
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
-        "server/schemaReconcile.test.ts"
+        "server/schemaReconcile.test.ts",
+        "server/companySeoDirectory.ts",
+        "server/companySeoDirectory.test.ts",
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts"
       ],
-      "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false.",
+      "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false. D-537 (Dec 17): on main c9daf3d2a server/companySeoRoutes.ts, companySeoRefresh.ts, companySeoDirectory.ts, companySeoSources.ts, companySeoService.ts and their tests are absent in main and every origin branch; no /api/company-seo/ route mount in server/_core/index.ts and no scheduler wiring, so the row keeps todo and moves from agent/queue/seo-company-backend-runtime to absent fresh carrier agent/queue/seo-company-backend-complete; everything in the packet §4.3/§5 owns list remains its output; COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {
@@ -7110,7 +7116,7 @@
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-537",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
@@ -7132,7 +7138,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-537 (Dec 17): SEO-company-backend returns to todo on fresh carrier agent/queue/seo-company-backend-complete because its routes/refresh are absent on main; this release row waits on that runtime, switch stays false.",
       "epic": "ROADMAP"
     },
     {
