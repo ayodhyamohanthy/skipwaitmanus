@@ -607,6 +607,7 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-grants: todo — §6.6.
 - GROUP-notifications: todo — §6.7; no real recipients.
 - GROUP-recovery: todo — §6.7.
+- GROUP-delegation: takeover — Claude Code · 226f — 2026-12-16 — branch `agent/queue/group-delegation`. AHEAD build (D-315) while GROUP-claim is unfinished: draft pull request only, never landed or marked done. Built §6.8/§4.5 candidate-only consent/revoke and buyer draft/propose authorization against an injected store: explicit group/buyer/candidate/scope/expiry/revision binding, default no permission, immediate revocation with regrant at the next revision, denial on missing consent, another group's allocation, suspension, expiry or revoked/old revision, a buyer DTO with no identities, address, documents or private history, and `/api/group-plans` routes that answer 404 before reads while Group Plan is off and require a session and same-origin JSON POST.
 - GROUP-delegation: in progress — GPT-6.1 Sol · c767 — 2026-11-25 — branch `agent/queue/group-delegation`; preflight main `ae57f6cc8`, read D-370 through D-402, BUILD_CONTINUITY/BRIEF/PRD; D-315 build-ahead while GROUP-claim unfinished; default no permission, no landing/completion.
 - GROUP-send: todo — §6.8; disabled.
 - GROUP-api: todo — §6.9; disabled.
