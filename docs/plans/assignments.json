@@ -2011,9 +2011,9 @@
       "packet": "docs/plans/AUTH-password-everyone.md",
       "tier": 1,
       "lane": "auth-password-everyone",
-      "branch": "agent/queue/auth-password-everyone",
+      "branch": "agent/queue/auth-password-everyone-complete",
       "status": "todo",
-      "syncedTo": "D-519",
+      "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
         "shared/emailSignIn.ts",
@@ -2034,9 +2034,37 @@
         "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
         "client/src/components/goal/SavePasswordSheet.tsx",
         "client/src/pages/goal/settings/",
-        "docs/plans/AUTH-password-everyone.md"
+        "docs/plans/AUTH-password-everyone.md",
+        "server/scheduledJobRegistry.ts",
+        "server/db.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/privateReferralRoutes.ts",
+        "server/workEmailOtp.ts",
+        "server/emailDelivery.ts",
+        "server/passwordResetRoutes.ts",
+        "server/passwordLinks.ts",
+        "server/_core/passwordSave.ts",
+        "client/src/components/goal/GoalWorkEmailStepUp.tsx",
+        "client/src/components/goal/GoalWorkEmailStepUp.test.tsx",
+        "client/src/hooks/useReferrerAccess.ts",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json",
+        "client/src/components/SeekerSignIn.tsx",
+        "client/src/components/seeker-sign-in/",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/scheduledJobRegistry.test.ts",
+        "server/referrerStepUp.test.ts",
+        "server/referrerSessionGate.test.ts",
+        "server/privateReferralRoutes.workEmailCode.test.ts",
+        "server/workEmailOtp.test.ts",
+        "server/emailDelivery.test.ts",
+        "server/passwordReset.test.ts",
+        "server/passwordAuthContract.test.ts",
+        "server/emailSignInLink.test.ts",
+        "shared/referrerAccess.codeRequired.test.ts"
       ],
-      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner's explicit say-so on the login rule). Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
+      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner say-so on the login rule). D-529: PR #2610 merged but left D-494/D-519 items unwired (day-25 confirm helper has no production caller; seeker password-first not built; work-email 30-day window never renews; no Confirm-you-still-work-at renewal action or bounced-address signal; referrer forgot-password refused; save-password sheet opens before the D-495 biometric step). The row keeps todo, its ID, lane, order and dependency and moves to absent fresh carrier agent/queue/auth-password-everyone-complete for those items. Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -2048,7 +2076,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release",
       "status": "todo",
-      "syncedTo": "D-519",
+      "syncedTo": "D-529",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2057,9 +2085,11 @@
         "client/src/pages/loginRule.test.tsx",
         "client/src/pages/signIn.test.tsx",
         "AGENTS.md",
-        "docs/plans/AUTH-password-everyone.md"
+        "docs/plans/AUTH-password-everyone.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof.",
       "epic": "AUTH-password-everyone"
     },
     {
