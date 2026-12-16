@@ -10,6 +10,8 @@ import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
+import { EMPLOYER_RULES_POINTS } from "../shared/employerRulesCopy";
+import { REFER_DOOR, REFER_DOOR_ANSWER_ORDER } from "../shared/referDoorContent";
 import { JSDOM } from "jsdom";
 
 /**
@@ -332,6 +334,31 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       const expectsTrail = breadcrumbsFor(route).length > 0;
       expect(html.includes('aria-label="Breadcrumb"'), `${route.route} should ${expectsTrail ? "" : "not "}have a breadcrumb`).toBe(expectsTrail);
     }
+  });
+
+  // REFER-door (D-508 (2), D-511): the door's facts must be readable with no
+  // JavaScript at all - the policy question, all three answers' guidance and the
+  // five employer-rules points, plus the one link that opens the existing
+  // work-email sign-in (D-443, D-030).
+  it("serves the referrer's door as real text and no dead end", () => {
+    const html = readFileSync(path.join(dist, "refer.html"), "utf8");
+    // Read the served document the way a crawler does: entities decoded, so the
+    // assertion is about the sentence a person or agent gets, not its escaping.
+    const dom = new JSDOM(html);
+    const text = dom.window.document.getElementById("root")?.textContent ?? "";
+    dom.window.close();
+    expect(text).toContain(REFER_DOOR.policy.question);
+    for (const answer of REFER_DOOR_ANSWER_ORDER) expect(text).toContain(REFER_DOOR.policy.answers[answer]);
+    for (const point of EMPLOYER_RULES_POINTS) {
+      expect(text, `refer.html is missing the rule "${point.title}"`).toContain(point.title);
+      expect(text, `refer.html hides the sentence behind "${point.title}"`).toContain(point.body);
+    }
+    // The single commit is the founder-locked referrer sign-in, and it is a real link in the HTML.
+    expect(html).toContain('data-testid="refer-commit"');
+    expect(html).toContain("intent=referrer");
+    expect(text).toContain(REFER_DOOR.commit);
+    // Never a personal, social or password option on this door (D-030).
+    expect(html).not.toMatch(/type="password"|Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/i);
   });
 });
 
