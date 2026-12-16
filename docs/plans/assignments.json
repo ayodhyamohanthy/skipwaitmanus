@@ -4808,9 +4808,13 @@
       "owns": [
         "client/src/components/install/",
         "client/src/main.tsx",
-        "docs/plans/MOBILE-app-experience.md"
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "design/goal-ui/captures/mobile-install-everyone/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR; ships true in its PR after 320/390 captures and phone journeys (Android prompt and iOS steps). Menu item: add the exact menu file to owns before editing it. Review install and landing-to-search numbers after 14 days (D-457).",
+      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR (ships true in this PR after 320/390 captures and phone journeys; rollback false). Events: install_bar_shown, install_bar_add_tapped, install_bar_installed, install_bar_closed. Review install and landing-to-search numbers after 14 days (D-457).",
       "epic": "MOBILE-app-experience"
     },
     {
