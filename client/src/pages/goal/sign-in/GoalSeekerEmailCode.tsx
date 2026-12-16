@@ -51,7 +51,7 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
     try {
       const result = await postJson(SEND_PATH, { email: cleanEmail });
       if (result.ok && result.body.sent) { setStage("code"); setCode(""); setNotice(""); setResendIn(CODE_RESEND_SECONDS); onCodeEntry?.(true); }
-      else { setError(result.body.error || "We could not send the email. Try again shortly."); setWorkEmail(result.body.code === "use_work_email_code"); }
+      else { setError(resendRefusalText(result.body.error || "We could not send the email. Try again shortly.", result.status === 429 ? result.body.retryAfterSeconds : undefined)); setWorkEmail(result.body.code === "use_work_email_code"); }
     } catch { setError("We could not send the email. Check your connection and try again."); }
     setBusy(false);
   }

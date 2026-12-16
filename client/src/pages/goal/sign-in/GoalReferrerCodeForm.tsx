@@ -33,7 +33,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false }: { onSigned
     try {
       const res = await apiFetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
       const body = (await res.json().catch(() => ({}))) as SendBody;
-      if (!res.ok || !body.sent) { setError(body.error || "We could not send the code. Try again shortly."); return; }
+      if (!res.ok || !body.sent) { setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined)); return; }
       setNotice("Code sent to your company email.");
       setStage("code");
       setResendIn(CODE_RESEND_SECONDS);
