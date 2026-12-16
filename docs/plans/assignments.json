@@ -18855,7 +18855,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "server/founderAdminRole.test.ts"
+        "server/founderAdminRole.test.ts",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177."
     },

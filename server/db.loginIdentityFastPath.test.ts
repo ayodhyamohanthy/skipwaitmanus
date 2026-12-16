@@ -75,7 +75,7 @@ beforeEach(() => {
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
   userRows = [structuredClone(baseUser)];
   personRows = [structuredClone(basePerson)];
-  aliasRows = [{ id: 1, provider: "workos", subject: "user_second", openId: "workos_user_second", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "canon@example.com", verifiedAt: now }];
+  aliasRows = [{ id: 1, provider: "workos", subject: "user_second", openId: "workos_user_second", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "canon@example.com", verifiedAt: now, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null }];
   database.transaction.mockClear();
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(database);
@@ -106,6 +106,28 @@ describe("resolveLoginIdentity returning-alias fast path", () => {
   it("reports an inactive account for a suspended user behind a known alias", async () => {
     userRows[0] = { ...userRows[0], suspended: true };
     await expect(resolveLoginIdentity(input)).rejects.toThrow("ACCOUNT_NOT_ACTIVE");
+  });
+
+  it("keeps exact-subject ownership when the provider email changes", async () => {
+    const result = await resolveLoginIdentity({ ...input, email: "other@example.test" });
+    expect(result.id).toBe(9);
+    expect(database.transaction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { retiredAt: now, retiredEmploymentVersion: 1, retirementReason: "gap" as const },
+    { retiredAt: null, retiredEmploymentVersion: 1, retirementReason: null },
+  ])("denies retired or incomplete retirement metadata without changing the account", async retirement => {
+    aliasRows[0] = { ...aliasRows[0], ...retirement };
+    const before = structuredClone(userRows);
+    await expect(resolveLoginIdentity(input)).rejects.toThrow("ACCOUNT_NOT_ACTIVE");
+    expect(userRows).toEqual(before);
+  });
+
+  it("refuses an inconsistent exact-alias canonical pair", async () => {
+    aliasRows[0] = { ...aliasRows[0], canonicalUserId: 99 };
+    await expect(resolveLoginIdentity(input)).rejects.toThrow("IDENTITY_REVIEW_REQUIRED");
+    expect(userRows[0].suspended).toBe(false);
   });
 
   it("falls through to the serialized linking transaction for a first sign-in", async () => {
