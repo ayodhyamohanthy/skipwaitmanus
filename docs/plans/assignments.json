@@ -22318,6 +22318,31 @@
         "client/src/lib/seo.ts"
       ],
       "note": "16 Dec: .tech served .me titles (browser tab, og:title, share card) while canonical already followed the host. The title brand now follows the host; the wordmark in the body and the .me output are unchanged."
+    },
+    {
+      "id": "PERF-explore-lcp",
+      "title": "`/explore` at 390 slow 4G: bring the first-paint graph and LCP under the 4000 ms budget without changing what a seeker sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-explore-lcp.md",
+      "tier": 2,
+      "lane": "perf-explore-lcp",
+      "branch": "agent/queue/perf-explore-lcp",
+      "status": "todo",
+      "syncedTo": "D-521",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Explore.test.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/PERF-explore-lcp.md",
+        "docs/qa/perf-explore-lcp.md",
+        "design/goal-ui/captures/perf-explore-lcp/**"
+      ],
+      "note": "D-521. Refs #2566 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): /explore network-public at 390 reports LCP 4192 ms > 4000 ms. Reproduce with local slow-4G A/B before changing the first-paint graph or Ask drawer code; no dependency, paid service, copy or visual change."
     }
   ]
 }
