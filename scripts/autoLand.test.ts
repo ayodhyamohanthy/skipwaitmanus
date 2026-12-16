@@ -150,7 +150,7 @@ describe("release hold (D-376)", () => {
 
   it("lands only a registered release fix while the live release is red", () => {
     expect(ids(red)).toEqual(["FIX", "INC"]);
-    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix lands (D-212, D-376)`);
+    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix or a documentation-only pull request lands (D-212, D-376, D-520 (5))`);
   });
   it("adds no hold for a green or unreadable release, or for a red light on another SHA", () => {
     expect(ids(green)).toEqual(["FIX", "INC", "OTHER"]);

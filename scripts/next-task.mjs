@@ -833,12 +833,12 @@ async function githubWrite(repo, method, path, body) {
  * and while the live release is red only its registered fix (D-376). Where GraphQL is refused (Claude Code cloud
  * sessions), the ready and auto-merge steps use the proxy's REST routes (PICKER-auto-land-cloud, D-373 (4)).
  */
-async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches }) {
+async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts = null }) {
   const hold = autoLandHold({ mainCi, openPrs });
   if (hold) { console.log(`auto-land: held (${hold})`); return []; }
   const releaseLine = releaseHoldLine(release);
   if (releaseLine) console.log(`auto-land: ${releaseLine}`);
-  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release, branches });
+  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release, branches, prFacts });
   if (!candidates.length) { console.log("auto-land: no green task pull request waiting"); return []; }
   const rest = route => githubWrite(doc.repo, route.method, route.path, route.body);
   return runAutoLand(candidates, {
@@ -1587,7 +1587,7 @@ async function runCommand(args) {
   if (args.autoLand) {
     const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later });
-    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
+    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts });
     return;
   }
   if (args.status) {
@@ -1674,7 +1674,7 @@ async function runCommand(args) {
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register, later });
     // PICKER-auto-land (D-371): every claim first lands the green, in-sync task pull requests the board shows.
-    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches });
+    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts });
     if (pick.kind === "ceo") pick.board = board;
     // D-358: the short board, so the assignment below survives an agent's output cap; --status prints the full one.
     else console.log(renderBoardSummary(board));
