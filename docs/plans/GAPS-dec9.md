@@ -27,6 +27,17 @@ A verified employee on a company's second listed domain is counted ("verified em
 
 One helper answers "which listed company owns this verified domain", and every one of these calls it. Tests add: enrolling on the second domain takes over the company's waiting requests; the charge at first visibility happens once (D-034); blocks, pause, capacity, the own-employer guard (D-415 (2)) and sandbox isolation (D-393) are unchanged; one property test over the directory seed proves that presence and delivery agree for every listed company. Acceptance adds a demo request to a two-domain company on the D-393 sandbox and captures of the admin hint at 1280 and 390. Live, Dec 9: Neutrinos is the only listed company with two domains (all 39 read).
 
+#### A1 implementation and verification — Dec 13, 2026
+
+A seeker expects eligible employees to receive the request. A referrer expects access for their actual employer. The inbox, quote and delivery should agree, with one charge at first visibility and no private information going to an unlisted domain (L1/L4, uncertainty reduction, Hirsh, Mar & Peterson 2012).
+
+- `server/companyDomainRouting.ts` expands only an exact domain owned by a listed company. If the original domain is no longer present on the second read, the lookup keeps the original domain alone. Missing tables and failed reads propagate. The same transaction supplies the set for waiting delivery and its locked recheck.
+- `server/db.ts` uses that set for quote, request creation, the per-company cap, review, first look, inbox, preview, save and enrollment handoff. The fingerprint, credential and link keep their original identity. Review mail is checked against the employee's verified work domain. The existing availability, sandbox, block, reservation and spend rules still apply.
+- Invites, pool notices, personal links and impact cards use the same company comparison. New openings use the primary domain. A job URL may prove a company through its careers host without granting employee access to that host.
+- Flow Health reads the existing flagged admin report. A parent suffix only suggests a company to investigate. An admin must verify the exact domain and explicitly attach it via the existing PATCH. With the flag off the panel stays hidden. The secondary-domain count measures exposure only. Historical missed deliveries need separate read-only evidence.
+
+[Integrated baseline](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49101608505/job/151040772334) failed three MySQL journeys. Seven of twelve new consumer regressions and three invitation tests failed before the corresponding changes. Focused reruns passed 63 resolver, availability and consumer tests, 40 invitation tests, 72 tests for nudges, impact and posting URLs, and 45 directory HTTP tests. The PR tracks CI and captures. The read-only missed-referrer count, a two-domain D-393 sandbox journey and canonical release proof remain open.
+
 ### A2 `AUDIT-resume-preview` (Tier 1)
 The review screen promises a direct view of PDFs and images, but frames `/api/documents/:id` (`client/src/components/referrer/ClaimedReview.tsx:110`). That route is sent as a download (`server/privateReferralRoutes.ts:653`), and framing is forbidden (`server/securityHeaders.ts:23`, `:35`; `functions/_middleware.ts:175`, `:218`). So the box stays empty.
 
@@ -192,4 +203,5 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
-- AUDIT-analytics-consent: GPT-6.3 Astra · 7af3 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/aea371f5af696395565710367b00fb47a874befc) integrated main `9f75d22a8`. Consent and CSP tests in progress. `VITE_CLARITY_PROJECT_ID` absent from repository secrets. Live collection unverified.
+- AUDIT-domain-family-routing: GPT-6.3 Astra · aa90 — Dec 13 2026 — integrated main in `1cb77ed6f` and wired listed-domain routing and the explicit admin hint on [#2535](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2535). CI, missed-referrer count, sandbox and release evidence pending. Claude Code · bc7f — Dec 15 2026 — took over the red carrier: the cap fixtures read the company-family `in (...)` filter, the queue source pin names the family filter, and BRIEF is back under 10 KB; CI, missed-referrer count, sandbox and release evidence pending.
+- AUDIT-analytics-consent: DeepSeek-V4.1-Flash · c7e7 — 2026-12-16 — took over the branch and merged main `af579e862`. Consent and CSP repair in progress; release and live collection unverified.

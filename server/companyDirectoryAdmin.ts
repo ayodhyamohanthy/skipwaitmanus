@@ -6,7 +6,7 @@
 // half-written company. Timestamps come from the JS clock (invariant 5).
 import { and, eq, inArray, isNotNull } from "drizzle-orm";
 import { companies, companyDomains, profiles } from "../drizzle/schema";
-import { COMPANY_SLUG_PATTERN, deriveCompanyInitials, deriveCompanySlug, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate } from "../shared/companies";
+import { COMPANY_SLUG_PATTERN, deriveCompanyInitials, deriveCompanySlug, unmatchedWorkDomainsResponseSchema, type AdminCompany, type AdminCompanyCreate, type AdminCompanyUpdate, type CompanyStatus, type UnmatchedWorkDomain, type UnmatchedWorkDomainsResponse } from "../shared/companies";
 import { getAdminCompany } from "./companyDirectory";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { getDb } from "./db";
@@ -90,13 +90,15 @@ export async function updateCompany(id: number, patch: AdminCompanyUpdate, now: 
   return reread(id);
 }
 
-export type UnmatchedWorkDomain = { domain: string; verifiedReferrers: number; firstVerifiedAt: string };
+export type { UnmatchedWorkDomain } from "../shared/companies";
+type VerifiedWorkDomain = { domain: string | null; verifiedAt: Date | null };
+type WorkDomainOwner = { domain: string; companyId: number; name: string; status: CompanyStatus; isPrimary: boolean };
 
 /**
  * Pure: verified work-email domains that no company owns (D-100 follow-up). Counts only; never ids, names or
  * emails. Sorted by most referrers, then domain, so the admin sees what to map first.
  */
-export function planUnmatchedWorkDomains(verified: ReadonlyArray<{ domain: string | null; verifiedAt: Date | null }>, owned: readonly string[]): UnmatchedWorkDomain[] {
+export function planUnmatchedWorkDomains(verified: readonly VerifiedWorkDomain[], owned: readonly string[]): UnmatchedWorkDomain[] {
   const ownedSet = new Set(owned.map(domain => domain.trim().toLowerCase()));
   const byDomain = new Map<string, { n: number; first: Date }>();
   for (const row of verified) {
@@ -110,12 +112,38 @@ export function planUnmatchedWorkDomains(verified: ReadonlyArray<{ domain: strin
     .sort((a, b) => b.verifiedReferrers - a.verifiedReferrers || a.domain.localeCompare(b.domain));
 }
 
-export async function listUnmatchedWorkDomains(): Promise<UnmatchedWorkDomain[]> {
-  const db = await getDb();
-  if (!db) throw new CompanyDirectoryUnavailableError();
+/** A suffix is only an admin hint. A hidden or ambiguous closest owner never falls back to a broader one. */
+export function planUnmatchedWorkDomainReport(verified: readonly VerifiedWorkDomain[], ownership: readonly WorkDomainOwner[]): UnmatchedWorkDomainsResponse {
+  const owned = ownership.map(row => ({ ...row, domain: row.domain.trim().toLowerCase() }));
+  const domains = planUnmatchedWorkDomains(verified, owned.map(row => row.domain)).map(row => {
+    const matches = owned.filter(owner => row.domain.endsWith(`.${owner.domain}`)).sort((a, b) => b.domain.length - a.domain.length);
+    const closest = matches[0];
+    let suggestedCompany: UnmatchedWorkDomain["suggestedCompany"] = null;
+    if (closest?.status === "listed" && matches.filter(owner => owner.domain.length === closest.domain.length).every(owner => owner.companyId === closest.companyId && owner.status === "listed")) {
+      const primary = owned.filter(owner => owner.companyId === closest.companyId && owner.isPrimary);
+      const first = primary[0];
+      if (primary.length === 1 && first?.status === "listed") suggestedCompany = { id: closest.companyId, name: closest.name, primaryDomain: first.domain, matchedDomain: closest.domain };
+    }
+    return { ...row, suggestedCompany };
+  });
+  const secondaryDomainReferrers = verified.filter(row => {
+    if (!row.verifiedAt || !row.domain) return false;
+    const owners = owned.filter(owner => owner.domain === row.domain?.trim().toLowerCase());
+    return owners.length === 1 && owners[0]?.status === "listed" && !owners[0].isPrimary;
+  }).length;
+  return unmatchedWorkDomainsResponseSchema.parse({ domains, secondaryDomainReferrers });
+}
+
+/** SELECT-only historical scope estimate. No profile identity, routing eligibility or delivery claim leaves this read. */
+export async function loadUnmatchedWorkDomainReport(): Promise<UnmatchedWorkDomainsResponse> {
+  const db = await requireDb();
   const [verified, owned] = await Promise.all([
     db.select({ domain: profiles.workEmailDomain, verifiedAt: profiles.workEmailVerifiedAt }).from(profiles).where(and(eq(profiles.accountType, "referrer"), isNotNull(profiles.workEmailVerifiedAt))),
-    db.select({ domain: companyDomains.domain }).from(companyDomains),
+    db.select({ domain: companyDomains.domain, companyId: companyDomains.companyId, isPrimary: companyDomains.isPrimary, name: companies.name, status: companies.status }).from(companyDomains).innerJoin(companies, eq(companies.id, companyDomains.companyId)),
   ]);
-  return planUnmatchedWorkDomains(verified, owned.map(row => row.domain));
+  return planUnmatchedWorkDomainReport(verified, owned);
+}
+
+export async function listUnmatchedWorkDomains(): Promise<UnmatchedWorkDomain[]> {
+  return (await loadUnmatchedWorkDomainReport()).domains;
 }
