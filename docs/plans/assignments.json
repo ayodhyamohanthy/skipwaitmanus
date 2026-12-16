@@ -7804,18 +7804,41 @@
       "note": "Strict company/admin schemas, first-visibility 90-day cohort and 3-request/3-canonical-deciding-referrer floors. COMPANY_RESPONSE_TIME_ENABLED=false; no routes or activation."
     },
     {
+      "id": "SEEKER-wait-migration",
+      "title": "Additive reporting indexes for first-visibility answer cohorts on referralRequests and referralTransitionEvents (v1, D-438, D-534)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "status": "todo",
+      "syncedTo": "D-534",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "lane": "seeker-wait-migration",
+      "branch": "agent/queue/seeker-wait-migration",
+      "dependsOn": [],
+      "owns": [
+        "drizzle/deploy/0159_company_response_time_index.sql",
+        "drizzle/schema.ts",
+        "e2e/company-response-time-index-migration.e2e.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet section 10.1 (D-534): additive index-only migration, no schema columns or backfill. A visibility-leading referralRequests index (coverageVisibleAt) and an action/time-leading referralTransitionEvents index (action, createdAt) so the 90-day snapshot no longer reads every historical row; preserve the whole-history earliest-answer check. Reserve the next free SQL number across main and open branches at build (0158 is taken on agent/queue/agent-pay-migration; main ends at 0157), apply-twice and real-MySQL proof; mirror the indexes in drizzle/schema.ts. COMPANY_RESPONSE_TIME_ENABLED stays false; no activation."
+    },
+    {
       "id": "SEEKER-wait-backend",
       "title": "Read first-visibility answer cohorts with canonical-person floors and authorized private routes (v1, D-438)",
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-438",
+      "syncedTo": "D-534",
       "epic": "ROADMAP",
       "tier": 1,
       "lane": "seeker-wait-backend",
-      "branch": "agent/queue/seeker-wait-backend",
+      "branch": "agent/queue/seeker-wait-backend-complete",
       "dependsOn": [
-        "SEEKER-wait-contracts"
+        "SEEKER-wait-contracts",
+        "SEEKER-wait-migration"
       ],
       "owns": [
         "server/companyResponseTime.ts",
@@ -7832,7 +7855,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Read-only source/routes; own-request scope before aggregation; admin matured denominator includes unanswered requests. No lifecycle/money/provider writes, no legacy baseline/signal changes. Real MySQL and bounded query-plan proof; switch stays off."
+      "note": "Read-only source/routes; own-request scope before aggregation; admin matured denominator includes unanswered requests. No lifecycle/money/provider writes, no legacy baseline/signal changes. Real MySQL and bounded query-plan proof; switch stays off. D-534 (Dec 16): PR #2165 merged as b6762a744 but delivered only server/companyResponseTime.ts and its test; server/companyResponseTimeSource.ts, server/companyResponseTimeRoutes.ts, their tests, the server/_core/index.ts mount and e2e/company-response-time.e2e.ts are absent on main cea94265a, and the measured section 10.1 index prerequisite was never built, so the row keeps todo and moves to absent fresh carrier agent/queue/seeker-wait-backend-complete after SEEKER-wait-migration."
     },
     {
       "id": "SEEKER-wait-ui",
@@ -7840,7 +7863,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-534",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-ui",
@@ -7880,7 +7903,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-534",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",
@@ -7904,7 +7927,7 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-534 (Dec 16): backend is unbuilt on main and SEEKER-wait-migration is registered before it, so the release row waits on the real runtime; no switch flips here."
     },
     {
       "id": "I18N-hindi",
