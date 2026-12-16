@@ -17,6 +17,7 @@ import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "@/lib/referrerStepUpApi";
 import { completeTargetRoleUrl } from "@shared/referralUrl";
 import { opportunityAskRulesSchema, type OpportunityAskRule } from "@shared/opportunityAskRules";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type OpportunityMode = "hiring_now" | "walk_in";
 function localInputToIso(value: string) { if (!value) return undefined; const date = new Date(value); return Number.isNaN(date.getTime()) ? undefined : date.toISOString(); }
@@ -191,6 +192,7 @@ function GoalPostOpportunityBody() {
 }
 
 export default function GoalPostOpportunity() {
+  useGoalPageTitle("postOpportunity");
   return (
     <GoalAppShell active="queue" pageTitle="Post an opportunity">
       <GoalPostOpportunityBody />

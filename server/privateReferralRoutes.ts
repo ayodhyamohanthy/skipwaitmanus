@@ -14,7 +14,7 @@ import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferr
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
 import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
 import { captureServerError } from "./sentry";
-import { ERASURE_COMPLETION_ENABLED } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
@@ -74,6 +74,7 @@ import {
 } from "./opportunityAskRulesStore";
 import type { AskInviteMine } from "../shared/askInvites";
 import { registerAdminActivityRoutes, type ActivityListInput, type AdminActivityDeps } from "./adminActivity";
+import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { registerAdminSupportRoutes } from "./adminSupportRoutes";
 
 type Account = Pick<User, "id" | "openId"> & Partial<Pick<User, "role" | "canonicalPersonId">>;
@@ -250,7 +251,7 @@ export type PrivateReferralRouteDeps = {
   listMyPrivacyRequests?: (userId: number) => Promise<unknown[]>;
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
-  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: { status: "in_review"; resolution?: string }) => Promise<unknown>;
+  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
@@ -1754,7 +1755,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // Refusals above and below are always recorded.
       if (req.query.poll !== "1") record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
       res.set("Cache-Control", "private, no-store");
-      res.json({ messages, progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
+      res.json({ messages: flagMoneyRequestMessages(messages), progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not open this private conversation";
@@ -1782,6 +1783,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!deps.sendReferralConversationMessage) return res.status(503).json({ error: "Private conversations are not available yet" });
       const message = await deps.sendReferralConversationMessage(actorUserId, requestId, body);
       record({ actorUserId, action: "company_referral.conversation_message_sent", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { bodyLength: body.length } });
+      if (isGuardedMoneyRequest(body)) record({ actorUserId, action: "chat.money_request_detected", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { bodyLength: body.length } });
       res.status(201).json({ message });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
@@ -2137,10 +2139,27 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const status = req.body?.status; const resolution = typeof req.body?.resolution === "string" ? req.body.resolution.slice(0, 500) : undefined;
       // D-436: completion runs only with its switch on; while off, the earlier refusal stays exactly as it was.
       if (status === "completed" && erasureCompletionEnabled) return await completeErasure(res, identity.account.id, requestId);
+      if (status === "declined") {
+        // D-534: an administrator can decline a requested or in-review request with a required note.
+        const parsed = privacyDeclineRequestSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          const noteIssue = parsed.error.issues.some(issue => issue.path[0] === "resolution");
+          return res.status(400).json({ error: noteIssue ? "Add a resolution note before declining this request." : "This request could not be declined as sent." });
+        }
+        let request: unknown;
+        try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, parsed.data); }
+        catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+        if (!request) return res.status(404).json({ error: "Privacy request not found" });
+        record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status: "declined" } });
+        return res.json(privacyReviewResponseSchema.parse({ request }));
+      }
       if (status !== "in_review") return res.status(409).json({ error: "Completion is blocked until a verified erasure workflow records every resource step and retained-data exception. This endpoint can only start review." });
-      const request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); if (!request) return res.status(404).json({ error: "Privacy request not found" });
+      let request: unknown;
+      try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); }
+      catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+      if (!request) return res.status(404).json({ error: "Privacy request not found" });
       record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status } });
-      res.json({ request });
+      res.json(privacyReviewResponseSchema.parse({ request }));
     } catch { res.status(500).json({ error: "We could not update this privacy request" }); }
   });
   app.get("/api/admin/domain-integrity", async (req, res) => {
@@ -2162,7 +2181,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // measurement D-018 asks for (D-034/D-037 need it), and null when unwired so the
       // panel shows nothing rather than invented numbers.
       const [health, baseline] = await Promise.all([
-        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 } },
+        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 } },
         deps.getReferralFlowBaseline ? deps.getReferralFlowBaseline() : Promise.resolve(null),
       ]);
       record({ actorUserId: identity.account.id, action: "admin.flow_health_viewed", outcome: "success", resourceType: "flow_health" });

@@ -32,6 +32,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { cn } from "@/lib/utils";
 import { REPORT_REASONS, reportReasonValue } from "./supportContent";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Report a problem." } as const;
 
@@ -91,6 +92,7 @@ function Toggle({ pressed, onToggle, icon: Icon, title, hint }: { pressed: boole
 }
 
 export default function GoalReport() {
+  useGoalPageTitle("report");
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);

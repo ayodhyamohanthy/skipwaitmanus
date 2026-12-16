@@ -127,7 +127,7 @@ export type SignInCodeFunnel = z.infer<typeof signInCodeFunnelSchema>;
 export const flowHealthSchema = z.object({
   funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
   coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })).default([]),
-  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number() }),
+  instrumentation: z.object({ uploadedDocuments: z.number(), recordedFailures: z.number(), moneyRequestsDetected: z.number().optional() }),
   /** Optional so an older API answer still parses; absent means the funnel was not measured. */
   signInCodes: signInCodeFunnelSchema.nullable().optional(),
 });
