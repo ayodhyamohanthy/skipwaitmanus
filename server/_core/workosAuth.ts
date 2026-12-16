@@ -282,6 +282,14 @@ export const CALLBACK_REFUSED_METHODS: ReadonlySet<string> = new Set(["Password"
 
 export const SOCIAL_PROVIDERS: Record<string, "GoogleOAuth" | "MicrosoftOAuth" | "GitHubOAuth" | "LinkedInOAuth" | "SlackOAuth"> = { google: "GoogleOAuth", microsoft: "MicrosoftOAuth", github: "GitHubOAuth", linkedin: "LinkedInOAuth", slack: "SlackOAuth" };
 
+/** Hosts whose own callback URI is used for sign-in, instead of the configured canonical one. */
+const PUBLIC_SIGNIN_HOSTS = new Set([
+  "skipwait.me",
+  "www.skipwait.me",
+  "skipwait.tech",
+  "www.skipwait.tech",
+]);
+
 export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; password?: PasswordRouteOptions; continuity?: ContinuityGoogleLinkDispatch } = {}) {
   return function registerWorkosAuthRoutes(app: Express) {
     if (!workosConfigured()) return;
@@ -292,10 +300,16 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
     // Read-only standing lookup shared with the password routes (server/passwordAccountLookup.ts); throws when it cannot decide.
     const emailStanding = deps.password?.emailStanding ?? passwordEmailStanding;
     const configuredRedirectUri = process.env.WORKOS_REDIRECT_URI;
-    // In production the canonical URI is fixed (skipwait.me). In dev, derive it
-    // from the request host so any local port works without env edits.
-    const redirectUriFor = (req: { protocol: string; get: (h: string) => string | undefined }) =>
-      configuredRedirectUri || `${req.protocol}://${req.get("host")}/api/auth/workos/callback`;
+    // The callback returns to the host the sign-in started on, so a visitor on
+    // skipwait.tech is not bounced to skipwait.me. Only our own public hosts are
+    // honoured (skipwait.tech serves the product from 2026-12-16); anything else
+    // falls back to the configured canonical URI. WorkOS still validates the
+    // result against the application's registered redirect URIs.
+    const redirectUriFor = (req: { protocol: string; get: (h: string) => string | undefined }) => {
+      const host = (req.get("host") ?? "").split(":")[0].toLowerCase();
+      if (PUBLIC_SIGNIN_HOSTS.has(host)) return `${req.protocol}://${req.get("host")}/api/auth/workos/callback`;
+      return configuredRedirectUri || `${req.protocol}://${req.get("host")}/api/auth/workos/callback`;
+    };
 
     const returnCookie = "workos_auth_return";
     const returnKey = new TextEncoder().encode(process.env.WORKOS_COOKIE_PASSWORD!);
