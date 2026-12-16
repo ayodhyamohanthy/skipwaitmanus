@@ -92,7 +92,9 @@ describe("network workflow boundary", () => {
   it("has a separate scheduled and dispatchable job with evidence and bug filing", () => {
     const options = workflowText.match(/      mode:\n[\s\S]*?options: \[([^\]\n]+)\]/)?.[1].split(",").map(value => value.trim());
     expect(options).toContain("network");
-    const job = workflowText.slice(workflowText.indexOf("\n  network:"));
+    const start = workflowText.indexOf("\n  network:");
+    const nextJob = start < 0 ? -1 : workflowText.slice(start + 1).search(/\n  [A-Za-z0-9_-]+:\n/);
+    const job = start < 0 ? "" : workflowText.slice(start, nextJob < 0 ? undefined : start + 1 + nextJob);
     expect(job).toContain("github.event_name == 'schedule'");
     expect(job).toContain("inputs.mode == 'network'");
     expect(job).toContain("node scripts/live-qa-network.mjs");
