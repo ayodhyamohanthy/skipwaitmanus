@@ -27,6 +27,8 @@ import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import type { LinkHint } from "./findModel";
+import type { OpportunityAskRules } from "@shared/opportunityAskRules";
+import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
 import { JobLinkFromPosting } from "./JobLinkFromPosting";
 import { ReasonsCoach } from "./ReasonsCoach";
 
@@ -76,6 +78,10 @@ export type AskDrawerProps = {
   /** D-174: whether a posted role is selected, showing read-only link and Change role */
   isPostSelected?: boolean;
   postSelection?: { opportunityId?: number | null } | null;
+  /** RULES-ask (D-517): the selected post's rules and the seeker's answers, rendered as the first step of the request. */
+  postRules?: OpportunityAskRules;
+  postRuleAnswers?: PostRuleAnswersDraft;
+  onPostRuleChange?: (index: number, answer: PostRuleAnswerDraft) => void;
   onChangeRole?: () => void;
   /** D-174: whether a careers-site catalog job is selected, showing read-only title/location/level/link and Change job */
   jobSelection?: CatalogJob | null;
@@ -198,6 +204,17 @@ export function AskDrawer(props: AskDrawerProps) {
             <p className="text-pretty text-g-meta text-g-ink-2">Referrers see your job link and reasons. Your name and resume are shared only if one accepts.</p>
             {!props.signedIn ? <p className="text-pretty text-g-meta text-g-ink">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
           </div>
+
+          {/* RULES-ask (D-517): a post's rules are the first step of the request, before any field or spend. */}
+          {props.postRules && props.postRules.length > 0 ? (
+            <PostRulesGate
+              rules={props.postRules}
+              answers={props.postRuleAnswers ?? []}
+              onChange={props.onPostRuleChange ?? (() => undefined)}
+              onRequest={() => undefined}
+              showRequest={false}
+            />
+          ) : null}
 
           {props.jobSelection ? (
             <div className="grid gap-2">
