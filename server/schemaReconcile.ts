@@ -877,6 +877,13 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "bandedCheckoutIntents", column: "replayDeadline", definition: "TIMESTAMP NOT NULL" },
   { table: "bandedCheckoutIntents", column: "lastCheckedAt", definition: "TIMESTAMP NULL" },
   { table: "bandedCheckoutIntents", column: "fulfilledAt", definition: "TIMESTAMP NULL" },
+  // RULES-referrer-posts (0154, D-517): rules on a post and the answered rules version, answers and
+  // decline rule on a request. All nullable with no backfill; existing posts and asks keep today's flow.
+  { table: "companyOpportunities", column: "askRules", definition: "JSON NULL" },
+  { table: "companyOpportunities", column: "askRulesVersion", definition: "VARCHAR(64) NULL" },
+  { table: "referralRequests", column: "askRulesVersion", definition: "VARCHAR(64) NULL" },
+  { table: "referralRequests", column: "askRuleAnswers", definition: "JSON NULL" },
+  { table: "referralRequests", column: "declineRuleIndex", definition: "TINYINT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -1051,6 +1058,9 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "bandedCheckoutIntents", name: "banded_intents_invoice_unique", columns: "`site`,`invoiceId`" },
   { table: "bandedCheckoutIntents", name: "banded_intents_reconcile_idx", columns: "`status`,`lastCheckedAt`,`createdAt`", nonUnique: true },
   { table: "bandedCheckoutIntents", name: "banded_intents_recovery_idx", columns: "`userId`,`site`,`createdAt`", nonUnique: true },
+  // D-517 (0154): one request per canonical person per post. A plain ask has a NULL opportunityId and
+  // MySQL allows many NULLs in a unique key, so today's asks are unaffected.
+  { table: "referralRequests", name: "referral_requests_opportunity_seeker_unique", columns: "`opportunityId`,`jobSeekerId`" },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is

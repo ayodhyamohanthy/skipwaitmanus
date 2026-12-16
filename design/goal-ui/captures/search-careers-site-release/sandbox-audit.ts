@@ -13,7 +13,7 @@ import { careersSiteFor } from "../../../../server/careersSite";
 import { ATS_NOT_READ, ATS_PROVIDERS } from "../../../../server/careersSiteDetect";
 import { registerCareersSiteRoutes } from "../../../../server/careersSiteRoutes";
 import type { BoardIo } from "../../../../server/discoveredJobBoards";
-import { careerIo } from "../../../../server/jobSources/careerRead";
+import { careerIo, CAREER_READ_MAX_REDIRECTS, sameSiteRedirect } from "../../../../server/jobSources/careerRead";
 import { robotsAllows } from "../../../../server/jobSources/careerRobots";
 import { JOB_SOURCE_USER_AGENT, type GuardedFetchResult, type GuardedTextResult } from "../../../../server/jobSources/fetch";
 
@@ -77,21 +77,40 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
   const reads: z.infer<typeof readSchema>[] = [];
   const errors: z.infer<typeof errorSchema>[] = [];
   const policies = new Map<string, { text: string | null; sha: string | null }>();
+  const attempts = new Map<string, symbol>(); // A later robots request supersedes older in-flight results.
   const refused = new Set<string>();
   const active = new Set<Promise<GuardedFetchResult | GuardedTextResult>>();
   function ioFor(company: string): BoardIo {
+    // Continuations belong to this lookup, never another company sharing a host.
+    type Lineage = { origin: string; attempt: symbol; visited: Set<string> };
+    const redirectedRobots = new Map<string, Lineage[]>();
+    const current = (item: Lineage) => attempts.get(item.origin) === item.attempt;
     const read = async <T extends GuardedFetchResult | GuardedTextResult>(raw: string, host: string, format: "text" | "json", call: () => Promise<T>): Promise<T> => {
       let target: URL;
+      let lineage: Lineage[] = [];
       const fail = (code: z.infer<typeof errorSchema>["code"], url?: URL): never => {
+        for (const { origin } of lineage.filter(current)) policies.delete(origin);
         errors.push(errorSchema.parse({ company, code, ...(url ? publicTarget(url) : { host: "[invalid]", path: "[redacted]", query: "" }) }));
         throw new Error(code); // detectCareersSite catches this; the retained error still fails the final audit.
       };
       try { target = new URL(raw); } catch { return fail("invalid_url"); }
+      const inherited = format === "text" ? redirectedRobots.get(target.href) : undefined;
+      const robots = format === "text" && (inherited !== undefined || target.pathname === "/robots.txt" && !target.search);
+      lineage = inherited ?? (robots ? [{ origin: target.origin, attempt: Symbol(), visited: new Set([target.href]) }] : []);
+      if (robots) {
+        if (!inherited) for (const item of lineage) attempts.set(item.origin, item.attempt);
+        // Consume the observed destination and retire older continuations for these origins.
+        const origins = new Set(lineage.map(item => item.origin));
+        for (const [url, pending] of redirectedRobots) {
+          const remaining = pending.filter(item => !origins.has(item.origin));
+          if (remaining.length) redirectedRobots.set(url, remaining); else redirectedRobots.delete(url);
+        }
+        for (const { origin } of lineage.filter(current)) policies.delete(origin); // No grant while a robots chain is unresolved.
+      }
       if (target.protocol !== "https:" || target.username || target.password || target.port) return fail("invalid_url", target);
       if (host !== target.hostname) return fail("host_mismatch", target);
       if (restricted.test(host)) return fail("restricted_host", target); // Not even robots.txt is requested.
       if (refused.has(host)) return fail("retry_after_refusal", target);
-      const robots = target.pathname === "/robots.txt" && !target.search;
       const policy = policies.get(target.origin);
       if (!robots && !policy) return fail("robots_missing", target);
       if (!robots && policy?.text !== null && !robotsAllows(policy?.text ?? "", target.pathname + target.search)) return fail("robots_disallowed", target);
@@ -105,9 +124,21 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
         row.outcome = result.ok ? "ok" : result.reason;
         row.status = !result.ok && "status" in result ? result.status ?? null : null; // Guarded successes do not expose their HTTP status.
         if (result.ok) { row.bytes = result.bytes; row.responseSha256 = sha256("text" in result ? result.text : JSON.stringify(result.payload) ?? "null"); }
-        if (robots && result.ok && "text" in result) policies.set(target.origin, { text: result.text, sha: row.responseSha256 });
-        else if (robots && !result.ok && result.reason === "http_error" && result.status === 404) policies.set(target.origin, { text: null, sha: null });
-        else if (robots) policies.delete(target.origin);
+        if (robots) {
+          if (result.ok && "text" in result) {
+            for (const { origin } of lineage.filter(current)) policies.set(origin, { text: result.text, sha: row.responseSha256 });
+          } else if (!result.ok && result.reason === "http_error" && result.status === 404) {
+            for (const { origin } of lineage.filter(current)) policies.set(origin, { text: null, sha: null });
+          } else {
+            const next = sameSiteRedirect(target.href, result);
+            const destination = next ? new URL(next) : null;
+            if (destination && !destination.username && !destination.password && !destination.port && !restricted.test(destination.hostname) && !refused.has(destination.hostname)) {
+              const continuing = lineage.filter(item => current(item) && item.visited.size <= CAREER_READ_MAX_REDIRECTS && !item.visited.has(destination.href))
+                .map(item => ({ ...item, visited: new Set([...item.visited, destination.href]) }));
+              if (continuing.length) redirectedRobots.set(destination.href, [...redirectedRobots.get(destination.href) ?? [], ...continuing]);
+            }
+          }
+        }
         if (!result.ok && "status" in result && (result.status === 403 || result.status === 429)) refused.add(host);
         return result;
       } catch { row.outcome = "io_exception"; return fail("io_exception", target); }

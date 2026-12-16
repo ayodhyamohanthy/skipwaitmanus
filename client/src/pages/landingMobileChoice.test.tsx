@@ -10,6 +10,7 @@ import { memoryLocation } from "wouter/memory-location";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GLOBAL_LANDING, GOAL_LANDING_FIGURES_HREF, GOAL_LANDING_H1, HOW_IT_WORKS, MOBILE_LANDING_V2 } from "@shared/landingContent";
 import { PUBLIC_ROUTES } from "@shared/publicRoutes";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { landingSnapshot } from "../../../scripts/prerender-public-pages";
 
 const auth = vi.hoisted(() => ({ isLoaded: true, isSignedIn: false }));
@@ -132,13 +133,16 @@ describe("the phone landing", () => {
     const form = mobile?.querySelector('form[action="/ask"][method="get"]');
     expect(form?.querySelector('input[name="jobUrl"][type="text"]')).toBeTruthy();
     expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
-    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toContain("intent=referrer");
+    // REFER-door (D-511): the phone entry goes to the door, which asks the policy question before the work email.
+    expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe("/refer");
   });
 
-  it("opens only the referrer work-email sign-in for the referrer link, role carried (login rule D-030)", () => {
+  it("sends the referrer link to the door, whose one commit is the work-email sign-in with the role carried (login rule D-030)", () => {
     render(<GoalMobileLanding />);
     const href = screen.getByTestId("landing-referrer-link").getAttribute("href") ?? "";
-    const url = new URL(href, "https://skipwait.me");
+    expect(href).toBe("/refer");
+    // The door itself opens only the referrer sign-in, and the founder-locked intent still travels.
+    const url = new URL(referrerSignInHref(), "https://skipwait.me");
     expect(url.pathname).toBe("/sign-in");
     expect(url.searchParams.get("intent")).toBe("referrer");
   });

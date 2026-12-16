@@ -78,6 +78,17 @@ if (db.some(Boolean)) {
   secrets.DATABASE_URL = `mysql://${env.NEWDB_USER}:${encodeURIComponent(env.NEWDB_PASSWORD)}@${env.NEWDB_HOST}:3306/skipwait`;
 }
 
+// QA-sandbox-email-transport (D-516/D-482): the protected Testmail routing namespace only. Blank keeps the
+// existing binding; TESTMAIL_API_KEY is Actions-only and is never uploaded with the Worker.
+const namespace = env.TESTMAIL_NAMESPACE ?? "";
+if (namespace !== "") {
+  if (!/^[a-z0-9]{3,48}$/.test(namespace)) {
+    console.error("build-deploy-secrets: TESTMAIL_NAMESPACE must be 3-48 lowercase letters or digits");
+    process.exit(3);
+  }
+  secrets.TESTMAIL_NAMESPACE = namespace;
+}
+
 writeFileSync(out, JSON.stringify(secrets), { mode: 0o600 });
 const names = Object.keys(secrets);
 console.log(`Secrets uploaded with this release: ${names.length ? names.join(", ") : "none (existing secrets are kept)"}`);
