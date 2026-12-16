@@ -42,6 +42,9 @@ export function buildAskBody(input: {
   workItemIds?: readonly number[];
   /** Set when the composer showed the free-waiting (uncovered) line: the server must refuse rather than charge if coverage opened up since (D-132 item 3). */
   expectedCoverage?: "waiting_for_company_coverage";
+  /** RULES-ask (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */
+  askRulesVersion?: string | null;
+  askRuleAnswers?: readonly unknown[] | null;
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     attachmentIds: [input.resumeId],
@@ -68,5 +71,7 @@ export function buildAskBody(input: {
   if (input.opportunityId) body.opportunityId = input.opportunityId;
   if (input.catalogJobId) body.catalogJobId = input.catalogJobId;
   if (input.expectedCost) body.expectedCost = input.expectedCost;
+  // RULES-ask (D-517): answers and the version the seeker read travel only on a rules post.
+  if (input.askRulesVersion) { body.askRulesVersion = input.askRulesVersion; if (input.askRuleAnswers) body.askRuleAnswers = input.askRuleAnswers; }
   return body;
 }
