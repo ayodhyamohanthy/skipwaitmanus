@@ -65,8 +65,9 @@ export async function validatePrivacyErasureRecoverySchema(db: SchemaReader): Pr
     }),
     ...expectedForeignKeys.map(([name, column, referencedTable]) => {
       const matches = foreignKeys.filter(row => row.CONSTRAINT_NAME === name);
+      const restrictRule = (rule: string | undefined) => rule === "RESTRICT" || rule === "NO ACTION";
       return { key: `erasure-recovery:fk:${name}`, ok: matches.length === 1 && lower(matches[0]?.COLUMN_NAME ?? "") === lower(column)
-        && lower(matches[0]?.REFERENCED_TABLE_NAME ?? "") === lower(referencedTable) && matches[0]?.DELETE_RULE === "RESTRICT" && matches[0]?.UPDATE_RULE === "RESTRICT" };
+        && lower(matches[0]?.REFERENCED_TABLE_NAME ?? "") === lower(referencedTable) && restrictRule(matches[0]?.DELETE_RULE) && restrictRule(matches[0]?.UPDATE_RULE) };
     }),
   ];
   return checks;
