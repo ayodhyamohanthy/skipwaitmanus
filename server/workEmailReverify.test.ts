@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from "vitest";
 import { REVERIFY_DAYS, REVERIFY_EPOCH_MS, effectiveVerifiedMs, reverifyDaysLeft, reverifyDueCutoff } from "../shared/reverify";
-import { createWorkEmailReverifySweep } from "./workEmailReverifySweep";
+import { createWorkEmailReverifySweep, runDay25WorkEmailConfirmations } from "./workEmailReverifySweep";
+import { isFreshReferrerPasswordAccount, passwordEveryoneOn, passwordSessionCredentialOpenId } from "./_core/referrerPassword";
+import { referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -38,5 +40,76 @@ describe("work-email-reverify-sweep (dry run)", () => {
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).toHaveBeenCalledWith(reverifyDueCutoff(now), 500);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("dry run"), { dueCount: 2, enforced: false });
+  });
+});
+
+describe("D-494 password-everyone policy", () => {
+  it("stays off in production unless the test-only exact override is set", () => {
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
+    vi.stubEnv("NODE_ENV", "production");
+    expect(passwordEveryoneOn()).toBe(false);
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
+    expect(passwordEveryoneOn()).toBe(false);
+    vi.stubEnv("NODE_ENV", "test");
+    expect(passwordEveryoneOn()).toBe(true);
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "TRUE");
+    expect(passwordEveryoneOn()).toBe(false);
+    vi.unstubAllEnvs();
+  });
+
+  it("accepts only a fresh work-email account inside 30 days, with a bounce counted as stale", () => {
+    const now = Date.UTC(2026, 11, 16);
+    const account = { id: 7, openId: "workemail_ref@acme.com", suspended: false };
+    const profile = { userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(now - 1000) };
+    const marker = passwordSessionCredentialOpenId("ref@acme.com");
+    expect(isFreshReferrerPasswordAccount(account, profile, now, marker)).toBe(true);
+    expect(isFreshReferrerPasswordAccount(account, profile, now, passwordSessionCredentialOpenId("other@acme.com"))).toBe(false);
+    expect(isFreshReferrerPasswordAccount({ ...account, suspended: true }, profile, now, marker)).toBe(false);
+    expect(isFreshReferrerPasswordAccount(account, { ...profile, accountType: "job_seeker" }, now, marker)).toBe(false);
+    expect(isFreshReferrerPasswordAccount(account, { ...profile, workEmailDomain: "other.com" }, now, marker)).toBe(false);
+    expect(isFreshReferrerPasswordAccount(account, { ...profile, workEmailVerifiedAt: new Date(now - 30 * 86_400_000) }, now, marker)).toBe(false);
+    const bouncedAccount = { ...account, openId: "workemail_ref@reviewer.skipwait.me" };
+    const bouncedProfile = { ...profile, workEmailDomain: "reviewer.skipwait.me" };
+    expect(isFreshReferrerPasswordAccount(bouncedAccount, bouncedProfile, now, passwordSessionCredentialOpenId("ref@reviewer.skipwait.me"))).toBe(false);
+  });
+
+  it("a fresh password session passes the referrer gate, and a stale one reports code_required", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
+    try {
+      const now = Date.UTC(2026, 11, 16);
+      const openId = "workemail_ref@acme.com";
+      const profile = { userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(now - 1000) };
+      const makeDeps = (workEmailVerifiedAt: Date): ReferrerSessionGateDeps => ({
+        store: { latestProof: async () => null } as never,
+        now: () => now,
+        verifySessionCookie: async () => null,
+        getAccountByOpenId: async (value: string) => value === openId ? ({ id: 7, openId, suspended: false } as never) : undefined,
+        getProfile: async () => ({ ...profile, workEmailVerifiedAt } as never),
+      });
+      const identity: GateIdentity = { account: { id: 7, openId }, sessionOpenId: passwordSessionCredentialOpenId("ref@acme.com") };
+      const req = { headers: {} } as never;
+      expect(await referrerSessionPasses(req, identity, makeDeps(new Date(now - 1000)))).toBe(true);
+      expect(await referrerSessionPasses(req, identity, makeDeps(new Date(now - 31 * 86_400_000)))).toBe(false);
+      expect(await referrerSessionPasses(req, { ...identity, sessionOpenId: passwordSessionCredentialOpenId("other@acme.com") }, makeDeps(new Date(now - 1000)))).toBe(false);
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("the day-25 confirm email is sent at most once per person per day", async () => {
+    const now = Date.UTC(2026, 11, 16);
+    const marked = new Set<string>();
+    const sent: string[] = [];
+    const deps = {
+      listDue: vi.fn(async () => [{ userId: 1, email: "a@acme.com" }, { userId: 2, email: "b@acme.com" }]),
+      hasSentToday: async (email: string) => marked.has(email),
+      markSent: async (email: string) => { marked.add(email); },
+      send: async (email: string) => { sent.push(email); return { sent: true }; },
+    };
+    expect(await runDay25WorkEmailConfirmations(now, deps)).toEqual({ processed: 2, failed: 0 });
+    expect(sent).toEqual(["a@acme.com", "b@acme.com"]);
+    expect(await runDay25WorkEmailConfirmations(now, deps)).toEqual({ processed: 0, failed: 0 });
+    expect(sent).toEqual(["a@acme.com", "b@acme.com"]);
   });
 });

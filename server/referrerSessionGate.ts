@@ -16,6 +16,7 @@ import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerS
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
+import { isFreshReferrerPasswordAccount, passwordEveryoneOn } from "./_core/referrerPassword";
 
 /** `authTime`: D-140 / D-382 interactive sign-in time from the verified cookie (devAuth's identity projection), never minted here. */
 export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: SessionPayload["amr"]; sessionOpenId?: string; sessionKey?: string; authTime?: number };
@@ -23,7 +24,7 @@ export type ReferrerSessionGateDeps = {
   store: ReferrerStepUpStore;
   now?: () => number;
   /** sdk.verifySession: verifies the request's own app_session_id cookie. */
-  verifySessionCookie: (token: string | undefined) => Promise<Pick<SessionPayload, "openId" | "amr"> | null>;
+  verifySessionCookie: (token: string | undefined) => Promise<Pick<SessionPayload, "openId" | "amr" | "credentialOpenId"> | null>;
   /** db.getUserByOpenId: resolve this exact alias to the canonical account, with merged suspension/revocation. */
   getAccountByOpenId: (openId: string) => Promise<(StepUpAccount & Partial<Pick<ReferrerPasskeyAccount, "openId">>) | undefined>;
   getProfile: (userId: number) => Promise<(NonNullable<StepUpProfile> & Partial<Pick<ReferrerPasskeyProfile, "userId">>) | undefined>;
@@ -128,8 +129,34 @@ async function hasFreshPasskeySession(req: Request, identity: GateIdentity, deps
   return session?.amr === "passkey" && await freshPasskeyAlias(session.openId, identity, deps);
 }
 
+/** D-494: a work-email password session counts while the work email was verified in the last 30 days. */
+async function freshPasswordSession(credentialOpenId: string | undefined, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  const account = await deps.getAccountByOpenId(identity.account.openId);
+  if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
+  const profile = await deps.getProfile(identity.account.id);
+  if (!profile || profile.userId !== account.id || profile.accountType !== "referrer") return false;
+  return isFreshReferrerPasswordAccount(
+    { id: account.id, openId: account.openId, suspended: account.suspended },
+    { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null },
+    (deps.now ?? Date.now)(), credentialOpenId,
+  );
+}
+
+async function hasFreshPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  if (identity.sessionAmr === undefined && await freshPasswordSession(identity.sessionOpenId, identity, deps)) return true;
+  const token = appSessionCookie(req);
+  if (!token) return false;
+  const session = await deps.verifySessionCookie(token);
+  if (!session || session.amr !== undefined || !session.credentialOpenId) return false;
+  const cookieAccount = await deps.getAccountByOpenId(session.openId);
+  if (!cookieAccount || cookieAccount.id !== identity.account.id || cookieAccount.suspended !== false) return false;
+  return freshPasswordSession(session.credentialOpenId, identity, deps);
+}
+
 export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  return (await hasWorkEmailCodeSession(req, identity, deps)) || (await hasFreshPasskeySession(req, identity, deps)) || (await hasFreshStepUp(identity, deps));
+  return (await hasWorkEmailCodeSession(req, identity, deps)) || (await hasFreshPasskeySession(req, identity, deps)) || (await hasFreshPasswordSession(req, identity, deps)) || (await hasFreshStepUp(identity, deps));
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */

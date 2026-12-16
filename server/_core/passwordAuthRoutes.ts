@@ -6,6 +6,7 @@ import { passwordWitnessStore } from "../passwordWitness";
 import type { DurableLimitStore } from "./durableRateLimit";
 import { AUTH_RESPONSE_FLOOR_MS, reportPasswordFailure, type PasswordEmailStandingLookup, type PasswordRouteContext } from "./passwordResponses";
 import { registerPasswordSignInRoutes } from "./passwordSignIn";
+import { registerReferrerPasswordRoutes } from "./referrerPassword";
 import type { PasswordWorkosClient } from "./passwordWorkosClient";
 
 /**
@@ -43,4 +44,5 @@ export function registerPasswordAuthRoutes(app: Express, options: PasswordRouteO
   };
   registerPasswordSignInRoutes(app, ctx);
   registerPasswordResetRoutes(app, ctx);
+  registerReferrerPasswordRoutes(app, ctx);
 }
