@@ -3222,6 +3222,7 @@ Re-rated against the goal (go-to global referral site, referred faster), entries
 | D-523 | 8/10 active | No change. |
 | D-524 | 9/10 active | No change. |
 | D-525 | 9/10 active | New: two owner-held rows back to `todo`; the One Tap ID is proved from the build before journeys count. |
+| D-526 | 9/10 active | New: owner approved the referrer-search Privacy sentence; it is published with the switch flip, not before (D-153). |
 
-- Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence (`docs/plans/REFERRER-search.md`) still needs his explicit yes; "recommended options" was not read as legal approval.
-- Cursor: next extant entry **D-526**; no wider audit claimed.
+- Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence, approved the same day (D-526). Still open: the draft's Azure processor clause.
+- Cursor: next extant entry **D-527**; no wider audit claimed.
