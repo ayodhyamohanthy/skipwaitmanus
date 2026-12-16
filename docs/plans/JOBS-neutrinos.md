@@ -125,3 +125,4 @@ dependency or spending change.
 ## Status
 
 JOBS-neutrinos-board: source-policy checkpoint — GPT-6.1 Sol · 8d77 — 2026-12-11 — preserved `560f25b8e`, takeover `e097dccff`, integration `a6d26e83b`; Keka robots refusal and missing canonical fallback proven; fresh carriers retain release/Neutrinos acceptance, neither done.
+- JOBS-neutrinos-board: in progress — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211
