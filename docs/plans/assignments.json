@@ -3641,7 +3641,7 @@
       "lane": "warm-path-finder",
       "branch": "agent/queue/warm-path-finder",
       "status": "done",
-      "syncedTo": "D-523",
+      "syncedTo": "D-524",
       "dependsOn": [
         "WARM-contracts",
         "WARM-ui"
