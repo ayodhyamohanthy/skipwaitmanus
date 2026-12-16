@@ -277,6 +277,9 @@ export default function Explore() {
           open={drawerOpen}
           onOpenChange={closeDrawer}
           company={company}
+          postRules={composer.postRules}
+          postRuleAnswers={composer.postRuleAnswers}
+          onPostRuleChange={composer.onPostRuleChange}
           context={composer.sent ? null : composer.context}
           signedIn={composer.signedIn}
           url={composer.url}

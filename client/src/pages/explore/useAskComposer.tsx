@@ -4,8 +4,10 @@
 // pick/upload, the remote draft, the cost line and the send itself
 // (idempotency key, slot and per-company caps, sign-in hand-off with a saved
 // prefill). The parent owns where the composer lives and what closing means.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyDirectoryKeys } from "@/lib/companyDirectory";
+import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
+import { emptyPostRuleAnswers, isPostRulesComplete, serializePostRuleAnswers, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
@@ -38,6 +40,7 @@ import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, t
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
+import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { ASK_LEVEL_COST_CLIENT } from "@/lib/goalFlags";
 import { COMPANY_CAP_REACHED, COMPANY_COVERAGE_CHANGED, companyCapCopy, slotCapNudgeCopy } from "@shared/openAskSlots";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
@@ -316,6 +319,12 @@ export type AskComposer = {
   work: PinnedWorkState;
   /** D-022: the posted role this ask opened from, while it still applies. */
   postSelection: OpportunityAskSearch | null;
+  /** RULES-ask (D-517): the selected post's rules, the seeker's answers and whether the step is complete. */
+  postRules: OpportunityAskRules;
+  postRuleAnswers: PostRuleAnswersDraft;
+  onPostRuleChange(index: number, answer: PostRuleAnswerDraft): void;
+  postRulesComplete: boolean;
+  postRulesVersion: string | null;
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
   jobSelection: CatalogJob | null;
   /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
@@ -422,6 +431,32 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [startHandoff] = useState(() => readStartHandoff());
   const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => discoveredCompany ? null : parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
   const [jobSelection, setJobSelection] = useState<CatalogJob | null>(null);
+  // RULES-ask (D-517): the selected post's rules and version come from the same
+  // company-page JSON the door read, so a post picked on the door shows the step
+  // at once and /ask?post= reads the same shape. Posts without rules keep today's flow.
+  const postRulesQuery = useQuery({
+    queryKey: companyOpportunityKeys.company(company?.slug ?? ""),
+    queryFn: () => fetchCompanyOpportunities(company!.slug),
+    enabled: Boolean(company?.slug && postSelection?.opportunityId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const postRules = postSelection?.opportunityId
+    ? postRulesQuery.data?.find(post => post.id === postSelection.opportunityId) ?? null
+    : null;
+  const postRuleList = postRules?.rules ?? [];
+  const postRulesVersion = postRules?.rulesVersion ?? null;
+  const [postRuleAnswers, setPostRuleAnswers] = useState<PostRuleAnswersDraft>([]);
+  // A new post starts from empty answers; the version the seeker read is the one sent.
+  useEffect(() => {
+    setPostRuleAnswers(prev => prev.length === postRuleList.length ? prev : emptyPostRuleAnswers(postRuleList));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postSelection?.opportunityId, postRuleList.length]);
+  const postRulesComplete = postRuleList.length === 0 || isPostRulesComplete(postRuleList, postRuleAnswers);
+  const onPostRuleChange = (index: number, answer: PostRuleAnswerDraft) => {
+    setPostRuleAnswers(current => current.map((item, i) => i === index ? answer : item));
+    setDraftState("idle");
+  };
 
   // The posted role's link fills an untouched composer, wherever the composer lives.
   useEffect(() => {
@@ -435,6 +470,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const selectPost = (selection: OpportunityAskSearch | null) => {
     if (selection === null && postSelection === null) return;
     setPostSelection(selection);
+    setPostRuleAnswers([]);
     if (selection) {
       setJobSelection(null);
       setUrl(selection.jobUrl ?? "");
@@ -555,10 +591,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const missing = !linkOk
     ? (jobLinkBlocked ?? (hint?.tone === "error" ? hint.text : "Add the official job link first."))
     : isSignedIn && !resumeView ? "Add your resume first."
-      : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
-        : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
-          : null;
-  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? undefined : jobLinkBlocked ?? undefined;
+      : !postRulesComplete ? "Answer every rule before sending your request."
+        : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
+          : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
+            : null;
+  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : undefined) : jobLinkBlocked ?? undefined;
   const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
   const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
@@ -582,6 +619,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setSentRequestId(null);
     setDraftState("idle");
     setPostSelection(null);
+    setPostRuleAnswers([]);
     setJobSelection(null);
     setPickedWork(null);
     setPinCap(null);
@@ -658,6 +696,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         catalogJobId: jobSelection?.id,
         expectedCost: quote?.acceptedCost,
         workItemIds: selectedWork,
+        // RULES-ask (D-517): the rules step sends what the seeker answered and the exact version they read.
+        askRulesVersion: postRulesVersion,
+        askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
       });
       const token = await fetchToken();
       const response = await fetch("/api/company-referrals", {
@@ -721,6 +762,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       // key, because the corrected ask is a different body and must not replay
       // against one that was never created. Nothing was charged, no ask exists.
       const pinLimit = parsePlanLimit(response.status, payload);
+      // RULES-ask (D-517): the poster edited the rules while the seeker was writing.
+      // Nothing was sent or charged; reload the rules and answers so they read the new ones.
+      if (response.status === 409 && payload.code === "rules_changed") {
+        await queryClient.invalidateQueries({ queryKey: companyOpportunityKeys.company(company?.slug ?? "") });
+        setPostRuleAnswers([]);
+        session()?.removeItem(ASK_IDEMPOTENCY_KEY);
+        const changed = typeof payload.error === "string" ? payload.error : "The referrer changed their rules. Read them again.";
+        setSendError(changed);
+        announceSendProblem(changed);
+        return;
+      }
       if (pinLimit?.limit === "showcase_pins") {
         setPinCap(pinLimit.cap);
         setPickedWork(selectedWork.slice(0, pinLimit.cap));
@@ -738,8 +790,12 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();
+      // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
+      // sheet then says "referral request" rather than inventing one.
+      const sentRoleTitle = jobSelection?.title ?? "";
       setDiscoveryPick(null);
       setPostSelection(null);
+      setPostRuleAnswers([]);
       setJobSelection(null);
       if (!discoveredCompany) void discardAskDraftRemote(fetchToken);
       const name = discoveredCompany?.name ?? company?.name ?? created.companyDomain ?? "the company";
@@ -749,6 +805,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
+        requestId: created.requestId,
+        roleTitle: sentRoleTitle,
+        // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
+        waitingForCoverage: created.waitingForCoverage,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
@@ -861,6 +921,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       toggle: toggleWork,
     },
     postSelection,
+    postRules: postRuleList,
+    postRuleAnswers,
+    onPostRuleChange,
+    postRulesComplete,
+    postRulesVersion,
     selectPost,
     jobSelection,
     selectJob,
