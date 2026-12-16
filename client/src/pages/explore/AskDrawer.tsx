@@ -29,9 +29,19 @@ import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import type { LinkHint } from "./findModel";
 import { JobLinkFromPosting } from "./JobLinkFromPosting";
 import { ReasonsCoach } from "./ReasonsCoach";
+import { SentInviteOffer } from "./SentInviteOffer";
 
 export type AskResume = { name: string } | null;
-export type AskSentView = { company: string; detail: string; slots: string | null; trackHref: string };
+export type AskSentView = {
+  company: string;
+  detail: string;
+  slots: string | null;
+  trackHref: string;
+  /** D-429 (3): the created request and whether it is waiting for coverage; both sent screens read these to offer the invite link. */
+  requestId: number;
+  roleTitle: string;
+  waitingForCoverage: boolean;
+};
 /** BUG-2030: the price check failed; the seeker can ask again in place instead of reloading and losing their reasons. */
 export type AskCostRetry = { retrying: boolean; offline: boolean; onRetry(): void };
 
@@ -189,6 +199,7 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-g-heading text-g-ink">Referral request sent to {sent.company}.</p>
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
+          <SentInviteOffer sent={sent} />
           {props.bothRolesPrompt}
         </div>
       ) : (
