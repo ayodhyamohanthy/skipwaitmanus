@@ -141,7 +141,7 @@ const PROFILE_FIELDS = Object.freeze([
   "currentTitle", "skills", "experience", "expertise", "createdAt", "updatedAt",
 ]);
 const SECTION_FIELDS = Object.freeze({
-  referralRequests: Object.freeze(["id", "status", "personalPitch", "referrerMessage", "createdAt", "updatedAt", "targetRoleUrl", "company"]),
+  referralRequests: Object.freeze(["id", "status", "personalPitch", "referrerMessage", "createdAt", "updatedAt", "targetRoleUrl", "companyDomain"]),
   uploadedDocuments: Object.freeze(["id", "fileName", "mimeType", "fileSize", "createdAt", "downloadPath"]),
   acceptedConversations: Object.freeze(["id", "referralRequestId", "senderId", "recipientId", "body", "readAt", "createdAt"]),
   publishedOpportunities: Object.freeze(["id", "companyDomain", "kind", "roleTitle", "targetRoleUrl", "location", "compensation", "walkInAt", "walkInEndsAt", "isActive", "createdAt", "updatedAt"]),

@@ -84,7 +84,7 @@ const archiveFixture = (changes: Record<string, unknown> = {}) => {
       workEmailDomain: null, workEmailVerifiedAt: null, currentTitle: null, skills: null, experience: null,
       expertise: null, createdAt: iso(NOW - 86_400_000), updatedAt: iso(NOW),
     },
-    referralRequests: [{ id: 1, status: "pending", personalPitch: "QA note", referrerMessage: null, createdAt: iso(NOW - 3_600_000), updatedAt: iso(NOW), targetRoleUrl: "https://careers.example.test/job/1", company: "Wipro" }],
+    referralRequests: [{ id: 1, status: "pending", personalPitch: "QA note", referrerMessage: null, createdAt: iso(NOW - 3_600_000), updatedAt: iso(NOW), targetRoleUrl: "https://careers.example.test/job/1", companyDomain: "Wipro" }],
     uploadedDocuments: [{ id: 8, fileName: "qa-demo-resume.pdf", mimeType: "application/pdf", fileSize: 1200, createdAt: iso(NOW - 3_600_000), downloadPath: "/api/documents/8" }],
     acceptedConversations: [{ id: 3, referralRequestId: 1, senderId: 41, recipientId: 99, body: "Hello", readAt: null, createdAt: iso(NOW - 3_000_000) }],
     publishedOpportunities: [],
