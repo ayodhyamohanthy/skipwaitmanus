@@ -6,6 +6,7 @@ import { Link } from "wouter";
 import { GoalButton, GoalNextStep } from "@/components/goal";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { DOCUMENTED_MCP_TOOLS, MCP_ENDPOINT } from "@/components/developers/mcpTools";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Connect your assistant or build your app." } as const;
 
@@ -33,6 +34,7 @@ function RuleList({ title, items }: { title: string; items: readonly string[] })
 }
 
 export default function GoalDevelopers() {
+  useGoalPageTitle("developers");
   return (
     <GoalStaticFrame status="For Land and Concierge members">
       <div data-skipwait-screen="developers" data-goal-page="developers">
