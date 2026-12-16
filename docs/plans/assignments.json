@@ -2011,9 +2011,9 @@
       "packet": "docs/plans/AUTH-password-everyone.md",
       "tier": 1,
       "lane": "auth-password-everyone",
-      "branch": "agent/queue/auth-password-everyone",
+      "branch": "agent/queue/auth-password-everyone-complete",
       "status": "todo",
-      "syncedTo": "D-519",
+      "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
         "shared/emailSignIn.ts",
@@ -2034,9 +2034,37 @@
         "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
         "client/src/components/goal/SavePasswordSheet.tsx",
         "client/src/pages/goal/settings/",
-        "docs/plans/AUTH-password-everyone.md"
+        "docs/plans/AUTH-password-everyone.md",
+        "server/scheduledJobRegistry.ts",
+        "server/db.ts",
+        "server/referrerStepUpRoutes.ts",
+        "server/privateReferralRoutes.ts",
+        "server/workEmailOtp.ts",
+        "server/emailDelivery.ts",
+        "server/passwordResetRoutes.ts",
+        "server/passwordLinks.ts",
+        "server/_core/passwordSave.ts",
+        "client/src/components/goal/GoalWorkEmailStepUp.tsx",
+        "client/src/components/goal/GoalWorkEmailStepUp.test.tsx",
+        "client/src/hooks/useReferrerAccess.ts",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json",
+        "client/src/components/SeekerSignIn.tsx",
+        "client/src/components/seeker-sign-in/",
+        "drizzle/schema.ts",
+        "drizzle/deploy/",
+        "server/scheduledJobRegistry.test.ts",
+        "server/referrerStepUp.test.ts",
+        "server/referrerSessionGate.test.ts",
+        "server/privateReferralRoutes.workEmailCode.test.ts",
+        "server/workEmailOtp.test.ts",
+        "server/emailDelivery.test.ts",
+        "server/passwordReset.test.ts",
+        "server/passwordAuthContract.test.ts",
+        "server/emailSignInLink.test.ts",
+        "shared/referrerAccess.codeRequired.test.ts"
       ],
-      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner's explicit say-so on the login rule). Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
+      "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner say-so on the login rule). D-529: PR #2610 merged but left D-494/D-519 items unwired (day-25 confirm helper has no production caller; seeker password-first not built; work-email 30-day window never renews; no Confirm-you-still-work-at renewal action or bounced-address signal; referrer forgot-password refused; save-password sheet opens before the D-495 biometric step). The row keeps todo, its ID, lane, order and dependency and moves to absent fresh carrier agent/queue/auth-password-everyone-complete for those items. Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -2048,7 +2076,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release",
       "status": "todo",
-      "syncedTo": "D-519",
+      "syncedTo": "D-529",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2057,9 +2085,11 @@
         "client/src/pages/loginRule.test.tsx",
         "client/src/pages/signIn.test.tsx",
         "AGENTS.md",
-        "docs/plans/AUTH-password-everyone.md"
+        "docs/plans/AUTH-password-everyone.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -2501,6 +2531,25 @@
       "epic": "GAPS-dec9"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "syncedTo": "D-530",
+      "status": "todo",
+      "epic": "GAPS-dec9",
+      "id": "PRIVACY-chat-check-line",
+      "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
+      "tier": 1,
+      "lane": "privacy-chat-check-line",
+      "branch": "agent/queue/privacy-chat-check-line",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
       "id": "AUDIT-chat-money-guard-release",
       "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
       "row": "ROADMAP",
@@ -2508,19 +2557,17 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "owner",
-      "syncedTo": "D-524",
+      "status": "todo",
+      "syncedTo": "D-530",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
-        "client/src/pages/TrustPrivacy.tsx",
-        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
+      "note": "Packet B4-5. Back to todo by D-530 (Dec 16 2026): the owner approved the corrected Privacy sentence and PRIVACY-chat-check-line publishes it, so this row no longer edits the policy. Flip CHAT_MONEY_GUARD_ENABLED to true after the sandbox 1280/390 conversation between the demo accounts (matching and clean messages), the one-tap report reaching the admin queue and required CI. If the code no longer matches the published sentence, correct one of them before the flip. Rollback: the constant back to false; the 24 h Sentry watch follows the flip.",
       "epic": "GAPS-dec9"
     },
     {
@@ -4168,7 +4215,8 @@
         "client/src/pages/goal/agents/GoalAgents.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/assistants/GoalSeekerAgents.tsx"
       ],
       "note": "D-475 (6)(c). Goal UI controls on /agents showing exact referral-spend cap, allowed bands, spend history and one-tap stop."
     },
@@ -6588,9 +6636,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-seeker",
-      "branch": "agent/queue/open-seeker-optin",
+      "branch": "agent/queue/open-seeker-optin-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6604,7 +6652,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390.",
+      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsStore.ts, server/openToReferralsSeekerRoutes.ts, client/src/components/requests/OpenToReferralsPrompt.tsx, useAskComposer mount and their tests.",
       "epic": "OPEN"
     },
     {
@@ -6614,9 +6662,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-referrer",
-      "branch": "agent/queue/open-referrer-cards",
+      "branch": "agent/queue/open-referrer-cards-complete",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6637,7 +6685,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
       "epic": "OPEN"
     },
     {
@@ -6647,9 +6695,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 1,
       "lane": "open-inbox",
-      "branch": "agent/queue/open-interest-inbox",
+      "branch": "agent/queue/open-interest-inbox-complete",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-seeker-optin",
         "OPEN-referrer-cards"
@@ -6671,7 +6719,7 @@
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsInterest.ts, createCompanyReferralRequestInTx in server/db.ts, InterestedInYou.tsx, MyRequests tabs and requestsApi wiring.",
       "epic": "OPEN"
     },
     {
@@ -6681,9 +6729,9 @@
       "packet": "docs/plans/OPEN-to-referrals.md",
       "tier": 2,
       "lane": "open-metrics",
-      "branch": "agent/queue/open-metrics",
+      "branch": "agent/queue/open-metrics-complete",
       "status": "todo",
-      "syncedTo": "D-473",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6695,7 +6743,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
       "epic": "OPEN"
     },
     {
@@ -6707,7 +6755,7 @@
       "lane": "open-release",
       "branch": "agent/queue/open-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
@@ -6718,7 +6766,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint.",
+      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint. D-531 (Dec 16): stays todo behind OPEN-interest-inbox and OPEN-metrics; their runtime is absent on main, so no switch flips yet.",
       "epic": "OPEN"
     },
     {
@@ -19800,8 +19848,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "owner",
+      "syncedTo": "D-526",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-privacy-text",
       "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
@@ -19814,12 +19862,70 @@
       "owns": [
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-497 (Dec 9): not parked behind the go-live gate (D-475 (4) reopened D-461 (4)). It waits only for the owner to approve the exact Privacy line, which is legal text (D-434 (3))."
+      "note": "Done by D-526, Dec 16 2026: the owner approved the exact Privacy sentence in docs/plans/REFERRER-search.md (\"if its standard approve privacy\"). Publication on /privacy moves to RSEARCH-release, in the same pull request that turns the switch on. The separate Azure processor clause was not approved and stays an owner question. Terms and Privacy text is the owner's (D-434)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-527",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PRIVACY-azure-processor",
+      "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
+      "tier": 1,
+      "lane": "privacy-azure-processor",
+      "branch": "agent/queue/privacy-azure-processor",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "D-527 (owner, Dec 16): add \"Microsoft Azure stores account and referral data in our database;\" after the Cloudflare clause in the §05 provider paragraph, set updated to 16 Dec 2026, pin the clause and placement in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-528",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "PROCESS-ten-gate",
+      "title": "10/10 gate: the PR template asks for the 10/10 evidence and a CI check refuses a client or public-endpoint PR without Gauge 8/8 and Agent 4/4 lines with links, or a P0 exception (D-528)",
+      "tier": 2,
+      "lane": "process-ten-gate",
+      "branch": "agent/queue/process-ten-gate",
+      "owns": [
+        "scripts/ten-gate.mjs",
+        "scripts/tenGate.test.ts",
+        ".github/workflows/ci.yml",
+        ".github/pull_request_template.md",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md. Red-first tests: missing line, score below the bar, line without a link, P0 exception. Runs in required CI."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-528",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-platform-audit",
+      "title": "Score every live surface and journey (seeker, referrer, employer, admin, agent) against the 10/10 definition with evidence at 1280 and 390, publish the scorecard and queue one row per gap (D-528)",
+      "tier": 3,
+      "lane": "quality-platform-audit",
+      "branch": "agent/queue/quality-platform-audit",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md. Use the signed-in Live QA runner; no passwords in sessions. Every route in GOAL_UI_COVERAGE.md gets a scorecard row; every score below the bar gets a queued row."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-526",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -19834,9 +19940,11 @@
       ],
       "owns": [
         "shared/referrerSearch.ts",
-        "docs/plans/REFERRER-search.md"
+        "docs/plans/REFERRER-search.md",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx"
       ],
-      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-526 (Dec 16): apply the owner-approved Privacy sentence word for word at its §05 placement in TrustPrivacy.tsx, pin it in trustPrivacy.test.tsx and set the updated date, in the same pull request as the switch flip; the line stays if the switch is rolled back."
     },
     {
       "row": "ROADMAP",
