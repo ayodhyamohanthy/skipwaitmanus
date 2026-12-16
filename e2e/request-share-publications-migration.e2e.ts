@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 
-const migration = () => readFileSync(new URL("../drizzle/deploy/0158_request_share_publications.sql", import.meta.url), "utf8");
+const migration = () => readFileSync(new URL("../drizzle/deploy/0160_request_share_publications.sql", import.meta.url), "utf8");
 const sharingMigration = () => readFileSync(new URL("../drizzle/deploy/0134_request_sharing.sql", import.meta.url), "utf8");
 const createdAt = "2026-12-01 00:00:00.123";
 const expiresAt = "2026-12-08 00:00:00.123";

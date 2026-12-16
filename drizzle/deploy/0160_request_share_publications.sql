@@ -1,4 +1,4 @@
--- 0158: SHARE-publication-migration (D-507, §3.1.3). Additive publication receipt table only.
+-- 0160: SHARE-publication-migration (D-507, §3.1.3). Additive publication receipt table only.
 -- REQUEST_SHARING_ENABLED stays off; 0134_request_sharing.sql and its exact-column check stay untouched.
 -- No backfill, share text, URL, token, request, identity, money or notification writes.
 -- requestSharePublications binds one share link to the company id and publication digest the
