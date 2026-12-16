@@ -475,4 +475,27 @@ describe("GET /api/companies/:slug/opportunities rules (D-517)", () => {
     const response = await request(app).get("/api/companies/wipro/opportunities");
     expect(response.status).toBe(500);
   });
+
+  it("reads a post's stored rules by id for the public company JSON", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async ids => (ids.includes(12) ? { 12: { rules, rulesVersion: version } } : {}),
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+  });
+
+  it("keeps the openings list when the rules read fails", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async () => { throw new Error("rules read failed"); },
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toEqual(post);
+  });
 });
