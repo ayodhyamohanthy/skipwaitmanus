@@ -35,7 +35,7 @@ describe("sign-in code funnel (D-490 A3)", () => {
     const funnel = buildSignInCodeFunnel([
       referrerSend("r1", NOW - 50 * MIN),
       referrerSend("r1", NOW - 49 * MIN),   // 1 min later: resend
-      referrerSend("r1", NOW - 30 * MIN),   // 19 min after the previous: fresh send, still a resend? no - outside 10 min
+      referrerSend("r1", NOW - 30 * MIN),   // 19 min later: outside the 10-minute lifetime, a fresh send
       referrerSend("r1", NOW - 29 * MIN),   // 1 min later: resend
       referrerVerify("r1", NOW - 20 * MIN),
     ], NOW);
