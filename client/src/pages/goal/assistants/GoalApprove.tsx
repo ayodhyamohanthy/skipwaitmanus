@@ -11,6 +11,7 @@ import type { AssistantApproval } from "@/components/assistants/format";
 import { approvalCostChangedSchema, approvalDecisionBody, withListedCost, type ApprovalCost } from "@shared/assistantApprovalCost";
 import { isBandedPlan } from "@shared/acceptedAskCost";
 import type { SpendSource } from "@shared/planFamily";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /** Issue 644: a pending referral carries the cost the server will hold the owner to; the card shows it. */
 type PricedApproval = AssistantApproval & { cost?: ApprovalCost };
@@ -42,6 +43,7 @@ function costSourceOf(summary: CreditsSummary | null): SpendSource | undefined {
 const FOOTNOTE = "Unanswered approvals expire after 24 hours.";
 
 export default function GoalApprove() {
+  useGoalPageTitle("approvals");
   const { isSignedIn, isLoaded, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
