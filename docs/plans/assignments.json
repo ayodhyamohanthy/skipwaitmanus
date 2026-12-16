@@ -4517,7 +4517,7 @@
       "lane": "feedback-release",
       "branch": "agent/queue/feedback-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-534",
       "dependsOn": [
         "FEEDBACK-api",
         "FEEDBACK-ui",
@@ -4529,9 +4529,23 @@
         "shared/feedback.test.ts",
         "design/goal-ui/captures/feedback/**",
         "docs/plans/FEEDBACK-give-feedback.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalFeedbackModal.test.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
+        "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
+        "server/feedbackStore.test.ts",
+        "server/feedbackScreenshots.test.ts",
+        "server/feedbackRoutes.test.ts",
+        "server/bandedSchemaValidation.test.ts",
+        "server/feedbackMigration.test.ts",
+        "server/groupPlanSchema.test.ts",
+        "server/openToReferralsSchema.test.ts",
+        "server/schemaReconcile.test.ts",
+        "client/src/components/goal/GoalFeedbackModal.tsx",
+        "e2e/feedback-release.e2e.ts",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx"
       ],
-      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release Dec 16: GIVE_FEEDBACK_ENABLED = true in shared/feedback.ts (false is the rollback); the switch pins in the owned feedback tests move to the shipped state while retaining explicit-off fail-closed coverage. client/src/components/goal/goalFeedbackModal.test.tsx, client/src/components/goal/goalMoreMenu.test.tsx, client/src/pages/goal/admin/adminFeedback.goal.test.tsx, server/feedbackStore.test.ts, server/feedbackScreenshots.test.ts and server/feedbackRoutes.test.ts join owns for those pins; the five schema-readiness fixtures mock the switch off where they isolate pre-existing schema contracts from the shipped feedback switch. Release Dec 16 (DeepSeek V4.1 Flash · a92d): GIVE_FEEDBACK_ENABLED = true (false is the rollback); e2e/feedback-release.e2e.ts proves Bug Report + Steps + screenshot receipt, Feature Request, anonymous General Feedback and admin triage on the real server and MySQL; 1280/390/320 captures and PROOF.md are in design/goal-ui/captures/feedback/; 320 overflows fixed in GoalFeedbackModal.tsx and AdminGoalFrame.tsx. Required CI, merge and post-deploy live verification remain unverified."
     },
     {
       "id": "OFFER-early-bird-contracts",
@@ -7794,6 +7808,29 @@
       "note": "Strict company/admin schemas, first-visibility 90-day cohort and 3-request/3-canonical-deciding-referrer floors. COMPANY_RESPONSE_TIME_ENABLED=false; no routes or activation."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "SEEKER-wait-index-migration",
+      "title": "Additive migration: visibility-leading request index and action/time-leading event index for the 90-day answer-time snapshot query, with Drizzle mirrors and bounded-query proof (D-438, §10.1)",
+      "tier": 1,
+      "lane": "seeker-wait-index-migration",
+      "branch": "agent/queue/seeker-wait-index-migration",
+      "owns": [
+        "drizzle/deploy/*_company_response_time_indexes.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/companyResponseTimeIndexes.test.ts",
+        "e2e/company-response-time-migration.e2e.ts",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §10.1 (measured 5 Dec 2026 on 27,000-row local tables: referralRequests.coverageVisibleAt and referralTransitionEvents(action, createdAt) have no usable index). Reserve the next free deploy SQL number at build (0161 unless taken across main and open branches); additive only, no backfill: visibility-leading request index and action/time-leading event index with exact Drizzle schema.ts and schemaReconcile.ts mirrors, apply-twice and compatibility proof on real MySQL, EXPLAIN/ANALYZE with a large historical tail and recent/unanswered fixtures showing range/index access while preserving whole-history earliest-answer semantics. No route, switch flip, cache or limit workaround; production migration follows the normal gate before schema-dependent backend landing."
+    },
+    {
       "id": "SEEKER-wait-backend",
       "title": "Read first-visibility answer cohorts with canonical-person floors and authorized private routes (v1, D-438)",
       "row": "ROADMAP",
@@ -7805,7 +7842,8 @@
       "lane": "seeker-wait-backend",
       "branch": "agent/queue/seeker-wait-backend",
       "dependsOn": [
-        "SEEKER-wait-contracts"
+        "SEEKER-wait-contracts",
+        "SEEKER-wait-index-migration"
       ],
       "owns": [
         "server/companyResponseTime.ts",
@@ -7870,7 +7908,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-537",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",

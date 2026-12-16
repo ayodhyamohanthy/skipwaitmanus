@@ -39,6 +39,24 @@ export const COVERAGE_TARGET_SCAN_LIMIT = 25;
 /** Deliveries try at most this many candidates per open slot (blocked and creditless asks keep their place). */
 export const COVERAGE_ATTEMPTS_PER_SLOT = 4;
 
+/**
+ * D-057 employment-access.callers: the server-derived current-employment check
+ * a delivery/claim caller passes before taking a request lock. A `managed`
+ * account has continuity employment history and must be verified at a company
+ * in the request's domain family. Legacy accounts with no continuity event keep
+ * the existing profile-verified checks (the strict reader baseline does not
+ * apply until a move/gap is committed).
+ */
+export type ReferrerEmploymentEligibility =
+  | { readonly managed: false }
+  | { readonly managed: true; readonly companyDomain: string; readonly employmentVersion: number };
+
+export function referrerEmploymentAllowsDomains(eligibility: ReferrerEmploymentEligibility, domains: readonly string[]): boolean {
+  if (!eligibility.managed) return true;
+  const current = eligibility.companyDomain.trim().toLowerCase();
+  return domains.some(domain => domain.trim().toLowerCase() === current);
+}
+
 /** Once-only notification keys (`notifications.eventKey`). */
 export function coverageDeliveredEventKey(requestId: number): string {
   return `coverage-delivered:${requestId}`.slice(0, 120);
