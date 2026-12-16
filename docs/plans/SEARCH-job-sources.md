@@ -157,6 +157,8 @@ These primary/independent documentation and metadata findings supplement the Dec
 
 **All new routes remain unadmitted.** The global exclusions remain Workday, SmartRecruiters, BambooHR, Rippling, LinkedIn, Indeed, Naukri, Glassdoor and aggregators; Workday reopening stays owner-only under D-503. D-524 completes only the revised documentation ruling upon protected merge. Permission closure, provider builds and applicable integrated/canonical proof remain unfinished §4.2 work.
 
+**Runtime gate (2026-12-16, `JOBS-sources-readers`):** `server/jobSources/sourceAdmission.ts` holds the same dispositions in code: the providers supported before the review are admitted, all 17 groups are NO with their scoped reason, and any other provider is denied before provider I/O. A group joins only after a new scoped decision records its exact-interface proof and updates this table and the registry in the same change.
+
 ## Status
 
 - SEARCH-job-sources: follow-up fix — Claude Code · 695b — 2026-11-25. Live check of the D-174 release (#1575, `ee03cabb7`): Stripe, OpenAI and MongoDB each answer 50 real jobs, but Greenhouse snippets showed raw HTML (`<h2><strong>Who we are…`) because `?content=true` is entity-encoded and the helper stripped tags before decoding. `server/jobSources/plainText.ts` now decodes entities first, then strips tags (block tags as spaces), for Greenhouse directly and Ashby/Lever through `stripHtml`; stored rows heal on the next refresh.
