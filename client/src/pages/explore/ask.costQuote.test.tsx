@@ -399,7 +399,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ quote: { status: 200, body: { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 } } });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -416,7 +417,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: () => gate.then(() => json(200, { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 })) });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -549,7 +551,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ quote: { status: 200, body: { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 } }, workItems });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -562,7 +565,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     cleanup();
     // Return to explore drawer
     renderPage(<Explore />);
-    const card2 = await screen.findAllByText("Wipro");
+    const card2 = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card2[0]);
     const drawer2 = await screen.findByRole("dialog");
     await waitFor(() => expect((within(drawer2).getByLabelText(/job link/i) as HTMLInputElement).value).toBe(LINK));

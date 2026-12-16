@@ -28,7 +28,7 @@ import { answerCodeLimit } from "./_core/otpCheckAnswer";
 import type { OtpVerifyResult } from "./workEmailOtp";
 import { createDecipheriv } from "node:crypto";
 import express, { type Express, type Request, type Response as ExpressResponse } from "express";
-import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK } from "./documentValidation";
+import { DocumentValidationError, preparePrivateDocument, UPLOAD_ACTIVE_CONTENT_CHECK, validatePrivateDocument } from "./documentValidation";
 import { getLastReconcileError, getLastReconcileResults, isSchemaReconciled, reconcileSchema } from "./schemaReconcile";
 import { publicAskRef } from "./askRef";
 import { getOrCreateReferralShareCard, getOwnedResumeAttachmentForPitch, getPrivateReferrerImpactSummary, getPublicReferralShareCard, listMyPaymentReceipts, listSeekerAlerts, createSeekerAlert, setSeekerAlertPaused, deleteSeekerAlert, revokeReferralShareCard, listCreditLedger, getMyProfile, getReferrerPreferences, getReferrerHome, listReferrerThankYous } from "./db";
@@ -786,15 +786,27 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       record({ actorUserId: identity.account.id, action: "document.accessed", outcome: "success", resourceType: "attachment", resourceId: attachmentId, metadata: { access: "authorized" } });
       res.set("Cache-Control", "private, no-store");
       res.set("X-Content-Type-Options", "nosniff");
+      const inline = req.query.view === "inline";
+      if (inline && attachment.mimeType !== "application/pdf") return res.status(415).send("Only PDFs can be opened here. Use Download for this file.");
+      if (inline && !deps.storageGetBytes) return res.status(503).send("We could not open this PDF. Use Download or try again.");
       const safeName = String(attachment.fileName || "document").replace(/[\r\n"\\]/g, "_");
-      res.set("Content-Disposition", `attachment; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`);
+      const disposition = `${inline ? "inline" : "attachment"}; filename="${safeName}"; filename*=UTF-8''${encodeURIComponent(safeName)}`;
       if (deps.storageGetBytes) {
         const bytes = await deps.storageGetBytes(attachment.fileKey || "").catch(() => undefined);
         if (!bytes) return res.status(404).send("Document not found");
+        const buffer = Buffer.from(bytes);
+        if (inline) {
+          // Only a validated PDF may be served inline. Never hand a preview off to a signed storage URL.
+          try { validatePrivateDocument({ fileName: safeName, mimeType: "application/pdf", buffer }); }
+          catch { return res.status(415).send("We could not open this PDF. Use Download for this file."); }
+        }
+        res.set("Content-Disposition", disposition);
         res.set("Content-Type", attachment.mimeType || "application/octet-stream");
-        return res.send(Buffer.from(bytes));
+        return res.send(buffer);
       }
-      const url = await deps.storageGetSignedUrl(attachment.fileKey || ""); res.redirect(307, url);
+      const url = await deps.storageGetSignedUrl(attachment.fileKey || "");
+      res.set("Content-Disposition", disposition);
+      return res.redirect(307, url);
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); res.status(502).send("We could not retrieve that document. Please try again."); }
   });
   app.get("/api/privacy/export", async (req, res) => {
