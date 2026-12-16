@@ -4,7 +4,7 @@ import { DocumentValidationError, MAX_PRIVATE_DOCUMENT_BYTES } from "./documentC
 import { checkDoc, checkDocx } from "./documentChecks/word";
 
 export { DocumentValidationError };
-export const UPLOAD_ACTIVE_CONTENT_CHECK = false;
+export const UPLOAD_ACTIVE_CONTENT_CHECK = true;
 
 type PrivateDocumentInput = { fileName: string; mimeType: string; buffer: Buffer };
 

@@ -79,6 +79,9 @@ MOVED_SURFACES.add("components/refer/PolicyCheck.tsx");
 MOVED_SURFACES.add("components/refer/RequestArt.tsx");
 MOVED_SURFACES.add("components/refer/MeritArt.tsx");
 MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
+// RULES-decide (D-517): the poster's rule review and named-rule decline, new and goal-native (GoalNum and goal tokens only),
+// mounted only by the moved MyCompanyInbox queue.
+MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 // AUDIT-appeal-path (D-490 B9): the single-use notice appeal page, new and goal-native (GoalButton, GoalNextStep,
 // GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
 MOVED_SURFACES.add("pages/Appeal.tsx");
