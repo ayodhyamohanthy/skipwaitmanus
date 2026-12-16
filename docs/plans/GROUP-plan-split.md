@@ -605,7 +605,7 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-payments: todo — §6.5.
 - GROUP-claim: in progress — Qoder · d3c4 — 2026-11-25 — branch agent/queue/group-claim. AHEAD build (D-315): GROUP-payments is not done, so this stays a draft and never lands until it is. Claim contract and routes built against an injected store: exact verified alias plus canonical person, payment alone binds nothing, token is a locator never authority, GET resolves without consuming, POST binds once and consumes. 20/20 red-first tests.
 - GROUP-grants: todo — §6.6.
-- GROUP-notifications: in progress — GPT-6.1 Sol · 20c1 — 2026-12-11 — takeover 8044c5437, retained draft #1643; durable paid-only outbox implementation and focused proof pending; no real recipients or activation.
+- GROUP-notifications: in progress — ZCode DeepSeek Flash · e2fe — 2026-12-16 — unmounted paid-only activation outbox in `server/groupPlanNotifications.ts` (paid proof with both witnesses, one obligation per allocation, lease/fenced completion, 5-attempt backoff to durable review, per-recipient/UTC-day cap, preferences hook, claim link via existing `mintClaimToken`/`hashedClaimToken`, Drizzle adapter over `groupPlanEmailOutbox`) with 20 focused tests and typecheck clean; no real recipients, no live send and no Group activation; exact-head CI and the GROUP-email-day-claim dependency remain; draft #1643.
 - GROUP-recovery: todo — §6.7.
 - GROUP-delegation: todo — §6.8; no permission by default.
 - GROUP-send: todo — §6.8; disabled.
