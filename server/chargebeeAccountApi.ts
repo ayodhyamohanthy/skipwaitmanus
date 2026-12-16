@@ -84,6 +84,9 @@ export const providerPaymentSchema = z.object({
   currency_code: z.string().length(3),
   date: providerDate,
   status: z.string().min(1).max(40),
+  // A subscription payment names its subscription; the daily check uses it to
+  // cover banded plan invoices, which have no invoice receipt row of their own.
+  subscription_id: z.string().min(1).max(80).optional(),
   linked_invoices: z.array(z.object({
     invoice_id: z.string().min(1).max(80),
     applied_amount: z.number().int().nonnegative(),
@@ -96,6 +99,8 @@ export type ProviderPayment = {
   currency: string;
   status: string;
   date: Date;
+  /** The subscription this transaction paid, when Chargebee names one. */
+  subscriptionId?: string;
   /** The invoices this transaction paid, with the amount applied to each. */
   applications: { invoiceId: string; amount: number }[];
 };
@@ -131,6 +136,7 @@ export async function listRecentPayments(credentials: ChargebeeCredentials, inpu
         currency: payment.currency_code.toUpperCase(),
         status: payment.status,
         date: payment.date,
+        ...(payment.subscription_id ? { subscriptionId: payment.subscription_id } : {}),
         applications: (payment.linked_invoices ?? []).map(link => ({ invoiceId: link.invoice_id, amount: link.applied_amount })),
       });
     }

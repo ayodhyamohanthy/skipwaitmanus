@@ -12,7 +12,7 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
-import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 // LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
@@ -214,7 +214,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
       await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
       const fileName = `${marker}-resume.pdf`;
-      await drawer.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+      await drawer.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: resumePdfBuffer() });
       const quote = await context.request.get("/api/company-referrals/quote", { params: { url: jobLink } });
       expect(quote.status()).toBe(200);
       z.object({ cost: z.number().nonnegative(), shortfall: z.literal(0) }).parse(await quote.json());

@@ -18,6 +18,7 @@
  * this file disagree. Keep that test green when adding a route.
  */
 
+import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
@@ -35,6 +36,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/choosing-a-job-referral-platform",
   "/components",
   "/connect-assistant",
+  "/companies/:domain",
   "/contact",
   "/conversation/:requestId",
   "/developer-console",
@@ -84,6 +86,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/privacy",
   "/profile",
   "/queue",
+  "/appeal/:token",
   "/r/:token",
   "/refer",
   "/refer/:companySlug/:vanityAlias",
@@ -165,13 +168,23 @@ export function isKnownRoute(pathname: string): boolean {
   // treated as a match here.
   if (pathname.includes("//")) return false;
   const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized.startsWith("/companies/")) {
+    const domain = normalized.slice("/companies/".length);
+    return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
+  }
   return KNOWN_ROUTE_RE.test(normalized);
 }
 
 const CANONICAL_HOST = "skipwait.me";
 const REDIRECTED_HOSTS = new Set([`www.${CANONICAL_HOST}`]);
 
-/** Browser security policy for Pages, assets, errors, and API proxy responses. */
+/**
+ * Browser security policy for Pages, assets, errors, and API proxy responses.
+ * D-490 A5: Microsoft Clarity's documented hosts (Clarity CSP guide, read 2026-12-16):
+ * the loader is https://www.clarity.ms/tag/<projectId>, and collection load-balances across
+ * https://*.clarity.ms and https://c.bing.com. The visitor's choice still decides analytics storage.
+ */
+const CLARITY_HOSTS = "https://*.clarity.ms https://c.bing.com";
 const CSP_POLICY = [
   "default-src 'self'",
   "base-uri 'self'",
@@ -181,8 +194,8 @@ const CSP_POLICY = [
   "img-src 'self' data: blob: https:",
   "font-src 'self' data:",
   "style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/",
-  "script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/",
-  "connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/",
+  `script-src 'self' 'unsafe-inline' https://cdn.usefathom.com https://static.cloudflareinsights.com https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
+  `connect-src 'self' https://api.workos.com https://*.chargebee.com https://api.razorpay.com https://cdn.usefathom.com https://o4511355895676928.ingest.de.sentry.io https://accounts.google.com/gsi/ ${CLARITY_HOSTS}`,
   "frame-src 'self' https://*.chargebee.com https://api.razorpay.com https://*.razorpay.com https://accounts.google.com/gsi/",
   "report-uri /api/csp-report",
 ].join("; ");
@@ -263,6 +276,7 @@ export const onRequest: PagesFunction = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

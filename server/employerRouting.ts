@@ -1,4 +1,5 @@
 import { getDomain } from "tldts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost } from "../shared/jobLinkHosts";
 import { HOSTED_JOB_PLATFORMS as hostedJobPlatforms, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
 import { jobCatalogProviderSchema, type JobCatalogProvider } from "../shared/jobCatalog";
 import { boardOf } from "./careersSiteDetect";
@@ -43,6 +44,17 @@ function isHostOrSubdomain(hostname: string, domain: string) { return hostname =
 
 export function normalizedEmployerKey(value: string) {
   return value.toLowerCase().replace(/&/g, " and ").replace(legalSuffixes, " ").replace(/[^a-z0-9]/g, "").trim();
+}
+
+/**
+ * A token copied from a job link and the token stored on a verified source name the same
+ * board when they differ only in ASCII case. Ashby keeps org slugs lower-case in the source
+ * row while the copied link keeps the org's display capitalisation, so
+ * `jobs.ashbyhq.com/ElevenLabs/...` must reach the `elevenlabs` board row. The comparison
+ * stays exact: only case is ignored, so no other token can match.
+ */
+export function boardTokenMatches(storedToken: string, urlToken: string) {
+  return storedToken.trim().toLowerCase() === urlToken.trim().toLowerCase();
 }
 
 export function isHostedJobPlatform(hostname: string) {
@@ -178,12 +190,18 @@ export function verifiedRedirectEmployerDomain(targetRoleUrl: string, canonicalU
   return domain && verifiedEmployerDomainFromCandidates(candidates, [domain]) === domain ? domain : undefined;
 }
 
+/** One normalized employer handle from a forbidden host's own link text; a fetch is never made (JOBS-url-any). */
+export function forbiddenHostEmployerCandidatesFromTargetUrl(targetRoleUrl: string) {
+  const token = forbiddenJobHostEmployerToken(targetRoleUrl);
+  const key = token ? normalizedEmployerKey(token) : "";
+  return key ? [key] : [];
+}
+
 export function publicEmployerPageUrls(targetRoleUrl: string) {
   try {
     const url = new URL(targetRoleUrl);
-    const host = normalizedHost(url.hostname);
-    const linkedInJobId = isHostOrSubdomain(host, "linkedin.com") ? url.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] : undefined;
-    if (linkedInJobId) return [`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${linkedInJobId}`];
+    // A host we may not read is never fetched to "check" (D-452 (4), JOBS-url-any).
+    if (isForbiddenJobLinkHost(normalizedHost(url.hostname))) return [];
     return [url.toString()];
   } catch {
     return [];
