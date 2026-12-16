@@ -2218,7 +2218,7 @@
       "tier": 1,
       "lane": "audit-talent-own-employer",
       "branch": "agent/queue/audit-talent-own-employer",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
