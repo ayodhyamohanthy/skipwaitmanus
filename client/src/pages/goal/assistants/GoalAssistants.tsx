@@ -9,12 +9,14 @@ import { AssistantLayout, NextStep, Section as Panel } from "./AssistantLayout";
 
 import { ActivityPanel, AssistantsPanel, PlanGate, TokensPanel } from "./ConnectionPanels";
 import type { AssistantConnection, AssistantEvent, AssistantToken } from "@/components/assistants/format";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const HEADING = { eyebrow: "Settings", title: "Connected assistants", text: "Use skipwait.me from ChatGPT, Claude and your own tools. You stay in control of every referral." } as const;
 const TABS = [{ id: "assistants", label: "Assistants" }, { id: "tokens", label: "API tokens" }, { id: "activity", label: "Activity" }] as const;
 type Tab = (typeof TABS)[number]["id"];
 
 export default function GoalAssistants() {
+  useGoalPageTitle("assistants");
   const { isSignedIn, isLoaded, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

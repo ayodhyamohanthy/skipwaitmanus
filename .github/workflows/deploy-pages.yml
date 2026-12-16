@@ -98,6 +98,8 @@ jobs:
           VITE_BYOR_LINK: "true"
           # SHARE-impact-card-release (D-106/D-426); rollback: set "false" here and SHARE_IMPACT_CARD_ENABLED in the API Worker vars.
           VITE_SHARE_IMPACT_CARD: "true"
+          # COMPANY-claim-release (D-107/D-481); rollback: set "false" here and COMPANY_CLAIM_ENABLED in the API Worker vars.
+          VITE_COMPANY_CLAIM: "true"
 
       # REL-rollback-skew (D-212): new client code must not reach an API that is still
       # rolling out (15 to 40 minutes). Wait until /api/health/ready reports this SHA or a
