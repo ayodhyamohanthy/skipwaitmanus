@@ -5,19 +5,27 @@ import { httpBatchLink, TRPCClientError } from "@trpc/client";
 import { createRoot } from "react-dom/client";
 import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
+import { SignedInHintSync } from "./components/SignedInHintSync";
+import { InstallPrompt, MOBILE_INSTALL_PROMPT } from "./components/install/InstallPrompt";
+import { InstalledAppBadge } from "./components/PwaStatus";
 import superjson from "superjson";
 import App from "./App";
 import { startLogin } from "./const";
 import { getGlobalAccessToken } from "./_core/accessToken";
 import { initializeDevicePreferences } from "./lib/device";
+import { loadRevealFonts } from "./lib/revealFonts";
 import "./index.css";
 import { bootstrapSmoke, smokeFetch } from "./contexts/smokeRuntime";
 import { captureClientError, initClientSentry, testClientSentry } from "./lib/sentry";
 import { reportQueryCacheError } from "./lib/apiFetch";
+import { reloadOnceForStaleChunk } from "./lib/lazyWithReload";
 import { initClarity } from "./lib/clarity";
 import { applyAnalyticsConsent, readCookieConsent } from "./components/CookieConsent";
 
 const clientSentryActive = initClientSentry();
+// SENTRY-dec3: Vite reports a page file that failed to preload (gone after a deploy); reload once instead of
+// letting the import fail. A second failure inside a minute is left to the error screen (reloadOnceForStaleChunk).
+window.addEventListener("vite:preloadError", event => { if (reloadOnceForStaleChunk()) event.preventDefault(); });
 if (import.meta.env.DEV) {
   console.info(`[Sentry] client reporting ${clientSentryActive ? "ACTIVE" : "INACTIVE (set VITE_SENTRY_DSN and restart dev to enable)"}`);
   window.__sentryTest = testClientSentry;
@@ -141,7 +149,10 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
           AuthKit and work-email OTP planes), so it must sit INSIDE tRPC. */}
       <AuthProvider>
         <DisplayPrefsSync />
+        <SignedInHintSync />
         <App />
+        <InstallPrompt />
+        {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
       </AuthProvider>
     </trpc.Provider>
   </QueryClientProvider>
@@ -150,14 +161,15 @@ const nativeFetch=globalThis.fetch.bind(globalThis);
 // Marks that the app bundle parsed and is booting, so index.html's 2.5s reveal
 // failsafe does not paint the static snapshot while React is still loading.
 (window as unknown as { __swBootAlive?: boolean }).__swBootAlive = true;
+// Refs #2344: ask for the brand font files as soon as the bundle runs, so a slow phone downloads them while React
+// builds the first page; asking only after the first commit put a whole font download before every reveal.
+const revealFontsReady = loadRevealFonts(document.fonts);
 // Reveal the app only once the brand font is ready (index.html hides it until then; a 2.5s timer there is the failsafe).
 function revealWhenFontsReady() {
   const reveal = (window as unknown as { __swReveal?: () => void }).__swReveal;
   if (!reveal) return;
-  const fonts = document.fonts;
-  if (!fonts || typeof fonts.load !== "function") { reveal(); return; }
-  const loads = ["400", "500", "600", "700"].map(weight => fonts.load(`${weight} 1em "Instrument Sans"`, "Abc 123 skipwait.me").catch(() => []));
-  void Promise.race([Promise.all(loads), new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
+  if (!revealFontsReady) { reveal(); return; }
+  void Promise.race([revealFontsReady, new Promise(resolve => setTimeout(resolve, 1800))]).then(() => requestAnimationFrame(() => requestAnimationFrame(reveal)));
 }
 // The prerendered static snapshot lives inside #root for crawlers. Revealing on
 // fonts alone would paint that snapshot before React commits, flashing the old

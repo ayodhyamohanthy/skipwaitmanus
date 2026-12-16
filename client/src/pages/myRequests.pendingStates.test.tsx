@@ -4,6 +4,12 @@
 import React from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import MyRequests from "./MyRequests";
 
@@ -20,6 +26,9 @@ vi.mock("wouter", () => ({
   useLocation: () => ["/requests", go],
 }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+// P0-goal-shell-sign-out: the shell's account menu has its own tests (accountMenu.test.tsx,
+// goalAppShell.signOut.test.tsx); here it is a stub so this page's fetch counts stay its own.
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="button" aria-label="Account menu">AB</button> }));
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -40,8 +49,8 @@ describe("My asks pending states", () => {
   it("shows the honest empty headline", async () => {
     stubRequests([]);
     renderPage();
-    expect(await screen.findByText("No asks yet.")).toBeTruthy();
-    expect(screen.getByText("Pick a company, find a verified referrer, and write one great ask.")).toBeTruthy();
+    expect(await screen.findByText("No referral requests yet.")).toBeTruthy();
+    expect(screen.getByText("Pick a company, find a verified referrer, and write a referral request.")).toBeTruthy();
     expect(document.querySelector('[data-skipwait-zero-action="job_seeker"]')).toBeNull();
   });
 
@@ -103,7 +112,7 @@ describe("My asks pending states", () => {
     const ask = { ...pendingRequest, id: 41, referrerId: null, queueStatus: null, createdAt: new Date(now - day).toISOString(), updatedAt: new Date(now - day).toISOString() };
     stubRequests([ask], { plan: "free", planLabel: "Free", open: 1, cap: 3, full: false, nextPlan: { id: "momentum", label: "Momentum", openRequests: 15 } });
     renderPage();
-    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open asks 1 of 3 · Free plan");
+    expect((await screen.findByTestId("asks-slots")).textContent).toBe("Open requests 1 of 3 · Free plan");
     expect(screen.queryByText(/All 3 slots are in use/)).toBeNull();
   });
 
@@ -200,6 +209,6 @@ describe("My asks pending states", () => {
     expect(document.querySelector('[data-skipwait-loading-slow="true"]')?.textContent).toContain("taking longer than expected");
     await act(async () => { release?.(); await vi.advanceTimersByTimeAsync(400); });
     await waitFor(() => expect(document.querySelector('[data-skipwait-loading="true"]')).toBeNull());
-    expect(await screen.findByText("No asks yet.")).toBeTruthy();
+    expect(await screen.findByText("No referral requests yet.")).toBeTruthy();
   });
 });

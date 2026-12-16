@@ -1,0 +1,70 @@
+{
+  "results": [
+    {
+      "width": 1280,
+      "state": "empty",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 1280,
+      "state": "selected",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 1280,
+      "state": "error",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 1280,
+      "state": "signed-out",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 390,
+      "state": "empty",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 390,
+      "state": "selected",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 390,
+      "state": "error",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    },
+    {
+      "width": 390,
+      "state": "signed-out",
+      "changedBytes": 0,
+      "overflow": 0,
+      "pageErrors": 0,
+      "mutations": 0
+    }
+  ],
+  "pairs": 8,
+  "passed": true
+}

@@ -1,0 +1,393 @@
+{
+  "phase": "signed-out; transport-simulated UI diagnostic",
+  "authenticated": false,
+  "source": {
+    "gitSHA": "52d4e66daae3dccb7acc341d309051f3911c65c1",
+    "candidate": true,
+    "mode": "production",
+    "origin": "http://127.0.0.1:4311",
+    "authentication": "signed-out; controlled transport simulations only",
+    "diskSwitchesFalse": true,
+    "transforms": [
+      {
+        "file": "client/src/pages/Home.tsx",
+        "from": "<HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />",
+        "to": "<HomeView mobileLandingEnabled={true} />",
+        "sourceSHA256": "948c70eacbe8d3e58e95b10fc2e4170231f679386200ecaab31bd262bc7e9d69",
+        "matches": 1,
+        "transformed": true
+      },
+      {
+        "file": "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "from": "mobileSignInEnabled = MOBILE_SIGNIN_V2",
+        "to": "mobileSignInEnabled = true",
+        "sourceSHA256": "98cf5a7b20f28b3bf5b17551dd91b0449e546883781d8443b6cc3859c3368281",
+        "matches": 1,
+        "transformed": true
+      }
+    ]
+  },
+  "results": [
+    {
+      "state": "seeker-error",
+      "fullPage": false,
+      "requestedViewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "inputId": "seeker-email",
+        "hasValue": true,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 1,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "after": {
+        "inputId": "seeker-email",
+        "hasValue": true,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 1,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "stable": true,
+      "instrumentation": [
+        {
+          "cause": "before",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "after",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        }
+      ]
+    },
+    {
+      "state": "referrer-code",
+      "fullPage": false,
+      "requestedViewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 800
+      },
+      "before": {
+        "inputId": "goal-otp-referrer-code",
+        "hasValue": false,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 0,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "after": {
+        "inputId": "goal-otp-referrer-code",
+        "hasValue": false,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 0,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "stable": true,
+      "instrumentation": [
+        {
+          "cause": "before",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "after",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        }
+      ]
+    },
+    {
+      "state": "seeker-error",
+      "fullPage": true,
+      "requestedViewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 1144
+      },
+      "before": {
+        "inputId": "seeker-email",
+        "hasValue": true,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 1,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "after": {
+        "inputId": "seeker-email",
+        "hasValue": true,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 1,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "stable": true,
+      "instrumentation": [
+        {
+          "cause": "before",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "window-resize",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "visual-viewport-resize",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "phone-media-change",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "after",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        }
+      ]
+    },
+    {
+      "state": "referrer-code",
+      "fullPage": true,
+      "requestedViewport": {
+        "width": 1280,
+        "height": 800
+      },
+      "dimensions": {
+        "width": 1280,
+        "height": 1006
+      },
+      "before": {
+        "inputId": "goal-otp-referrer-code",
+        "hasValue": false,
+        "sameInput": true,
+        "originalInputConnected": true,
+        "alertCount": 0,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "after": {
+        "inputId": "goal-otp-referrer-email",
+        "hasValue": false,
+        "sameInput": false,
+        "originalInputConnected": false,
+        "alertCount": 0,
+        "innerWidth": 1280,
+        "innerHeight": 800,
+        "phone": false
+      },
+      "stable": false,
+      "instrumentation": [
+        {
+          "cause": "before",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "window-resize",
+          "innerWidth": 1,
+          "innerHeight": 1,
+          "phone": true,
+          "visibleVisualViewport": {
+            "width": 1,
+            "height": 1,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "visual-viewport-resize",
+          "innerWidth": 1,
+          "innerHeight": 1,
+          "phone": true,
+          "visibleVisualViewport": {
+            "width": 1,
+            "height": 1,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "phone-media-change",
+          "innerWidth": 1,
+          "innerHeight": 1,
+          "phone": true,
+          "visibleVisualViewport": {
+            "width": 1,
+            "height": 1,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "window-resize",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "visual-viewport-resize",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "phone-media-change",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        },
+        {
+          "cause": "after",
+          "innerWidth": 1280,
+          "innerHeight": 800,
+          "phone": false,
+          "visibleVisualViewport": {
+            "width": 1280,
+            "height": 800,
+            "scale": 1,
+            "offsetLeft": 0,
+            "offsetTop": 0
+          }
+        }
+      ]
+    }
+  ]
+}

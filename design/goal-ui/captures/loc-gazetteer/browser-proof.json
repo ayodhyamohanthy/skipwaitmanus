@@ -1,0 +1,21 @@
+{
+  "kind": "fresh local production prerender, signed out, JavaScript disabled",
+  "proof": [
+    {
+      "width": 1280,
+      "httpStatus": 200,
+      "javaScriptEnabled": false,
+      "credit": "https://www.geonames.org/",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "overflow": false
+    },
+    {
+      "width": 390,
+      "httpStatus": 200,
+      "javaScriptEnabled": false,
+      "credit": "https://www.geonames.org/",
+      "license": "https://creativecommons.org/licenses/by/4.0/",
+      "overflow": false
+    }
+  ]
+}

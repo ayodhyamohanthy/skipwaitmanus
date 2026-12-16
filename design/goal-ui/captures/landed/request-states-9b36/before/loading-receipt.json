@@ -1,0 +1,25 @@
+{
+  "goal": [
+    "landed"
+  ],
+  "viewports": {
+    "landed/web": {
+      "live": "design/goal-ui/captures/landed/loading-1280.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    },
+    "landed/mobile": {
+      "live": "design/goal-ui/captures/landed/loading-390.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+      ]
+    }
+  }
+}

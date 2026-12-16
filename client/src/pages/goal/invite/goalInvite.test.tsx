@@ -177,4 +177,16 @@ describe("Goal /invite invite panel", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
     expect(await screen.findByText(/\/verify\?invite=r11-abcdef01/)).toBeTruthy();
   });
+
+  it("gives a working plain invitation link when the personal code is locked (D-155), never an outage error", async () => {
+    search.value = "mode=invite";
+    vi.stubGlobal("fetch", vi.fn(async () => ok({ invite: null, locked: true })));
+    renderWithQuery(<Invite />);
+    const panel = within(await screen.findByRole("region", { name: "Personal invite link" }));
+    const shown = await panel.findByText(/\/verify$/);
+    expect(shown.textContent).not.toMatch(/invite=/);
+    expect(panel.queryByRole("alert")).toBeNull();
+    expect(screen.queryByText(/temporarily unavailable/)).toBeNull();
+    expect(panel.getByRole("link", { name: "Email invite" }).getAttribute("href")).toContain(encodeURIComponent(`${window.location.origin}/verify`));
+  });
 });

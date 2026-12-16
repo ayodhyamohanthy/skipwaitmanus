@@ -3,25 +3,31 @@
 // when (A) its own session was made by the work-email code login (the
 // identity's own `amr`, or the request's own app_session_id code cookie of the
 // SAME account, §0 item 8), or (B) a fresh in-session step-up proof exists for
-// the request's account id and session key (§0b.3). Otherwise it is refused
-// with 403 work_email_code_required before the route runs any database call
-// (the proof lookup is the only read). Seeker routes never pass through here.
+// the request's account id and session key (§0b.3), or (C) D-408's separately
+// released passkey session resolves its exact work-email alias to this account
+// with current employer proof younger than 30 days. Otherwise it is refused
+// with 403 work_email_code_required before the route runs its database calls.
+// Seeker routes never pass through here.
 import { parse as parseCookieHeader } from "cookie";
 import type { Express, NextFunction, Request, Response } from "express";
 import { COOKIE_NAME } from "@shared/const";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerStepUpStore, type StepUpAccount, type StepUpProfile } from "./referrerStepUp";
 import * as db from "./db";
+import type { SessionPayload } from "./_core/sdk";
+import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
+import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
 
-export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: "work_email_otp"; sessionKey?: string };
+/** `authTime`: D-140 / D-382 interactive sign-in time from the verified cookie (devAuth's identity projection), never minted here. */
+export type GateIdentity = { account: { id: number; openId: string }; sessionAmr?: SessionPayload["amr"]; sessionOpenId?: string; sessionKey?: string; authTime?: number };
 export type ReferrerSessionGateDeps = {
   store: ReferrerStepUpStore;
   now?: () => number;
   /** sdk.verifySession: verifies the request's own app_session_id cookie. */
-  verifySessionCookie: (token: string | undefined) => Promise<{ openId: string; amr?: "work_email_otp" } | null>;
-  /** db.getUserByOpenId: the canonical account with its merged suspension and revocation stamp. */
-  getAccountByOpenId: (openId: string) => Promise<StepUpAccount | undefined>;
-  getProfile: (userId: number) => Promise<StepUpProfile>;
+  verifySessionCookie: (token: string | undefined) => Promise<Pick<SessionPayload, "openId" | "amr" | "credentialOpenId"> | null>;
+  /** db.getUserByOpenId: resolve this exact alias to the canonical account, with merged suspension/revocation. */
+  getAccountByOpenId: (openId: string) => Promise<(StepUpAccount & Partial<Pick<ReferrerPasskeyAccount, "openId">>) | undefined>;
+  getProfile: (userId: number) => Promise<(NonNullable<StepUpProfile> & Partial<Pick<ReferrerPasskeyProfile, "userId">> & { workEmailBouncedAt?: Date | null; company?: string | null }) | undefined>;
   /** The progress route is a referrer action only when the actor is the ask's referrer. */
   isReferrerOfRequest?: (userId: number, requestId: number) => Promise<boolean>;
 };
@@ -101,8 +107,69 @@ export async function hasFreshStepUp(identity: GateIdentity, deps: ReferrerSessi
   return isFreshStepUpProof(proof, { userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)() });
 }
 
+/** D-408: bind the authenticated alias to this account before checking its employer proof. */
+async function freshPasskeyAlias(sessionOpenId: string, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  const account = await deps.getAccountByOpenId(sessionOpenId);
+  if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
+  const profile = await deps.getProfile(identity.account.id);
+  if (!profile || profile.userId !== account.id || profile.accountType !== "referrer" || profile.workEmailBouncedAt) return false;
+  return isFreshReferrerPasskeyAccount(
+    { id: account.id, openId: account.openId, suspended: account.suspended },
+    { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null },
+    (deps.now ?? Date.now)(), sessionOpenId,
+  );
+}
+
+async function hasFreshPasskeySession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!referrerPasskeySignInOn()) return false;
+  if (identity.sessionAmr === "passkey" && identity.sessionOpenId && await freshPasskeyAlias(identity.sessionOpenId, identity, deps)) return true;
+  const token = appSessionCookie(req);
+  if (!token) return false;
+  const session = await deps.verifySessionCookie(token);
+  return session?.amr === "passkey" && await freshPasskeyAlias(session.openId, identity, deps);
+}
+
+/** D-494: a work-email password session counts while the work email was verified in the last 30 days. */
+async function freshPasswordSession(credentialOpenId: string | undefined, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  const account = await deps.getAccountByOpenId(identity.account.openId);
+  if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
+  const profile = await deps.getProfile(identity.account.id);
+  if (!profile || profile.userId !== account.id || profile.accountType !== "referrer") return false;
+  return isFreshReferrerPasswordAccount(
+    { id: account.id, openId: account.openId, suspended: account.suspended },
+    { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null, workEmailBouncedAt: profile.workEmailBouncedAt ?? null },
+    (deps.now ?? Date.now)(), credentialOpenId,
+  );
+}
+
+/** True when this request's app session is a D-494 work-email password session (fresh or stale). */
+export async function hasPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  if (identity.sessionAmr === undefined && isPasswordCredentialForWorkEmail(identity.sessionOpenId, identity.account.openId)) return true;
+  const token = appSessionCookie(req);
+  if (!token) return false;
+  const session = await deps.verifySessionCookie(token);
+  if (!session || session.amr !== undefined || !session.credentialOpenId) return false;
+  const cookieAccount = await deps.getAccountByOpenId(session.openId);
+  if (!cookieAccount || cookieAccount.id !== identity.account.id) return false;
+  return isPasswordCredentialForWorkEmail(session.credentialOpenId, identity.account.openId);
+}
+
+async function hasFreshPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  if (identity.sessionAmr === undefined && await freshPasswordSession(identity.sessionOpenId, identity, deps)) return true;
+  const token = appSessionCookie(req);
+  if (!token) return false;
+  const session = await deps.verifySessionCookie(token);
+  if (!session || session.amr !== undefined || !session.credentialOpenId) return false;
+  const cookieAccount = await deps.getAccountByOpenId(session.openId);
+  if (!cookieAccount || cookieAccount.id !== identity.account.id || cookieAccount.suspended !== false) return false;
+  return freshPasswordSession(session.credentialOpenId, identity, deps);
+}
+
 export async function referrerSessionPasses(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
-  return (await hasWorkEmailCodeSession(req, identity, deps)) || (await hasFreshStepUp(identity, deps));
+  return (await hasWorkEmailCodeSession(req, identity, deps)) || (await hasFreshPasskeySession(req, identity, deps)) || (await hasFreshPasswordSession(req, identity, deps)) || (await hasFreshStepUp(identity, deps));
 }
 
 /** The production wiring: the session cookie verifier, the canonical account and profile reads, the MySQL store. */

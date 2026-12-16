@@ -7,6 +7,12 @@ import type { ThreadRequest, ThreadRole } from "@/lib/threadApi";
 /** Kit v4 thread stages, in order. */
 export const STAGES = ["Requested", "Accepted", "Referred", "Interviewing", "Offer", "Hired"] as const;
 export type Stage = (typeof STAGES)[number];
+/** The seeker-recorded milestones after "Referred", in order (moved here from the retired kit ThreadDecisionPanels, D-048-K-kit). */
+export const SEEKER_MILESTONES = [
+  { status: "interview", stage: "Interviewing" },
+  { status: "offer", stage: "Offer" },
+  { status: "closed", stage: "Hired" },
+] as const;
 /** Kit stage label for the request, including the kit's terminal states. */
 export type StageLabel = Stage | "Declined" | "Expired" | "Withdrawn";
 

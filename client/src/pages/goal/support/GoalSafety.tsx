@@ -11,6 +11,7 @@ import { GoalButton, GoalNextStep } from "@/components/goal";
 import { cn } from "@/lib/utils";
 import { EMPLOYER_RULES_QUESTION } from "@shared/employerRulesCopy";
 import { SAFETY_ANSWERS, SAFETY_PAY_QUESTION } from "./supportContent";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Stay safe on SkipWait." } as const;
 
@@ -41,6 +42,7 @@ const rows: ReadonlyArray<{ question: string; answer: ReactNode }> = [
 ];
 
 export default function GoalSafety() {
+  useGoalPageTitle("safety");
   // Several answers may be open at once, as with the kit's details rows; the first opens on arrival.
   const [open, setOpen] = useState<ReadonlySet<number>>(() => new Set([0]));
   const toggle = (index: number) => setOpen(current => {

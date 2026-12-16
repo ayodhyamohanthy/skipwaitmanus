@@ -19,6 +19,7 @@ import GoalEmployerTalent, { GOAL_PAGE, TALENT_UNLOCK_COST } from "./GoalEmploye
 const { go, toast } = vi.hoisted(() => ({ go: vi.fn(), toast: vi.fn() }));
 vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>, useLocation: () => ["/employer/talent", go] }));
 vi.mock("sonner", () => ({ toast }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => null }));
 
 type Reply = { ok: boolean; status: number; headers: Headers; json: () => Promise<unknown> };
 const reply = (body: unknown, status = 200): Reply => ({ ok: status < 400, status, headers: new Headers({ "content-type": "application/json" }), json: async () => body });
@@ -70,6 +71,23 @@ describe("goal /employer/talent (D-048-p3-employer-talent)", () => {
     expect(within(card(REF_B)).getByText("Unlocked")).toBeTruthy();
     expect(within(card(REF_A)).queryByRole("button", { name: /View profile/ })).toBeNull();
     expect(within(card(REF_A)).getByRole("button", { name: `Unlock profile · costs ${TALENT_UNLOCK_COST}` })).toBeTruthy();
+    // Ported from the retired kit test (D-048-K-employer-talent): skills render as chips.
+    const skills = within(card(REF_A)).getByRole("list", { name: "Skills" });
+    expect(within(skills).getByText("Go")).toBeTruthy();
+    expect(within(skills).getByText("Postgres")).toBeTruthy();
+  });
+
+  it("never renders identity fields even if the server payload carried them", async () => {
+    // Ported from the retired kit test (D-048-K-employer-talent): the page shows
+    // only the anonymized fields it names, whatever extra keys a row carries.
+    stub({ talent: () => reply({ talent: [{ ...LOCKED, userId: 22, name: "Avery Synthetic", email: "avery@example.com", resumeUrl: "https://x.test/resume.pdf" }] }) });
+    const { container } = render(<GoalEmployerTalent />);
+    await screen.findByRole("listitem", { name: REF_A });
+    const text = container.textContent ?? "";
+    expect(text).not.toContain("avery@example.com");
+    expect(text).not.toContain("Avery");
+    expect(text).not.toContain("resume.pdf");
+    expect(container.querySelector("a[href*='resume']")).toBeNull();
   });
 
   it("never says credit or credits to an employer (rule 1a)", async () => {
@@ -79,9 +97,11 @@ describe("goal /employer/talent (D-048-p3-employer-talent)", () => {
     expect(container.textContent ?? "").not.toMatch(/\bcredits?\b/i);
   });
 
-  it("keeps the kit page's unlock cost (no retyped money line)", () => {
-    const kit = readFileSync(join(process.cwd(), "client/src/pages/TalentDiscovery.tsx"), "utf8");
-    expect(kit).toMatch(new RegExp(`const UNLOCK_CREDIT_COST = ${TALENT_UNLOCK_COST};`));
+  it("keeps the server's unlock cost (no retyped money line)", () => {
+    // The kit page's UNLOCK_CREDIT_COST retired with it (D-048-K-employer-talent);
+    // the server's debit constant is the one source the shown cost must match.
+    const server = readFileSync(join(process.cwd(), "server/db.ts"), "utf8");
+    expect(server).toMatch(new RegExp(`export const EMPLOYER_UNLOCK_CREDIT_COST = ${TALENT_UNLOCK_COST};`));
   });
 
   it("unlocks through the same server call and updates the balance from the server", async () => {

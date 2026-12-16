@@ -84,6 +84,30 @@ async function grantKey(app: ReturnType<typeof makeApp>["app"], body: Record<str
 beforeEach(() => resetAgentCallWindowsForTest());
 
 describe("seeker agents (Skippy step 5)", () => {
+  it.each([
+    { userId: 7, enabled: false, allowed: new Set([7]), available: false },
+    { userId: 7, enabled: true, allowed: new Set<number>(), available: false },
+    { userId: 7, enabled: true, allowed: new Set([8]), available: false },
+    { userId: 7, enabled: true, allowed: new Set([7]), available: true },
+  ])("reports only signed-in account availability without exposing or reading grants: %j", async options => {
+    const { app, grants, drafts, events } = makeApp(options);
+    const response = await request(app).get("/api/seeker/agents/access?userId=8");
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ available: options.available });
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(grants).toEqual([]);
+    expect(drafts).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it.each([false, true])("requires a session for availability even when enabled is %s", async enabled => {
+    const { app } = makeApp({ enabled });
+    const response = await request(app).get("/api/seeker/agents/access");
+    expect(response.status).toBe(401);
+    expect(response.body).toEqual({ error: "Sign in to continue" });
+    expect(response.headers["cache-control"]).toContain("no-store");
+  });
+
   it("is 404 on both surfaces while the flag is off", async () => {
     const { app } = makeApp({ userId: 7, enabled: false });
     expect((await request(app).get("/api/seeker/agents")).status).toBe(404);

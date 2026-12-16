@@ -25,9 +25,11 @@ import {
 } from "../shared/askInvites";
 import { askInviteLinks, canonicalPeople, companyDomains, companies, jobs, operationalActivityLogs, profiles, referralAttachments, referralRequests, users } from "../drizzle/schema";
 import { blockedCounterpartsFailOpen } from "./blockedPairs";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { getDb, tryDeliverWaitingAsk } from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { captureServerError } from "./sentry";
+import { referralDisplayTitle } from "./referralTitle";
 
 export const BYOR_LINK_FLAG = "BYOR_LINK_ENABLED";
 export const byorLinkEnabled = (): boolean => process.env[BYOR_LINK_FLAG] === "true";
@@ -252,12 +254,12 @@ function askInviteLandingState(link: { status: AskInviteStatus; expiresAt: Date 
   return "closed";
 }
 
-/** Hash-only landing lookup. Public visitors receive role/company facts; private ask context is same-domain and allow-listed. */
+/** Hash-only landing lookup. Private context is allow-listed for verified employees of the same company. */
 export async function getAskInviteLanding(token: string, viewerUserId?: number, nowMs = Date.now()): Promise<AskInviteLandingResult | undefined> {
   if (!ASK_INVITE_TOKEN_PATTERN.test(token)) return undefined;
   const db = await getDb();
   if (!db) throw new Error("Database unavailable");
-  const [row] = await db.select({ link: askInviteLinks, ask: referralRequests, companyDomain: jobs.company, roleTitle: jobs.title, jobFunction: jobs.jobFunction, workMode: jobs.workMode, location: jobs.location })
+  const [row] = await db.select({ link: askInviteLinks, ask: referralRequests, companyDomain: jobs.company, roleTitle: referralDisplayTitle, jobFunction: jobs.jobFunction, workMode: jobs.workMode, location: jobs.location })
     .from(askInviteLinks).innerJoin(referralRequests, eq(referralRequests.id, askInviteLinks.referralRequestId)).innerJoin(jobs, eq(jobs.id, referralRequests.jobId))
     .where(eq(askInviteLinks.linkTokenHash, hashAskInviteToken(token))).limit(1);
   if (!row) return undefined;
@@ -280,7 +282,7 @@ export async function getAskInviteLanding(token: string, viewerUserId?: number, 
   let lockedFileCount: number | null = null;
   if (viewerUserId !== undefined && viewerUserId !== row.ask.jobSeekerId && (state === "open" || state === "claimed_by_you")) {
     const [profile] = await db.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(profiles).where(eq(profiles.userId, viewerUserId)).limit(1);
-    if (profile && isVerifiedEmployeeOfCompany(profile, row.companyDomain)) {
+    if (profile && isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(db, row.companyDomain)).domains)) {
       note = row.ask.personalPitch ?? null;
       try {
         const [attachments] = await db.select({ total: count(referralAttachments.id) }).from(referralAttachments).where(eq(referralAttachments.referralRequestId, row.ask.id));
@@ -348,7 +350,7 @@ export async function claimAskInvite(token: string, userId: number, nowMs = Date
     // profiles before individual asks. The final delivery rechecks this profile under its existing lock.
     const [profile] = await tx.select({ accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, paused: profiles.paused, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended })
       .from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, userId)).limit(1);
-    if (!profile || !isVerifiedEmployeeOfCompany(profile, joined.companyDomain)) throw new AskInviteClaimError("company_email_required");
+    if (!profile || !isVerifiedEmployeeOfCompany(profile, (await resolveListedCompanyDomainFamily(tx, joined.companyDomain)).domains)) throw new AskInviteClaimError("company_email_required");
     if (profile.paused || profile.userSuspended || profile.personSuspended === true) throw new AskInviteClaimError("referrer_unavailable");
 
     const claimedAt = new Date(nowMs);

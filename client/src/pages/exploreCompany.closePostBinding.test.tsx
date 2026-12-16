@@ -84,7 +84,7 @@ const renderPage = () => render(<QueryClientProvider client={new QueryClient({ d
 const renderCompanyDoor = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><ExploreCompany /></QueryClientProvider>);
 const openWipro = async () => {
   renderPage();
-  fireEvent.click(await screen.findByRole("link", { name: "Wipro" }));
+  fireEvent.click(await screen.findByRole("link", { name: /^Wipro / }));
   return screen.findByTestId("goal-drawer");
 };
 const fillLink = (drawer: HTMLElement, value = "https://careers.wipro.com/jobs/1234567-product-designer") => {

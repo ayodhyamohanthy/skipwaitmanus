@@ -38,6 +38,14 @@ describe("D-048-K-inplace: retire unreachable Kit components only", () => {
     }
   });
 
+  it("uses only goal primitives for the retained loading and error states", () => {
+    const states = read("components/requests/RequestStates.tsx");
+    expect(states).not.toMatch(/components\/kit|bg-muted|text-muted-foreground|text-destructive|animate-pulse/);
+    expect(states).toContain("GoalSkeletonRows");
+    expect(states).toContain("GoalErrorState");
+    expect(read("test/goalDesignRatchet.baseline.json")).not.toContain('"file": "client/src/components/requests/RequestStates.tsx"');
+  });
+
   it("keeps the company dashboard's response-signal view and its behavioral tests", () => {
     expect(read("pages/CompanyClaim.tsx")).toContain('import { CompanyResponseSignalView } from "@/components/explore/CompanyResponseSignal"');
     expect(read("components/explore/CompanyResponseSignal.tsx")).toContain("export function CompanyResponseSignalView");

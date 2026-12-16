@@ -5,11 +5,14 @@ import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton, GoalFilterChip, GoalListSection, GoalNum } from "@/components/goal";
 import { LoadingNote } from "@/components/app-states/SystemStates";
 import { SavedAlerts } from "@/components/alerts/SavedAlerts";
+import { SavedJobAlerts } from "@/components/alerts/SavedJobAlerts";
+import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
 import { notificationListSchema, orderNotifications, timeAgo, type NotificationItem } from "@/components/alerts/notifications";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const LOAD_ERROR = "We could not load your alerts";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
@@ -32,6 +35,7 @@ function AlertRow({ item, busy, onOpen }: { item: NotificationItem; busy: boolea
 }
 
 export default function GoalAlerts() {
+  useGoalPageTitle("alerts");
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
@@ -145,7 +149,12 @@ export default function GoalAlerts() {
       <GoalFilterChip label="Saved alerts" pressed={view === "saved"} onPressedChange={() => setView("saved")} />
     </div>
 
-    {view === "saved" ? <div className="mt-4 px-4 gdesk:px-5"><SavedAlerts userId={userId} getToken={fetchToken} /></div> : <>
+    {view === "saved" ? <div className="mt-4 px-4 gdesk:px-5">
+      {/* ALERTS-ui: saved job searches above the watched companies; nothing extra while the digest switch is off. */}
+      <SavedJobAlerts userId={userId} getToken={fetchToken} />
+      {ALERTS_DIGEST_ENABLED ? <h2 className="px-3 pt-6 text-g-meta text-g-ink-3">Watched companies</h2> : null}
+      <SavedAlerts userId={userId} getToken={fetchToken} />
+    </div> : <>
       {next ? <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5">
         <h2 className="text-g-heading text-g-ink">Your next step</h2>
         <p className="mt-2 text-g-label text-g-ink">{next.title}</p>

@@ -3,7 +3,9 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountPanels } from "../components/settings/AccountPanels";
+// D-048-K-kit: ported from the deleted kit AccountPanels to the released goal
+// Settings > Account sessions panel; every assertion is unchanged.
+import { SessionsPanel } from "./goal/settings/accountPanels";
 
 vi.mock("wouter", async () => ({ ...(await vi.importActual<object>("wouter")), useLocation: () => ["/", vi.fn()] }));
 
@@ -24,7 +26,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-const renderPanel = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><AccountPanels getToken={async () => "t"} /></QueryClientProvider>);
+const renderPanel = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })}><SessionsPanel getToken={async () => "t"} online /></QueryClientProvider>);
 
 describe("Where you're signed in", () => {
   it("lists devices, marks this one, and signs a single other device out", async () => {

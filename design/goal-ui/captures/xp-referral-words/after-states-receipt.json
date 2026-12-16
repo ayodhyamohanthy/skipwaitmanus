@@ -1,0 +1,43 @@
+{
+  "phase": "after",
+  "source": "XP-referral-words-surfaces working tree",
+  "evidence": "Local actual route renders; synthetic API fixtures only. No production, database, money, authentication ceremony or live acceptance proof. Expected missing WorkOS client diagnostic excluded from page errors.",
+  "results": [
+    {
+      "surface": "requests-empty",
+      "width": 1280,
+      "file": "after-requests-empty-1280.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "requests-empty",
+      "width": 390,
+      "file": "after-requests-empty-390.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "queue-empty",
+      "width": 1280,
+      "file": "after-queue-empty-1280.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    },
+    {
+      "surface": "queue-empty",
+      "width": 390,
+      "file": "after-queue-empty-390.png",
+      "overflow": 0,
+      "hasAskNoun": false,
+      "pageErrors": [],
+      "unmatchedApi": []
+    }
+  ]
+}

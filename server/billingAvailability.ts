@@ -8,9 +8,9 @@
 // routing hint, not a money decision (Chargebee itself refuses an unknown item
 // price, and every paid state still comes only from a verified webhook).
 //
-// Every probe is bounded twice: the Chargebee call stops at 8s
-// (server/chargebeeSubscriptionApi.ts) and the whole probe stops here at
-// PROBE_DEADLINE_MS whatever the network does. A probe that never answers is
+// Every probe is bounded twice: the Chargebee call stops at
+// ITEM_PRICE_LOOKUP_TIMEOUT_MS (server/chargebeeSubscriptionApi.ts) and the
+// whole probe stops here at PROBE_DEADLINE_MS whatever the network does. A probe that never answers is
 // reported as "unknown", never as "not on sale": the caller decides what to say,
 // and a stuck probe can neither hang a request nor leave an in-flight entry that
 // blocks every later caller.
@@ -30,7 +30,7 @@ const ERROR_TTL_MS = 30 * 1000;
 /**
  * The budget for one probe, however slow the provider or the network is.
  *
- * It sits above the provider layer's own 8s abort on purpose: a live cold
+ * It sits above the provider layer's own 12s abort on purpose: a live cold
  * resolve of the whole catalog measured 7.0-7.6s (warm, cached: 0.5-1.5s), so a
  * tighter budget would report a working provider as "unknown" and make the
  * catalog answer 503 while the prices were readable. This is the backstop for

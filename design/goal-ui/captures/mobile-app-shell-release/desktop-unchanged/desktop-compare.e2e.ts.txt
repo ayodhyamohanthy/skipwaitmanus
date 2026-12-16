@@ -1,0 +1,78 @@
+// Local-only desktop comparison (not committed as a test): MOBILE_APP_SHELL on (disk) vs off (in-memory), exact PNG equality at 1280x800.
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { expect, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const out = process.env.COMPARE_OUT!;
+const flip = { file: "shared/mobileApp.ts", from: "export const MOBILE_APP_SHELL = true;", to: "export const MOBILE_APP_SHELL = false;" };
+const audiences = {
+  "signed-out": ["/explore", "/jobs", "/requests", "/inbox", "/alerts"],
+  seeker: ["/explore", "/jobs", "/requests", "/inbox", "/alerts"],
+  referrer: ["/referrer-home", "/queue", "/inbox", "/referrer/impact", "/explore"],
+} as const;
+type Audience = keyof typeof audiences;
+
+test("desktop 1280 pixels: app shell on equals off", async ({ browser, request }) => {
+  test.setTimeout(600_000);
+  const seed = JSON.parse(readFileSync(join(root, "e2e/.auth/seed.json"), "utf8")) as { accounts: Record<string, string> };
+  const signIn = await request.post("/api/dev-auth/login", { data: { name: "Desktop Compare Seeker", email: `seeker.compare.${Date.now()}@example.com` } });
+  expect(signIn.ok()).toBe(true);
+  const seekerCookie = (await request.storageState()).cookies.find(cookie => cookie.name === "app_session_id")?.value;
+  if (!seekerCookie) throw new Error("no seeker cookie");
+  const cookies: Record<Audience, string | null> = { "signed-out": null, seeker: seekerCookie, referrer: seed.accounts[SEEDED_REFERRER_EMAIL] ?? null };
+  const shots: Record<string, Record<string, Buffer>> = { on: {}, off: {} };
+  let port = 4340;
+  for (const mode of ["on", "off"] as const) {
+    port += 1;
+    let flipped = 0;
+    const server = await createServer({
+      configFile: join(root, "vite.config.ts"), mode: "production", envDir: mkdtempSync(join(tmpdir(), "cmp-")),
+      define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
+      plugins: [{ name: "cmp", enforce: "pre", load(id) {
+        if (mode === "on" || id.split("?")[0] !== join(root, flip.file)) return;
+        const source = readFileSync(join(root, flip.file), "utf8");
+        expect(source.split(flip.from).length - 1).toBe(1);
+        flipped += 1;
+        return { code: source.replace(flip.from, flip.to), map: null };
+      } }],
+      server: { host: "127.0.0.1", port, strictPort: true, open: false, hmr: false,
+        proxy: { "/api": { target: `http://127.0.0.1:${process.env.E2E_PORT || 3100}`, changeOrigin: false } } },
+    });
+    await server.listen();
+    try {
+      // Warm-up: the dev server compiles every module on the first visit; compare only settled pages.
+      const warm = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
+      const warmPage = await warm.newPage();
+      for (const route of ["/explore", "/jobs", "/requests"]) await warmPage.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: "networkidle", timeout: 180_000 });
+      await warm.close();
+      for (const audience of Object.keys(audiences) as Audience[]) {
+        const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block", reducedMotion: "reduce" });
+        const cookie = cookies[audience];
+        if (cookie) await context.addCookies([{ name: "app_session_id", value: cookie, url: `http://127.0.0.1:${port}` }]);
+        // The cookie notice is the same in both modes; accept it so it does not cover content.
+        await context.addInitScript(() => { try { localStorage.setItem("skipwait-cookie-consent", JSON.stringify({ analytics: false })); } catch { /* ignore */ } });
+        const page = await context.newPage();
+        for (const route of audiences[audience]) {
+          await page.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: "networkidle", timeout: 120_000 });
+          await page.evaluate(() => document.fonts.ready);
+          await page.waitForTimeout(800);
+          shots[mode][`${audience} ${route}`] = await page.screenshot({ fullPage: false, animations: "disabled" });
+        }
+        await context.close();
+      }
+      if (mode === "off") expect(flipped).toBeGreaterThanOrEqual(1);
+    } finally { await server.close(); }
+  }
+  const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+  const keys = Object.keys(shots.on);
+  const result = keys.map(key => ({ audience: key.split(" ")[0], route: key.split(" ")[1], viewport: "1280x800", onSHA256: sha(shots.on[key]), offSHA256: sha(shots.off[key]), equal: shots.on[key].equals(shots.off[key]) }));
+  writeFileSync(join(out, "desktop-unchanged-1280.json"), JSON.stringify({ method: "Exact PNG Buffer.equals; MOBILE_APP_SHELL on (disk) vs off (in-memory only), same accounts and data", result }, null, 2) + "\n");
+  for (const key of keys) writeFileSync(join(out, `desktop-on-${key.replace(/[ /?=]+/g, "_")}-1280x800.png`), shots.on[key]);
+  for (const key of keys) if (!shots.on[key].equals(shots.off[key])) writeFileSync(join(out, `desktop-off-${key.replace(/[ /?=]+/g, "_")}-1280x800.png`), shots.off[key]);
+  for (const r of result) expect(r.equal, `${r.audience} ${r.route}`).toBe(true);
+});

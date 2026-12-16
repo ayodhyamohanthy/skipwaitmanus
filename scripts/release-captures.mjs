@@ -15,10 +15,10 @@
 // changes this tooling, so the tooling proves itself in its own CI.
 //
 // Node built-ins only: the planner job runs before any dependency install.
-import { execFileSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const root = join(dirname(fileURLToPath(import.meta.url)), "..");
 export const SURFACES_FILE = "client/src/lib/goalSurfaces.ts";
@@ -228,7 +228,7 @@ export function captureIds({ surfaces, tasks, branch, baseReleased, headReleased
 // ---- CLI ---------------------------------------------------------------------
 
 function git(args) {
-  return execFileSync("git", args, { cwd: root, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
+  return readGitOutput(args, { cwd: root, trim: false });
 }
 
 /**

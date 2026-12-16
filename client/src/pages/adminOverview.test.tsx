@@ -32,6 +32,7 @@ function stub(overrides: Partial<Record<"health" | "queue" | "reports", Reply>> 
   const fetchMock = vi.fn(async (url: string) => {
     if (url.includes("company-suggestions")) return reply({ suggestions: [] });
     if (url.includes("company-demand/unlisted")) return reply({ domains: [] });
+    if (url.includes("companies/discovered")) return reply({ companies: [] });
     if (url.includes("flow-health")) return overrides.health ?? reply(HEALTH);
     if (url.includes("approval-queue")) return overrides.queue ?? reply(QUEUE);
     if (url.includes("safety-reports")) return overrides.reports ?? reply(REPORTS);

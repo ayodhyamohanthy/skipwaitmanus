@@ -7,6 +7,7 @@ import {
   COMPANY_PLANS,
   TOPUP_PRICE,
   VOLUME_DISCOUNTS,
+  SPENDING_ORDER,
   bandIncludes,
   includedReferralList,
   includedReferralTotal,
@@ -16,6 +17,18 @@ import {
   volumeDiscountPct,
   jobLevelsInBand,
 } from "./planFamily";
+import { SUPPLY_REWARD_V2_ENABLED } from "./supplyReward";
+
+describe("default-off supply reward spending contract (D-473)", () => {
+  it("reserves rewards after renewable allowances and before paid top-ups", () => {
+    expect(SPENDING_ORDER).toEqual(["included", "free", "supply_reward", "purchased"]);
+  });
+
+  it("preserves the previous source order when the reward switch is off", () => {
+    expect(SUPPLY_REWARD_V2_ENABLED).toBe(false);
+    expect(SPENDING_ORDER.filter(source => source !== "supply_reward")).toEqual(["included", "free", "purchased"]);
+  });
+});
 
 describe("frozen banded plan family (owner freeze Oct 25)", () => {
   it("has exactly the three frozen bands in order", () => {

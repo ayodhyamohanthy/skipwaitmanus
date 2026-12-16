@@ -1,5 +1,46 @@
 # Growth strategy — becoming the go-to global site for job referrals (D-043)
 
+## v3 (Dec 1 2026, D-429): current
+
+**Where we are.** 2 of 39 directory companies have a verified referrer; no company has 3 or more people waiting; v2's day-14 stop rule passed with no reset. The plan below was right in v2; it did not run. Every engine is judged by one weekly number, **reach**: the share of searches that end at a company with a reachable verified referrer. The [REACH-dashboard execution packet](plans/REACH-dashboard.md) is now registered for Base; it does not yet collect or show that metric. Its denominator is recorded explicit company resolutions, with unavailable supply shown separately and daily opted-in signed-in distinct counts never presented as weekly unique people.
+
+1. **Seed by hand (9/10).** 5 companies where the founder has a way in, picked from the reach dashboard's most-searched companies without a referrer (until it ships: `docs/SUPPLY_SPRINT.md` section 2). 10 personal one-to-one messages each weekday, one follow-up after 3 days, first to employees who publicly offer referrals. The hook is time saved, not a favour: "You probably get a lot of referral DMs. SkipWait turns them into one link: people send a structured request with the job link and why they fit, privately, and you decide in your company's own process. Nobody is paid." (`docs/POSITIONING.md`). Agents draft; the founder sends (D-087, D-089).
+   - Starts when the D-430 first-experience bar passes (the owner pitches only a 10/10 experience). Day 14 after that start: at least 100 messages sent, else the founder decides whether the time exists. 100 or more but fewer than 3 verified referrers at one company: change the companies or the message, not the effort.
+2. **Loops (9/10).** Every request to a company with no referrer offers the invite link (BYOR-release) and the share post (SHARE-waiting-request); referrers' own request links (live); waiting requests reach a new referrer at once (live); company pages and worldwide jobs bring search traffic (D-424, D-426).
+3. **Seekers in volume only after the go-live gate (D-426: 10 real companies with a referrer).** Until then seekers come from referrers' links, search and honest one-to-one replies in communities where people ask for referrals, under each community's rules, never automated. A broad launch now sends people to "No referrers yet" (2/10).
+
+Not now: paid ads, a broad Product Hunt or Reddit launch, payouts or perks for referrers (D-055), scraping or automated posting.
+
+### v3.3 board decision: focus until the go-live gate (Dec 3 2026, D-461)
+
+**Core journeys first (D-462):** warm referrer outreach starts once `JOURNEY-referrer-10` passes live on phone and desktop; wide seeker outreach waits for `JOURNEY-seeker-10`; one-to-one seeker replies for the five target companies go on meanwhile.
+
+Until 10 companies have a reachable verified referrer: the founder's outreach first (engine 1, 10 messages a day, agents draft), then switching on what is built, every careers-page job, the weekly reach number, and referring in a minute. New features (best bets, referrer candidate search) wait behind the gate. Reported every Monday: companies with a reachable referrer, weekly active seekers and referrers, 4-week retention and paid sends.
+
+### v3.2 addendum: the reward flywheel (Dec 3 2026, D-450)
+
+Rewards now follow `docs/plans/FLYWHEEL.md`: the biggest seeker reward goes to bringing a verified employee at a company (supply is the bottleneck), the friend invite stays 1 and 1, and referrers get a shared load and private recognition, never pay or perks (D-055). The reward amount change waits for the owner's yes. Engine 1 (founder seeding) still starts the wheel; the loops in engine 2 keep it turning.
+
+The full checklist of proven growth strategies, each tied to a queue row agents execute and the metric it must move, is `docs/plans/GROWTH-playbook.md` (D-451).
+
+### v3.1 addendum: build the audience where it already is, worldwide (Dec 2 2026, D-445)
+
+> Owner: "think about distribution visibility of skipwait, we should be in places where our audience are globally", "we should build audience frame our platform and processes like that".
+
+**Audience is not a launch.** We build followers and trust now with things that are useful before a referrer exists: finding a company's jobs, nearby jobs first (D-441), honest guides. We point referrer-side reach at employees first, because they are the supply. We still hold "get referred today" promises and broad seeker launches for the go-live gate (engine 3). Rating 8/10: it compounds and costs no money. The 2 points: founder time is the scarce input, and audience can become a vanity number. That is why it is judged only by reach and verified referrers gained.
+
+**Where the audience is (rank by where referrers and job seekers already ask about referrals):**
+1. **AI assistants and search (agents, D-443).** People ask ChatGPT, Perplexity and Google "how do I get referred at <company>". We get there only when company pages are readable without JavaScript, `llms.txt` is accurate and pages are linkable. This is the cheapest worldwide channel and needs no posting.
+2. **LinkedIn.** Both sides are there, and employees already post "DM me for referrals". This is where engine 1's one-to-one messages go, plus useful posts. Posting in the founder's name needs his per-item yes (D-087, D-089).
+3. **Communities where people ask for referrals:** Reddit career subreddits, Blind, Discord and Slack groups, and India's Telegram and WhatsApp job groups. We reply one to one where a real question is asked, follow each community's rules, and say we are the founder. Never automated, never spam.
+4. **The product's own share moments (built in, every user is distribution):** the waiting-request share (D-427), the referrer's own request link and impact card, a company page worth sharing ("Request now · goes to <Company> employees as they join", D-439), and good link previews on every public page.
+
+**Frame the platform this way:** every public page is indexable, readable by agents and shareable with a preview that states the fact (not a slogan). Every finished action offers one honest share, once, never as a gate. Nothing promises a referral we cannot deliver.
+
+**Frame the process this way:** every pull request already names its growth loop (L1-L6, D-087). The weekly review adds one line per channel: what was posted or answered, and the reach and referrer change it produced (D-429 reach metric). A channel with no reach movement after 4 weeks is dropped or changed.
+
+## v2 (Oct 16 2026): history below
+
 Saved as instructions by the owner on 2026-10-16. Read with `docs/DECISIONS.md`: D-010 north star, D-015 supply sprint (dates moved by D-064), D-026 vision, D-031 money rule, D-034–D-042 money rules and the product compass in `AGENTS.md`.
 
 **Status: v2, adopted by the owner on 2026-10-16.** It replaces the v1 single-pass ranking. Dates updated Oct 18: the sprint clock restarted Mon Oct 19 and every dated checkpoint below moved with it (D-059, D-064).

@@ -1,0 +1,20 @@
+{
+  "signedIn": { "id": 49031, "name": "Mira Vale", "email": "mira.vale@example.com", "role": "user" },
+  "localStorage": { "skipwait:cookie-consent": "essential", "sw:signup-language-sent:49031": "1" },
+  "routes": [
+    { "method": "GET", "path": "/api/account/preferences", "match": "exact", "status": 200, "body": { "preferences": { "timeZone": null, "dateFormat": null, "language": null } } },
+    { "method": "GET", "path": "/api/notifications", "match": "exact", "status": 200, "body": { "notifications": [] } },
+    { "method": "GET", "path": "/api/company-referrals/access", "match": "exact", "status": 200, "body": { "verifiedCompanyAccess": false, "workEmailDomain": null, "companyName": null, "companyInitials": null } },
+    { "method": "GET", "path": "/api/credits/summary", "match": "exact", "status": 200, "body": { "summary": { "totalAvailable": 3 } } },
+    { "method": "GET", "path": "/api/seeker-alerts", "match": "exact", "status": 200, "body": { "alerts": [] } },
+    { "method": "POST", "path": "/api/seeker-alerts", "match": "exact", "status": 500, "body": { "error": "We could not save this alert" } }
+  ],
+  "actions": [
+    { "waitFor": "[data-testid='goal-alerts']" },
+    { "click": "button:has-text('Saved alerts')" },
+    { "click": "button:has-text('New alert')" },
+    { "fill": ["label:has-text('Company domain') input", "juniper.example.com"] },
+    { "click": "button:has-text('Save alert')" },
+    { "waitFor": "#saved-alert-error:has-text('We could not save this alert')" }
+  ]
+}

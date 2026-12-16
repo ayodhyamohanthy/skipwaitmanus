@@ -1,0 +1,263 @@
+{
+  "task": "D-048-K-kit-saved-alerts",
+  "stage": "before",
+  "originalProductCheckpoint": "f548165c65f98098b5decdf0d7a23316b9d8f2ad",
+  "builtHead": "33dbbab3c08de3ef8026ee51a578cdbca4bccc58",
+  "productAndHarnessUnchanged": true,
+  "build": {
+    "command": "pnpm build",
+    "node": "22.23.2",
+    "pnpm": "10.34.7",
+    "exitCode": 0,
+    "viteSeconds": 21.34,
+    "staticCopyOutsideRepository": true,
+    "staticCopyMatchesBuild": true,
+    "warnings": [
+      "unset VITE_GIT_COMMIT_SHA placeholder warning",
+      "unset optional VITE_ANALYTICS_ENDPOINT and VITE_ANALYTICS_WEBSITE_ID warnings",
+      "some minified chunks exceed 500 kB"
+    ]
+  },
+  "baselineTests": {
+    "files": 3,
+    "passed": 40,
+    "failed": 0
+  },
+  "sourceSha256": {
+    "client/src/components/alerts/SavedAlerts.tsx": "c1598207e736ed9eb42e1b92ad696222447acdda38ce439d51fae9613e226152",
+    "client/src/components/alerts/savedAlerts.test.tsx": "775031f55561f95e03b2e58bda2711802b87f73b3e78f3d7655a3a079e2fefee",
+    "client/src/pages/alertsGoal.test.tsx": "a3a29607c5624edc9994f2348834e89f3167b6b48d6426953bf4346d8ef0d494",
+    "client/src/test/goalDesignRatchet.baseline.json": "59a69f491b76f7aba7b0313916aca407c04b982bdb0191dfa73469a988124eb1",
+    "scripts/kit-screens/capture.mjs": "1e2658a963cfb3d0e7b3578b1d92323d638e9f0b73999d0ecb50548faa94efba"
+  },
+  "fixtureCorrection": "Added neutral account-preferences response and existing signup-language marker after the first capture revealed a missing fixture route; final matrix recaptured.",
+  "harness": "scripts/kit-screens/capture.mjs unchanged; --route /alerts --name saved-alerts-retire--<state> --fixture <state.json> --base http://127.0.0.1:16393 --out design/goal-ui/captures/saved-alerts-retire/before --viewport both",
+  "visualInspectionByWorker": false,
+  "notes": [
+    "All API activity was mocked locally; no real sign-in or outbound mutation.",
+    "SDK-free auth warning is expected for this local build.",
+    "Save-failure deliberately returns HTTP 500 and retains juniper.example.com.",
+    "reference=null: comparison mismatch percentages measure against a blank reference, not before/after parity.",
+    "Primary visual inspection and interactive browser acceptance remain separate."
+  ],
+  "reports": [
+    {
+      "route": "/alerts",
+      "name": "saved-alerts-retire--populated",
+      "viewports": {
+        "web": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/web/saved-alerts-retire--populated.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 900,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/web/saved-alerts-retire--populated--01.png",
+              "mismatch": 2.9
+            }
+          ],
+          "sha256": "294526556712f9ebaeb9db079127a455011c134dd445bc035fe5145298001910",
+          "png": {
+            "width": 1280,
+            "height": 900
+          },
+          "cssViewportWidth": 1280,
+          "deviceScaleFactor": 1
+        },
+        "mobile": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/mobile/saved-alerts-retire--populated.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 1688,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/mobile/saved-alerts-retire--populated--01.png",
+              "mismatch": 6
+            }
+          ],
+          "sha256": "be229ffc01323bd132c33d2284fc640175c8720822abfa691d8f070f27974000",
+          "png": {
+            "width": 780,
+            "height": 1688
+          },
+          "cssViewportWidth": 390,
+          "deviceScaleFactor": 2
+        }
+      }
+    },
+    {
+      "route": "/alerts",
+      "name": "saved-alerts-retire--empty",
+      "viewports": {
+        "web": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/web/saved-alerts-retire--empty.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 900,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/web/saved-alerts-retire--empty--01.png",
+              "mismatch": 1.9
+            }
+          ],
+          "sha256": "8cab3ba0ed57242760e6776600a118e352278154ad85ca372238cf50bdf7617e",
+          "png": {
+            "width": 1280,
+            "height": 900
+          },
+          "cssViewportWidth": 1280,
+          "deviceScaleFactor": 1
+        },
+        "mobile": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/mobile/saved-alerts-retire--empty.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 1688,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/mobile/saved-alerts-retire--empty--01.png",
+              "mismatch": 3.8
+            }
+          ],
+          "sha256": "5a2c4d94bc37e9086c534937ef04cbb675d5e2a71d0dd73d2c284aeb1f06caaf",
+          "png": {
+            "width": 780,
+            "height": 1688
+          },
+          "cssViewportWidth": 390,
+          "deviceScaleFactor": 2
+        }
+      }
+    },
+    {
+      "route": "/alerts",
+      "name": "saved-alerts-retire--new-form",
+      "viewports": {
+        "web": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/web/saved-alerts-retire--new-form.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 900,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/web/saved-alerts-retire--new-form--01.png",
+              "mismatch": 1.9
+            }
+          ],
+          "sha256": "320f302548a7e5f40d4aaaf3d622397557c14b9d145e9c80c5eb7f00531c6aa5",
+          "png": {
+            "width": 1280,
+            "height": 900
+          },
+          "cssViewportWidth": 1280,
+          "deviceScaleFactor": 1
+        },
+        "mobile": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/mobile/saved-alerts-retire--new-form.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 1688,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/mobile/saved-alerts-retire--new-form--01.png",
+              "mismatch": 4.1
+            }
+          ],
+          "sha256": "3d803d60bb3f03d92e11d6134809ab411f8854ac18ae305b62aa5f7747c56355",
+          "png": {
+            "width": 780,
+            "height": 1688
+          },
+          "cssViewportWidth": 390,
+          "deviceScaleFactor": 2
+        }
+      }
+    },
+    {
+      "route": "/alerts",
+      "name": "saved-alerts-retire--save-failure",
+      "viewports": {
+        "web": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/web/saved-alerts-retire--save-failure.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+            "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 900,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/web/saved-alerts-retire--save-failure--01.png",
+              "mismatch": 2
+            }
+          ],
+          "sha256": "5b4b25bd60bf220ff0d1724e4a2396d020de7e9d99531343cfc6bd26d86ac3ee",
+          "png": {
+            "width": 1280,
+            "height": 900
+          },
+          "cssViewportWidth": 1280,
+          "deviceScaleFactor": 1
+        },
+        "mobile": {
+          "live": "design/goal-ui/captures/saved-alerts-retire/before/live/mobile/saved-alerts-retire--save-failure.png",
+          "horizontalOverflowPx": 0,
+          "unmatchedApi": [],
+          "consoleErrors": [
+            "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+            "Failed to load resource: the server responded with a status of 500 (Internal Server Error)"
+          ],
+          "reference": null,
+          "refHeight": 0,
+          "liveHeight": 1688,
+          "slices": [
+            {
+              "file": "design/goal-ui/captures/saved-alerts-retire/before/compare/mobile/saved-alerts-retire--save-failure--01.png",
+              "mismatch": 5.3
+            }
+          ],
+          "sha256": "89802c6c0663d5300961e8fa31be8f28ec33b54a18da708230528b66cfe007bd",
+          "png": {
+            "width": 780,
+            "height": 1688
+          },
+          "cssViewportWidth": 390,
+          "deviceScaleFactor": 2
+        }
+      }
+    }
+  ]
+}

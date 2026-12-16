@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { onRequest, referrerPolicyFor } from "../functions/_middleware";
+import { isVerificationFile, onRequest, referrerPolicyFor } from "../functions/_middleware";
 
 /**
  * Security headers the Pages middleware sets on every response. The reset page is special: its URL carries a
@@ -26,5 +26,23 @@ describe("Referrer-Policy", () => {
     for (const path of ["/", "/sign-in", "/forgot-password", "/reset-passwords", "/explore"]) {
       expect((await headersFor(path)).get("Referrer-Policy"), path).toBe("strict-origin-when-cross-origin");
     }
+  });
+});
+
+describe("search-engine verification files", () => {
+  async function statusFor(path: string): Promise<number> {
+    const context = {
+      request: new Request(`https://skipwait.me${path}`),
+      next: async () => new Response("<html></html>", { status: 200, headers: { "content-type": "text/html; charset=utf-8" } }),
+    };
+    return (await onRequest(context as never)).status;
+  }
+
+  it("keeps a Yandex verification file at 200 while unknown paths still report 404", async () => {
+    expect(isVerificationFile("/yandex_0d5935273c643aec")).toBe(true);
+    expect(isVerificationFile("/yandex_0d5935273c643aec.html")).toBe(true);
+    expect(await statusFor("/yandex_0d5935273c643aec")).toBe(200);
+    expect(await statusFor("/yandex_not-hex")).toBe(404);
+    expect(await statusFor("/anything")).toBe(404);
   });
 });

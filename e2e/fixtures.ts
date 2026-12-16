@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type BrowserContext, type Page, type Request } from "playwright/test";
+import { pdfFixture } from "../server/fixtures/documents/pdf";
 
 export { expect };
 
@@ -119,12 +120,15 @@ export async function writeAsk(page: Page, jobLink = acmeJobLink()): Promise<str
   return jobLink;
 }
 
+/** A tiny, structurally valid PDF the released upload checker accepts (UPLOAD_ACTIVE_CONTENT_CHECK). */
+export const resumePdfBuffer = () => pdfFixture();
+
 /** Attaches a tiny PDF resume through the composer's own file input. */
 export async function attachResume(page: Page) {
   await page.locator("[data-skipwait-screen='ask'] input[type=file]").first().setInputFiles({
     name: "e2e-resume.pdf",
     mimeType: "application/pdf",
-    buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n"),
+    buffer: resumePdfBuffer(),
   });
 }
 

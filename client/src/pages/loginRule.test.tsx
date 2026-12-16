@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // FOUNDER-LOCKED login rule (owner, Oct 16 2026; AGENTS.md "Login rule", docs/DECISIONS.md D-030, amended by
-// D-049 on Oct 18 2026 with the owner's explicit say-so):
-//   job seeker login = social logins + personal email with a password (no emailed sign-in code);
+// D-049 on Oct 18 and D-406 on Nov 25 2026 with the owner's explicit say-so):
+//   job seeker login = personal email link + code by default, with password, social and passkeys retained;
 //   referrer login = work email OTP verification ONLY (never personal email, social or password).
 // If this file fails, the rule drifted. Do not edit these expectations without the owner's explicit say-so.
 import React from "react";
@@ -11,6 +11,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import SignIn from "./SignIn";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { createDevicePromptStorage, type DevicePromptStorageLike } from "@/components/auth/devicePromptStorage";
+import { maybeRunDeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -25,6 +27,7 @@ describe("login rule: job seeker", () => {
     vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     expect(screen.getByRole("button", { name: /Find a referral/ }).getAttribute("aria-pressed")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     for (const provider of ["Google", "Microsoft", "LinkedIn", "Slack", "GitHub"]) expect(screen.getByRole("button", { name: new RegExp(`Continue with ${provider}`) })).toBeTruthy();
     expect(screen.getByRole("button", { name: /Continue with email/ })).toBeTruthy();
     expect(screen.queryByLabelText("Company email")).toBeNull();
@@ -58,14 +61,17 @@ describe("login rule: job seeker", () => {
     for (const item of SEEKER_SOCIAL) expect(seekerSocialUrl(item.id, "/explore")).toContain(`provider=${item.id}`);
   });
 
-  // D-049 (owner, Oct 18 2026) replaced the emailed six-digit sign-in code with email + password for seekers.
-  it("the seeker email path is email + password against /api/auth/password/* and never calls /api/auth/workos/email-code/*", async () => {
+  // D-406 keeps D-049's password path one tap away from the default email link + code.
+  it("the seeker password fallback uses /api/auth/password/* and never calls /api/auth/workos/email-code/*", async () => {
     const calls: Array<[string, unknown]> = [];
     vi.stubGlobal("fetch", vi.fn(async (url: string, init: { body: string }) => { calls.push([url, JSON.parse(init.body)]); return { ok: true, status: 200, json: async () => ({ ok: true, step: "signed_in", redirectTo: "/explore" }) }; }));
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign, search: "" });
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Continue with email/ }));
+    expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
+    fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.queryByRole("button", { name: /Send sign-in code/ })).toBeNull();
     fireEvent.change(screen.getByLabelText("Email address"), { target: { value: " Asha@Gmail.com " } });
     fireEvent.change(screen.getByLabelText("Password"), { target: { value: "correct horse 1" } });
@@ -75,7 +81,7 @@ describe("login rule: job seeker", () => {
     expect(calls.every(([url]) => !url.startsWith("/api/auth/workos/email-code/"))).toBe(true);
     const seekerSource = readFileSync("client/src/components/SeekerSignIn.tsx", "utf8") + readdirSync("client/src/components/seeker-sign-in").map(file => readFileSync(`client/src/components/seeker-sign-in/${file}`, "utf8")).join("\n");
     expect(seekerSource).not.toContain("/api/auth/workos/email-code/");
-    // D-049 / D-078 ruling 2: no six-digit code of any kind for seekers, WorkOS's included.
+    // The retained legacy password implementation never uses a six-digit code, WorkOS's included.
     expect(seekerSource).not.toMatch(/one-time-code|\/api\/auth\/password\/verify-email|Six-digit code/);
   });
 });
@@ -125,18 +131,52 @@ describe("login rule: referrer", () => {
     expect(document.querySelector("input[type=password]")).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
     expect(screen.queryByRole("link", { name: /Forgot password/ })).toBeNull();
-    for (const file of ["pages/ReferrerSetup.tsx", "pages/ReferrerHome.tsx", "pages/ReferrerImpact.tsx", "pages/Verify.tsx", "pages/Referrer.tsx", "pages/MyCompanyInbox.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "lib/referrerSignIn.ts", "pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "pages/goal/sign-in/GoalReferrerCodeForm.tsx"]) {
+    for (const file of ["pages/ReferrerSetup.tsx", "pages/ReferrerHome.tsx", "pages/ReferrerImpact.tsx", "pages/Verify.tsx", "pages/Referrer.tsx", "pages/MyCompanyInbox.tsx", "pages/ReferDoor.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "lib/referrerSignIn.ts", "pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "pages/goal/sign-in/GoalReferrerCodeForm.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/\/api\/auth\/password|type="password"|forgot-password/);
     }
   });
 
   it("no referrer-facing page opens the full AuthKit sign-in (SignInButton / openSignIn)", () => {
-    for (const file of ["ReferrerSetup", "ReferrerHome", "ReferrerImpact", "Verify", "Referrer", "MyCompanyInbox"]) {
+    for (const file of ["ReferrerSetup", "ReferrerHome", "ReferrerImpact", "Verify", "Referrer", "MyCompanyInbox", "ReferDoor"]) {
       const source = readFileSync(`client/src/pages/${file}.tsx`, "utf8");
       expect(source, `${file}.tsx must use referrerSignInHref / the OTP dialog`).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
+    // REFER-door (D-511): the door adds no second way in - its one commit is the existing
+    // work-email sign-in, and its components never reach a personal, social or password route.
+    for (const file of ["pages/ReferDoor.tsx", "components/refer/PolicyCheck.tsx", "components/refer/RequestArt.tsx", "components/refer/ReferDoorBand.tsx", "components/refer/MeritArt.tsx"]) {
+      expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
+    }
+    expect(readFileSync("client/src/components/refer/PolicyCheck.tsx", "utf8")).toContain("referrerSignInHref");
     for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
+    }
+  });
+
+  // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
+  it("D-510: Google One Tap and FedCM are seeker-only, never on a referrer surface", async () => {
+    const sources = (readdirSync("client/src", { recursive: true }) as string[])
+      .filter(file => /\.(ts|tsx)$/.test(file) && !/\.test\.(ts|tsx)$/.test(file))
+      .map(file => ({ file: file.split("\\").join("/"), source: readFileSync(`client/src/${file}`, "utf8") }));
+    for (const { file, source } of sources) {
+      if (/google\.accounts\.id|use_fedcm_for_prompt|accounts\.google\.com\/gsi\/client/.test(source)) {
+        expect(file, "Google One Tap / FedCM belongs only in the device-prompt coordinator").toBe("components/auth/DeviceAutoPrompt.tsx");
+      }
+    }
+    const memory = (): DevicePromptStorageLike => { const entries = new Map<string, string>(); return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } }; };
+    for (const input of [
+      { pathname: "/refer", search: "", activeIntent: undefined },
+      { pathname: "/referrer-home", search: "", activeIntent: undefined },
+      { pathname: "/sign-in", search: "?intent=referrer", activeIntent: undefined },
+      { pathname: "/sign-in", search: "", activeIntent: "referrer" as const },
+    ]) {
+      const runGoogle = vi.fn(async () => {});
+      const storage = createDevicePromptStorage({ sessionStorage: memory(), localStorage: memory() });
+      const result = await maybeRunDeviceAutoPrompt({
+        authLoaded: true, signedIn: false, requestInProgress: false, origin: "https://skipwait.me", now: Date.UTC(2026, 11, 15),
+        ...input, storage, enabled: async () => true, runGoogle,
+      });
+      expect(result).toBe("attempted");
+      expect(runGoogle).not.toHaveBeenCalled();
     }
   });
 });

@@ -1,0 +1,45 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { ReferrerConversation, type ReferrerConversationProps } from "./ReferrerConversation";
+
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "77", getToken: async () => null }),
+  useUser: () => ({ user: { fullName: "Asha Rao", primaryEmailAddress: { emailAddress: "asha@example.com" } } }),
+}));
+vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "verified", access: { verified: true } }) }));
+// Deliberately return cached seeker data even when the hook is disabled: the shell must hide it.
+vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => ({ state: "ready", count: 3 }) }));
+vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="button">Account menu</button> }));
+vi.mock("wouter", () => ({
+  useLocation: () => ["/conversation/601"],
+  Link: ({ children, href }: { children: React.ReactNode; href: string }) => <a href={href}>{children}</a>,
+}));
+
+const props: ReferrerConversationProps = {
+  request: { id: 601, title: "Platform Engineer", pitch: "I build reliable systems.", candidateName: null, targetRoleUrl: null, companyDomain: "example.com", companyName: "Example Works", companyInitials: "EW", jobFunction: "Engineering", status: "pending", referrerId: null, referrerMessage: null, createdAt: null, attachments: [], attachmentCount: 0 },
+  role: "referrer-pending", viewerId: 77, failure: "", loading: false,
+  onReload: vi.fn(), returnPath: "/inbox", passed: false, ownName: null,
+  messages: [], messageError: "", referenceId: null, canMessage: false,
+  draft: "", setDraft: vi.fn(), sending: false, onSend: vi.fn(),
+  onAccept: async () => {}, onPass: async () => {}, onMarkReferred: async () => {},
+  onExtendReferredDeadline: async () => {}, onStepBack: async () => {},
+};
+afterEach(cleanup);
+
+describe("D-467 referrer conversation allowance", () => {
+  it.each(["/inbox", "/queue"])("hides cached seeker allowance on loaded and loading conversations from %s", returnPath => {
+    for (const loading of [false, true]) {
+      const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+      render(<QueryClientProvider client={client}><ReferrerConversation {...props} returnPath={returnPath} request={loading ? null : props.request} loading={loading} /></QueryClientProvider>);
+      const shell = screen.getByTestId("goal-shell");
+      expect(within(shell).queryAllByTestId("goal-credits-pill")).toHaveLength(0);
+      expect(within(shell).queryByRole("link", { name: /Open plan details/ })).toBeNull();
+      expect(within(shell).getByRole("link", { name: "Alerts" })).toBeTruthy();
+      if (loading) expect(screen.getByRole("status").textContent).toContain("Opening this private thread");
+      else expect(screen.getByRole("button", { name: "Accept & connect" })).toBeTruthy();
+      cleanup();
+    }
+  });
+});

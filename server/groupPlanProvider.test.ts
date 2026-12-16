@@ -1,0 +1,529 @@
+import { afterEach, describe, expect, it, vi } from "vitest";
+import type { ProviderComponent } from "../shared/groupPlanPayment";
+import {
+  createGroupCheckoutPages, groupCheckoutRequestSchema, groupHostedPageBindingSchema, groupIdempotencyKey,
+  groupPageForm, planGroupCheckout, retrieveGroupCheckoutPage, retrieveGroupInvoice, retrieveGroupSubscription,
+  type GroupCheckoutRequest, type GroupHostedPageBinding,
+} from "./groupPlanProvider";
+
+const credentials = { site: "fixture-test", environment: "test" as const, apiKey: "fixture-key" };
+const orderId = "00000000-0000-4000-8000-000000000001";
+const otherId = "00000000-0000-4000-8000-000000000002";
+const component: ProviderComponent = {
+  version: 1, id: "00000000-0000-4000-8000-000000000003", orderId,
+  site: credentials.site, environment: "test", purpose: "referrals", kind: "one_time",
+  itemPriceId: "skipwait_extra_referrals_mid-INR", quantity: 2, amount: 900, currency: "INR",
+  state: "pending", idempotencyKey: "a".repeat(64), providerCustomerId: "buyer_1",
+  providerPageId: null, providerInvoiceId: null, providerSubscriptionId: null,
+  termStart: null, termEnd: null, paidAt: null,
+  createdAt: "2026-11-27T00:00:00.000Z", updatedAt: "2026-11-27T00:00:00.000Z",
+};
+const second: ProviderComponent = { ...component, id: otherId, itemPriceId: "another-charge-INR", idempotencyKey: "b".repeat(64) };
+const order: GroupCheckoutRequest = {
+  site: credentials.site, environment: "test", orderId, policyVersion: "policy-2026-11-27",
+  currency: "INR", components: [component], discountAmount: 100, checkoutIntentId: "gp_intent_1",
+  billingCountry: "IN", customer: { id: "buyer_1", email: "buyer@example.com", firstName: "Fixture", lastName: "Buyer" },
+  redirectUrl: "https://skipwait.me/groups?payment=pending", cancelUrl: "https://skipwait.me/groups?payment=cancelled",
+};
+const hosted = { id: "hp_fixture", url: "https://fixture-test.chargebee.com/pages/v4/hp_fixture/checkout" };
+const response = () => new Response(JSON.stringify({ hosted_page: hosted }), { status: 200 });
+function stubProvider(reply: () => Response | Promise<Response> = response) {
+  const seen: { url: string; headers: Headers; form: URLSearchParams; signal: AbortSignal | null | undefined }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+    seen.push({ url: String(url), headers: new Headers(init?.headers), form: new URLSearchParams(String(init?.body)), signal: init?.signal });
+    return reply();
+  }));
+  return seen;
+}
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+describe("shared immutable checkout boundary", () => {
+  const invalid: { label: string; input: unknown }[] = [
+    { label: "unknown order key", input: { ...order, recipients: ["private@example.com"] } },
+    { label: "unknown component key", input: { ...order, components: [{ ...component, recipient: "private" }] } },
+    { label: "unknown customer key", input: { ...order, customer: { ...order.customer, candidateId: "private" } } },
+    ...[0, -1, 1.5, 4_294_967_296].map(quantity => ({ label: `quantity ${quantity}`, input: { ...order, components: [{ ...component, quantity }] } })),
+    ...[0, -1, 1.5, Number.MAX_SAFE_INTEGER + 1].map(amount => ({ label: `amount ${amount}`, input: { ...order, components: [{ ...component, amount }] } })),
+    ...[-1, 0.5, Number.MAX_SAFE_INTEGER + 1].map(discountAmount => ({ label: `discount ${discountAmount}`, input: { ...order, discountAmount } })),
+    { label: "aggregate overflow", input: { ...order, components: [{ ...component, amount: Number.MAX_SAFE_INTEGER }, second] } },
+    { label: "blank intent", input: { ...order, checkoutIntentId: "  " } },
+    { label: "unsafe intent", input: { ...order, checkoutIntentId: "intent\r\nprivate" } },
+    { label: "blank item", input: { ...order, components: [{ ...component, itemPriceId: " " }] } },
+    { label: "unsafe item", input: { ...order, components: [{ ...component, itemPriceId: "x\nprivate" }] } },
+    { label: "noncanonical item", input: { ...order, components: [{ ...component, itemPriceId: component.itemPriceId + "\n" }] } },
+    { label: "noncanonical component customer", input: { ...order, components: [{ ...component, providerCustomerId: "buyer_1 " }] } },
+    { label: "unsafe policy", input: { ...order, policyVersion: "policy\n" } },
+    { label: "empty components", input: { ...order, components: [] } },
+    { label: "item length overflow", input: { ...order, components: [{ ...component, itemPriceId: "x".repeat(101) }] } },
+    { label: "blank customer", input: { ...order, customer: { id: " " } } },
+    { label: "missing customer", input: { ...order, customer: undefined } },
+    { label: "customer length overflow", input: { ...order, customer: { id: "x".repeat(51) } } },
+    { label: "unsafe customer", input: { ...order, customer: { id: "buyer_1\n" } } },
+    { label: "blank name", input: { ...order, customer: { ...order.customer, firstName: " " } } },
+    { label: "unsafe name", input: { ...order, customer: { ...order.customer, lastName: "Buyer\nprivate" } } },
+    { label: "empty email", input: { ...order, customer: { ...order.customer, email: "" } } },
+    { label: "unsafe site", input: { ...order, site: "fixture.test" } },
+    { label: "site overflow", input: { ...order, site: "a".repeat(51) } },
+    { label: "wrong component site", input: { ...order, components: [{ ...component, site: "other" }] } },
+    { label: "wrong component environment", input: { ...order, components: [{ ...component, environment: "live" }] } },
+    { label: "wrong order", input: { ...order, components: [{ ...component, orderId: otherId }] } },
+    { label: "wrong currency", input: { ...order, components: [{ ...component, currency: "USD" }] } },
+    { label: "wrong billing route", input: { ...order, billingCountry: "INTL" } },
+    { label: "wrong customer", input: { ...order, components: [{ ...component, providerCustomerId: "other" }] } },
+    { label: "duplicate component", input: { ...order, components: [component, { ...second, id: component.id }] } },
+    { label: "duplicate item", input: { ...order, components: [component, { ...second, itemPriceId: component.itemPriceId }] } },
+    { label: "duplicate component key", input: { ...order, components: [component, { ...second, idempotencyKey: component.idempotencyKey }] } },
+    { label: "invalid component key", input: { ...order, components: [{ ...component, idempotencyKey: " " }] } },
+    { label: "already opened component", input: { ...order, components: [{ ...component, providerPageId: "hp_existing" }] } },
+    { label: "settled state", input: { ...order, components: [{ ...component, state: "cancelled" }] } },
+    { label: "unsafe return", input: { ...order, redirectUrl: "javascript:private" } },
+    { label: "URL credentials", input: { ...order, cancelUrl: "https://private:secret@skipwait.me/groups" } },
+  ];
+  it.each(invalid)("rejects $label before HTTP and direct serialization", async ({ input }) => {
+    const seen = stubProvider();
+    expect(groupCheckoutRequestSchema.safeParse(input).success).toBe(false);
+    await expect(createGroupCheckoutPages(credentials, input as GroupCheckoutRequest)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(() => groupPageForm(input as GroupCheckoutRequest, credentials.site)).toThrow();
+    expect(seen).toHaveLength(0);
+  });
+  it.each([undefined, null, "", "  "])("has a typed missing-policy refusal (%s)", async policyVersion => {
+    const seen = stubProvider();
+    await expect(createGroupCheckoutPages(credentials, { ...order, policyVersion })).rejects.toMatchObject({ code: "policy_unresolved" });
+    expect(() => groupPageForm({ ...order, policyVersion }, credentials.site)).toThrowError(expect.objectContaining({ code: "policy_unresolved" }));
+    expect(() => groupIdempotencyKey({ ...order, policyVersion }, credentials.site)).toThrowError(expect.objectContaining({ code: "policy_unresolved" }));
+    expect(seen).toHaveLength(0);
+  });
+  it("rejects wrong configured site/environment and blank credentials before HTTP", async () => {
+    const seen = stubProvider();
+    await expect(createGroupCheckoutPages({ ...credentials, site: "other" }, order)).rejects.toMatchObject({ code: "wrong_site" });
+    await expect(createGroupCheckoutPages({ ...credentials, environment: "live" }, order)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(createGroupCheckoutPages({ ...credentials, apiKey: " " }, order)).rejects.toMatchObject({ code: "invalid_input" });
+    expect(seen).toHaveLength(0);
+  });
+});
+
+describe("documented support boundary", () => {
+  const recurring: ProviderComponent = { ...component, purpose: "plan", kind: "recurring", itemPriceId: "skipwait_mid_to_senior_monthly-INR" };
+  it.each<{ components: ProviderComponent[] }>([
+    { components: [recurring] }, { components: [{ ...recurring, quantity: 2 }] },
+    { components: [recurring, { ...second, purpose: "plan", kind: "recurring" }] },
+    { components: [recurring, second] }, { components: [{ ...component, purpose: "plan" }] },
+  ])("refuses recurring seats, mixed bands, additions and disguised one-time plans (%j)", async ({ components }) => {
+    const input = { ...order, components };
+    const seen = stubProvider();
+    expect(() => planGroupCheckout(input, credentials.site)).toThrowError(expect.objectContaining({ code: "unsupported_composition" }));
+    expect(() => groupPageForm(input, credentials.site)).toThrowError(expect.objectContaining({ code: "unsupported_composition" }));
+    expect(() => groupIdempotencyKey(input, credentials.site)).toThrowError(expect.objectContaining({ code: "unsupported_composition" }));
+    await expect(createGroupCheckoutPages(credentials, input)).rejects.toMatchObject({ code: "unsupported_composition" });
+    expect(seen).toHaveLength(0);
+  });
+});
+
+describe("one supported one-time page", () => {
+  it("pins every documented form field, applies one discount, and returns expected receipt bindings, not payment proof", async () => {
+    const seen = stubProvider(), timeout = vi.spyOn(AbortSignal, "timeout");
+    const input = { ...order, components: [component, second] };
+    const plan = planGroupCheckout(input, credentials.site);
+    expect(plan.pages).toHaveLength(1);
+    expect(plan.requiresSeparatePages).toBe(false);
+    const pages = await createGroupCheckoutPages(credentials, input);
+    expect(pages).toEqual([{ kind: "one_time", hostedPageId: hosted.id, checkoutUrl: hosted.url,
+      site: credentials.site, environment: "test", orderId, expectedProviderCustomerId: "buyer_1",
+      componentIds: [component.id, second.id], idempotencyKey: groupIdempotencyKey(input, credentials.site) }]);
+    expect(seen).toHaveLength(1);
+    expect(seen[0].url).toBe("https://fixture-test.chargebee.com/api/v2/hosted_pages/checkout_one_time_for_items");
+    expect(seen[0].headers.get("chargebee-idempotency-key")).toBe(plan.pages[0].idempotencyKey);
+    expect(timeout).toHaveBeenCalledWith(25_000);
+    expect(seen[0].signal).toBeInstanceOf(AbortSignal);
+    expect([...seen[0].form]).toEqual([
+      ["item_prices[item_price_id][0]", component.itemPriceId], ["item_prices[quantity][0]", "2"],
+      ["item_prices[item_price_id][1]", second.itemPriceId], ["item_prices[quantity][1]", "2"],
+      ["currency_code", "INR"], ["discounts[apply_on][0]", "invoice_amount"], ["discounts[amount][0]", "100"],
+      ["customer[id]", "buyer_1"], ["customer[email]", "buyer@example.com"], ["customer[first_name]", "Fixture"],
+      ["customer[last_name]", "Buyer"], ["billing_address[country]", "IN"],
+      ["redirect_url", order.redirectUrl], ["cancel_url", order.cancelUrl], ["pass_thru_content", order.checkoutIntentId],
+    ]);
+  });
+  it("supports USD one-time items, zero discount and shared positive quantity bounds without inventing a subscription", () => {
+    const input: GroupCheckoutRequest = { ...order, currency: "USD", billingCountry: "INTL", discountAmount: 0,
+      components: [{ ...component, currency: "USD", quantity: 4_294_967_295 }] };
+    const form = groupPageForm(input, credentials.site);
+    expect(form.get("currency_code")).toBe("USD");
+    expect(form.get("item_prices[quantity][0]")).toBe("4294967295");
+    expect([...form.keys()].some(key => key.startsWith("discounts") || key.startsWith("subscription_items"))).toBe(false);
+    expect(form.has("billing_address[country]")).toBe(false);
+  });
+});
+
+describe("immutable intent replay", () => {
+  it("has deterministic bounded non-PII keys, independent of mutable state and object key order", () => {
+    const input = { ...order, checkoutIntentId: "gp_" + "a".repeat(180) };
+    const key = groupIdempotencyKey(input, credentials.site);
+    expect(key).toMatch(/^group-[a-f0-9]{64}$/);
+    expect(key.length).toBeLessThanOrEqual(100);
+    expect(groupIdempotencyKey({ ...input, components: [{ ...component, state: "creating_checkout", updatedAt: "2026-11-28T00:00:00.000Z" }] }, credentials.site)).toBe(key);
+    expect(groupIdempotencyKey({ ...input, customer: { lastName: "Buyer", firstName: "Fixture", email: "buyer@example.com", id: "buyer_1" } }, credentials.site)).toBe(key);
+    expect(groupIdempotencyKey({ ...input, checkoutIntentId: "gp_" + "a".repeat(179) + "b" }, credentials.site)).not.toBe(key);
+  });
+  it.each([
+    { ...order, checkoutIntentId: "gp_intent_2" }, { ...order, policyVersion: "policy-2" },
+    { ...order, discountAmount: 99 }, { ...order, redirectUrl: "https://skipwait.me/other" },
+    { ...order, cancelUrl: "https://skipwait.me/other" }, { ...order, customer: { ...order.customer, firstName: "Changed" } },
+    { ...order, components: [{ ...component, quantity: 3 }] }, { ...order, components: [{ ...component, amount: 901 }] },
+    { ...order, components: [{ ...component, id: otherId }] }, { ...order, components: [{ ...component, idempotencyKey: "c".repeat(64) }] },
+    { ...order, components: [{ ...component, itemPriceId: "another-charge-INR" }] },
+    { ...order, orderId: otherId, components: [{ ...component, orderId: otherId }] },
+    { ...order, customer: { id: "buyer_2" }, components: [{ ...component, providerCustomerId: "buyer_2" }] },
+    { ...order, site: "other", components: [{ ...component, site: "other" }] },
+    { ...order, environment: "live" as const, components: [{ ...component, environment: "live" as const }] },
+    { ...order, currency: "USD" as const, billingCountry: "INTL" as const, components: [{ ...component, currency: "USD" as const }] },
+  ])("changes its key when a bound immutable input changes", input => {
+    expect(groupIdempotencyKey(input, input.site)).not.toBe(groupIdempotencyKey(order, credentials.site));
+  });
+  it("makes no automatic retry after a lost response; an explicit same-intent retry uses the original key", async () => {
+    const reply = vi.fn<() => Response | Promise<Response>>().mockRejectedValueOnce(new Error("private upstream detail")).mockImplementation(response);
+    const seen = stubProvider(reply);
+    await expect(createGroupCheckoutPages(credentials, order)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(seen).toHaveLength(1);
+    const first = await createGroupCheckoutPages(credentials, order), replay = await createGroupCheckoutPages(credentials, order);
+    expect(first).toEqual(replay);
+    expect(seen.map(call => call.headers.get("chargebee-idempotency-key"))).toEqual(Array(3).fill(groupIdempotencyKey(order, credentials.site)));
+    expect(seen[0].form.toString()).toBe(seen[1].form.toString());
+  });
+});
+
+describe("provider response and failure safety", () => {
+  it.each([
+    { id: "", url: hosted.url }, { ...hosted, url: "not-a-url" },
+    { ...hosted, url: "http://fixture-test.chargebee.com/pages/checkout" },
+    { ...hosted, url: "https://other.chargebee.com/pages/checkout" },
+    { ...hosted, url: "https://fixture-test.chargebee.com.evil.example/pages/checkout" },
+    { ...hosted, url: "https://fixture-test.chargebee.com:444/pages/checkout" },
+    { ...hosted, url: "https://private:secret@fixture-test.chargebee.com/pages/checkout" },
+  ])("refuses malformed/wrong-origin hosted pages (%j)", async hosted_page => {
+    stubProvider(() => new Response(JSON.stringify({ hosted_page }), { status: 200 }));
+    await expect(createGroupCheckoutPages(credentials, order)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+  });
+  it("does not expose submitted PII through provider error messages, codes or causes", async () => {
+    stubProvider(() => new Response(JSON.stringify({ api_error_code: order.customer.email, error_code: "private", message: JSON.stringify(order) }), { status: 429 }));
+    const error = await createGroupCheckoutPages(credentials, order).catch(error => error);
+    expect(error).toMatchObject({ code: "provider_error", status: 429 });
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(order.customer.email);
+    expect(error.cause).toBeUndefined();
+  });
+  it("surfaces timeout with no retry and no provider detail", async () => {
+    const seen = stubProvider(() => { throw new DOMException("private submitted data", "TimeoutError"); });
+    await expect(createGroupCheckoutPages(credentials, order)).rejects.toMatchObject({ code: "provider_timeout" });
+    expect(seen).toHaveLength(1);
+  });
+});
+
+const hostedPageId = "hp_fixture";
+const invoiceId = "inv_fixture_1";
+const subscriptionId = "sub_fixture_1";
+const pageUrl = "https://fixture-test.chargebee.com/pages/v4/hp_fixture/checkout";
+const binding: GroupHostedPageBinding = {
+  site: credentials.site, environment: "test", orderId, hostedPageId, checkoutIntentId: order.checkoutIntentId,
+};
+type Json = Record<string, unknown>;
+const hostedPage = (over: Json = {}): { hosted_page: Json } => ({ hosted_page: {
+  id: hostedPageId, type: "checkout_one_time", state: "succeeded", url: pageUrl,
+  pass_thru_content: order.checkoutIntentId, expires_at: 1_700_010_800, created_at: 1_700_000_000,
+  resource_version: 1_700_000_100_000,
+  content: { customer: { id: "buyer_1", email: "private@example.com" }, invoice: { id: invoiceId, email: "private@example.com" } },
+  ...over,
+} });
+const invoiceFixture = (over: Json = {}): { invoice: Json } => ({ invoice: {
+  id: invoiceId, customer_id: "buyer_1", subscription_id: null, status: "paid", currency_code: "INR",
+  total: 900, amount_paid: 900, amount_due: 0, paid_at: 1_700_000_500, resource_version: 1_700_000_500_000,
+  customer: { email: "private@example.com" },
+  line_items_next_offset: null,
+  line_items: [{ id: "li_fixture_1", entity_id: "skipwait_extra_referrals_mid-INR", entity_type: "charge_item_price",
+    quantity: 2, amount: 900, unit_amount: 450, discount_amount: 100, tax_amount: 0, pricing_model: "flat_fee",
+    date_from: 1_700_000_000, date_to: 1_700_000_000, subscription_id: null, customer_id: "buyer_1", private_note: "private" }],
+  ...over,
+} });
+const lineItemFixture = (over: Json = {}): Json => ({
+  id: "li_fixture_1", entity_id: "skipwait_extra_referrals_mid-INR", entity_type: "charge_item_price",
+  quantity: 2, amount: 900, unit_amount: 450, discount_amount: 100, tax_amount: 0, pricing_model: "flat_fee",
+  date_from: 1_700_000_000, date_to: 1_700_000_000, subscription_id: null, customer_id: "buyer_1", ...over,
+});
+const subscriptionFixture = (over: Json = {}): { subscription: Json } => ({ subscription: {
+  id: subscriptionId, customer_id: "buyer_1", status: "active", currency_code: "INR",
+  current_term_start: 1_700_000_000, current_term_end: 1_702_592_000, next_billing_at: 1_702_592_000,
+  resource_version: 1_700_000_000_000,
+  subscription_items: [{ item_price_id: "skipwait_mid_to_senior_monthly-INR", item_type: "plan", quantity: 1, amount: 89900,
+    current_term_start: 1_700_000_000, current_term_end: 1_702_592_000, private_note: "private" }],
+  ...over,
+} });
+function routeProvider(routes: Record<string, () => Response | Promise<Response>>) {
+  const seen: { method: string; path: string; search: string; headers: Headers; signal: AbortSignal | null | undefined; body: string }[] = [];
+  vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
+    const parsed = new URL(String(url));
+    const path = parsed.pathname.replace("/api/v2", "");
+    seen.push({ method: init?.method ?? "GET", path, search: parsed.search, headers: new Headers(init?.headers), signal: init?.signal, body: String(init?.body ?? "") });
+    const reply = routes[path];
+    return reply ? reply() : new Response(JSON.stringify({ message: "unexpected path" }), { status: 404 });
+  }));
+  return seen;
+}
+
+describe("provider progress and recovery readers", () => {
+  it("validates the stored page binding and read credentials before HTTP", async () => {
+    const seen = routeProvider({});
+    const invalidBindings: unknown[] = [
+      undefined, null, "page",
+      { ...binding, hostedPageId: "" }, { ...binding, hostedPageId: "hp_fixture " }, { ...binding, hostedPageId: "x".repeat(71) },
+      { ...binding, orderId: "not-a-uuid" }, { ...binding, checkoutIntentId: " " },
+      { ...binding, checkoutIntentId: "intent\nprivate" }, { ...binding, extra: "private" },
+      { ...binding, site: "Fixture_bad" }, { ...binding, environment: "prod" },
+    ];
+    for (const input of invalidBindings) {
+      expect(groupHostedPageBindingSchema.safeParse(input).success).toBe(false);
+      await expect(retrieveGroupCheckoutPage(credentials, input as GroupHostedPageBinding)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    await expect(retrieveGroupCheckoutPage({ ...credentials, site: "other" }, binding)).rejects.toMatchObject({ code: "wrong_site" });
+    await expect(retrieveGroupCheckoutPage({ ...credentials, environment: "live" }, binding)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(retrieveGroupCheckoutPage({ ...credentials, apiKey: " " }, binding)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(retrieveGroupInvoice({ ...credentials, site: "Bad_Site" }, invoiceId)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(retrieveGroupSubscription({ ...credentials, apiKey: "" }, subscriptionId)).rejects.toMatchObject({ code: "invalid_input" });
+    for (const id of ["", " ", "id\nprivate", "x".repeat(51)]) {
+      await expect(retrieveGroupInvoice(credentials, id)).rejects.toMatchObject({ code: "invalid_input" });
+      await expect(retrieveGroupSubscription(credentials, id)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("recovers a succeeded one-time page and its invoice facts from provider truth without provider PII", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const seen = routeProvider({
+      [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage())),
+      [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture({ subscription_id: "sub_fixture_1" }))),
+    });
+    const result = await retrieveGroupCheckoutPage(credentials, binding, new Date("2026-11-27T00:00:00.000Z"));
+    expect(result).toEqual({
+      site: credentials.site, environment: "test", orderId, hostedPageId, checkoutIntentId: order.checkoutIntentId,
+      pageType: "checkout_one_time", state: "succeeded", expiresAt: new Date(1_700_010_800_000), checkoutUrl: pageUrl,
+      canResume: false, providerCustomerId: "buyer_1",
+      invoice: { invoiceId, customerId: "buyer_1", subscriptionId: "sub_fixture_1", status: "paid", currency: "INR",
+        total: 900, amountPaid: 900, amountDue: 0, paidAt: new Date(1_700_000_500_000),
+        resourceVersion: 1_700_000_500_000, paid: true, lineItemsNextOffset: null,
+        lineItems: [{ lineItemId: "li_fixture_1", entityId: "skipwait_extra_referrals_mid-INR", entityType: "charge_item_price",
+          quantity: 2, amount: 900, unitAmount: 450, discountAmount: 100, taxAmount: 0, pricingModel: "flat_fee",
+          dateFrom: new Date(1_700_000_000_000), dateTo: new Date(1_700_000_000_000), subscriptionId: null }] },
+    });
+    expect(seen.map(call => [call.method, call.path, call.search, call.signal instanceof AbortSignal, call.body])).toEqual([
+      ["GET", `/hosted_pages/${hostedPageId}`, "", true, ""], ["GET", `/invoices/${invoiceId}`, "?line_items_limit=300", true, ""],
+    ]);
+    expect(timeout).toHaveBeenCalledWith(8_000);
+    expect(JSON.stringify(result)).not.toContain("private@example.com");
+  });
+
+  it("reopens an unexpired page, stops offering it on expiry/cancel and does not invent an invoice", async () => {
+    let seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({ state: "created", content: {} }))) });
+    expect(await retrieveGroupCheckoutPage(credentials, binding, new Date(1_700_010_799 * 1000))).toMatchObject({
+      state: "created", checkoutUrl: pageUrl, canResume: true, invoice: null, providerCustomerId: null,
+    });
+    expect(await retrieveGroupCheckoutPage(credentials, binding, new Date(1_700_010_801 * 1000))).toMatchObject({
+      state: "created", canResume: false,
+    });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`, `/hosted_pages/${hostedPageId}`]);
+
+    seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({ state: "requested", content: undefined }))) });
+    expect(await retrieveGroupCheckoutPage(credentials, binding, new Date(1_700_000_000 * 1000))).toMatchObject({
+      state: "requested", checkoutUrl: pageUrl, canResume: true, invoice: null,
+    });
+
+    seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({ state: "cancelled", content: {} }))) });
+    expect(await retrieveGroupCheckoutPage(credentials, binding)).toMatchObject({ state: "cancelled", invoice: null, canResume: false });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`]);
+
+    seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage({ content: { customer: { id: "buyer_1" } } }))) });
+    expect(await retrieveGroupCheckoutPage(credentials, binding)).toMatchObject({
+      state: "succeeded", invoice: null, providerCustomerId: "buyer_1", canResume: false,
+    });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`]);
+  });
+
+  it.each([
+    { label: "another checkout intent", body: hostedPage({ pass_thru_content: "gp_other" }) },
+    { label: "missing checkout intent", body: hostedPage({ pass_thru_content: null }) },
+  ])("refuses a page bound to $label without reading an invoice", async ({ body }) => {
+    const seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupCheckoutPage(credentials, binding)).rejects.toMatchObject({ code: "binding_mismatch" });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`]);
+  });
+
+  it.each([
+    { label: "another page id", body: hostedPage({ id: "hp_other" }) },
+    { label: "another hosted page type", body: hostedPage({ type: "checkout_new" }) },
+    { label: "an undocumented page state", body: hostedPage({ state: "paid" }) },
+    { label: "a wrong-origin page URL", body: hostedPage({ url: "https://other.chargebee.com/pages/v4/hp_fixture/checkout" }) },
+    { label: "an insecure page URL", body: hostedPage({ url: "http://fixture-test.chargebee.com/pages/checkout" }) },
+    { label: "a malformed embedded invoice", body: hostedPage({ content: { invoice: { total: 900 } } }) },
+    { label: "a negative expiry", body: hostedPage({ expires_at: -1 }) },
+    { label: "a missing hosted_page", body: {} },
+  ])("refuses malformed provider page data ($label)", async ({ body }) => {
+    const seen = routeProvider({ [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupCheckoutPage(credentials, binding)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+    expect(seen).toHaveLength(1);
+  });
+
+  it.each([
+    { label: "paid in full", over: {}, paid: true },
+    { label: "paid with extra transaction amount", over: { amount_paid: 950 }, paid: true },
+    { label: "payment_due", over: { status: "payment_due", amount_paid: 0, amount_due: 900 }, paid: false },
+    { label: "posted", over: { status: "posted", amount_paid: 0, amount_due: 900 }, paid: false },
+    { label: "not_paid", over: { status: "not_paid", amount_paid: 0, amount_due: 900 }, paid: false },
+    { label: "voided", over: { status: "voided", amount_paid: 0, amount_due: 0 }, paid: false },
+    { label: "pending", over: { status: "pending", amount_paid: 0, amount_due: 900 }, paid: false },
+    { label: "paid status with an amount due", over: { amount_due: 100 }, paid: false },
+    { label: "paid status with a short amount", over: { amount_paid: 800 }, paid: false },
+    { label: "a zero-total invoice", over: { total: 0, amount_paid: 0 }, paid: false },
+  ])("projects invoice payment facts without settling ($label)", async ({ over, paid }) => {
+    const body = invoiceFixture(over);
+    const row = body.invoice as { status: string; total: number; amount_paid: number; amount_due: number; paid_at: number; subscription_id: string | null };
+    const seen = routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(body)) });
+    const result = await retrieveGroupInvoice(credentials, invoiceId);
+    expect(result).toMatchObject({
+      invoiceId, customerId: "buyer_1", subscriptionId: row.subscription_id, status: row.status, currency: "INR",
+      total: row.total, amountPaid: row.amount_paid, amountDue: row.amount_due, paidAt: new Date(row.paid_at * 1000), paid,
+    });
+    expect(seen.map(call => [call.method, call.path])).toEqual([["GET", `/invoices/${invoiceId}`]]);
+    expect(JSON.stringify(result)).not.toContain("private@example.com");
+  });
+
+  it("projects invoice line items with item-price, quantity, amount and pagination facts", async () => {
+    const offset = "[\"1700000000000\",\"li_prev\"]";
+    const seen = routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture({
+      line_items_next_offset: "[\"1700000500000\",\"li_next\"]",
+    }))) });
+    const result = await retrieveGroupInvoice(credentials, invoiceId, offset);
+    expect(result.lineItems).toEqual([{
+      lineItemId: "li_fixture_1", entityId: "skipwait_extra_referrals_mid-INR", entityType: "charge_item_price",
+      quantity: 2, amount: 900, unitAmount: 450, discountAmount: 100, taxAmount: 0, pricingModel: "flat_fee",
+      dateFrom: new Date(1_700_000_000_000), dateTo: new Date(1_700_000_000_000), subscriptionId: null,
+    }]);
+    expect(result.lineItemsNextOffset).toBe("[\"1700000500000\",\"li_next\"]");
+    expect(seen).toHaveLength(1);
+    expect(seen[0].path).toBe(`/invoices/${invoiceId}`);
+    const query = new URLSearchParams(seen[0].search);
+    expect(query.get("line_items_limit")).toBe("300");
+    expect(query.get("line_items_offset")).toBe(offset);
+    expect(JSON.stringify(result)).not.toContain("private");
+
+    const defaults = routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture())) });
+    expect((await retrieveGroupInvoice(credentials, invoiceId)).lineItemsNextOffset).toBeNull();
+    expect(defaults[0].search).toBe("?line_items_limit=300");
+  });
+
+  it("refuses invalid invoice line-item offsets before HTTP", async () => {
+    const seen = routeProvider({});
+    for (const offset of ["", " ", "offset\nprivate", "x".repeat(1001)]) {
+      await expect(retrieveGroupInvoice(credentials, invoiceId, offset)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it.each([
+    { label: "a missing invoice", body: {} },
+    { label: "another invoice id", body: invoiceFixture({ id: "inv_other" }) },
+    { label: "an undocumented status", body: invoiceFixture({ status: "partly_paid" }) },
+    { label: "a negative total", body: invoiceFixture({ total: -1 }) },
+    { label: "a fractional amount", body: invoiceFixture({ amount_paid: 1.5 }) },
+    { label: "an overflowing amount", body: invoiceFixture({ amount_due: Number.MAX_SAFE_INTEGER + 1 }) },
+    { label: "a non-plan currency", body: invoiceFixture({ currency_code: "EUR" }) },
+    { label: "a missing customer", body: invoiceFixture({ customer_id: "" }) },
+    { label: "missing line items", body: invoiceFixture({ line_items: undefined }) },
+    { label: "empty line items", body: invoiceFixture({ line_items: [] }) },
+    { label: "a line item without an id", body: invoiceFixture({ line_items: [lineItemFixture({ id: "" })] }) },
+    { label: "a zero-quantity line item", body: invoiceFixture({ line_items: [lineItemFixture({ quantity: 0 })] }) },
+    { label: "a negative line amount", body: invoiceFixture({ line_items: [lineItemFixture({ amount: -1 })] }) },
+    { label: "a fractional line amount", body: invoiceFixture({ line_items: [lineItemFixture({ amount: 1.5 })] }) },
+    { label: "an unsafe line entity id", body: invoiceFixture({ line_items: [lineItemFixture({ entity_id: "item\nprivate" })] }) },
+    { label: "an overflowing line-items offset", body: invoiceFixture({ line_items_next_offset: "x".repeat(1001) }) },
+  ])("refuses malformed invoice data ($label)", async ({ body }) => {
+    routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupInvoice(credentials, invoiceId)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+  });
+
+  it("projects subscription status, plan item and current-term facts without unrelated provider data", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const seen = routeProvider({ [`/subscriptions/${subscriptionId}`]: () => new Response(JSON.stringify(subscriptionFixture())) });
+    const result = await retrieveGroupSubscription(credentials, subscriptionId);
+    expect(result).toEqual({
+      subscriptionId, customerId: "buyer_1", status: "active", currency: "INR",
+      currentTermStart: new Date(1_700_000_000_000), currentTermEnd: new Date(1_702_592_000_000),
+      nextBillingAt: new Date(1_702_592_000_000), resourceVersion: 1_700_000_000_000,
+      items: [{ itemPriceId: "skipwait_mid_to_senior_monthly-INR", itemType: "plan", quantity: 1, amount: 89900,
+        currentTermStart: new Date(1_700_000_000_000), currentTermEnd: new Date(1_702_592_000_000) }],
+    });
+    expect(seen.map(call => [call.method, call.path, call.body])).toEqual([["GET", `/subscriptions/${subscriptionId}`, ""]]);
+    expect(timeout).toHaveBeenCalledWith(8_000);
+    expect(JSON.stringify(result)).not.toContain("private");
+  });
+
+  it("keeps missing subscription term fields explicit instead of inventing a term", async () => {
+    routeProvider({ [`/subscriptions/${subscriptionId}`]: () => new Response(JSON.stringify(subscriptionFixture({
+      status: "future", current_term_start: null, current_term_end: null, next_billing_at: null,
+      subscription_items: [{ item_price_id: "skipwait_mid_to_senior_monthly-INR", item_type: "plan" }],
+    }))) });
+    const result = await retrieveGroupSubscription(credentials, subscriptionId);
+    expect(result).toMatchObject({ status: "future", currentTermStart: null, currentTermEnd: null, nextBillingAt: null });
+    expect(result.items).toEqual([{ itemPriceId: "skipwait_mid_to_senior_monthly-INR", itemType: "plan",
+      quantity: null, amount: null, currentTermStart: null, currentTermEnd: null }]);
+  });
+
+  it.each([
+    { label: "a missing subscription", body: {} },
+    { label: "another subscription id", body: subscriptionFixture({ id: "sub_other" }) },
+    { label: "an undocumented status", body: subscriptionFixture({ status: "paused_forever" }) },
+    { label: "a reversed term", body: subscriptionFixture({ current_term_start: 1_702_592_000, current_term_end: 1_700_000_000 }) },
+    { label: "no items", body: subscriptionFixture({ subscription_items: [] }) },
+    { label: "no plan item", body: subscriptionFixture({ subscription_items: [{ item_price_id: "charge-1", item_type: "charge", quantity: 1 }] }) },
+    { label: "two plan items", body: subscriptionFixture({ subscription_items: [
+      { item_price_id: "plan-1", item_type: "plan", quantity: 1 },
+      { item_price_id: "plan-2", item_type: "plan", quantity: 1 },
+    ] }) },
+    { label: "a zero item quantity", body: subscriptionFixture({ subscription_items: [{ item_price_id: "plan-1", item_type: "plan", quantity: 0 }] }) },
+    { label: "a non-plan currency", body: subscriptionFixture({ currency_code: "INRUPEE" }) },
+  ])("refuses malformed subscription data ($label)", async ({ body }) => {
+    routeProvider({ [`/subscriptions/${subscriptionId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupSubscription(credentials, subscriptionId)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+  });
+
+  it("sanitizes reader failures, maps a missing resource and never retries", async () => {
+    const seen = routeProvider({
+      [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify({ api_error_code: order.customer.email, message: JSON.stringify(order) }), { status: 429 }),
+    });
+    const error = await retrieveGroupInvoice(credentials, invoiceId).catch(error => error);
+    expect(error).toMatchObject({ code: "provider_error", status: 429 });
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(order.customer.email);
+    expect(error.cause).toBeUndefined();
+    expect(seen).toHaveLength(1);
+
+    routeProvider({ [`/invoices/${invoiceId}`]: () => new Response("{}", { status: 404 }) });
+    await expect(retrieveGroupInvoice(credentials, invoiceId)).rejects.toMatchObject({ code: "not_found", status: 404 });
+
+    const timeoutRoutes = routeProvider({
+      [`/subscriptions/${subscriptionId}`]: () => { throw new DOMException("private provider detail", "TimeoutError"); },
+    });
+    await expect(retrieveGroupSubscription(credentials, subscriptionId)).rejects.toMatchObject({ code: "provider_timeout" });
+    expect(timeoutRoutes).toHaveLength(1);
+
+    const unavailableRoutes = routeProvider({
+      [`/hosted_pages/${hostedPageId}`]: () => { throw new Error("private network detail"); },
+    });
+    await expect(retrieveGroupCheckoutPage(credentials, binding)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(unavailableRoutes).toHaveLength(1);
+  });
+
+  it("does not treat a succeeded page whose invoice lookup fails as paid", async () => {
+    const seen = routeProvider({
+      [`/hosted_pages/${hostedPageId}`]: () => new Response(JSON.stringify(hostedPage())),
+      [`/invoices/${invoiceId}`]: () => new Response("{}", { status: 404 }),
+    });
+    await expect(retrieveGroupCheckoutPage(credentials, binding)).rejects.toMatchObject({ code: "not_found", status: 404 });
+    expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`, `/invoices/${invoiceId}`]);
+  });
+});

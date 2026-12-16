@@ -1,0 +1,39 @@
+# D-057 release: personal-login continuity, private record and Find nudge
+
+> Read `docs/BRIEF.md`, [the parent](D-057-referrer-continuity.md) and QA evidence.
+
+| Field | Value |
+|---|---|
+| Task / tier | `D-057-referrer-continuity.release` / 1 |
+| Lane / branch | `d057-continuity-release` / `agent/queue/d057-continuity-release` |
+| Depends on | `D-057-referrer-continuity.qa` |
+| Checked | main `00eb6acb5f94d4dba933c7c726c10b7334ac7296`, D-424 |
+
+## Bounded activation
+
+Release only the already-approved D-057 personal email/password/Google linking, private aggregate history and D-414 Find nudge after proof. New employer/gap mutations stay off in their separate release row. This separation prevents an unresolved old-request money/document question from holding unrelated personal-login continuity. It does not call the whole D-057 feature shipped.
+
+D-057 supplies the in-portal linking direction; D-406/D-408 methods, D-245 action step-up, D-398 chosen-name ownership and D-400 founder protection do not change. D-421's mobile and other excluded switches stay unchanged. D-370 requires protected green CI and exact-release verification; no independent-review/model gate.
+
+## Owns and prerequisites
+
+Own `shared/referrerContinuity.ts` (only `REFERRER_CONTINUITY_ENABLED` activation), `docs/PRD.md`, `docs/BRIEF.md`, `AGENTS.md`, `docs/KIT_V4_BUILD_PLAN.md`, `docs/BUGFREE_GATE.md`, `docs/plans/MOBILE-app-flow.md`, this packet, and sanitized `design/goal-ui/captures/d057-continuity/release/**`. Implementation sources, provider settings/secrets, legal text, prices and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` are read only.
+
+Before flipping, inspect—not just quote—the migration checksum/schema proof; exact composed QA/MySQL race and privacy results; both actual password-setter/inbox and Google method attestations under the configured WorkOS integration; same-account subsequent password/Google/email-code sign-ins; error/revocation/response-loss recovery; and 1280/390 captures with the real Find route. Provider fixtures do not replace the real external capability check. Do not send mail, sign up, pay or act as the owner outside an explicitly authorized QA identity and action. Credentials remain in the approved secret pipeline, never chat or repository artifacts.
+
+## Release and recovery steps
+
+1. Confirm current decisions/claims, green required CI and current main. Set only `REFERRER_CONTINUITY_ENABLED=true` in one protected PR. Run focused contract/auth/continuity controls, token audit and runtime build/required CI; do not rewrite tests into literal switch pins.
+2. Enable auto-merge with a merge commit. After deploy, verify the canonical web and API against their own expected SHAs and readiness/active revision. Inspect signed-in own state/private history, both personal methods, unchanged referrer sign-in/action gate and Find's preserved destination at 1280/390. Use existing QA workflow evidence only for paths it actually covers; do not equate generic navigation with a linking ceremony.
+3. Watch the release/routes in production Sentry for 24 hours and the existing sign-in/identity/own-employer failure metrics. No secrets/addresses or private captures in public notes. A pending provider/inbox check or missing Sentry access remains unverified and is the remaining acceptance, not a fabricated global block.
+4. On failure, stop new creation through the same switch/normal gated rollback. Preserve committed aliases/email ownership, password witnesses, proof/result receipts and ended-credential denials. No destructive alias rollback or account merge. Recovery/result reads and security revocation remain available; show a truthful unavailable state for new linking.
+
+Update only this child to done when its exact proof exists. The shared product row must continue to name employer/gap activation and the owner's old-work answer as unfinished until that other release completes. Record public count-only funnel/annoyance measures if available; no invented business baseline.
+
+## Review and stop conditions
+
+Every listed prerequisite has an inspected run/capture/provider result; no other switch or login method changed; no private content in proof; rollback preserves ownership and recovery. A new provider setting, real-user action, legal wording or spending requirement goes to the owner through the established coordination route. Unavailable local browser/credential access is a session limit, not permission to fake acceptance or ask another session for passwords.
+
+## Status
+
+D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.

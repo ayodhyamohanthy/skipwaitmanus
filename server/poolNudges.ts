@@ -5,10 +5,11 @@
 // Part 2, the pool review email, is the grant written at delivery
 // (writeReviewGrantTx in server/db.ts) plus the hourly job in
 // server/poolReviewEmail.ts.
-import { and, eq, isNotNull, isNull, ne, or } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import { canonicalPeople, notifications, profiles, referralRequestPasses, users } from "../drizzle/schema";
 import { isSandboxSeeker } from "../shared/sandboxRequests";
 import { blockedCounterpartsFailOpen } from "./blockedPairs";
+import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import type { LedgerTx } from "./creditLedger";
 
 export { POOL_NUDGES_ENABLED } from "../shared/poolNudges";
@@ -42,12 +43,13 @@ export async function notifyColleaguesOfReleasedRequest(tx: Pick<LedgerTx, "sele
   // referrer it may reach, and it is the releasing referrer here.
   const seekerEmail = (await tx.select({ email: users.email }).from(users).where(eq(users.id, input.seekerUserId)).limit(1))[0]?.email;
   if (isSandboxSeeker(seekerEmail)) return 0;
+  const { domains } = await resolveListedCompanyDomainFamily(tx, companyDomain);
   const colleagues = await tx.select({ userId: profiles.userId }).from(profiles)
     .innerJoin(users, eq(users.id, profiles.userId))
     .leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId))
     .leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, input.requestId), eq(referralRequestPasses.referrerId, profiles.userId)))
     .where(and(
-      eq(profiles.workEmailDomain, companyDomain),
+      inArray(profiles.workEmailDomain, domains),
       eq(profiles.accountType, "referrer"),
       isNotNull(profiles.workEmailVerifiedAt),
       eq(profiles.paused, false),

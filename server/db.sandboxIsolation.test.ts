@@ -266,3 +266,30 @@ describe("a real request keeps its ordinary scope", () => {
     expect(await getUnclaimedCompanyReferralPreview(DEMO_REFERRER, REAL_REQUEST)).toBeUndefined();
   });
 });
+
+describe.each([
+  { audience: "demo referrer", viewerId: DEMO_REFERRER, requestId: SANDBOX_REQUEST, hiddenRequestId: REAL_REQUEST, originalTitle: "Sandbox role", note: "Sandbox pitch from the demo seeker.", seekerName: "Demo Seeker", seekerEmail: SANDBOX_SEEKER_EMAIL },
+  { audience: "real employee", viewerId: EMPLOYEE, requestId: REAL_REQUEST, hiddenRequestId: SANDBOX_REQUEST, originalTitle: "Real role", note: "A real seeker's pitch.", seekerName: "Sam Seeker", seekerEmail: "sam@example.com" },
+])("$audience display-title projection", ({ viewerId, requestId, hiddenRequestId, originalTitle, note, seekerName, seekerEmail }) => {
+  it.each<{ label: string; referralRoleTitle: string | null; snapshotTitle: string | null }>([
+    { label: "nonblank snapshot", referralRoleTitle: "  Senior Product Designer  ", snapshotTitle: "Senior Product Designer" },
+    { label: "null snapshot", referralRoleTitle: null, snapshotTitle: null },
+    { label: "whitespace snapshot", referralRoleTitle: " \t\n ", snapshotTitle: null },
+  ])("uses the $label in inbox and preview without crossing scope or revealing identity", async ({ referralRoleTitle, snapshotTitle }) => {
+    rows.jobs = rows.jobs.map(job => ({ ...job, referralRoleTitle, isPrivateReferral: true }));
+    const expectedTitle = snapshotTitle ?? originalTitle;
+    const inbox = await listCompanyReferralInboxByState(viewerId, "new");
+    const preview = await getUnclaimedCompanyReferralPreview(viewerId, requestId);
+
+    expect(inbox.map(row => row.id)).toEqual([requestId]);
+    expect(inbox[0]).toMatchObject({ jobTitle: expectedTitle, officialLinkIncluded: true, fitNoteIncluded: false, resumeAttached: false, askStrength: "basic" });
+    expect(preview).toMatchObject({ id: requestId, title: expectedTitle, candidateMessage: note, attachments: [], workItems: [] });
+    expect(await getUnclaimedCompanyReferralPreview(viewerId, hiddenRequestId)).toBeUndefined();
+    for (const result of [inbox[0], preview]) {
+      expect(result).toBeDefined();
+      for (const internal of ["referralRoleTitle", "isPrivateReferral", "name", "candidateName"]) expect(result).not.toHaveProperty(internal);
+      expect(JSON.stringify(result)).not.toContain(seekerName);
+      expect(JSON.stringify(result)).not.toContain(seekerEmail);
+    }
+  });
+});

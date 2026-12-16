@@ -68,7 +68,9 @@ export function GoalListRow({ href, onSelect, selected = false, selectable = tru
  * When href is given the row is a real anchor to the company page (crawlable,
  * openable in a new tab); a plain click is intercepted and progressively
  * enhanced into the ask drawer via onSelect. Without href it stays a button,
- * never a fake link.
+ * never a fake link. Its accessible name is its visible text, company first
+ * (WCAG 2.5.3): an aria-label of the name alone failed axe's
+ * label-content-name-mismatch against the functions line (issue 1948).
  */
 export function GoalCompanyRow({ name, initials, functions, selected = false, onSelect, href, testId }: {
   name: string;
@@ -90,6 +92,8 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
       {selected ? <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 w-0.5 rounded-r-[2px] bg-g-ink" /> : null}
       <span className="[grid-area:mark] inline-flex"><GoalCompanyMark initials={initials} /></span>
       <span className="[grid-area:name] truncate text-g-label text-g-ink">{name}</span>
+      {/* The space keeps "Wipro Engineering" apart in the accessible name; a grid drops it from layout. */}
+      {" "}
       <span className="[grid-area:fn] truncate text-g-meta text-g-ink-3">{functions.join(" · ")}</span>
     </>
   );
@@ -99,7 +103,6 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
         <Link
           href={href}
           aria-current={selected ? "true" : undefined}
-          aria-label={name}
           onClick={onSelect ? event => { event.preventDefault(); onSelect(); } : undefined}
           className={className}
         >
@@ -109,7 +112,6 @@ export function GoalCompanyRow({ name, initials, functions, selected = false, on
         <button
           type="button"
           aria-current={selected ? "true" : undefined}
-          aria-label={name}
           onClick={onSelect}
           className={className}
         >

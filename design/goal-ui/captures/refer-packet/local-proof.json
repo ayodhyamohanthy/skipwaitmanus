@@ -1,0 +1,133 @@
+{
+  "sourceCommit": "6d051a7ceef3f3a173eeeb7fd48a75005540c36c",
+  "fixtureOnly": true,
+  "productionEnabled": false,
+  "physicalClipboardProof": false,
+  "sourceHash": "4750eb3462a240e0126215bed5c6d7aaa0442c662f8350fc57a54d2070ed123e",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "off-1280",
+      "width": 1280,
+      "height": 968,
+      "horizontalOverflow": 0,
+      "sha256": "e4fdb7581c09133ac40e098ff4bd577c433bbd16ebb501f60510acf20cae0c94"
+    },
+    {
+      "name": "accepted-1280",
+      "width": 1280,
+      "height": 1415,
+      "horizontalOverflow": 0,
+      "sha256": "035a020312eefda1fbe829284977e4a9735589b27d2ad960d83d4844da4388a7"
+    },
+    {
+      "name": "off-390",
+      "width": 390,
+      "height": 1116,
+      "horizontalOverflow": 0,
+      "sha256": "adde054663bd889d9d6d2aa1618eadd43179998113494c211276ab3411246d9c"
+    },
+    {
+      "name": "accepted-390",
+      "width": 390,
+      "height": 1707,
+      "horizontalOverflow": 0,
+      "sha256": "da729a622274845cdaa25e28d9a70b022a8c1445b9a9bfebc6d787d3118fcef4"
+    },
+    {
+      "name": "copy-denied-390",
+      "width": 390,
+      "height": 1751,
+      "horizontalOverflow": 0,
+      "sha256": "5cad065c50382bb869600345bc6723036d728ab1c5b7c04f8b8db308cbf5f15e"
+    },
+    {
+      "name": "offline-390",
+      "width": 390,
+      "height": 1164,
+      "horizontalOverflow": 0,
+      "sha256": "c3f3fdc0b903a82a8927ff509818dced43cf784a8c4646aa2a5a93b9487455d7"
+    },
+    {
+      "name": "pending-390",
+      "width": 390,
+      "height": 909,
+      "horizontalOverflow": 0,
+      "sha256": "c110bfe72a79d24229bf53203139c4935024cb8330dbb958ecd528d1ef998fd5"
+    },
+    {
+      "name": "revoked-390",
+      "width": 390,
+      "height": 1164,
+      "horizontalOverflow": 0,
+      "sha256": "d8d1a8fa7b6876843833075d5ce32c1ff293f1ffdcd6ee84168367f147ddb941"
+    },
+    {
+      "name": "denied-390",
+      "width": 390,
+      "height": 664,
+      "horizontalOverflow": 0,
+      "sha256": "7c582aed063a4a1c4ba23157596eeb64e83b3eb0710b6a9e78d73fe30a765438"
+    },
+    {
+      "name": "missing-390",
+      "width": 390,
+      "height": 1221,
+      "horizontalOverflow": 0,
+      "sha256": "48f0cc88b6d6f70547131620baeb172971900a73bc52e1237fe1086c5dbbbb41"
+    },
+    {
+      "name": "off-320",
+      "width": 320,
+      "height": 1204,
+      "horizontalOverflow": 0,
+      "sha256": "7462ce84125bde5aa1c986943acb9c7cc20f4cd63ca152b0c977f59d98bedc2b"
+    },
+    {
+      "name": "accepted-320",
+      "width": 320,
+      "height": 1959,
+      "horizontalOverflow": 0,
+      "sha256": "19e0ff1ddf71d32140c89c6fd37ce8690f5e1aa0c11c30f234d2b93ae3ed2e1e"
+    }
+  ],
+  "cases": [
+    {
+      "name": "accepted-1280",
+      "copyByKeyboard": true,
+      "repeatedCopy": true,
+      "primaryActions": 1,
+      "axeViolations": 0
+    },
+    {
+      "name": "accepted-390",
+      "copyByKeyboard": true,
+      "repeatedCopy": true,
+      "primaryActions": 1,
+      "axeViolations": 0
+    },
+    {
+      "name": "pending",
+      "packetVisible": false
+    },
+    {
+      "name": "revoked",
+      "packetVisible": false
+    },
+    {
+      "name": "denied",
+      "packetVisible": false
+    },
+    {
+      "name": "missing",
+      "packetVisible": true
+    },
+    {
+      "name": "accepted-320",
+      "copyByKeyboard": true,
+      "repeatedCopy": true,
+      "primaryActions": 1,
+      "axeViolations": 0
+    }
+  ]
+}

@@ -1,4 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { canonicalPeople, jobs, notifications, profiles, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { claimCompanyReferralRequest, confirmReferredBySeeker, extendReferredDeadlineTx, expireStalePendingReferralRequest, lapseReferredTx, stepBackFromReferral } from "./db";
@@ -92,7 +98,7 @@ describe("D-038-B: referred deadline (5 days)", () => {
     // Seeker notice
     expect(noticesFor(SEEKER).some(n => n.title === `Update on your referral request — acme.com` && n.body.includes("didn't confirm the referral within the deadline"))).toBe(true);
     // Referrer notice
-    expect(noticesFor(REFERRER).some(n => n.title === "An accepted ask went back to your colleagues")).toBe(true);
+    expect(noticesFor(REFERRER).some(n => n.title === "An accepted referral request went back to your colleagues")).toBe(true);
   });
 
   it("a referred lapse moves no money; the credit comes back only when the reopened ask expires", async () => {

@@ -84,7 +84,9 @@ describe("BANDED-ui: the offer decides what /plans sells", () => {
     routes({ [BANDED_OFFER_PATH]: () => new Promise<Response>(() => undefined) });
     show();
     expect(screen.getAllByText("Checking whether this plan is on sale…").length).toBe(PLAN_FAMILY.length);
-    expect(screen.queryAllByRole("button")).toEqual([]);
+    // BUG-1760: the page's one button is the phone-only "How plans work" disclosure; no card offers one.
+    for (const plan of PLAN_FAMILY) expect(within(screen.getByRole("region", { name: plan.label })).queryAllByRole("button")).toEqual([]);
+    expect(screen.queryAllByRole("button").map(button => button.textContent)).toEqual(["How plans work"]);
   });
 
   it("error: an unavailable offer shows a plain error with a retry that loads the live offer", async () => {

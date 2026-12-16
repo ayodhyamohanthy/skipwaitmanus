@@ -39,6 +39,7 @@ export function registerSafetyRoutes(app: Express, deps: SafetyRouteDeps) {
         details: body.details,
         referralRequestId: body.referralRequestId,
         reportedUserId: body.reportedUserId,
+        messageId: body.messageId,
         urgent: body.urgent,
       });
       record({ actorUserId: identity.account.id, action: "safety_report.filed", outcome: "success", resourceType: "safety_report", resourceId: report.id });

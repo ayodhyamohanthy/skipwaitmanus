@@ -119,6 +119,47 @@ files may already have applied; the gate does not undo them. Inspect the actual
 target, ledger and partial state before an authorized forward fix. Keep applied
 files immutable and new migrations idempotent; never bypass the ledger.
 
+### Company SEO snapshot storage (0133)
+
+`0133_company_seo_snapshots.sql` adds only the domain-keyed public cache described
+in `docs/plans/SEO-company-pages.md`. It creates no company, source, job or
+historical snapshot, and does not enable SEO collection or delivery. The nullable
+company foreign key uses `SET NULL`, retaining the cache and refresh counter on
+company deletion; runtime must still recheck current identity/visibility.
+
+The SQL refuses an incompatible existing column, engine, key or foreign key.
+Missing later secondary indexes/FK resume through independent guards; no existing
+definition is modified. A refusal remains a failed migration, with no checksum
+receipt. Inspect the actual target and repair forward through a new reviewed
+migration, never force the ledger or rewrite this file after application.
+
+Acceptance requires the exact SQL checksum in the normal runner's receipt,
+successful apply/replay and drift journeys on real MySQL, and the production
+migration/readiness run. Keep the table and its data on rollback; the SEO backend
+must not land schema-dependent code before that production proof. A source
+reservation or green PR alone does not establish application or activation.
+
+### Company SEO edge delivery and sitemap consumers (SEO-company-edge, D-430)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the Worker guard admits them only on `https://skipwait.me`.
+While `COMPANY_SEO_ENABLED` is false (the state on main), `src/companySeoEdge.ts`
+passes directory traffic to Pages unchanged and `/api/*`, `/sitemap.xml` and
+skipwait.tech routes behave exactly as before. When the parent release flips the
+switch, the Worker reads the strict public document from the container binding
+(`/api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain` — the
+backend row still owes these runtime routes on main), rewrites the current Pages
+shell metadata and `#root` through native HTMLRewriter while keeping CSP/security
+headers and asset URLs, bounds shared-cache lifetime to 60 s and the document's
+validity, and serves explicit 308/404/503/HEAD/ETag semantics with credentials
+stripped. Both sitemaps then use the typed publication predicate: the container
+reads `companySeoSnapshots` directly with current directory visibility and
+reports omissions; the Pages fallback reads `GET /api/company-seo/publications`
+(optionally `?cursor=<nextCursor>`) under an 8 s deadline and strict validation
+with visible degraded live notes. Local smoke: `pnpm exec tsx server/companySeoEdge.smoke.ts`;
+Cloudflare route-to-origin delivery remains a deployed verification.
+
+
 A new non-production environment only, once after its first deploy:
 
 ```

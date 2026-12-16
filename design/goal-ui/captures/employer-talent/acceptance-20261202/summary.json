@@ -1,0 +1,120 @@
+{
+  "origin": "https://skipwait.me",
+  "release": {
+    "api": "cbaad87a1af414dd33fddda60b7d408de1c3c8ff",
+    "web": "b60f64b55e19a1d616b8da6957a017fa45733a5f"
+  },
+  "roles": [
+    {
+      "role": "employer",
+      "signIn": {
+        "ok": true,
+        "status": 200
+      },
+      "routes": [
+        {
+          "route": "/employer",
+          "width": 1280,
+          "status": 200,
+          "title": "Hire on skipwait.me · skipwait.me",
+          "finalPath": "/employer",
+          "sideways": false,
+          "capture": "employer/employer-1280.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-1280-account-menu.png",
+          "fails": [],
+          "findings": []
+        },
+        {
+          "route": "/employer/talent",
+          "width": 1280,
+          "status": 200,
+          "title": "Meet opt-in talent on skipwait.me · skipwait.me",
+          "finalPath": "/employer/talent",
+          "sideways": false,
+          "capture": "employer/employer-talent-1280.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-talent-1280-account-menu.png",
+          "fails": [],
+          "findings": []
+        },
+        {
+          "route": "/employer/billing",
+          "width": 1280,
+          "status": 200,
+          "title": "Employer billing on skipwait.me · skipwait.me",
+          "finalPath": "/employer/billing",
+          "sideways": false,
+          "capture": "employer/employer-billing-1280.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-billing-1280-account-menu.png",
+          "fails": [],
+          "findings": []
+        },
+        {
+          "route": "/employer",
+          "width": 390,
+          "status": 200,
+          "title": "Hire on skipwait.me · skipwait.me",
+          "finalPath": "/employer",
+          "sideways": false,
+          "capture": "employer/employer-390.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-390-account-menu.png",
+          "fails": [],
+          "findings": []
+        },
+        {
+          "route": "/employer/talent",
+          "width": 390,
+          "status": 200,
+          "title": "Meet opt-in talent on skipwait.me · skipwait.me",
+          "finalPath": "/employer/talent",
+          "sideways": false,
+          "capture": "employer/employer-talent-390.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-talent-390-account-menu.png",
+          "fails": [],
+          "findings": []
+        },
+        {
+          "route": "/employer/billing",
+          "width": 390,
+          "status": 200,
+          "title": "Employer billing on skipwait.me · skipwait.me",
+          "finalPath": "/employer/billing",
+          "sideways": false,
+          "capture": "employer/employer-billing-390.png",
+          "navigationError": null,
+          "pageErrors": [],
+          "consoleErrors": [],
+          "failedRequests": [],
+          "clientErrors": [],
+          "accountMenuCapture": "employer/employer-billing-390-account-menu.png",
+          "fails": [],
+          "findings": []
+        }
+      ]
+    }
+  ]
+}

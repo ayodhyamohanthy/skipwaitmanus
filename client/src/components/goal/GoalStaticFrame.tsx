@@ -5,6 +5,7 @@
 // ("@/components/goal/GoalStaticFrame"), not via components/goal/index.ts.
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 const FRAME_NAV = [
   { href: "/explore", label: "Explore companies" },
@@ -28,17 +29,19 @@ export type GoalStaticFrameProps = {
   /** One honest status line for the page (dot + text), e.g. "Free to read". */
   status?: string;
   children: ReactNode;
+  /** Language of the header and footer text (English), set when the page body is in another language. */
+  chromeLang?: string;
 };
 
-export function GoalStaticFrame({ status, children }: GoalStaticFrameProps) {
+export function GoalStaticFrame({ status, children, chromeLang }: GoalStaticFrameProps) {
   return (
     <div className="min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
-      <header className="border-b border-g-hairline bg-g-surface">
+      <header lang={chromeLang} className="border-b border-g-hairline bg-g-surface">
         <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-5">
           <a href="/" aria-label="skipwait.me home" className="inline-flex items-center">
-            <img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="h-5 w-auto" />
+            <img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="h-4 w-auto gdesk:h-5" />
           </a>
-          <nav aria-label="Site" className="flex items-center gap-4 text-g-meta text-g-ink-2">
+          <nav aria-label="Site" className="flex items-center gap-3 whitespace-nowrap text-g-meta text-g-ink-2 gdesk:gap-4">
             {FRAME_NAV.map(item => (
               <a key={item.href} href={item.href} className={cn("transition-colors duration-(--g-dur-hover) ease-g-out hover:text-g-ink", item.label === "For companies" ? "max-gdesk:hidden" : null)}>
                 {item.label}
@@ -57,7 +60,7 @@ export function GoalStaticFrame({ status, children }: GoalStaticFrameProps) {
         </p>
       ) : null}
       <main className="mx-auto max-w-3xl px-5 py-8">{children}</main>
-      <footer className="border-t border-g-hairline">
+      <footer lang={chromeLang} className="border-t border-g-hairline">
         <div className="mx-auto max-w-3xl px-5 py-8">
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">
             {FRAME_FOOTER.map(item => (

@@ -1,0 +1,24 @@
+name: IndexNow ping
+
+# After each successful web deploy, tell IndexNow engines to re-crawl the sitemap URLs.
+# No secret is used: the IndexNow key is public and served at /<key>.txt.
+on:
+  workflow_run:
+    workflows: ["Deploy Web (Cloudflare Pages)"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ping:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: node scripts/indexnowPing.mjs

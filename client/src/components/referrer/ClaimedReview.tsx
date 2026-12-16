@@ -1,11 +1,14 @@
-// Claimed private request review (/referrer?request=:id) and the recorded
-// decision, restyled into kit v4 queue-card / queue-guidance markup. Behavior
-// (free approval, optional note, decline, document preview) is unchanged.
-import type { ReactNode } from "react";
+// Claimed private request review (/referrer?request=:id) and the recorded decision.
+import { useEffect, useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { useAuth } from "@/_core/auth";
+import { apiFetch } from "@/lib/apiFetch";
 import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/kit/button";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
+import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "./VouchChoice";
+import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
 // acceptance a file is named, and linked while the referrer's document access is active (url null once it ended).
@@ -30,7 +33,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, onDecide }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -38,6 +41,9 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   setMessage: (value: string) => void;
   deciding: boolean;
   error: string;
+  /** REFER-honest-vouch (D-511): approving needs the referrer's explicit answer; neither is preselected. */
+  vouch: VouchBasis | null;
+  setVouch: (next: VouchBasis) => void;
   onDecide: (approved: boolean) => void;
 }) {
   const candidate = request.candidateName || "Candidate";
@@ -54,7 +60,7 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="mt-6 flex min-w-0 items-center gap-2 rounded-[7px] bg-muted p-3.5 text-sm font-semibold">
             <ExternalLink className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate">{request.targetRoleUrl}</span>
           </a>
-          <DocumentReview attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
+          <DocumentReview key={request.id} attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
         </article>
         <aside className="queue-guidance h-fit">
           <span className="eyebrow">YOUR DECISION</span>
@@ -64,7 +70,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
             <span>Note for the Job Seeker <span className="font-normal text-muted-foreground">(optional)</span></span>
             <textarea value={message} onChange={event => setMessage(event.target.value.slice(0, 3000))} placeholder="A brief update, if helpful." className="min-h-24 w-full resize-none rounded-[7px] border border-border bg-background p-3 text-sm font-normal outline-none focus:border-primary" />
           </label>
-          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
+          <VouchChoice name={`claimed-vouch-${request.id}`} value={vouch} onChange={setVouch} className="mt-5" />
+          <Button type="button" className="mt-5 w-full" disabled={!attachments.length || deciding || !vouch} title={!vouch ? VOUCH_CHOICE_REQUIRED : undefined} onClick={() => onDecide(true)}>{deciding ? "Recording decision…" : "Approve referral"} <Send /></Button>
           <Button type="button" variant="outline" className="mt-3 w-full" disabled={deciding} onClick={() => onDecide(false)}>Decline respectfully</Button>
         </aside>
       </section>
@@ -72,12 +79,74 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   );
 }
 
+const MAX_PREVIEW_BYTES = 10 * 1024 * 1024;
+
+function isPreviewImage(mimeType: string | null | undefined): mimeType is "image/png" | "image/jpeg" {
+  return mimeType === "image/png" || mimeType === "image/jpeg";
+}
+
+function ImagePreview({ url, fileName, mimeType, userId, getToken }: {
+  url: string;
+  fileName: string;
+  mimeType: "image/png" | "image/jpeg";
+  userId: string;
+  getToken: () => Promise<string | null>;
+}) {
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [decodeFailed, setDecodeFailed] = useState(false);
+  const preview = useQuery({
+    queryKey: ["private-resume-preview", userId, url, mimeType],
+    gcTime: 0,
+    retry: false,
+    networkMode: "always",
+    refetchOnMount: "always",
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    queryFn: async ({ signal }) => {
+      try {
+        const token = await getToken();
+        if (signal.aborted) return null;
+        const response = await apiFetch(url, {
+          credentials: "same-origin", cache: "no-store", redirect: "error", signal,
+          ...(token ? { headers: { Authorization: `Bearer ${token}` } } : {}),
+        });
+        if (!response.ok || response.headers.get("Content-Type")?.split(";")[0].trim() !== mimeType) return null;
+        const image = await response.blob();
+        return image.size > 0 && image.size <= MAX_PREVIEW_BYTES ? image : null;
+      } catch {
+        // apiFetch reports network/5xx failures with a redacted route; never log file or session details here.
+        return null;
+      }
+    },
+  });
+  // Only hold a URL while this exact review, account and selected attachment still use it.
+  const image = preview.isFetching || decodeFailed ? null : preview.data;
+  useEffect(() => {
+    setObjectUrl(null);
+    if (!image || typeof URL.createObjectURL !== "function") return;
+    const created = URL.createObjectURL(image);
+    setObjectUrl(created);
+    return () => URL.revokeObjectURL(created);
+  }, [image]);
+
+  if (preview.isFetching) return <p role="status" className="mt-3 text-sm text-muted-foreground">Loading preview…</p>;
+  if (!image || typeof URL.createObjectURL !== "function") return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <p role="alert" className="text-sm text-muted-foreground">Could not load the preview. It may have ended, or your connection dropped. Retry or download the file.</p>
+      <Button type="button" variant="outline" size="sm" className="min-h-11" onClick={() => { setDecodeFailed(false); void preview.refetch(); }}>Retry preview</Button>
+    </div>
+  );
+  if (!objectUrl) return <p role="status" className="mt-3 text-sm text-muted-foreground">Loading preview…</p>;
+  return <img src={objectUrl} alt={`Preview of ${fileName}`} onError={() => setDecodeFailed(true)} className="mt-3 max-h-[70vh] w-full rounded-[7px] border border-border object-contain" />;
+}
+
 function DocumentReview({ attachments: received, active, setActive }: { attachments: ClaimedAttachment[]; active: number; setActive: (value: number) => void }) {
+  const { userId, getToken } = useAuth();
   const attachments = received.filter(isViewable);
   const accessEnded = received.filter(isAccessEnded);
-  const document = attachments[active];
-  const mimeType = document?.mimeType ?? "";
-  const previewable = Boolean(document && (mimeType === "application/pdf" || mimeType.startsWith("image/")));
+  const document = attachments[active] ?? attachments[0];
+  const mimeType = document?.mimeType;
+  const selectedIndex = attachments[active] ? active : 0;
   return (
     <div className="mt-6 border-t border-border pt-5">
       <div className="flex items-center justify-between gap-3"><span className="eyebrow">Candidate documents</span><span className="text-xs font-semibold">{received.length} attached</span></div>
@@ -94,7 +163,7 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
         <>
           <div className="mt-3 grid gap-2 sm:grid-cols-2">
             {attachments.map((attachment, index) => (
-              <button type="button" key={attachment.id} onClick={() => setActive(index)} aria-pressed={active === index} className={`flex min-w-0 items-center gap-3 rounded-[7px] border p-3 text-left ${active === index ? "border-foreground bg-muted" : "border-border hover:border-foreground"}`}>
+              <button type="button" key={attachment.id} onClick={() => setActive(index)} aria-pressed={selectedIndex === index} className={`flex min-h-11 min-w-0 items-center gap-3 rounded-[7px] border p-3 text-left focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring ${selectedIndex === index ? "border-foreground bg-muted" : "border-border hover:border-foreground"}`}>
                 <span className="grid size-8 shrink-0 place-items-center rounded-[7px] bg-background text-primary"><FileText className="size-4" /></span>
                 <span className="min-w-0"><span className="block truncate text-sm font-semibold">{attachment.fileName}</span><span className="block text-xs text-muted-foreground">{attachment.mimeType || "Document"}</span></span>
               </button>
@@ -102,13 +171,18 @@ function DocumentReview({ attachments: received, active, setActive }: { attachme
           </div>
           {document ? (
             <>
-              <div className="mt-4 flex min-w-0 items-center justify-between gap-3">
-                <p className="min-w-0 truncate text-sm font-semibold">Viewing {document.fileName}</p>
-                <Button variant="ghost" size="sm" asChild><a href={document.url} download={document.fileName}><Download />Download</a></Button>
+              <div className="mt-4 flex min-w-0 flex-wrap items-center justify-between gap-x-3">
+                <p className="min-w-0 break-all text-sm font-semibold">{document.fileName}</p>
+                <div className="flex flex-wrap items-center gap-1">
+                  {mimeType === "application/pdf" ? (
+                    <Button variant="outline" size="sm" className="min-h-11" asChild>
+                      <a href={`${document.url}?view=inline`} target="_blank" rel="noopener noreferrer"><ExternalLink />Open in new tab</a>
+                    </Button>
+                  ) : null}
+                  <Button variant="ghost" size="sm" className="min-h-11" asChild><a href={document.url} download={document.fileName}><Download />Download</a></Button>
+                </div>
               </div>
-              {previewable
-                ? <iframe title={`Document preview for ${document.fileName}`} src={document.url} className="mt-4 h-[360px] w-full rounded-[7px] border border-border bg-background" />
-                : <p className="mt-4 rounded-[7px] bg-muted p-4 text-sm text-muted-foreground">This file is available to download. PDF and image files can be viewed directly here.</p>}
+              {userId && isPreviewImage(mimeType) ? <ImagePreview key={`${userId}:${document.url}:${mimeType}`} url={document.url} fileName={document.fileName} mimeType={mimeType} userId={userId} getToken={getToken} /> : null}
             </>
           ) : null}
         </>

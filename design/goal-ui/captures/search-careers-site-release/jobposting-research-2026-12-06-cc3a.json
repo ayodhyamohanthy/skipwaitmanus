@@ -1,0 +1,230 @@
+{
+  "task": "SEARCH-careers-site-release",
+  "purpose": "bounded complete JobPosting candidate proof only",
+  "company": {
+    "name": "openDAQ",
+    "domain": "opendaq.com"
+  },
+  "startedAt": "2026-12-06T00:28:31.442Z",
+  "savedAt": "2026-12-06T00:28:37.917Z",
+  "userAgent": "skipwait.me job catalog (+https://skipwait.me/contact)",
+  "limits": {
+    "candidateDomainsMax": 4,
+    "detectionPages": 12,
+    "sitemapChildren": 3,
+    "jobPages": 30,
+    "deadlineMs": 40000,
+    "perHostPacingMs": 1000,
+    "redirects": false,
+    "retries": false,
+    "productionRequests": false
+  },
+  "termsReview": {
+    "url": "https://opendaq.com/legal/",
+    "observed": "Published terms reviewed: expressly permits download/display for personal, professional and educational use; no automated-access prohibition. Robots Allow: / except /admin/ and /api/. Research-only run; terms forbid redistribution/mirroring/reuse without permission, so this receipt does not authorize production job republication."
+  },
+  "result": {
+    "state": "found",
+    "domain": "opendaq.com",
+    "careersUrl": "https://opendaq.com/careers/",
+    "board": null,
+    "schemaJobsCount": 2,
+    "jobs": [
+      {
+        "title": "C++ Software Engineer (m/f)",
+        "applyUrl": "https://opendaq.com/careers/senior-c-software-engineer/"
+      },
+      {
+        "title": "Build, Release & Compliance Engineer (m/f)",
+        "applyUrl": "https://opendaq.com/careers/test-deployment-engineer/"
+      }
+    ],
+    "elapsedMs": 6393
+  },
+  "sitemapEvidence": [
+    {
+      "url": "https://opendaq.com/sitemap.xml",
+      "kind": "urls",
+      "urls": [
+        "https://opendaq.com/",
+        "https://opendaq.com/how-it-works/",
+        "https://opendaq.com/simulator/",
+        "https://opendaq.com/studio/",
+        "https://opendaq.com/where-you-fit/",
+        "https://opendaq.com/community/",
+        "https://opendaq.com/community/projects/",
+        "https://opendaq.com/membership-and-services/",
+        "https://opendaq.com/services/",
+        "https://opendaq.com/certification/",
+        "https://opendaq.com/membership/",
+        "https://opendaq.com/faq/",
+        "https://opendaq.com/about/",
+        "https://opendaq.com/news/",
+        "https://opendaq.com/careers/",
+        "https://opendaq.com/roadmap/",
+        "https://opendaq.com/contact/",
+        "https://opendaq.com/privacy/",
+        "https://opendaq.com/legal/",
+        "https://opendaq.com/where-you-fit/device-vendors/",
+        "https://opendaq.com/where-you-fit/system-integrators/",
+        "https://opendaq.com/where-you-fit/software-vendors/",
+        "https://opendaq.com/careers/senior-c-software-engineer/",
+        "https://opendaq.com/careers/test-deployment-engineer/",
+        "https://opendaq.com/news/opendaq-studio-in-your-browser/",
+        "https://opendaq.com/news/last-chance-to-register-join-our-opendaq-hands-on-workshop/",
+        "https://opendaq.com/news/introducing-awesome-opendaq/",
+        "https://opendaq.com/news/get-hands-on-with-opendaq-join-our-first-workshop/",
+        "https://opendaq.com/news/opendaq-wins-the-gzs-gold-innovation-award-2026/",
+        "https://opendaq.com/news/stuttgart-signals-and-a-little-bit-of-kaiserschmarrn/",
+        "https://opendaq.com/news/opendaq-on-the-road-from-mc2026-to-the-smart-prototypes-summit/",
+        "https://opendaq.com/news/one-integration-endless-possibilities-rtmaps-integrates-opendaq/",
+        "https://opendaq.com/news/opendaq-turns-4/",
+        "https://opendaq.com/news/opendaq-2026-survey/",
+        "https://opendaq.com/news/2025-a-year-of-growth-for-opendaq/",
+        "https://opendaq.com/news/no-winter-slowdown-opendaq-3-30-0/",
+        "https://opendaq.com/news/opendaq-moves-into-new-offices/",
+        "https://opendaq.com/news/opendaq-3-20/",
+        "https://opendaq.com/news/stuttgart-ate-again/",
+        "https://opendaq.com/news/opendaq-3-10-0/",
+        "https://opendaq.com/news/opendaq-at-ate-novi-michigan-2024/",
+        "https://opendaq.com/news/opendaq-asam-cmp-support-with-intrepid/",
+        "https://opendaq.com/news/integrity-working-group-registration/",
+        "https://opendaq.com/news/opendaq-launches-working-groups/",
+        "https://opendaq.com/news/opendaq-ate-2024-stuttgart/",
+        "https://opendaq.com/community/dewesoft/",
+        "https://opendaq.com/community/hbk/",
+        "https://opendaq.com/community/keysight/",
+        "https://opendaq.com/community/yokogawa/",
+        "https://opendaq.com/community/humanetics/",
+        "https://opendaq.com/community/michigan-scientific/",
+        "https://opendaq.com/community/crysound/",
+        "https://opendaq.com/community/intrepid-control-systems/",
+        "https://opendaq.com/community/star-cooperation/",
+        "https://opendaq.com/community/intempora/",
+        "https://opendaq.com/community/renumics/",
+        "https://opendaq.com/community/radio6ense/",
+        "https://opendaq.com/community/msd/",
+        "https://opendaq.com/community/promwad/"
+      ],
+      "jobPageCandidates": [
+        "https://opendaq.com/careers/senior-c-software-engineer/",
+        "https://opendaq.com/careers/test-deployment-engineer/"
+      ]
+    }
+  ],
+  "pageEvidence": [
+    {
+      "url": "https://opendaq.com/careers/senior-c-software-engineer/",
+      "jobPostingNodes": 2,
+      "parsedJobs": [
+        {
+          "title": "C++ Software Engineer (m/f)",
+          "applyUrl": "https://opendaq.com/careers/senior-c-software-engineer/"
+        }
+      ]
+    },
+    {
+      "url": "https://opendaq.com/careers/test-deployment-engineer/",
+      "jobPostingNodes": 2,
+      "parsedJobs": [
+        {
+          "title": "Build, Release & Compliance Engineer (m/f)",
+          "applyUrl": "https://opendaq.com/careers/test-deployment-engineer/"
+        }
+      ]
+    }
+  ],
+  "reads": [
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/robots.txt",
+      "query": "",
+      "format": "text",
+      "permission": "robots",
+      "robotsSha256": null,
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:31.825Z",
+      "elapsedMs": 1410,
+      "bytes": 849,
+      "responseSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e"
+    },
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/",
+      "query": "",
+      "format": "text",
+      "permission": "allowed",
+      "robotsSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e",
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:33.243Z",
+      "elapsedMs": 498,
+      "bytes": 235459,
+      "responseSha256": "8fee1bb16f3e9d829bc9f41a0a0eabb60284d83c2ed950a99bb587f77400f167"
+    },
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/careers/",
+      "query": "",
+      "format": "text",
+      "permission": "allowed",
+      "robotsSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e",
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:34.041Z",
+      "elapsedMs": 593,
+      "bytes": 94459,
+      "responseSha256": "7526c7e80cde0782ce9d4ad51617d99c8af123fb296bbd9cde38424cc6aaeca2"
+    },
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/careers/senior-c-software-engineer/",
+      "query": "",
+      "format": "text",
+      "permission": "allowed",
+      "robotsSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e",
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:34.646Z",
+      "elapsedMs": 1027,
+      "bytes": 99890,
+      "responseSha256": "ac45e10a7530c5cce918550e3a939c52490f253eb2b20a1eb344880577e3fabd"
+    },
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/sitemap.xml",
+      "query": "",
+      "format": "text",
+      "permission": "allowed",
+      "robotsSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e",
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:35.725Z",
+      "elapsedMs": 910,
+      "bytes": 10244,
+      "responseSha256": "37946359b53ef6f53f35f1284213a6a5b2754a926c491c05c6a5e0efdc396bfe"
+    },
+    {
+      "company": "opendaq.com",
+      "host": "opendaq.com",
+      "path": "/careers/test-deployment-engineer/",
+      "query": "",
+      "format": "text",
+      "permission": "allowed",
+      "robotsSha256": "dc25625ae0600526370f9e3151b91fa3591ebbca1efb8cc738529189f560589e",
+      "outcome": "ok",
+      "status": null,
+      "guardedCallAt": "2026-12-06T00:28:36.968Z",
+      "elapsedMs": 858,
+      "bytes": 104339,
+      "responseSha256": "78b4f988bec9abb5aab3e694716bc9177469c2a48fc6cae7607470dfa282ba88"
+    }
+  ],
+  "errors": []
+}

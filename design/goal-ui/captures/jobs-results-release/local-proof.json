@@ -1,0 +1,112 @@
+{
+  "origin": "http://127.0.0.1:57698",
+  "catalogSource": {
+    "url": "https://skipwait.me/api/companies/stripe/jobs?q=software%20engineer",
+    "capturedAt": "2026-12-04T10:22:01.209445+00:00",
+    "scope": "First public 50-row company catalog page, replayed locally; not a full-catalog production results proof"
+  },
+  "scope": "Real public catalog replay; production SQL, real sign-in and canonical acceptance are separate",
+  "viewports": [
+    {
+      "width": 1280,
+      "firstWinMs": 5998,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "firstWinMs": 3840,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "filters",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "firstWinMs": 8222,
+      "pageErrors": [],
+      "overflow": false,
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "filters",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": []
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": []
+        }
+      ]
+    }
+  ],
+  "api": {
+    "status": 200,
+    "total": 50,
+    "jobs": 50
+  },
+  "requests": 10,
+  "checkedAt": "2026-12-04T11:19:39.460Z"
+}

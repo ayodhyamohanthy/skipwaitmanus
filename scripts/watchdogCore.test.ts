@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
+import { runWatchdog } from "../watchdog/src/index";
 import {
   PROBES,
   VALIDATING_GRACE_RUNS,
@@ -15,6 +17,46 @@ import {
   type ProbeOutcome,
   type WatchState,
 } from "../watchdog/src/core";
+
+const alertEmailSchema = z.object({
+  to: z.array(z.object({ email_address: z.object({ address: z.string() }) })),
+});
+
+describe("D-400 watchdog alert recipients", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.useRealTimers();
+  });
+
+  it.each([200, 503])("copies the administrator and preserves primary success when its copy returns %i", async copyStatus => {
+    vi.useFakeTimers();
+    const recipients: string[] = [];
+    let saved = "";
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (String(input) === "https://api.zeptomail.com/v1.1/email") {
+        if (typeof init?.body !== "string") throw new Error("Expected an email JSON body");
+        const email = alertEmailSchema.parse(JSON.parse(init.body));
+        const recipient = email.to[0]?.email_address.address;
+        if (!recipient) throw new Error("Expected an alert recipient");
+        recipients.push(recipient);
+        return new Response("{}", { status: recipient === "admin@skipwait.me" ? copyStatus : 200 });
+      }
+      return new Response("<html>unavailable</html>", { status: 503, headers: { "Content-Type": "text/html" } });
+    }));
+    const pending = runWatchdog({
+      WATCHDOG_STATE: {
+        get: async () => null,
+        put: async (_key: string, value: string) => { saved = value; },
+      },
+      WATCHDOG_BASE_URL: "https://watchdog-test.invalid",
+      ZEPTOMAIL_API_KEY: "synthetic-test-key",
+    });
+    await vi.runAllTimersAsync();
+    await pending;
+    expect(recipients).toEqual(["ayodhya@skipwait.me", "ayodhya@mail.instinct.com", "admin@skipwait.me"]);
+    expect(parseState(saved, Date.now()).state).toBe("down");
+  });
+});
 
 // REL-watchdog (D-212, D-100): the pure half of the external watchdog Worker.
 const BASE = "https://skipwait.me";

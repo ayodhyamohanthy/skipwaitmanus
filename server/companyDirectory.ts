@@ -9,7 +9,7 @@
 //   has joined at the company, paused or full included (D-360 (5)/D-363).
 //   Sent only on the single-company public response.
 // Never a count, an id or a name leaves the server.
-import { adminCompanySchema, companyDirectoryResponseSchema, companyFunctionsSchema, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
+import { adminCompanySchema, companyDirectoryResponseSchema, publicCompanySchema, type AdminCompany, type CompanyDirectoryResponse, type PublicCompany, type ReferrerPresence } from "../shared/companies";
 import { resolveCompanySource, type CompanyDirectorySource, type CompanyDomainRecord, type CompanyRecord } from "./companyDirectorySource";
 import { notifySeekerAlertsForCompany } from "./db";
 import { isOpenReferrer, isVerifiedEmployeeOfCompany, type ReferrerAvailability, type ReferrerCandidate } from "./referrerAvailability";
@@ -56,7 +56,7 @@ export function assembleCompanies(records: readonly CompanyRecord[], domains: re
     const own = domains.filter(row => row.companyId === record.id).sort((a, b) => Number(b.isPrimary) - Number(a.isPrimary));
     let functions: unknown;
     try { functions = JSON.parse(record.functions); } catch { functions = null; }
-    const parsedFunctions = companyFunctionsSchema.safeParse(functions);
+    const parsedFunctions = publicCompanySchema.shape.functions.safeParse(functions);
     const primary = own[0];
     if (!parsedFunctions.success || !primary) continue;
     const candidate = adminCompanySchema.safeParse({ id: record.id, slug: record.slug, name: record.name, initials: record.initials, industry: record.industry, location: record.location, functions: parsedFunctions.data, blurb: record.blurb, domains: own.map(row => normalize(row.domain)), primaryDomain: normalize(primary.domain), openToReferrals: openCompanyIds.has(record.id), status: record.status, sortOrder: record.sortOrder, updatedAt: record.updatedAt.toISOString() });
