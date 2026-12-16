@@ -33,13 +33,11 @@ describe("full-text title query (JOBS-search-scale, D-501 section 4.4)", () => {
     });
   });
 
-  it("drops an unindexed stopword group from the prefilter while indexed groups still use the FULLTEXT index", () => {
-    expect(titleQueryFallsBackToLike("manager with people")).toBe(false);
-    expect(buildTitleFulltext("manager with people")).toEqual({
-      mode: "fulltext",
-      booleanQuery: "(+(manager* mgr*) +(people*))",
-      phraseQuery: null,
-    });
+  it("falls back to LIKE when a typed word is a stopword the full-text index drops", () => {
+    for (const query of ["manager with people", "director for engineering", "head about data"]) {
+      expect(titleQueryFallsBackToLike(query), query).toBe(true);
+      expect(buildTitleFulltext(query), query).toEqual({ mode: "like" });
+    }
   });
 
   it("falls back to LIKE for queries with a word shorter than the minimum token size", () => {

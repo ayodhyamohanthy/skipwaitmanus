@@ -105,12 +105,12 @@ describe("job explorer SQL plan", () => {
   it("makes each of the six facets disjunctive while preserving q and the other five filters", () => {
     const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
     const own = { locations: "London", companies: "stripe", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
-    const qParams = ["%engineer%", "%engineer%", "%engineer%", "%engineer%", "%engineer%", "%developer%", "%dev%"];
+    const qParam = "(+(engineer* developer* dev*))";
     for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted"] as const) {
       const excluded = own[key];
       const statement = render(plan.facets[key]);
-      const start = key === "posted" ? 1 : 0;
-      expect(statement.params.slice(start, start + qParams.length)).toEqual(qParams);
+      expect(statement.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
+      expect(statement.params).toContain(qParam);
       if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
       if (key === "companies") expect(statement.params).not.toContainEqual("openai");
       for (const [other, active] of Object.entries(own)) {
@@ -119,7 +119,7 @@ describe("job explorer SQL plan", () => {
       if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
       expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
     }
-    expect(render(plan.total).params).toEqual([...qParams, "London", "stripe", "openai", "hybrid", 7, jobFunction, own.posted, now]);
+    expect(render(plan.total).params).toEqual([qParam, "London", "stripe", "openai", "hybrid", 7, jobFunction, own.posted, now]);
   });
 
   it("orders relevant sort by exact title, title prefix, phrase, word-group match, then newest (JOBS-filters-company-sort, D-503)", () => {
@@ -137,13 +137,25 @@ describe("job explorer SQL plan", () => {
     expect(relevantBlankQuery.sql).toContain("ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC LIMIT ? OFFSET ?");
   });
 
-  it("P0-title-search (D-500): expands multi-word, hyphenated and synonym title queries into bounded AND-of-OR title LIKE predicates", () => {
+  it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
     const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).total);
-    expect(fe.sql).toContain("AND");
-    expect(fe.params).toContain("%frontend%");
-    expect(fe.params).toContain("%front-end%");
-    expect(fe.params).toContain("%engineer%");
-    expect(fe.params).toContain("%developer%");
+    expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
+    expect(fe.params).toEqual(['(+(frontend* "front end") +(developer* engineer* dev*))']);
+    expect(fe.params).not.toContain("%frontend%");
+
+    const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
+    expect(relevant.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE) DESC, MATCH(j.title) AGAINST (? IN BOOLEAN MODE) DESC");
+    expect(relevant.params).toContain('"frontend developer"');
+  });
+
+  it("P0-title-search (D-500): short-word and stopword queries keep the bounded AND-of-OR title LIKE reading as the fallback", () => {
+    const shortWord = render(buildJobExplorerQueries(query({ q: "sr frontend developer" }), now).total);
+    expect(shortWord.sql).not.toContain("MATCH(j.title)");
+    expect(shortWord.sql).toContain("AND");
+    expect(shortWord.params).toContain("%frontend%");
+    expect(shortWord.params).toContain("%front-end%");
+    expect(shortWord.params).toContain("%engineer%");
+    expect(shortWord.params).toContain("%developer%");
 
     const sde = render(buildJobExplorerQueries(query({ q: "sde 2" }), now).total);
     expect(sde.params).toContain("%software engineer%");
@@ -153,6 +165,11 @@ describe("job explorer SQL plan", () => {
     const srPm = render(buildJobExplorerQueries(query({ q: "sr product manager" }), now).total);
     expect(srPm.params).toContain("%senior%");
     expect(srPm.params).toContain("%pm%");
+
+    const stopword = render(buildJobExplorerQueries(query({ q: "manager with people" }), now).total);
+    expect(stopword.sql).not.toContain("MATCH(j.title)");
+    expect(stopword.params).toContain("%manager%");
+    expect(stopword.params).toContain("%people%");
   });
 
 

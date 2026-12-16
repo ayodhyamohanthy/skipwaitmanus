@@ -651,23 +651,18 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
       desc(catalogJobs.id),
     ];
     const titleMatch: SQL = own ? (or(own, match) ?? match) : match;
-    const placeFilter = await placeFilterFor(titleMatch);
-    const primary = await rowsFrom().where(and(...[eligibilityBase, titleMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
-    if (primary.length >= limit) return primary;
     // A term the title does not say may be the company's own name: the directory table is small and the
-    // matching company ids read through the existing companyId index.
+    // matching company ids read through the existing companyId index. A place holding the whole phrase
+    // (P0-title-search rank 5) counts only when the query names no job-title word.
     const companyTerms = titleTermsSql(query, sql`NULL`, sql`${companiesTable.name}`);
     const companyIds = companyTerms ? (await db.select({ id: companiesTable.id }).from(companiesTable)
       .where(and(eq(companiesTable.status, "listed"), companyTerms)).limit(200)).map(row => row.id) : [];
-    const secondary: SQL[] = [];
-    if (companyIds.length > 0) secondary.push(inArray(catalogJobs.companyId, companyIds));
-    // A place holding the whole phrase (P0-title-search rank 5) only when the query names no job-title word.
-    if (!queryHasJobTitleWords(query)) secondary.push(like(catalogJobs.locations, pattern));
-    if (secondary.length === 0) return primary;
-    const secondaryMatch = or(...secondary)!;
-    const extra = await rowsFrom().where(and(...[eligibilityBase, secondaryMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
-    const seen = new Set(primary.map(row => row.id));
-    return [...primary, ...extra.filter(row => !seen.has(row.id))].slice(0, limit);
+    const matches: SQL[] = [titleMatch];
+    if (companyIds.length > 0) matches.push(inArray(catalogJobs.companyId, companyIds));
+    if (!queryHasJobTitleWords(query)) matches.push(like(catalogJobs.locations, pattern));
+    const queryMatch: SQL = matches.length === 1 ? titleMatch : (or(...matches) ?? titleMatch);
+    const placeFilter = await placeFilterFor(queryMatch);
+    return rowsFrom().where(and(...[eligibilityBase, queryMatch, ...(placeFilter ? [placeFilter] : [])])).orderBy(...titleOrder).limit(limit);
   }
   const terms = withPatterns ? titleTermsSql(query, sql`${catalogJobs.title}`, sql`${companiesTable.name}`) : undefined;
   // The plain reading (P0-title-search): the whole phrase, or every word group, anywhere in the title.

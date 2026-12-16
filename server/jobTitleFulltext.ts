@@ -35,20 +35,19 @@ export type TitleFulltextPlan =
   | { mode: "fulltext"; booleanQuery: string; phraseQuery: string | null }
   | { mode: "like" };
 
-/** The normalized typed words; a query holding a word shorter than the minimum token size falls back to LIKE. */
+/** The normalized typed words; a query holding a word the full-text index drops falls back to LIKE. */
 export function titleQueryFallsBackToLike(rawQuery: string): boolean {
   const tokens = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
-  return tokens.length === 0 || tokens.some(token => token.length < INNODB_FULLTEXT_MIN_TOKEN_SIZE);
+  return tokens.length === 0 || tokens.some(token => !isFulltextIndexedToken(token));
 }
 
 /**
  * The title search plan for a query:
  * - `fulltext`: a boolean-mode MATCH query over the P0-title-search AND-of-OR groups and synonyms, plus the
  *   phrase query for phrase-first relevance ordering;
- * - `like`: fallback when every group is dropped by the minimum word length/stopwords (short words such as
- *   "pm", "ai", "sr" are not indexed), so the existing LIKE match keeps working.
- * Unindexed groups (a stopword like "of" in "head of engineering") are left to the JS ranking that reads the
- * returned candidates; the indexed groups still drive the FULLTEXT index.
+ * - `like`: fallback when the query holds any word InnoDB's full-text index drops (a word shorter than the
+ *   minimum token size or a stopword, such as "pm", "ai", "sr" or "with"), so the existing LIKE match keeps
+ *   the exact P0-title-search reading for those queries.
  */
 export function buildTitleFulltext(rawQuery: string): TitleFulltextPlan {
   if (titleQueryFallsBackToLike(rawQuery)) return { mode: "like" };

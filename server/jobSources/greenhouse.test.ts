@@ -290,3 +290,16 @@ describe("the posted date is the first publication, not the last edit (JOBS-cata
     expect(job({}).publishedAt).toBeNull();
   });
 });
+
+describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
+  const parse = (metadata?: Array<{ name: string; value: string }>) => parseGreenhouseJobs({ jobs: [{ id: 12, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/12", location: { name: "Pune" }, content: "", ...(metadata ? { metadata } : {}) }] })[0];
+  it("reads the posting's own Employment Type metadata field", () => {
+    expect(parse([{ name: "Employment Type", value: "Full-time" }])).toMatchObject({ employmentType: "full_time" });
+    expect(parse([{ name: "Employment Type", value: "Intern" }])).toMatchObject({ employmentType: "internship" });
+  });
+  it("leaves absent or unrecognised metadata null and never guesses a salary from text", () => {
+    expect(parse()).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Employment Type", value: "Other" }])).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
+  });
+});
