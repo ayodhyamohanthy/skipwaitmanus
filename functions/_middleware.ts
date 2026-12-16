@@ -108,6 +108,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/start",
   "/suggest-company",
   "/support",
+  "/status",
   "/terms",
   "/thread",
   "/thread/:requestId",
