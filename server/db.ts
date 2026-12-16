@@ -47,6 +47,8 @@ import { accountPreferences, askCosts, askInviteLinks, askOrigins, seekerLevels,
 import { ACTIVITY_FAMILY_PREFIXES, ACTIVITY_PAGE_MAX, type ActivityPersonMatch, type RequestTransitionRow } from "../shared/adminActivity";
 import type { ActivityListInput } from "./adminActivity";
 import { authEmailKey, isEmailShape } from "./authEvents";
+import { buildSignInCodeFunnel, emptySignInCodeFunnel } from "./signInCodeFunnel";
+import { SIGN_IN_CODE_ACTIONS } from "../shared/signInCodeFunnel";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from "node:crypto";
 import { ENV } from "./_core/env";
 import { canAddAlert, normalizeAlertDomain } from "../shared/alerts";
@@ -3330,7 +3332,7 @@ export async function hasEverReviewedReferral(userId: number): Promise<boolean> 
  */
 
 /** Allocated (unreleased) availability slots per referrer. Plain advisory read for create-time coverage and candidate ranking; delivery re-counts under its own locking read. */
-async function readAllocatedSlotCountsTx(tx: LedgerTx, referrerIds: readonly number[]): Promise<Map<number, number>> {
+async function readAllocatedSlotCountsTx(tx: Pick<LedgerTx, "select">, referrerIds: readonly number[]): Promise<Map<number, number>> {
   const ids = Array.from(new Set(referrerIds.filter(id => Number.isInteger(id) && id > 0)));
   const counts = new Map<number, number>();
   if (!ids.length) return counts;
@@ -3694,15 +3696,19 @@ export async function getDomainIntegrity(limit = 100) {
 
 export async function getReferralFlowHealth() {
   const db = await getDb();
-  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 } };
+  if (!db) return { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0 }, signInCodes: emptySignInCodeFunnel() };
   // D-393 (a): a sandbox request is invisible to the admin funnel's real totals.
   const sandboxSeekerId = await sandboxSeekerUserId();
   const notSandbox = sandboxSeekerId === null ? [] : [ne(referralRequests.jobSeekerId, sandboxSeekerId)];
-  const [requests, verifiedProfiles, activities, domainIntegrity] = await Promise.all([
+  const [requests, verifiedProfiles, activities, domainIntegrity, codeEvents] = await Promise.all([
     db.select({ companyDomain: jobs.company, status: referralRequests.status, referrerId: referralRequests.referrerId }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(and(...notSandbox)),
     db.select({ workEmailDomain: profiles.workEmailDomain }).from(profiles).where(eq(profiles.accountType, "referrer")),
     db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome }).from(operationalActivityLogs).orderBy(desc(operationalActivityLogs.createdAt)).limit(1000),
     getDomainIntegrity(1),
+    // D-490 A3: how far people get through the sign-in code step, from the auth events already recorded.
+    db.select({ action: operationalActivityLogs.action, outcome: operationalActivityLogs.outcome, metadata: operationalActivityLogs.metadata, createdAt: operationalActivityLogs.createdAt })
+      .from(operationalActivityLogs).where(inArray(operationalActivityLogs.action, [...SIGN_IN_CODE_ACTIONS]))
+      .orderBy(desc(operationalActivityLogs.createdAt)).limit(5000),
   ]);
   const coverageByCompany = new Map<string, number>();
   for (const profile of verifiedProfiles) if (profile.workEmailDomain) coverageByCompany.set(profile.workEmailDomain, (coverageByCompany.get(profile.workEmailDomain) ?? 0) + 1);
@@ -3722,6 +3728,7 @@ export async function getReferralFlowHealth() {
       recordedFailures: activities.filter(activity => activity.outcome === "failure" || activity.outcome === "denied").length,
       domainIntegrityAffected: domainIntegrity.affectedCount,
     },
+    signInCodes: buildSignInCodeFunnel(codeEvents, Date.now()),
   };
 }
 
@@ -6901,15 +6908,17 @@ export async function getReferrerHome(userId: number, now: Date = new Date()) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const profile = await getProfileByUserId(userId);
   const verified = Boolean(profile?.workEmailDomain && isVerifiedEmployeeOfCompany(profile, profile.workEmailDomain));
-  let used = 0, waiting = 0, expiringSoon = 0;
+  let allocated = 0, used = 0, waiting = 0, expiringSoon = 0;
   if (verified) {
+    const counts = await readAllocatedSlotCountsTx(db, [userId]);
+    allocated = counts.get(userId) ?? 0;
     const claimed = await db.select({ requestId: referralTransitionEvents.referralRequestId }).from(referralTransitionEvents).where(and(eq(referralTransitionEvents.actorUserId, userId), gte(referralTransitionEvents.createdAt, monthStartUtc(now)), or(eq(referralTransitionEvents.action, "claim"), eq(referralTransitionEvents.action, "approve"), and(eq(referralTransitionEvents.action, "review"), eq(referralTransitionEvents.resultingStatus, "approved"))))).groupBy(referralTransitionEvents.referralRequestId);
     used = claimed.length;
     const fresh = await listCompanyReferralInboxByState(userId, "new");
     waiting = fresh.length;
     expiringSoon = fresh.filter(row => { const at = row.expiresAt ? Date.parse(row.expiresAt) : NaN; return Number.isFinite(at) && at - now.getTime() <= 86_400_000 && at > now.getTime(); }).length;
   }
-  return buildReferrerHome({ verified, paused: Boolean(profile?.paused), capacity: profile?.referralCapacity ?? 3, usedThisMonth: used, waiting, expiringSoon });
+  return buildReferrerHome({ verified, paused: Boolean(profile?.paused), capacity: profile?.referralCapacity ?? 3, allocated, usedThisMonth: used, waiting, expiringSoon });
 }
 
 
