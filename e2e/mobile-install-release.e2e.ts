@@ -62,7 +62,18 @@ async function isolate(context: BrowserContext) {
 }
 
 const installSheet = (page: Page) => page.getByRole("dialog", { name: "Keep SkipWait one tap away", exact: true });
-const cookieNotice = (page: Page) => page.getByRole("dialog", { name: "Cookie choices", exact: true });
+// D-490 A5: with a Clarity project id the notice offers two choices; without one it only says
+// essential cookies and offers "Got it". CI builds have no Clarity id, so the journey accepts either.
+const cookieNotice = (page: Page) => page.getByRole("dialog", { name: /^Cookie (?:choices|notice)$/, exact: true });
+
+/** Dismiss the cookie notice with whichever control this build shows. */
+async function answerCookieNotice(page: Page): Promise<void> {
+  const notice = cookieNotice(page);
+  await expect(notice).toBeVisible();
+  const choices = notice.getByRole("button", { name: "Essential only", exact: true });
+  if (await choices.count()) await choices.click();
+  else await notice.getByRole("button", { name: "Got it", exact: true }).click();
+}
 
 /**
  * Chromium's install-eligibility event, as an installable phone browser fires it (headless Chromium never does).
@@ -167,7 +178,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await settled(page);
         await expect(installSheet(page)).toHaveCount(0);
         await capture(page, info, `install-release-android-waits-${viewport.width}`);
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         const add = installSheet(page).getByRole("button", { name: "Add to home screen", exact: true });
         const later = installSheet(page).getByRole("button", { name: "Not now", exact: true });
         await phoneSheet(page, info, `install-release-android-${viewport.width}`, [add, later]);
@@ -198,7 +209,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       try {
         await devSignIn(context, "Install Candidate");
         await page.goto("/explore");
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         requestId = await sendRequestFromFind(context, page, marker);
 
         await referrerPage.goto(`/queue?request=${requestId}`);
@@ -262,7 +273,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       try {
         await devSignIn(context, "Install iPhone Seeker");
         await page.goto("/explore");
-        await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+        await answerCookieNotice(page);
         await settled(page);
         await expect(installSheet(page)).toHaveCount(0);
         requestId = await sendRequestFromFind(context, page, marker);
@@ -297,7 +308,7 @@ test("desktop 1280x800: a request sent offers nothing, and the browser keeps its
   try {
     await devSignIn(context, "Install Desktop Seeker");
     await page.goto("/explore");
-    await cookieNotice(page).getByRole("button", { name: "Essential only", exact: true }).click();
+    await answerCookieNotice(page);
     expect(await offerBrowserInstall(page), "desktop leaves the browser's install offer alone").toBe(false);
     requestId = await sendRequestFromFind(context, page, marker);
     await settled(page);
