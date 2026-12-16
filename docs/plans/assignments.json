@@ -2311,8 +2311,8 @@
       "tier": 2,
       "lane": "audit-analytics-consent",
       "branch": "agent/queue/audit-analytics-consent",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "functions/_middleware.ts",
