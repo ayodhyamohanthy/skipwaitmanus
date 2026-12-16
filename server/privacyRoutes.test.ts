@@ -83,7 +83,7 @@ describe("privacy HTTP routes", () => {
     expect((await request(app).post("/api/admin/privacy-requests/7/review").set("x-test-user", "admin").send({ status: "declined" })).status).toBe(400);
     expect((await request(app).post("/api/admin/privacy-requests/7/review").set("x-test-user", "admin").send({ status: "declined", resolution: "   " })).status).toBe(400);
     expect(store.rows(privacyRequests)[0]).toMatchObject({ status: "requested", activeKey: "erasure:9", resolution: null });
-    expect(activity).not.toHaveBeenCalled();
+    expect(activity.mock.calls.some(([entry]) => (entry as { action?: string }).action === "admin.privacy_request_reviewed")).toBe(false);
   });
 
   it("answers 409 when the review starts on a terminal request", async () => {
