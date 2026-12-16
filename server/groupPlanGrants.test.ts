@@ -156,6 +156,35 @@ describe("planGroupGrant", () => {
     expect(planGroupGrant({ ...withReceipt, receipts })).toEqual({ status: "requires_review", reason: "receipt_mismatch" });
   });
 
+  it("treats a cancelled allocation as closed and ignores another lot's receipts (later-purchase isolation)", () => {
+    expect(planGroupGrant(facts({ allocation: allocation({ state: "cancelled" }) }))).toEqual({ status: "ignored", reason: "allocation_closed" });
+    // A different allocation's purchased lot receipt with the same level must not look like this one's receipt.
+    const other = grantedFacts();
+    const receipts = other.receipts.map(receipt => receipt.grantKind === "purchased"
+      ? { ...receipt, providerTermKey: groupPurchaseLotKey(SITE, ENVIRONMENT, "inv-other", REFERRAL_COMPONENT) }
+      : receipt);
+    // A receipt from another invoice's lot never covers this allocation's purchased units: only
+    // the purchased line is granted again (the included term receipts already exist).
+    const isolated = planGroupGrant({ ...other, receipts });
+    expect(isolated.status).toBe("grant");
+    if (isolated.status === "grant") expect(isolated.lines.map(line => [line.kind, line.level])).toEqual([["purchased", "mid"]]);
+  });
+
+  it("treats a late/renewed term as a fresh term and refuses to reuse an earlier term's receipts", () => {
+    const renewalStart = new Date("2027-01-10T00:00:00.000Z"), renewalEnd = new Date("2027-02-10T00:00:00.000Z");
+    const base = grantedFacts();
+    const renewed = planGroupGrant({
+      ...base,
+      components: [planComponent({ termStart: renewalStart, termEnd: renewalEnd }), referralComponent("mid", 2)],
+      wallet: wallet({ plan: "mid_to_senior", subscriptionId: SUB, subscriptionStatus: "active",
+        subscriptionCurrentTermStart: TERM_START, subscriptionCurrentTermEnd: new Date("2027-01-10T00:00:00.000Z") }),
+      now: new Date("2027-01-11T00:00:00.000Z"),
+    });
+    // A new term brings new included lines; the old term's receipts do not satisfy it.
+    expect(renewed.status).toBe("grant");
+    if (renewed.status === "grant") expect(renewed.lines.filter(line => line.kind === "included").length).toBe(includedCounts.length);
+  });
+
   it("keeps every ledger and receipt key inside its column bound", () => {
     expect(groupGrantLedgerKey("included", ALLOCATION, termKey(), "executive").length).toBeLessThanOrEqual(64);
     expect(groupGrantLedgerKey("purchased", ALLOCATION, lotKey("executive"), "executive").length).toBeLessThanOrEqual(64);
