@@ -4,6 +4,7 @@ import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { readJobLink } from "@/lib/jobLink/readJobLink";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+import { SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
@@ -212,6 +213,17 @@ export function LandingHero() {
           </h1>
           <HeroLogoSlot company={company} />
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
+          {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the Beta search only, never to a
+              pasted job link (D-508 keeps the link-first bar). A press fills the words; the bar's own
+              commit sends them to /explore?q=. */}
+          {bar.mode === "search" && copy.tryChips ? (
+            <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
+              <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
+              {copy.tryChips.map(label => (
+                <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => bar.change(label)}>{label}</button>
+              ))}
+            </div>
+          ) : null}
         </div>
         <LandingGlobe pick={pick} />
       </div>
