@@ -2534,7 +2534,8 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/KIT_V4_BUILD_PLAN.md",
         "functions/_middleware.ts",
-        "shared/telemetryScrub.ts"
+        "shared/telemetryScrub.ts",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
       "note": "Packet B9. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
