@@ -20,7 +20,8 @@ const renderPanel = () => {
 
 describe("Talent hide panel", () => {
   it("lists hidden companies, adds one by name and removes it after the server confirms", async () => {
-    let hides = [{ id: 5, companyId: 2, companyName: "OtherCo", companyDomain: "otherco.com", createdAt: "2026-12-16T00:00:00.000Z" }];
+    type Hide = { id: number; companyId: number | null; companyName: string; companyDomain: string | null; createdAt: string };
+    let hides: Hide[] = [{ id: 5, companyId: 2, companyName: "OtherCo", companyDomain: "otherco.com", createdAt: "2026-12-16T00:00:00.000Z" }];
     const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/talent/hides" && (init?.method ?? "GET") === "GET") return ok({ hides });
       if (url === "/api/talent/hides" && init?.method === "POST") {
