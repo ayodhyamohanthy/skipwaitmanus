@@ -87,7 +87,7 @@ function baseState(seekerCount = 3): StoreState {
   };
 }
 
-function fakeStore(harness: { state: StoreState; transactions: number }): OpenReferralReferrerStore {
+function fakeStore(harness: { state: StoreState; transactions: number; contentionFailures: number }): OpenReferralReferrerStore {
   const transactionFor = (state: StoreState): OpenReferralReferrerTransaction => ({
     async loadViewerAccount(userId) {
       return state.viewers.find(viewer => viewer.userId === userId) ?? null;
@@ -177,6 +177,10 @@ function fakeStore(harness: { state: StoreState; transactions: number }): OpenRe
   return {
     async transaction(operation) {
       harness.transactions += 1;
+      if (harness.contentionFailures > 0) {
+        harness.contentionFailures -= 1;
+        throw Object.assign(new Error("Deadlock found when trying to get lock"), { code: "ER_LOCK_DEADLOCK", errno: 1213 });
+      }
       const working = structuredClone(harness.state);
       const result = await operation(transactionFor(working));
       harness.state = working;
@@ -186,7 +190,7 @@ function fakeStore(harness: { state: StoreState; transactions: number }): OpenRe
 }
 
 function harness(seekerCount = 3, change: (state: StoreState) => void = () => undefined) {
-  const h = { state: baseState(seekerCount), now: new Date(NOW), transactions: 0 };
+  const h = { state: baseState(seekerCount), now: new Date(NOW), transactions: 0, contentionFailures: 0 };
   change(h.state);
   const store = fakeStore(h);
   const serviceWith = (overrides: Partial<OpenReferralReferrerServiceOptions> = {}): OpenReferralReferrerService =>
@@ -575,6 +579,18 @@ describe("OPEN referrer interest: role-tied, capped, replayable and rollback-saf
     const nextWeekInterest = await service.createInterest(VIEWER, interestBody(nextCard.cardRef, 11, randomUUID()));
     expect(nextWeekInterest.state).toBe("created");
     expect(h.state.counters.map(row => [row.weekStart, row.used])).toEqual([["2026-12-14", 5], ["2026-12-21", 1]]);
+  });
+
+  it("retries a deadlocked transaction once and never reports a duplicate-write failure", async () => {
+    const { h, service } = harness();
+    const card = await firstCard(service);
+    h.contentionFailures = 1;
+    const before = h.transactions;
+    const result = await service.createInterest(VIEWER, interestBody(card.cardRef));
+    expect(result.state).toBe("created");
+    expect(h.transactions).toBe(before + 2);
+    expect(h.state.interests).toHaveLength(1);
+    expect(h.state.counters[0]?.used).toBe(1);
   });
 
   it("resolves a duplicate-key race to the replay or the open pair and rolls the loser back whole", async () => {

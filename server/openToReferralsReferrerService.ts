@@ -117,6 +117,33 @@ type VisibleEvaluation = Extract<OpenReferralEvaluation, { detail: "coarse" | "m
 
 const sha256Hex = (value: string) => createHash("sha256").update(value).digest("hex");
 
+/** A deadlocked or lock-wait-lost transaction changed nothing; one bounded retry re-reads committed state. */
+function isRetryableContentionError(error: unknown): boolean {
+  const seen = new Set<unknown>();
+  let current = error;
+  for (let level = 0; level < 5; level += 1) {
+    if (!current || typeof current !== "object" || seen.has(current)) return false;
+    seen.add(current);
+    const typed = current as { code?: unknown; errno?: unknown; cause?: unknown };
+    if (typed.code === "ER_LOCK_DEADLOCK" || typed.errno === 1213 || typed.code === "ER_LOCK_WAIT_TIMEOUT" || typed.errno === 1205) return true;
+    current = typed.cause;
+  }
+  return false;
+}
+
+async function withLockRetry<T>(operation: () => Promise<T>, attempts = 3): Promise<T> {
+  let lastError: unknown;
+  for (let attempt = 0; attempt < attempts; attempt += 1) {
+    try {
+      return await operation();
+    } catch (error) {
+      if (!isRetryableContentionError(error)) throw error;
+      lastError = error;
+    }
+  }
+  throw lastError;
+}
+
 function classifyExclusion(emails: readonly (string | null | undefined)[], operatorDomains: readonly string[]): Exclusion {
   if (emails.some(email => isSandboxAccount(email))) return "sandbox";
   const domains = operatorDomains.map(domain => domain.trim().toLowerCase()).filter(domain => domain.length > 0);
@@ -386,11 +413,11 @@ export function createOpenToReferralsReferrerService(options: OpenReferralReferr
   ): Promise<T> {
     if (!resolved.enabled()) return refused;
     const now = currentTime(resolved);
-    return resolved.store.transaction(async tx => {
+    return withLockRetry(() => resolved.store.transaction(async tx => {
       const loaded = await loadViewer(tx, viewer, resolved);
       if (!loaded.allowed) return refused;
       return operation(tx, loaded, now);
-    });
+    }));
   }
 
   return {
@@ -410,7 +437,7 @@ export function createOpenToReferralsReferrerService(options: OpenReferralReferr
       const tokenHash = sha256Hex(input.cardRef);
       const expiresAt = new Date(now.getTime() + OPEN_REFERRAL_LIMITS.interestDays * 86_400_000);
       try {
-        return await resolved.store.transaction(async tx => {
+        return await withLockRetry(() => resolved.store.transaction(async tx => {
           const loaded = await loadViewer(tx, viewer, resolved);
           if (!loaded.allowed) return { state: "denied" } as const;
           const replay = await tx.findInterestByIdempotency(loaded.canonicalPersonId, input.idempotencyKey);
@@ -449,10 +476,10 @@ export function createOpenToReferralsReferrerService(options: OpenReferralReferr
               interestRef: publicRef, createdAt: now.toISOString(), expiresAt: expiresAt.toISOString(),
             }),
           };
-        });
+        }));
       } catch (error) {
         if (!isDuplicateKeyError(error)) throw error;
-        return resolveInterestRace(resolved, viewer, input, tokenHash);
+        return withLockRetry(() => resolveInterestRace(resolved, viewer, input, tokenHash));
       }
     },
   };
