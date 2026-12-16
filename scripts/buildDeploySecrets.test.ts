@@ -239,3 +239,31 @@ describe("build-deploy-secrets", () => {
     });
   });
 });
+
+// QA-sandbox-email-transport (D-516/D-482): the protected Testmail namespace is server routing configuration;
+// the API key is Actions-only and is never uploaded with the Worker.
+describe("build-deploy-secrets Testmail namespace (D-516)", () => {
+  it("uploads the valid namespace and never the Actions-only Testmail API key", () => {
+    const r = run({ TESTMAIL_NAMESPACE: "skipwaitqa", TESTMAIL_API_KEY: "tm-secret-key-value" });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({ TESTMAIL_NAMESPACE: "skipwaitqa" });
+    expect(r.body).not.toContain("TESTMAIL_API_KEY");
+    expect(r.stdout + r.stderr).not.toContain("skipwaitqa");
+    expect(r.stdout + r.stderr).not.toContain("tm-secret-key-value");
+  });
+
+  it("omits a blank namespace so the existing binding stays", () => {
+    const r = run({ TESTMAIL_NAMESPACE: "" });
+    expect(r.status).toBe(0);
+    expect(JSON.parse(r.body ?? "")).toEqual({});
+  });
+
+  it.each(["SkipWaitQA", "skipwait.qa", "skipwait-qa", "ab", "a".repeat(49), "ns\r\nX: y", " ", "ns tag"])(
+    "refuses the invalid namespace %j without writing a file or printing it", bad => {
+      const r = run({ TESTMAIL_NAMESPACE: bad });
+      expect(r.status).toBe(3);
+      expect(r.files).toEqual([]);
+      expect(r.stderr).toContain("TESTMAIL_NAMESPACE");
+      if (bad.trim().length > 1) expect(r.stdout + r.stderr).not.toContain(bad);
+    });
+});
