@@ -2531,6 +2531,25 @@
       "epic": "GAPS-dec9"
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/GAPS-dec9.md",
+      "syncedTo": "D-530",
+      "status": "todo",
+      "epic": "GAPS-dec9",
+      "id": "PRIVACY-chat-check-line",
+      "title": "Publish the owner-approved chat-check sentence in /privacy section 03, word for word (D-530)",
+      "tier": 1,
+      "lane": "privacy-chat-check-line",
+      "branch": "agent/queue/privacy-chat-check-line",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/GAPS-dec9.md"
+      ],
+      "note": "D-530: add the approved sentence as a new paragraph after the existing section 03 paragraph, set updated, pin it in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
       "id": "AUDIT-chat-money-guard-release",
       "title": "Turn the chat money guard on after journeys; owner Privacy line first if automated message checks are not covered",
       "row": "ROADMAP",
@@ -2538,19 +2557,17 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "owner",
-      "syncedTo": "D-524",
+      "status": "todo",
+      "syncedTo": "D-530",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
-        "client/src/pages/TrustPrivacy.tsx",
-        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
+      "note": "Packet B4-5. Back to todo by D-530 (Dec 16 2026): the owner approved the corrected Privacy sentence and PRIVACY-chat-check-line publishes it, so this row no longer edits the policy. Flip CHAT_MONEY_GUARD_ENABLED to true after the sandbox 1280/390 conversation between the demo accounts (matching and clean messages), the one-tap report reaching the admin queue and required CI. If the code no longer matches the published sentence, correct one of them before the flip. Rollback: the constant back to false; the 24 h Sentry watch follows the flip.",
       "epic": "GAPS-dec9"
     },
     {
@@ -6621,7 +6638,7 @@
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin-complete",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6635,7 +6652,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390. D-530 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsStore.ts, server/openToReferralsSeekerRoutes.ts, client/src/components/requests/OpenToReferralsPrompt.tsx, useAskComposer mount and their tests.",
+      "note": "Never pre-ticked; own-employer exclusion at opt-in; revocation effective at once; useAskComposer mount only (shared with BothRolesSheet, keep both). Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsStore.ts, server/openToReferralsSeekerRoutes.ts, client/src/components/requests/OpenToReferralsPrompt.tsx, useAskComposer mount and their tests.",
       "epic": "OPEN"
     },
     {
@@ -6647,7 +6664,7 @@
       "lane": "open-referrer",
       "branch": "agent/queue/open-referrer-cards-complete",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6668,7 +6685,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-530 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
       "epic": "OPEN"
     },
     {
@@ -6680,7 +6697,7 @@
       "lane": "open-inbox",
       "branch": "agent/queue/open-interest-inbox-complete",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-seeker-optin",
         "OPEN-referrer-cards"
@@ -6702,7 +6719,7 @@
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof. D-530 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsInterest.ts, createCompanyReferralRequestInTx in server/db.ts, InterestedInYou.tsx, MyRequests tabs and requestsApi wiring.",
+      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsInterest.ts, createCompanyReferralRequestInTx in server/db.ts, InterestedInYou.tsx, MyRequests tabs and requestsApi wiring.",
       "epic": "OPEN"
     },
     {
@@ -6714,7 +6731,7 @@
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6726,7 +6743,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-530 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
       "epic": "OPEN"
     },
     {
@@ -6738,7 +6755,7 @@
       "lane": "open-release",
       "branch": "agent/queue/open-release",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
@@ -6749,7 +6766,7 @@
         "docs/plans/OPEN-to-referrals.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint. D-530 (Dec 16): stays todo behind OPEN-interest-inbox and OPEN-metrics; their runtime is absent on main, so no switch flips yet.",
+      "note": "Switch and allowlist only. QA on the D-393 sandbox with demo accounts, captures at 1280 and 390. D-497 (Dec 9): the two-week pilot at named companies and the owner's word to widen are dropped. The release pull request fills or retires OPEN_REFERRAL_PILOT_COMPANIES so every listed company is in; the pass numbers are watched after release, not waited for. Kill at once on any privacy complaint. D-531 (Dec 16): stays todo behind OPEN-interest-inbox and OPEN-metrics; their runtime is absent on main, so no switch flips yet.",
       "epic": "OPEN"
     },
     {
