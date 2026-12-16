@@ -126,6 +126,7 @@ import { registerAccountPreferenceRoutes } from "../accountPreferences";
 import { registerBothRolesPromptRoutes } from "../bothRolesPrompt";
 import { registerPushNotificationRoutes } from "../pushNotificationRoutes";
 import { startPushDispatchLoop } from "../pushNotificationDelivery";
+import { registerPayForwardInsiderRoutes } from "../payForwardInsider";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
@@ -254,6 +255,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPushNotificationRoutes(app, { resolveIdentity });
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
+  registerPayForwardInsiderRoutes(app, { resolveIdentity });
   // WARM-ui (D-475): the person's own verified work domains for /warm-paths; 404 while WARM_PATH_FINDER_ENABLED is off.
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
