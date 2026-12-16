@@ -20109,7 +20109,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20127,7 +20127,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20148,7 +20148,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20166,7 +20166,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20184,7 +20184,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20202,7 +20202,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20215,12 +20215,12 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
-      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). Employer routes have no recorded Gauge 8/8 or Agent Act proof; /employer/opportunities and /post-opportunity have no live 1280/390 journey. Record the Gauge/Agent lines from the Live QA employer run and add the missing journeys with QA-final-employer; queue every real defect as its own row (D-200). View-only billing, no payment (D-065)."
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). Employer routes have no recorded Gauge 8/8 or Agent Act proof; /employer/opportunities and /post-opportunity have no live 1280/390 journey. Record the Gauge/Agent lines from the Live QA employer run and add the missing journeys with the Live QA employer mode built by QA-final-employer (D-536); queue every real defect as its own row (D-200). View-only billing, no payment (D-065)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20238,7 +20238,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-534",
+      "syncedTo": "D-537",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],

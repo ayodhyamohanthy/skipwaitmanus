@@ -46,7 +46,7 @@ Each row's packet is this file; the scorecard's Gap row column names them. An ev
 
 ## Platform scorecard
 
-Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a`. Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).
+Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).
 
 ### Audit release and evidence sources
 
@@ -184,14 +184,14 @@ Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `
 | `/offline` | public | 0 — no link | read 0 · act 0 = 0/4 — home-shell fallback [curl](https://skipwait.me/offline) | 390 pass — [LQ-net]; 1280 no link | 0 — no link | QUALITY-public-agent-read · QUALITY-public-10-evidence |
 | `/wall` | public | 0 — no link | act 0/2 — no link | 0 — no link | 0 — no link | QUALITY-public-10-evidence |
 | `/jobs` | public | win fails: LCP 4096 ms [LQ-net · #2663](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2663) | read 2 · act 2 = 4/4 — [curl](https://skipwait.me/jobs) · [LQ-a11y](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49755567159) | pass 1280/390 — [LQ-a11y](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49755567159) | 0 — no link | #2663 · GROWTH-perf-budget · QUALITY-public-10-evidence |
-| `/employer` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence · QA-final-employer |
-| `/employer/talent` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence · QA-final-employer |
-| `/employer/billing` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence · QA-final-employer |
-| `/employer/opportunities` | employer | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-employer-10-evidence · QA-final-employer |
+| `/employer` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence |
+| `/employer/talent` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence |
+| `/employer/billing` | employer | 0 — no link | 0 — no link | pass 1280/390 — [LQ-all](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49870610097) | 0 — no link | QUALITY-employer-10-evidence |
+| `/employer/opportunities` | employer | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-employer-10-evidence |
 | `/admin` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
 | `/admin/partners` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
 | `/admin/bonuses` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
-| `/post-opportunity` | employer | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-employer-10-evidence · QA-final-employer |
+| `/post-opportunity` | employer | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-employer-10-evidence |
 | `/admin/activity` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
 | `/admin/approvals` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
 | `/admin/approvals/:kind/:id` | admin | 0 — no link | 0 — no link | 0 — no link | 0 — no link | QUALITY-admin-10-evidence · QA-admin-demo-access |
