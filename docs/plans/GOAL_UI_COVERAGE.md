@@ -178,9 +178,11 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `location/LocationPicker.tsx` | Explore, active jobs filter and fallback jobs search | `LOC-typeahead` | Goal-native editable combobox; public suggestions, explicit selection and free-text recovery |
 | `location/NearMeButton.tsx` | Explore location box | `MOBILE-near-me` | Goal-native "Use my location"; browser prompt only after the tap, rounded position posted once, nothing stored; `NEAR_ME_ENABLED` on since the owner's Dec 12 yes (D-468, D-514) |
 | `install/InstallPrompt.tsx` | app-wide, mounted once in `main.tsx` | `MOBILE-install` | Goal-native from the start; `MOBILE_INSTALL_PROMPT=true` on the `MOBILE-install-release` carrier (D-459; rollback is false); live activation unverified |
+| `refer/ReferrerFears.tsx` | the work-email step of the goal referrer sign-in (`GoalReferrerCodeForm`, `GoalOtpSignIn`, `GoalVerify`) | `REFER-fears-signin` (D-511) | Goal-native from the start: the two true lines and the five `EMPLOYER_RULES_POINTS` as native details marks, goal tokens only, no kit/ui imports, no new step or sign-in method |
 | `referrer/VouchChoice.tsx` | `/inbox` (queue accept step), the referrer side of `/conversation`, `/email-review`, `/referrer?request=` | `REFER-honest-vouch` (D-511) | Goal-native from the start: two native radios, neither preselected, goal tokens only; the kit-styled `/referrer` claimed review reuses it until that page moves |
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
 | `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
+| `opportunities/PostRulesGate.tsx` | `/wall` and the company door composer (RULES-ask, D-517) | `RULES-ask` | Goal-native from the start: ticks per `check` rule, fields per `ask` rule, cost line on the same step, Request disabled until every rule is answered, Report rules link; goal tokens only, no kit/ui |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
@@ -208,6 +210,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Invite.tsx`: `referrer-home/CompanyRequestPanel.tsx`, `referrer-home/InviteLinkPanel.tsx`
 - `pages/Landed.tsx`: `requests/RequestStates.tsx`
 - `pages/Messages.tsx`: `FollowButton.tsx`, `messages/ReferrerRuleCard.tsx`
+- `pages/MyCompanyInbox.tsx` (child build `RULES-decide`, D-517): `opportunities/PostRulesReview.tsx` (goal tokens and GoalNum only; mounted by the goal queue; the poster reads each rule beside the seeker's answer and may decline naming the rule)
 - `pages/MyRequests.tsx`: `requests/AskInviteSheet.tsx`, `requests/ReconfirmRequest.tsx` (new goal-native control owned by `D-174-held-ask-reconfirm`, D-193; page redesign ownership unchanged)
 - `pages/OpportunityWall.tsx`: `PartnerModuleCard.tsx`, `ZeroActivityShareCard.tsx`
 - `pages/Plans.tsx`: `plans/PendingCheckoutReturn.tsx`, `plans/PlanCards.tsx`, `plans/PlansCredits.tsx`, `plans/PlansKitSections.tsx`, `plans/PlansReference.tsx`, `plans/UpgradeMoments.tsx`

@@ -4,6 +4,7 @@ import sharp from "sharp";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { dataUrlToBuffer, sanitizeDocumentName } from "../documentUpload";
+import { pdfFixture } from "../fixtures/documents/pdf";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps as Deps } from "../privateReferralRoutes";
 
 type Session = NonNullable<Awaited<ReturnType<NonNullable<Deps["getResumeUploadSession"]>>>>;
@@ -11,8 +12,8 @@ type Attachment = Awaited<ReturnType<Deps["getAccessibleReferralAttachment"]>>;
 const routes = ["json", "raw", "opaque", "chunks"] as const;
 const account = { id: 12, openId: "test-seeker" };
 const sessionPath = "/api/documents/uploads/test-upload";
-const marker = Buffer.from("%PDF-1.7\n1 0 obj\n<< /JavaScript null >>\nendobj\n%%EOF");
-const protectedPdf = Buffer.from("%PDF-1.7\n1 0 obj\n<< /Filter /Standard >>\nendobj\ntrailer\n<< /Encrypt 1 0 R >>\n%%EOF");
+const marker = pdfFixture({ dictionary: "/JavaScript null" });
+const protectedPdf = pdfFixture({ protectedFile: true });
 
 function transport(bytes: Buffer) {
   const key = randomBytes(32);
@@ -129,8 +130,15 @@ describe.each(routes)("%s private upload", route => {
     expect(response.body).toEqual({ id: 44, ...file, url: "/api/documents/44" });
   });
 
-  it("keeps the original bytes when the switch is omitted", async () => {
+  it("checks the file by default when the switch is omitted", async () => {
     const { send, put } = harness();
+    const response = await send(route, marker);
+    expect(response.status).toBe(400);
+    expect(put).not.toHaveBeenCalled();
+  });
+
+  it("keeps the original bytes when the switch is explicitly off", async () => {
+    const { send, put } = harness(false);
     const response = await send(route, marker);
     expect(response.status).toBe(201);
     expect(put).toHaveBeenCalledWith(expect.any(String), marker, "application/pdf");
