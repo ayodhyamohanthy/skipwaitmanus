@@ -303,6 +303,9 @@ export const GLOBAL_LANDING = {
   cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
   cookieAcceptAll: "Accept all",
   cookieEssential: "Essential only",
+  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
+  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
+  cookieDismiss: "Got it",
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
@@ -396,6 +399,8 @@ export type LandingGlobalContent = {
   cookieBody: string;
   cookieAcceptAll: string;
   cookieEssential: string;
+  cookieEssentialOnly: string;
+  cookieDismiss: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;
