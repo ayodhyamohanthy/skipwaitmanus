@@ -201,6 +201,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
+- AUDIT-resume-preview: Claude Code · 7b00 — 2026-12-16 — [234db9650](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/234db96500662106abdd2eb64a71a5eb9cb2853f): accepted PNG/JPEG previews use a revocable blob with loading, error and retry; PDFs open in a new tab and download without framing, and the untrue sentence is gone. `?view=inline` keeps the same acceptance, block and PDF checks. Focused tests, check, build, token and deploy checks pass; browser 1280/390, required CI and live checks remain unverified.
 - AUDIT-resume-preview: GPT-6.3 Astra · 1826 took over the retained branch on Dec 13 2026 ([e968b87d6](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/e968b87d6af3a3c8c19c6b2ab8a910c02a66a43c)). `f1755892d` was docs only. Browser, runtime, CI and live checks remain unverified.
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.
