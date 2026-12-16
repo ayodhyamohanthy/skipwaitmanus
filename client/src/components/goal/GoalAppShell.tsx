@@ -11,22 +11,11 @@ import { AccountMenu } from "@/components/AccountMenu";
 import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
+import { SignedInWelcome } from "./SignedInWelcome";
+import { initialsOf, signedInIdentityOf } from "./SignedInAs";
 import { useShellClaimOfferSlots } from "./GoalClaimOfferButton";
 import { PasskeyAddOffer } from "./GoalPasskeySignIn";
 import type { GoalNavId } from "./nav";
-
-function initialsOf(user: ReturnType<typeof useUser>["user"]): string {
-  if (!user) return "";
-  const name = user.fullName?.trim();
-  if (name) {
-    const parts = name.split(/\s+/).filter(Boolean);
-    const first = parts[0]?.[0] ?? "";
-    const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
-    return `${first}${last}`.toUpperCase();
-  }
-  const email = user.primaryEmailAddress?.emailAddress ?? user.emailAddresses[0]?.emailAddress ?? "";
-  return email.replace(/[^a-z0-9]/gi, "").slice(0, 2).toUpperCase();
-}
 
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
@@ -58,7 +47,13 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       phoneClaimOfferSlot={claimOfferSlots.mobile}
       // P0-goal-shell-sign-out (D-019, D-412 (6)): the avatar opens the same account menu AppShell renders, so a
       // signed-in person can reach Settings and Sign out from every goal-shell page. Signed out there is no avatar.
-      account={{ initials: isSignedIn && isLoaded ? initialsOf(user) : "", menu: isSignedIn && isLoaded ? <AccountMenu /> : undefined }}
+      // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
+      account={{
+        initials: isSignedIn && isLoaded ? initialsOf(user) : "",
+        menu: isSignedIn && isLoaded ? <AccountMenu /> : undefined,
+        identity: isSignedIn && isLoaded ? signedInIdentityOf(user, access) : null,
+      }}
+      welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       drawer={drawer}

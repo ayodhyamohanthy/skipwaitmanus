@@ -1,6 +1,5 @@
 // Goal /admin (D-048-p3-admin): "See what needs a decision." with the oldest
-// open case as the one next step. Same reads as the kit overview through the
-// read-only admin API module; status is dot + text with tokens.
+// open case as the one next step. Operations reports load independently.
 import { useQuery } from "@tanstack/react-query";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -12,6 +11,7 @@ import { caseAge, companyCase, enrollmentCase, reportCase, type ReviewCase } fro
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { UnlistedDemandView } from "@/components/admin/UnlistedDemandView";
 import { DiscoveredCompaniesView } from "@/components/admin/DiscoveredCompaniesView";
+import { GoalJobsCoverage } from "../admin-ops/GoalJobsCoverage";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { AdminSupportSignals } from "./AdminSupportSignals";
 import { adminTabFor, plural } from "./adminGoalCopy";
@@ -106,6 +106,7 @@ export default function GoalAdminOverview() {
       ) : null}
       <UnlistedDemandView />
       <DiscoveredCompaniesView />
+      <GoalJobsCoverage />
       <AdminSupportSignals />
     </AdminGoalFrame>
   );

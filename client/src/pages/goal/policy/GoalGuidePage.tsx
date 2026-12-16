@@ -37,6 +37,13 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
         <header className="mt-6">
           <h1 className="text-g-display text-g-ink">{route.h1 ?? route.title}</h1>
           <p className="mt-3 text-g-body text-g-ink-2">{guide.intro}</p>
+          {/* REFER-door (D-511): the policy-first door, only on the two employee guides. */}
+          {guide.callout ? (
+            <p data-testid="guide-refer-callout" className="mt-4 text-g-body text-g-ink-2">
+              {guide.callout.body}{" "}
+              <a href={guide.callout.href} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{guide.callout.label}</a>
+            </p>
+          ) : null}
           {alternates.length > 0 ? (
             <p className="mt-3 text-g-meta text-g-ink-2">
               {alternates.map((item, index) => (
