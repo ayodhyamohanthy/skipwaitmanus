@@ -1593,7 +1593,7 @@
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 1,
       "lane": "jobs-search-scale-migration",
-      "branch": "agent/queue/jobs-search-scale-migration",
+      "branch": "agent/queue/jobs-search-scale-migration-mirrors",
       "status": "todo",
       "syncedTo": "D-514",
       "dependsOn": [],
@@ -1609,7 +1609,7 @@
         "docs/KIT_V4_BUILD_PLAN.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.3 (D-501). Reserved 0154_catalog_jobs_search.sql; six nullable columns and exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill. SQL plus local/required-CI proof is the first checkpoint (GATE-migration-apply, e2e schema/apply-twice/preservation/partial-install/drift proof). Production apply/checksum/schema proof precedes the later drizzle/schema.ts and server/schemaReconcile.ts mirrors on this same unfinished row; SQL/proof and mirrors remain unverified. Added owns cover required tests/docs only.",
+      "note": "Packet §4.3 (D-501). 0155_catalog_jobs_search.sql merged as d4529ed88 (PR #2606) and production migrate-db applied it (`apply 0155_catalog_jobs_search.sql`, `migration gate passed: 1 applied`); the live check converged on d4529ed88. Fresh carrier (D-373 (6)): the remaining drizzle/schema.ts and server/schemaReconcile.ts mirrors, preserving explicit FULLTEXT metadata (never a BTREE surrogate or invalid .using('fulltext')) with focused tests and schema-consumer gates. Six nullable columns, exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill.",
       "epic": "JOBS-global-search"
     },
     {
@@ -5872,6 +5872,24 @@
         "client/src/hooks/usePullToRefresh.test.ts"
       ],
       "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-red-main-test-races",
+      "title": "Red main 9c232cd7: two load-dependent unit-test races (postSignInCompletion PasskeyStep mock, /messages DeviceAutoPrompt fetch)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-test-races.md",
+      "tier": 2,
+      "lane": "fix-red-main-test-races",
+      "branch": "agent/queue/fix-main-9c232cd7",
+      "status": "todo",
+      "syncedTo": "D-519",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/postSignInCompletion.test.tsx",
+        "client/src/pages/goal/messages/messagesSignInButton.test.tsx"
+      ],
+      "note": "Main CI runs 49691225898 (9c232cd76, shard 1, postSignInCompletion.test.tsx) and 49693830208 (9b432a6ed, shard 2, messagesSignInButton.test.tsx) failed on load-dependent races that pass in isolation. Fix on the picker red-main lock branch PR #2612: the PasskeyStep test mock now claims the prompt slot in a layout effect before its heading (like the real component), and the /messages test isolates D-510 DeviceAutoPrompt, which asks the public availability route 200 ms after a signed-out page load. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-pull-refresh-unmount was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     },
     {
