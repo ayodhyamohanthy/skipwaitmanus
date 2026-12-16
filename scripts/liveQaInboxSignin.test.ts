@@ -207,6 +207,23 @@ describe("Testmail query and response validation", () => {
     expect(parsed.emails[0].text).toContain("Your skipwait.me sign-in code is 482913.");
   });
 
+  it("accepts the documented display-name recipient and ISO timestamp forms while holding the exact role mailbox", () => {
+    const seekerSink = sinkAddress(NAMESPACE, "seeker");
+    const variants = [
+      { to: `SkipWait <${seekerSink}>`, timestamp: NOW },
+      { to: seekerSink.toUpperCase(), timestamp: new Date(NOW).toISOString() },
+    ];
+    for (const variant of variants) {
+      const parsed = parseMailboxResponse(apiResponse([mail({ id: "v-1", ...variant })]));
+      expect(parsed.emails[0]).toMatchObject({ to: seekerSink, timestamp: NOW });
+      expect(extractChallenge(parsed.emails[0], { role: "seeker", namespace: NAMESPACE }).code).toBe("482913");
+    }
+    // A role is proven by the exact role mailbox, never by a display name or a missing tag.
+    const { tag: _tag, ...withoutTag } = mail({ id: "v-2" });
+    expect(parseMailboxResponse(apiResponse([withoutTag])).emails[0].tag).toBeUndefined();
+    expect(() => extractChallenge(parseMailboxResponse(apiResponse([{ ...withoutTag, to: sinkAddress(NAMESPACE, "referrer") }])).emails[0], { role: "seeker", namespace: NAMESPACE })).toThrow();
+  });
+
   it("fails closed on a provider error, bad JSON, missing envelope fields or malformed email objects", () => {
     const badBodies = [
       "not json",

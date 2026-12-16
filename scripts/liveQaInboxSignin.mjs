@@ -172,6 +172,24 @@ const normalizeMessageId = value => {
   return null;
 };
 
+/** Testmail documents millisecond timestamps; older responses carried an ISO string. Both become positive ms. */
+const normalizeTimestamp = value => {
+  if (Number.isSafeInteger(value) && value > 0) return value;
+  if (typeof value === "string") {
+    const ms = Date.parse(value);
+    return Number.isSafeInteger(ms) && ms > 0 ? ms : null;
+  }
+  return null;
+};
+
+/** "Role <addr>" or bare "addr" -> lowercase address; null unless exactly one address. */
+const normalizeRecipient = value => {
+  if (typeof value !== "string") return null;
+  const bracketed = /<([^<>]+)>\s*$/.exec(value.trim());
+  const bare = (bracketed ? bracketed[1] : value).trim().toLowerCase();
+  return /^[^\s@,<>]+@[^\s@,<>]+\.[^\s@,<>]+$/.test(bare) ? bare : null;
+};
+
 /** Validate the current official Testmail JSON envelope and email fields strictly; the provider message is never repeated. */
 export function parseMailboxResponse(text) {
   let body;
@@ -193,18 +211,21 @@ export function parseMailboxResponse(text) {
     if (!item || typeof item !== "object" || Array.isArray(item)) throw new InboxProviderError("bad_shape");
     const id = normalizeMessageId(item.id);
     if (!id) throw new InboxProviderError("bad_shape");
-    if (typeof item.to !== "string" || !item.to) throw new InboxProviderError("bad_shape");
-    if (typeof item.tag !== "string" || !item.tag) throw new InboxProviderError("bad_shape");
-    if (!Number.isSafeInteger(item.timestamp) || item.timestamp <= 0) throw new InboxProviderError("bad_shape");
+    const to = normalizeRecipient(item.to);
+    if (!to) throw new InboxProviderError("bad_shape");
+    // JSON responses carry a per-email tag when one was asked for; the exact role mailbox address is the role proof.
+    if (item.tag !== undefined && (typeof item.tag !== "string" || !item.tag)) throw new InboxProviderError("bad_shape");
+    const timestamp = normalizeTimestamp(item.timestamp);
+    if (!timestamp) throw new InboxProviderError("bad_shape");
     if (typeof item.subject !== "string") throw new InboxProviderError("bad_shape");
     if (item.from !== undefined && typeof item.from !== "string") throw new InboxProviderError("bad_shape");
     if (item.text !== undefined && typeof item.text !== "string") throw new InboxProviderError("bad_shape");
     if (item.html !== undefined && typeof item.html !== "string") throw new InboxProviderError("bad_shape");
     return {
       id,
-      to: item.to.trim().toLowerCase(),
-      tag: item.tag,
-      timestamp: item.timestamp,
+      to,
+      ...(typeof item.tag === "string" ? { tag: item.tag } : {}),
+      timestamp,
       subject: item.subject,
       ...(typeof item.from === "string" ? { from: item.from } : {}),
       text: typeof item.text === "string" ? item.text : "",
@@ -249,8 +270,8 @@ export function extractChallenge(email, { role, namespace } = {}) {
   const account = accountFor(role);
   const sink = sinkAddress(namespace, role);
   if (!email || typeof email !== "object") throw new InboxProviderError("bad_shape");
-  if (email.tag !== account.tag) throw new InboxProviderError("wrong_role");
-  if (String(email.to ?? "").trim().toLowerCase() !== sink) throw new InboxProviderError("wrong_recipient");
+  if (email.tag !== undefined && email.tag !== account.tag) throw new InboxProviderError("wrong_role");
+  if (normalizeRecipient(email.to) !== sink) throw new InboxProviderError("wrong_recipient");
   if (typeof email.subject !== "string" || typeof email.text !== "string") throw new InboxProviderError("bad_shape");
   if (!email.text.includes(`Your skipwait.me sign-in code is `)) throw new InboxProviderError("code_mismatch");
   const links = extractLinks(email);
@@ -273,15 +294,16 @@ export function extractChallenge(email, { role, namespace } = {}) {
   if (fragment.email !== account.email) throw new InboxProviderError("wrong_email");
   const id = normalizeMessageId(email.id);
   if (!id) throw new InboxProviderError("bad_shape");
-  if (!Number.isSafeInteger(email.timestamp) || email.timestamp <= 0) throw new InboxProviderError("bad_shape");
+  const receivedAtMs = normalizeTimestamp(email.timestamp);
+  if (!receivedAtMs) throw new InboxProviderError("bad_shape");
   return {
     code: fragment.code,
     link: link.href,
     email: account.email,
     plane: account.plane,
     messageId: id,
-    inboxReceivedAt: new Date(email.timestamp).toISOString(),
-    receivedAtMs: email.timestamp,
+    inboxReceivedAt: new Date(receivedAtMs).toISOString(),
+    receivedAtMs,
   };
 }
 
@@ -306,13 +328,14 @@ export function findNewChallenge(emails, {
   const list = Array.isArray(emails) ? emails : [];
   for (const email of list) {
     if (!email || typeof email !== "object") throw new InboxProviderError("bad_shape");
-    if (email.tag !== account.tag) throw new InboxProviderError("wrong_role");
-    if (String(email.to ?? "").trim().toLowerCase() !== sink) throw new InboxProviderError("wrong_recipient");
+    if (email.tag !== undefined && email.tag !== account.tag) throw new InboxProviderError("wrong_role");
+    if (normalizeRecipient(email.to) !== sink) throw new InboxProviderError("wrong_recipient");
   }
   const fresh = list.filter(email => {
     if (seenIds.has(String(email.id))) return false;
-    if (!Number.isSafeInteger(email.timestamp)) throw new InboxProviderError("bad_shape");
-    return email.timestamp >= startedAt - clockSkewMs && email.timestamp <= endedAt + clockSkewMs;
+    const timestamp = normalizeTimestamp(email.timestamp);
+    if (!timestamp) throw new InboxProviderError("bad_shape");
+    return timestamp >= startedAt - clockSkewMs && timestamp <= endedAt + clockSkewMs;
   });
   if (fresh.length === 0) return null;
   if (fresh.length > 1) throw new InboxProviderError("duplicate");

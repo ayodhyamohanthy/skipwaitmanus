@@ -82,7 +82,7 @@ async function snapshotSeenIds({ config, role, fetchImpl, nowMs }) {
   const parsed = parseMailboxResponse(await response.text());
   const ids = new Set();
   for (const email of parsed.emails) {
-    if (email.tag !== account.tag) throw new InboxProviderError("wrong_role");
+    if (email.tag !== undefined && email.tag !== account.tag) throw new InboxProviderError("wrong_role");
     if (email.to !== sink) throw new InboxProviderError("wrong_recipient");
     ids.add(email.id);
   }
