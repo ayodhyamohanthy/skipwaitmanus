@@ -10,6 +10,8 @@ import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_
 import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
 import { REASONS_COACH_ENABLED } from "../shared/reasonsCoach";
 import { REASONS_COACH_SCHEMA, validateReasonsCoachSchema } from "./reasonsCoachSchemaValidation";
+import { ERASURE_COMPLETION_ENABLED } from "../shared/privacyErasure";
+import { validatePrivacyErasureRecoverySchema } from "./privacyErasureRecoverySchema";
 
 const feedbackDialect = new MySqlDialect();
 const feedbackSql = (value: SQL) => {
@@ -1593,6 +1595,9 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       }
       if (REASONS_COACH_ENABLED || REASONS_COACH_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         checks.push(...await validateReasonsCoachSchema(db));
+      }
+      if (ERASURE_COMPLETION_ENABLED || tables.has("privacyerasurerecovery")) {
+        checks.push(...await validatePrivacyErasureRecoverySchema(db));
       }
       for (const check of checks) results.push({ statement: check.key, ok: check.ok, ...(!check.ok ? { errorCode: "SCHEMA_MISMATCH" } : {}) });
       const failed = checks.filter(check => !check.ok);

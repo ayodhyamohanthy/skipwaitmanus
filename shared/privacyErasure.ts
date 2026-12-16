@@ -64,7 +64,7 @@ export const ERASURE_FAILURE_COPY: Readonly<Record<ErasureFailureReason, string>
   storage_unsupported: "The configured file storage cannot delete files from here. Nothing was marked deleted.",
   provider_unavailable: "The sign-in provider is not configured or could not be reached. Retry when it is available.",
   provider_failed: "The sign-in provider did not confirm deleting the account. Retry.",
-  email_failed: "The completion email was not sent. Retry to send it before the last step runs.",
+  email_failed: "The completion email was not sent. The deletion is confirmed; retry sends only the notice.",
   step_error: "This step stopped with an unexpected error. Later steps did not run; retry.",
 };
 

@@ -4,13 +4,17 @@ import assert from "node:assert/strict";
 import { resolve } from "node:path";
 import { pathToFileURL } from "node:url";
 import type { ErasureRequestRow, ErasureRequestStore } from "../server/privacyErasure";
+import { createErasureRecoveryKeyRing, erasureNoticeEvidenceDigest, type ErasureNoticeDelivery } from "../server/privacyErasureDelivery";
+import { claimErasureRecoveryLease, initialErasureRecoveryReceipt, renewErasureRecoveryLease } from "../server/privacyErasureRecoveryState";
 import type { ErasurePort, ErasureSubject } from "../server/privacyErasureSteps";
 import { parseErasureResolution, stepStateOf, type ErasureStepState } from "../shared/privacyErasure";
+import { decodeLegacyErasureRecovery, erasureRecoveryReceiptSchema, type ErasureRecoveryReceipt } from "../shared/privacyErasureRecovery";
 
 const NOW = new Date("2026-12-02T09:00:00.000Z");
 const REQUEST_ID = 41;
 const USER_ID = 7;
 const ADDRESS = "fixture@example.invalid";
+const KEY_RING = createErasureRecoveryKeyRing(Buffer.alloc(32, 7));
 type RequestStatus = "in_review" | "completed";
 type Fault = "identity_removal" | "progress_save";
 export type RecoveryProbeSnapshot = {
@@ -40,7 +44,11 @@ function makeFixture(fault: Fault) {
   let completionEmails = 0;
   let identityPresent = true;
   let injectedFaults = 0;
+  let recovery: ErasureRecoveryReceipt | undefined;
+  let clock = new Date(NOW);
+  const acceptedNotices = new Map<string, string>();
   const injectedError = new Error(`Synthetic ${fault} failure`);
+  const clone = (value: ErasureRecoveryReceipt): ErasureRecoveryReceipt => erasureRecoveryReceiptSchema.parse(JSON.parse(JSON.stringify(value)));
   // Empty open work, documents and provider accounts: no money or external effects are modelled.
   const port: ErasurePort = {
     async endAccess() {},
@@ -74,20 +82,75 @@ function makeFixture(fault: Fault) {
       if (requestId !== REQUEST_ID || userId !== USER_ID) return undefined;
       return { requestId, userId, personId: 3, accountIds: [USER_ID], openIds: ["fixture_login"], emails: identityPresent ? [ADDRESS] : [], identityReviewPending: false };
     },
-    async saveProgress({ requestId, resolution, completed }) {
-      assert.equal(requestId, REQUEST_ID);
-      if (request.status !== "in_review") return;
-      const { log } = parseErasureResolution(resolution);
-      assert.ok(log, "Progress must contain a valid step log");
-      const before = parseErasureResolution(request.resolution).log;
+    async loadRecovery(requestId) { return requestId === REQUEST_ID && recovery ? clone(recovery) : undefined; },
+    async ensureRecovery(input) {
+      if (recovery) return clone(recovery);
+      const legacy = decodeLegacyErasureRecovery(request.resolution);
+      assert.notEqual(legacy.kind, "invalid");
+      recovery = initialErasureRecoveryReceipt({
+        requestId: input.requestId, subject: { userId: input.subject.userId, personId: input.subject.personId, accountIds: [...input.subject.accountIds].sort((a, b) => a - b) },
+        legacyNotice: legacy.kind === "legacy" && legacy.noticeMayHaveBeenSent ? "uncertain" : "none",
+        noticeKey: input.noticeKey, messageDigest: input.messageDigest, now: input.now,
+      });
+      return clone(recovery);
+    },
+    async claimRecoveryLease(input) {
+      if (!recovery || recovery.revision !== input.expectedRevision || recovery.fence !== input.expectedFence || recovery.lease !== null) return null;
+      recovery = claimErasureRecoveryLease(recovery, input.leaseToken, input.now);
+      return clone(recovery);
+    },
+    async renewRecoveryLease(input) {
+      if (!recovery || recovery.revision !== input.expectedRevision || recovery.fence !== input.expectedFence || recovery.lease?.token !== input.leaseToken) return null;
+      const renewed = renewErasureRecoveryLease(recovery, input.leaseToken, input.now);
+      if (!renewed) return null;
+      recovery = renewed;
+      return clone(recovery);
+    },
+    async saveRecovery(input) {
+      if (!recovery) return null;
+      const current = recovery;
+      if (current.revision !== input.expected.revision || current.fence !== input.expected.fence || (current.lease?.token ?? null) !== input.expected.leaseToken) return null;
+      const next = erasureRecoveryReceiptSchema.parse(input.next);
+      assert.equal(next.revision, current.revision + 1, "Revision advances by one");
+      assert.equal(next.requestId, REQUEST_ID);
       if (fault === "progress_save" && injectedFaults === 0 && completionEmails === 1
-        && stepStateOf(log, "completion_email_sent") === "done"
-        && (!before || stepStateOf(before, "completion_email_sent") !== "done")) {
-        // The send succeeded, but its acknowledgement is not persisted. Preserve the old row.
+        && next.notice.state === "sent" && current.notice.state !== "sent") {
+        // The send succeeded, but its acknowledgement is not persisted. Preserve the old row and receipt.
         injectedFaults += 1;
         throw injectedError;
       }
-      request = { ...request, resolution, status: completed ? "completed" : "in_review" };
+      recovery = clone(next);
+      if (input.request) {
+        assert.equal(input.request.resolution.length <= 500, true);
+        request = {
+          ...request, resolution: input.request.resolution,
+          status: input.request.completed ? "completed" : "in_review",
+        };
+      }
+      return clone(next);
+    },
+  };
+  const delivery: ErasureNoticeDelivery = {
+    chooseProvider: () => "zeptomail",
+    adapter(provider) {
+      return {
+        provider,
+        async dispatch(input) {
+          const sent = await port.sendCompletionEmail(input.to);
+          const observedAt = clock.toISOString();
+          if (sent) {
+            const evidenceDigest = erasureNoticeEvidenceDigest({ provider, key: input.key, outcome: "accepted" });
+            acceptedNotices.set(input.key, evidenceDigest);
+            return { outcome: "accepted", observedAt, evidenceDigest };
+          }
+          return { outcome: "not_accepted", observedAt, evidenceDigest: erasureNoticeEvidenceDigest({ provider, key: input.key, outcome: "not_accepted" }) };
+        },
+        async reconcile(input) {
+          const observedAt = clock.toISOString();
+          const evidenceDigest = acceptedNotices.get(input.key);
+          return evidenceDigest ? { outcome: "accepted", observedAt, evidenceDigest } : { outcome: "uncertain", observedAt };
+        },
+      };
     },
   };
   const snapshot = (): RecoveryProbeSnapshot => {
@@ -96,7 +159,7 @@ function makeFixture(fault: Fault) {
     return { requestStatus: request.status, completionEmails, remainingIdentities: Number(identityPresent),
       completionEmailState: stepStateOf(log, "completion_email_sent"), identityRemovalState: stepStateOf(log, "identity_removed") };
   };
-  return { port, store, snapshot, injectedError, faultCount: () => injectedFaults };
+  return { port, store, delivery, snapshot, injectedError, setNow: (date: Date) => { clock = date; }, faultCount: () => injectedFaults };
 }
 
 /** Uses the real orchestrator, never its database adapter or getDb. Counts and states only. */
@@ -104,9 +167,13 @@ export async function runRecoveryProbes(): Promise<readonly RecoveryProbeResult[
   assertProbeEnvironment();
   // Guard before importing the server graph; no dotenv/bootstrap or provider configuration is loaded.
   const { runPrivacyErasure } = await import("../server/privacyErasure");
-  const run = (fixture: ReturnType<typeof makeFixture>) => runPrivacyErasure(
-    { requestId: REQUEST_ID, adminUserId: 1 }, { store: fixture.store, port: fixture.port, now: () => new Date(NOW) },
-  );
+  const run = (fixture: ReturnType<typeof makeFixture>, at: Date = NOW) => {
+    fixture.setNow(at);
+    return runPrivacyErasure(
+      { requestId: REQUEST_ID, adminUserId: 1 },
+      { store: fixture.store, port: fixture.port, delivery: fixture.delivery, recipientKeyRing: KEY_RING, now: () => new Date(at) },
+    );
+  };
 
   const identityFailure = makeFixture("identity_removal");
   const incomplete = await run(identityFailure);
@@ -130,7 +197,8 @@ export async function runRecoveryProbes(): Promise<readonly RecoveryProbeResult[
   assert.equal(afterSaveFailure.requestStatus, "in_review");
   assert.equal(afterSaveFailure.completionEmails, 1, "Inject only after a successful send");
   assert.equal(afterSaveFailure.completionEmailState, "pending", "The failed write must not persist its acknowledgement");
-  const recovered = await run(saveFailure);
+  // The retry runs after the 30-second dispatch lease would have expired and reconciles the accepted notice.
+  const recovered = await run(saveFailure, new Date(NOW.getTime() + 60_000));
   assert.deepEqual(recovered.erasure, { outcome: "completed", failedStep: null, reason: null });
   const afterRetry = saveFailure.snapshot();
   assert.equal(afterRetry.requestStatus, "completed");
