@@ -2012,7 +2012,7 @@
       "tier": 1,
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
