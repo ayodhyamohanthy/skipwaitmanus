@@ -4145,8 +4145,8 @@
       "tier": 1,
       "lane": "company-claim-release",
       "branch": "agent/queue/company-claim-release",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-534",
       "dependsOn": [
         "D-048-K-kit-company-claim-signin"
       ],
@@ -4156,7 +4156,7 @@
         ".env.example",
         "docs/plans/FINAL-open-all.md"
       ],
-      "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false.",
+      "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false. Released 2026-12-16 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM true, pinned in server/configContract.test.ts; local guarded-MySQL sandbox proof at 1280/390 in design/goal-ui/captures/claim-company/release-20261216/PROOF.md (flow, single-use, account binding, below-floor hiding, no per-person data, no role change); canonical live check and 24 h Sentry monitoring follow the deploy.",
       "epic": "FINAL-open-all"
     },
     {
