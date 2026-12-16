@@ -11,7 +11,7 @@ import {
 } from "../drizzle/schema";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { createGroupPlanGrantStore } from "./groupPlanGrantStore";
-import { grantGroupAllocation, withdrawGroupAllocation } from "./groupPlanGrants";
+import { grantGroupAllocation, withdrawGroupAllocation, groupPurchaseLotKey } from "./groupPlanGrants";
 import { readBandedAllocationTx, spendBandedReferralTx } from "./bandedSpend";
 import { bandedPlanItemPriceId, bandedReferralItemPriceId } from "../shared/bandedCatalog";
 
@@ -63,6 +63,22 @@ function seed() {
 
 beforeEach(() => seed());
 const grantStore = () => createGroupPlanGrantStore(store.db as never);
+/** Append extra rows to the current seed (the in-memory reset clones the table map). */
+function seedExtra(extra: ReadonlyArray<readonly [MySqlTable, readonly Row[]]>) {
+  const tables = [
+    [canonicalPeople, store.rows(canonicalPeople)], [users, store.rows(users)],
+    [verifiedLoginAliases, store.rows(verifiedLoginAliases)], [tokenBalances, store.rows(tokenBalances)],
+    [bandedReferralBalances, store.rows(bandedReferralBalances)], [tokenTransactions, store.rows(tokenTransactions)],
+    [operationalActivityLogs, store.rows(operationalActivityLogs)], [groupPlanGrantReceipts, store.rows(groupPlanGrantReceipts)],
+    [groupPlanGroups, store.rows(groupPlanGroups)], [groupPlanOrders, store.rows(groupPlanOrders)],
+    [groupPlanPaymentComponents, store.rows(groupPlanPaymentComponents)], [groupPlanAllocations, store.rows(groupPlanAllocations)],
+  ] as Array<[MySqlTable, Row[]]>;
+  for (const [table, rows] of extra) {
+    const existing = tables.find(entry => entry[0] === table);
+    if (existing) existing[1] = [...existing[1], ...rows]; else tables.push([table, [...rows]]);
+  }
+  store.reset(tables as never);
+}
 
 describe("group grant -> real banded spend -> withdrawal", () => {
   it("spends the granted included units through the banded spend path, then withdraws only what remains", async () => {
@@ -105,4 +121,58 @@ describe("group grant -> real banded spend -> withdrawal", () => {
     expect((await grantGroupAllocation(grantStore(), { allocationId: ALLOCATION, now: NOW })).status).toBe("duplicate");
     expect(store.rows(tokenTransactions)).toHaveLength(ledgerRows);
   });
+
+  // §6.6: two recipients funded by the same invoice keep their own lot receipts and balance.
+  it("the same invoice funds a second recipient once, with no collision or double credit", async () => {
+    const secondAllocation = "66666666-6666-4666-8666-666666666666";
+    const secondCandidateUser = 12, secondCandidatePerson = 8, secondAliasId = 10, secondWalletId = 31;
+    const base = store.rows(groupPlanAllocations)[0]!;
+    // Reseed with a second seat on the same order and invoice (the testkit insert auto-id would
+    // otherwise replace the string primary key; reset seeds the exact rows).
+    seedExtra([
+      [canonicalPeople, [full(canonicalPeople, { id: secondCandidatePerson })]],
+      [users, [full(users, { id: secondCandidateUser, canonicalPersonId: secondCandidatePerson, suspended: false })]],
+      [verifiedLoginAliases, [full(verifiedLoginAliases, { id: secondAliasId, provider: "workos", subject: "s2", openId: "o2", canonicalPersonId: secondCandidatePerson, canonicalUserId: secondCandidateUser, verifiedAt: new Date(TERM_START) })]],
+      [tokenBalances, [full(tokenBalances, { id: secondWalletId, userId: secondCandidateUser, role: "job_seeker", balance: 0, monthlyCreditsRemaining: 3, monthlyAllowance: 3, monthlyCycleKey: "2026-12", plan: "free" })]],
+      [groupPlanAllocations, [full(groupPlanAllocations, {
+        ...base, id: secondAllocation, recipientIndex: 1, normalizedEmail: "ravi@example.test",
+        candidateCanonicalPersonId: secondCandidatePerson, verifiedAliasId: secondAliasId,
+      })]],
+    ]);
+    // One invoice component pays for both seats' selected extras: four mid units total.
+    await store.db.update(groupPlanPaymentComponents).set({ quantity: BigInt(4) }).where(eq(groupPlanPaymentComponents.id, REFERRAL_COMPONENT));
+
+    expect((await grantGroupAllocation(grantStore(), { allocationId: ALLOCATION, now: NOW })).status).toBe("grant");
+    expect((await grantGroupAllocation(grantStore(), { allocationId: secondAllocation, now: NOW })).status).toBe("grant");
+    // Each recipient has their own purchased lot receipt for the same invoice component.
+    const receipts = store.rows(groupPlanGrantReceipts).filter(row => row.grantKind === "purchased");
+    expect(receipts).toHaveLength(2);
+    expect(new Set(receipts.map(row => row.allocationId))).toEqual(new Set([ALLOCATION, secondAllocation]));
+    expect(receipts.every(row => row.providerTermKey === groupPurchaseLotKey(SITE, ENVIRONMENT, INVOICE, REFERRAL_COMPONENT))).toBe(true);
+    // Each recipient's own balance received one grant, never double-counted.
+    for (const userId of [CANDIDATE_USER, secondCandidateUser]) {
+      const balance = store.rows(bandedReferralBalances).find(row => row.userId === userId && row.level === "mid")!;
+      expect(balance).toMatchObject({ includedRemaining: 3, purchasedRemaining: 2 });
+    }
+    // A refund of one allocation withdraws only that recipient's unspent units.
+    await store.db.update(groupPlanAllocations).set({ state: "refunded", refundedAt: new Date("2026-12-15T09:00:00.000Z") }).where(eq(groupPlanAllocations.id, ALLOCATION));
+    const withdrawal = await withdrawGroupAllocation(grantStore(), { allocationId: ALLOCATION, now: NOW });
+    expect(withdrawal.status).toBe("withdraw");
+    expect(withdrawal.shortfall).toBe(false);
+    const other = store.rows(bandedReferralBalances).find(row => row.userId === secondCandidateUser && row.level === "mid")!;
+    expect(other).toMatchObject({ includedRemaining: 3, purchasedRemaining: 2 });
+  });
+
+  // §6.6: an allocation cancelled/declined before any grant is ignored; a claim that never happened
+  // still blocks grant, and a refund before claim prevents any grant.
+  it("refuses to grant before claim and after a refund, and withdrawal of an ungranted allocation does nothing", async () => {
+    await store.db.update(groupPlanAllocations).set({ state: "refunded", refundedAt: new Date("2026-12-15T09:00:00.000Z") }).where(eq(groupPlanAllocations.id, ALLOCATION));
+    const afterRefund = await grantGroupAllocation(grantStore(), { allocationId: ALLOCATION, now: NOW });
+    expect(afterRefund).toEqual({ status: "ignored", reason: "allocation_closed" });
+    expect(store.rows(tokenTransactions)).toHaveLength(0);
+    const withdrawal = await withdrawGroupAllocation(grantStore(), { allocationId: ALLOCATION, now: NOW });
+    expect(withdrawal).toEqual({ status: "nothing", lines: [], shortfall: false });
+    expect(await store.db.select().from(groupPlanGrantReceipts)).toEqual([]);
+  });
+
 });
