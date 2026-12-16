@@ -11,10 +11,11 @@ import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
-  identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
+  feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
   referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlerts,
-  userFollows, users, verifiedLoginAliases, workEmailOtpReceipts,
+  userFeedback, userFollows, users, verifiedLoginAliases, workEmailOtpReceipts,
 } from "../drizzle/schema";
+import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
 import type { ErasureFailureReason, ErasureStepId } from "../shared/privacyErasure";
 import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
@@ -176,6 +177,59 @@ const isNotFound = (error: unknown) => error instanceof Error && (error.name ===
   || ("$metadata" in error && typeof error.$metadata === "object" && error.$metadata !== null && "httpStatusCode" in error.$metadata && error.$metadata.httpStatusCode === 404));
 const providerStatus = (error: unknown) => error && typeof error === "object" && "status" in error ? Number(error.status) : 0;
 
+/**
+ * D-472/§7: settle every owned screenshot operation under its receipt lock, then list the
+ * object keys (registered basename and admitted actual key) for deletion and confirmation.
+ * A provider is used only when private R2 is configured; otherwise the keys still come from
+ * durable receipts so erasure can confirm absence through the existing object store.
+ */
+async function feedbackScreenshotKeys(
+  db: NonNullable<Awaited<ReturnType<typeof getDb>>>,
+  subject: ErasureSubject,
+  r2: { client: S3Client; bucket: string } | null,
+): Promise<string[]> {
+  const owned = [...subject.accountIds];
+  const uploads = await db.select({
+    uploadId: feedbackScreenshotUploads.uploadId, userId: feedbackScreenshotUploads.userId,
+    canonicalPersonId: feedbackScreenshotUploads.canonicalPersonId,
+  }).from(feedbackScreenshotUploads).where(and(
+    or(inArray(feedbackScreenshotUploads.userId, owned), subject.personId ? eq(feedbackScreenshotUploads.canonicalPersonId, subject.personId) : undefined),
+    isNotNull(feedbackScreenshotUploads.userId),
+  ));
+  const personUploads = subject.personId ? await db.select({ uploadId: feedbackScreenshotUploads.uploadId })
+    .from(feedbackScreenshotUploads).where(eq(feedbackScreenshotUploads.canonicalPersonId, subject.personId)) : [];
+  const uploadIds = Array.from(new Set([...uploads.map(row => row.uploadId), ...personUploads.map(row => row.uploadId)]));
+  if (uploadIds.length === 0) return [];
+  const operations = await db.select({
+    uploadId: feedbackScreenshotOperations.uploadId, objectKey: feedbackScreenshotOperations.objectKey,
+    providerUploadId: feedbackScreenshotOperations.providerUploadId, terminalEvidence: feedbackScreenshotOperations.terminalEvidence,
+  }).from(feedbackScreenshotOperations).where(inArray(feedbackScreenshotOperations.uploadId, uploadIds));
+  if (r2) {
+    const provider = configuredFeedbackR2Provider();
+    if (provider) {
+      for (const op of operations) {
+        if (op.terminalEvidence !== null) continue;
+        // Cancellation wins under the receipt lock: an unsettled admitted operation must reach a
+        // terminal provider state before its objects may be deleted.
+        if (op.providerUploadId) {
+          try {
+            const parts = await provider.listParts({ key: op.objectKey, providerUploadId: op.providerUploadId });
+            if (parts.terminal) {
+              await db.update(feedbackScreenshotOperations).set({ terminalEvidence: "no_such_upload", terminalAt: new Date(), updatedAt: new Date() })
+                .where(and(eq(feedbackScreenshotOperations.uploadId, op.uploadId), isNull(feedbackScreenshotOperations.terminalEvidence)));
+            } else if (parts.parts.length === 0) {
+              await provider.abortMultipart({ key: op.objectKey, providerUploadId: op.providerUploadId });
+              await db.update(feedbackScreenshotOperations).set({ terminalEvidence: "no_such_upload", terminalAt: new Date(), updatedAt: new Date() })
+                .where(and(eq(feedbackScreenshotOperations.uploadId, op.uploadId), isNull(feedbackScreenshotOperations.terminalEvidence)));
+            }
+          } catch { /* provider uncertain: keep the operation unsettled so erasure stays blocked */ }
+        }
+      }
+    }
+  }
+  return operations.map(op => op.objectKey);
+}
+
 export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: string) => Promise<boolean> }): Promise<ErasurePort> {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const r2 = r2Client();
@@ -248,6 +302,12 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+          // D-472: feedback without a screenshot upload has no provider cleanup; delete it now.
+          // Owned feedback with an upload is removed in forgetStoredDocuments after §7 settlement.
+          await tx.delete(userFeedback).where(and(
+            or(inArray(userFeedback.userId, owned), subject.personId ? eq(userFeedback.canonicalPersonId, subject.personId) : undefined),
+            isNull(userFeedback.screenshotKey),
+          )),
         ];
         return results.reduce((sum, result) => sum + affected(result), 0);
       });
@@ -257,7 +317,10 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
       const attachments = await db.select({ key: referralAttachments.fileKey }).from(referralAttachments).where(inArray(referralAttachments.ownerId, owned));
       const sessions = await db.select({ id: resumeUploadSessions.id, key: resumeUploadSessions.permanentStorageKey }).from(resumeUploadSessions).where(inArray(resumeUploadSessions.ownerId, owned));
       const chunks = sessions.length > 0 ? await db.select({ key: resumeUploadChunks.storageKey }).from(resumeUploadChunks).where(inArray(resumeUploadChunks.sessionId, sessions.map(row => row.id))) : [];
-      return [...attachments.map(row => row.key), ...sessions.flatMap(row => row.key ? [row.key] : []), ...chunks.map(row => row.key)];
+      // D-472/§7: settle every owned screenshot operation under the erasure lock, then enumerate
+      // every committed object under its registered basename for deletion and confirmation.
+      const feedbackKeys = await feedbackScreenshotKeys(db, subject, r2);
+      return [...attachments.map(row => row.key), ...sessions.flatMap(row => row.key ? [row.key] : []), ...chunks.map(row => row.key), ...feedbackKeys];
     },
     async deleteStoredObject(key) {
       await db.delete(documentBlobs).where(eq(documentBlobs.fileKey, key));
@@ -280,6 +343,11 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.delete(referralAttachments).where(inArray(referralAttachments.ownerId, owned)),
           await tx.delete(resumeUploadSessions).where(inArray(resumeUploadSessions.ownerId, owned)),
           await tx.delete(dataExports).where(inArray(dataExports.userId, owned)),
+          // D-472: owned feedback rows go after their §7 screenshot objects are confirmed gone;
+          // screenshot/operation/consumption receipts are retained for recovery (never deleted here).
+          await tx.delete(userFeedback).where(or(
+            inArray(userFeedback.userId, owned), subject.personId ? eq(userFeedback.canonicalPersonId, subject.personId) : undefined,
+          )),
         ];
         return results.reduce((sum, result) => sum + affected(result), 0);
       });
