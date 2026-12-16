@@ -3,6 +3,7 @@
 // employer), and a seeker's "hide me from" list keeps chosen companies out even when the employer's own domain
 // cannot be established. Runs the real server/db.ts functions over the in-memory drizzle store, so joins,
 // where clauses and unique keys behave as they will in production.
+import { readFileSync } from "node:fs";
 import express from "express";
 import request from "supertest";
 import { getTableColumns } from "drizzle-orm";
@@ -325,5 +326,28 @@ describe("hide-list routes", () => {
     // A direct unlock reference to the hidden seeker is refused as not found.
     await store.db.insert(employerTalentRefs).values({ employerUserId: EMPLOYER, seekerProfileUserId: OTHER_SEEKER, publicRef: "tal_hidden_http_reference_00001", consentId: 2 });
     expect((await request(employerApp).post("/api/employer/talent/tal_hidden_http_reference_00001/unlock")).status).toBe(404);
+  });
+});
+
+
+describe("0156 migration contract", () => {
+  const migration = readFileSync(new URL("../drizzle/deploy/0156_seeker_talent_hides.sql", import.meta.url), "utf8");
+  const sql = migration.replace(/--.*$/gm, "");
+
+  it("creates the hide table additively and idempotently, with no destructive statement", () => {
+    expect(sql).toMatch(/CREATE TABLE IF NOT EXISTS `seekerTalentHides`/);
+    for (const column of ["id", "seekerUserId", "companyId", "companyKey", "companyName", "companyDomain", "createdAt"]) {
+      expect(sql).toContain(`\`${column}\``);
+    }
+    for (const key of ["seeker_talent_hides_seeker_company_unique", "seeker_talent_hides_company_idx", "seeker_talent_hides_seeker_fk", "seeker_talent_hides_company_fk"]) {
+      expect(sql).toContain(key);
+    }
+    expect(sql).not.toMatch(/\b(?:DROP|TRUNCATE|RENAME)\b|DELETE\s+FROM/i);
+  });
+
+  it("matches the schema declarations and the readiness contract", () => {
+    expect(sql).toContain("UNIQUE KEY `seeker_talent_hides_seeker_company_unique` (`seekerUserId`, `companyKey`)");
+    expect(sql).toContain("CONSTRAINT `seeker_talent_hides_seeker_fk` FOREIGN KEY (`seekerUserId`) REFERENCES `users` (`id`) ON DELETE CASCADE");
+    expect(sql).toContain("CONSTRAINT `seeker_talent_hides_company_fk` FOREIGN KEY (`companyId`) REFERENCES `companies` (`id`) ON DELETE RESTRICT");
   });
 });
