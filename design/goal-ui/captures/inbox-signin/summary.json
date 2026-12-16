@@ -1,0 +1,569 @@
+{
+  "ok": true,
+  "mode": "inbox-signin",
+  "origin": "https://skipwait.me",
+  "startedAt": "2026-12-16T05:03:45.248Z",
+  "finishedAt": "2026-12-16T05:12:10.015Z",
+  "release": {
+    "api": "663d921ebb00ed7561460ba6dc68242c33f24124",
+    "web": "dbeb25990e7cdd3f339ce35272591eee999f583b",
+    "stable": true
+  },
+  "failureCode": null,
+  "roles": [
+    {
+      "role": "seeker",
+      "ready": true,
+      "journeys": [
+        {
+          "role": "seeker",
+          "viewport": 1280,
+          "path": "code",
+          "pass": true,
+          "captures": [
+            "seeker-desktop-code-1280-start.png",
+            "seeker-desktop-code-1280-sent.png",
+            "seeker-desktop-code-1280-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:01.744Z",
+              "reason": null
+            },
+            {
+              "name": "resend-cooldown",
+              "pass": true,
+              "status": 429,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:02.761Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:09.155Z",
+              "reason": null
+            },
+            {
+              "name": "resend-sent",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:40.479Z",
+              "reason": null
+            },
+            {
+              "name": "wrong-role-and-sink-refused",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:42.351Z",
+              "reason": null
+            },
+            {
+              "name": "code-submitted",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:42.399Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:45.417Z",
+              "reason": null
+            },
+            {
+              "name": "replays-refused",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:04:48.795Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:04:32.775Z",
+            "requestEndedAt": "2026-12-16T05:04:34.050Z",
+            "inboxReceivedAt": "2026-12-16T05:04:39.509Z",
+            "completedAt": "2026-12-16T05:04:45.417Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 2,
+            "inbox": 2,
+            "replays": 2,
+            "negative": 2
+          },
+          "problems": []
+        },
+        {
+          "role": "seeker",
+          "viewport": 390,
+          "path": "link",
+          "pass": true,
+          "captures": [
+            "seeker-phone-link-390-start.png",
+            "seeker-phone-link-390-sent.png",
+            "seeker-phone-link-390-confirm.png",
+            "seeker-phone-link-390-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:03.682Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:10.075Z",
+              "reason": null
+            },
+            {
+              "name": "link-confirmed",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:10.313Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:13.099Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:05:02.436Z",
+            "requestEndedAt": "2026-12-16T05:05:03.677Z",
+            "inboxReceivedAt": "2026-12-16T05:05:07.794Z",
+            "completedAt": "2026-12-16T05:05:13.099Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        },
+        {
+          "role": "seeker",
+          "viewport": 390,
+          "path": "code",
+          "pass": true,
+          "captures": [
+            "seeker-phone-code-390-start.png",
+            "seeker-phone-code-390-sent.png",
+            "seeker-phone-code-390-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:33.313Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:39.751Z",
+              "reason": null
+            },
+            {
+              "name": "code-submitted",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:39.796Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:05:42.264Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:05:32.058Z",
+            "requestEndedAt": "2026-12-16T05:05:33.309Z",
+            "inboxReceivedAt": "2026-12-16T05:05:37.613Z",
+            "completedAt": "2026-12-16T05:05:42.264Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        },
+        {
+          "role": "seeker",
+          "viewport": 1280,
+          "path": "link",
+          "pass": true,
+          "captures": [
+            "seeker-desktop-link-1280-start.png",
+            "seeker-desktop-link-1280-sent.png",
+            "seeker-desktop-link-1280-confirm.png",
+            "seeker-desktop-link-1280-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:06:03.183Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:06:09.611Z",
+              "reason": null
+            },
+            {
+              "name": "link-confirmed",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:06:09.863Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:06:12.275Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:06:01.902Z",
+            "requestEndedAt": "2026-12-16T05:06:03.179Z",
+            "inboxReceivedAt": "2026-12-16T05:06:07.132Z",
+            "completedAt": "2026-12-16T05:06:12.275Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        }
+      ],
+      "problems": []
+    },
+    {
+      "role": "referrer",
+      "ready": true,
+      "journeys": [
+        {
+          "role": "referrer",
+          "viewport": 1280,
+          "path": "code",
+          "pass": true,
+          "captures": [
+            "referrer-desktop-code-1280-start.png",
+            "referrer-desktop-code-1280-sent.png",
+            "referrer-desktop-code-1280-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:03.198Z",
+              "reason": null
+            },
+            {
+              "name": "resend-cooldown",
+              "pass": true,
+              "status": 429,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:04.113Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:10.574Z",
+              "reason": null
+            },
+            {
+              "name": "resend-sent",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:39.527Z",
+              "reason": null
+            },
+            {
+              "name": "wrong-role-and-sink-refused",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:40.426Z",
+              "reason": null
+            },
+            {
+              "name": "code-submitted",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:40.468Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:41.755Z",
+              "reason": null
+            },
+            {
+              "name": "replays-refused",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:10:43.825Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:10:32.114Z",
+            "requestEndedAt": "2026-12-16T05:10:33.205Z",
+            "inboxReceivedAt": "2026-12-16T05:10:38.920Z",
+            "completedAt": "2026-12-16T05:10:41.755Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 2,
+            "inbox": 2,
+            "replays": 2,
+            "negative": 2
+          },
+          "problems": []
+        },
+        {
+          "role": "referrer",
+          "viewport": 390,
+          "path": "link",
+          "pass": true,
+          "captures": [
+            "referrer-phone-link-390-start.png",
+            "referrer-phone-link-390-sent.png",
+            "referrer-phone-link-390-confirm.png",
+            "referrer-phone-link-390-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:03.359Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:06.701Z",
+              "reason": null
+            },
+            {
+              "name": "link-confirmed",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:06.916Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:07.612Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:11:01.694Z",
+            "requestEndedAt": "2026-12-16T05:11:03.356Z",
+            "inboxReceivedAt": "2026-12-16T05:11:05.840Z",
+            "completedAt": "2026-12-16T05:11:07.612Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        },
+        {
+          "role": "referrer",
+          "viewport": 390,
+          "path": "code",
+          "pass": true,
+          "captures": [
+            "referrer-phone-code-390-start.png",
+            "referrer-phone-code-390-sent.png",
+            "referrer-phone-code-390-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:31.885Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:38.235Z",
+              "reason": null
+            },
+            {
+              "name": "code-submitted",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:38.279Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:11:39.668Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:11:31.470Z",
+            "requestEndedAt": "2026-12-16T05:11:31.882Z",
+            "inboxReceivedAt": "2026-12-16T05:11:34.542Z",
+            "completedAt": "2026-12-16T05:11:39.668Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        },
+        {
+          "role": "referrer",
+          "viewport": 1280,
+          "path": "link",
+          "pass": true,
+          "captures": [
+            "referrer-desktop-link-1280-start.png",
+            "referrer-desktop-link-1280-sent.png",
+            "referrer-desktop-link-1280-confirm.png",
+            "referrer-desktop-link-1280-destination.png"
+          ],
+          "steps": [
+            {
+              "name": "send",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:12:02.112Z",
+              "reason": null
+            },
+            {
+              "name": "inbox",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:12:08.533Z",
+              "reason": null
+            },
+            {
+              "name": "link-confirmed",
+              "pass": true,
+              "status": null,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:12:08.780Z",
+              "reason": null
+            },
+            {
+              "name": "authenticated",
+              "pass": true,
+              "status": 200,
+              "elapsedMs": 0,
+              "at": "2026-12-16T05:12:09.481Z",
+              "reason": null
+            }
+          ],
+          "clocks": {
+            "requestStartedAt": "2026-12-16T05:12:01.695Z",
+            "requestEndedAt": "2026-12-16T05:12:02.109Z",
+            "inboxReceivedAt": "2026-12-16T05:12:06.748Z",
+            "completedAt": "2026-12-16T05:12:09.481Z",
+            "providerLatencyMs": null
+          },
+          "counts": {
+            "sends": 1,
+            "inbox": 1,
+            "replays": 0,
+            "negative": 0
+          },
+          "problems": []
+        }
+      ],
+      "problems": []
+    }
+  ]
+}
