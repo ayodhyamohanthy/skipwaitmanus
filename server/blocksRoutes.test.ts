@@ -137,10 +137,12 @@ describe("blocks duplicate fidelity (FND-3)", () => {
               blockReads += 1;
               return blockReads === 1 ? [] : [{ id: 77 }];
             },
+            then: (resolve: (value: unknown) => unknown) => Promise.resolve(table === users ? [{ id: 22 }] : []).then(resolve),
           }),
         }),
       }),
       insert: () => ({ values: async () => { throw wrapped; } }),
+      transaction: async <T>(work: (tx: unknown) => Promise<T>) => work(db),
     };
     vi.mocked(getDb).mockResolvedValue(db as never);
     const app = express();

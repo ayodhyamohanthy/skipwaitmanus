@@ -15,19 +15,21 @@ describe("describeUserAgent", () => {
   });
 });
 
-function setup(over: { sid?: string | null; owned?: string[]; sessions?: Record<string, Array<{ id: string; status?: string; userAgent?: string }>>; revoke?: SessionsApi["revokeSession"] } = {}) {
+function setup(over: { sid?: string | null; owned?: string[]; sessions?: Record<string, Array<{ id: string; status?: string; userAgent?: string }>>; revoke?: SessionsApi["revokeSession"]; sessionKey?: string; revokePush?: AccountSessionDeps["revokePushForOtherSessions"] } = {}) {
   const revokeSession = vi.fn(over.revoke ?? (async () => undefined));
+  const revokePush = vi.fn(over.revokePush ?? (async () => undefined));
   const sessions = over.sessions ?? { user_a: [{ id: "session_cur", userAgent: CHROME_MAC }, { id: "session_two", userAgent: SAFARI_IOS }, { id: "session_dead", status: "revoked" }], user_b: [{ id: "session_three" }] };
   const api: SessionsApi = { listSessions: vi.fn(async (userId: string) => ({ data: sessions[userId] ?? [] })), revokeSession };
   const deps: AccountSessionDeps = {
-    resolveIdentity: async req => req.header("x-test-user") ? { account: { id: 7 } } : undefined,
+    resolveIdentity: async req => req.header("x-test-user") ? { account: { id: 7 }, ...(over.sessionKey ? { sessionKey: over.sessionKey } : {}) } : undefined,
     listWorkosSubjects: async () => over.owned ?? ["user_a", "user_b"],
     api: () => api,
     currentSessionId: async () => (over.sid === undefined ? "session_cur" : over.sid),
     record: vi.fn(),
+    revokePushForOtherSessions: revokePush,
   };
   const app = express(); app.use(express.json()); registerAccountSessionRoutes(app, deps);
-  return { app, revokeSession, api };
+  return { app, revokeSession, revokePush, api };
 }
 const as = (r: request.Test) => r.set("x-test-user", "1");
 
@@ -63,6 +65,20 @@ describe("account session routes", () => {
     const res = await as(request(app).post("/api/account/sessions/revoke-others"));
     expect(res.status).toBe(200); expect(res.body).toMatchObject({ revoked: 2, failed: 0 });
     expect(revokeSession.mock.calls.map(c => (c[0] as { sessionId: string }).sessionId).sort()).toEqual(["session_three", "session_two"]);
+  });
+  it("cancels push bindings on the other devices being signed out, keeping this device's chain", async () => {
+    const chain = "7c9e6679-7425-40de-944b-e07fc1f90ae7";
+    const { app, revokePush } = setup({ sessionKey: `app:${chain}` });
+    expect((await as(request(app).post("/api/account/sessions/revoke-others"))).status).toBe(200);
+    expect(revokePush).toHaveBeenCalledWith({ actorUserId: 7, keepSessionChainId: chain });
+  });
+  it("cancels no push binding when the current session is unknown and stops before provider revokes when cancellation fails", async () => {
+    const unknown = setup({ sid: null });
+    expect((await as(request(unknown.app).post("/api/account/sessions/revoke-others"))).status).toBe(409);
+    expect(unknown.revokePush).not.toHaveBeenCalled();
+    const failing = setup({ sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7", revokePush: async () => { throw new Error("gate unavailable"); } });
+    expect((await as(request(failing.app).post("/api/account/sessions/revoke-others"))).status).toBe(502);
+    expect(failing.revokeSession).not.toHaveBeenCalled();
   });
   it("revokes nothing when the current session is unknown", async () => {
     const { app, revokeSession } = setup({ sid: null });

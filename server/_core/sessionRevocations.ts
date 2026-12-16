@@ -1,7 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { z } from "zod";
-import { sessionRevocations } from "../../drizzle/schema";
+import { sessionRevocations, users } from "../../drizzle/schema";
 import { getDb } from "../db";
+import { revokePushBindingsTx } from "../pushNotificationStore";
 
 const chainSchema = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
 const receiptSchema = z.object({
@@ -39,12 +40,24 @@ export async function revokeSessionChain(input: { sessionChainId: string; userId
   const database = await requiredDatabase();
   let stored: { userId: number } | undefined;
   try {
-    // The primary key serializes concurrent writers. A duplicate is a no-op,
-    // including a conflicting owner; readback below refuses that conflict.
-    await database.insert(sessionRevocations).values({ ...receipt, reason: "logout" })
-      .onDuplicateKeyUpdate({ set: { sessionChainId: sql`${sessionRevocations.sessionChainId}` } });
-    [stored] = await database.select({ userId: sessionRevocations.userId }).from(sessionRevocations)
-      .where(eq(sessionRevocations.sessionChainId, receipt.sessionChainId)).limit(1);
+    await database.transaction(async tx => {
+      // PUSH-integration: this device's push binding is revoked under the same
+      // recipient gate dispatch uses, before the session receipt is committed.
+      const account = (await tx.select({ canonicalPersonId: users.canonicalPersonId }).from(users)
+        .where(eq(users.id, receipt.userId)).limit(1))[0];
+      if (account?.canonicalPersonId) {
+        await revokePushBindingsTx(tx as never, {
+          canonicalPersonId: account.canonicalPersonId, sessionChainId: receipt.sessionChainId,
+          recipientUserId: receipt.userId, now: receipt.revokedAt,
+        });
+      }
+      // The primary key serializes concurrent writers. A duplicate is a no-op,
+      // including a conflicting owner; readback below refuses that conflict.
+      await tx.insert(sessionRevocations).values({ ...receipt, reason: "logout" })
+        .onDuplicateKeyUpdate({ set: { sessionChainId: sql`${sessionRevocations.sessionChainId}` } });
+      [stored] = await tx.select({ userId: sessionRevocations.userId }).from(sessionRevocations)
+        .where(eq(sessionRevocations.sessionChainId, receipt.sessionChainId)).limit(1);
+    });
   } catch {
     throw new Error("SESSION_REVOCATION_WRITE_FAILED");
   }
