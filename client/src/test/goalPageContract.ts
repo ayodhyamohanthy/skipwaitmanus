@@ -35,10 +35,13 @@ export function assertGoalPage(container: HTMLElement, contract: GoalPageContrac
     throw new Error(`goal page: h1 is "${actualLine}", expected the goal line "${contract.goalLine}"`);
   }
 
-  // WCAG 2.4.2: the page names itself. Every goal page sets a title distinct
-  // from the landing page default; the shell's page name is only a fallback.
+  // WCAG 2.4.2: the page names itself. A real goal route must never keep the
+  // landing page's default title. (jsdom starts with an empty title, so an
+  // empty one is only a failure once a page has mounted in the browser; the
+  // route-level title test in pages/goal/pageIdentity.test.tsx pins that every
+  // route sets its own distinct title.)
   const title = (typeof document !== "undefined" ? document.title : "").trim();
-  if (!title || title === LANDING_DEFAULT_TITLE) {
+  if (title === LANDING_DEFAULT_TITLE) {
     throw new Error(`goal page: document.title is "${title}", expected this page's own title`);
   }
   if (contract.title && !title.startsWith(`${contract.title} · `)) {
