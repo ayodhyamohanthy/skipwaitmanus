@@ -5,6 +5,8 @@ import {
   feedbackScreenshotMetadataSchema, validateFeedbackScreenshot, feedbackScreenshotValidationSchema,
   feedbackSubmissionSchema, feedbackSubmissionResultSchema, feedbackAdminListQuerySchema,
   feedbackAdminItemSchema, feedbackAdminListResultSchema, feedbackAdminStatusSchema,
+  feedbackSessionResultSchema, feedbackScreenshotUploadRequestSchema, feedbackScreenshotUploadResultSchema,
+  feedbackAdminStatusResultSchema, feedbackAdminScreenshotResultSchema,
 } from "./feedback";
 
 const requestId = "f8f790fe-3cb5-4e53-9b8a-35a2f1529490";
@@ -231,5 +233,46 @@ describe("private administrator wire contracts", () => {
   it("requires a bounded status write with a retry key, never reviewer identity", () => {
     expect(feedbackAdminStatusSchema.parse({ clientRequestId: requestId, status: "triaged", adminNote: "  Investigating  " }).adminNote).toBe("Investigating");
     for (const value of [{ status: "triaged" }, { clientRequestId: requestId, status: "deleted" }, { clientRequestId: requestId, status: "new", reviewedByUserId: 1 }, { clientRequestId: requestId, status: "planned", adminNote: "x".repeat(1001) }]) expect(feedbackAdminStatusSchema.safeParse(value).success).toBe(false);
+  });
+});
+
+describe("feedback transport wire contracts", () => {
+  it("acknowledges bootstrap without exposing a nonce or any session/identity data", () => {
+    expect(feedbackSessionResultSchema.parse({ ok: true })).toEqual({ ok: true });
+    for (const value of [{}, { ok: false }, { ok: "true" }, { ok: true, nonce: requestId }, { ok: true, cookie: "private" }, { ok: true, userId: 1 }]) {
+      expect(feedbackSessionResultSchema.safeParse(value).success).toBe(false);
+    }
+  });
+  it("requires only a normalized request UUID and explicit identity choice for binary uploads", () => {
+    for (const sendAsUser of [true, false]) expect(feedbackScreenshotUploadRequestSchema.parse({ clientRequestId: requestId.toUpperCase(), sendAsUser })).toEqual({ clientRequestId: requestId, sendAsUser });
+    for (const value of [{}, { clientRequestId: requestId }, { sendAsUser: false }, { clientRequestId: "bad", sendAsUser: false }, { clientRequestId: requestId, sendAsUser: "false" }]) {
+      expect(feedbackScreenshotUploadRequestSchema.safeParse(value).success).toBe(false);
+    }
+    for (const key of ["key", "screenshotKey", "filename", "url", "userId", "canonicalPersonId", "contactEmailVerified", "base64", "mimeType", "byteSize"]) {
+      expect(feedbackScreenshotUploadRequestSchema.safeParse({ clientRequestId: requestId, sendAsUser: false, [key]: "untrusted" }).success).toBe(false);
+    }
+  });
+  it("returns only an opaque upload UUID", () => {
+    expect(feedbackScreenshotUploadResultSchema.parse({ uploadId: requestId })).toEqual({ uploadId: requestId });
+    for (const value of [{}, { uploadId: "private/object.png" }, { uploadId: requestId, ok: true }, { uploadId: requestId, key: "private" }, { uploadId: requestId, url: "https://private.test" }]) {
+      expect(feedbackScreenshotUploadResultSchema.safeParse(value).success).toBe(false);
+    }
+  });
+  it("returns the immutable status receipt projection with a required time and nullable note", () => {
+    const result = { ok: true, status: "triaged", adminNote: null, reviewedAt: "2026-12-07T12:00:00.000Z" };
+    expect(feedbackAdminStatusResultSchema.parse(result)).toEqual(result);
+    expect(feedbackAdminStatusResultSchema.parse({ ...result, adminNote: "  調査🙂  " }).adminNote).toBe("調査🙂");
+    const { adminNote: _note, ...withoutNote } = result;
+    for (const value of [withoutNote, { ...result, ok: false }, { ...result, status: "deleted" }, { ...result, reviewedAt: null }, { ...result, reviewedAt: "2026-02-30T12:00:00.000Z" }, { ...result, reviewedAt: "2026-12-07" }, { ...result, adminNote: "🙂".repeat(1001) }, { ...result, adminNote: "<script>bad</script>" }, { ...result, reviewedByUserId: 1 }, { ...result, feedbackId: 1 }]) {
+      expect(feedbackAdminStatusResultSchema.safeParse(value).success).toBe(false);
+    }
+  });
+  it("accepts a private signed HTTPS URL but rejects credentials, fragments and extra fields", () => {
+    const url = "https://private.example.test/object.png?X-Amz-Signature=abcdef&X-Amz-Expires=60&response-content-disposition=inline%3B%20filename%3Dimage.png";
+    expect(feedbackAdminScreenshotResultSchema.parse({ url })).toEqual({ url });
+    for (const value of ["http://private.example.test/image", "//private.example.test/image", "data:image/png;base64,eA==", "https://user:password@private.example.test/image", "https://user@private.example.test/image", "https://@private.example.test/image", `${url}#fragment`, `${url}#`, "https://private.example.test/\nimage", "https://private.example.test/\u0000image", "https://private.example.test/\u007fimage", "https:\\private.example.test/image", "https://", "not-a-url"]) {
+      expect(feedbackAdminScreenshotResultSchema.safeParse({ url: value }).success, value).toBe(false);
+    }
+    for (const value of [{}, { url, key: "private" }, { url, reviewedByUserId: 1 }]) expect(feedbackAdminScreenshotResultSchema.safeParse(value).success).toBe(false);
   });
 });
