@@ -41,7 +41,6 @@ const companies = z.array(companySchema).parse([
   { name: "Clerk", domain: "clerk.com", intendedExample: "ashby" },
   { name: "WorkOS", domain: "workos.com", intendedExample: "ashby" },
   { name: "Netguru", domain: "netguru.com", intendedExample: "workable tenant" },
-  { name: "Fastmail", domain: "fastmail.com", intendedExample: "workable tenant" },
   { name: "Human Made", domain: "humanmade.com", intendedExample: "workable tenant" },
   { name: "Sendcloud", domain: "sendcloud.com", intendedExample: "teamtailor tenant" },
   { name: "Qovery", domain: "qovery.com", intendedExample: "teamtailor tenant" },
@@ -108,6 +107,10 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
       const inherited = format === "text" ? redirectedRobots.get(target.href) : undefined;
       const robots = format === "text" && (inherited !== undefined || target.pathname === "/robots.txt" && !target.search);
       lineage = inherited ?? (robots ? [{ origin: target.origin, attempt: Symbol(), visited: new Set([target.href]) }] : []);
+      // An apex -> www robots redirect ends at the destination origin's own /robots.txt: that response is its robots
+      // file, and the per-URL memo hands the same response to the destination origin's own robots read.
+      const terminalRobotsOrigin = robots && target.pathname === "/robots.txt" && !target.search ? target.origin : null;
+      const terminalAttempt = terminalRobotsOrigin !== null && lineage.length ? lineage[0].attempt : undefined;
       if (robots) {
         if (!inherited) for (const item of lineage) attempts.set(item.origin, item.attempt);
         // Consume the observed destination and retire older continuations for these origins.
@@ -117,6 +120,7 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
           if (remaining.length) redirectedRobots.set(url, remaining); else redirectedRobots.delete(url);
         }
         for (const { origin } of lineage.filter(current)) policies.delete(origin); // No grant while a robots chain is unresolved.
+        if (terminalRobotsOrigin !== null && terminalAttempt !== undefined) attempts.set(terminalRobotsOrigin, terminalAttempt);
       }
       if (target.protocol !== "https:" || target.username || target.password || target.port) return fail("invalid_url", target);
       if (host !== target.hostname) return fail("host_mismatch", target);
@@ -136,10 +140,13 @@ export function createPermissionAudit(base: BoardIo = careerIo) {
         row.status = !result.ok && "status" in result ? result.status ?? null : null; // Guarded successes do not expose their HTTP status.
         if (result.ok) { row.bytes = result.bytes; row.responseSha256 = sha256("text" in result ? result.text : JSON.stringify(result.payload) ?? "null"); }
         if (robots) {
+          const terminalOwn = terminalRobotsOrigin !== null && terminalAttempt !== undefined && attempts.get(terminalRobotsOrigin) === terminalAttempt;
           if (result.ok && "text" in result) {
             for (const { origin } of lineage.filter(current)) policies.set(origin, { text: result.text, sha: row.responseSha256 });
+            if (terminalOwn) policies.set(terminalRobotsOrigin, { text: result.text, sha: row.responseSha256 });
           } else if (!result.ok && result.reason === "http_error" && result.status === 404) {
             for (const { origin } of lineage.filter(current)) policies.set(origin, { text: null, sha: null });
+            if (terminalOwn) policies.set(terminalRobotsOrigin, { text: null, sha: null });
           } else {
             const next = sameSiteRedirect(target.href, result);
             const destination = next ? new URL(next) : null;
