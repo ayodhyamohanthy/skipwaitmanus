@@ -38,4 +38,4 @@ Not yet scored. `QUALITY-platform-audit` fills this table.
 ## Status
 
 - Registered — Claude Code (cloud session) — 2026-12-16 — D-528.
-- PROCESS-ten-gate: in progress — deepseek-v4.1-flash · 3230 — 2026-12-16 — branch agent/queue/process-ten-gate.
+- PROCESS-ten-gate: done — 21791eed9 — deepseek-v4.1-flash · 3230 — 2026-12-17 — `scripts/ten-gate.mjs` with 18 tests (`scripts/tenGate.test.ts`), required-CI step in the typecheck job, PR template 10/10 section; focused 151 tests, `pnpm check`, `pnpm build`, token audit, migration lint, deploy triggers, canonical check pass; full vitest 20,671 pass with 3 macOS script-harness failures reproducing on main; exact-head required CI and merge pending.
