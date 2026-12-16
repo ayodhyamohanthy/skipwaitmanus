@@ -1083,6 +1083,19 @@ export const employerTalentIntroRequests = mysqlTable("employerTalentIntroReques
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("employer_talent_intro_pair_unique").on(table.employerUserId, table.seekerProfileUserId)]);
 
+// AUDIT-talent-own-employer (D-490 B6, 0156): a seeker's "hide me from" list for anonymous talent discovery.
+// One row per seeker per company key; the key is `c:<companyId>` for a directory company, else `d:<domain>` or
+// `n:<normalised name>` so a company outside the directory still hides by its own domain or name.
+export const seekerTalentHides = mysqlTable("seekerTalentHides", {
+  id: int("id").autoincrement().primaryKey(),
+  seekerUserId: int("seekerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").references(() => companies.id, { onDelete: "restrict" }),
+  companyKey: varchar("companyKey", { length: 255 }).notNull(),
+  companyName: varchar("companyName", { length: 160 }).notNull(),
+  companyDomain: varchar("companyDomain", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("seeker_talent_hides_seeker_company_unique").on(table.seekerUserId, table.companyKey), index("seeker_talent_hides_company_idx").on(table.companyId)]);
+
 // Contextual High-Intent Partner Modules: admin-curated third-party tooling
 // slots rendered inside seeker-facing role feeds.
 export const partnerModules = mysqlTable("partnerModules", {

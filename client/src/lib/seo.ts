@@ -7,13 +7,23 @@
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
 import { hreflangFor } from "@shared/hreflang";
-import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
+import { CANONICAL_ORIGIN, publicBrandHost, publicOrigin } from "@shared/publicOrigin";
 
 /** The host this page is being read on; skipwait.tech describes itself, not .me. */
 function siteOrigin(): string {
   return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
 }
-const SUFFIX = " · skipwait.me";
+/** The title names the host the page is read on; the wordmark in the page body stays as it is. */
+function hostBrand() {
+  return publicBrandHost(typeof location !== "undefined" ? location.hostname : null);
+}
+function suffix() {
+  return ` · ${hostBrand()}`;
+}
+function renameBrand(title: string) {
+  const brand = hostBrand();
+  return brand === "skipwait.me" ? title : title.replace(/skipwait\.me/g, brand);
+}
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
 // Post-deploy asset marker. Changing this string re-hashes every chunk that
@@ -42,7 +52,7 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
   document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
   const url = `${siteOrigin()}${path}`;
-  const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
+  const title = renameBrand(input.fullTitle ?? (input.title ? `${input.title}${suffix()}` : `${hostBrand()} — Job Referrals`));
   document.title = title;
   if (input.description) {
     upsertMeta("name", "description", input.description);

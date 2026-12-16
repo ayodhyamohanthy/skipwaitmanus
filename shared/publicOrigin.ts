@@ -20,6 +20,12 @@ export function isProductHost(hostname: string | null | undefined): boolean {
   return PRODUCT_HOSTS.includes((hostname ?? "").trim().toLowerCase());
 }
 
+/** The host name a page calls itself by: the one it was served from, or the canonical host. */
+export function publicBrandHost(hostname: string | null | undefined): string {
+  const origin = isProductHost(hostname) ? PRODUCT_ORIGIN : CANONICAL_ORIGIN;
+  return origin.replace(/^https?:\/\//, "");
+}
+
 /** The origin to describe a page with, given the host it was requested on. */
 export function publicOrigin(hostname: string | null | undefined): string {
   return isProductHost(hostname) ? PRODUCT_ORIGIN : CANONICAL_ORIGIN;
@@ -31,5 +37,13 @@ export function publicOrigin(hostname: string | null | undefined): string {
  */
 export function rewriteOriginForHost(html: string, hostname: string | null | undefined): string {
   if (!isProductHost(hostname)) return html;
-  return html.split(CANONICAL_ORIGIN).join(PRODUCT_ORIGIN);
+  const brand = publicBrandHost(hostname);
+  // A .tech page that titles itself "skipwait.me" is the same lie as a .me canonical.
+  // Only the tags that carry the page's own name are touched; the wordmark in the body
+  // stays exactly as written.
+  const rename = (text: string) => text.replace(/skipwait\.me/g, brand);
+  return html
+    .split(CANONICAL_ORIGIN).join(PRODUCT_ORIGIN)
+    .replace(/(<title>)([^<]*)(<\/title>)/gi, (_whole, open: string, text: string, close: string) => open + rename(text) + close)
+    .replace(/(<meta\s[^>]*(?:og:title|og:site_name|twitter:title)[^>]*\bcontent=")([^"]*)(")/gi, (_whole, open: string, text: string, close: string) => open + rename(text) + close);
 }
