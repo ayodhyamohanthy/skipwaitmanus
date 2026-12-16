@@ -427,14 +427,15 @@ All 28 focused tests passed on 2026-12-13, including fresh SQL and Drizzle insta
 on MySQL 8.0.43. Feedback stays off. Verify guarded production apply, checksum
 and schema before any consumer lands.
 
-**0156 `moderation_appeals`** — [AUDIT-appeal-path, B9](plans/GAPS-dec9.md#b9-audit-appeal-path-tier-2)
-reserved `0156_moderation_appeals.sql` on Dec 13 2026 for `agent/queue/audit-appeal-path`
-([coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7671241111)).
-This replaces B9’s earlier 0154 reservation. [#2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408)
-uses 0153, `JOBS-search-scale-migration` uses 0154 and `AUDIT-talent-own-employer` uses 0155.
-Three empty tables hold decisions, one appeal per decision and one answer per appeal.
-No backfill. Rollback retains the tables. Verify production apply, checksum,
-schema and readiness before runtime consumers land.
+**Reserved December 15, 2026:** `0155_catalog_jobs_search.sql` for
+`JOBS-search-scale-migration`, Claude Code · 226f, on
+`agent/queue/jobs-search-scale-migration`
+([coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804)).
+0154 was taken by RULES-migration (`0154_opportunity_ask_rules.sql`, merged
+`a61ab2fa5`). The [§4.3 contract](plans/JOBS-global-search.md#43-jobs-search-scale-migration-tier-1-additive-sql-only)
+adds six nullable catalog columns plus exact FULLTEXT-title/nonunique-dedupe
+indexes, with complete read-only preflight, replay and drift refusal; no backfill
+or runtime change. All migration and mirror proof remains unverified.
 
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.

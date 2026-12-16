@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
-import { buildJobsResultsSearch, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
+import { buildJobsResultsSearch, fetchJobById, fetchJobsResultsPage, prepareJobsResultsReferral, readJobsResultsUrl } from "./jobsResultsClient";
 import { jsonResponse, resultPage } from "./jobsResults.fixtures";
 
 afterEach(() => { localStorage.clear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
@@ -80,5 +80,29 @@ describe("jobs-results client boundary", () => {
   it.each(["javascript:alert(1)", "mailto:jobs@synthetic.example", "https://user:password@synthetic.example/job"])("does not hand off unsafe link %s", url => {
     expect(() => prepareJobsResultsReferral(url)).toThrow(/job link/);
     expect(readReferralDraft()).toBeNull();
+  });
+});
+
+describe("fetchJobById", () => {
+  it("reads one role by id so a shared link renders that role", async () => {
+    const job = { id: 91, companySlug: "acme", companyName: "Acme", title: "Engineer", locations: ["London"], workMode: "remote",
+      department: null, jobFunction: null, level: 5, applyUrl: "https://acme.example/careers/engineer", snippet: "s", publishedAt: null, referrerPresence: "none" };
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ job }), { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+    await expect(fetchJobById(91, new AbortController().signal)).resolves.toEqual(job);
+    expect(String(fetchMock.mock.calls[0]?.[0])).toBe("/api/jobs/91");
+    vi.unstubAllGlobals();
+  });
+
+  it("returns null for a closed, unlisted or unverified role", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ error: "Unknown job" }), { status: 404 })));
+    await expect(fetchJobById(92, new AbortController().signal)).resolves.toBeNull();
+    vi.unstubAllGlobals();
+  });
+
+  it("throws rather than showing a role the API did not return", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(JSON.stringify({ job: { id: "91" } }), { status: 200 })));
+    await expect(fetchJobById(91, new AbortController().signal)).rejects.toThrow();
+    vi.unstubAllGlobals();
   });
 });

@@ -19,6 +19,7 @@ import { EMAIL_LINK_MARKER, EMAIL_SIGN_IN_LINK_ENABLED, parseEmailSignInHash, ty
 import { GoalEmailLinkConfirm } from "./GoalEmailLinkConfirm";
 import { GoalReferrerCodeForm } from "./GoalReferrerCodeForm";
 import { GoalAuthFrame } from "./GoalAuthFrame";
+import { GoalPostSignInCompletion } from "./GoalPostSignInCompletion";
 import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
 import { seekerSignInReturnTo } from "./seekerReturnTo";
 
@@ -102,6 +103,23 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
   const copy = COPY[intent];
+  // D-510: the device prompt reads the live role, including a captured email-link plane r.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (roleChosen || link.status !== "absent") root.dataset.authIntent = intent;
+    else delete root.dataset.authIntent;
+    return () => { delete root.dataset.authIntent; };
+  }, [roleChosen, intent, link.status]);
+
+  // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
+  // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.
+  if (searchParam("completion") === "passkey") {
+    return (
+      <div className="g-scope min-h-dvh bg-g-canvas px-4 py-8 font-g-sans text-g-ink gdesk:py-14">
+        <GoalPostSignInCompletion search={typeof window === "undefined" ? "" : window.location.search} />
+      </div>
+    );
+  }
 
   if (compact) {
     const choosing = !roleChosen && link.status === "absent";
