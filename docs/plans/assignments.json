@@ -1111,7 +1111,7 @@
       "tier": 2,
       "lane": "search-careers-site-release",
       "branch": "agent/queue/search-careers-site-release-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-523",
       "dependsOn": [
         "SEARCH-careers-site-detect"
