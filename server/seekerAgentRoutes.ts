@@ -11,6 +11,7 @@
 // instruction (D-140). The key is never logged or echoed back.
 import { createHash, randomBytes } from "node:crypto";
 import type { Express, Request, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -214,6 +215,11 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   const autoSendOn = () => deps.autoSendEnabled?.() === true;
   const noStore = (res: Response) => res.set("Cache-Control", "private, no-store");
   const payments = deps.agentPayments ?? createAgentPaymentRouteDeps(getDb);
+  // Explicit route-level limiters on the new payment handlers (CodeQL sees them on the chain);
+  // the agent-key routes also keep the existing per-grant call cap inside authenticateAgent.
+  const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
+  const checkoutIntentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
 
   /** Agent-key guard shared by every /api/agent/v1 route. Responds and returns undefined on refusal. */
@@ -424,7 +430,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
    * banded checkout. Returns only a hosted page for the person to complete with
    * 3-D Secure; nothing is charged off-session and no card data reaches here.
    */
-  app.post("/api/agent/v1/checkout-intent", async (req, res) => {
+  app.post("/api/agent/v1/checkout-intent", checkoutIntentLimit, async (req, res) => {
     if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
     const grant = await agentGuard(req, res, "agent.checkout_intent");
     if (!grant) return;
@@ -605,7 +611,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
 
   // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings. Off
   // until release; the lifetime spend counter is read-only here and never reset.
-  app.get("/api/seeker/agents/:id/payment-grant", async (req, res) => {
+  app.get("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
     if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
@@ -619,7 +625,7 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
-  app.post("/api/seeker/agents/:id/payment-grant", async (req, res) => {
+  app.post("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
     if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
     const userId = await seekerGuard(req, res);
     if (userId === undefined) return;
