@@ -2311,8 +2311,8 @@
       "tier": 2,
       "lane": "audit-analytics-consent",
       "branch": "agent/queue/audit-analytics-consent",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "functions/_middleware.ts",
@@ -2377,6 +2377,7 @@
         "server/privateReferralRoutes.ts",
         "shared/alertCopy.ts",
         "shared/alertCopy.test.ts",
+        "server/askInviteSweep.ts",
         "server/db.askExpiry.test.ts",
         "server/db.coverageDelivery.test.ts",
         "server/db.legacyExpiryNotice.test.ts",
@@ -2527,7 +2528,15 @@
         "client/src/pages/goal/admin-ops/",
         "server/_core/index.ts",
         "client/src/pages/Guidelines.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "server/privateReferralRoutes.ts",
+        "client/src/pages/Appeal.test.tsx",
+        "client/src/pages/goal/admin-approvals/",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "functions/_middleware.ts",
+        "shared/telemetryScrub.ts",
+        "client/src/components/goal/goalBoundary.test.ts"
       ],
       "note": "Packet B9. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
