@@ -124,6 +124,8 @@ import { WorkOS } from "@workos-inc/node";
 import { registerAccountSessionRoutes } from "../accountSessions";
 import { registerAccountPreferenceRoutes } from "../accountPreferences";
 import { registerBothRolesPromptRoutes } from "../bothRolesPrompt";
+import { registerPushNotificationRoutes } from "../pushNotificationRoutes";
+import { startPushDispatchLoop } from "../pushNotificationDelivery";
 import { registerPayForwardInsiderRoutes } from "../payForwardInsider";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
@@ -249,6 +251,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
 
   registerAccountPreferenceRoutes(app, { resolveIdentity, getPreferences: db.getAccountPreferences, savePreferences: db.saveAccountPreferences });
+  // PUSH-backend (D-427/D-435): device push routes stay behind WEB_PUSH_ENABLED=false; the off path remains.
+  registerPushNotificationRoutes(app, { resolveIdentity });
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
   registerPayForwardInsiderRoutes(app, { resolveIdentity });
@@ -548,6 +552,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+  // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
+  startPushDispatchLoop();
 }
 
 startServer().catch(console.error);
