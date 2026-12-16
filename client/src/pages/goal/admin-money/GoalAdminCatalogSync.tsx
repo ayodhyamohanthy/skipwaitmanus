@@ -12,6 +12,7 @@ import { AdminMoneyGoalFrame, AdminMoneyHeading } from "./AdminMoneyGoalFrame";
 import { MONEY_GOAL_LINE, catalogCountLabel } from "./adminMoneyCopy";
 import { GoalCatalogApplyResult } from "./GoalCatalogApplyResult";
 import { GoalCatalogPlanDetails } from "./GoalCatalogPlanDetails";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
 
@@ -25,6 +26,7 @@ const LOAD_FALLBACK = "We could not read the Chargebee catalog.";
 const ADMIN_SIGN_IN_HREF = `/sign-in?${new URLSearchParams({ returnTo: "/admin/catalog-sync" })}`;
 const APPLY_FALLBACK = "We could not run the catalog sync.";
 export default function GoalAdminCatalogSync() {
+  useGoalPageTitle("adminCatalogSync");
   const { isSignedIn, getToken } = useAuth();
   // FIX-admin-catalog-signin: a session the server refuses (401/403) is not an administrator one.
   const [notAdmin, setNotAdmin] = useState(false);

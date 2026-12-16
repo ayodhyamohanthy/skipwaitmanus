@@ -12,6 +12,7 @@ import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow, ty
 
 const catalogMigration = readFileSync(new URL("../drizzle/deploy/0120_job_catalog.sql", import.meta.url), "utf8");
 const validatorMigration = readFileSync(new URL("../drizzle/deploy/0136_company_job_source_validator.sql", import.meta.url), "utf8");
+const searchMigration = readFileSync(new URL("../drizzle/deploy/0155_catalog_jobs_search.sql", import.meta.url), "utf8");
 const NOW = new Date("2026-12-06T12:00:00.000Z");
 type Fixture = { pool: Pool; cron: CatalogSyncStore; page: CatalogSyncStore; source: () => Promise<CatalogSourceRow> };
 interface CountRow extends RowDataPacket { total: number }
@@ -50,6 +51,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       await pool.query("CREATE TABLE companies (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; INSERT INTO companies VALUES (3)");
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
+      await pool.query(searchMigration);
       target.pathname = `/${database}`;
       process.env.DATABASE_URL = target.href;
       const runtime = await getDb();
