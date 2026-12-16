@@ -6838,7 +6838,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: src/companySeoEdge.ts, Worker/Pages origin delivery and smoke, and server/Pages sitemap consumers. Published web 982e8e33e establishes script#skipwait-company-seo-data plus direct DTO endpoint/status/redirect handoff; integrate that contract rather than asserting the DOM ID is unknown. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release. Old heartbeat is history; COMPANY_SEO_ENABLED=false.",
+      "note": "Preserve PR #2188 renderer/selector checkpoint. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: src/companySeoEdge.ts, Worker/Pages origin delivery and smoke, and server/Pages sitemap consumers. Published web 982e8e33e establishes script#skipwait-company-seo-data plus direct DTO endpoint/status/redirect handoff; integrate that contract rather than asserting the DOM ID is unknown. Keep container binding, current Pages assets and HTTP/cache/privacy gates; no new service; dark until parent release. Old heartbeat is history; COMPANY_SEO_ENABLED=false. Dec 16 edge delivery (f3fd): src/companySeoEdge.ts, Worker routes and both sitemap consumers land dark in one PR (7417e4f60, e0f125f4d); backend lookup/publication endpoints, admission and refresh are still absent on main (D-373 (6)), and Cloudflare route->origin/live acceptance remain unverified; COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {

@@ -672,6 +672,24 @@ Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COM
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
+## Company SEO edge delivery (D-430, SEO-company-edge)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the guard admits them only on `https://skipwait.me`.
+`src/companySeoEdge.ts` reads the strict public document from the container
+binding and rewrites only the current Pages shell metadata and `#root` through
+native HTMLRewriter, preserving CSP/security headers and assets; while
+`COMPANY_SEO_ENABLED=false` (the state on main) it passes traffic to Pages
+unchanged. Both sitemaps use the shared publication predicate only when on
+(`server/sitemapRoutes.ts` reads the store directly with current directory
+visibility; `functions/sitemap.xml.ts` reads
+`/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
+validation). `SEO-company-backend` still owes the lookup/publication routes,
+trusted admission and refresh on main, so activation belongs to
+`SEO-company-pages` only after those land. Local origin smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
+route-to-origin proof remains separate).
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
