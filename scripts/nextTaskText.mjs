@@ -381,7 +381,11 @@ function pickText(pick, { who, date, claimed, register = null, requestedTask = n
     ]) + take;
     case "ceo": return head("CEO REVIEW (D-085)", [
       ...(pick.board ? [renderBoard(pick.board)] : []),
-      "Nothing is left for you: no red main, nothing of yours open, no block you may clear, no packet, review, landing or build. The queue:",
+      // PICKER-never-idle: a session the queue would have left waiting does this review instead (scripts/nextTaskStandIn.mjs).
+      ...(pick.standIn ? [
+        `The queue has nothing else you may take right now: ${pick.standIn.held}. That hold stands; this review is your work meanwhile, so you never wait. Run the picker again after it: held work is handed out as soon as it frees.`,
+        `Start with ${pick.standIn.focus}. Before you add a row, check the board and the open pull requests for one that already covers it.`,
+      ] : ["Nothing is left for you: no red main, nothing of yours open, no block you may clear, no packet, review, landing or build. The queue:"]),
       ...pick.skipped.map(s => `- ${s.id}: ${s.reason}`),
       ceoSteps(),
     ]);
