@@ -9,7 +9,7 @@ import type { CareersSiteResponse } from "@shared/careersSite";
 import type { DiscoveredJobsResponse } from "@shared/discoveredJobs";
 
 const { events, flags } = vi.hoisted(() => ({ events: [] as string[], flags: { careersSite: true } }));
-// CAREERS_SITE_ENABLED is false until SEARCH-careers-site-release; these cases switch it on, and one pins off.
+// CAREERS_SITE_ENABLED is on since SEARCH-careers-site-release; these cases switch it on, and one pins the rollback off.
 vi.mock("@shared/careersSite", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/careersSite")>();
   return { ...actual, get CAREERS_SITE_ENABLED() { return flags.careersSite; } };
@@ -44,9 +44,9 @@ beforeEach(() => { events.length = 0; flags.careersSite = true; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the careers page link", () => {
-  it("is off until SEARCH-careers-site-release: no request, no link, and the website link stays", async () => {
+  it("is on since SEARCH-careers-site-release, and the off rollback renders no request, no link, and keeps the website link", async () => {
     const actual = await vi.importActual<typeof import("@shared/careersSite")>("@shared/careersSite");
-    expect(actual.CAREERS_SITE_ENABLED).toBe(false);
+    expect(actual.CAREERS_SITE_ENABLED).toBe(true);
     flags.careersSite = false;
     const fetchMock = stub({ jobs: () => json(200, jobsAnswer({ state: "none" })), careers: () => json(200, careers("https://jobs.zalando.com/en/")) });
     const { container } = wrap(<><CareersPageLink company={zalando} /><DiscoveredCompanyJobs company={zalando} /></>);

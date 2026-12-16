@@ -1,0 +1,2856 @@
+{
+  "task": "SEARCH-careers-site-release",
+  "session": "ZCode · 71bf",
+  "startedAt": "2026-12-16T11:29:46.421Z",
+  "savedAt": "2026-12-16T11:31:24.624Z",
+  "mode": "local Express route; injected enabled dependency; public read-only guarded sources",
+  "productionSwitch": true,
+  "userAgent": "skipwait.me job catalog (+https://skipwait.me/contact)",
+  "worldwideTimeoutRetry": "PENDING: the full worldwide lookup timeout/retry journey is NOT demonstrated by this local careers route",
+  "sourceStart": {
+    "head": "3200b9c88082ab510c3605741a774a5acfdb2811",
+    "codeSha256": "050f7be7568991a04b9b627a9abdfbc89bdb4baf99131ff10594fe42ebd269fa",
+    "auditSha256": "ebeb22199334b0bdd09985158b5a6caec0b8044ef6bfaef5ddba66ad65126488",
+    "codeFiles": 1262,
+    "dirtyTrackedCode": [],
+    "untrackedCode": []
+  },
+  "sourceEnd": {
+    "head": "3200b9c88082ab510c3605741a774a5acfdb2811",
+    "codeSha256": "050f7be7568991a04b9b627a9abdfbc89bdb4baf99131ff10594fe42ebd269fa",
+    "auditSha256": "ebeb22199334b0bdd09985158b5a6caec0b8044ef6bfaef5ddba66ad65126488",
+    "codeFiles": 1262,
+    "dirtyTrackedCode": [],
+    "untrackedCode": []
+  },
+  "completed": true,
+  "guardedReadAttempts": 125,
+  "policyErrors": [],
+  "assertionErrors": [],
+  "coverage": {
+    "classicProviders": [
+      "greenhouse",
+      "lever",
+      "ashby"
+    ],
+    "extendedProviders": [
+      "workable",
+      "teamtailor",
+      "recruitee"
+    ],
+    "completeJobPostingDomains": [
+      "wpmudev.com",
+      "awsm.in"
+    ],
+    "restrictedLinkedUnreadDomains": [
+      "zendesk.com",
+      "wpengine.com",
+      "xwp.co"
+    ],
+    "noneDomains": [
+      "example.com"
+    ],
+    "missing": []
+  },
+  "results": [
+    {
+      "name": "Monzo",
+      "domain": "monzo.com",
+      "intendedExample": "greenhouse",
+      "state": "found",
+      "careersUrl": "https://monzo.com/careers",
+      "provider": "greenhouse",
+      "boardUrl": "https://job-boards.greenhouse.io/monzo",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2145,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Monzo",
+            "domain": "monzo.com"
+          },
+          "careersUrl": "https://monzo.com/careers",
+          "checkedAt": "2026-12-16T11:29:46.696Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2138,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Monzo",
+            "domain": "monzo.com"
+          },
+          "careersUrl": "https://monzo.com/careers",
+          "checkedAt": "2026-12-16T11:29:46.696Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "monzo.com",
+          "host": "monzo.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:46.696Z",
+          "elapsedMs": 163,
+          "bytes": 325,
+          "responseSha256": "e74e897a73d8b9780ecfd8cc2bfaaadbd7f6777b27b56d47a27a5b811438ee26"
+        },
+        {
+          "company": "monzo.com",
+          "host": "monzo.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "e74e897a73d8b9780ecfd8cc2bfaaadbd7f6777b27b56d47a27a5b811438ee26",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:46.860Z",
+          "elapsedMs": 1035,
+          "bytes": 932533,
+          "responseSha256": "090229bafc7698a70eb568015661667dd6194b331d8878d2f3982d6d74c67859"
+        },
+        {
+          "company": "monzo.com",
+          "host": "monzo.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "e74e897a73d8b9780ecfd8cc2bfaaadbd7f6777b27b56d47a27a5b811438ee26",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:47.900Z",
+          "elapsedMs": 923,
+          "bytes": 154726,
+          "responseSha256": "c832b8965d42fd1df2ea108822195baa0964fe60f616547cc4e8805e247f1dfe"
+        }
+      ]
+    },
+    {
+      "name": "Descope",
+      "domain": "descope.com",
+      "intendedExample": "greenhouse",
+      "state": "found",
+      "careersUrl": "https://www.descope.com/careers",
+      "provider": "greenhouse",
+      "boardUrl": "https://job-boards.greenhouse.io/descope",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2624,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Descope",
+            "domain": "descope.com"
+          },
+          "careersUrl": "https://www.descope.com/careers",
+          "checkedAt": "2026-12-16T11:29:48.836Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2623,
+        "completedReadAttempts": 5
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Descope",
+            "domain": "descope.com"
+          },
+          "careersUrl": "https://www.descope.com/careers",
+          "checkedAt": "2026-12-16T11:29:48.836Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 5
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "descope.com",
+          "host": "descope.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:29:48.836Z",
+          "elapsedMs": 157,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "descope.com",
+          "host": "www.descope.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:48.993Z",
+          "elapsedMs": 164,
+          "bytes": 154,
+          "responseSha256": "70bc1996b15b32a7f9bf42f3728c7d8b5a09ff5992b2c320814f88569044131c"
+        },
+        {
+          "company": "descope.com",
+          "host": "descope.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "70bc1996b15b32a7f9bf42f3728c7d8b5a09ff5992b2c320814f88569044131c",
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:29:49.157Z",
+          "elapsedMs": 782,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "descope.com",
+          "host": "www.descope.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "70bc1996b15b32a7f9bf42f3728c7d8b5a09ff5992b2c320814f88569044131c",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:49.939Z",
+          "elapsedMs": 293,
+          "bytes": 1129415,
+          "responseSha256": "aa3616de7a61d9afac9231039f2080187f06bc6cbe278c422ae35e6f929d7248"
+        },
+        {
+          "company": "descope.com",
+          "host": "www.descope.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "70bc1996b15b32a7f9bf42f3728c7d8b5a09ff5992b2c320814f88569044131c",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:50.236Z",
+          "elapsedMs": 1218,
+          "bytes": 940440,
+          "responseSha256": "718149bdc98097d91cc40d0b53cef4f0a9be9e0fea9dc9f031b3667bb1b41ffd"
+        }
+      ]
+    },
+    {
+      "name": "Palantir",
+      "domain": "palantir.com",
+      "intendedExample": "lever",
+      "state": "found",
+      "careersUrl": "https://www.palantir.com/careers",
+      "provider": "lever",
+      "boardUrl": "https://jobs.lever.co/palantir",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2191,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Palantir",
+            "domain": "palantir.com"
+          },
+          "careersUrl": "https://www.palantir.com/careers",
+          "checkedAt": "2026-12-16T11:29:51.460Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2190,
+        "completedReadAttempts": 6
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Palantir",
+            "domain": "palantir.com"
+          },
+          "careersUrl": "https://www.palantir.com/careers",
+          "checkedAt": "2026-12-16T11:29:51.460Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 6
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "palantir.com",
+          "host": "palantir.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-16T11:29:51.460Z",
+          "elapsedMs": 86,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "palantir.com",
+          "host": "www.palantir.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:51.546Z",
+          "elapsedMs": 79,
+          "bytes": 175,
+          "responseSha256": "48182094fc56f42869cbaba3a9a5b07dbd5d59cecd34f43e14c8256468fcd3ce"
+        },
+        {
+          "company": "palantir.com",
+          "host": "palantir.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "48182094fc56f42869cbaba3a9a5b07dbd5d59cecd34f43e14c8256468fcd3ce",
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-16T11:29:51.625Z",
+          "elapsedMs": 889,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "palantir.com",
+          "host": "www.palantir.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "48182094fc56f42869cbaba3a9a5b07dbd5d59cecd34f43e14c8256468fcd3ce",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:52.514Z",
+          "elapsedMs": 145,
+          "bytes": 477595,
+          "responseSha256": "0d9443acf1b1c85489a1dd91ed3d06ce8fb0b8fd6b6407427452c0c11c1f7151"
+        },
+        {
+          "company": "palantir.com",
+          "host": "palantir.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "48182094fc56f42869cbaba3a9a5b07dbd5d59cecd34f43e14c8256468fcd3ce",
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-16T11:29:52.660Z",
+          "elapsedMs": 862,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "palantir.com",
+          "host": "www.palantir.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "48182094fc56f42869cbaba3a9a5b07dbd5d59cecd34f43e14c8256468fcd3ce",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:53.522Z",
+          "elapsedMs": 124,
+          "bytes": 580995,
+          "responseSha256": "a10fbf2bd5114e94b54a7d80d1e9ce793d2716ef2d91b9b52439686c59f4ea3a"
+        }
+      ]
+    },
+    {
+      "name": "Fly.io",
+      "domain": "fly.io",
+      "intendedExample": "lever",
+      "state": "found",
+      "careersUrl": "https://fly.io/jobs/",
+      "provider": "lever",
+      "boardUrl": "https://jobs.lever.co/fly",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 3433,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Fly.io",
+            "domain": "fly.io"
+          },
+          "careersUrl": "https://fly.io/jobs/",
+          "checkedAt": "2026-12-16T11:29:53.651Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 3432,
+        "completedReadAttempts": 4
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Fly.io",
+            "domain": "fly.io"
+          },
+          "careersUrl": "https://fly.io/jobs/",
+          "checkedAt": "2026-12-16T11:29:53.651Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 4
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "fly.io",
+          "host": "fly.io",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:53.651Z",
+          "elapsedMs": 217,
+          "bytes": 191,
+          "responseSha256": "8aee354f730cd1e999c2b0dc6689e94e3ed21a131e25c57d4035e6d310ac4358"
+        },
+        {
+          "company": "fly.io",
+          "host": "fly.io",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "8aee354f730cd1e999c2b0dc6689e94e3ed21a131e25c57d4035e6d310ac4358",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:53.868Z",
+          "elapsedMs": 1041,
+          "bytes": 100210,
+          "responseSha256": "d97b24a39f90358cd8852722761ce8de6f3cef1701904c1d7460f20ec02e64db"
+        },
+        {
+          "company": "fly.io",
+          "host": "fly.io",
+          "path": "/jobs/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "8aee354f730cd1e999c2b0dc6689e94e3ed21a131e25c57d4035e6d310ac4358",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:54.910Z",
+          "elapsedMs": 1254,
+          "bytes": 127128,
+          "responseSha256": "4b92c16c85a565ee2d319a4dedfca806495b5a3f98693cd7554668b72d78f3c5"
+        },
+        {
+          "company": "fly.io",
+          "host": "fly.io",
+          "path": "/jobs/feed.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "8aee354f730cd1e999c2b0dc6689e94e3ed21a131e25c57d4035e6d310ac4358",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:56.165Z",
+          "elapsedMs": 916,
+          "bytes": 22484,
+          "responseSha256": "9567c5c93509690238d6335fc34b5f1a7b745af23bde5756b4d4495683974956"
+        }
+      ]
+    },
+    {
+      "name": "n8n",
+      "domain": "n8n.io",
+      "intendedExample": "ashby",
+      "state": "found",
+      "careersUrl": "https://n8n.io/careers/",
+      "provider": "ashby",
+      "boardUrl": "https://jobs.ashbyhq.com/n8n",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2184,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "n8n",
+            "domain": "n8n.io"
+          },
+          "careersUrl": "https://n8n.io/careers/",
+          "checkedAt": "2026-12-16T11:29:57.085Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2183,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "n8n",
+            "domain": "n8n.io"
+          },
+          "careersUrl": "https://n8n.io/careers/",
+          "checkedAt": "2026-12-16T11:29:57.085Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "n8n.io",
+          "host": "n8n.io",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:57.085Z",
+          "elapsedMs": 427,
+          "bytes": 76,
+          "responseSha256": "fd0a629db8cc7bf6d36b38af73c14e038571cd674ddd9ed05f6e68f49c8fb37d"
+        },
+        {
+          "company": "n8n.io",
+          "host": "n8n.io",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "fd0a629db8cc7bf6d36b38af73c14e038571cd674ddd9ed05f6e68f49c8fb37d",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:57.512Z",
+          "elapsedMs": 1322,
+          "bytes": 476421,
+          "responseSha256": "57f1db02fa4ea81d33c80ed3e59a1edfff4554b7936463008bc8a1c5e5e12f61"
+        },
+        {
+          "company": "n8n.io",
+          "host": "n8n.io",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "fd0a629db8cc7bf6d36b38af73c14e038571cd674ddd9ed05f6e68f49c8fb37d",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:58.835Z",
+          "elapsedMs": 430,
+          "bytes": 349700,
+          "responseSha256": "d55a08803b27ef6c5870a2a5d2c2230654bee026fd85eb9839f55e33b71ad8b6"
+        }
+      ]
+    },
+    {
+      "name": "Clerk",
+      "domain": "clerk.com",
+      "intendedExample": "ashby",
+      "state": "found",
+      "careersUrl": "https://clerk.com/careers",
+      "provider": "ashby",
+      "boardUrl": "https://jobs.ashbyhq.com/clerk",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2193,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Clerk",
+            "domain": "clerk.com"
+          },
+          "careersUrl": "https://clerk.com/careers",
+          "checkedAt": "2026-12-16T11:29:59.269Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2192,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Clerk",
+            "domain": "clerk.com"
+          },
+          "careersUrl": "https://clerk.com/careers",
+          "checkedAt": "2026-12-16T11:29:59.269Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "clerk.com",
+          "host": "clerk.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:59.269Z",
+          "elapsedMs": 183,
+          "bytes": 669,
+          "responseSha256": "d54b1c7598212d3050704388b34f610051077cde047cbf14e115ed751ac343e2"
+        },
+        {
+          "company": "clerk.com",
+          "host": "clerk.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d54b1c7598212d3050704388b34f610051077cde047cbf14e115ed751ac343e2",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:29:59.453Z",
+          "elapsedMs": 1040,
+          "bytes": 1236017,
+          "responseSha256": "9a8c09306a4a25e43c84706d65cfa9c0613e1ef64f2363936fbcd6e2e0744ddb"
+        },
+        {
+          "company": "clerk.com",
+          "host": "clerk.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "d54b1c7598212d3050704388b34f610051077cde047cbf14e115ed751ac343e2",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:00.496Z",
+          "elapsedMs": 964,
+          "bytes": 273936,
+          "responseSha256": "e42d6cb060912211de97a93dbf4d6adb58b17064efac51b85ddc86dff179adb9"
+        }
+      ]
+    },
+    {
+      "name": "WorkOS",
+      "domain": "workos.com",
+      "intendedExample": "ashby",
+      "state": "found",
+      "careersUrl": "https://workos.com/careers",
+      "provider": "ashby",
+      "boardUrl": "https://jobs.ashbyhq.com/workos",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2178,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WorkOS",
+            "domain": "workos.com"
+          },
+          "careersUrl": "https://workos.com/careers",
+          "checkedAt": "2026-12-16T11:30:01.463Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2177,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WorkOS",
+            "domain": "workos.com"
+          },
+          "careersUrl": "https://workos.com/careers",
+          "checkedAt": "2026-12-16T11:30:01.463Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "workos.com",
+          "host": "workos.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:01.463Z",
+          "elapsedMs": 146,
+          "bytes": 63,
+          "responseSha256": "2355837e0b3c03c09f5c074a254891cc9af0e29c0cbb29150a74dc055535c7cc"
+        },
+        {
+          "company": "workos.com",
+          "host": "workos.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "2355837e0b3c03c09f5c074a254891cc9af0e29c0cbb29150a74dc055535c7cc",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:01.609Z",
+          "elapsedMs": 1362,
+          "bytes": 265944,
+          "responseSha256": "3797f8f0c2b74419d855859b1d6be52f937ef6fc2dd38cdd238bece8773d937e"
+        },
+        {
+          "company": "workos.com",
+          "host": "workos.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "2355837e0b3c03c09f5c074a254891cc9af0e29c0cbb29150a74dc055535c7cc",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:02.972Z",
+          "elapsedMs": 667,
+          "bytes": 164979,
+          "responseSha256": "42d12240b5964582757b1c0f167bbbf7c0f001f42919a31ad39887ee08b53cb9"
+        }
+      ]
+    },
+    {
+      "name": "Netguru",
+      "domain": "netguru.com",
+      "intendedExample": "workable tenant",
+      "state": "found",
+      "careersUrl": "https://www.netguru.com/join-netguru",
+      "provider": "workable",
+      "boardUrl": "https://apply.workable.com/netguru/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 3565,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Netguru",
+            "domain": "netguru.com"
+          },
+          "careersUrl": "https://www.netguru.com/join-netguru",
+          "checkedAt": "2026-12-16T11:30:03.642Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 3564,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Netguru",
+            "domain": "netguru.com"
+          },
+          "careersUrl": "https://www.netguru.com/join-netguru",
+          "checkedAt": "2026-12-16T11:30:03.642Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "netguru.com",
+          "host": "netguru.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:03.642Z",
+          "elapsedMs": 247,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netguru.com",
+          "host": "www.netguru.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:03.889Z",
+          "elapsedMs": 324,
+          "bytes": 1046,
+          "responseSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb"
+        },
+        {
+          "company": "netguru.com",
+          "host": "netguru.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:04.213Z",
+          "elapsedMs": 659,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netguru.com",
+          "host": "www.netguru.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:04.872Z",
+          "elapsedMs": 351,
+          "bytes": 289122,
+          "responseSha256": "d606406572fba750baea795099aa2bcdcfa0bf2e942d53553e840dd0660025ff"
+        },
+        {
+          "company": "netguru.com",
+          "host": "netguru.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:05.225Z",
+          "elapsedMs": 670,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netguru.com",
+          "host": "www.netguru.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:05.895Z",
+          "elapsedMs": 697,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "netguru.com",
+          "host": "www.netguru.com",
+          "path": "/join-netguru",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "644aa36abdf54ca18160569d6a8bf7fb3a28a27bb03fd5adc77c91fe0838c8fb",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:06.592Z",
+          "elapsedMs": 608,
+          "bytes": 337161,
+          "responseSha256": "2c47d6852ea03bfed4eef19a35934e9eb8a65c85168cf9510ee784cc275b63f2"
+        }
+      ]
+    },
+    {
+      "name": "Human Made",
+      "domain": "humanmade.com",
+      "intendedExample": "workable tenant",
+      "state": "found",
+      "careersUrl": "https://humanmade.com/careers/",
+      "provider": "workable",
+      "boardUrl": "https://apply.workable.com/humanmade/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2092,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Human Made",
+            "domain": "humanmade.com"
+          },
+          "careersUrl": "https://humanmade.com/careers/",
+          "checkedAt": "2026-12-16T11:30:07.210Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2090,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Human Made",
+            "domain": "humanmade.com"
+          },
+          "careersUrl": "https://humanmade.com/careers/",
+          "checkedAt": "2026-12-16T11:30:07.210Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "humanmade.com",
+          "host": "humanmade.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:07.210Z",
+          "elapsedMs": 87,
+          "bytes": 171,
+          "responseSha256": "a256e742f9427d6c55727594d602118e108084a232d97a5f330c57f00d258d36"
+        },
+        {
+          "company": "humanmade.com",
+          "host": "humanmade.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "a256e742f9427d6c55727594d602118e108084a232d97a5f330c57f00d258d36",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:07.297Z",
+          "elapsedMs": 1000,
+          "bytes": 287730,
+          "responseSha256": "4c16451e73f44b47f93162e114f83087da0513dce719f51663eb1b929af75a59"
+        },
+        {
+          "company": "humanmade.com",
+          "host": "humanmade.com",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "a256e742f9427d6c55727594d602118e108084a232d97a5f330c57f00d258d36",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:08.299Z",
+          "elapsedMs": 998,
+          "bytes": 214902,
+          "responseSha256": "5f53a264ac5e3ae0161bab96bc9898340c0183e384a5a150bf4348fe5271637c"
+        }
+      ]
+    },
+    {
+      "name": "Sendcloud",
+      "domain": "sendcloud.com",
+      "intendedExample": "teamtailor tenant",
+      "state": "found",
+      "careersUrl": "https://jobs.sendcloud.com/",
+      "provider": "teamtailor",
+      "boardUrl": "https://jobs.sendcloud.com/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2327,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Sendcloud",
+            "domain": "sendcloud.com"
+          },
+          "careersUrl": "https://jobs.sendcloud.com/",
+          "checkedAt": "2026-12-16T11:30:09.301Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2326,
+        "completedReadAttempts": 6
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Sendcloud",
+            "domain": "sendcloud.com"
+          },
+          "careersUrl": "https://jobs.sendcloud.com/",
+          "checkedAt": "2026-12-16T11:30:09.301Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 6
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "sendcloud.com",
+          "host": "sendcloud.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:30:09.301Z",
+          "elapsedMs": 128,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "sendcloud.com",
+          "host": "www.sendcloud.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:09.429Z",
+          "elapsedMs": 873,
+          "bytes": 70,
+          "responseSha256": "9f8920cbcb2538eb3f77f0747bde4e6630dec255115fdf8caad7d8e76da6e9d5"
+        },
+        {
+          "company": "sendcloud.com",
+          "host": "sendcloud.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "9f8920cbcb2538eb3f77f0747bde4e6630dec255115fdf8caad7d8e76da6e9d5",
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:30:10.302Z",
+          "elapsedMs": 91,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "sendcloud.com",
+          "host": "www.sendcloud.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "9f8920cbcb2538eb3f77f0747bde4e6630dec255115fdf8caad7d8e76da6e9d5",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:10.393Z",
+          "elapsedMs": 160,
+          "bytes": 771073,
+          "responseSha256": "0f237419a0fc81628081292754c9a82b3abee63d196beb92208490569c42d3eb"
+        },
+        {
+          "company": "sendcloud.com",
+          "host": "jobs.sendcloud.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:10.555Z",
+          "elapsedMs": 77,
+          "bytes": 262,
+          "responseSha256": "889649d35f6b8f6af211f41a7392141acbea047bf56bcda2a6c960888bb68e6b"
+        },
+        {
+          "company": "sendcloud.com",
+          "host": "jobs.sendcloud.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "889649d35f6b8f6af211f41a7392141acbea047bf56bcda2a6c960888bb68e6b",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:10.633Z",
+          "elapsedMs": 992,
+          "bytes": 90192,
+          "responseSha256": "1ee5b47352cc7d06889099dc5d2a009e15025eff3fa4b7ea184bd04f82bc626c"
+        }
+      ]
+    },
+    {
+      "name": "Qovery",
+      "domain": "qovery.com",
+      "intendedExample": "teamtailor tenant",
+      "state": "found",
+      "careersUrl": "https://www.qovery.com/careers",
+      "provider": "teamtailor",
+      "boardUrl": "https://jobs.qovery.com/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5235,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Qovery",
+            "domain": "qovery.com"
+          },
+          "careersUrl": "https://www.qovery.com/careers",
+          "checkedAt": "2026-12-16T11:30:11.628Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 5235,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Qovery",
+            "domain": "qovery.com"
+          },
+          "careersUrl": "https://www.qovery.com/careers",
+          "checkedAt": "2026-12-16T11:30:11.628Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "qovery.com",
+          "host": "qovery.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:11.628Z",
+          "elapsedMs": 1004,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "qovery.com",
+          "host": "www.qovery.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:12.632Z",
+          "elapsedMs": 583,
+          "bytes": 559,
+          "responseSha256": "24aa14380564df55d0cd021b07e9eb11c8836abe6ab1e3b581f8c18e80d1045c"
+        },
+        {
+          "company": "qovery.com",
+          "host": "qovery.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "24aa14380564df55d0cd021b07e9eb11c8836abe6ab1e3b581f8c18e80d1045c",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:13.215Z",
+          "elapsedMs": 136,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "qovery.com",
+          "host": "www.qovery.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "24aa14380564df55d0cd021b07e9eb11c8836abe6ab1e3b581f8c18e80d1045c",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:13.351Z",
+          "elapsedMs": 1274,
+          "bytes": 135162,
+          "responseSha256": "385ba77058546bbf932ef37461a185b8d28b7db60a85cbd6242dca06107c8f12"
+        },
+        {
+          "company": "qovery.com",
+          "host": "www.qovery.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "24aa14380564df55d0cd021b07e9eb11c8836abe6ab1e3b581f8c18e80d1045c",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:14.626Z",
+          "elapsedMs": 1159,
+          "bytes": 47204,
+          "responseSha256": "d0d389a60a5b66b119f1d1476838f90c753d34eac19dcf1cba4cc950728b6994"
+        },
+        {
+          "company": "qovery.com",
+          "host": "jobs.qovery.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:15.786Z",
+          "elapsedMs": 55,
+          "bytes": 259,
+          "responseSha256": "ca8d6c21181aa6fd6d7469463aeb62e9bbac76aac32640de9373bac03bcd8eff"
+        },
+        {
+          "company": "qovery.com",
+          "host": "jobs.qovery.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ca8d6c21181aa6fd6d7469463aeb62e9bbac76aac32640de9373bac03bcd8eff",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:15.841Z",
+          "elapsedMs": 1021,
+          "bytes": 128602,
+          "responseSha256": "374852608941e1129ff0e39cab240adb5251d23f791d4e06efa4575093f79336"
+        }
+      ]
+    },
+    {
+      "name": "Bunny",
+      "domain": "bunny.net",
+      "intendedExample": "teamtailor tenant",
+      "state": "found",
+      "careersUrl": "https://bunny.net/careers/",
+      "provider": "teamtailor",
+      "boardUrl": "https://bunnynet.teamtailor.com/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2148,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Bunny",
+            "domain": "bunny.net"
+          },
+          "careersUrl": "https://bunny.net/careers/",
+          "checkedAt": "2026-12-16T11:30:16.865Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2147,
+        "completedReadAttempts": 3
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Bunny",
+            "domain": "bunny.net"
+          },
+          "careersUrl": "https://bunny.net/careers/",
+          "checkedAt": "2026-12-16T11:30:16.865Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 3
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "bunny.net",
+          "host": "bunny.net",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:16.865Z",
+          "elapsedMs": 126,
+          "bytes": 86,
+          "responseSha256": "095c173e8a800e8dee8b8a75431848f7b7895b74606c6caf7f7db79790009794"
+        },
+        {
+          "company": "bunny.net",
+          "host": "bunny.net",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "095c173e8a800e8dee8b8a75431848f7b7895b74606c6caf7f7db79790009794",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:16.991Z",
+          "elapsedMs": 1039,
+          "bytes": 81615,
+          "responseSha256": "06715f1909d72de500c60f5ffdc62e68aba3f24da64892617836062606564468"
+        },
+        {
+          "company": "bunny.net",
+          "host": "bunny.net",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "095c173e8a800e8dee8b8a75431848f7b7895b74606c6caf7f7db79790009794",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:18.031Z",
+          "elapsedMs": 980,
+          "bytes": 98507,
+          "responseSha256": "ca68e4bd016381efb8ed8bb5bc54d7f6a63928864c87719bcfec3c16d2475d4c"
+        }
+      ]
+    },
+    {
+      "name": "Teamleader",
+      "domain": "teamleader.eu",
+      "intendedExample": "recruitee tenant",
+      "state": "found",
+      "careersUrl": "https://careers.teamleader.eu/",
+      "provider": "recruitee",
+      "boardUrl": "https://careers.teamleader.eu/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5272,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Teamleader",
+            "domain": "teamleader.eu"
+          },
+          "careersUrl": "https://careers.teamleader.eu/",
+          "checkedAt": "2026-12-16T11:30:19.014Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 5271,
+        "completedReadAttempts": 6
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Teamleader",
+            "domain": "teamleader.eu"
+          },
+          "careersUrl": "https://careers.teamleader.eu/",
+          "checkedAt": "2026-12-16T11:30:19.014Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 6
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "teamleader.eu",
+          "host": "teamleader.eu",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:19.014Z",
+          "elapsedMs": 302,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamleader.eu",
+          "host": "www.teamleader.eu",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:19.316Z",
+          "elapsedMs": 1468,
+          "bytes": 794,
+          "responseSha256": "f528a42719c0dc8b368cbc8d5763a1cfd907923c5116883239dbc9ef68ae6d67"
+        },
+        {
+          "company": "teamleader.eu",
+          "host": "teamleader.eu",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f528a42719c0dc8b368cbc8d5763a1cfd907923c5116883239dbc9ef68ae6d67",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:20.785Z",
+          "elapsedMs": 388,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "teamleader.eu",
+          "host": "www.teamleader.eu",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "f528a42719c0dc8b368cbc8d5763a1cfd907923c5116883239dbc9ef68ae6d67",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:21.173Z",
+          "elapsedMs": 169,
+          "bytes": 159043,
+          "responseSha256": "80d5ba5bd5da3c8983c04b27d6123e0e76d6bc5ba884981d7d647d994c03d0e6"
+        },
+        {
+          "company": "teamleader.eu",
+          "host": "careers.teamleader.eu",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:21.343Z",
+          "elapsedMs": 1570,
+          "bytes": 83,
+          "responseSha256": "c313757c9c3dd6757e7a3ab6d98e352aee8aab5496251001cb6ba4e0af5c00e5"
+        },
+        {
+          "company": "teamleader.eu",
+          "host": "careers.teamleader.eu",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "c313757c9c3dd6757e7a3ab6d98e352aee8aab5496251001cb6ba4e0af5c00e5",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:22.913Z",
+          "elapsedMs": 1368,
+          "bytes": 841689,
+          "responseSha256": "7a04732fbf9ea33b6bc2881281f200c71aba83c85592da8648a3b91265da95c1"
+        }
+      ]
+    },
+    {
+      "name": "bunq",
+      "domain": "bunq.com",
+      "intendedExample": "recruitee tenant",
+      "state": "found",
+      "careersUrl": "https://careers.bunq.com/",
+      "provider": "recruitee",
+      "boardUrl": "https://bunq.recruitee.com/",
+      "readable": true,
+      "completeSchemaJobs": null,
+      "elapsedMs": 2885,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "bunq",
+            "domain": "bunq.com"
+          },
+          "careersUrl": "https://careers.bunq.com/",
+          "checkedAt": "2026-12-16T11:30:24.286Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 2883,
+        "completedReadAttempts": 6
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "bunq",
+            "domain": "bunq.com"
+          },
+          "careersUrl": "https://careers.bunq.com/",
+          "checkedAt": "2026-12-16T11:30:24.286Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 6
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "bunq.com",
+          "host": "bunq.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:30:24.286Z",
+          "elapsedMs": 495,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "bunq.com",
+          "host": "www.bunq.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:24.781Z",
+          "elapsedMs": 137,
+          "bytes": 766,
+          "responseSha256": "49e0c0936973ba091096d69ba599d6001ab5da91b1506a4ffdbc4e7b5728abaf"
+        },
+        {
+          "company": "bunq.com",
+          "host": "bunq.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "49e0c0936973ba091096d69ba599d6001ab5da91b1506a4ffdbc4e7b5728abaf",
+          "outcome": "redirect_refused",
+          "status": 308,
+          "guardedCallAt": "2026-12-16T11:30:24.918Z",
+          "elapsedMs": 472,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "bunq.com",
+          "host": "www.bunq.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "49e0c0936973ba091096d69ba599d6001ab5da91b1506a4ffdbc4e7b5728abaf",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:25.390Z",
+          "elapsedMs": 595,
+          "bytes": 1793787,
+          "responseSha256": "1857bdaf39b1ddb0d992cd24b5e2a1df3b1035a70a957320b3aec529b10e09d3"
+        },
+        {
+          "company": "bunq.com",
+          "host": "careers.bunq.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:25.991Z",
+          "elapsedMs": 122,
+          "bytes": 69,
+          "responseSha256": "3290d2034311263b368154192e68df180ad2d6bef9a518c5a9f5203ed9fbe5d0"
+        },
+        {
+          "company": "bunq.com",
+          "host": "careers.bunq.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3290d2034311263b368154192e68df180ad2d6bef9a518c5a9f5203ed9fbe5d0",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:26.113Z",
+          "elapsedMs": 1054,
+          "bytes": 884254,
+          "responseSha256": "d59450c1957b96edfedcd8975c42d3bfde2c506da5fc0f1621ad61780f569075"
+        }
+      ]
+    },
+    {
+      "name": "WPMU DEV",
+      "domain": "wpmudev.com",
+      "intendedExample": "complete JobPosting",
+      "state": "found",
+      "careersUrl": "https://wpmudev.com/careers/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": 2,
+      "elapsedMs": 8964,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WPMU DEV",
+            "domain": "wpmudev.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8001,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WPMU DEV",
+            "domain": "wpmudev.com"
+          },
+          "careersUrl": "https://wpmudev.com/careers/",
+          "checkedAt": "2026-12-16T11:30:27.172Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 8
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:27.172Z",
+          "elapsedMs": 451,
+          "bytes": 1120,
+          "responseSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:27.623Z",
+          "elapsedMs": 723,
+          "bytes": 424925,
+          "responseSha256": "e3afd8b653aac18809d2c280f38efa9282e8435a85172882ec90a05f0adc0f12"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:28.348Z",
+          "elapsedMs": 996,
+          "bytes": 313398,
+          "responseSha256": "56740f54ec28ab63084d4b89efcfcdcedfe5fff37d1cc3079aebbb480a4bb640"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/career/support-superhero/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:29.345Z",
+          "elapsedMs": 961,
+          "bytes": 328208,
+          "responseSha256": "41b5503da481cab11e933ea087f37a9809504bf1181c7b1f5f173d3c506c887e"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:30.307Z",
+          "elapsedMs": 2815,
+          "bytes": 1150,
+          "responseSha256": "93fafb374891d80940e8a39d6d14dfd125758ba125966b043d51d462fa1e171f"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/job-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:33.123Z",
+          "elapsedMs": 1845,
+          "bytes": 800,
+          "responseSha256": "b3ad260c54d0fd841e83cd44f32a4e5007732ee0d33e4a9657e06686adb498e4"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/career/wordpress-sales-support-specialist/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:34.969Z",
+          "elapsedMs": 142,
+          "bytes": 327474,
+          "responseSha256": "55cd23a11890bbe6248c5457d5d4816bc12afb341d2a36f3e5403372725974c9"
+        },
+        {
+          "company": "wpmudev.com",
+          "host": "wpmudev.com",
+          "path": "/career/qa-plugin-tester/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "053d4d012e11475af649ac60fc3602324bb3b9161da6db669f89378ff9d3ffd6",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:35.114Z",
+          "elapsedMs": 1020,
+          "bytes": 326062,
+          "responseSha256": "05a7c2a8c1a9ed61d0e713580504d035135fb9a4900a22aaa4705ef225f7a72a"
+        }
+      ]
+    },
+    {
+      "name": "AWSM",
+      "domain": "awsm.in",
+      "intendedExample": "complete JobPosting",
+      "state": "found",
+      "careersUrl": "https://awsm.in/careers/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": 1,
+      "elapsedMs": 6713,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "AWSM",
+            "domain": "awsm.in"
+          },
+          "careersUrl": "https://awsm.in/careers/",
+          "checkedAt": "2026-12-16T11:30:36.137Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 6713,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "AWSM",
+            "domain": "awsm.in"
+          },
+          "careersUrl": "https://awsm.in/careers/",
+          "checkedAt": "2026-12-16T11:30:36.137Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:36.137Z",
+          "elapsedMs": 283,
+          "bytes": 2676,
+          "responseSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add"
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:36.420Z",
+          "elapsedMs": 1017,
+          "bytes": 281562,
+          "responseSha256": "6a89d4a38691b902fbd3c92fb216c0ce7e2764100ab7b043d903721e91685481"
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:37.440Z",
+          "elapsedMs": 963,
+          "bytes": 243214,
+          "responseSha256": "5f2bd4524cc3c02252dc7e386b685d7bd21762eb42b3d8a398d2d578d3e77dae"
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/jobs/digital-growth-marketing-manager/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:38.405Z",
+          "elapsedMs": 1005,
+          "bytes": 198502,
+          "responseSha256": "34611d72be2caab2198ab71b01ca53800ccbd61f816afd61bf18e67d652711e1"
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:39.411Z",
+          "elapsedMs": 961,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/sitemap_index.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:40.372Z",
+          "elapsedMs": 1489,
+          "bytes": 992,
+          "responseSha256": "75707247cfe70a471f80632832e2b2063d9658883761d72f12c1ca92ad16ee93"
+        },
+        {
+          "company": "awsm.in",
+          "host": "awsm.in",
+          "path": "/awsm_job_openings-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "3073d1e371afb3271c7666148766fedc5145f7d8440f7114062db79b7bd58add",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:41.861Z",
+          "elapsedMs": 988,
+          "bytes": 839,
+          "responseSha256": "af7f1234b2a27d9f8437d65f5bdc98c47d3274c4ab3cb4a4d5707f5b32ffd39c"
+        }
+      ]
+    },
+    {
+      "name": "Zendesk",
+      "domain": "zendesk.com",
+      "intendedExample": "restricted board linked-unread",
+      "state": "found",
+      "careersUrl": "https://www.zendesk.com/in/company/careers/",
+      "provider": "workday",
+      "boardUrl": "https://zendesk.wd1.myworkdayjobs.com/zendesk",
+      "readable": false,
+      "completeSchemaJobs": null,
+      "elapsedMs": 8472,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Zendesk",
+            "domain": "zendesk.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8001,
+        "completedReadAttempts": 10
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Zendesk",
+            "domain": "zendesk.com"
+          },
+          "careersUrl": "https://www.zendesk.com/in/company/careers/",
+          "checkedAt": "2026-12-16T11:30:42.852Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 11
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "zendesk.com",
+          "host": "zendesk.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:42.852Z",
+          "elapsedMs": 147,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:42.999Z",
+          "elapsedMs": 197,
+          "bytes": 1028,
+          "responseSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "zendesk.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:30:43.196Z",
+          "elapsedMs": 983,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-16T11:30:44.179Z",
+          "elapsedMs": 113,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/in/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:44.292Z",
+          "elapsedMs": 1057,
+          "bytes": 929246,
+          "responseSha256": "198e6dc824414704745e3771c26b7235bf0dfea55166963ea62c71f093d4f2a8"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/in/company/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:45.354Z",
+          "elapsedMs": 1010,
+          "bytes": 819944,
+          "responseSha256": "3941394e01eef1a8d2ad6f7978286cddac7838f765a4f8612b22902cb22d5656"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/company/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "redirect_refused",
+          "status": 302,
+          "guardedCallAt": "2026-12-16T11:30:46.368Z",
+          "elapsedMs": 940,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/in/company/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:47.308Z",
+          "elapsedMs": 1038,
+          "bytes": 819944,
+          "responseSha256": "3941394e01eef1a8d2ad6f7978286cddac7838f765a4f8612b22902cb22d5656"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/generated_sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:48.348Z",
+          "elapsedMs": 954,
+          "bytes": 305,
+          "responseSha256": "1e585eeb33d8e5a3b0738bafaaa7ce958ac7f49e821086d84294f36200f6cfee"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/generated_sitemap_part1.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:49.302Z",
+          "elapsedMs": 1046,
+          "bytes": 761183,
+          "responseSha256": "7aad753ba3c7f5fcdd40ed3835bc5d1c951531c589b09c1fc2ca951385e7f069"
+        },
+        {
+          "company": "zendesk.com",
+          "host": "www.zendesk.com",
+          "path": "/generated_sitemap_part2.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "febf032bdcc18f83dbd17c75b2903f569c43c3f21f364616b2cda97714c36166",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:50.356Z",
+          "elapsedMs": 957,
+          "bytes": 116466,
+          "responseSha256": "271130ad0da6974f191ce91863a2feac2a6a934f06a6b77db19391e4bb3893d1"
+        }
+      ]
+    },
+    {
+      "name": "WP Engine",
+      "domain": "wpengine.com",
+      "intendedExample": "restricted board linked-unread",
+      "state": "found",
+      "careersUrl": "https://wpengine.com/careers/",
+      "provider": "workday",
+      "boardUrl": "https://wpengine.wd1.myworkdayjobs.com/WP_Engine",
+      "readable": false,
+      "completeSchemaJobs": null,
+      "elapsedMs": 7754,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WP Engine",
+            "domain": "wpengine.com"
+          },
+          "careersUrl": "https://wpengine.com/careers/",
+          "checkedAt": "2026-12-16T11:30:51.325Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 7754,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "WP Engine",
+            "domain": "wpengine.com"
+          },
+          "careersUrl": "https://wpengine.com/careers/",
+          "checkedAt": "2026-12-16T11:30:51.325Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 7
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:51.325Z",
+          "elapsedMs": 978,
+          "bytes": 1794,
+          "responseSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:52.303Z",
+          "elapsedMs": 635,
+          "bytes": 394935,
+          "responseSha256": "c81166290c969f96671d978b50590e63e7b63e08653da584f9e447a42c26e225"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:52.940Z",
+          "elapsedMs": 1940,
+          "bytes": 446310,
+          "responseSha256": "dc0c81810391adae7735a1ee313190bd7df02239010fdc0d93cbfb500834f702"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/sitemap_index.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:54.882Z",
+          "elapsedMs": 743,
+          "bytes": 3312,
+          "responseSha256": "aa2f7f38b63b1866ec59fece87015ecd51581cfc564489a2c3d111157c73a193"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/post-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:55.625Z",
+          "elapsedMs": 1712,
+          "bytes": 519082,
+          "responseSha256": "fa225fd93ec47a62916163ab571da0bde7655ae8e0465a267f687deb6cbb640f"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/post-sitemap2.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:57.338Z",
+          "elapsedMs": 321,
+          "bytes": 56234,
+          "responseSha256": "85eff5e0125134778230e9ce5d8ef32e8b9cd5affd0a2c5e5be8a9652c2fc143"
+        },
+        {
+          "company": "wpengine.com",
+          "host": "wpengine.com",
+          "path": "/page-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "47c9b48f70ede8bed075354a0290b7c560fdc02636d0d27c956b850b58afd0be",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:57.659Z",
+          "elapsedMs": 1418,
+          "bytes": 2284,
+          "responseSha256": "ffcbd960b2ad451bfc9c82cb6e14817f504a78ac30cfbf6897338f50c1d88e38"
+        }
+      ]
+    },
+    {
+      "name": "XWP",
+      "domain": "xwp.co",
+      "intendedExample": "restricted board linked-unread",
+      "state": "found",
+      "careersUrl": "https://xwp.co/about/careers/",
+      "provider": "rippling",
+      "boardUrl": "https://ats.rippling.com/xwp/jobs",
+      "readable": false,
+      "completeSchemaJobs": null,
+      "elapsedMs": 7100,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "XWP",
+            "domain": "xwp.co"
+          },
+          "careersUrl": "https://xwp.co/about/careers/",
+          "checkedAt": "2026-12-16T11:30:59.080Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 7100,
+        "completedReadAttempts": 8
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "XWP",
+            "domain": "xwp.co"
+          },
+          "careersUrl": "https://xwp.co/about/careers/",
+          "checkedAt": "2026-12-16T11:30:59.080Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 0,
+        "completedReadAttempts": 8
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:59.080Z",
+          "elapsedMs": 230,
+          "bytes": 1033,
+          "responseSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:30:59.310Z",
+          "elapsedMs": 897,
+          "bytes": 159917,
+          "responseSha256": "8ddb4169dd089daa1cfcbe72c9df1614388dfc7cd89ecf1c75c413752ec2378f"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/about/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:00.209Z",
+          "elapsedMs": 996,
+          "bytes": 137584,
+          "responseSha256": "7a5aa7a3e2bb502e3de9d3c696466523d681b79e482cb9766eb25c0b84705d68"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/contact/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:01.206Z",
+          "elapsedMs": 1003,
+          "bytes": 162839,
+          "responseSha256": "5b5d797c01fc25f1f7c66666285f1a8a2786948d221981de295ae14a1c348a9a"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/sitemap_index.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:02.210Z",
+          "elapsedMs": 963,
+          "bytes": 1454,
+          "responseSha256": "ae5e2c64e8bba9001581a4f938bde851a303f91b8ba34b0fea49d183feb691b4"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/post-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:03.173Z",
+          "elapsedMs": 1009,
+          "bytes": 93075,
+          "responseSha256": "7b6a5dc2bb9edb611b6087bd6e409f1b07701542080498470839b6732b11099a"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/page-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:04.182Z",
+          "elapsedMs": 997,
+          "bytes": 6762,
+          "responseSha256": "e79f82214012edda03e7ee1db0be4cecaef636d0d5525c6bf6846ff0bbafc70f"
+        },
+        {
+          "company": "xwp.co",
+          "host": "xwp.co",
+          "path": "/xwp_case_study-sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "045605370528144d1d1396e2408e983e840b4f08e64079e73f28d64ed51d2fba",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:05.179Z",
+          "elapsedMs": 999,
+          "bytes": 43194,
+          "responseSha256": "a5c3542d3f1f206ffa822f82c103eaaed5271b77c07ae9b62c622fe623bf9438"
+        }
+      ]
+    },
+    {
+      "name": "Neutrinos",
+      "domain": "neutrinos.com",
+      "intendedExample": "official careers link; Keka tenant linked-unread (D-496)",
+      "state": "found",
+      "careersUrl": "https://www.neutrinos.com/careers/",
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 9712,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Neutrinos",
+            "domain": "neutrinos.com"
+          },
+          "careersUrl": null,
+          "checkedAt": null
+        },
+        "cacheControl": "private, no-store",
+        "elapsedMs": 8001,
+        "completedReadAttempts": 7
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Neutrinos",
+            "domain": "neutrinos.com"
+          },
+          "careersUrl": "https://www.neutrinos.com/careers/",
+          "checkedAt": "2026-12-16T11:31:06.181Z"
+        },
+        "cacheControl": "public, max-age=3600",
+        "elapsedMs": 1,
+        "completedReadAttempts": 9
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "neutrinos.com",
+          "host": "neutrinos.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:31:06.181Z",
+          "elapsedMs": 1547,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:07.728Z",
+          "elapsedMs": 1184,
+          "bytes": 72,
+          "responseSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "neutrinos.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "redirect_refused",
+          "status": 301,
+          "guardedCallAt": "2026-12-16T11:31:08.912Z",
+          "elapsedMs": 670,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:09.582Z",
+          "elapsedMs": 913,
+          "bytes": 236819,
+          "responseSha256": "bd3a951602081709f7504e451ad9a3e4c99e781b0875113a793a5af374f63eb3"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/careers/",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:10.497Z",
+          "elapsedMs": 1731,
+          "bytes": 111862,
+          "responseSha256": "79d1685359a8e694c8329e392438ea036efc50c0c781d12f05805245d4fd5eb9"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:12.229Z",
+          "elapsedMs": 689,
+          "bytes": 778,
+          "responseSha256": "25c12c0c16f6cdfa6b79f966915e6051de1cbf8cbc69fe5c4f09615e759710d5"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/sitemap_sections_6_0.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:12.918Z",
+          "elapsedMs": 992,
+          "bytes": 397,
+          "responseSha256": "9c770a57c2400596d93d88b42c02a9cc13fb2e5540ffe0f98e09621fc8eef99e"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/sitemap_sections_4_0.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:13.910Z",
+          "elapsedMs": 1009,
+          "bytes": 9762,
+          "responseSha256": "ee88f00319e9f2b0c464079d7c3be33a3b432b00aab42f71f060d7dc679203aa"
+        },
+        {
+          "company": "neutrinos.com",
+          "host": "www.neutrinos.com",
+          "path": "/sitemap_sections_1_0.xml",
+          "query": "",
+          "format": "text",
+          "permission": "allowed",
+          "robotsSha256": "ad4383e66982d778a72e43f7ddf884da827451f3b542376e98b0282e6fd235e8",
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:14.919Z",
+          "elapsedMs": 973,
+          "bytes": 8476,
+          "responseSha256": "0ca23398676342eed055a17baa11ffeb7e153c6345c508649c57d045f7ca53bb"
+        }
+      ]
+    },
+    {
+      "name": "Example",
+      "domain": "example.com",
+      "intendedExample": "none",
+      "state": "none",
+      "careersUrl": null,
+      "provider": null,
+      "boardUrl": null,
+      "readable": null,
+      "completeSchemaJobs": null,
+      "elapsedMs": 5707,
+      "firstResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Example",
+            "domain": "example.com"
+          },
+          "careersUrl": null,
+          "checkedAt": "2026-12-16T11:31:15.895Z"
+        },
+        "cacheControl": "public, max-age=300",
+        "elapsedMs": 5707,
+        "completedReadAttempts": 10
+      },
+      "settledResponse": {
+        "status": 200,
+        "body": {
+          "company": {
+            "name": "Example",
+            "domain": "example.com"
+          },
+          "careersUrl": null,
+          "checkedAt": "2026-12-16T11:31:15.895Z"
+        },
+        "cacheControl": "public, max-age=300",
+        "elapsedMs": 0,
+        "completedReadAttempts": 10
+      },
+      "cacheRepeat": "same-settled-result",
+      "repeatReadAttempts": 0,
+      "reads": [
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:15.895Z",
+          "elapsedMs": 470,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "ok",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:16.365Z",
+          "elapsedMs": 2114,
+          "bytes": 577,
+          "responseSha256": "25ddf2c883e0d1958ea971d279a7e4f0fd446724ee3db7db19dadabd4a62e484"
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:18.480Z",
+          "elapsedMs": 199,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:18.679Z",
+          "elapsedMs": 480,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/careers",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:19.159Z",
+          "elapsedMs": 1001,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:20.160Z",
+          "elapsedMs": 212,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "www.example.com",
+          "path": "/jobs",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:20.372Z",
+          "elapsedMs": 802,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "careers.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:21.174Z",
+          "elapsedMs": 1,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "jobs.example.com",
+          "path": "/robots.txt",
+          "query": "",
+          "format": "text",
+          "permission": "robots",
+          "robotsSha256": null,
+          "outcome": "unsafe_destination",
+          "status": null,
+          "guardedCallAt": "2026-12-16T11:31:21.175Z",
+          "elapsedMs": 1,
+          "bytes": null,
+          "responseSha256": null
+        },
+        {
+          "company": "example.com",
+          "host": "example.com",
+          "path": "/sitemap.xml",
+          "query": "",
+          "format": "text",
+          "permission": "robots-404",
+          "robotsSha256": null,
+          "outcome": "http_error",
+          "status": 404,
+          "guardedCallAt": "2026-12-16T11:31:21.176Z",
+          "elapsedMs": 424,
+          "bytes": null,
+          "responseSha256": null
+        }
+      ]
+    }
+  ]
+}
