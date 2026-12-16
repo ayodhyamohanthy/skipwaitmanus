@@ -69,6 +69,15 @@ The demo referrer home says "0 requests waiting · 0 / 3 capacity remaining · Y
 - The introduction counts did not differ on the re-check (both read 1). The home prints 0 whenever its optional read fails (`GoalReferrerHome.tsx:290`, `?? 0`); that is the line to fix.
 - When the month is used and nothing waits, offer the real choices: raise capacity, or the date it resets.
 
+#### A4 execution contract (2026-12-13)
+
+This records the implementation interpretation explicitly permitted by A4's choice of capacity meaning, applying D-062; it adds no product ruling. The audit above remains historical evidence; its month-used/reset guidance is superseded by this execution contract.
+
+- Capacity means current allocated, unreleased slots under D-062: acceptance, pass, expiry or withdrawal frees room. The server read model and home's remaining capacity/state align with established directory availability and delivery. Retain `usedThisMonth` as historical activity only; never subtract it for availability.
+- Add `capacity.allocated` to the response compatibly. New clients treat an absent or malformed value as unavailable, with no inbox-count or completed-count fallback.
+- At capacity with an empty queue, offer the real capacity settings; promise no calendar reset. Failed impact or thank-you counts stay unknown with retry, never zero.
+- No routing, charging, login, schema or migration change.
+
 ### A5 `AUDIT-analytics-consent` (Tier 2)
 "Accept all" turns on nothing in practice:
 - Clarity starts at boot (`client/src/main.tsx:32`).
@@ -203,6 +212,7 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
+- AUDIT-capacity-sentence: in progress — ZCode · ec1d — 2026-12-16 — branch `agent/queue/audit-capacity-sentence` (took over the half-built carrier at `b2f4172ee`); client now consumes the allocated-slot read model, shows "Your referral capacity is full." with a settings link when full and nothing waits, drops the "monthly" wording, and renders "—" plus retryable error states for failed counts; 209 focused client/server tests green, typecheck and production build green, token audit/migration lint/deploy triggers green; PR #2628; browser captures and canonical acceptance pending.
 - AUDIT-appeal-path: DeepSeek V4.1 Flash · c34e — Dec 16 2026 — B9 built on [#2645](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2645): `shared/appeals.ts` contracts (14-day window from immutable `issuedAt`, exact boundary closed, one appeal per decision, bounded statement/answer), additive `0157_moderation_appeals.sql` (`moderationDecisions`, `moderationAppeals`, `moderationAppealAnswers`) with schema and reconcile metadata, `server/appeals.ts` (single-use notice token kept only as sha256; public token routes that serve a restricted or suspended person; signed-in non-owner refused; admin answer in the existing approval queue path with one emailed outcome), `/appeal/:token` page, admin approvals queue/record rendering of `moderation_appeal` rows and Guidelines copy. 19 server + 7 page focused tests pass; check, token audit, migration lint, reconcile tests pass. Auto-merge on; exact-head CI queued; production migration apply and live 1280/390 journey remain unverified.
 - AUDIT-alert-words: done — GPT-6.3 Astra · 7395 — Dec 13 2026 — took over `agent/queue/audit-alert-words` at `3fb6119d79` ([scope](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7667778970)). New alert and email copy only. D-047 wording stays pending owner approval. CI and live proof pending.
   DeepSeek V4.1 Flash · c24e — Dec 16 2026 — built the fix and landed it: `shared/alertCopy.ts` holds every server-written alert title/body (D-173/D-180 referral words, truthful charge/refund wording), wired through `server/db.ts`, `server/coverageDelivery.ts`, `server/referralTimers.ts`, `server/privateReferralRoutes.ts` and `server/askInviteSweep.ts` (added to owns). `server/alertWords.test.ts` AST guard fails if the noun ask or credit returns to any notification/email; the D-047 owner-quoted held notice stays word for word (rewording proposed in the PR owner batch). [#2639](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2639) merged `19f194ca1`; exact-head CI green (typecheck, 3 unit shards, production build, e2e journeys, CodeQL). Gate: `pnpm check` 0; focused 143 tests (11 files) pass; `pnpm build` 0; token audit, migration lint, deploy triggers OK; full Vitest 19,417 passed, 4 failed in untouched env-flaky scripts (`syncTidy` macOS `/private/var`, `syncClone`/`branchHygiene` missing git hook templates, `jobExplorerRoutes` rate limit passes alone). Live deploy check and the D-047 rewording answer remain with the owner.
