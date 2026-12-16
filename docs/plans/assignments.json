@@ -1286,7 +1286,7 @@
       "tier": 2,
       "lane": "jobs-neutrinos-board",
       "branch": "agent/queue/jobs-neutrinos-fallback-acceptance-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [
         "SEARCH-careers-site-release"
