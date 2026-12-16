@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import React, { StrictMode, useEffect, useRef } from "react";
+import React, { StrictMode, useLayoutEffect, useRef } from "react";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GoalPostSignInCompletion, type PostSignInContinuation } from "./GoalPostSignInCompletion";
@@ -12,7 +12,10 @@ const registration = vi.fn();
 vi.mock("@simplewebauthn/browser", () => ({ browserSupportsWebAuthn: () => supported, browserSupportsWebAuthnAutofill: async () => false, startRegistration: vi.fn(), startAuthentication: vi.fn() }));
 vi.mock("@/components/goal/PasskeyStep", () => ({ PasskeyStep: (props: PasskeyStepProps) => {
   const shown = useRef(false);
-  useEffect(() => { if (!shown.current) { shown.current = true; markSignInPromptShown("passkey", undefined, Date.now(), props.visitNonce); } }, [props.visitNonce]);
+  // The real PasskeyStep marks the prompt synchronously before it renders its heading, so this
+  // mock must claim the visit's prompt slot in a layout effect (not a passive one that can
+  // flush after the heading is already findable). Otherwise a click can race the mark under load.
+  useLayoutEffect(() => { if (!shown.current) { shown.current = true; markSignInPromptShown("passkey", undefined, Date.now(), props.visitNonce); } }, [props.visitNonce]);
   return <section><h1>Save a passkey</h1><button onClick={() => { registration(); props.onComplete("saved"); }}>Save</button><button onClick={() => props.onComplete("declined")}>Not now</button><button onClick={() => props.onComplete("failed")}>Continue after failure</button></section>;
 } }));
 const NONCE = "64426419-81cc-4f01-b112-bbe9dd5d3c17";
