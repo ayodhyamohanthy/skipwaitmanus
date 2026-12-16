@@ -125,7 +125,7 @@ dependency or spending change.
 ## Status
 
 JOBS-neutrinos-board: source-policy checkpoint — GPT-6.1 Sol · 8d77 — 2026-12-11 — preserved `560f25b8e`, takeover `e097dccff`, integration `a6d26e83b`; Keka robots refusal and missing canonical fallback proven; fresh carriers retain release/Neutrinos acceptance, neither done.
-- JOBS-neutrinos-board: in progress — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211 — Dec 16 live re-read matches the source-policy record (Keka disallowed data path, no JobPosting, no board/seed); focused source-policy guard added in `server/jobSources/seed.test.ts` (6/6). Canonical Neutrinos link/jobs proof still waits on `CAREERS_SITE_ENABLED=true` (dependency `SEARCH-careers-site-release` reads done on the board while the switch stays false on this head).
+- JOBS-neutrinos-board: waiting on SEARCH-careers-site-release — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211, PR #2658 draft at `032055cd6`; Dec 16 live re-read matches the source-policy record (Keka disallowed data path, no JobPosting, no board/seed); focused source-policy guard added in `server/jobSources/seed.test.ts` (13/13 with `shared/jobSourceSeed.test.ts`), typecheck and scope clean. D-523 (PR #2670, main `aedc67c72`) returned `SEARCH-careers-site-release` to `todo`, so this row now waits on it; canonical Neutrinos link/jobs proof still unverified.
 
 ## December 16 re-verification (ZCode · 0374)
 
@@ -143,12 +143,14 @@ fetches the robots-disallowed `/ats/documents/...` document. No provider
 adapter or source seed is added (steps 3-4 select the official careers-link
 fallback).
 
-Dependency still open: `SEARCH-careers-site-release` reads `done` on the board
+Dependency still open: `SEARCH-careers-site-release` read `done` on the board
 because PR #2519 merged from its branch, but `CAREERS_SITE_ENABLED` is still
 `false` in `shared/careersSite.ts` on this head, so `GET /api/careers-site`
-answers 404 and `/explore/go-neutrinos` renders no careers link. This row keeps
-its post-release canonical proof (Neutrinos link at 1280/390, `/jobs?q=Neutrinos`
-honest empty, no Keka data request) `todo` until that switch flips.
+answers 404 and `/explore/go-neutrinos` renders no careers link. D-523 (PR
+#2670, main `aedc67c72`) returned that row to `todo` on absent fresh carrier
+`agent/queue/search-careers-site-release-complete`; this row now waits on it.
+Post-release canonical proof (Neutrinos link at 1280/390, `/jobs?q=Neutrinos`
+honest empty, no Keka data request) stays open until that release lands.
 
 Focused guard added in `server/jobSources/seed.test.ts`: no seed entry for
 `go-neutrinos`, `keka` is not a catalog provider, and `permittedCareerRead`
