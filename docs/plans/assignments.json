@@ -2012,7 +2012,7 @@
       "tier": 1,
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
@@ -2639,8 +2639,8 @@
       "tier": 2,
       "lane": "audit-message-builder",
       "branch": "agent/queue/audit-message-builder",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-533",
       "dependsOn": [],
       "owns": [
         "client/src/App.tsx",
@@ -2653,7 +2653,7 @@
         "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B11. Reproduce first, then fix.",
+      "note": "Packet B11 evidence gate (Dec 16 2026): both guides are live since Dec 7 2026 but no session can read search performance — no Search Console credential or reader in the repo or secrets, live HTML carries the unsubstituted VITE_ANALYTICS_ENDPOINT placeholder, VITE_CLARITY_PROJECT_ID is absent from repository secrets (AUDIT-analytics-consent), and no server page-view counter exists. The numbers are only in the owner's Search Console dashboard (D-434 (3)). Parked at owner: the owner pastes 28-day Search Console impressions/clicks for /referral-request-message-template and /linkedin-referral-message-examples once; visitors -> todo and build B11 as specified, none -> close as not needed. No code built.",
       "epic": "GAPS-dec9"
     },
     {
