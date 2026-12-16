@@ -5749,9 +5749,9 @@
       "packet": "docs/plans/REACH-dashboard.md",
       "tier": 2,
       "lane": "reach-dashboard",
-      "branch": "agent/queue/reach-dashboard-release",
+      "branch": "agent/queue/reach-dashboard-acceptance",
       "status": "todo",
-      "syncedTo": "D-532",
+      "syncedTo": "D-533",
       "dependsOn": [
         "REACH-backend",
         "REACH-ui",
@@ -5771,7 +5771,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Release only after the four packet-backed children: composed real-MySQL/browser proof, collection switch, canonical web/API/readiness, private authorized-admin 1280/390 receipt and 24h scoped Sentry. No production demo admin. D-430 first-experience gate holds founder pitching, not default-off construction; planning is not feature completion. December 7 carrier recovery (D-200/D-373 (6), checked through D-478): agent/queue/reach-dashboard carries composed proof and this queue correction only; merging its PR is not feature completion. Remaining release work stays todo on agent/queue/reach-dashboard-release, pending REACH-ui completion and every existing release gate; collection remains off. D-450 (5) invite-count acceptance: D-532 (Dec 16) registers REACH-invite-contracts, REACH-invite-migration, REACH-invite-backend and REACH-invite-ui before this row and adds REACH-invite-ui to its dependencies; those children establish authoritative arrival times, canonical-person deduplication, channel coverage and both private weekly arrival counts before release/completion. Current strict search report/proof does not implement these counts; incomplete attribution is unavailable, never zero. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-533 (Dec 16): the D-532 decomposition PR #2704 merged from agent/queue/reach-dashboard-release, so this unfinished release row moves to absent fresh carrier agent/queue/reach-dashboard-acceptance under D-373 (6); all release acceptance (composed real-MySQL/browser proof, the invite children and REACH-ui, switch flip, canonical admin 1280/390 receipt and 24h scoped Sentry) remains todo there; collection remains off.",
       "epic": "ROADMAP"
     },
     {
@@ -20785,7 +20785,7 @@
       "lane": "payforward-contracts-backend",
       "branch": "agent/queue/payforward-contracts-backend",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-513",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -20796,7 +20796,13 @@
         "server/_core/index.ts",
         "AGENTS.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        ".env.example",
+        "docs/BRIEF.md",
+        "docs/PRD.md",
+        "docs/DECISIONS.md",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "D-476 (2)(e). Turns hired seekers into active verified referrers at their new company via in-portal D-057 OTP or a single D-060 start-date reminder."
     },
@@ -20812,7 +20818,8 @@
       "syncedTo": "D-497",
       "dependsOn": [
         "PAYFORWARD-contracts-backend",
-        "D-048-K-kit-request-states"
+        "D-048-K-kit-request-states",
+        "D-057-referrer-continuity.employment-release"
       ],
       "epic": "ROADMAP",
       "owns": [
@@ -20827,7 +20834,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-476 (2)(e). Mounts Goal UI PayForwardInsiderCard on GoalLanded, captures 1280/390/320, flips PAY_FORWARD_INSIDER_ENABLED = true and watches Sentry 24 h. Before flipping, D-057 employment-release must prove the versioned in-portal employment-change path; no direct profile upsert or delayed-email path is added here. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
     {
       "id": "PREP-contracts-backend",
