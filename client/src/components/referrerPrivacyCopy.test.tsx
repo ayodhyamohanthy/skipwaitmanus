@@ -154,7 +154,7 @@ const PRE_ACCEPTANCE =
 
 /** Post markers must be anchored to acceptance or claiming, never to any other time. */
 const POST_ACCEPTANCE =
-  /\bpost-acceptance\b|\b(?:after|once|when|on|following|upon)\b(?:\s+[\w']+){0,3}\s(?:accept(?:s|ed|ing)?|acceptance|claim(?:s|ed|ing)?|approv(?:e|ed|es|al))\b/i;
+  /\bpost-acceptance\b|\b(?:after|once|when|on|following|upon)\b(?:\s+[\w']+){0,3}\s(?:accept(?:s|ed|ing)?|acceptance|claim(?:s|ed|ing)?|approv(?:e|ed|es|al))\b|\bonly\s+(?:if|when|after|once)\s+you\s+accept\b/i;
 
 const CONCEALMENT =
   /\b(?:hidden|hide|hides|private|locked|withheld|not (?:shown|visible|shared|revealed|sent)|never (?:shown|shared|revealed)|isn't (?:shown|visible|shared)|stays? (?:hidden|private)|remain(?:s)? (?:hidden|private)|only after)\b/i;
@@ -511,6 +511,8 @@ describe("sanity: pre-choice resume-promise detector", () => {
     expect(promisesResumeBeforeChoice("You can open the resume after you accept.")).toBe(false);
     expect(promisesResumeBeforeChoice("You can open the resume immediately after you accept.")).toBe(false);
     expect(promisesResumeBeforeChoice("Once you accept you can read the resume.")).toBe(false);
+    // REFER-fears-signin (D-511): the fifth employer-rules point uses the same acceptance condition.
+    expect(promisesResumeBeforeChoice("Their name and resume open only if you accept.")).toBe(false);
   });
 
   it("does not flag a denial of pre-choice access", () => {

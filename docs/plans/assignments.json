@@ -1110,9 +1110,9 @@
       "packet": "docs/plans/SEARCH-every-company.md",
       "tier": 2,
       "lane": "search-careers-site-release",
-      "branch": "agent/queue/search-careers-site-acceptance-20261211",
+      "branch": "agent/queue/search-careers-site-release-complete",
       "status": "todo",
-      "syncedTo": "D-513",
+      "syncedTo": "D-523",
       "dependsOn": [
         "SEARCH-careers-site-detect"
       ],
@@ -1125,7 +1125,7 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged.",
+      "note": "Built in SEARCH-careers-site-detect behind CAREERS_SITE_ENABLED (false). Flip only after the packet's sandbox matrix and rollback proof; rollback false. D-496: include go-neutrinos at 1280/390. D-497: the watch follows the proven flip and gates nothing. D-500 queue position preserved. Dec 11 D-373 (6) recovery: #2145 merged source repairs with the switch false, canonical careers API 404 and no Neutrinos careers link. Preserve prior carrier/history; this fresh carrier finishes the existing matrix, rollback, protected flip and canonical acceptance. Not done merely because #2145 merged. D-523 (Dec 16): PR #2519 merged from the acceptance branch while CAREERS_SITE_ENABLED stayed false on main; the row keeps todo, its ID, lane, owns, dependency and order, moving to absent fresh carrier agent/queue/search-careers-site-release-complete.",
       "epic": "ROADMAP"
     },
     {
@@ -1572,14 +1572,14 @@
     },
     {
       "id": "JOBS-sources-review",
-      "title": "Rule yes or permanent no on every remaining job source (iCIMS, Oracle/Taleo, SuccessFactors, Jobvite, JazzHR, Breezy, Pinpoint, Comeet, Freshteam, Zoho Recruit, Darwinbox, Keka, Eightfold, Phenom, Avature, public-sector employer feeds, own-domain JobPosting via Common Crawl) from robots.txt and published terms",
+      "title": "Finish 17 source evidence dispositions with binary runtime admission and scoped NO reasons (D-524)",
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 3,
       "lane": "jobs-sources-review",
       "branch": "agent/queue/jobs-sources-review",
-      "status": "todo",
-      "syncedTo": "D-503",
+      "status": "done",
+      "syncedTo": "D-524",
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-global-search.md",
@@ -1587,7 +1587,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.1 (D-501). Docs only. Aggregators (LinkedIn, Indeed, Naukri, Glassdoor, Adzuna, Jooble) are out by rule and not reviewed; Workday/SmartRecruiters/BambooHR/Rippling stay permanent no. Record verdicts as a new decision naming JOBS-sources-readers. D-503 (3): rule each system in the route order (career-site feed, the employer's own pages and JobPosting data with its sitemaps, public-sector feeds, the employer's own feed); Workday stays with the owner (D-469).",
+      "note": "Packet §4.1, D-524 unblock ruling: done only for the revised documentation review upon protected merge. All 17 dated evidence dispositions are preserved; 0 new sources admitted. Original yes/permanent-no acceptance is explicitly amended, not claimed passed. Runtime admission stays NO for every new interface now: scoped PERMANENT NO for proven forbidden/internal/auth-only proposals, NOT CLEARED for missing applicable proof. JOBS-sources-readers owes per-interface permission closure before any provider code/admission and stays TODO with its dependency. Existing supported behavior/global exclusions unchanged; Workday stays owner-only under D-503/D-469. Required CI and protected landing tracked on the ruling PR.",
       "epic": "JOBS-global-search"
     },
     {
@@ -1669,14 +1669,14 @@
     },
     {
       "id": "JOBS-sources-readers",
-      "title": "Readers for every source JOBS-sources-review rules yes, through careerRead (robots, 1 req/s/host, backoff) with D-424 (3) ownership proof and jobs-index admission",
+      "title": "Close exact-interface source permission, then build permitted readers with employer proof and complete hourly lists (D-524)",
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 2,
       "lane": "jobs-sources-readers",
       "branch": "agent/queue/jobs-sources-readers",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-524",
       "dependsOn": [
         "JOBS-sources-review"
       ],
@@ -1684,9 +1684,12 @@
         "server/jobSources/",
         "server/careersSiteDetect.ts",
         "server/discoveredJobBoards.ts",
-        "docs/plans/JOBS-global-search.md"
+        "docs/plans/JOBS-global-search.md",
+        "docs/plans/SEARCH-job-sources.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.2 (D-501). One commit per provider with fixtures; no new switch (inherits jobs-index and careers-site switches). More than four yes verdicts: split into one row per provider (D-223).",
+      "note": "Packet §4.2, D-524: TODO includes unfinished permission closure; zero YES sources now cannot close this as an empty no-op. Follow D-503 order: public ATS career feed, employer pages/JobPosting/sitemaps, official public-sector feed, then claimed employer feed; exclusions and owner-only Workday stay. Before provider code/source admission, prove exact same-origin robots/redirects, applicable indexed-field versus commercial summary/full-description reuse terms, documented public/keyless interface, D-424 employer chain, full pagination, honest dates/counts and hourly viability. No jobs to test permission or probes after 403/429/blocked legal. Promote NOT CLEARED only with evidence and a new scoped decision plus source-table and reader syncedTo updates in the same change. careerRead checks robots, not terms: deny every new unproved source before provider I/O. Then fixtures, deny-before-I/O tests, integrated CI/canonical proof as applicable. One commit per provider; no new switch. More than four YES: provider rows under D-223. Only the three proof docs are added to owns; name/register exact extra typed admission/caller paths before editing if needed.",
       "epic": "JOBS-global-search"
     },
     {
@@ -1823,9 +1826,13 @@
         "e2e/board-discovery.e2e.ts",
         "AGENTS.md",
         "docs/plans/SEARCH-board-discovery.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "shared/jobsIndex.ts",
+        "shared/jobsIndex.test.ts",
+        "server/scheduledJobsContract.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates."
+      "note": "Compose the original harvester/store, not a second writer: hourly invocation resumes the current UTC-month cursor (a fixed 30-day lease is not a calendar month); jobs-index-sweep remains last. Coordinate the shared registry with original ownership under D-314. Seeker resolutions/website suggestions first, then eligible candidates by real live observed job count DESC NULL LAST with stable ties, then existing rest; archive row count is not job count. Token alone never supplies an official domain: independent exact-domain evidence then D-424 proof; unresolved stays queued and source-unavailable is not no jobs. Policy-admitted company candidates use the existing careers detector. All admission shares existing daily cap/ladder transaction and fenced response-loss reconciliation; existing sync/read API only. Off means zero discovery source/queue/proof operational reads. Sandbox/local fixtures only; independent index/careers flags retain their release gates. Integration build: owns shared/jobsIndex.ts (+test) for the 'discovery' origin, and server/scheduledJobsContract.test.ts for the pinned scheduled-name list (every prior job add edited it). Also owns docs/SYSTEM_MAP.md for the scheduled-job row."
     },
     {
       "id": "SEARCH-board-discovery-release",
@@ -2134,8 +2141,8 @@
       "tier": 1,
       "lane": "audit-referrer-code-help",
       "branch": "agent/queue/audit-referrer-code-help",
-      "status": "todo",
-      "syncedTo": "D-516",
+      "status": "done",
+      "syncedTo": "D-518",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
@@ -2144,9 +2151,18 @@
         "client/src/pages/goal/verify/GoalVerify.tsx",
         "client/src/components/goal/",
         "docs/plans/GAPS-dec9.md",
-        "docs/plans/P0-email-code.md"
+        "docs/plans/P0-email-code.md",
+        "client/src/components/verify/verifyApi.ts",
+        "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsApi.ts",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "server/db.ts",
+        "server/signInCodeFunnel.ts",
+        "server/signInCodeFunnel.test.ts",
+        "shared/signInCodeFunnel.ts",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green. D-516: server runtime repair #2459 merged as 359da08dbf, so the implementation dependency is satisfied and this UI row has no dependency on the remaining P0 delivery acceptance. Preserve #2460's identical dependency correction; retain the loginRule.test.tsx and signIn.test.tsx pins.",
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green. D-516: server runtime repair #2459 merged as 359da08dbf, so the implementation dependency is satisfied and this UI row has no dependency on the remaining P0 delivery acceptance. Preserve #2460's identical dependency correction; retain the loginRule.test.tsx and signIn.test.tsx pins. D-490 A3 built: shared GoalCodeHelp (resend countdown, sent-again line, 429 plain seconds, spam hint, support link) on referrer/seeker code screens and /verify; signInCodes funnel from existing auth events on admin flow health. Focused tests pass; live browser/paid-email proof unverified.",
       "epic": "GAPS-dec9"
     },
     {
@@ -2400,8 +2416,8 @@
       "tier": 2,
       "lane": "audit-invite-at-send",
       "branch": "agent/queue/audit-invite-at-send",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "client/src/pages/explore/useAskComposer.tsx",
@@ -2492,17 +2508,19 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-524",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Reproduce first, then fix.",
+      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3284,7 +3302,7 @@
       "tier": 2,
       "lane": "ops-tick-heartbeat",
       "branch": "agent/queue/ops-tick-heartbeat",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-482",
       "dependsOn": [],
       "owns": [
@@ -6755,7 +6773,7 @@
       "tier": 1,
       "lane": "seo-company-backend",
       "branch": "agent/queue/seo-company-backend-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "SEO-company-migration"
@@ -6841,6 +6859,9 @@
         "client/src/lib/companySeo.test.ts",
         "client/src/pages/ExploreDiscoveredCompany.tsx",
         "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/explore/CompanySeoLoading.tsx",
         "client/src/App.tsx",
         "client/src/lib/companyDirectory.ts",
         "client/src/lib/seo.ts",
@@ -6860,6 +6881,7 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
@@ -21690,6 +21712,7 @@
         "extension/**",
         "scripts/build-extension.mjs",
         "scripts/buildExtension.test.ts",
+        "scripts/extensionPopup.test.ts",
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
@@ -22127,7 +22150,7 @@
       "row": "RULES-ask",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-ask",
       "title": "Seekers read a post's rules first, answer each, see the cost, and send one specific request per post; rules in public JSON and prerendered pages",
@@ -22150,11 +22173,21 @@
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/pages/explore/CompanyJobs.tsx",
         "client/src/pages/goal/discovery/GoalWall.tsx",
-        "scripts/prerender-public-pages.tsx"
+        "scripts/prerender-public-pages.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/pages/explore/askSend.ts",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/ExploreCompany.tsx",
+        "shared/companyPageHtml.ts",
+        "shared/companyPageHtml.test.ts",
+        "functions/explore/[slug].ts",
+        "scripts/companyPageFunction.test.ts"
       ],
       "priority": "P0",
       "priorityBy": "D-517",
-      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged."
+      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged. New PostRulesGate component pins the two goal-boundary catalogues (client/src/test/goalPagesBoundary.test.ts AUDITED list, docs/plans/GOAL_UI_COVERAGE.md §3), widened Dec 16 like REFER-door's pins. Widened again Dec 16 for the rules step: the send body carries answers+version (explore/askSend.ts), both composer surfaces mount the gate (pages/Ask.tsx, pages/Explore.tsx, pages/ExploreCompany.tsx), and the prerendered company page renders posted roles+rules (shared/companyPageHtml.ts, functions/explore/[slug].ts)."
     },
     {
       "row": "RULES-decide",

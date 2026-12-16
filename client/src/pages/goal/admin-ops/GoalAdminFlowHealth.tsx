@@ -75,6 +75,25 @@ export default function GoalAdminFlowHealth() {
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
 
+          {health.signInCodes ? (
+            <OpsPanel
+              className="mt-5"
+              title="Sign-in code step"
+              subtitle={`Last ${health.signInCodes.windowDays} days, counted from the auth events already recorded. Counts only — no address, code or link.`}
+            >
+              <div className="mt-4 grid gap-4 gdesk:grid-cols-4">
+                <OpsMetric label="Codes sent" value={String(health.signInCodes.sent)} detail="Every successful code email." />
+                <OpsMetric label="Resends" value={String(health.signInCodes.resent)} detail="Another send while the last code was live." />
+                <OpsMetric label="Codes verified" value={String(health.signInCodes.verified)} detail="Successful code checks." />
+                <OpsMetric
+                  label="Finished the step"
+                  value={health.signInCodes.completionPct === null ? "—" : `${health.signInCodes.completionPct}%`}
+                  detail={`${health.signInCodes.peopleFinished} of ${health.signInCodes.peopleSent} people who were sent a code.`}
+                />
+              </div>
+            </OpsPanel>
+          ) : null}
+
           <UnmatchedCompanyDomains key={userId} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
@@ -117,6 +136,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>
