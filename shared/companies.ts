@@ -92,6 +92,28 @@ export type AdminCompany = z.infer<typeof adminCompanySchema>;
 export const adminCompanyListResponseSchema = z.object({ companies: z.array(adminCompanySchema) });
 export const adminCompanyResponseSchema = z.object({ company: adminCompanySchema });
 
+/** Admin-only review hints: an owned suffix suggests investigation, never domain trust. */
+const suggestedDomainCompanySchema = z.strictObject({
+  id: z.number().int().positive(),
+  name: label(160),
+  primaryDomain: discoveredDomainSchema,
+  matchedDomain: discoveredDomainSchema,
+});
+export const unmatchedWorkDomainSchema = z.strictObject({
+  domain: companyDomainSchema,
+  verifiedReferrers: z.number().int().positive(),
+  firstVerifiedAt: z.string().datetime(),
+  /** Absent on older servers; null means there is no unambiguous listed owner to suggest. */
+  suggestedCompany: suggestedDomainCompanySchema.nullable().optional(),
+}).refine(row => !row.suggestedCompany || row.domain.endsWith(`.${row.suggestedCompany.matchedDomain}`), "The suggestion must match an explicitly owned domain suffix");
+export type UnmatchedWorkDomain = z.infer<typeof unmatchedWorkDomainSchema>;
+export const unmatchedWorkDomainsResponseSchema = z.strictObject({
+  domains: z.array(unmatchedWorkDomainSchema),
+  /** Verified profiles on listed companies' explicit secondary domains; scope estimate, not delivery history. */
+  secondaryDomainReferrers: z.number().int().nonnegative().optional(),
+});
+export type UnmatchedWorkDomainsResponse = z.infer<typeof unmatchedWorkDomainsResponseSchema>;
+
 const sortOrderSchema = z.number().int().min(0).max(100_000);
 const domainListSchema = z.array(companyDomainSchema).max(10);
 
