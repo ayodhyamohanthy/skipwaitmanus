@@ -1,4 +1,5 @@
 import { isAdministratorEmail, isFounderSuperAdmin } from "./_core/adminIdentity";
+import { PrivacyReviewConflictError, privacyReviewRequestSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { enqueueBillingReviewTx } from "./billingReviewOutbox";
 import { ASK_NO_EXPIRY_ENABLED } from "../shared/askNoExpiry";
 import { ASK_RECONFIRM_ENABLED, RECONFIRM_AFTER_DAYS, type AskReconfirmResponse } from "../shared/askReconfirm";
@@ -1432,13 +1433,35 @@ export async function listAdminPrivacyRequests(limit: number = 100) {
   return db.select({ id: privacyRequests.id, kind: privacyRequests.kind, status: privacyRequests.status, source: privacyRequests.source, resolution: privacyRequests.resolution, createdAt: privacyRequests.createdAt, updatedAt: privacyRequests.updatedAt, userId: privacyRequests.userId, requesterName: users.name, requesterEmail: users.email, reviewedByUserId: privacyRequests.reviewedByUserId, reviewedAt: privacyRequests.reviewedAt }).from(privacyRequests).innerJoin(users, eq(privacyRequests.userId, users.id)).orderBy(desc(privacyRequests.createdAt)).limit(safeLimit);
 }
 
-export async function reviewPrivacyRequest(adminUserId: number, requestId: number, input: { status: "in_review"; resolution?: string }) {
+export async function reviewPrivacyRequest(adminUserId: number, requestId: number, input: PrivacyReviewRequest) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
-  const existing = await db.select({ id: privacyRequests.id, userId: privacyRequests.userId, kind: privacyRequests.kind }).from(privacyRequests).where(eq(privacyRequests.id, requestId)).limit(1);
-  if (!existing[0]) return undefined;
-  const resolution = input.resolution?.trim().slice(0, 500) || "Blocked: awaiting verified erasure inventory and per-resource evidence.";
-  const activeKey = `${existing[0].kind}:${existing[0].userId}`;
-  await db.update(privacyRequests).set({ status: "in_review", activeKey, resolution, reviewedByUserId: adminUserId, reviewedAt: new Date() }).where(and(eq(privacyRequests.id, requestId), inArray(privacyRequests.status, ["requested", "in_review"])));
+  const parsed = privacyReviewRequestSchema.parse(input);
+  const existing = (await db.select({ id: privacyRequests.id, userId: privacyRequests.userId, kind: privacyRequests.kind, status: privacyRequests.status }).from(privacyRequests).where(eq(privacyRequests.id, requestId)).limit(1))[0];
+  if (!existing) return undefined;
+  const now = new Date();
+  if (parsed.status === "declined") {
+    // D-534: declining closes the request and clears activeKey (so a new request may be opened later);
+    // the account, its credits and documents are untouched. The status predicate keeps concurrent
+    // declines single-winner and leaves terminal requests unchanged.
+    const result = await db.update(privacyRequests).set({ status: "declined", activeKey: null, resolution: parsed.resolution, reviewedByUserId: adminUserId, reviewedAt: now }).where(and(eq(privacyRequests.id, requestId), inArray(privacyRequests.status, ["requested", "in_review"])));
+    if (!Number(result[0]?.affectedRows ?? 0)) {
+      const current = (await db.select({ status: privacyRequests.status }).from(privacyRequests).where(eq(privacyRequests.id, requestId)).limit(1))[0];
+      if (!current) return undefined;
+      if (current.status === "completed" || current.status === "declined") throw new PrivacyReviewConflictError();
+      throw new Error("Privacy request changed; reload it and try again");
+    }
+    return { id: requestId, status: "declined" as const, resolution: parsed.resolution };
+  }
+  if (existing.status === "completed" || existing.status === "declined") throw new PrivacyReviewConflictError();
+  const resolution = parsed.resolution?.trim().slice(0, 500) || "Blocked: awaiting verified erasure inventory and per-resource evidence.";
+  const activeKey = `${existing.kind}:${existing.userId}`;
+  const result = await db.update(privacyRequests).set({ status: "in_review", activeKey, resolution, reviewedByUserId: adminUserId, reviewedAt: now }).where(and(eq(privacyRequests.id, requestId), inArray(privacyRequests.status, ["requested", "in_review"])));
+  if (!Number(result[0]?.affectedRows ?? 0)) {
+    const current = (await db.select({ status: privacyRequests.status }).from(privacyRequests).where(eq(privacyRequests.id, requestId)).limit(1))[0];
+    if (!current) return undefined;
+    if (current.status === "completed" || current.status === "declined") throw new PrivacyReviewConflictError();
+    // MySQL affectedRows counts changed rows; a row already in review is still a successful start.
+  }
   return { id: requestId, status: "in_review" as const, resolution };
 }
 
