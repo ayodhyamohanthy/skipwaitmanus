@@ -1593,17 +1593,23 @@
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 1,
       "lane": "jobs-search-scale-migration",
-      "branch": "agent/queue/jobs-search-scale-migration",
+      "branch": "agent/queue/jobs-search-scale-migration-mirrors",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
         "drizzle/schema.ts",
         "drizzle/deploy/",
         "server/schemaReconcile.ts",
-        "docs/plans/JOBS-global-search.md"
+        "docs/plans/JOBS-global-search.md",
+        "scripts/catalogJobsSearchMigration.test.ts",
+        "e2e/catalog-jobs-search-migration.e2e.ts",
+        "e2e/catalog-jobs-search-migration.fixture.ts",
+        "e2e/catalog-jobs-search-migration.config.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.3 (D-501). Next free migration number at build time; additive only, no backfill; GATE-migration-apply and e2e schema proof.",
+      "note": "Packet §4.3 (D-501). 0155_catalog_jobs_search.sql merged as d4529ed88 (PR #2606) and production migrate-db applied it (`apply 0155_catalog_jobs_search.sql`, `migration gate passed: 1 applied`); the live check converged on d4529ed88. Fresh carrier (D-373 (6)): the remaining drizzle/schema.ts and server/schemaReconcile.ts mirrors, preserving explicit FULLTEXT metadata (never a BTREE surrogate or invalid .using('fulltext')) with focused tests and schema-consumer gates. Six nullable columns, exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill.",
       "epic": "JOBS-global-search"
     },
     {
@@ -1996,7 +2002,7 @@
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "shared/emailSignIn.ts",
@@ -2031,7 +2037,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2148,7 +2154,7 @@
       "lane": "shell-who-signed-in",
       "branch": "agent/queue/shell-who-signed-in",
       "status": "todo",
-      "syncedTo": "D-493",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "client/src/components/goal/GoalAppShell.tsx",
@@ -2158,6 +2164,18 @@
         "client/src/components/goal/SignedInAs.tsx",
         "client/src/components/goal/",
         "client/src/components/appShell.test.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/components/SignedInHintSync.tsx",
+        "client/src/_core/auth.tsx",
+        "client/src/components/goal/SignedInWelcome.tsx",
+        "client/src/components/goal/signedInWelcome.test.tsx",
+        "client/src/components/goal/signedInAs.test.tsx",
+        "client/src/lib/signedInWelcome.ts",
+        "client/src/lib/signedInWelcome.test.ts",
+        "client/src/components/goal/goalAppShell.identity.test.tsx",
+        "client/src/components/accountMenu.identity.test.tsx",
+        "client/src/components/SignedInHintSync.test.tsx",
+        "client/src/_core/authWelcome.test.tsx",
         "docs/plans/SHELL-who-signed-in.md"
       ],
       "note": "Packet docs/plans/SHELL-who-signed-in.md (D-493). Role from server verdicts only (useReferrerAccess), never guessed; email only inside the menu; no server/schema/sign-in change (D-030). Captures at 1280 and 390 as both demo accounts.",
@@ -5866,6 +5884,24 @@
         "client/src/hooks/usePullToRefresh.test.ts"
       ],
       "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-red-main-test-races",
+      "title": "Red main 9c232cd7: two load-dependent unit-test races (postSignInCompletion PasskeyStep mock, /messages DeviceAutoPrompt fetch)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-test-races.md",
+      "tier": 2,
+      "lane": "fix-red-main-test-races",
+      "branch": "agent/queue/fix-main-9c232cd7",
+      "status": "todo",
+      "syncedTo": "D-519",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/postSignInCompletion.test.tsx",
+        "client/src/pages/goal/messages/messagesSignInButton.test.tsx"
+      ],
+      "note": "Main CI runs 49691225898 (9c232cd76, shard 1, postSignInCompletion.test.tsx) and 49693830208 (9b432a6ed, shard 2, messagesSignInButton.test.tsx) failed on load-dependent races that pass in isolation. Fix on the picker red-main lock branch PR #2612: the PasskeyStep test mock now claims the prompt slot in a layout effect before its heading (like the real component), and the /messages test isolates D-510 DeviceAutoPrompt, which asks the public availability route 200 ms after a signed-out page load. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-pull-refresh-unmount was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     },
     {
@@ -22098,6 +22134,52 @@
         "server/jobExplorerRoutes.test.ts"
       ],
       "note": "15 Dec 15:31 alert: 503 on GET /api/jobs/:id in 50 ms, no job named. Not reproducible (120 requests, 101 distinct ids, all 200) and Sentry was unreachable from the browser, so the cause is not established. The real defect: a 5xx on a linked role showed 'This job is not in these results'. Now a retry, and the failure context carries the job id."
+    },
+    {
+      "row": "TECH-public-api-hosts",
+      "packet": "docs/plans/TECH-public-api-hosts.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-public-api-hosts",
+      "title": "The API answers on skipwait.tech as well as skipwait.me",
+      "tier": 1,
+      "lane": "tech-public-api-hosts",
+      "branch": "agent/instinct/tech-api-host",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-public-api-hosts.md",
+        "docs/plans/assignments.json",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "16 Dec 06:00 IST: skipwait.tech became the product's public site (Pages custom domain on the same project) but the Worker refused every host except skipwait.me, so /api/* 404ed there. The fix widens the host allowlist and registers the .tech routes; skipwait.me is unchanged. Sign-in returns to the host it started on for our own public hosts, so .tech does not bounce to .me."
+    },
+    {
+      "row": "TECH-product-origin",
+      "packet": "docs/plans/TECH-product-origin.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-product-origin",
+      "title": "A skipwait.tech page describes itself, not skipwait.me",
+      "tier": 1,
+      "lane": "tech-product-origin",
+      "branch": "agent/instinct/tech-seo-host",
+      "dependsOn": [
+        "TECH-public-api-hosts"
+      ],
+      "owns": [
+        "docs/plans/TECH-product-origin.md",
+        "docs/plans/assignments.json",
+        "shared/publicOrigin.ts",
+        "shared/publicOrigin.test.ts",
+        "client/src/lib/seo.ts",
+        "functions/_middleware.ts"
+      ],
+      "note": "16 Dec: .tech served .me HTML (canonical, og:url, schema, alternates, absolute links), which makes it a duplicate and sends the first click to .me. The origin now follows the host; .me is unchanged."
     }
   ]
 }
