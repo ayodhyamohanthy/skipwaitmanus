@@ -76,7 +76,10 @@ handles real money: a mistake reaches real users.
      the new commit (no fresh full local gate just because main moved: the
      Oct 23 merge-policy amendment) and land again; never force-push. Watch
      main's CI and both deploys to the end, run the live check, set your
-     status line to "done — <sha>" with the evidence block.
+     status line to "done — <sha>" in the same pull request, and send the
+     live evidence in your `--report` note. A merged pull request is already
+     done for the picker: never open a follow-up pull request only to mark a
+     row done or record evidence (D-520 (4)).
    - Never push to main while main's CI is red (stop and report), while a
      check on your commit is failing, skipped or still running, or with
      --no-verify. If main goes red after your landing, revert or fix your

@@ -110,7 +110,7 @@ describe("Referrer one-click review actions", () => {
     expect(JSON.stringify(passed.body)).not.toMatch(/reopened|company|candidate|email/i);
     await new Promise(resolve => setTimeout(resolve, 0));
     expect(mails).toHaveLength(1); expect(mails[0].to).toBe("seeker@example.com");
-    expect(mails[0].html).toContain("Your ask is open again to other verified employees there.");
+    expect(mails[0].html).toContain("Your referral request is open again to other verified employees there.");
 
     mails.length = 0;
     const unclaimed = appFor({ ...passDeps, oneClickReviewReferralRequest: async () => ({ status: "passed", companyDomain: "acme.com", declineReason: "timing", jobSeekerId: 1, revision: 5, reopened: false }) });

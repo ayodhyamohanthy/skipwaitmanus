@@ -50,6 +50,7 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -87,6 +88,8 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+// AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
+const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
@@ -155,6 +158,7 @@ function Router() {
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">
             <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
@@ -190,6 +194,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>

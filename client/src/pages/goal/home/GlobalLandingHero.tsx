@@ -3,7 +3,8 @@ import type { MouseEvent } from "react";
 import { Link, useLocation } from "wouter";
 import { Pause, Play } from "lucide-react";
 import { readJobLink } from "@/lib/jobLink/readJobLink";
-import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
+import { SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
 import { HeroLogoSlot } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
@@ -20,14 +21,16 @@ import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
  * to 0 text and visual") the hero holds one bar that takes a job link first and searches in Beta, a pasted
  * link's company finishes the heading, and the eyebrow and the two support lines are gone.
  * The same pieces render in GoalLandingV9, GoalMobileLanding and the prerendered snapshot, so the three
- * cannot drift. referrerSignInHref keeps the founder-locked work-email referrer sign-in (D-030).
+ * cannot drift. Both referral actions point at /refer (REFER-door, D-508 (2), D-511): the referrer meets the
+ * policy question and the five employer-rules points before any work email, and /refer opens the unchanged
+ * work-email sign-in through referrerSignInHref() (D-030, founder-locked).
  */
 
 function navLinks(copy: { navHowItGoes: string; navFairRules: string; navGiveReferral: string }): ReadonlyArray<{ href: string; label: string; referrer?: boolean }> {
   return [
     { href: "#how-it-goes", label: copy.navHowItGoes },
     { href: "#fair-rules", label: copy.navFairRules },
-    { href: referrerSignInHref(), label: copy.navGiveReferral, referrer: true },
+    { href: REFER_DOOR_ROUTE, label: copy.navGiveReferral, referrer: true },
   ];
 }
 
@@ -85,7 +88,7 @@ export function LandingHeader() {
 export function LandingReferrerLink({ className = "" }: { className?: string }) {
   const { global: copy } = useLandingContent();
   return (
-    <Link href={referrerSignInHref()} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
+    <Link href={REFER_DOOR_ROUTE} data-testid="landing-referrer-link" className={`sw-referrer-link ${className}`}>
       {copy.referrerLink} <span className="sw-arrow" aria-hidden="true">&rarr;</span>
     </Link>
   );
@@ -210,6 +213,17 @@ export function LandingHero() {
           </h1>
           <HeroLogoSlot company={company} />
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
+          {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the Beta search only, never to a
+              pasted job link (D-508 keeps the link-first bar). A press fills the words; the bar's own
+              commit sends them to /explore?q=. */}
+          {bar.mode === "search" && copy.tryChips ? (
+            <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
+              <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
+              {copy.tryChips.map(label => (
+                <button key={label} type="button" className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover" onClick={() => bar.change(label)}>{label}</button>
+              ))}
+            </div>
+          ) : null}
         </div>
         <LandingGlobe pick={pick} />
       </div>

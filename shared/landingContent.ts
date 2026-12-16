@@ -236,6 +236,19 @@ export const HOW_IT_WORKS = {
 } as const;
 
 /**
+ * SEARCH-dual-bar-chips (D-477 (1)(b)): the `Try:` presets under the dual bar. Each fills the words and
+ * the place; an empty place leaves the location field as the seeker left it. `Remote roles` asks for
+ * remote work: its place is Remote and its words are "roles". D-176: no availability suffix, no count.
+ */
+export const SEARCH_TRY_LABEL = "Try:";
+export const SEARCH_TRY_CHIPS = [
+  { label: "Wipro", query: "Wipro", location: "" },
+  { label: "Stripe", query: "Stripe", location: "" },
+  { label: "Engineer in Bengaluru", query: "Engineer", location: "Bengaluru" },
+  { label: "Remote roles", query: "roles", location: "Remote" },
+] as const;
+
+/**
  * The landing's hero and black band. LANDING-global-trust (owner-approved Dec 7 2026) set the globe hero, the
  * motion control and the band; LANDING-link-first (D-508, owner, Dec 10 2026: "i want next to 0 text and visual")
  * put the one link-first bar in the hero and told the band in three drawings and five marks. Every fact below
@@ -277,6 +290,9 @@ export const GLOBAL_LANDING = {
   barErrorUnusable: "Can't use that link.",
   barErrorSearchEmpty: "Type a job title or company.",
   barErrorSearchTooLong: "Too long to search.",
+  /** SEARCH-dual-bar-chips (D-477): the Search tab's presets (SEARCH_TRY_CHIPS); locale twins add their own. */
+  tryLabel: "Try a search",
+  tryChips: SEARCH_TRY_CHIPS.map(chip => chip.label),
   /** Header nav + menu (chrome). English bytes are the design's; locale twins translate them. */
   navHowItGoes: "How it goes",
   navFairRules: "Fair rules",
@@ -287,6 +303,9 @@ export const GLOBAL_LANDING = {
   cookieBody: "Essential ones keep you signed in. Optional analytics help us improve - never sold, never ads.",
   cookieAcceptAll: "Accept all",
   cookieEssential: "Essential only",
+  /** D-490 A5: shown instead of a choice when no analytics project id is built in. */
+  cookieEssentialOnly: "Essential cookies only: they keep you signed in and the site working.",
+  cookieDismiss: "Got it",
   /** Footer badges (chrome). */
   featuredOnLabel: "Featured on",
   madeWithCare: "Made with care, in beta.",
@@ -369,6 +388,9 @@ export type LandingGlobalContent = {
   barErrorUnusable: string;
   barErrorSearchEmpty: string;
   barErrorSearchTooLong: string;
+  /** SEARCH-dual-bar-chips (D-477): the Search tab's `Try:` presets; locale twins add their own words. */
+  tryLabel?: string;
+  tryChips?: readonly string[];
   navHowItGoes: string;
   navFairRules: string;
   navGiveReferral: string;
@@ -377,6 +399,8 @@ export type LandingGlobalContent = {
   cookieBody: string;
   cookieAcceptAll: string;
   cookieEssential: string;
+  cookieEssentialOnly: string;
+  cookieDismiss: string;
   featuredOnLabel: string;
   madeWithCare: string;
   referrerLink: string;
