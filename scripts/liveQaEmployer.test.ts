@@ -383,6 +383,12 @@ describe("live QA workflow wiring", () => {
     expect(job).not.toMatch(/schedule|workflow_run/);
     expect(SUMMARY_PATH).toBe("live-qa/employer/summary.json");
   });
+
+  it("waits for one visible match where a page repeats the selected opening title", () => {
+    const runner = readFileSync(new URL("./live-qa-employer.mjs", import.meta.url), "utf8");
+    expect(runner).toContain("page.getByText(summary.opening.roleTitle, { exact: true }).first()");
+    expect(runner.match(/getByText\(roleTitle, \{ exact: true \}\)\.first\(\)/g)?.length).toBeGreaterThanOrEqual(2);
+  });
 });
 
 describe("employer runner failure boundaries", () => {
