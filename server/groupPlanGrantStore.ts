@@ -164,10 +164,16 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
         const updateBalance = async (level: ReferralLevel, previous: GroupGrantBalanceFacts | undefined, now: Date,
           patch: { includedRemaining?: number; includedCycleKey?: string | null; includedExpiresAt?: Date | null; purchasedRemaining?: number }) => {
           const owner = requireWallet();
+          const remember = (next: GroupGrantBalanceFacts) => {
+            const position = balances.findIndex(balance => balance.level === level);
+            if (position >= 0) balances[position] = next; else balances.push(next);
+          };
           if (!previous) {
-            await tx.insert(bandedReferralBalances).values({ userId: owner.userId, level,
-              includedRemaining: patch.includedRemaining ?? 0, includedCycleKey: patch.includedCycleKey ?? null,
-              includedExpiresAt: patch.includedExpiresAt ?? null, purchasedRemaining: patch.purchasedRemaining ?? 0 });
+            const inserted: GroupGrantBalanceFacts = { level, includedRemaining: patch.includedRemaining ?? 0,
+              includedCycleKey: patch.includedCycleKey ?? null, includedExpiresAt: patch.includedExpiresAt ?? null,
+              purchasedRemaining: patch.purchasedRemaining ?? 0 };
+            await tx.insert(bandedReferralBalances).values({ userId: owner.userId, ...inserted });
+            remember(inserted);
             return;
           }
           const cycleMatches = previous.includedCycleKey === null
@@ -182,20 +188,23 @@ export function createGroupPlanGrantStore(db: GroupPlanDb): GroupPlanGrantStore 
               eq(bandedReferralBalances.purchasedRemaining, previous.purchasedRemaining),
               cycleMatches, expiryMatches));
           if (Number(changed[0]?.affectedRows) !== 1) throw new GroupPlanGrantError("conflict");
+          remember({ ...previous, ...patch, level });
         };
         const revokeReceipt = async (receipt: GroupGrantReceiptFacts, units: number, nextRemaining: number) => {
           const changed = await tx.update(groupPlanGrantReceipts)
             .set({ remainingUnits: BigInt(nextRemaining), revokedUnits: BigInt(receipt.revokedUnits + units) })
             .where(and(eq(groupPlanGrantReceipts.id, BigInt(receipt.id)),
-              sql`${groupPlanGrantReceipts.revokedUnits} = ${receipt.revokedUnits}`,
-              sql`${groupPlanGrantReceipts.remainingUnits} = ${receipt.remainingUnits}`));
+              eq(groupPlanGrantReceipts.revokedUnits, BigInt(receipt.revokedUnits)),
+              eq(groupPlanGrantReceipts.remainingUnits, BigInt(receipt.remainingUnits))));
           if (Number(changed[0]?.affectedRows) !== 1) throw new GroupPlanGrantError("conflict");
         };
 
         const transaction: GroupPlanGrantTransaction = {
           allocation: allocationFacts(allocation, order.site, order.environment),
           components,
-          siblings: allocationRows.map(candidate => siblingFacts(decodeGroupPlanAllocation(candidate))),
+          // Other seats of this order; the planner adds the current allocation's own extras itself.
+          siblings: allocationRows.filter(candidate => candidate.id !== allocationId)
+            .map(candidate => siblingFacts(decodeGroupPlanAllocation(candidate))),
           accountAvailable,
           wallet,
           balances,
