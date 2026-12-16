@@ -2,7 +2,8 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import type { ProviderComponent } from "../shared/groupPlanPayment";
 import {
   createGroupCheckoutPages, groupCheckoutRequestSchema, groupHostedPageBindingSchema, groupIdempotencyKey,
-  groupPageForm, planGroupCheckout, retrieveGroupCheckoutPage, retrieveGroupInvoice, retrieveGroupSubscription,
+  groupPageForm, planGroupCheckout, retrieveGroupCheckoutPage, retrieveGroupCreditNote, retrieveGroupInvoice,
+  retrieveGroupSubscription,
   type GroupCheckoutRequest, type GroupHostedPageBinding,
 } from "./groupPlanProvider";
 
@@ -525,5 +526,133 @@ describe("provider progress and recovery readers", () => {
     });
     await expect(retrieveGroupCheckoutPage(credentials, binding)).rejects.toMatchObject({ code: "not_found", status: 404 });
     expect(seen.map(call => call.path)).toEqual([`/hosted_pages/${hostedPageId}`, `/invoices/${invoiceId}`]);
+  });
+});
+
+const creditNoteId = "cn_fixture_1";
+const creditNoteFixture = (over: Json = {}): { credit_note: Json } => ({ credit_note: {
+  id: creditNoteId, customer_id: "buyer_1", reference_invoice_id: invoiceId,
+  type: "refundable", status: "refunded", total: 900, currency_code: "INR", date: 1_700_001_000,
+  amount_refunded: 900, amount_allocated: 0, amount_available: 0, refunded_at: 1_700_002_000,
+  voided_at: null, resource_version: 1_700_002_000_000,
+  customer: { email: "private@example.com" },
+  linked_refunds: [{ txn_id: "txn_refund_1", applied_amount: 900, applied_at: 1_700_002_000,
+    txn_status: "success", txn_date: 1_700_002_000, txn_amount: 900, refund_reason_code: "requested_by_customer",
+    private_note: "private" }],
+  ...over,
+} });
+
+describe("credit note and refund evidence reader", () => {
+  it("validates credentials and credit note ids before HTTP", async () => {
+    const seen = routeProvider({});
+    await expect(retrieveGroupCreditNote({ ...credentials, site: "Bad_Site" }, creditNoteId)).rejects.toMatchObject({ code: "invalid_input" });
+    await expect(retrieveGroupCreditNote({ ...credentials, apiKey: "" }, creditNoteId)).rejects.toMatchObject({ code: "invalid_input" });
+    for (const id of ["", " ", "id\nprivate", "x".repeat(51)]) {
+      await expect(retrieveGroupCreditNote(credentials, id)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
+  it("projects refund facts from provider truth without provider PII or a refund claim", async () => {
+    const timeout = vi.spyOn(AbortSignal, "timeout");
+    const seen = routeProvider({ [`/credit_notes/${creditNoteId}`]: () => new Response(JSON.stringify(creditNoteFixture())) });
+    const result = await retrieveGroupCreditNote(credentials, creditNoteId);
+    expect(result).toEqual({
+      creditNoteId, customerId: "buyer_1", referenceInvoiceId: invoiceId,
+      type: "refundable", status: "refunded", currency: "INR", total: 900,
+      date: new Date(1_700_001_000_000), amountRefunded: 900, amountAllocated: 0,
+      amountAvailable: 0, refundedAt: new Date(1_700_002_000_000), voidedAt: null,
+      resourceVersion: 1_700_002_000_000,
+      linkedRefunds: [{ txnId: "txn_refund_1", appliedAmount: 900, appliedAt: new Date(1_700_002_000_000),
+        txnStatus: "success", txnDate: new Date(1_700_002_000_000), txnAmount: 900,
+        refundReasonCode: "requested_by_customer" }],
+    });
+    expect(seen.map(call => [call.method, call.path, call.search, call.signal instanceof AbortSignal])).toEqual([
+      ["GET", `/credit_notes/${creditNoteId}`, "", true],
+    ]);
+    expect(timeout).toHaveBeenCalledWith(8_000);
+    expect(JSON.stringify(result)).not.toContain("private@example.com");
+    expect(JSON.stringify(result)).not.toContain("private");
+  });
+
+  it("keeps partial and not-yet-refunded notes explicit instead of inventing completion", async () => {
+    routeProvider({ [`/credit_notes/${creditNoteId}`]: () => new Response(JSON.stringify(creditNoteFixture({
+      status: "refund_due", amount_refunded: 400, amount_available: 500, refunded_at: null,
+      linked_refunds: [{ txn_id: "txn_refund_1", applied_amount: 400, applied_at: 1_700_002_000,
+        txn_status: "in_progress", txn_amount: 400 }],
+    }))) });
+    const partial = await retrieveGroupCreditNote(credentials, creditNoteId);
+    expect(partial).toMatchObject({ status: "refund_due", amountRefunded: 400, amountAvailable: 500, refundedAt: null });
+    expect(partial.linkedRefunds).toEqual([{ txnId: "txn_refund_1", appliedAmount: 400,
+      appliedAt: new Date(1_700_002_000_000), txnStatus: "in_progress",
+      txnDate: null, txnAmount: 400, refundReasonCode: null }]);
+
+    routeProvider({ [`/credit_notes/${creditNoteId}`]: () => new Response(JSON.stringify(creditNoteFixture({
+      status: "adjusted", type: "adjustment", reference_invoice_id: null, amount_refunded: 0,
+      refunded_at: null, voided_at: 1_700_003_000, linked_refunds: undefined,
+    }))) });
+    const adjusted = await retrieveGroupCreditNote(credentials, creditNoteId);
+    expect(adjusted).toMatchObject({ type: "adjustment", status: "adjusted", referenceInvoiceId: null,
+      amountRefunded: 0, refundedAt: null, voidedAt: new Date(1_700_003_000_000), linkedRefunds: [] });
+  });
+
+  it.each([
+    { label: "a missing credit note", body: {} },
+    { label: "another credit note id", body: creditNoteFixture({ id: "cn_other" }) },
+    { label: "an undocumented type", body: creditNoteFixture({ type: "refund" }) },
+    { label: "an undocumented status", body: creditNoteFixture({ status: "partly_refunded" }) },
+    { label: "a negative total", body: creditNoteFixture({ total: -1 }) },
+    { label: "a fractional refunded amount", body: creditNoteFixture({ amount_refunded: 1.5 }) },
+    { label: "an overflowing refunded amount", body: creditNoteFixture({ amount_refunded: Number.MAX_SAFE_INTEGER + 1 }) },
+    { label: "a negative allocated amount", body: creditNoteFixture({ amount_allocated: -1 }) },
+    { label: "a non-plan currency", body: creditNoteFixture({ currency_code: "EUR" }) },
+    { label: "a missing customer", body: creditNoteFixture({ customer_id: "" }) },
+    { label: "an unsafe reference invoice", body: creditNoteFixture({ reference_invoice_id: "inv\nprivate" }) },
+    { label: "a negative date", body: creditNoteFixture({ date: -1 }) },
+    { label: "a negative refunded_at", body: creditNoteFixture({ refunded_at: -1 }) },
+    { label: "an undocumented linked refund status", body: creditNoteFixture({ linked_refunds: [
+      { txn_id: "txn_refund_1", applied_amount: 900, applied_at: 1_700_002_000, txn_status: "completed" },
+    ] }) },
+    { label: "a linked refund without an id", body: creditNoteFixture({ linked_refunds: [
+      { txn_id: "", applied_amount: 900, applied_at: 1_700_002_000 },
+    ] }) },
+    { label: "a negative linked refund amount", body: creditNoteFixture({ linked_refunds: [
+      { txn_id: "txn_refund_1", applied_amount: -1, applied_at: 1_700_002_000 },
+    ] }) },
+    { label: "an unsafe linked refund id", body: creditNoteFixture({ linked_refunds: [
+      { txn_id: "txn\nprivate", applied_amount: 900, applied_at: 1_700_002_000 },
+    ] }) },
+    { label: "too many linked refunds", body: creditNoteFixture({ linked_refunds: Array.from({ length: 101 }, (_, index) => ({
+      txn_id: `txn_refund_${index}`, applied_amount: 1, applied_at: 1_700_002_000,
+    })) }) },
+  ])("refuses malformed credit note data ($label)", async ({ body }) => {
+    routeProvider({ [`/credit_notes/${creditNoteId}`]: () => new Response(JSON.stringify(body)) });
+    await expect(retrieveGroupCreditNote(credentials, creditNoteId)).rejects.toMatchObject({ code: "invalid_response", status: 502 });
+  });
+
+  it("sanitizes credit note failures, maps a missing note and never retries", async () => {
+    const seen = routeProvider({
+      [`/credit_notes/${creditNoteId}`]: () => new Response(JSON.stringify({ api_error_code: order.customer.email, message: JSON.stringify(order) }), { status: 429 }),
+    });
+    const error = await retrieveGroupCreditNote(credentials, creditNoteId).catch(error => error);
+    expect(error).toMatchObject({ code: "provider_error", status: 429 });
+    expect(`${error.message} ${JSON.stringify(error)}`).not.toContain(order.customer.email);
+    expect(error.cause).toBeUndefined();
+    expect(seen).toHaveLength(1);
+
+    routeProvider({ [`/credit_notes/${creditNoteId}`]: () => new Response("{}", { status: 404 }) });
+    await expect(retrieveGroupCreditNote(credentials, creditNoteId)).rejects.toMatchObject({ code: "not_found", status: 404 });
+
+    const timeoutRoutes = routeProvider({
+      [`/credit_notes/${creditNoteId}`]: () => { throw new DOMException("private provider detail", "TimeoutError"); },
+    });
+    await expect(retrieveGroupCreditNote(credentials, creditNoteId)).rejects.toMatchObject({ code: "provider_timeout" });
+    expect(timeoutRoutes).toHaveLength(1);
+
+    const unavailableRoutes = routeProvider({
+      [`/credit_notes/${creditNoteId}`]: () => { throw new Error("private network detail"); },
+    });
+    await expect(retrieveGroupCreditNote(credentials, creditNoteId)).rejects.toMatchObject({ code: "provider_unavailable" });
+    expect(unavailableRoutes).toHaveLength(1);
   });
 });
