@@ -58,6 +58,7 @@ export class SkipwaitApi extends Container {
 import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } from "./containerRecovery";
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
+import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
 
 /**
  * Hosts this Worker answers on. skipwait.tech is the product's public site, so
@@ -87,8 +88,21 @@ export default {
     // forwarded host headers: callers can supply them, while request.url is set
     // by Cloudflare from the matched route.
     const url = new URL(request.url);
-    if (url.protocol !== "https:" || !PUBLIC_API_HOSTS.has(url.hostname) || !(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")) {
+    const companySeoPath = isCompanySeoEdgePath(url.pathname);
+    const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
+    const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml";
+    if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    // SEO-company-edge (D-430): company doors render at the edge while the feature
+    // is on; while off the handler passes directory traffic to Pages unchanged.
+    // route.fetch() is the container binding; fetch() reaches the configured Pages origin.
+    if (companySeoPath) {
+      const container = getContainer(env.SkipwaitApi, `skipwaitmanus-api-${releaseOf(env)}`);
+      return handleCompanySeoEdge(request, {
+        containerFetch: next => container.fetch(next),
+        originFetch: next => fetch(next),
+      });
     }
     // Internal routes (the scheduled-jobs tick) are reachable only from
     // scheduled() below, never through the public route.
