@@ -136,7 +136,7 @@ for (const width of [1280, 390]) {
 
     catalog = { ...CATALOG, jobs: [], source: null, completeness: "unavailable" };
     await page.reload();
-    await expect(section.getByText(/We can’t list careers-site jobs right now/)).toBeVisible();
+    await expect(section.getByText(/No listed jobs we can read yet for Example Works/)).toBeVisible();
     await expect(section.getByRole("button", { name: "Paste a job link" })).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-unavailable-${width}.png`) });
 
