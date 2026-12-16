@@ -62,6 +62,12 @@ export const REFER_DOOR = {
     merit: "One role. One note. Your pick.",
     factsLabel: "What SkipWait does",
   },
+
+  /** REFER-fears-signin (D-511): the two true lines beside the work-email field, word for word. */
+  fears: {
+    employerSees: "What your employer sees: nothing from us. We send one code to this address and never contact your employer.",
+    seekersNeverSee: "Seekers never see your name or work email.",
+  },
 } as const;
 
 /** Reading order of the three answers, so the page and its tests agree. */

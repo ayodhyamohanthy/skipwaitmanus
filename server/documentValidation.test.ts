@@ -51,10 +51,13 @@ describe("private document validation", () => {
 });
 
 describe("preparing new private documents", () => {
-  it("keeps existing uploads byte-for-byte by default until release", async () => {
-    expect(UPLOAD_ACTIVE_CONTENT_CHECK).toBe(false);
-    await unchanged(upload("pdf", pdfFixture({ dictionary: "/JavaScript null" })));
-    await unchanged(upload("jpeg", await imageFixture("jpeg")));
+  it("checks new uploads by default now that the switch is released", async () => {
+    expect(UPLOAD_ACTIVE_CONTENT_CHECK).toBe(true);
+    await expect(preparePrivateDocument(upload("pdf", pdfFixture({ dictionary: "/JavaScript null" }))))
+      .rejects.toMatchObject({ message: activeMessage });
+    const image = await preparePrivateDocument(upload("jpeg", await imageFixture("jpeg")));
+    await expect(sharp(image.buffer).metadata()).resolves.toMatchObject({ format: "jpeg" });
+    expect(image.buffer.equals(await imageFixture("jpeg"))).toBe(false);
   });
 
   it.each([false, true])("checks type and signature first (enabled: %s)", async enabled => {

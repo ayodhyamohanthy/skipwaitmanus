@@ -19,6 +19,7 @@ import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -195,6 +196,7 @@ export function SeekerConversation(props: Props) {
                 <li key={message.id} className="border-b border-g-hairline py-3">
                   <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : props.referrerLabel}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
                   <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                  {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                 </li>
               );
             })}
@@ -213,6 +215,7 @@ export function SeekerConversation(props: Props) {
                 <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
               </div>
               {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
+              <ChatMoneyReminder draft={props.draft} />
             </form>
           ) : null}
         </div>
