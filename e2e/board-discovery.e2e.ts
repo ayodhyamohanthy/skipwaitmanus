@@ -84,8 +84,10 @@ test("queue -> claim -> proof -> existing admission writes one company, source a
       readBoard: async () => foundProbe("https://acorn.jobs.personio.de", "https://acorn-labs-fixture.dev", 3),
     });
     const due = await source.list(NOON.getTime(), 10);
-    expect(due.map(item => item.candidateId)).toHaveLength(1);
-    expect(await source.index(due[0]!, NOON, { dailyLimit: 200 })).toEqual({ status: "added" });
+    const first = due[0];
+    if (!first) throw new Error("expected one due discovery candidate");
+    expect(due).toHaveLength(1);
+    expect(await source.index(first, NOON, { dailyLimit: 200 })).toEqual({ status: "added" });
 
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companies")).toBe(1);
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companyDomains WHERE domain='acorn-labs-fixture.dev'")).toBe(1);
@@ -100,8 +102,7 @@ test("queue -> claim -> proof -> existing admission writes one company, source a
 
     // The proven candidate is not due again this month; a forced replay admits nothing twice.
     expect(await source.list(NOON.getTime(), 10)).toEqual([]);
-    expect(await source.index({ candidateId: due[0]!.candidateId, liveJobCount: 3, firstSeen: NOON.toISOString(), id: due[0]!.candidateId }, NOON, { dailyLimit: 200 }))
-      .toEqual({ status: "not_proven" });
+    expect(await source.index({ ...first, liveJobCount: 3 }, NOON, { dailyLimit: 200 })).toEqual({ status: "not_proven" });
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companyJobSources")).toBe(1);
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companies")).toBe(1);
   });
@@ -117,12 +118,14 @@ test("the shared daily cap holds across ordinary and discovery admissions", asyn
       readBoard: async () => foundProbe("https://spruce.jobs.personio.de", "https://spruce-fixture.dev", 2),
     });
     const due = await source.list(NOON.getTime(), 10);
+    const first = due[0];
+    if (!first) throw new Error("expected one due discovery candidate");
     // An ordinary jobs-index admission already spent today's single slot: the same durable audit count holds the cap.
     await pool.query(
       "INSERT INTO operationalActivityLogs (actorUserId, action, outcome, resourceType, resourceId, companyDomain, metadata, createdAt) VALUES (NULL, ?, 'success', 'company_job_source', '1', 'birch-fixture.dev', '{}', ?)",
       [JOBS_INDEX_SOURCE_ADDED_ACTION, new Date(NOON.getTime() - 60_000)],
     );
-    expect(await source.index(due[0]!, NOON, { dailyLimit: 1 })).toEqual({ status: "daily_cap" });
+    expect(await source.index(first, NOON, { dailyLimit: 1 })).toEqual({ status: "daily_cap" });
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companyJobSources")).toBe(0);
     expect(await count(pool, "SELECT COUNT(*) AS total FROM companies")).toBe(0);
     // The proof intent is preserved with its lease; no second source or company row was written.
