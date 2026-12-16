@@ -51,9 +51,13 @@ describe("seeker write admission", () => {
       { ...action, pathname: "/api/company-referrals/2/progress", body: { status: "offer" } },
       { ...action, pathname: "/api/chargebee/banded/plan-checkout" }, { ...action, pathname: "/api/admin/users" },
     ]) expect(allowMutation(changed, state())).toBe(false);
-    const accept = { ...action, audience: "referrer", email: ACCOUNTS.referrer.email, pathname: "/api/company-referrals/2/one-click-review", body: { decision: "approved", ethicsConfirmed: true } };
+    const accept = { ...action, audience: "referrer", email: ACCOUNTS.referrer.email, pathname: "/api/company-referrals/2/one-click-review", body: { decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" } };
     expect(allowMutation(accept, state())).toBe(true);
-    expect(allowMutation({ ...accept, body: { decision: "approved", ethicsConfirmed: false } }, state())).toBe(false);
+    expect(allowMutation({ ...accept, body: { decision: "approved", ethicsConfirmed: false, vouchBasis: "profile_match" } }, state())).toBe(false);
+    // D-511: the demo referrer has never worked with the demo seeker, so the only honest answer is a profile match.
+    for (const body of [{ decision: "approved", ethicsConfirmed: true }, { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }, { decision: "approved", ethicsConfirmed: true, vouchBasis: "friend" }, { decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match", extra: 1 }]) {
+      expect(allowMutation({ ...accept, body }, state())).toBe(false);
+    }
   });
   it("rejects a crossed source/cost and a displayed quote or debit that disagrees", () => {
     expect(freeQuote({ ...quote, acceptedCost: { ...cost, source: [{ ...cost.source[0], bucket: "included" }] } })).toBeNull();

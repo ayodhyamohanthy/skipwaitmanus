@@ -20,6 +20,7 @@ import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
+import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -27,6 +28,7 @@ const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
+const ExploreDiscoveredCompany = lazy(() => import("./pages/ExploreDiscoveredCompany"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -50,6 +52,7 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -87,6 +90,8 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+// AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
+const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
@@ -136,7 +141,7 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 function Router() {
   return (
     <RouteErrorBoundary>
-      <Suspense fallback={<LoadingScreen />}>
+      <Suspense fallback={<CompanySeoRouteLoading fallback={<LoadingScreen />} />}>
         <Switch>
           <Route path="/" component={Home} />
           {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
@@ -155,6 +160,7 @@ function Router() {
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">
             <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
@@ -167,6 +173,7 @@ function Router() {
           <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
+          <Route path="/companies/:domain" component={ExploreDiscoveredCompany} />
           <Route path="/alerts">
             <AppShell><Alerts /></AppShell>
           </Route>
@@ -190,6 +197,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>

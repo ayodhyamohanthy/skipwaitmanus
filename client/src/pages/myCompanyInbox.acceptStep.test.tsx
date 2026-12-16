@@ -35,7 +35,7 @@ const answer = (payload: unknown, ok = true) => ({ ok, status: ok ? 200 : 500, j
 
 function stubFetch({ holdPreview = false }: { holdPreview?: boolean } = {}) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
-    if (url.includes("/one-click-review") && init?.method === "POST") return answer({ status: "approved" });
+    if (url.includes("/one-click-review") && init?.method === "POST") return answer({ status: "approved", vouchBasis: JSON.parse(String(init.body)).vouchBasis ?? null, replayed: false });
     if (url.includes("/preview")) return holdPreview ? new Promise(() => {}) : answer({ request: previewOf(url.includes("/42/") ? 42 : 41) });
     if (url.includes("/inbox?scope=new")) return answer({ requests: [first, second] });
     if (url.includes("/inbox?scope=saved")) return answer({ requests: [] });
@@ -91,7 +91,14 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(reviewPosts(fetchMock)).toHaveLength(0);
     const group = openStep();
     const accept = within(group).getByRole("button", { name: "Accept" });
-    // Unticked: the control explains itself and a press does nothing.
+    // Unanswered and unticked: the control explains itself and a press does nothing.
+    expect(accept.getAttribute("aria-disabled")).toBe("true");
+    // REFER-honest-vouch: the honest answer is explicit and never preselected.
+    expect(within(group).getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
+    expect(screen.getByText("Choose how you know this person first")).toBeTruthy();
+    fireEvent.click(accept);
+    expect(reviewPosts(fetchMock)).toHaveLength(0);
+    fireEvent.click(within(group).getByRole("radio", { name: "I know their work" }));
     expect(accept.getAttribute("aria-disabled")).toBe("true");
     expect(screen.getByText("Confirm the official process first")).toBeTruthy();
     fireEvent.click(accept);
@@ -102,7 +109,7 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     fireEvent.click(accept);
     await waitFor(() => expect(go).toHaveBeenCalledWith("/conversation/41?from=inbox"));
     expect(reviewPosts(fetchMock)).toHaveLength(1);
-    expect(JSON.parse(String(reviewPosts(fetchMock)[0]?.[1]?.body))).toEqual({ decision: "approved", ethicsConfirmed: true });
+    expect(JSON.parse(String(reviewPosts(fetchMock)[0]?.[1]?.body))).toEqual({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
   });
 
   it("names the step for assistive technology, moves focus into it and brings all of it into view", async () => {
@@ -119,8 +126,9 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     expect(opener.getAttribute("aria-expanded")).toBe("true");
     expect(opener.getAttribute("aria-controls")).toBe(group.id);
     expect(group.id).toBeTruthy();
-    // Focus lands on the step's first control, so Space ticks it and Tab reaches Accept.
-    expect(document.activeElement).toBe(within(group).getByRole("checkbox"));
+    // Focus lands on the step's first control, the unanswered "How do you know this person?"; focus selects nothing.
+    expect(document.activeElement).toBe(within(group).getByRole("radio", { name: "I know their work" }));
+    expect(within(group).getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
     // The opener stays the page's one black commit; the step's Accept is not a second one.
     expect(document.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(group).getByRole("button", { name: "Accept" }).hasAttribute("data-g-primary")).toBe(false);
@@ -131,10 +139,12 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     const opener = await openFirstRequest();
     fireEvent.click(opener);
     fireEvent.click(within(openStep()).getByRole("checkbox"));
+    fireEvent.click(within(openStep()).getByRole("radio", { name: "Profile match: I haven’t worked with them" }));
     fireEvent.click(within(openStep()).getByRole("button", { name: "Cancel" }));
     expect(step()).toBeNull();
     fireEvent.keyDown(window, { key: "a" });
     expect((within(openStep()).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(within(openStep()).getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
     fireEvent.keyDown(window, { key: "Escape" });
     expect(step()).toBeNull();
     // Focus goes back to the button that opened the step.
@@ -160,12 +170,14 @@ describe("accepting from the referral queue is two steps (FIRSTVISIT-accept-conf
     const opener = await openFirstRequest();
     fireEvent.click(opener);
     fireEvent.click(within(openStep()).getByRole("checkbox"));
+    fireEvent.click(within(openStep()).getByRole("radio", { name: "I know their work" }));
     fireEvent.click((await screen.findAllByRole("button", { name: /^Senior Product Designer/ }))[0]);
     await waitFor(() => expect(document.querySelector("#ask-role")?.textContent).toContain("Senior Product Designer"));
     expect(step()).toBeNull();
     await waitFor(() => expect(screen.getByRole("button", { name: /Accept & connect/ }).getAttribute("aria-disabled")).not.toBe("true"));
     fireEvent.keyDown(window, { key: "a" });
     expect((within(openStep()).getByRole("checkbox") as HTMLInputElement).checked).toBe(false);
+    expect(within(openStep()).getAllByRole("radio").some(radio => (radio as HTMLInputElement).checked)).toBe(false);
     expect(reviewPosts(fetchMock)).toHaveLength(0);
   });
 

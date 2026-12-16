@@ -1,5 +1,6 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
@@ -117,7 +118,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review email, request drought, exhausted jobs and unused work-email codes; emails only counts and row ids, with a Monday all-clear",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
@@ -185,6 +186,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createCareersSiteRefresh(),
+  },
+  {
+    // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
+    // bounded monthly/per-scope caps. Does nothing while BOARD_DISCOVERY_ENABLED is false.
+    name: "board-discovery-sweep",
+    description: "Resumes the current UTC month's Common Crawl board discovery within its monthly request budget, one request at a time and with source backoff",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createBoardDiscoverySweepJob(),
   },
   {
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it

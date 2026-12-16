@@ -2,6 +2,7 @@ import { COOKIE_NAME } from "@shared/const";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
 import { requestIp } from "./passwordLimits";
+import { allowSignOut, SIGN_OUT_RATE_LIMITED } from "./signOutLimit";
 import { answerCodeLimit, checkSignInCode } from "./otpCheckAnswer";
 import * as db from "../db";
 import { isWorkEmailDomain } from "../db";
@@ -10,6 +11,8 @@ import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
 import { workEmailOtpService } from "../workEmailOtp";
 import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 import { recordAuthEvent, type AuthReason } from "../authEvents";
+import { captureServerError } from "../sentry";
+import { passwordEveryoneOn } from "./referrerPassword";
 
 /**
  * Referrer OTP-first login: the work-email OTP IS the sign-in.
@@ -102,7 +105,7 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       const token = await sdk.createSessionToken(openId, { name: account.name ?? email, amr: "work_email_otp" });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       otpEvent(req, "auth.work_email_code_verified", "success", email, { userId: account.id });
-      res.json({ signedIn: true, role: account.role, email });
+      res.json({ signedIn: true, role: account.role, email, ...(passwordEveryoneOn() ? { savePasswordOffer: true } : {}) });
     } catch (error) {
       const email = normalizeEmail(req.body?.email);
       if (error instanceof OtpLockedError) { otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "locked" }); res.set("Retry-After", String(error.retryAfterSeconds)); return res.status(429).json({ error: "Too many tries. Try again later.", retryAfterSeconds: error.retryAfterSeconds, lockedUntil: error.lockedUntil.toISOString() }); }
@@ -114,13 +117,22 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
 
   app.post("/api/auth/otp/logout", async (req: Request, res: Response) => {
     const token = req.headers.cookie?.match(/(?:^|;\s*)app_session_id=([^;]+)/)?.[1];
-    // D-057 §0b.3: mark this account's step-up proofs revoked for the audit trail (the revocation below already ends them).
-    const userId = await sessionAccountId(token);
-    await revokeReferrerStepUpsForSessionToken(token);
-    await sdk.revokeSession(token);
-    if (userId !== undefined) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId, method: "work_email_code", plane: "referrer" });
-    res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
-    res.json({ signedOut: true });
+    res.set("Cache-Control", "no-store");
+    // The same per-network allowance as the WorkOS sign-out, spent before any step-up or session work.
+    const clientIp = requestIp(req);
+    if (clientIp !== "unknown" && !allowSignOut(clientIp)) return res.status(429).json(SIGN_OUT_RATE_LIMITED);
+    try {
+      const userId = await sessionAccountId(token);
+      // D-057 / D-437: revoke this session's proof before its app chain becomes unusable.
+      await revokeReferrerStepUpsForSessionToken(token);
+      await sdk.revokeSession(token);
+      if (userId !== undefined) void recordAuthEvent(req, { action: "auth.sign_out", outcome: "success", userId, method: "work_email_code", plane: "referrer" });
+      res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
+      res.json({ signedOut: true });
+    } catch {
+      captureServerError(new Error("SIGN_OUT_FAILED"), { route: "/api/auth/otp/logout", code: "sign_out_failed" });
+      res.status(503).json({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+    }
   });
 }
 

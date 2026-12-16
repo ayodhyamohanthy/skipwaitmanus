@@ -219,6 +219,34 @@ claimed for this unmounted contract-only slice.
   1. `UNFURL-invite-links` (Tier 2, `todo`, dependsOn: `[]`) — `shared/inviteUnfurl.ts`, `shared/inviteUnfurl.test.ts`, `server/inviteUnfurlRoutes.ts`, `server/inviteUnfurlRoutes.test.ts`, `server/_core/index.ts`, `functions/refer/[companySlug]/[vanityAlias].ts`, `functions/fast/[linkCode].ts`, `functions/r/[token].ts`, `scripts/inviteUnfurlEdge.test.ts`, `AGENTS.md`.
   2. `UNFURL-invite-release` (Tier 2, `todo`, dependsOn: `["UNFURL-invite-links"]`) — flips `INVITE_UNFURL_ENABLED = true`, `curl` + crawler unfurl proof on `/refer/...`, `/fast/...` and `/r/...` verifying `noindex`, zero token consumption and zero PII leakage, 24 h Sentry watch.
 
+### Integration and verification (December 8, D-480 checked)
+
+The build also owns `shared/inviteUnfurlPage.ts`, `server/inviteUnfurlStore.ts`
+and its SELECT-only query tests, `functions/_middleware.ts`, and the existing
+server/client Sentry modules and privacy tests. These integrate the three Pages
+handlers with the mounted API, preserve `no-referrer` through outer middleware,
+and remove descriptor queries from captured exception/extra text. They add no
+provider, schema, environment variable or activation.
+
+The metadata reader returns listed company slug/name only. The original private
+link remains solely in the canonical and `og:url` destinations; preview text
+contains no participant, request, file or screen-name fields. Pages uses the
+fixed `API` service binding without visitor credentials, caps metadata at 4 KiB,
+and falls back within 2.5 seconds with private/no-store/noindex/no-referrer.
+`INVITE_UNFURL_ENABLED=false` retains the existing browser flow; the release row
+still owns enabled canonical crawling, claimability and its 24-hour watch.
+
+Red-first regressions reproduced middleware overriding `no-referrer` and descriptor
+secrets reaching actual server/client SDK transports. The 121-test focused run
+covers those repairs, route rate limits, malformed/oversized/slow dependencies,
+unchanged SPA scripts, strict projections, hashed invite lookup and SELECT-only
+SQL with no writes. `pnpm check`, `pnpm build`, migration lint, deploy-trigger
+coverage and token audit pass. The full local suite was stopped after failures in untouched picker-lock,
+clone-tidy and reasons-coach tests; it is not a passing gate. The two tooling
+suites were rerun separately to retain concrete diagnostics. Exact required CI
+must pass before landing; canonical enabled acceptance remains with the release.
+
+
 ---
 
 ## Feature 5: Privacy-safe ATS referral-confirmation proof via candidate-received ATS acknowledgement (`ATS-CONFIRM-*`, D-179, D-475)
@@ -250,6 +278,7 @@ In D-179 (`docs/plans/D-179-ats-referral-validation.md`), the founder asked to t
 
 ## Status
 
+- UNFURL-invite-links: GPT-6.1 Sol · e3cf — 2026-12-08 — [PR #2346](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2346), main `2241271122` integrated; 7 focused files / 92 tests, token audit, migration lint and deploy-trigger checks pass; local typecheck stopped without diagnostics and build stopped at 60 s, both unverified; [CI 48119751102](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48119751102) on takeover `f5bc573894`: typecheck, all unit shards/aggregate and production build pass, E2E fails unchanged `0137` line 313 / MySQL 3141 ([prerequisite #2366](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2366), active owner ZCode GPT-6.1 Sol · 4c83); post-merge required CI and canonical release pending; switch off.
 - Packet authored and 15 file-owned build/release rows registered across `CLARIFY-*`, `AUTOFILL-*`, `AGENT-PAY-*`, `UNFURL-*` and `ATS-CONFIRM-*` (D-475) — Claude Code — 2026-12-05. Every switch starts `false`.
 - `ATS-CONFIRM-contracts`: MAKE GREEN takeover — GPT-6.1 Sol · b697 — 2026-12-08 — [PR #2256](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2256), current-main merge `2077258f44`; typecheck, unit shards, production build and CodeQL pass on exact CI run [48072833995](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48072833995), while E2E remains red before ATS code at inherited migration `0137_board_discovery.sql` (BUG-2366, owned by GPT-6.1 Sol · 5415). Switch stays off; backend/UI/release proof remains separate.
 - `AGENT-PAY-contracts`: landing pending — GPT-6.1 Sol · 2b29 — 2026-12-07 — [PR #2257](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2257), integration with main `42316d21e`; focused 3 files / 195 tests pass; full typecheck timed out at 300 s without diagnostics; protected CI/landing pending. Switch stays off.

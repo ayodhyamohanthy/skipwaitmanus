@@ -247,7 +247,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
     expect(await expire(CREATED + 17 * DAY_MS + 1)).toMatchObject({ expired: true, status: "closed" });
     expect(askById(REQUEST_ID)).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf(spendId)).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1 })]);
-    const notice = noticesFor(SEEKER).find(row => row.title === "Your ask expired — credit returned");
+    const notice = noticesFor(SEEKER).find(row => row.title === "Your referral request expired — charge refunded");
     expect(String(notice?.body)).toMatch(/^No verified employee claimed it within 7 days\./);
     expect(slotStatuses()).toEqual(["released"]);
     expect(releaseRows()).toEqual([{ reason: "expired", creditReturned: true, referrerId: REFERRER }]);
@@ -280,7 +280,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
   it("an accepted delivered ask never expires", async () => {
     const spendId = await deliver();
     vi.setSystemTime(VISIBLE + DAY_MS);
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     expect(askById(REQUEST_ID)?.status).toBe("approved");
     expect(await expire(VISIBLE + 8 * DAY_MS)).toMatchObject({ expired: false, status: "approved" });
     expect(reversalsOf(spendId)).toEqual([]);
