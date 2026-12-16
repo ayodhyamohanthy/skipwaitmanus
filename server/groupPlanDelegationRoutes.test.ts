@@ -4,6 +4,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it } from "vitest";
 import type { Delegation } from "../shared/groupPlan";
+import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
 import type { GroupPlanDelegationAllocation, GroupPlanDelegationCaller, GroupPlanDelegationStore } from "./groupPlanDelegation";
 import {
   GROUP_PLAN_DELEGATION_ITEM_PATH, GROUP_PLAN_DELEGATION_PATH, GROUP_PLAN_DELEGATION_REVOKE_PATH,
@@ -61,6 +62,7 @@ function setup(over: Partial<GroupPlanDelegationRouteDeps> = {}, signedIn = true
     enabled: () => true,
     now: () => clock.getTime(),
     newId: () => DELEGATION_ID,
+    limitStore: createMemoryDurableLimitStore(),
     recordActivity: async input => { activity.push(input as unknown as Record<string, unknown>); },
     ...over,
   };
@@ -141,6 +143,24 @@ describe("candidate consent and revocation", () => {
     expect(res.headers["cache-control"]).toBe("private, no-store");
     expect(res.body).toMatchObject({ ok: true, status: "revoked", delegation: { id: DELEGATION_ID, revokedAt: NOW.toISOString() } });
     expect((await revokeRequest(app)).status).toBe(200);
+  });
+  it("rate limits candidate consent and revocation per caller, failing closed without a limit store", async () => {
+    const limited = setup();
+    for (let index = 0; index < 30; index += 1) {
+      expect((await consentRequest(limited.app)).status, `consent ${index}`).not.toBe(429);
+    }
+    const over = await consentRequest(limited.app);
+    expect(over.status).toBe(429);
+    expect(over.headers["retry-after"]).toBeDefined();
+    const unavailable = setup({ limitStore: null });
+    expect((await consentRequest(unavailable.app)).status).toBe(503);
+    expect((await revokeRequest(unavailable.app)).status).toBe(503);
+    const revoked = setup();
+    await consentRequest(revoked.app);
+    for (let index = 0; index < 60; index += 1) {
+      expect((await revokeRequest(revoked.app)).status, `revoke ${index}`).not.toBe(429);
+    }
+    expect((await revokeRequest(revoked.app)).status).toBe(429);
   });
 });
 

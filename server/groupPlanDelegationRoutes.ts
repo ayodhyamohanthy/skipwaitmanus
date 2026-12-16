@@ -15,6 +15,7 @@ import { groupPlanIdSchema, groupPlanDelegationConsentInputSchema } from "../sha
 import { jsonBodyError } from "./bodyErrors";
 import { readGroupPlanFlags } from "./groupPlanFlags";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
+import { consumeDurableLimits, durableLimiterKey, type DurableLimitStore } from "./_core/durableRateLimit";
 import {
   consentToDelegation, groupPlanBuyerDelegation, groupPlanDelegationStatus,
   revokeDelegation, type GroupPlanDelegationCaller, type GroupPlanDelegationRefusal, type GroupPlanDelegationStore,
@@ -24,6 +25,9 @@ export const GROUP_PLAN_DELEGATION_PATH = "/api/group-plans/delegations";
 export const GROUP_PLAN_DELEGATION_ITEM_PATH = "/api/group-plans/delegations/:delegationId";
 export const GROUP_PLAN_DELEGATION_REVOKE_PATH = "/api/group-plans/delegations/:delegationId/revoke";
 const BODY_LIMIT = 2048;
+const HOUR_MS = 3_600_000;
+/** Per-caller hourly budgets for candidate consent and revocation mutations. */
+export const GROUP_PLAN_DELEGATION_LIMITS = { consentsPerHour: 30, revocationsPerHour: 60 } as const;
 
 const REFUSAL_STATUS: Record<GroupPlanDelegationRefusal, number> = {
   invalid_input: 400,
@@ -63,6 +67,7 @@ export type GroupPlanDelegationRouteDeps = {
   readonly enabled?: () => boolean;
   readonly now?: () => number;
   readonly newId?: () => string;
+  readonly limitStore?: DurableLimitStore | null;
   readonly recordActivity?: (input: {
     actorUserId?: number; action: string; outcome: "success" | "failure" | "denied";
     resourceType?: string; resourceId?: string; metadata?: Record<string, string | number | boolean | null>;
@@ -81,6 +86,19 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
   const delegationIdOf = (req: Request): string | null => {
     const value = typeof req.params.delegationId === "string" ? req.params.delegationId : "";
     return groupPlanIdSchema.safeParse(value).success ? value : null;
+  };
+  const admitChange = async (res: Response, caller: GroupPlanDelegationCaller, namespace: string, limit: number): Promise<boolean> => {
+    const admission = await consumeDurableLimits([{
+      key: durableLimiterKey(namespace, String(caller.userId)), windowMs: HOUR_MS, limit,
+    }], { store: deps.limitStore, now: now() });
+    if (admission.allowed) return true;
+    if (admission.reason === "rate_limited") {
+      res.set("Retry-After", String(admission.retryAfterSeconds));
+      res.status(429).json({ code: "rate_limited", error: "Too many permission changes. Try again later." });
+    } else {
+      res.status(503).json({ code: "unavailable", error: "We could not check your limit right now." });
+    }
+    return false;
   };
 
   app.get(GROUP_PLAN_DELEGATION_ITEM_PATH, async (req, res) => {
@@ -132,6 +150,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
       return res.status(413).json({ code: "invalid_input", error: "Request body is too large" });
     }
     try {
+      if (!await admitChange(res, caller, "group-delegation-consent", GROUP_PLAN_DELEGATION_LIMITS.consentsPerHour)) return;
       const result = await consentToDelegation({ caller, consent: parsed.data, now: new Date(now()), store: deps.store, newId });
       if (!result.ok) {
         void deps.recordActivity?.({ actorUserId: caller.userId, action: "group.delegation.denied", outcome: "denied", resourceType: "group_allocation", resourceId: parsed.data.allocationId, metadata: { reason: result.code } }).catch(() => undefined);
@@ -165,6 +184,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     const delegationId = delegationIdOf(req);
     if (!delegationId) return refusal(res, "delegation_not_found");
     try {
+      if (!await admitChange(res, caller, "group-delegation-revoke", GROUP_PLAN_DELEGATION_LIMITS.revocationsPerHour)) return;
       const result = await revokeDelegation({ delegationId, caller, now: new Date(now()), store: deps.store });
       if (!result.ok) {
         void deps.recordActivity?.({ actorUserId: caller.userId, action: "group.delegation.denied", outcome: "denied", resourceType: "group_delegation", resourceId: delegationId, metadata: { reason: result.code } }).catch(() => undefined);
