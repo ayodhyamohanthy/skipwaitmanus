@@ -577,6 +577,58 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
     CONSTRAINT \`session_revocations_reason_ck\` CHECK (\`reason\` = 'logout')
   ) ENGINE=InnoDB` },
 
+  // AUDIT-appeal-path (0157, D-490 B9): declaration/readiness only, never executed here.
+  { table: "moderationDecisions", createSql: `CREATE TABLE IF NOT EXISTS \`moderationDecisions\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`userId\` INT NOT NULL,
+  \`reportId\` INT NULL,
+  \`kind\` ENUM('warning','restriction','suspension','ban') NOT NULL,
+  \`reason\` VARCHAR(600) NOT NULL,
+  \`issuedByUserId\` INT NULL,
+  \`issuedAt\` TIMESTAMP NOT NULL,
+  \`appealDeadlineAt\` TIMESTAMP NOT NULL,
+  \`noticeTokenHash\` VARCHAR(64) NOT NULL,
+  \`createdAt\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`moderation_decisions_notice_token_unique\` (\`noticeTokenHash\`),
+  KEY \`moderation_decisions_user_idx\` (\`userId\`,\`issuedAt\`),
+  KEY \`moderation_decisions_report_idx\` (\`reportId\`),
+  KEY \`moderation_decisions_issuer_idx\` (\`issuedByUserId\`),
+  CONSTRAINT \`moderation_decisions_user_fk\` FOREIGN KEY (\`userId\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`moderation_decisions_report_fk\` FOREIGN KEY (\`reportId\`) REFERENCES \`safetyReports\` (\`id\`) ON DELETE SET NULL,
+  CONSTRAINT \`moderation_decisions_issuer_fk\` FOREIGN KEY (\`issuedByUserId\`) REFERENCES \`users\` (\`id\`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "moderationAppeals", createSql: `CREATE TABLE IF NOT EXISTS \`moderationAppeals\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`decisionId\` INT NOT NULL,
+  \`userId\` INT NOT NULL,
+  \`statement\` TEXT NOT NULL,
+  \`submittedAt\` TIMESTAMP NOT NULL,
+  \`createdAt\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`moderation_appeals_decision_unique\` (\`decisionId\`),
+  KEY \`moderation_appeals_user_idx\` (\`userId\`,\`submittedAt\`),
+  CONSTRAINT \`moderation_appeals_decision_fk\` FOREIGN KEY (\`decisionId\`) REFERENCES \`moderationDecisions\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`moderation_appeals_user_fk\` FOREIGN KEY (\`userId\`) REFERENCES \`users\` (\`id\`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  { table: "moderationAppealAnswers", createSql: `CREATE TABLE IF NOT EXISTS \`moderationAppealAnswers\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`appealId\` INT NOT NULL,
+  \`outcome\` ENUM('upheld','overturned') NOT NULL,
+  \`note\` VARCHAR(500) NOT NULL,
+  \`answeredByUserId\` INT NULL,
+  \`answeredAt\` TIMESTAMP NOT NULL,
+  \`emailStatus\` VARCHAR(16) NOT NULL DEFAULT 'pending',
+  \`emailedAt\` TIMESTAMP NULL,
+  \`createdAt\` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`moderation_appeal_answers_appeal_unique\` (\`appealId\`),
+  KEY \`moderation_appeal_answers_answered_idx\` (\`answeredAt\`),
+  KEY \`moderation_appeal_answers_reviewer_idx\` (\`answeredByUserId\`),
+  CONSTRAINT \`moderation_appeal_answers_appeal_fk\` FOREIGN KEY (\`appealId\`) REFERENCES \`moderationAppeals\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`moderation_appeal_answers_reviewer_fk\` FOREIGN KEY (\`answeredByUserId\`) REFERENCES \`users\` (\`id\`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -907,6 +959,32 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "seekerTalentHides", column: "companyName", definition: "VARCHAR(160) NOT NULL" },
   { table: "seekerTalentHides", column: "companyDomain", definition: "VARCHAR(255) NULL" },
   { table: "seekerTalentHides", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // AUDIT-appeal-path (0157, D-490 B9): enforcement decisions, one appeal per decision, one answer per appeal.
+  { table: "moderationDecisions", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "moderationDecisions", column: "userId", definition: "INT NOT NULL" },
+  { table: "moderationDecisions", column: "reportId", definition: "INT NULL" },
+  { table: "moderationDecisions", column: "kind", definition: "ENUM('warning','restriction','suspension','ban') NOT NULL" },
+  { table: "moderationDecisions", column: "reason", definition: "VARCHAR(600) NOT NULL" },
+  { table: "moderationDecisions", column: "issuedByUserId", definition: "INT NULL" },
+  { table: "moderationDecisions", column: "issuedAt", definition: "TIMESTAMP NOT NULL" },
+  { table: "moderationDecisions", column: "appealDeadlineAt", definition: "TIMESTAMP NOT NULL" },
+  { table: "moderationDecisions", column: "noticeTokenHash", definition: "VARCHAR(64) NOT NULL" },
+  { table: "moderationDecisions", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  { table: "moderationAppeals", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "moderationAppeals", column: "decisionId", definition: "INT NOT NULL" },
+  { table: "moderationAppeals", column: "userId", definition: "INT NOT NULL" },
+  { table: "moderationAppeals", column: "statement", definition: "TEXT NOT NULL" },
+  { table: "moderationAppeals", column: "submittedAt", definition: "TIMESTAMP NOT NULL" },
+  { table: "moderationAppeals", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  { table: "moderationAppealAnswers", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "moderationAppealAnswers", column: "appealId", definition: "INT NOT NULL" },
+  { table: "moderationAppealAnswers", column: "outcome", definition: "ENUM('upheld','overturned') NOT NULL" },
+  { table: "moderationAppealAnswers", column: "note", definition: "VARCHAR(500) NOT NULL" },
+  { table: "moderationAppealAnswers", column: "answeredByUserId", definition: "INT NULL" },
+  { table: "moderationAppealAnswers", column: "answeredAt", definition: "TIMESTAMP NOT NULL" },
+  { table: "moderationAppealAnswers", column: "emailStatus", definition: "VARCHAR(16) NOT NULL DEFAULT 'pending'" },
+  { table: "moderationAppealAnswers", column: "emailedAt", definition: "TIMESTAMP NULL" },
+  { table: "moderationAppealAnswers", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -1088,6 +1166,19 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "seekerTalentHides", name: "PRIMARY", columns: "`id`" },
   { table: "seekerTalentHides", name: "seeker_talent_hides_seeker_company_unique", columns: "`seekerUserId`,`companyKey`" },
   { table: "seekerTalentHides", name: "seeker_talent_hides_company_idx", columns: "`companyId`", nonUnique: true },
+  // AUDIT-appeal-path (0157, D-490 B9).
+  { table: "moderationDecisions", name: "PRIMARY", columns: "`id`" },
+  { table: "moderationDecisions", name: "moderation_decisions_notice_token_unique", columns: "`noticeTokenHash`" },
+  { table: "moderationDecisions", name: "moderation_decisions_user_idx", columns: "`userId`,`issuedAt`", nonUnique: true },
+  { table: "moderationDecisions", name: "moderation_decisions_report_idx", columns: "`reportId`", nonUnique: true },
+  { table: "moderationDecisions", name: "moderation_decisions_issuer_idx", columns: "`issuedByUserId`", nonUnique: true },
+  { table: "moderationAppeals", name: "PRIMARY", columns: "`id`" },
+  { table: "moderationAppeals", name: "moderation_appeals_decision_unique", columns: "`decisionId`" },
+  { table: "moderationAppeals", name: "moderation_appeals_user_idx", columns: "`userId`,`submittedAt`", nonUnique: true },
+  { table: "moderationAppealAnswers", name: "PRIMARY", columns: "`id`" },
+  { table: "moderationAppealAnswers", name: "moderation_appeal_answers_appeal_unique", columns: "`appealId`" },
+  { table: "moderationAppealAnswers", name: "moderation_appeal_answers_answered_idx", columns: "`answeredAt`", nonUnique: true },
+  { table: "moderationAppealAnswers", name: "moderation_appeal_answers_reviewer_idx", columns: "`answeredByUserId`", nonUnique: true },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1195,6 +1286,15 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   // AUDIT-talent-own-employer (0156, D-490 B6).
   { table: "seekerTalentHides", column: "seekerUserId", referencedTable: "users", referencedColumn: "id" },
   { table: "seekerTalentHides", column: "companyId", referencedTable: "companies", referencedColumn: "id" },
+
+  // AUDIT-appeal-path (0157, D-490 B9).
+  { table: "moderationDecisions", column: "userId", referencedTable: "users", referencedColumn: "id" },
+  { table: "moderationDecisions", column: "reportId", referencedTable: "safetyReports", referencedColumn: "id" },
+  { table: "moderationDecisions", column: "issuedByUserId", referencedTable: "users", referencedColumn: "id" },
+  { table: "moderationAppeals", column: "decisionId", referencedTable: "moderationDecisions", referencedColumn: "id" },
+  { table: "moderationAppeals", column: "userId", referencedTable: "users", referencedColumn: "id" },
+  { table: "moderationAppealAnswers", column: "appealId", referencedTable: "moderationAppeals", referencedColumn: "id" },
+  { table: "moderationAppealAnswers", column: "answeredByUserId", referencedTable: "users", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.
