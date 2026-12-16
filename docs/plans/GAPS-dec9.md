@@ -199,6 +199,6 @@ Free, no-login page: company, role and three facts go in, and a ready message fo
 
 ## Status
 
-- AUDIT-capacity-sentence: in progress — GPT-6.3 Astra · e741 — 2026-12-13 — merged main `6d27c3e6` at `c9fa0fe84`; A4 regressions red (8 failed / 1 passed; focused Vitest); next: implement allocated-capacity and retryable unavailable states, preserving saved-preference behavior; full gate, browser captures and canonical acceptance pending.
+- AUDIT-capacity-sentence: in progress — ZCode · ec1d — 2026-12-16 — branch `agent/queue/audit-capacity-sentence` (took over the half-built carrier at `b2f4172ee`); client now consumes the allocated-slot read model, shows "Your referral capacity is full." with a settings link when full and nothing waits, drops the "monthly" wording, and renders "—" plus retryable error states for failed counts; 124 focused client/server tests green, typecheck green, token audit/migration lint/deploy triggers green; full gate, browser captures and canonical acceptance pending.
 - Dec 9 2026 (D-490): registered by Claude Code, ordered by harm, right after `PROCESS-git-stdout-bounds`.
 - Dec 9 2026: second re-check and the auditor's full write-up landed — Claude Fable 5.2 · c904 — `AUDIT-number-one.md`, the "Also from the full audit" paragraphs and wider `owns` on eleven rows; A2, A3's code step and B6 are still unseen live; no row is built yet.

@@ -41,18 +41,24 @@ describe("fetchReferrerHome", () => {
     expect((await fetchReferrerHome(async () => null)).thankYous).toBeNull();
   });
 
-  // FIRSTVISIT-referrer-settings-truth (§2.27): the server's monthly capacity rides in the page's one request.
-  it("takes the monthly capacity from the bundle without a second request", async () => {
-    const fetchMock = vi.fn(async () => json(bundle({ home: { capacity: { total: 3, usedThisMonth: 28, left: 0 }, routing: { state: "at_capacity" }, waiting: 0, expiringSoon: 0 } })));
+  // FIRSTVISIT-referrer-settings-truth (§2.27): the server's read model (allocated slots + monthly history) rides in the page's one request.
+  it("takes the capacity read model from the bundle without a second request", async () => {
+    const fetchMock = vi.fn(async () => json(bundle({ home: { capacity: { total: 3, allocated: 0, usedThisMonth: 28, left: 3 }, routing: { state: "active" }, waiting: 0, expiringSoon: 0 } })));
     vi.stubGlobal("fetch", fetchMock);
     const data = await fetchReferrerHome(async () => null);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(data.monthlyCapacity).toEqual({ total: 3, used: 28, left: 0, atCapacity: true });
+    expect(data.monthlyCapacity).toEqual({ total: 3, allocated: 0, usedThisMonth: 28, left: 3, atCapacity: false });
   });
 
-  it("reads a bundle with no capacity section, or a malformed one, as not loaded rather than failing the page", async () => {
+  it("treats a response without allocated slots as not loaded rather than failing the page", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => json(bundle())));
     expect((await fetchReferrerHome(async () => null)).monthlyCapacity).toBeNull();
+    const legacy = vi.fn(async () => json(bundle({ home: { capacity: { total: 3, usedThisMonth: 28, left: 0 }, routing: { state: "at_capacity" } } })));
+    vi.stubGlobal("fetch", legacy);
+    const legacyData = await fetchReferrerHome(async () => null);
+    expect(legacy).toHaveBeenCalledTimes(1);
+    expect(legacyData.monthlyCapacity).toBeNull();
+    expect(legacyData.fresh).toHaveLength(1);
     const fetchMock = vi.fn(async () => json(bundle({ home: { capacity: "broken" } })));
     vi.stubGlobal("fetch", fetchMock);
     const data = await fetchReferrerHome(async () => null);
