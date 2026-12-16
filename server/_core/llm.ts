@@ -393,8 +393,12 @@ export async function invokeLLM(params: InvokeParams, options: LlmRequestOptions
 
   const resolvedMaxTokens = max_tokens ?? maxTokens;
   if (typeof resolvedMaxTokens === "number") {
-    payload.max_tokens = resolvedMaxTokens;
+    // D-485 (3): reasoning models only accept max_completion_tokens on Chat Completions.
+    payload.max_completion_tokens = resolvedMaxTokens;
   }
+  // D-485 (3): the lowest reasoning_effort the GPT-5 family takes ("none" for gpt-5.1+, "minimal" for original GPT-5).
+  const effortModel = (model ?? "").trim().toLowerCase();
+  payload.reasoning_effort = /^gpt-5($|-)/.test(effortModel) ? "minimal" : "none";
 
   if (thinking) {
     payload.thinking = thinking;
