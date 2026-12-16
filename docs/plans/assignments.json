@@ -6857,6 +6857,9 @@
         "client/src/lib/companySeo.test.ts",
         "client/src/pages/ExploreDiscoveredCompany.tsx",
         "client/src/pages/companySeo.test.tsx",
+        "client/src/pages/companySeoWorld.test.tsx",
+        "client/src/pages/explore/CompanySeoDirectory.tsx",
+        "client/src/pages/explore/CompanySeoLoading.tsx",
         "client/src/App.tsx",
         "client/src/lib/companyDirectory.ts",
         "client/src/lib/seo.ts",
@@ -6876,6 +6879,7 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
+        "docs/plans/DECISION-REVIEW.md",
         "docs/plans/assignments.json"
       ],
       "note": "Preserve the existing goal door and scannable jobs. Match initial public bootstrap and React Query by canonical identity/expiry; keep metadata and robots consistent across navigation. Add the worldwide domain route, exact role/company sign-in carry and one work-email invite using existing helpers, with all failure/offline states and functional 1280/390 proof. Never build another creator, wallet or auth flow. Dec 7 continuation: preserve task/carrier/draft PR #2197 and published 982e8e33e (script#skipwait-company-seo-data and direct DTO endpoint/status/redirect handoff); current ownership follows the official picker, not the dated ec45 claim. Latest 2b48 block report 49c8a7934; prior CI 47709988996 has six TS diagnostics/11 failing tests, not reproduced or fixed here. SEO-company-backend remains the output dependency: D-470 (3)(a) holds review/fix/make-green/landing until real backend output is done. D-412 (3) permits existing withheld-draft refresh only when dependencies already have current green open PRs making landing imminent; no renewed backend PR exists at audited main e03c21628. Isolated dark BUILD/AHEAD only through the normal picker; never label missing output done. COMPANY_SEO_ENABLED=false.",
