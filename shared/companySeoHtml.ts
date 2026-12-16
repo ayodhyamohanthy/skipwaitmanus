@@ -134,3 +134,30 @@ export function renderCompanySeoHtml(document: CompanySeoDocument, nowMs: number
     + employeeInvitation(current.name) + `</main>`;
   return { metadata, rootHtml, bootstrapJson, jsonLdJson };
 }
+
+/** One complete, escaped head metadata set for the edge's native HTMLRewriter
+ * injection: title, description, robots, canonical, share tags and the
+ * non-executable bootstrap/JSON-LD scripts. Replaces the generic shell tags. */
+export function renderCompanySeoHeadHtml(rendered: CompanySeoHtml): string {
+  const { metadata } = rendered;
+  const tags = [
+    `<title>${html(metadata.title)}</title>`,
+    `<meta name="description" content="${html(metadata.description)}">`,
+    `<meta name="robots" content="${html(metadata.robots)}">`,
+    `<meta property="og:title" content="${html(metadata.title)}">`,
+    `<meta property="og:description" content="${html(metadata.description)}">`,
+    `<meta name="twitter:title" content="${html(metadata.title)}">`,
+    `<meta name="twitter:description" content="${html(metadata.description)}">`,
+  ];
+  if (metadata.canonicalUrl !== null) {
+    tags.push(
+      `<link rel="canonical" href="${html(metadata.canonicalUrl)}">`,
+      `<meta property="og:url" content="${html(metadata.canonicalUrl)}">`,
+    );
+  }
+  tags.push(`<script id="skipwait-company-seo-data" type="application/json">${rendered.bootstrapJson}</script>`);
+  if (rendered.jsonLdJson !== null) {
+    tags.push(`<script type="application/ld+json" data-skipwait-jsonld="company-seo">${rendered.jsonLdJson}</script>`);
+  }
+  return tags.join("");
+}
