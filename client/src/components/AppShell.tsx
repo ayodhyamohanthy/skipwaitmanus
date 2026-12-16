@@ -9,6 +9,8 @@ import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { AccountMenu } from "./AccountMenu";
 import { GoalShell } from "@/components/goal/GoalShell";
+import { SignedInWelcome } from "@/components/goal/SignedInWelcome";
+import { signedInIdentityOf } from "@/components/goal/SignedInAs";
 import { useGoalShellMeta } from "@/components/goal/useGoalShellMeta";
 import { GoalLanguageConsent } from "@/components/goal/GoalLanguageConsent";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
@@ -69,10 +71,12 @@ export function AppShell({ children }: { children: ReactNode }) {
     }
     return {
       initials: initialsFor(user?.fullName, user?.primaryEmailAddress?.emailAddress ?? null),
+      // D-493: name (or email local part) and server-verdict role line beside the desktop sidebar avatar.
+      identity: signedInIdentityOf(user, access),
       // Carried over unchanged (phase-3 W0): the account menu restyles in a later wave.
       menu: <AccountMenu />,
     };
-  }, [isLoaded, isSignedIn, user?.fullName, user?.primaryEmailAddress?.emailAddress]);
+  }, [isLoaded, isSignedIn, user, access]);
 
   return (
     <GoalShell
@@ -85,6 +89,7 @@ export function AppShell({ children }: { children: ReactNode }) {
       claimOfferSlot={claimOfferSlots.desktop}
       phoneClaimOfferSlot={claimOfferSlots.mobile}
       account={account}
+      welcome={isSignedIn && isLoaded ? <SignedInWelcome access={access} currentPath={path} /> : null}
       languagePicker={isLoaded && !isSignedIn ? <GoalLanguagePicker variant="bar" className="max-w-28" /> : null}
       alertsHref="/alerts"
       showAlerts={isLoaded && isSignedIn === true}

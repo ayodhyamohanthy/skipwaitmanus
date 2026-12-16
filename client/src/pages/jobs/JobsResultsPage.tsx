@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocation } from "wouter";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, GoalSkeletonRows, GOAL_NAV, useIsDesktop, useOnlineStatus } from "@/components/goal";
 import { useAuth } from "@/_core/auth";
@@ -8,7 +8,7 @@ import { DiscoveryFrame } from "../goal/discovery/DiscoveryFrame";
 import { JobsResultsFilters } from "./JobsResultsFilters";
 import { JobsResultsDetail } from "./JobsResultsDetail";
 import { JobsResultsList } from "./JobsResultsList";
-import { fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
+import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJobsResultsReferral } from "./jobsResultsClient";
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
@@ -61,7 +61,19 @@ export default function JobsResultsPage() {
   });
   const first = results.data?.pages[0];
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
-  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : jobs.find(job => job.id === nav.selectedId);
+  // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
+  // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
+  const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
+  const missingId = nav.selectedId !== null && listedJob === undefined ? nav.selectedId : null;
+  const directJob = useQuery({
+    queryKey: ["job-by-id", missingId],
+    queryFn: ({ signal }) => fetchJobById(missingId as number, signal),
+    enabled: missingId !== null && online,
+    retry: false,
+    staleTime: 60_000,
+    gcTime: 5 * 60_000,
+  });
+  const selected = nav.selectedId === null ? (desktop ? jobs[0] : undefined) : (listedJob ?? directJob.data ?? undefined);
   const changeFilters = (filters: Filters) => {
     locationTouched.current = true;
     try {
@@ -111,7 +123,14 @@ export default function JobsResultsPage() {
               {results.hasNextPage ? <GoalButton variant="outline" touch="large" className="mt-4 w-full" disabledReason={paused ? "Connect to load more roles" : results.isFetching ? "Loading more roles" : undefined} onClick={() => { void results.fetchNextPage(); }}>Load more roles</GoalButton> : null}
               {results.isFetchingNextPage && !paused ? <div role="status" aria-label="Loading more roles"><GoalSkeletonRows density="queue" count={3} /></div> : null}
             </div>
-            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">{results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search."}</div> : null}
+            {selected ? <JobsResultsDetail job={selected} desktop={desktop} notice={notice} onRequest={() => request(selected)} onClose={nav.close} /> : nav.selectedId !== null ? <div className="min-w-0 px-4 py-6 text-g-body text-g-ink-2">
+              {/* A link to one role asks the API for that role. A failed read is an outage, not a missing job, so it gets
+                  a retry instead of "not in these results": the same job usually loads on the next try. */}
+              {directJob.isError || !online ? <>
+                <div>We could not load this role. It may still be open.</div>
+                <GoalButton variant="outline" touch="large" className="mt-4" onClick={() => { void directJob.refetch(); }}>Try again</GoalButton>
+              </> : directJob.data === null ? (results.hasNextPage ? "This selected job is not in the loaded results yet. Load more roles or choose another job." : "This job is not in these results. Choose another role or reset your search.") : <div role="status" aria-label="Loading this role"><GoalSkeletonRows density="queue" count={2} /></div>}
+            </div> : null}
           </div>}
         </> : null}
       </>}
