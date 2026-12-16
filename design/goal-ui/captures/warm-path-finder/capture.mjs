@@ -52,7 +52,9 @@ for (const [label, width, height] of [["1280", 1280, 800], ["390", 390, 844], ["
       const request = route.request();
       const url = new URL(request.url());
       const headers = Object.entries(request.headers()).map(([key, value]) => `${key}: ${value}`).join("\n");
-      sent.push(`${request.method()} ${request.url()}\n${headers}\n${request.postData() ?? ""}`);
+      // Record the origin as <origin> so the ephemeral local port never changes the evidence file.
+      const recordedUrl = request.url().replace(origin, "<origin>");
+      sent.push(`${request.method()} ${recordedUrl}\n${headers}\n${request.postData() ?? ""}`);
       if (url.origin !== origin) return route.abort();
       if (url.pathname === "/api/companies") return route.fulfill({ json: DIRECTORY });
       if (url.pathname.startsWith("/api/")) return route.fulfill({ status: 404, json: { error: "Not found" } });
