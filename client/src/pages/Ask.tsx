@@ -42,6 +42,7 @@ import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
 import { ReasonsCoach } from "./explore/ReasonsCoach";
+import { PostRulesGate } from "@/components/opportunities/PostRulesGate";
 import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
 
 const PLACEHOLDERS = [
@@ -143,6 +144,15 @@ export default function Ask() {
 
             <div className="mt-8 grid gap-6">
               <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              {composer.postRules.length > 0 ? (
+                <PostRulesGate
+                  rules={composer.postRules}
+                  answers={composer.postRuleAnswers}
+                  onChange={composer.onPostRuleChange}
+                  onRequest={() => composer.send()}
+                  showRequest={false}
+                />
+              ) : null}
             </div>
 
             <div className="mt-8">
