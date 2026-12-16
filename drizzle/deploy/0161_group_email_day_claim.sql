@@ -1,4 +1,4 @@
--- 0159: GROUP-email-day-claim (D-522). One empty additive claim table so the Group Plan
+-- 0161: GROUP-email-day-claim (D-522). One empty additive claim table so the Group Plan
 -- activation-email sender can atomically claim at most one email per recipient per UTC day.
 --
 -- `groupPlanEmailDayClaims` holds one row per claimed (`recipientKey`, `utcDay`):

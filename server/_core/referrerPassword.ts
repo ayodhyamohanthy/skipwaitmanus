@@ -31,7 +31,7 @@ import { classifyWorkosPasswordError } from "./workosPasswordErrors";
  * resolveLoginIdentity or completeWorkosLogin, so it never creates, links or merges a person.
  */
 export type ReferrerPasswordAccount = Pick<User, "id" | "openId" | "suspended">;
-export type ReferrerPasswordProfile = Pick<Profile, "userId" | "accountType" | "workEmailDomain" | "workEmailVerifiedAt">;
+export type ReferrerPasswordProfile = Pick<Profile, "userId" | "accountType" | "workEmailDomain" | "workEmailVerifiedAt"> & { workEmailBouncedAt?: Date | null };
 
 /** Source constant is the only production release; this exact test override exists so the on state is testable. */
 export function passwordEveryoneOn(env: NodeJS.ProcessEnv = process.env): boolean {
@@ -66,6 +66,7 @@ export function isFreshReferrerPasswordAccount(
   const email = referrerPasskeyWorkEmailSchema.safeParse(account.openId.slice("workemail_".length));
   if (!email.success || profile.workEmailDomain !== email.data.split("@")[1]) return false;
   if (isUndeliverableRecipient(email.data)) return false;
+  if (profile.workEmailBouncedAt) return false;
   const verifiedAtMs = profile.workEmailVerifiedAt?.getTime();
   if (verifiedAtMs === undefined || !Number.isFinite(verifiedAtMs) || !Number.isFinite(nowMs)) return false;
   const ageMs = nowMs - verifiedAtMs;

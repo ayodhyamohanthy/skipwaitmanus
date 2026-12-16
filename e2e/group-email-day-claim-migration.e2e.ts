@@ -148,11 +148,11 @@ const claim = (db: Connection, recipientKey: string, utcDay = DAY, claimedAt = C
 test("discovery finds exactly one nonempty group email day claim migration numbered after the newest applied file", () => {
   const { filename, filenameNumber, sql, sha256 } = migration();
   expect(filename).toMatch(/^\d{4}_group_email_day_claim\.sql$/);
-  expect(filenameNumber).toBeGreaterThanOrEqual(159);
+  expect(filenameNumber).toBeGreaterThanOrEqual(161);
   expect(sql.trim()).not.toBe("");
   expect(sql).not.toMatch(/\b(?:DROP|TRUNCATE|RENAME)\s+(?:TABLE|DATABASE|COLUMN|INDEX)\b|\bDELETE\s+FROM\b/i);
   // Published checksum in docs/plans/GROUP-plan-split.md §6.3 (D-522 row).
-  expect(sha256).toBe("4661da0e9c89d2b1bad608daf607ae1791268a63dc7c861b3643d6734eb7e9cc");
+  expect(sha256).toBe("c2697504a5040445412aa767fcb73e9cb01a64698de27b670841ca121cbf7d3e");
 });
 
 test("creates only the empty claim table, preserves 0128 and its nine tables, and replays unchanged", async () => {

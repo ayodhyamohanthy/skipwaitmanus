@@ -468,8 +468,22 @@ sha256 of its single-use notice token), `moderationAppeals` (one appeal per deci
 `moderationAppealAnswers` (one answer per appeal, with email delivery state). Additive only; no backfill;
 rollback retains the tables. Production apply, checksum, schema and readiness remain unverified.
 
-**0159 `group_email_day_claim`** — GROUP-email-day-claim (D-522), `agent/queue/group-email-day-claim`, Dec 16 2026.
-`0159_group_email_day_claim.sql` adds one empty additive table, `groupPlanEmailDayClaims`, with primary key
+**0159 `work_email_recheck`** — AUTH-password-everyone (D-494, D-529), PR #2723, Dec 16 2026.
+`0159_work_email_recheck.sql` adds two nullable `profiles` columns (`workEmailConfirmSentAt`,
+`workEmailBouncedAt`), guarded and definition-refusing. That number is reserved by open PR #2723.
+
+**0160 `request_share_publications`** — SHARE-publication-migration (D-507 §3.1.3), `agent/queue/share-publication-migration`, Dec 16 2026.
+`0160_request_share_publications.sql` adds the one empty `requestSharePublications` table: `linkId`
+(`INT UNSIGNED` PK, FK to `requestShareLinks` `ON DELETE RESTRICT ON UPDATE RESTRICT`), `companyId`
+(`INT NOT NULL`, no FK to `companies`), `publicationDigest` (`CHAR(64)` ascii_bin, length check) and
+`createdAt` (`DATETIME(3)`). Complete read-only preflight refuses any incompatible existing definition
+before DDL; apply-twice and populated replay leave rows unchanged. SHA-256
+`5973c58b345c3df453b838f92afb90d4a772885525081cc78a6512042c2ee1f8`. Real MySQL 8.0.46 proof passes
+(11/11) and the CI migration gate runs 89 applied then 0 applied with only expected schema-drift warnings.
+0134 untouched, sharing off; production apply/checksum and schema/readiness remain unverified.
+
+**0161 `group_email_day_claim`** — GROUP-email-day-claim (D-522), `agent/queue/group-email-day-claim`, Dec 17 2026.
+`0161_group_email_day_claim.sql` adds one empty additive table, `groupPlanEmailDayClaims`, with primary key
 (`recipientKey`, `utcDay`) and an index on `utcDay`: `recipientKey` is `person:<canonicalPersonId>` or
 `email:<sha256 lowercase hex of the trimmed, lowercased address>`, and `utcDay` is the application-computed
 `YYYY-MM-DD` UTC day. It stores no token, body, address or marketing field, has no foreign key and no backfill;
