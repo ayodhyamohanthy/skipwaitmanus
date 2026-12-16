@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
+import { isSourceAdmitted } from "./sourceAdmission";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -51,8 +52,15 @@ export async function fetchGreenhouseJobBoard(
   // The token is a board slug, never a URL: reject anything with URL anatomy
   // before a request is made.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(source.boardToken)) return { ok: false, reason: "invalid_input" };
-  const url = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs?content=true`;
-  const res = await fetchGuardedJobBoardJson(url, { allowedHost: GREENHOUSE_API_HOST, etag: source.etag, fetchImpl: opts.fetchImpl });
+  const board = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs`;
+  let res = await fetchGuardedJobBoardJson(`${board}?content=true`, { allowedHost: GREENHOUSE_API_HOST, etag: source.etag, fetchImpl: opts.fetchImpl });
+  // A board whose descriptions push the response past the 25 MB cap still has a readable job list: the same board
+  // without descriptions is a fraction of the size (SpaceX: 40 MB with them, 3.3 MB for the same 3,483 roles). The
+  // fallback is a different representation, so it carries no validator, and it only ever replaces a refusal with a
+  // complete list, never with a truncated one.
+  if (!res.ok && res.reason === "over_cap") {
+    res = await fetchGuardedJobBoardJson(`${board}?content=false`, { allowedHost: GREENHOUSE_API_HOST, etag: null, fetchImpl: opts.fetchImpl });
+  }
   if (!res.ok || res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
@@ -63,6 +71,8 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }

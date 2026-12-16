@@ -1,8 +1,5 @@
-// Goal /admin/flow-health (D-048-p3-admin-ops): "See where the referral flow
-// needs work." The surface is read-mostly (D-048-admin.md §3), so the one next
-// step is the re-check that runs the same two GETs the kit page makes; every
-// section, figure and wording below stays as AdminFlowHealth.tsx shows it
-// (guardrail 1). Fixtures in the tests are synthetic.
+// Goal /admin/flow-health (D-048-p3-admin-ops). Re-check only reloads the
+// aggregate reports. Domain review (D-490 A1) has its own read and action.
 import { useQuery } from "@tanstack/react-query";
 import { BarChart3, UsersRound } from "lucide-react";
 import { useAuth } from "@/_core/auth";
@@ -17,15 +14,20 @@ import { loadFlowHealth } from "./adminOpsApi";
 import { OpsMetric, OpsNote, OpsPanel, OpsTable, formatRevenueTotal } from "./goalOpsParts";
 import { GoalFlowBaselinePanel } from "./GoalFlowBaselinePanel";
 import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
+import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
-  const { isSignedIn, getToken, openSignIn } = useAuth();
+  useGoalPageTitle("adminFlowHealth");
+  const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
-  const report = useQuery({ queryKey: ["admin-flow-health"], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
+  const reach = useReachReport();
   // D-438 (switch off): its own read, so a failure here never hides or replaces the baseline above it.
   const responseTime = useAdminCompanyResponseTime();
 
@@ -45,6 +47,7 @@ export default function GoalAdminFlowHealth() {
   const revenue = report.data?.revenue;
   const recheck = () => {
     void report.refetch();
+    if (reach.enabled && reach.online) void reach.query.refetch();
     if (COMPANY_RESPONSE_TIME_ENABLED) void responseTime.refetch();
   };
 
@@ -53,7 +56,7 @@ export default function GoalAdminFlowHealth() {
       <AdminGoalHeading goalLine={GOAL_PAGE.goalLine} body={BODY} />
 
       <GoalNextStep reason="Nothing here changes a request or a payment. Re-check pulls the same aggregates again, so the picture is current before you act on it.">
-        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
+        <GoalButton variant="primary" className="mt-3" busy={report.isFetching || (reach.enabled && reach.query.isFetching) || (COMPANY_RESPONSE_TIME_ENABLED && responseTime.isFetching)} busyLabel="Re-checking…" onClick={recheck}>Re-check the flow</GoalButton>
       </GoalNextStep>
 
       {report.error ? (
@@ -73,6 +76,27 @@ export default function GoalAdminFlowHealth() {
               ? <GoalStatus status="waiting" label={`${health.funnel.waitingForCoverage} waiting for coverage`} />
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
+
+          {health.signInCodes ? (
+            <OpsPanel
+              className="mt-5"
+              title="Sign-in code step"
+              subtitle={`Last ${health.signInCodes.windowDays} days, counted from the auth events already recorded. Counts only — no address, code or link.`}
+            >
+              <div className="mt-4 grid gap-4 gdesk:grid-cols-4">
+                <OpsMetric label="Codes sent" value={String(health.signInCodes.sent)} detail="Every successful code email." />
+                <OpsMetric label="Resends" value={String(health.signInCodes.resent)} detail="Another send while the last code was live." />
+                <OpsMetric label="Codes verified" value={String(health.signInCodes.verified)} detail="Successful code checks." />
+                <OpsMetric
+                  label="Finished the step"
+                  value={health.signInCodes.completionPct === null ? "—" : `${health.signInCodes.completionPct}%`}
+                  detail={`${health.signInCodes.peopleFinished} of ${health.signInCodes.peopleSent} people who were sent a code.`}
+                />
+              </div>
+            </OpsPanel>
+          ) : null}
+
+          <UnmatchedCompanyDomains key={userId} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
 
@@ -114,6 +138,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>
@@ -124,6 +149,7 @@ export default function GoalAdminFlowHealth() {
           <p className="mt-4 text-g-meta text-g-ink-3">Privacy boundary: metrics are aggregated. Company gaps show only the need for coverage—not the people behind a request.</p>
         </>
       ) : null}
+      {reach.enabled ? <GoalReachPanel state={reach} onRetry={recheck} /> : null}
     </AdminGoalFrame>
   );
 }

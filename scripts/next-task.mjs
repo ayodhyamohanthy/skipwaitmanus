@@ -17,7 +17,8 @@
 //
 // Exit codes: 0 work to do (claimed, your own work, CEO review), 1 error,
 // 2 STOP (GitHub unreadable), 3 SYNC FIRST (your work is not on origin),
-// 4 WAIT, 5 NOTHING TO PICK, 6 requested task NOT ELIGIBLE (nothing claimed).
+// 4 WAIT, 5 NOTHING TO PICK (both only for an unnamed preview: a named session gets the CEO review
+// instead, PICKER-never-idle), 6 requested task NOT ELIGIBLE (nothing claimed).
 //
 // It reads the task list from origin/main, never a local copy, and never
 // switches branches or touches the working tree. It does read the local clone
@@ -30,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -42,6 +43,7 @@ import { MODEL_ROUTES_ENFORCED } from "./sessionPolicy.mjs";
 import { classifyTier, tierReasonPaths } from "./tierClassifyCore.mjs";
 import { classifyLocal } from "./branchHygieneCore.mjs";
 import { ROADMAP_VERSIONS, laterRowsOf } from "./nextTaskPriority.mjs";
+import { neverIdle } from "./nextTaskStandIn.mjs";
 
 // Cloud sandboxes reach GitHub only through HTTPS_PROXY, which Node's fetch
 // ignores unless NODE_USE_ENV_PROXY=1 (Node >= 22.21); without it the CI read
@@ -831,12 +833,12 @@ async function githubWrite(repo, method, path, body) {
  * and while the live release is red only its registered fix (D-376). Where GraphQL is refused (Claude Code cloud
  * sessions), the ready and auto-merge steps use the proxy's REST routes (PICKER-auto-land-cloud, D-373 (4)).
  */
-async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release }) {
+async function autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts = null }) {
   const hold = autoLandHold({ mainCi, openPrs });
   if (hold) { console.log(`auto-land: held (${hold})`); return []; }
   const releaseLine = releaseHoldLine(release);
   if (releaseLine) console.log(`auto-land: ${releaseLine}`);
-  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release });
+  const candidates = autoLandCandidates({ rows: board, tasks: doc.tasks, prCi, release, branches, prFacts });
   if (!candidates.length) { console.log("auto-land: no green task pull request waiting"); return []; }
   const rest = route => githubWrite(doc.repo, route.method, route.path, route.body);
   return runAutoLand(candidates, {
@@ -1313,6 +1315,7 @@ async function state({ withRelease = false } = {}) {
   captureDecisionRefs(effectiveDoc.tasks, refreshedRefs, register);
   // D-085: every GitHub read is known or unknown; an unknown one stops the picker instead of looking like "nothing there".
   let mainCi = { state: "unknown" }, openPrs = null, mergedHeads = null, closedFirst = null;
+  const emptyHeads = new Set();
   const prCi = new Map();
   let rateLimitErr = null;
   const noteGithubError = e => {
@@ -1332,8 +1335,15 @@ async function state({ withRelease = false } = {}) {
     const closed = await github(doc.repo, "/pulls?state=closed&sort=updated&direction=desc&per_page=100");
     closedFirst = closed;
     mergedHeads = new Map();
+    // PICKER-empty-landing: a merged pull request from an unfinished row's branch whose own commits change no file
+    // landed nothing, so it is no evidence; its head is remembered so a surviving branch at that tip is not landed.
+    const unfinished = effectiveDoc.tasks.filter(t => t.status !== "done").map(t => `/${slugOf(t.branch)}`);
     for (const p of closed) {
       if (!p.merged_at || p.head?.repo?.full_name !== doc.repo) continue;
+      if (unfinished.some(s => p.head.ref.endsWith(s)) && emptyLandingOf({ mergeSha: p.merge_commit_sha, headSha: p.head.sha }, tryGit)) {
+        emptyHeads.add(p.head.sha);
+        continue;
+      }
       if (!mergedHeads.has(p.head.ref)) mergedHeads.set(p.head.ref, new Set());
       mergedHeads.get(p.head.ref).add(p.head.sha);
     }
@@ -1394,6 +1404,8 @@ async function state({ withRelease = false } = {}) {
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
   const branches = loadBranches(effectiveDoc.tasks);
+  // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
+  for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
   const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
@@ -1575,7 +1587,7 @@ async function runCommand(args) {
   if (args.autoLand) {
     const { doc, register, later, mainCi, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, branches, reports, release } = await state({ withRelease: true });
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now: Date.now(), register, later });
-    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release });
+    await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts });
     return;
   }
   if (args.status) {
@@ -1652,12 +1664,17 @@ async function runCommand(args) {
     const avoid = avoidSetOf(args.avoid);
     const provenance = { ...loadTrustedProvenance(tryGit), git: tryGit, routeId: args.provenance };
     // PICKER-claim-task (D-353 (2)): --task restricts the pick to that one task.
-    const pick = pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) });
+    // PICKER-never-idle (owner, Dec 13 2026: "no matter what no waiting"): a WAIT or NOTHING TO PICK becomes the CEO
+    // review for a named session, with the hold it would have waited on attached (scripts/nextTaskStandIn.mjs).
+    const pick = neverIdle(
+      pickNextTask({ provenance, tasks: doc.tasks, mainCi, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, release, now, claimant: who, avoid, register, later, ...(args.task ? { only: args.task } : {}) }),
+      { claimant: who, only: args.task },
+    );
     if (args.provenance) pick.provenanceRoute = args.provenance;
     // D-085: every agent starts from the same picture — the priorities top down, green or not (in summary, D-358).
     const board = statusBoard({ tasks: doc.tasks, branches, openPrs, mergedHeads, landedEvidence, landedUnblocks, prCi, prFacts, prBehind, reports, now, register, later });
     // PICKER-auto-land (D-371): every claim first lands the green, in-sync task pull requests the board shows.
-    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release });
+    if (args.claim && attempt === 1) await autoLandFrom({ doc, mainCi, openPrs, prCi, board, release, branches, prFacts });
     if (pick.kind === "ceo") pick.board = board;
     // D-358: the short board, so the assignment below survives an agent's output cap; --status prints the full one.
     else console.log(renderBoardSummary(board));

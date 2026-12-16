@@ -26,8 +26,11 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
+import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -100,7 +103,8 @@ export type ReferrerConversationProps = {
   setDraft: (value: string) => void;
   sending: boolean;
   onSend: () => void;
-  onAccept: () => Promise<void>;
+  /** REFER-honest-vouch: the referrer's explicit answer to "How do you know this person?" (D-511). */
+  onAccept: (vouchBasis: VouchBasis) => Promise<void>;
   onPass: (reason: string, passReason: string) => Promise<void>;
   onMarkReferred: (referenceId?: string) => Promise<void>;
   onExtendReferredDeadline: () => Promise<void>;
@@ -114,10 +118,12 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
   const [pick, setPick] = useState<PassReasonCode | null>(null);
   const [confirm, setConfirm] = useState<Confirm>(null);
   const [attested, setAttested] = useState(false);
+  // A new acceptance starts unanswered; a retry after an error keeps the referrer's choice (open() resets it).
+  const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
   const [actionError, setActionError] = useState("");
-  const open = (next: Confirm) => { setActionError(""); setAttested(false); setReference(""); setPick(null); setConfirm(next); };
+  const open = (next: Confirm) => { setActionError(""); setAttested(false); setVouch(null); setReference(""); setPick(null); setConfirm(next); };
   const close = () => { setConfirm(null); setActionError(""); };
   const run = async (action: () => Promise<void>, fallback: string) => {
     setBusy(true); setActionError("");
@@ -211,6 +217,9 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
+            {!packet && role === "referrer-claimed" && accepted && request.vouchBasis ? (
+              <p className="mt-2 text-g-meta text-g-ink-2">{VOUCH_QUESTION} <span className="text-g-ink">{vouchLabel(request.vouchBasis)}</span> · only you see this answer.</p>
+            ) : null}
             {packet ? <>
               <ReferralPacket key={request.id} packet={packet} />
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
@@ -236,13 +245,14 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <div className="mt-4" role="group" aria-label="Accept this request">
                 <p className="text-g-label text-g-ink">Accept this request?</p>
                 <p className="mt-1 text-pretty text-g-meta text-g-ink-2">You’ll both see names, and you’ll get the resume.</p>
+                <VouchChoice name={`conversation-vouch-${request.id}`} value={vouch} onChange={setVouch} />
                 <label className="mt-3 flex items-start gap-3 text-g-meta text-g-ink">
                   <input type="checkbox" checked={attested} onChange={event => setAttested(event.target.checked)} className="mt-1 size-4" />
                   I’ll refer only through {company}’s official process and won’t accept anything in return.
                 </label>
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
-                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!attested ? "Confirm the official process first" : offline} onClick={() => { hapticTick(); void run(props.onAccept, "We could not accept this request"); }}>Accept</GoalButton>
+                  <GoalButton variant="outline" size="sm" busy={busy} busyLabel="Accepting…" disabledReason={!vouch ? VOUCH_CHOICE_REQUIRED : !attested ? "Confirm the official process first" : offline} onClick={() => { if (!vouch) return; const answer = vouch; hapticTick(); void run(() => props.onAccept(answer), "We could not accept this request"); }}>Accept</GoalButton>
                 </div>
               </div>
             ) : null}
@@ -360,6 +370,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <li key={message.id} className="border-b border-g-hairline py-3">
                     <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : asker}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
                     <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                    {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                   </li>
                 );
               })}
@@ -378,6 +389,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
                 </div>
                 {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
               </form>
             ) : null}
           </section>

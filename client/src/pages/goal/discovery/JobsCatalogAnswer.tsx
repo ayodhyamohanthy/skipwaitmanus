@@ -40,7 +40,7 @@ interface JobsCatalogAnswerProps {
   location: string;
   answer: CatalogAnswer;
   onRetry(): void;
-  onAsk(applyUrl: string): void;
+  onAsk(companySlug: string, applyUrl: string): void;
 }
 
 export function JobsCatalogAnswer({ query, location, answer, onRetry, onAsk }: JobsCatalogAnswerProps) {
@@ -61,7 +61,7 @@ export function JobsCatalogAnswer({ query, location, answer, onRetry, onAsk }: J
       return (
         <div>
           <p className="text-g-meta text-g-ink-2">Open roles on company careers sites.</p>
-          <UniversalSearchResults state={state} onOpenJobLink={(_slug, url) => onAsk(url)} />
+          <UniversalSearchResults state={state} onOpenJobLink={onAsk} />
         </div>
       );
     }

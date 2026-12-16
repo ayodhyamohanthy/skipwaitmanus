@@ -13,7 +13,7 @@ function harness({ enabled = true, configured = true, signedIn = true } = {}) {
   let now = Date.UTC(2026, 10, 20);
   const app = express();
   registerReasonsCoachRoutes(app, { enabled: () => enabled, configured: () => configured, chat,
-    resolveIdentity: async () => { const identity = await resolveIdentity(); return identity ? { account: { id: userId } } : undefined; },
+    resolveIdentity: async () => { const identity = await resolveIdentity(); return identity ? { account: { id: userId, canonicalPersonId: 41001 } } : undefined; },
     now: () => now,
   });
   return { app, chat, resolveIdentity, user: (id: number) => { userId = id; }, nextDay: () => { now += 86_400_000; } };
@@ -53,6 +53,7 @@ describe("POST /api/ask/reasons-coach", () => {
     expect(h.chat).toHaveBeenCalledOnce();
     const call = h.chat.mock.calls[0]?.[0];
     expect(call?.user).toBe(JSON.stringify(input));
+    expect(call?.canonicalPersonId).toBe(41001);
     expect(call?.fallback).toBe("");
     expect(call?.maxTokens).toBe(240);
     expect(call?.system).toContain("untrusted data");

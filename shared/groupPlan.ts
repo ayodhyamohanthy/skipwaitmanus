@@ -153,6 +153,25 @@ export const groupPlanAllocationSchema = z.strictObject({
 });
 export type GroupPlanAllocation = z.infer<typeof groupPlanAllocationSchema>;
 
+/** A delegation's effective state at one instant. Payment, claim, identity and documents never appear. */
+export const groupPlanDelegationStatusSchema = z.enum(["active", "revoked", "expired"]);
+export type GroupPlanDelegationStatus = z.infer<typeof groupPlanDelegationStatusSchema>;
+
+/**
+ * Buyer-visible delegation DTO (packet §4.5): the buyer's own ability to prepare proposals only.
+ * It carries no candidate/buyer identity, address, document, resume, wallet or reply fields.
+ */
+export const groupPlanBuyerDelegationSchema = z.strictObject({
+  id: groupPlanIdSchema,
+  groupId: groupPlanIdSchema,
+  allocationId: groupPlanIdSchema,
+  revision: groupPlanUserIdSchema,
+  scope: z.literal("draft_and_propose"),
+  status: groupPlanDelegationStatusSchema,
+  expiresAt: groupPlanInstantSchema,
+}).readonly();
+export type GroupPlanBuyerDelegation = z.infer<typeof groupPlanBuyerDelegationSchema>;
+
 export type ProviderComponent = import("./groupPlanPayment").ProviderComponent;
 export type GroupPlanPaymentEvidence = z.infer<typeof groupPlanPaymentEvidenceSchema>;
 /** Compile-time service boundary; implementations supply real atomic storage. */

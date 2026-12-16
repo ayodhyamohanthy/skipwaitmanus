@@ -50,6 +50,7 @@ async function resetDatabase(db, { drop }) {
   const connection = await mysql.createConnection({ host: db.host, port: db.port, user: db.user, password: db.password });
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
+    // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
     await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
   } finally { await connection.end(); }
 }
@@ -99,6 +100,7 @@ function referenceDatabase(db) {
 export const DEPLOY_OWNED_TABLES = Object.freeze([
   "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
   "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
+  "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
 ]);
 
 async function dropDeployOwnedTables(db) {

@@ -71,6 +71,34 @@ it("keeps the referrer passkey test override out of deployment configuration", (
   }
 });
 
+describe("One Tap config contract", () => {
+  it("declares a blank public audience and forwards it to the API container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    const values = [...example.matchAll(/^VITE_GOOGLE_ONE_TAP_CLIENT_ID=(.*)$/gm)].map(match => match[1]);
+    expect(values).toEqual([""]);
+    expect(workerPassthroughKeys()).toContain("VITE_GOOGLE_ONE_TAP_CLIENT_ID");
+  });
+
+  it("builds the browser with only the public repository variable", () => {
+    const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+    const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+    const values = [...build.matchAll(/^\s+VITE_GOOGLE_ONE_TAP_CLIENT_ID:\s*(.+)$/gm)].map(match => match[1].trim());
+    expect(values).toEqual(["${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}"]);
+  });
+
+  it("keeps server aliases and prompt activation out of environment config", () => {
+    const example = exampleKeys();
+    const forwarded = workerPassthroughKeys();
+    const deployed = [".github/workflows/deploy-pages.yml", "wrangler.jsonc", "wrangler.toml"]
+      .map(file => readFileSync(join(ROOT, file), "utf8"));
+    for (const key of ["GOOGLE_ONE_TAP_CLIENT_ID", "DEVICE_AUTO_PROMPT_ENABLED", "VITE_DEVICE_AUTO_PROMPT_ENABLED"]) {
+      expect(example.has(key)).toBe(false);
+      expect(forwarded).not.toContain(key);
+      for (const config of deployed) expect(config).not.toMatch(new RegExp(`\\b${key}\\b`));
+    }
+  });
+});
+
 // Ambient toolchain keys that are never application config.
 const AMBIENT = /^(CI|GITHUB_|NPM_|PATH|HOME|PWD|SHELL|TERM|LANG|TZ|VITEST_|NODE_OPTIONS|DOTENV_)/;
 
@@ -214,7 +242,7 @@ describe("config contract", () => {
   it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
     const example = exampleKeys();
     const forwarded = new Set(workerPassthroughKeys());
-    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD"]) {
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_ADMIN_PASSWORD"]) {
       expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
       expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
     }
@@ -252,5 +280,50 @@ describe("config contract", () => {
     // key that reuses the name, so it is a defect too.
     const stale = [...platformOwned.keys()].filter(key => !env.has(key)).sort();
     expect(stale, `allowlisted keys nothing reads any more (drop them): ${stale.join(", ")}`).toEqual([]);
+  });
+});
+
+// QA-sandbox-email-transport (D-516/D-482): the protected namespace is server routing configuration wired
+// through the release secrets path to the container; the Testmail API key is Actions-only.
+describe("sandbox email transport config contract (D-516)", () => {
+  it("declares both Testmail names blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^TESTMAIL_NAMESPACE=$/m);
+    expect(example).toMatch(/^TESTMAIL_API_KEY=$/m);
+  });
+
+  it("forwards only TESTMAIL_NAMESPACE to the API container", () => {
+    const forwarded = workerPassthroughKeys();
+    expect(forwarded).toContain("TESTMAIL_NAMESPACE");
+    expect(forwarded).not.toContain("TESTMAIL_API_KEY");
+  });
+
+  it("passes the namespace through the deploy workflow and never names the API key there", () => {
+    const workflow = readFileSync(join(ROOT, ".github/workflows/deploy-api.yml"), "utf8");
+    expect(workflow).toContain("TESTMAIL_NAMESPACE: ${{ secrets.TESTMAIL_NAMESPACE }}");
+    expect(workflow).not.toMatch(/\bTESTMAIL_API_KEY\b/);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain("TESTMAIL_API_KEY");
+    }
+  });
+});
+
+// PUSH-backend (D-427/D-435): the three push keys are blank server contracts forwarded to the container;
+// every one stays out of client builds and Wrangler vars until the release provisions them.
+describe("browser push config contract", () => {
+  const keys = ["PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY"];
+  it("declares each push key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+  });
+  it("forwards each push key to the API container only", () => {
+    const forwarded = workerPassthroughKeys();
+    for (const key of keys) {
+      expect(forwarded).toContain(key);
+      expect(key.startsWith("VITE_")).toBe(false);
+      for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+        expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+      }
+    }
   });
 });

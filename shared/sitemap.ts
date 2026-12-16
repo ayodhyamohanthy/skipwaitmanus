@@ -16,6 +16,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/plans", changefreq: "weekly", priority: "0.6" },
   { path: "/pricing", changefreq: "weekly", priority: "0.6" },
   { path: "/referrer", changefreq: "weekly", priority: "0.6" },
+  { path: "/refer", changefreq: "monthly", priority: "0.6" },
   { path: "/employer", changefreq: "monthly", priority: "0.4" },
   { path: "/what-is-skipwait", changefreq: "monthly", priority: "0.8" },
   { path: "/for-employees", changefreq: "monthly", priority: "0.6" },
@@ -49,6 +50,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/cancellations", changefreq: "monthly", priority: "0.3" },
   { path: "/shipping", changefreq: "monthly", priority: "0.3" },
   { path: "/support", changefreq: "monthly", priority: "0.3" },
+  { path: "/status", changefreq: "hourly", priority: "0.3" },
 ];
 
 export type SitemapEntry = { loc: string; changefreq: string; priority: string; lastmod?: string };
@@ -66,12 +68,13 @@ export function buildSitemapXml(entries: SitemapEntry[], liveNote: string): stri
 }
 
 /** Job detail entries; only URLs with a numeric id, lastmod when the row has one. */
-export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null }>): SitemapEntry[] {
+export function jobSitemapEntries(origin: string, jobs: Array<{ id?: number; updatedAt?: string | Date | null; lastmod?: string | null }>): SitemapEntry[] {
   const entries: SitemapEntry[] = [];
   for (const job of jobs) {
     if (typeof job.id !== "number") continue;
     const entry: SitemapEntry = { loc: `${origin}/jobs?job=${job.id}`, changefreq: "weekly", priority: "0.6" };
-    const updatedAt = job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null;
+    // `lastmod` comes from the catalog read as YYYY-MM-DD; `updatedAt` is the older shape.
+    const updatedAt = job.lastmod ?? (job.updatedAt instanceof Date ? job.updatedAt.toISOString() : typeof job.updatedAt === "string" ? job.updatedAt : null);
     if (updatedAt && /^\d{4}-\d{2}-\d{2}/.test(updatedAt)) entry.lastmod = updatedAt.slice(0, 10);
     entries.push(entry);
   }

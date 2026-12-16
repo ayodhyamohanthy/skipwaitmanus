@@ -7,6 +7,7 @@ import type { GroupPlanOrder, GroupPlanAllocation, SendApproval } from "../share
 import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../shared/feedback";
 import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
 import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
+import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "../shared/opportunityAskRules";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -161,6 +162,21 @@ const continuityAsciiSubject = customType<{ data: string; driverData: string }>(
 const continuityUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 255 | 320 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
 });
+
+// 0135: session-chain revocations are additive storage. Readiness checks the
+// exact deployed contract; startup reconciliation never creates or alters it.
+export const sessionRevocations = mysqlTable("sessionRevocations", {
+  sessionChainId: continuityAsciiChar("sessionChainId", { length: 36 }).notNull().primaryKey(),
+  userId: int("userId").notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }).notNull(),
+  reason: mysqlEnum("reason", ["logout"]).notNull(),
+}, table => [
+  index("session_revocations_user_idx").on(table.userId),
+  foreignKey({ name: "session_revocations_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("session_revocations_user_ck", sql`userId > 0`),
+  check("session_revocations_uuid_ck", sql`REGEXP_LIKE(sessionChainId, '^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$', 'c')`),
+  check("session_revocations_reason_ck", sql`reason = 'logout'`),
+]);
 
 export const identityEmailOwners = mysqlTable("identityEmailOwners", {
   normalizedVerifiedEmail: continuityUtf8Varchar("normalizedVerifiedEmail", { length: 320 }).notNull().primaryKey(),
@@ -471,6 +487,15 @@ export const companyDomains = mysqlTable("companyDomains", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("company_domains_domain_unique").on(table.domain), index("company_domains_company_idx").on(table.companyId)]);
 
+// EXPLORE-clean-slugs (0149): a retired company slug keeps resolving to its company, so an address
+// that was public once still lands on the page. Written only by the slug rename migration; read by
+// the /explore/:slug redirect. `retiredSlug` is the whole key: one company may retire several.
+export const companySlugAliases = mysqlTable("companySlugAliases", {
+  retiredSlug: varchar("retiredSlug", { length: 64 }).primaryKey(),
+  companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
+  createdAt: timestamp("createdAt", { fsp: 3 }).defaultNow().notNull(),
+}, table => [index("company_slug_aliases_company_idx").on(table.companyId)]);
+
 // D-099 slice A (D-374, 0127): one current, sourced referral-bonus figure per
 // company, entered by an admin who read it on the employer's own site. The
 // employer sets and pays its own programme; skipwait.me never pays referrers
@@ -533,6 +558,24 @@ export const companyJobSources = mysqlTable("companyJobSources", {
  */
 export const CATALOG_JOB_TEXT_LIMITS = { externalId: 190, title: 300, rawLocation: 300, department: 200, applyUrl: 2048 } as const;
 
+// JOBS-search-scale-migration (0155): the search mirror keeps the migrated ASCII token columns explicit.
+// Drizzle 0.45.2 cannot express MySQL FULLTEXT with its index builder, so the title FULLTEXT index is
+// exported as explicit metadata below and validated by server/schemaReconcile; it is never replaced by a
+// BTREE index under the same name or an invalid `.using("fulltext")`.
+const catalogJobEmploymentType = customType<{ data: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "unknown"; driverData: string }>({
+  dataType: () => "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const catalogJobSalaryPeriod = customType<{ data: "year" | "month" | "day" | "hour"; driverData: string }>({
+  dataType: () => "ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const catalogJobAsciiChar = customType<{ data: string; driverData: string; config: { length: 3 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const CATALOG_JOB_TITLE_FULLTEXT_INDEX = {
+  table: "catalogJobs", name: "catalog_jobs_title_fulltext", type: "FULLTEXT", columns: ["title"], nonUnique: true, visible: true,
+} as const;
+
 export const catalogJobs = mysqlTable("catalogJobs", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
@@ -553,7 +596,14 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
   closedAt: timestamp("closedAt"),
-}, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level)]);
+  // JOBS-search-scale-migration 0155: nullable, no default; legacy rows stay NULL.
+  employmentType: catalogJobEmploymentType("employmentType"),
+  salaryMin: int("salaryMin"),
+  salaryMax: int("salaryMax"),
+  salaryCurrency: catalogJobAsciiChar("salaryCurrency", { length: 3 }),
+  salaryPeriod: catalogJobSalaryPeriod("salaryPeriod"),
+  dedupeKey: catalogJobAsciiChar("dedupeKey", { length: 64 }),
+}, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level), index("catalog_jobs_dedupe_idx").on(table.dedupeKey)]);
 
 // SEO-company-migration 0133: durable, public-only company snapshot inventory.
 // The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
@@ -955,6 +1005,10 @@ export const companyOpportunities = mysqlTable("companyOpportunities", {
   expiresAt: timestamp("expiresAt").notNull(),
   // D-022: the poster chose to show their first name (never the last name).
   showPosterFirstName: boolean("showPosterFirstName").default(false).notNull(),
+  // RULES-referrer-posts (D-517, 0154): up to five rules the poster asks a seeker to follow, and the
+  // version digest of those ordered rules. NULL keeps today's D-022 flow exactly.
+  askRules: json("askRules").$type<OpportunityAskRules>(),
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   // Sponsored Role Engine: paid placement window + tier. NULL while organic.
   sponsoredUntil: timestamp("sponsoredUntil"),
   sponsoredTier: mysqlEnum("sponsoredTier", ["standard", "featured", "spotlight"]),
@@ -1054,6 +1108,19 @@ export const employerTalentIntroRequests = mysqlTable("employerTalentIntroReques
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("employer_talent_intro_pair_unique").on(table.employerUserId, table.seekerProfileUserId)]);
 
+// AUDIT-talent-own-employer (D-490 B6, 0156): a seeker's "hide me from" list for anonymous talent discovery.
+// One row per seeker per company key; the key is `c:<companyId>` for a directory company, else `d:<domain>` or
+// `n:<normalised name>` so a company outside the directory still hides by its own domain or name.
+export const seekerTalentHides = mysqlTable("seekerTalentHides", {
+  id: int("id").autoincrement().primaryKey(),
+  seekerUserId: int("seekerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  companyId: int("companyId").references(() => companies.id, { onDelete: "restrict" }),
+  companyKey: varchar("companyKey", { length: 255 }).notNull(),
+  companyName: varchar("companyName", { length: 160 }).notNull(),
+  companyDomain: varchar("companyDomain", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [uniqueIndex("seeker_talent_hides_seeker_company_unique").on(table.seekerUserId, table.companyKey), index("seeker_talent_hides_company_idx").on(table.companyId)]);
+
 // Contextual High-Intent Partner Modules: admin-curated third-party tooling
 // slots rendered inside seeker-facing role feeds.
 export const partnerModules = mysqlTable("partnerModules", {
@@ -1099,6 +1166,11 @@ export const referralRequests = mysqlTable("referralRequests", {
   opportunityId: int("opportunityId").references(() => companyOpportunities.id, { onDelete: "set null" }),
   firstLookReferrerId: int("firstLookReferrerId").references(() => users.id, { onDelete: "set null" }),
   firstLookUntil: timestamp("firstLookUntil"),
+  // RULES-referrer-posts (D-517, 0154): the rules version the seeker answered, their answer for each
+  // rule on the post, and the rule index a decline named (NULL for "Not a fit for this role").
+  askRulesVersion: varchar("askRulesVersion", { length: 64 }),
+  askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
+  declineRuleIndex: tinyint("declineRuleIndex"),
   // D-034/D-047/D-061 (migration 0095): when an available referrer could first
   // see the ask (starts the 7-day clock; null while it waits for coverage), and
   // when coverage opened but the seeker had no credit, so the ask is held
@@ -1107,7 +1179,7 @@ export const referralRequests = mysqlTable("referralRequests", {
   coverageHeldAt: timestamp("coverageHeldAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey)]);
+}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),
@@ -1120,6 +1192,10 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   resultingRevision: int("resultingRevision").notNull(),
   // Optional portal reference recorded on mark-as-referred (queue task 16).
   referenceId: varchar("referenceId", { length: 64 }),
+  // REFER-honest-vouch (0148, D-511): the accepting referrer's answer to "How do you know this person?" on a
+  // genuine pending -> approved acceptance (shared/referralVouch.ts admits known_work | profile_match). NULL is
+  // unanswered: every older event, and every non-acceptance event.
+  vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
 
@@ -2456,7 +2532,7 @@ export const groupPlanSendApprovals = mysqlTable("groupPlanSendApprovals", {
 const feedbackAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
   dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
-const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 512 }; configRequired: true }>({
+const feedbackAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 24 | 64 | 256 | 512 | 2048 }; configRequired: true }>({
   dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
 });
 const feedbackUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 320 | 1000 }; configRequired: true }>({
@@ -2573,6 +2649,39 @@ export const feedbackScreenshotUploads = mysqlTable("feedbackScreenshotUploads",
     AND (deletedAt IS NULL OR deletedAt >= deletePendingAt AND deletedAt <= updatedAt)`),
 ]);
 
+// FEEDBACK-upload-settlement-migration (0152): one retained multipart receipt per upload.
+// Parent-key equality and immutable admission/terminal transitions are lock-owned runtime rules.
+const feedbackTerminalEvidenceColumn = customType<{ data: "completed" | "no_such_upload" | "never_admitted"; driverData: string }>({
+  dataType: () => "ENUM('completed','no_such_upload','never_admitted') CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci",
+});
+export const feedbackScreenshotOperations = mysqlTable("feedbackScreenshotOperations", {
+  uploadId: feedbackAsciiChar("uploadId", { length: 36 }).notNull().primaryKey(),
+  objectKey: feedbackAsciiVarchar("objectKey", { length: 512 }).notNull(),
+  payloadHash: feedbackAsciiChar("payloadHash", { length: 64 }).notNull(),
+  providerUploadId: feedbackAsciiVarchar("providerUploadId", { length: 2048 }),
+  partETag: feedbackAsciiVarchar("partETag", { length: 256 }),
+  terminalEvidence: feedbackTerminalEvidenceColumn("terminalEvidence"),
+  terminalAt: datetime("terminalAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3)`).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).default(sql`CURRENT_TIMESTAMP(3) ON UPDATE CURRENT_TIMESTAMP(3)`).notNull(),
+}, table => [
+  uniqueIndex("feedback_operation_object_key_unique").on(table.objectKey),
+  foreignKey({ name: "feedback_operation_upload_fk", columns: [table.uploadId], foreignColumns: [feedbackScreenshotUploads.uploadId] }).onDelete("restrict"),
+  check("feedback_operation_uuid_ck", sql`REGEXP_LIKE(uploadId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
+  check("feedback_operation_hash_ck", sql`REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
+  check("feedback_operation_key_ck", sql`REGEXP_LIKE(objectKey, CONCAT(_ascii'^feedback-screenshots/[0-9]{4}-(0[1-9]|1[0-2])/', uploadId, _ascii'_[0-9a-f]{8}[.](png|jpg|webp)$'), 'c')
+    AND REGEXP_LIKE(objectKey, _ascii'[^ -~]', 'c') = 0`),
+  // A negative character class also rejects a trailing newline; preserve printable spaces/quotes.
+  check("feedback_operation_opaque_ck", sql`(providerUploadId IS NULL OR (CHAR_LENGTH(providerUploadId) BETWEEN 1 AND 2048 AND REGEXP_LIKE(providerUploadId, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR (CHAR_LENGTH(partETag) BETWEEN 1 AND 256 AND REGEXP_LIKE(partETag, _ascii'[^ -~]', 'c') = 0))
+    AND (partETag IS NULL OR providerUploadId IS NOT NULL)`),
+  check("feedback_operation_terminal_ck", sql`(terminalEvidence IS NULL) = (terminalAt IS NULL)
+    AND (terminalEvidence IS NULL OR (terminalEvidence = 'completed' AND providerUploadId IS NOT NULL AND partETag IS NOT NULL)
+      OR (terminalEvidence = 'no_such_upload' AND providerUploadId IS NOT NULL)
+      OR (terminalEvidence = 'never_admitted' AND providerUploadId IS NULL AND partETag IS NULL))`),
+  check("feedback_operation_time_ck", sql`updatedAt >= createdAt AND (terminalAt IS NULL OR terminalAt >= createdAt AND terminalAt <= updatedAt)`),
+]);
+
 // One immutable result per admin write, including older writes retried after later triage.
 export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
   clientRequestId: feedbackAsciiChar("clientRequestId", { length: 36 }).notNull().primaryKey(),
@@ -2589,4 +2698,192 @@ export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
   check("feedback_status_write_uuid_ck", sql`REGEXP_LIKE(clientRequestId, '^([0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c')`),
   check("feedback_status_write_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
   check("feedback_status_write_reviewer_ck", sql`reviewedByUserId > 0`),
+]);
+
+// AUDIT-appeal-path (D-490 B9, 0157): the Guidelines' 14-day appeal path. One enforcement decision
+// (warning, restriction, suspension or ban) mints one single-use notice token (only its sha256 is kept);
+// one appeal may be submitted per decision inside the 14-day window; one immutable answer (upheld or
+// overturned) is recorded per appeal and emailed once to the person. Additive, empty tables.
+export const moderationDecisions = mysqlTable("moderationDecisions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  kind: mysqlEnum("kind", ["warning", "restriction", "suspension", "ban"]).notNull(),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  issuedByUserId: int("issuedByUserId").references(() => users.id, { onDelete: "set null" }),
+  issuedAt: timestamp("issuedAt").notNull(),
+  appealDeadlineAt: timestamp("appealDeadlineAt").notNull(),
+  noticeTokenHash: varchar("noticeTokenHash", { length: 64 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_decisions_notice_token_unique").on(table.noticeTokenHash),
+  index("moderation_decisions_user_idx").on(table.userId, table.issuedAt),
+  index("moderation_decisions_report_idx").on(table.reportId),
+  index("moderation_decisions_issuer_idx").on(table.issuedByUserId),
+]);
+
+export const moderationAppeals = mysqlTable("moderationAppeals", {
+  id: int("id").autoincrement().primaryKey(),
+  decisionId: int("decisionId").notNull().references(() => moderationDecisions.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  statement: text("statement").notNull(),
+  submittedAt: timestamp("submittedAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeals_decision_unique").on(table.decisionId),
+  index("moderation_appeals_user_idx").on(table.userId, table.submittedAt),
+]);
+
+export const moderationAppealAnswers = mysqlTable("moderationAppealAnswers", {
+  id: int("id").autoincrement().primaryKey(),
+  appealId: int("appealId").notNull().references(() => moderationAppeals.id, { onDelete: "cascade" }),
+  outcome: mysqlEnum("outcome", ["upheld", "overturned"]).notNull(),
+  note: varchar("note", { length: 500 }).notNull(),
+  answeredByUserId: int("answeredByUserId").references(() => users.id, { onDelete: "set null" }),
+  answeredAt: timestamp("answeredAt").notNull(),
+  emailStatus: varchar("emailStatus", { length: 16 }).default("pending").notNull(),
+  emailedAt: timestamp("emailedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeal_answers_appeal_unique").on(table.appealId),
+  index("moderation_appeal_answers_answered_idx").on(table.answeredAt),
+  index("moderation_appeal_answers_reviewer_idx").on(table.answeredByUserId),
+]);
+
+// PUSH-backend (D-427/D-435, 0143): four additive tables for optional browser push, exactly the
+// locked blueprint in shared/pushNotificationStorage.ts and docs/plans/PUSH-notifications.md §4.4.
+// Endpoint capability material is encrypted at rest; no raw endpoint, payload or notification body is stored.
+const pushAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const pushAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 100 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const pushEnvelope = customType<{ data: Buffer; driverData: Buffer }>({ dataType: () => "varbinary(4096)" });
+const pushSubscriptionState = customType<{ data: "active" | "revoked"; driverData: string }>({
+  dataType: () => "ENUM('active','revoked') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const pushEventKind = customType<{ data: "referrer_request" | "referrer_released" | "seeker_accepted" | "seeker_referred" | "seeker_reopened" | "seeker_held" | "seeker_delivered" | "seeker_reconfirm"; driverData: string }>({
+  dataType: () => "ENUM('referrer_request','referrer_released','seeker_accepted','seeker_referred','seeker_reopened','seeker_held','seeker_delivered','seeker_reconfirm') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const pushEventState = customType<{ data: "pending" | "admitted" | "suppressed" | "expired"; driverData: string }>({
+  dataType: () => "ENUM('pending','admitted','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const pushDeliveryState = customType<{ data: "pending" | "leased" | "submitting" | "accepted" | "unknown" | "rejected" | "suppressed" | "expired"; driverData: string }>({
+  dataType: () => "ENUM('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const pushProviderOutcome = customType<{ data: "accepted" | "unknown" | "rejected" | "endpoint_gone" | "retryable_rejection"; driverData: string }>({
+  dataType: () => "ENUM('accepted','unknown','rejected','endpoint_gone','retryable_rejection') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const webPushRecipients = mysqlTable("webPushRecipients", {
+  canonicalPersonId: int("canonicalPersonId").notNull().primaryKey(),
+  generation: bigint("generation", { mode: "number", unsigned: true }).notNull().default(sql`1`),
+  lastAdmittedAt: datetime("lastAdmittedAt", { mode: "date", fsp: 3 }),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "web_push_recipients_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("web_push_recipients_generation_ck", sql`generation BETWEEN 1 AND 9007199254740991`),
+]);
+
+export const webPushSubscriptions = mysqlTable("webPushSubscriptions", {
+  id: pushAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  sessionChainId: pushAsciiChar("sessionChainId", { length: 36 }).notNull(),
+  installationId: pushAsciiChar("installationId", { length: 36 }).notNull(),
+  endpointDigest: pushAsciiChar("endpointDigest", { length: 64 }).notNull(),
+  encryptedEndpointEnvelope: pushEnvelope("encryptedEndpointEnvelope"),
+  encryptionKeyFingerprint: pushAsciiChar("encryptionKeyFingerprint", { length: 64 }),
+  generation: bigint("generation", { mode: "number", unsigned: true }).notNull().default(sql`1`),
+  state: pushSubscriptionState("state").notNull(),
+  consentVersion: smallint("consentVersion", { unsigned: true }).notNull(),
+  consentedAt: datetime("consentedAt", { mode: "date", fsp: 3 }).notNull(),
+  confirmedAt: datetime("confirmedAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+  timeZone: pushAsciiVarchar("timeZone", { length: 100 }).notNull(),
+  quietStartMinute: smallint("quietStartMinute", { unsigned: true }).notNull().default(1320),
+  quietEndMinute: smallint("quietEndMinute", { unsigned: true }).notNull().default(480),
+  lastOperationId: pushAsciiChar("lastOperationId", { length: 36 }),
+  lastOperationDigest: pushAsciiChar("lastOperationDigest", { length: 64 }),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("web_push_subscriptions_endpoint_digest_unique").on(table.endpointDigest),
+  uniqueIndex("web_push_subscriptions_person_chain_install_unique").on(table.canonicalPersonId, table.sessionChainId, table.installationId),
+  index("web_push_subscriptions_person_state_idx").on(table.canonicalPersonId, table.state),
+  index("web_push_subscriptions_expiry_idx").on(table.expiresAt, table.id),
+  index("web_push_subscriptions_user_idx").on(table.recipientUserId),
+  foreignKey({ name: "web_push_subscriptions_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "web_push_subscriptions_user_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("web_push_subscriptions_generation_ck", sql`generation BETWEEN 1 AND 9007199254740991`),
+  check("web_push_subscriptions_quiet_hours_ck", sql`quietStartMinute BETWEEN 0 AND 1439 AND quietEndMinute BETWEEN 0 AND 1439 AND quietStartMinute <> quietEndMinute`),
+  check("web_push_subscriptions_active_consent_ck", sql`consentVersion > 0 AND consentedAt IS NOT NULL AND ((encryptedEndpointEnvelope IS NULL AND encryptionKeyFingerprint IS NULL AND state = 'revoked') OR (encryptedEndpointEnvelope IS NOT NULL AND encryptionKeyFingerprint IS NOT NULL AND state = 'active' AND confirmedAt IS NOT NULL))`),
+  check("web_push_subscriptions_operation_pair_ck", sql`(lastOperationId IS NULL) = (lastOperationDigest IS NULL)`),
+  check("web_push_subscriptions_enum_ck", sql`state IN ('active','revoked')`),
+]);
+
+export const webPushEvents = mysqlTable("webPushEvents", {
+  id: pushAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  notificationId: int("notificationId").notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  recipientUserId: int("recipientUserId").notNull(),
+  kind: pushEventKind("kind").notNull(),
+  requestId: int("requestId"),
+  requestRevision: int("requestRevision"),
+  companyId: int("companyId"),
+  employmentEpoch: int("employmentEpoch", { unsigned: true }),
+  state: pushEventState("state").notNull(),
+  admittedAt: datetime("admittedAt", { mode: "date", fsp: 3 }),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+  outcome: customType<{ data: "admitted" | "suppressed" | "expired"; driverData: string }>({
+    dataType: () => "ENUM('admitted','suppressed','expired') CHARACTER SET ascii COLLATE ascii_bin",
+  })("outcome"),
+}, table => [
+  uniqueIndex("web_push_events_notification_person_unique").on(table.notificationId, table.canonicalPersonId),
+  index("web_push_events_person_admitted_idx").on(table.canonicalPersonId, table.admittedAt, table.id),
+  index("web_push_events_state_created_idx").on(table.state, table.createdAt, table.id),
+  index("web_push_events_user_idx").on(table.recipientUserId),
+  index("web_push_events_request_idx").on(table.requestId),
+  index("web_push_events_company_idx").on(table.companyId),
+  foreignKey({ name: "web_push_events_notification_fk", columns: [table.notificationId], foreignColumns: [notifications.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "web_push_events_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "web_push_events_user_fk", columns: [table.recipientUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "web_push_events_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "web_push_events_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("web_push_events_ids_ck", sql`notificationId > 0 AND canonicalPersonId > 0 AND recipientUserId > 0 AND (requestId IS NULL OR requestId > 0) AND (companyId IS NULL OR companyId > 0)`),
+  check("web_push_events_employment_ck", sql`(kind IN ('referrer_request','referrer_released') AND companyId IS NOT NULL AND employmentEpoch IS NOT NULL AND employmentEpoch BETWEEN 0 AND 4294967295) OR (kind NOT IN ('referrer_request','referrer_released') AND employmentEpoch IS NULL)`),
+  check("web_push_events_admission_ck", sql`expiresAt > createdAt AND ((state = 'pending' AND outcome IS NULL AND admittedAt IS NULL) OR (state = 'admitted' AND outcome IS NOT NULL AND outcome = 'admitted' AND admittedAt IS NOT NULL) OR (state IN ('suppressed','expired') AND outcome IS NOT NULL AND outcome = state AND admittedAt IS NULL))`),
+  check("web_push_events_enum_ck", sql`kind IN ('referrer_request','referrer_released','seeker_accepted','seeker_referred','seeker_reopened','seeker_held','seeker_delivered','seeker_reconfirm') AND state IN ('pending','admitted','suppressed','expired') AND (outcome IS NULL OR outcome IN ('admitted','suppressed','expired'))`),
+]);
+
+export const webPushDeliveries = mysqlTable("webPushDeliveries", {
+  id: pushAsciiChar("id", { length: 36 }).notNull().primaryKey(),
+  eventId: pushAsciiChar("eventId", { length: 36 }).notNull(),
+  subscriptionId: pushAsciiChar("subscriptionId", { length: 36 }).notNull(),
+  bindingGeneration: bigint("bindingGeneration", { mode: "number", unsigned: true }).notNull(),
+  state: pushDeliveryState("state").notNull(),
+  attemptCount: tinyint("attemptCount", { unsigned: true }).notNull().default(0),
+  nextAttemptAt: datetime("nextAttemptAt", { mode: "date", fsp: 3 }).notNull(),
+  leaseId: pushAsciiChar("leaseId", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { mode: "date", fsp: 3 }),
+  submissionAt: datetime("submissionAt", { mode: "date", fsp: 3 }),
+  terminalAt: datetime("terminalAt", { mode: "date", fsp: 3 }),
+  providerOutcome: pushProviderOutcome("providerOutcome"),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("web_push_deliveries_event_binding_unique").on(table.eventId, table.subscriptionId, table.bindingGeneration),
+  index("web_push_deliveries_claim_idx").on(table.state, table.nextAttemptAt, table.id),
+  index("web_push_deliveries_subscription_idx").on(table.subscriptionId),
+  foreignKey({ name: "web_push_deliveries_event_fk", columns: [table.eventId], foreignColumns: [webPushEvents.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "web_push_deliveries_subscription_fk", columns: [table.subscriptionId], foreignColumns: [webPushSubscriptions.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("web_push_deliveries_attempts_ck", sql`bindingGeneration BETWEEN 1 AND 9007199254740991 AND attemptCount BETWEEN 0 AND 3 AND ((state = 'pending' AND attemptCount = 0) OR (state IN ('leased','submitting','accepted','unknown','rejected') AND attemptCount >= 1) OR state IN ('suppressed','expired'))`),
+  check("web_push_deliveries_lease_ck", sql`((state IN ('leased','submitting')) AND leaseId IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR ((state NOT IN ('leased','submitting')) AND leaseId IS NULL AND leaseExpiresAt IS NULL)`),
+  check("web_push_deliveries_terminal_ck", sql`((state IN ('pending','leased','submitting') AND terminalAt IS NULL) OR (state IN ('accepted','unknown','suppressed','expired') AND terminalAt IS NOT NULL) OR (state = 'rejected' AND (terminalAt IS NOT NULL OR (providerOutcome IS NOT NULL AND providerOutcome = 'retryable_rejection' AND attemptCount < 3 AND terminalAt IS NULL)))) AND ((state IN ('submitting','accepted','unknown','rejected')) = (submissionAt IS NOT NULL))`),
+  check("web_push_deliveries_outcome_ck", sql`(state IN ('pending','submitting','suppressed','expired') AND providerOutcome IS NULL) OR (state = 'leased' AND ((attemptCount = 1 AND providerOutcome IS NULL) OR (attemptCount > 1 AND providerOutcome IS NOT NULL AND providerOutcome = 'retryable_rejection'))) OR (state IN ('accepted','unknown') AND providerOutcome IS NOT NULL AND providerOutcome = state) OR (state = 'rejected' AND providerOutcome IS NOT NULL AND providerOutcome IN ('rejected','endpoint_gone','retryable_rejection'))`),
+  check("web_push_deliveries_time_ck", sql`updatedAt >= createdAt AND nextAttemptAt >= createdAt AND (leaseExpiresAt IS NULL OR leaseExpiresAt > createdAt) AND (submissionAt IS NULL OR submissionAt >= createdAt) AND (terminalAt IS NULL OR (terminalAt >= createdAt AND (submissionAt IS NULL OR terminalAt >= submissionAt)))`),
+  check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
 ]);
