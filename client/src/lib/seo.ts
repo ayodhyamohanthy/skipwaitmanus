@@ -26,6 +26,16 @@ function renameBrand(title: string) {
 }
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
+// A page that sets its own title bumps this counter. The goal shell reads it
+// while rendering and only falls back to its page name when the page did not
+// write a title in the same commit (WCAG 2.4.2: every page names itself).
+let titleWriteVersion = 0;
+
+/** The current title-write version; read by the shell before children's effects run. */
+export function seoTitleVersion(): number {
+  return titleWriteVersion;
+}
+
 export interface SeoInput {
   title?: string;
   fullTitle?: string;
@@ -78,6 +88,36 @@ function upsertCanonical(href: string) {
   link.href = href;
 }
 
+function pageTitle(title: string): string {
+  return renameBrand(title ? `${title}${suffix()}` : `${hostBrand()} — Job Referrals`);
+}
+
+/**
+ * Sets the browser title for a page that is not in the public route registry
+ * (signed-in screens, private landings). It writes only the title and its
+ * share copy, never a canonical URL, and records the write so the shell's
+ * fallback title does not replace it.
+ */
+export function applyPageTitle(title: string) {
+  if (typeof document === "undefined") return;
+  const value = pageTitle(title);
+  document.title = value;
+  upsertMeta("property", "og:title", value);
+  titleWriteVersion += 1;
+}
+
+/**
+ * The goal shell's fallback title, applied only when no page set its own title
+ * during this commit (`versionAtRender` is read by the shell before children's
+ * effects run). A bare brand fallback ("skipwait.me") is left alone.
+ */
+export function applyShellTitle(pageName: string, versionAtRender: number) {
+  if (typeof document === "undefined") return;
+  if (titleWriteVersion !== versionAtRender) return;
+  if (!pageName || pageName === "skipwait.me") return;
+  applyPageTitle(pageName);
+}
+
 export function applySeo(input: SeoInput) {
   if (typeof document === "undefined") return;
   document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
@@ -93,6 +133,7 @@ export function applySeo(input: SeoInput) {
   const url = input.canonicalUrl === undefined ? `${siteOrigin()}${path}` : input.canonicalUrl;
   const title = renameBrand(input.fullTitle ?? (input.title ? `${input.title}${suffix()}` : `${hostBrand()} — Job Referrals`));
   document.title = title;
+  titleWriteVersion += 1;
   if (input.description) {
     upsertMeta("name", "description", input.description);
     upsertMeta("property", "og:description", input.description);

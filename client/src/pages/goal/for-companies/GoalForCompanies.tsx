@@ -19,6 +19,7 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, Go
 import { EMPLOYER_PLANS, employerPlanPriceLabel } from "@/components/employer/employerPlans";
 import { useCompanyDirectory } from "@/lib/companyDirectory";
 import { REFERRERS_NEVER_PAID } from "@shared/moneyCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Hire through people who know the work." } as const;
 
@@ -125,6 +126,7 @@ function DemoRequest() {
 }
 
 export default function GoalForCompanies() {
+  useGoalPageTitle("forCompanies");
   return (
     <div data-goal-page="for-companies">
       <GoalStaticFrame>
