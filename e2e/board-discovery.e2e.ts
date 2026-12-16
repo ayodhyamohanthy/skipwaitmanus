@@ -14,9 +14,10 @@ import { createBoardProof, createDrizzleJobsIndexStore, createJobsIndex } from "
 import { JOBS_INDEX_SOURCE_ADDED_ACTION } from "../shared/jobsIndex";
 import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
 
+// FK order: every referenced table is created before the table that references it.
 const TABLES = [
   "boardDiscoveryCandidates", "boardDiscoveryMonths", "boardDiscoveryCursors", "boardDiscoverySources",
-  "companies", "companyDomains", "companyJobSources", "operationalActivityLogs",
+  "canonicalPeople", "users", "companies", "companyDomains", "companyJobSources", "operationalActivityLogs",
 ] as const;
 const NOON = new Date("2031-03-01T12:00:00.000Z");
 const OWNER = "0123456789abcdef0123456789abcdef";
