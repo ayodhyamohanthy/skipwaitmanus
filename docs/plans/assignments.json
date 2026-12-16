@@ -2244,12 +2244,13 @@
       "tier": 1,
       "lane": "audit-upload-active-content",
       "branch": "agent/queue/audit-upload-active-content",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "server/documentValidation.ts",
         "server/documentValidation.test.ts",
+        "server/documentChecks/",
         "server/fixtures/documents/",
         "server/privateReferralRoutes.ts",
         "docs/plans/GAPS-dec9.md"
