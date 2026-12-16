@@ -86,7 +86,7 @@ export type ReferrerHomeData = {
    */
   monthlyCapacity?: MonthlyCapacity | null;
 };
-export type MonthlyCapacity = { total: number; used: number; left: number; atCapacity: boolean };
+export type MonthlyCapacity = { total: number; allocated: number; usedThisMonth: number; left: number; atCapacity: boolean };
 
 function authHeaders(token: string | null | undefined): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
@@ -163,14 +163,19 @@ export async function fetchImpactCard(getToken: TokenSource): Promise<ImpactCard
 
 /** The server's monthly read model, as GET /api/referrer/home and the home bundle's `home` section serve it. */
 const monthlyHomeSchema = z.object({
-  capacity: z.object({ total: z.number().int().positive(), usedThisMonth: z.number().int().nonnegative(), left: z.number().int().nonnegative() }),
+  capacity: z.object({
+    total: z.number().int().positive(),
+    allocated: z.number().int().nonnegative(),
+    usedThisMonth: z.number().int().nonnegative(),
+    left: z.number().int().nonnegative(),
+  }),
   routing: z.object({ state: z.string() }),
 });
 const monthlyHomePayloadSchema = z.object({ home: monthlyHomeSchema });
 
 function toMonthlyCapacity(home: z.infer<typeof monthlyHomeSchema> | null | undefined): MonthlyCapacity | null {
   if (!home) return null;
-  return { total: home.capacity.total, used: home.capacity.usedThisMonth, left: home.capacity.left, atCapacity: home.routing.state === "at_capacity" };
+  return { total: home.capacity.total, allocated: home.capacity.allocated, usedThisMonth: home.capacity.usedThisMonth, left: home.capacity.left, atCapacity: home.routing.state === "at_capacity" };
 }
 
 const bundleSchema = z.object({
@@ -306,9 +311,10 @@ export type ReferrerHomeView = {
   company: { name: string; mark: string } | null;
   waiting: InboxRow[];
   expiringSoon: number;
-  capacity: number;
-  used: number;
-  left: number;
+  /** Null when the server's capacity read could not be loaded: the home shows an error, never a guess or 0. */
+  capacity: number | null;
+  used: number | null;
+  left: number | null;
   atCapacity: boolean;
   isNew: boolean;
   /** True only on a durable server "never claimed or passed" - gates the first-timer sample rows. False on doubt. */
@@ -322,13 +328,9 @@ export type ReferrerHomeView = {
 export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): ReferrerHomeView {
   const verified = data.access.verified;
   const waiting = data.fresh.filter(row => row.status === "pending");
-  // FIRSTVISIT-referrer-settings-truth: the capacity shown is the server's month (GET /api/referrer/home), the same
-  // read model /queue follows. Only when it cannot be read does the page fall back to the open load: asks you
-  // claimed that are approved or still have unread messages.
+  // Capacity follows the server's allocated slots (D-062), the same read model /queue follows; the month
+  // count is separate history. A failed read is unknown (null), never an inferred open-load count.
   const month = data.monthlyCapacity;
-  const active = data.completed.filter(row => row.isClaimedByYou && (row.status === "approved" || row.unreadMessageCount > 0));
-  const capacity = month?.total ?? data.preferences?.referralCapacity ?? data.profileCapacity ?? 3;
-  const used = month ? month.used : active.length;
   const expiringSoon = waiting.filter(row => {
     const ms = expiryMs(row);
     return askCountdown(row, nowMs) !== null && ms !== null && ms - nowMs <= DAY_MS;
@@ -340,12 +342,12 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
     company: data.access.domain ? companyIdentity(data.access) : null,
     waiting,
     expiringSoon,
-    capacity,
-    used,
-    left: month ? month.left : Math.max(0, capacity - used),
-    // Like /queue, a used-up month never hides a request that is already waiting for this referrer.
-    atCapacity: verified && (month ? month.atCapacity && waiting.length === 0 : used >= capacity),
-    isNew: verified && waiting.length === 0 && (data.impact?.reviewed ?? 0) === 0,
+    capacity: month ? month.total : null,
+    used: month ? month.usedThisMonth : null,
+    left: month ? month.left : null,
+    // Like /queue, full current slots never hide a request that is already waiting for this referrer.
+    atCapacity: verified && Boolean(month?.atCapacity) && waiting.length === 0,
+    isNew: verified && waiting.length === 0 && data.impact !== null && data.impact.reviewed === 0,
     showSamples: verified && waiting.length === 0 && data.hasEverReviewed === false,
     paused: verified && Boolean(data.preferences?.paused),
     reverifyDue: verified && daysLeft !== null && daysLeft <= REVERIFY_WARNING_DAYS,

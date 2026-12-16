@@ -2,13 +2,16 @@
 // the six-digit work-email code IS the login - never personal email, social
 // login or password. Goal-styled twin of the kit ReferrerOtpSignIn with the
 // same /api/auth/otp/send + /api/auth/otp/verify contract and server copy.
+// D-490 A3: the code step shares the resend countdown, spam hint and support step (GoalCodeHelp).
 import { useState } from "react";
-import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
+import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
 
 const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson";
+
+type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
 export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) {
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
@@ -16,28 +19,48 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
   const [busy, setBusy] = useState(false);
+  const [resending, setResending] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const { resendIn, setResendIn } = useCodeResendCountdown();
+  const normalizedEmail = email.trim().toLowerCase();
 
   const send = async () => {
     if (busy) return;
-    const normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail) { setError("Enter your work email first."); return; }
     setBusy(true); setError(""); setNotice("");
     try {
       const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
-      const body = await res.json().catch(() => ({}));
-      if (!res.ok || !body.sent) { setError(body.error || "We could not send the code. Try again shortly."); return; }
+      const body = (await res.json().catch(() => ({}))) as SendBody;
+      if (!res.ok || !body.sent) { setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined)); return; }
       setNotice("Code sent to your company email.");
       setStage("code");
+      setResendIn(CODE_RESEND_SECONDS);
     } catch { setError("We could not send the code. Try again shortly."); } finally { setBusy(false); }
+  };
+
+  const resend = async () => {
+    if (busy || resending) return;
+    setResending(true); setError("");
+    try {
+      const res = await fetch("/api/auth/otp/send", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail }) });
+      const body = (await res.json().catch(() => ({}))) as SendBody;
+      if (!res.ok || !body.sent) {
+        setNotice("");
+        setError(resendRefusalText(body.error || "We could not send the code. Try again shortly.", res.status === 429 ? body.retryAfterSeconds : undefined));
+        if (res.status === 429) setResendIn(resendWaitSeconds(body.retryAfterSeconds));
+        return;
+      }
+      setNotice(codeResentMessage(normalizedEmail));
+      setResendIn(CODE_RESEND_SECONDS);
+    } catch { setError("We could not send the code. Try again shortly."); } finally { setResending(false); }
   };
 
   const verify = async () => {
     if (busy) return;
     setBusy(true); setError("");
     try {
-      const res = await fetch("/api/auth/otp/verify", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: email.trim().toLowerCase(), code: code.trim() }) });
+      const res = await fetch("/api/auth/otp/verify", { method: "POST", credentials: "include", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ email: normalizedEmail, code: code.trim() }) });
       const body = await res.json().catch(() => ({}));
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
@@ -76,7 +99,7 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
 
   return (
     <div className="w-full rounded-[10px] border border-g-hairline bg-g-surface-sunken p-4">
-      <p className="text-g-small font-semibold text-g-ink">Code sent to {email.trim().toLowerCase()}</p>
+      <p className="text-g-small font-semibold text-g-ink">Code sent to {normalizedEmail}</p>
       {notice ? <p role="status" className="mt-1 text-g-meta text-g-emerald">{notice}</p> : null}
       <div className="mt-3">
         <GoalField label="Six-digit code" htmlFor="goal-otp-referrer-code">
@@ -86,10 +109,11 @@ export function GoalOtpSignIn({ onSignedIn }: { onSignedIn?: () => void } = {}) 
             className="font-semibold tracking-[.3em]" />
         </GoalField>
       </div>
+      <GoalCodeHelp resendIn={resendIn} resending={resending} onResend={() => { void resend(); }} />
       {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
       <div className="mt-4 flex flex-wrap gap-2">
         <GoalButton variant="primary" busy={busy} busyLabel="Verifying…" disabledReason={code.length === 6 ? undefined : "Enter the six-digit code first."} onClick={() => { void verify(); }}>Verify &amp; sign in</GoalButton>
-        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); }}>Change email</GoalButton>
+        <GoalButton variant="outline" onClick={() => { setStage("email"); setCode(""); setNotice(""); setError(""); setResendIn(0); }}>Change email</GoalButton>
       </div>
     </div>
   );
