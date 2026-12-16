@@ -106,8 +106,7 @@ function ReachFigures({ report }: { report: ReachReport }) {
       <p className="mt-2 text-g-meta text-g-ink-2">Reach is reachable ÷ recorded resolutions, not a promise that a particular request can be sent or answered.</p>
       <div className="mt-4 hidden gdesk:block"><ReachDetails report={report} /></div>
       <div className="mt-4 gdesk:hidden">
-        <GoalButton variant="outline" onClick={() => setDetailsOpen(true)}>View daily counts and outreach</GoalButton>
-        <GoalSheet open={detailsOpen} onOpenChange={setDetailsOpen} title="Search reach details" description="Daily opted-in counts and current outreach gaps.">
+        <GoalSheet open={detailsOpen} onOpenChange={setDetailsOpen} trigger={<GoalButton variant="outline">View daily counts and outreach</GoalButton>} title="Search reach details" description="Daily opted-in counts and current outreach gaps.">
           <div className="max-h-[60dvh] overflow-y-auto overscroll-contain py-3"><ReachDetails report={report} /></div>
           <GoalButton variant="outline" className="mt-3 w-full" onClick={() => setDetailsOpen(false)}>Close details</GoalButton>
         </GoalSheet>

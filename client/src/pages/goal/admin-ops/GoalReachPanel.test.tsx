@@ -110,14 +110,17 @@ describe("private search reach panel", () => {
     expect(screen.queryByText(/No observed company currently/)).toBeNull();
   });
 
-  it("opens bounded daily/outreach details with a usable close action", async () => {
+  it("opens bounded daily/outreach details with a usable close action and restores trigger focus", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => response()));
     setup(); await screen.findByText("3 / 10");
-    fireEvent.click(screen.getByRole("button", { name: /View daily counts/ }));
+    const trigger = screen.getByRole("button", { name: /View daily counts/ });
+    trigger.focus();
+    fireEvent.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Search reach details" });
     expect(within(dialog).getByText("other.example")).toBeTruthy();
     fireEvent.click(within(dialog).getByRole("button", { name: "Close details" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+    await waitFor(() => expect(document.activeElement).toBe(trigger));
   });
 
   it.each(["schema", "error-body", "malformed-json", "network", "token", "401", "403", "503"])("hides private figures on %s failure and retries successfully", async mode => {

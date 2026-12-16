@@ -40,8 +40,10 @@ function report(weekStart) {
 const plugin = {
   name: "reach-local-presentation-fixture", enforce: "pre",
   resolveId(id) {
-    if (id === "@/_core/auth") return AUTH;
-    if (id === "@shared/reach") return REACH;
+    // Vite's alias plugin runs before user plugins on the raw id; match the
+    // resolved paths too so every caller gets the synthetic auth/reach stub.
+    if (id === "@/_core/auth" || id === path.join(repo, "client/src/_core/auth") || id === path.join(repo, "client/src/_core/auth.tsx")) return AUTH;
+    if (id === "@shared/reach" || id === path.join(repo, "shared/reach") || id === path.join(repo, "shared/reach.ts")) return REACH;
     if (id === ENTRY) return ENTRY;
   },
   load(id) {
