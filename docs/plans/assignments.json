@@ -4198,7 +4198,8 @@
         "client/src/pages/goal/agents/GoalAgents.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/assistants/GoalSeekerAgents.tsx"
       ],
       "note": "D-475 (6)(c). Goal UI controls on /agents showing exact referral-spend cap, allowed bands, spend history and one-tap stop."
     },
