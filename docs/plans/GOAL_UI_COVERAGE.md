@@ -81,10 +81,12 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/messages` | `pages/Messages` | `D-048-p3-messages` | D-048-p3-messages: to be added by its lane packet |
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
+| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (behind `WARM_PATH_FINDER_ENABLED`, off; the app's 404 while off; `assertGoalPage` in `warmPaths.test.tsx`) |
 | `/inbox` | `pages/UnifiedInbox` | `D-048-p3-inbox` | D-048-p3-inbox: todo |
 | `/queue` | `pages/MyCompanyInbox` | `D-048-p3-live-review-queue` | D-048-p3-live-review-queue: todo |
 | `/settings` | `pages/Settings` | `D-048-p3-settings` | D-048-p3-settings: to be added by its lane packet |
 | `/referrer` | `pages/Referrer` | `D-048-p3-referrer` | D-048-p3-referrer: todo |
+| `/refer` | `pages/ReferDoor` | `REFER-door` | REFER-door: built on the goal frame, build row live in the queue (D-508 (2), D-511) |
 | `/referrer/impact` | `pages/ReferrerImpact` | `D-048-p3-referrer` | D-048-p3-referrer: todo |
 | `/premium` | `pages/Premium` → `pages/goal/premium/GoalPremium` | `D-048-p3-premium` | Goal implementation on the task branch; selected-total, pause, referrer and recovery parity verified; draft review and release proof remain required. |
 | `/plans` | `?` | `D-048-p3-plans` | D-048-p3-plans: to be added by its lane packet |
@@ -164,6 +166,8 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `WorkEmailSignIn.tsx` | `/email-review`, `/referrer` | `D-048-p3-verify` | Work-email code only (D-030) |
 | `ask/PinnedWorkPicker.tsx` | `/ask`, the drawer, the composer | `D-048-p3-live-review-find` | |
 | `requests/BothRolesSheet.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state) | `MOBILE-both-prompt` (D-414) | New and goal-native, behind `BOTH_ROLES_PROMPT` (off); the work-email code only through the in-portal routes (D-057), never the referrer code login |
+| `requests/CompanyResponseTime.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (after the cost line), `/requests` (under a pending request) | `SEEKER-wait-ui` (D-438) | New and goal-native, behind `COMPANY_RESPONSE_TIME_ENABLED` (off): one quiet paragraph of answer-time context, never a control the send depends on |
+| `pages/explore/SaveSearchAlertButton.tsx` | `/explore` (job-title search results, including none yet) and `/jobs` (under the match count) | `ALERTS-ui` (D-475) | New and goal-native, behind `ALERTS_DIGEST_ENABLED` (off): names the exact saved search and any filter an alert does not keep; idempotent create through the pinned `/api/seeker-job-alerts` envelope |
 | `admin/UnlistedDemandView.tsx` | `/admin`, the companies view | `D-086.admit` (D-086) | Read-only admission queue of unlisted domains; no create, list or prefill control, and nothing is listed automatically (D-101) |
 | `OneTapShareActions.tsx` | `/wall`, `/referrer` | `D-048-p3-referrer` | `D-048-p3-discovery` adopts it after |
 | `profile/ProfileLinkSheet.tsx`, `profile/VisibilityOptions.tsx` | `/profile`, `/work`, `/p/:handle` | `D-048-p3-profile` | `D-048-p3-public-profile` adopts after |
@@ -171,18 +175,22 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `thread/ThreadDecisionPanels.tsx`, `thread/ThreadModal.tsx` | both sides of `/conversation` | `D-048-p3-conversation` (referrer side) | `D-048-p3-live-review-conversation` (seeker side) adopts after |
 | `AppShell.tsx` | `App.tsx` and the system pages | `D-048-F-credits` (shell meta and credits) | W0 already moved its frame (#361) |
 | `location/LocationPicker.tsx` | Explore, active jobs filter and fallback jobs search | `LOC-typeahead` | Goal-native editable combobox; public suggestions, explicit selection and free-text recovery |
-| `install/InstallPrompt.tsx` | app-wide, mounted once in `main.tsx` | `MOBILE-install` | Goal-native from the start, behind `MOBILE_INSTALL_PROMPT` (off) |
+| `location/NearMeButton.tsx` | Explore location box | `MOBILE-near-me` | Goal-native "Use my location"; browser prompt only after the tap, rounded position posted once, nothing stored; `NEAR_ME_ENABLED` on since the owner's Dec 12 yes (D-468, D-514) |
+| `install/InstallPrompt.tsx` | app-wide, mounted once in `main.tsx` | `MOBILE-install` | Goal-native from the start; `MOBILE_INSTALL_PROMPT=true` on the `MOBILE-install-release` carrier (D-459; rollback is false); live activation unverified |
+| `referrer/VouchChoice.tsx` | `/inbox` (queue accept step), the referrer side of `/conversation`, `/email-review`, `/referrer?request=` | `REFER-honest-vouch` (D-511) | Goal-native from the start: two native radios, neither preselected, goal tokens only; the kit-styled `/referrer` claimed review reuses it until that page moves |
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
+| `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
 
 - `App.tsx` (owner row `D-048-F-app-wrapper`, with the global toaster; packet `docs/plans/D-048-F-app-wrapper.md`): `ErrorBoundary.tsx`, `PwaStatus.tsx`
-- `pages/AdminFlowHealth.tsx`: `admin/BaselineMetricsPanel.tsx`
+- `pages/AdminFlowHealth.tsx` (owner `D-048-p3-admin-ops`): `admin/BaselineMetricsPanel.tsx`; D-490 A1 adds `pages/goal/admin-ops/UnmatchedCompanyDomains.tsx` and `pages/goal/admin-ops/unmatchedCompanyDomainsApi.ts` on the existing `/admin/flow-health`, with explicit attachment through the existing company PATCH. See [the routing packet](GAPS-dec9.md) for verification.
 - `pages/AdminOverview.tsx`: `admin/AdminOverviewView.tsx`, `admin/AdminSectionViews.tsx`, `admin/AdminShell.tsx`
 - `pages/AdminPaymentsReview.tsx`: `admin/PaymentReviewRow.tsx`
 - `pages/AdminReview.tsx`: `admin/ReviewCaseDetail.tsx`
 - `pages/Alerts.tsx`: `alerts/NotificationGroups.tsx`, `alerts/SavedAlerts.tsx`
+- `pages/Alerts.tsx` (child build `ALERTS-ui`, `ALERTS_DIGEST_ENABLED` off; the Kit retirement of `SavedAlerts.tsx` stays `D-048-K-kit-saved-alerts`): `alerts/SavedJobAlerts.tsx`, goal-native saved job searches above the watched companies with pause, resume and delete on the server's word.
 - `pages/AppStates.tsx`: `app-states/DeviceStates.tsx`
 - `pages/Approve.tsx`: `assistants/ApprovalSheet.tsx`
 - `pages/Assistants.tsx`: `assistants/AssistantPanels.tsx`
@@ -207,12 +215,14 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Profile.tsx`: `profile/PrivacyControls.tsx`, `profile/ProfileForm.tsx`
 - `pages/PublicProfile.tsx`: `profile/PublicWorkGrid.tsx`
 - `pages/ReferralConversation.tsx`: `thread/ShareWinCard.tsx`, `thread/ThreadMain.tsx`
+- `pages/ReferDoor.tsx` (owner `REFER-door`, D-508 (2), D-511; goal-readable, fetch-free): `refer/PolicyCheck.tsx`, `refer/RequestArt.tsx`, `refer/MeritArt.tsx`, `refer/ReferDoorBand.tsx`
 - `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, built behind `REFERRAL_PACKET_ENABLED` off): `referrer/ReferralPacket.tsx`, beside Mark as referred; default-off and not enabled
 - `pages/ReferralRequest.tsx`: `SeekerCreditsCard.tsx`
 - `pages/Referrer.tsx`: `referrer/CapacitySettingsPanel.tsx`, `referrer/ClaimedReview.tsx`, `referrer/CoverageInviteBanner.tsx`, `referrer/ReferrerOverview.tsx`, `referrer/ReferrerSignInDialog.tsx`
 - `pages/ReferrerHome.tsx`: `referrer-home/HomeAside.tsx`, `referrer-home/ReferrerSampleRows.tsx`, `referrer-home/ShareImpactCard.tsx`, `referrer-home/WaitingAsks.tsx`
 - `pages/ReferrerHome.tsx` (child build `D-089.ui`, switch `REQUEST_INBOX_LINK_ENABLED` off; placement D-414 (2); goal-native and already moved, release `D-089-request-inbox`): `referrer-home/GoalReferralLinkPanel.tsx`
 - `pages/ReferrerHome.tsx` (row `FLYWHEEL-colleague-invite`, Goal-native; `COLLEAGUE_INVITE_ENABLED` off; company-only count and user-copied sign-in link, no reward): `referrer-home/ColleagueInviteCard.tsx`
+- `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` off; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`

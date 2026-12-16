@@ -131,6 +131,8 @@ Exact repair candidate `02ed353cf` passed [all required CI](https://github.com/a
 - **Guardrails (`D-176` / `D-086`):** Omit Vibecode's `(Verified insiders)` / `(Pool + Meanwhile)` chip suffixes and `[Insiders]` / `[Open pool]` directory badges (`D-176`), omit hardcoded waiting counts, and keep `MEANWHILE_ENABLED` copy strictly scoped to real active server data when its separate switch flips.
 
 ## Status
+- SEARCH-dual-bar-chips: done — ac95658a2 — Claude Code · 7b00 — 2026-12-16 — branch `agent/queue/search-dual-bar-chips`, [PR #2602](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2602) (delegate DeepSeek V4.1 Flash · bfc6 merged main and landed): D-508 keeps the link-first bar on `/`, so the dual bar is built on `/explore` (one bordered pill: words, hairline, place only where the typeahead runs, the one black commit; placeholder "Job title, company or job link") with a `Try:` row of four presets filling the words and the place, and the same presets under the landing's Search tab (`tryChips` in `GLOBAL_LANDING`, en only). Focused 79 tests pass on the merged head, `pnpm check`, token audit, scope-check and required CI green on the exact head; full local suite 19242 passed / 2 failed (`syncTidy` also red on main; `scheduledJobsRoutes` passes alone). The "Search" commit label and label wording stay with SEARCH-universal's open owns; captures and live proof remain unverified.
+- SEARCH-dual-bar-chips: takeover — Claude Code · 226f — 2026-12-15 — branch agent/queue/search-dual-bar-chips — takes over the quiet claim at `edb9bae0e`; no work yet. Depends on LANDING-link-first and SEARCH-universal (build-ahead only); D-508's link-first bar governs `/`, so read it before changing the landing.
 - LOC-typeahead: implementation checkpoint — Cline GPT-6 · a4b9 — 2026-12-09 — [PR #2313](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2313), `cfb350b1b` [CI 48198225509](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48198225509) passes typecheck/build and all unit shards; real component 1280/390/320 captures show 44/48px inputs, no overflow/page errors and keyboard selection/clear. CodeQL scoped-Remote regex replaced by token parsing with direct regression proof; new exact CI owed. Shared E2E #2366 and full-app/canonical acceptance remain unverified.
 
 ### Prior dated receipts
@@ -148,3 +150,16 @@ The December 5 scope block and gazetteer wait below are historical, resolved by 
 
 - SEARCH-universal: in progress — GPT-6.1 Sol · 4dea — 2026-12-07 — branch `agent/queue/search-universal-d463`, main integration `6515c9369`; D-463 opt-in API contract has semantic red evidence and 58/58 focused tests passing; client/viewport/required-CI/canonical acceptance remains unverified. Merged #1583 predates this repair.
 - SEARCH-universal / SEARCH-dual-bar-chips: updated owns to include scripts/prerender-public-pages.tsx, snapshot parity tests, and Search-button e2e/live-qa selectors so D-463 and D-477 Search CTA copy align without pre-JS snapshot flash — Gemini · d477 — 2026-12-06.
+
+## D-506 (Dec 10 2026): P0, restore the universal box on the landing page
+
+The owner said: "no the landing page had url and search".
+
+**What broke:** the Dec 7 landing rebuild (`517f94fab`) changed the phone landing's "Company, job title or job link" box to "Search companies". The live page `e15797f54` shows that on phone and desktop. `/explore` still says "Company, function or industry".
+
+**Fix first, as its own PR if needed.** In `client/src/pages/goal/home/GlobalLandingHero.tsx`, `GoalMobileLanding.tsx`, `shared/landingContent.ts` (plus the es and pt-BR twins) and `client/src/pages/Explore.tsx`:
+- The label and placeholder say "Job title, company or job link".
+- The form is no longer named "Company search".
+- A pasted https link of up to 2,048 characters is sent untruncated to the job-link path. Today the box's `maxLength` of 120 cuts real job links, and the server's 200-character query limit must not refuse a link.
+
+Prove it with captures at 320, 390 and 1280 and a test for a pasted 300-character link.

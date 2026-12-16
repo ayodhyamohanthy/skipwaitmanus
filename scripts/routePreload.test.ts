@@ -1,0 +1,211 @@
+// @vitest-environment node
+// Refs #2087, #2326: adapted from unpublished PR #2102 (a40b911e), extended for CSS and unsafe graphs.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+import { publicRoute } from "../shared/publicRoutes";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+
+const PAGE = ROUTE_PAGE_MODULES["/explore"];
+const manifest: ViteManifest = {
+  "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true, imports: ["_vendor-shared.js"], dynamicImports: [PAGE], css: ["assets/index-main.css"] },
+  "_vendor-shared.js": { file: "assets/vendor-shared.js" },
+  [PAGE]: { file: "assets/Explore-a.js", src: PAGE, isDynamicEntry: true, imports: ["index.html", "_GoalField.js", "_useAskComposer.js"], css: ["assets/Explore-a.css"], assets: ["assets/font.woff2", "assets/image.png"], dynamicImports: ["src/pages/Later.tsx"] },
+  "_GoalField.js": { file: "assets/GoalField-b.js", imports: ["index.html", "_check.js"], css: ["assets/field.css"] },
+  "_useAskComposer.js": { file: "assets/useAskComposer-c.js", imports: ["_GoalField.js", "_check.js", "_vendor-shared.js"], css: ["assets/field.css", "assets/composer.css"] },
+  "_check.js": { file: "assets/check-d.js", imports: ["_GoalField.js"] },
+  "src/pages/Later.tsx": { file: "assets/Later-e.js", isDynamicEntry: true, css: ["assets/later.css"] },
+  "../node_modules/@fontsource/instrument-sans/files/font.woff2": { file: "assets/font.woff2" },
+  "src/image.png": { file: "assets/image.png" },
+};
+
+describe("pagePreloadFiles", () => {
+  it("walks only static imports, handling cycles and collecting each module and stylesheet once", () => {
+    expect(pagePreloadFiles(manifest, PAGE)).toEqual({
+      modules: ["assets/Explore-a.js", "assets/GoalField-b.js", "assets/check-d.js", "assets/useAskComposer-c.js", "assets/vendor-shared.js"],
+      styles: ["assets/Explore-a.css", "assets/field.css", "assets/composer.css"],
+    });
+  });
+
+  it("leaves out shell assets without skipping their static dependencies", () => {
+    expect(pagePreloadFiles(manifest, PAGE, new Set(["assets/GoalField-b.js", "assets/vendor-shared.js", "assets/field.css"]))).toEqual({
+      modules: ["assets/Explore-a.js", "assets/check-d.js", "assets/useAskComposer-c.js"],
+      styles: ["assets/Explore-a.css", "assets/composer.css"],
+    });
+  });
+
+  it("deduplicates assets shared by different manifest keys", () => {
+    const duplicate = { ...manifest, [PAGE]: { ...manifest[PAGE], imports: ["first", "second"] }, first: { file: "assets/shared.js", css: ["assets/shared.css"] }, second: { file: "assets/shared.js", css: ["assets/shared.css"] } };
+    expect(pagePreloadFiles(duplicate, PAGE)).toEqual({
+      modules: ["assets/Explore-a.js", "assets/shared.js"],
+      styles: ["assets/Explore-a.css", "assets/shared.css"],
+    });
+  });
+
+  it("requires the requested page to exist as its own lazy entry", () => {
+    expect(() => pagePreloadFiles(manifest, "src/pages/Missing.tsx")).toThrow("not in the Vite manifest");
+    for (const page of [
+      { file: "assets/page.js" },
+      { file: "assets/page.js", isDynamicEntry: false },
+      { file: "assets/page.js", isDynamicEntry: true, isEntry: true },
+      { file: "assets/page.js", isDynamicEntry: true, src: "src/pages/Wrong.tsx" },
+    ]) {
+      expect(() => pagePreloadFiles({ ...manifest, [PAGE]: page }, PAGE)).toThrow("not a matching lazy page chunk");
+    }
+  });
+
+  it.each(["_missing.js", "constructor"])("refuses missing static imports (%s)", imported => {
+    expect(() => pagePreloadFiles({ ...manifest, [PAGE]: { ...manifest[PAGE], imports: [imported] } }, PAGE)).toThrow(`${imported}, which is not in the Vite manifest`);
+  });
+
+  it.each(["assets/wrong.css", "assets/font.woff2", "assets/image.png", "https://other.example/x.js", "assets/../outside.js", 'assets/x.js" onload="bad'])("refuses non-module or unsafe static imports (%s)", file => {
+    expect(() => pagePreloadFiles({ ...manifest, "_check.js": { file } }, PAGE)).toThrow();
+  });
+
+  it("refuses a non-JavaScript page entry", () => {
+    expect(() => pagePreloadFiles({ ...manifest, [PAGE]: { ...manifest[PAGE], file: "assets/page.css" } }, PAGE)).toThrow();
+  });
+
+  it.each(["assets/wrong.js", "https://other.example/x.css", "assets/../outside.css", 'assets/x.css" onload="bad'])("refuses unsafe or mistyped stylesheets (%s)", css => {
+    expect(() => pagePreloadFiles({ ...manifest, "_check.js": { ...manifest["_check.js"], css: [css] } }, PAGE)).toThrow();
+  });
+});
+
+describe("parseViteManifest", () => {
+  it("accepts Vite's script, stylesheet, font and image records without preloading non-page assets", () => {
+    expect(parseViteManifest(JSON.stringify(manifest))).toEqual(manifest);
+    const files = pagePreloadFiles(parseViteManifest(JSON.stringify(manifest)), PAGE);
+    expect([...files.modules, ...files.styles].join(" ")).not.toMatch(/Later|later|font|image|index-main/);
+    expect(() => parseViteManifest("{")).toThrow("not valid JSON");
+  });
+
+  it.each([
+    null,
+    [],
+    { x: { file: "assets/../outside.js" } },
+    { x: { file: "../outside.js" } },
+    { x: { file: "https://other.example/x.js" } },
+    { x: { imports: [] } },
+    { x: { file: "assets/x.js", imports: "entry" } },
+    { x: { file: "assets/x.js", imports: [null] } },
+    { x: { file: "assets/x.js", css: "assets/x.css" } },
+    { x: { file: "assets/x.js", css: ["assets/wrong.js"] } },
+    { x: { file: "assets/x.js", css: ["assets/../outside.css"] } },
+  ])("rejects malformed or unsafe manifest records (%#)", input => {
+    expect(() => parseViteManifest(JSON.stringify(input))).toThrow("does not match its schema");
+  });
+});
+
+describe("the preload links in a page's head", () => {
+  const shell = '<html><head><script type="module" crossorigin src="/assets/index-main.js"></script><link rel="modulepreload" crossorigin href="/assets/vendor-shared.js"><link rel="stylesheet" crossorigin href="/assets/index-main.css"></head><body></body></html>';
+
+  it("reads the files the shell already loads", () => {
+    expect([...shellAssetFiles(shell)].sort()).toEqual(["assets/index-main.css", "assets/index-main.js", "assets/vendor-shared.js"]);
+  });
+
+  it("appends the static page graph after the shell's own assets and remains idempotent", () => {
+    const files = pagePreloadFiles(manifest, PAGE, shellAssetFiles(shell));
+    const html = withPagePreloads(shell, files);
+    expect(html).toContain('<link rel="modulepreload" crossorigin href="/assets/Explore-a.js" />');
+    expect(html).toContain('<link rel="stylesheet" href="/assets/composer.css" /></head>');
+    expect(html.indexOf("index-main.css")).toBeLessThan(html.indexOf("Explore-a.js"));
+    expect(html).not.toMatch(/Later|later|font|image/);
+    expect(withPagePreloads(html, files)).toBe(html);
+  });
+
+  it("deduplicates repeated files and shell assets at the HTML boundary", () => {
+    const html = withPagePreloads(shell, { modules: ["assets/vendor-shared.js", "assets/page.js", "assets/page.js"], styles: ["assets/index-main.css", "assets/page.css", "assets/page.css"] });
+    for (const file of ["vendor-shared.js", "page.js", "index-main.css", "page.css"]) expect(html.split(file)).toHaveLength(2);
+  });
+
+  it("changes nothing without added hints and refuses HTML with no head", () => {
+    expect(withPagePreloads(shell, { modules: [], styles: [] })).toBe(shell);
+    expect(() => withPagePreloads("<body></body>", { modules: ["assets/x.js"], styles: [] })).toThrow("no </head>");
+  });
+
+  it("rejects unsafe filenames even when supplied directly to the HTML helper", () => {
+    expect(() => withPagePreloads(shell, { modules: ['assets/x.js" onload="bad'], styles: [] })).toThrow();
+    expect(() => withPagePreloads(shell, { modules: [], styles: ["https://other.example/x.css"] })).toThrow();
+  });
+});
+
+describe("ROUTE_PAGE_MODULES", () => {
+  const app = readFileSync(path.resolve(import.meta.dirname, "../client/src/App.tsx"), "utf8");
+
+  it("names only Explore and matches its public route and lazy page import", () => {
+    expect(Object.keys(ROUTE_PAGE_MODULES)).toEqual(["/explore"]);
+    for (const [route, module] of Object.entries(ROUTE_PAGE_MODULES)) {
+      expect(publicRoute(route), route).toBeTruthy();
+      const page = path.basename(module, ".tsx");
+      expect(app).toMatch(new RegExp(`const ${page} = lazy\\(\\(\\) => import\\("\\./pages/${page}"\\)\\)`));
+      expect(app).toMatch(new RegExp(`<Route path="${route}" component=\\{${page}\\} />`));
+    }
+  });
+});
+
+// Refs #2178: /inbox loaded entry -> UnifiedInbox -> GoalInbox one slow-4G round trip after another.
+describe("routePreloadFiles for a route with more than one lazy level", () => {
+  const levels: ViteManifest = {
+    "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true, imports: ["_vendor-shared.js"], dynamicImports: ["src/pages/Outer.tsx"], css: ["assets/index-main.css"] },
+    "_vendor-shared.js": { file: "assets/vendor-shared.js" },
+    "src/pages/Outer.tsx": { file: "assets/Outer-a.js", src: "src/pages/Outer.tsx", isDynamicEntry: true, imports: ["index.html"], dynamicImports: ["src/pages/Inner.tsx"] },
+    "src/pages/Inner.tsx": { file: "assets/Inner-b.js", src: "src/pages/Inner.tsx", isDynamicEntry: true, imports: ["index.html", "_shared.js", "_vendor-shared.js"], css: ["assets/inner.css"], dynamicImports: ["src/pages/Later.tsx"] },
+    "_shared.js": { file: "assets/shared-c.js", css: ["assets/shared.css"] },
+    "src/pages/Later.tsx": { file: "assets/Later-d.js", isDynamicEntry: true },
+  };
+  const shell = new Set(["assets/index-main.js", "assets/vendor-shared.js", "assets/index-main.css"]);
+
+  it("joins every level's static graph in load order, once per asset, without the shell or later dynamic imports", () => {
+    expect(routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Inner.tsx"], shell)).toEqual({
+      modules: ["assets/Outer-a.js", "assets/Inner-b.js", "assets/shared-c.js"],
+      styles: ["assets/inner.css", "assets/shared.css"],
+    });
+    expect(routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Inner.tsx", "src/pages/Inner.tsx"], shell).modules).toHaveLength(3);
+  });
+
+  it("refuses an empty route and any level that is not a matching lazy page chunk", () => {
+    expect(() => routePreloadFiles(levels, [], shell)).toThrow("names no page module");
+    expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
+    expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
+  });
+});
+
+describe("SIGNED_IN_ROUTE_MODULES", () => {
+  const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
+  const app = read("src/App.tsx");
+
+  it("names /inbox with both of its lazy levels and /referrer-home, none of them a public route", () => {
+    expect(SIGNED_IN_ROUTE_MODULES).toEqual({
+      "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
+      "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+    });
+    for (const route of Object.keys(SIGNED_IN_ROUTE_MODULES)) expect(publicRoute(route), route).toBeFalsy();
+  });
+
+  it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
+    expect(app).toMatch(/const UnifiedInbox = lazy\(\(\) => import\("\.\/pages\/UnifiedInbox"\)\)/);
+    expect(app).toMatch(/<Route path="\/inbox">\s*<AppShell><UnifiedInbox \/><\/AppShell>/);
+    expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
+    expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
+    expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+  });
+});
+
+describe("withoutLandingFontPreloads (Refs #2344)", () => {
+  const template = readFileSync(path.resolve(import.meta.dirname, "../client/index.html"), "utf8");
+
+  it("drops exactly the landing headline font preloads from the real template and nothing else", () => {
+    const html = withoutLandingFontPreloads(template);
+    expect(template).toContain('href="/brand/landing/fonts/sw-instrument-sans-500.woff2"');
+    expect(html).not.toContain("/brand/landing/fonts/");
+    const tags = (value: string) => [...value.matchAll(/<(?:link|meta|script)\b[^>]*>/gi)].map(match => match[0]);
+    expect(tags(template).filter(tag => !tag.includes("/brand/landing/fonts/"))).toEqual(tags(html));
+    expect(html.replace(/\s+/g, "")).toBe(template.replace(/[ \t]*<link\b[^>]*\/brand\/landing\/fonts\/[^>]*>/g, "").replace(/\s+/g, ""));
+  });
+
+  it("matches either attribute order and leaves other preloads and a shell without them unchanged", () => {
+    const shell = '<head><link rel="preload" href="/brand/landing/fonts/a.woff2" as="font" crossorigin><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>';
+    expect(withoutLandingFontPreloads(shell)).toBe('<head><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>');
+    expect(withoutLandingFontPreloads("<head><title>x</title></head>")).toBe("<head><title>x</title></head>");
+  });
+});

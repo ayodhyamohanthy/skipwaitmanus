@@ -1,3 +1,4 @@
+import { getDomain } from "tldts";
 import { fetchGuardedJson, fetchGuardedText } from "./fetch";
 import type { BoardIo } from "../discoveredJobBoards";
 import { robotsAllows } from "./careerRobots";
@@ -6,12 +7,63 @@ import { robotsAllows } from "./careerRobots";
 const hosts = new Map<string, number>();
 let active = 0;
 export function resetCareerFetchBudget(): void { hosts.clear(); active = 0; }
+/** The most redirects one read follows, for the page and for its robots.txt alike. */
+export const CAREER_READ_MAX_REDIRECTS = 3;
+
+const siteOf = (host: string): string => getDomain(host.toLowerCase().replace(/\.$/, ""), { allowPrivateDomains: true }) ?? "";
+
+/**
+ * Where a refused redirect points, when it stays on the same site: the same registrable domain, https, no
+ * credentials or port (the fetcher already refuses the rest). razorpay.com/careers -> /careers/ and microsoft.com
+ * -> www.microsoft.com are followed; a redirect to any other site never is. Null otherwise.
+ */
+export function sameSiteRedirect(from: string, result: { ok: boolean; reason?: string; location?: string }): string | null {
+  if (result.ok || result.reason !== "redirect_refused" || !result.location) return null;
+  try {
+    const source = new URL(from);
+    const target = new URL(result.location);
+    const site = siteOf(source.hostname);
+    if (!site || siteOf(target.hostname) !== site || target.protocol !== "https:" || target.href === source.href) return null;
+    return target.href;
+  } catch {
+    return null;
+  }
+}
+
+/** A site's robots.txt, following its own same-site redirects (RFC 9309 section 2.3.1.2); the rules apply to the host asked. */
+async function readRobots(io: BoardIo, origin: string) {
+  let url = `${origin}/robots.txt`;
+  let result = await io.text(url, new URL(url).hostname);
+  for (let hop = 0; hop < CAREER_READ_MAX_REDIRECTS; hop += 1) {
+    const next = sameSiteRedirect(url, result);
+    if (!next) break;
+    url = next;
+    result = await io.text(url, new URL(url).hostname);
+  }
+  return result;
+}
+
+/**
+ * One permitted read: robots.txt first, then the page or feed. D-500 follow-up: a page read follows the site's own
+ * same-site redirects (at most CAREER_READ_MAX_REDIRECTS), asking each new address through the same guarded
+ * fetcher and checking that host's robots.txt again. Before this, every company whose /careers answers with a
+ * redirect (a trailing slash, www, a locale) was read as having no careers page. A redirected page carries
+ * `finalUrl`, the address its links are relative to. A redirect to another site is never followed: the failure
+ * keeps its `location`, so a caller may recognise a known careers board in it.
+ */
 export async function permittedCareerRead(io: BoardIo, url: string, format: "text" | "json") {
-  const parsed = new URL(url);
-  const robots = await io.text(`${parsed.origin}/robots.txt`, parsed.hostname);
-  if (!robots.ok && !(robots.reason === "http_error" && robots.status === 404)) return robots;
-  if (robots.ok && !robotsAllows(robots.text, parsed.pathname + parsed.search)) return { ok: false as const, reason: "refused_host" as const };
-  return format === "json" ? io.json(url, parsed.hostname) : io.text(url, parsed.hostname);
+  let current = url;
+  for (let hop = 0; ; hop += 1) {
+    const parsed = new URL(current);
+    const robots = await readRobots(io, parsed.origin);
+    if (!robots.ok && !(robots.reason === "http_error" && robots.status === 404)) return robots;
+    if (robots.ok && !robotsAllows(robots.text, parsed.pathname + parsed.search)) return { ok: false as const, reason: "refused_host" as const };
+    if (format === "json") return io.json(current, parsed.hostname);
+    const page = await io.text(current, parsed.hostname);
+    const next = hop < CAREER_READ_MAX_REDIRECTS ? sameSiteRedirect(current, page) : null;
+    if (!next) return page.ok && current !== url ? { ...page, finalUrl: current } : page;
+    current = next;
+  }
 }
 export function pacedCareerIo(io: BoardIo): BoardIo {
   const read = async <T>(host: string, call: () => Promise<T>): Promise<T> => {

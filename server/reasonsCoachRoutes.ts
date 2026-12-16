@@ -8,7 +8,7 @@ import { captureServerError } from "./sentry";
 import { setRetryAfter } from "./retryAfter";
 
 export type ReasonsCoachRouteDeps = {
-  resolveIdentity(req: Request): Promise<{ account: { id: number } } | undefined>;
+  resolveIdentity(req: Request): Promise<{ account: { id: number; canonicalPersonId?: number | null } } | undefined>;
   enabled?: () => boolean;
   configured?: () => boolean;
   chat?: typeof routeChat;
@@ -66,7 +66,7 @@ export function registerReasonsCoachRoutes(app: Express, deps: ReasonsCoachRoute
       // Reserve synchronously, before awaiting the model, including failed calls.
       users.set(userId, used + 1);
       total += 1;
-      const output = await chat({ system: REASONS_COACH_PROMPT, user: JSON.stringify(parsed.data), maxTokens: 240, fallback: "" });
+      const output = await chat({ canonicalPersonId: identity.account.canonicalPersonId, system: REASONS_COACH_PROMPT, user: JSON.stringify(parsed.data), maxTokens: 240, fallback: "" });
       res.json({ questions: filterCoachQuestions(output.slice(0, 12_000).split(/\r?\n/), parsed.data) });
     })().catch(() => {
       captureServerError(new Error("Reasons coach request failed"), { route: "/api/ask/reasons-coach" });

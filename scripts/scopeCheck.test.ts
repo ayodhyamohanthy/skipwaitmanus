@@ -15,7 +15,7 @@ function scopeCheckIn(changedPath: string, renameFrom?: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
     writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo" }] }));
     if (renameFrom) {
@@ -82,7 +82,7 @@ function scopeCheckOwned(changedPath: string, markerSubject: string) {
   try {
     const git = (...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: dir, stdio: "pipe" });
     mkdirSync(join(dir, "scripts"));
-    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
     mkdirSync(join(dir, "docs", "plans"), { recursive: true });
     writeFileSync(join(dir, "docs", "plans", "assignments.json"), JSON.stringify({ tasks: [{ id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] }] }));
     git("init", "-q", "-b", "main");
@@ -204,3 +204,95 @@ it("D-359: solSessionOf matches any GPT or Claude model name and nothing else", 
   expect(solSessionOf("A", ["Claim B: Claude Code · 1"])).toBe(null);
   expect(solSessionOf("A", ["Report A: green — GPT-6 Sol · 1"])).toBe(null);
 });
+
+// PROCESS-git-stdout-bounds (#2240): docs/plans/assignments.json exceeds Node's default 1 MiB execFileSync buffer.
+// Both queue-gate and scope-check must read >1 MiB registries without failing open on ENOBUFS, while still failing real violations.
+function scopeCheckLargeRegistry({
+  branch,
+  changedPath,
+  markerSubject,
+}: {
+  branch: string;
+  changedPath: string;
+  markerSubject?: string;
+}) {
+  const dir = mkdtempSync(join(tmpdir(), "scope-check-large-"));
+  try {
+    const git = (...args: string[]) =>
+      execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], {
+        cwd: dir,
+        stdio: "pipe",
+      });
+    mkdirSync(join(dir, "scripts"));
+    for (const f of ["scope-check.mjs", "queue-gate.mjs", "nextTaskCore.mjs", "provenanceGitOutput.mjs"]) {
+      copyFileSync(join(root, "scripts", f), join(dir, "scripts", f));
+    }
+    mkdirSync(join(dir, "docs", "plans"), { recursive: true });
+    const fillerTasks = Array.from({ length: 1400 }, (_, i) => ({
+      id: `FILL-${i}`,
+      branch: `agent/queue/fill-${i}`,
+      status: "done",
+      note: "x".repeat(900),
+    }));
+    writeFileSync(
+      join(dir, "docs", "plans", "assignments.json"),
+      JSON.stringify({
+        tasks: [
+          { id: "A", branch: "agent/queue/a", status: "todo", owns: ["client/a.ts"] },
+          ...fillerTasks,
+        ],
+      }),
+    );
+    git("init", "-q", "-b", "main");
+    git("add", ".");
+    git("commit", "-q", "-m", "base");
+    git("update-ref", "refs/remotes/origin/main", "HEAD");
+    git("checkout", "-q", "-b", branch);
+    if (markerSubject) git("commit", "-q", "--allow-empty", "-m", markerSubject);
+    mkdirSync(dirname(join(dir, changedPath)), { recursive: true });
+    writeFileSync(join(dir, changedPath), "changed\n");
+    git("add", ".");
+    git("commit", "-q", "-m", "change");
+    return spawnSync(process.execPath, ["scripts/scope-check.mjs", "--branch"], {
+      cwd: dir,
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        GITHUB_EVENT_NAME: "pull_request",
+        GITHUB_HEAD_REF: branch,
+        GITHUB_EVENT_PATH: "",
+      },
+    });
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+it("PROCESS-git-stdout-bounds (#2240): reads >1.2 MiB assignments.json without ENOBUFS and still fails a real out-of-scope violation", () => {
+  const clean = scopeCheckLargeRegistry({
+    branch: "agent/queue/a",
+    changedPath: "client/a.ts",
+  });
+  expect(clean.status).toBe(0);
+  expect(`${clean.stdout}${clean.stderr}`).not.toContain("ENOBUFS");
+  expect(`${clean.stdout}${clean.stderr}`).toContain("every change inside them");
+
+  const outOfScope = scopeCheckLargeRegistry({
+    branch: "agent/queue/a",
+    changedPath: "server/unowned.ts",
+  });
+  expect(outOfScope.status).toBe(1);
+  expect(`${outOfScope.stdout}${outOfScope.stderr}`).not.toContain("ENOBUFS");
+  expect(`${outOfScope.stdout}${outOfScope.stderr}`).toContain(
+    "server/unowned.ts: this task owns nothing under shared/ or server/",
+  );
+
+  const unregistered = scopeCheckLargeRegistry({
+    branch: "agent/instinct/unregistered-large",
+    changedPath: "server/unowned.ts",
+  });
+  expect(unregistered.status).toBe(1);
+  expect(`${unregistered.stdout}${unregistered.stderr}`).not.toContain("ENOBUFS");
+  expect(`${unregistered.stdout}${unregistered.stderr}`).toContain("This branch matches no queue row.");
+});
+

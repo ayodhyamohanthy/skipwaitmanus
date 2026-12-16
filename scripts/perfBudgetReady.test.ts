@@ -1,6 +1,10 @@
 // @vitest-environment jsdom
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { cleanup, render } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
+import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
+import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { PERF_ROUTES, newPerfEvidence, perfDataReady, perfDomReady, recordPerfResponse, type PerfRouteId } from "../e2e/perfBudgetReady";
 
 const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDING_H1 });
@@ -8,7 +12,7 @@ const domReady = (id: PerfRouteId) => perfDomReady({ id, homeHeading: GOAL_LANDI
 const empty = (title: string) => `<div data-testid="goal-empty-state"><p>${title}</p><p>Details</p></div>`;
 const row = '<div data-testid="goal-list-row">A real request</div>';
 const content: Record<PerfRouteId, string> = {
-  home: `<div data-testid="goal-mobile-landing"><main><h1><span class="sw-heading-line">${GLOBAL_LANDING.h1Lines[0]} </span><span class="sw-heading-line">${GLOBAL_LANDING.h1Lines[1]} </span><span class="sw-sr">${GLOBAL_LANDING.h1Sr}</span></h1><span aria-hidden="true" data-testid="hero-logo-slot"></span><form role="search"><input name="q"><button type="submit">Search</button></form></main></div>`,
+  home: renderToStaticMarkup(createElement(GoalMobileLanding)),
   explore: '<main data-skipwait-screen="find-a-referral"><p data-testid="goal-directory-summary">1 company</p><ul aria-label="Companies"><li data-testid="goal-company-acme">Acme</li></ul></main>',
   requests: '<main data-skipwait-screen="my-requests"><section aria-labelledby="requests-next-step"><button data-g-primary="true">Explore</button></section></main>',
   "referrer-home": '<main data-skipwait-screen="referrer-home"><div role="progressbar" aria-label="3 of 3 monthly referral capacity remaining"></div><section aria-labelledby="referrer-requests-heading"><h2 id="referrer-requests-heading">Requests waiting</h2></section></main>',
@@ -16,6 +20,11 @@ const content: Record<PerfRouteId, string> = {
   inbox: `<main data-skipwait-screen="inbox">${row}</main>`,
 };
 const mount = (id: PerfRouteId, suffix = "") => { document.body.innerHTML = content[id] + suffix; };
+const homeControl = (selector: string): HTMLElement => {
+  const element = document.querySelector(`[data-testid="goal-mobile-landing"] ${selector}`);
+  if (!(element instanceof HTMLElement)) throw new Error(`Missing landing control: ${selector}`);
+  return element;
+};
 const access = { verifiedCompanyAccess: true, workEmailDomain: "acme.example", codeRequired: false };
 const list = { requests: [] };
 const observe = (evidence: ReturnType<typeof newPerfEvidence>, path: string, payload: object, status = 200) => recordPerfResponse(evidence, { path, status, body: JSON.stringify(payload) }, "123", "acme.example");
@@ -26,7 +35,7 @@ beforeEach(() => {
     return { x: 10, y: top, top, left: 10, right: 310, bottom: top + 40, width: 300, height: 40, toJSON: () => ({}) };
   });
 });
-afterEach(() => { vi.restoreAllMocks(); document.body.innerHTML = ""; });
+afterEach(() => { cleanup(); vi.restoreAllMocks(); document.body.innerHTML = ""; });
 
 describe("performance readiness is resolved content, not the shell", () => {
   it("uses the exact six safe route ids", () => {
@@ -39,7 +48,7 @@ describe("performance readiness is resolved content, not the shell", () => {
     mount(id);
     expect(domReady(id)).toBe(true);
   });
-  it("rejects the retired home heading even with ready search controls", () => {
+  it("rejects the retired home heading even with ready referral controls", () => {
     mount("home");
     document.querySelector("h1")?.replaceChildren("Referrals, straight from people inside.");
     expect(domReady("home")).toBe(false);
@@ -53,12 +62,12 @@ describe("performance readiness is resolved content, not the shell", () => {
     document.querySelector("section")?.setAttribute("style", style);
     expect(domReady("requests")).toBe(false);
   });
-  it("rejects below-fold markers, hidden ancestors and disabled landing search", () => {
+  it("rejects below-fold markers, hidden ancestors and disabled landing commit", () => {
     mount("inbox"); document.querySelector('[data-testid="goal-list-row"]')?.setAttribute("data-below-fold", "");
     expect(domReady("inbox")).toBe(false);
     mount("inbox"); document.querySelector("main")?.setAttribute("hidden", "");
     expect(domReady("inbox")).toBe(false);
-    mount("home"); document.querySelector("button")?.setAttribute("disabled", "");
+    mount("home"); homeControl('button[type="submit"]').setAttribute("disabled", "");
     expect(domReady("home")).toBe(false);
   });
   it("accepts only the route's honest empty state", () => {
@@ -77,6 +86,73 @@ describe("performance readiness is resolved content, not the shell", () => {
     expect(domReady("inbox")).toBe(false);
     mount("inbox", '<div role="alert">Some conversations could not load.</div>');
     expect(domReady("inbox")).toBe(false);
+  });
+});
+
+describe("link-first landing readiness", () => {
+  it("accepts the mounted default landing with its real request handoff", () => {
+    render(createElement(GoalMobileLanding));
+    expect(homeControl('input[name="jobUrl"]').getAttribute("type")).toBe("text");
+    expect(homeControl('form[action="/ask"]').getAttribute("method")).toBe("get");
+    expect(homeControl('button[type="submit"]').textContent?.trim()).toBe("Request a referral");
+    expect(domReady("home")).toBe(true);
+  });
+  it("rejects a retired Search-only shell even with the exact heading", () => {
+    mount("home");
+    homeControl("form").outerHTML = '<form role="search" action="/explore" method="get"><input name="q"><button type="submit">Search</button></form>';
+    expect(domReady("home")).toBe(false);
+  });
+  it.each([
+    ["disabled", ""], ["aria-disabled", "true"], ["readonly", ""], ["type", "hidden"],
+    ["hidden", ""], ["aria-hidden", "true"], ["style", "display:none"], ["data-below-fold", ""],
+  ])("rejects an unusable job-link input (%s=%s)", (attribute, value) => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    homeControl("input").setAttribute(attribute, value);
+    expect(domReady("home")).toBe(false);
+  });
+  it.each(["missing", "q"])("rejects a missing or wrong job-link input (%s)", name => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    if (name === "missing") homeControl("input").remove();
+    else homeControl("input").setAttribute("name", name);
+    expect(domReady("home")).toBe(false);
+  });
+  it.each([
+    ["action", ""], ["action", "/explore"], ["action", "https://elsewhere.example/ask"], ["method", "post"],
+  ])("rejects a wrong request handoff (%s=%s)", (attribute, value) => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    homeControl("form").setAttribute(attribute, value);
+    expect(domReady("home")).toBe(false);
+  });
+  it.each([
+    ["type", "button"], ["data-g-primary", "false"], ["disabled", ""], ["aria-disabled", "true"],
+    ["hidden", ""], ["style", "visibility:hidden"], ["data-below-fold", ""],
+  ])("rejects an unusable referral commit (%s=%s)", (attribute, value) => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    homeControl('button[type="submit"]').setAttribute(attribute, value);
+    expect(domReady("home")).toBe(false);
+  });
+  it.each(["missing", "Search"])("rejects a missing or wrong referral commit (%s)", label => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    if (label === "missing") homeControl('button[type="submit"]').remove();
+    else homeControl('button[type="submit"]').replaceChildren(label);
+    expect(domReady("home")).toBe(false);
+  });
+  it.each(['data-testid="goal-error-state"', 'data-testid="goal-offline-state"', 'aria-busy="true"'])("retains the landing's %s guard", marker => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    document.body.insertAdjacentHTML("beforeend", `<div ${marker}>Not ready</div>`);
+    expect(domReady("home")).toBe(false);
+  });
+  it("rejects the real landing while offline", () => {
+    mount("home");
+    expect(domReady("home")).toBe(true);
+    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
+    expect(domReady("home")).toBe(false);
   });
 });
 

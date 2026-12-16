@@ -1,0 +1,263 @@
+{
+  "schemaVersion": 1,
+  "phase": "before",
+  "originalReceiptSha256": "701797e49a9c60710430c2c1d8369b21e578b0092a83d4dca066d6218c3a8a50",
+  "originalPngCount": 42,
+  "retainedPngCount": 27,
+  "images": [
+    {
+      "path": "before/methods-1280-page.png",
+      "sha256": "ddcd28ab6d9db711e2b09dcb63099701e95536aeed9e038259444ac333362ed0",
+      "bytes": 113544,
+      "retained": true
+    },
+    {
+      "path": "before/methods-1280-panel.png",
+      "sha256": "43c1be9021de3d77f8dcc7450351c8c7c97e5512ea4e9698989df8797f69cc98",
+      "bytes": 37853,
+      "retained": true
+    },
+    {
+      "path": "before/methods-1280-initial-viewport.png",
+      "sha256": "980ba535ded95c21b048fce874a84ec32f76feff4effb4d4f78d60f48f8df452",
+      "bytes": 89411,
+      "retained": true
+    },
+    {
+      "path": "before/password-1280-page.png",
+      "sha256": "8b3a7834edfe91bb888d46ac05ed44b76c046a37b0c0ad0271fc49e18e4d67ec",
+      "bytes": 108499,
+      "retained": false
+    },
+    {
+      "path": "before/password-1280-panel.png",
+      "sha256": "f97282ba979c32c6b457885f64562b159e8245c82b2d8b79106091c36513011e",
+      "bytes": 34058,
+      "retained": true
+    },
+    {
+      "path": "before/password-1280-focus.png",
+      "sha256": "dbf0c1dfee4ceab9411879fbdc1ce2e82c4b4d9413e80f2719222735a47b65be",
+      "bytes": 79897,
+      "retained": true
+    },
+    {
+      "path": "before/create-1280-page.png",
+      "sha256": "07af41794bbce39f1753669b8c1f81b6631dbbe4d66abda701114049a18f503d",
+      "bytes": 110854,
+      "retained": false
+    },
+    {
+      "path": "before/create-1280-panel.png",
+      "sha256": "95e2436fbf1d2410441b26cdb2ea4961282c5591a8ef93a274ee868beb4867ec",
+      "bytes": 35614,
+      "retained": true
+    },
+    {
+      "path": "before/check-email-1280-page.png",
+      "sha256": "12ee92a875426d13107f881d5f9a0334530db181d25bcb383aac4f06cccf1736",
+      "bytes": 116423,
+      "retained": false
+    },
+    {
+      "path": "before/check-email-1280-panel.png",
+      "sha256": "9264359d173f1792efc21d2e66e7afa6958fb46b24271fd0dfc5c11c0c70d3e9",
+      "bytes": 40809,
+      "retained": true
+    },
+    {
+      "path": "before/invalid-credentials-1280-page.png",
+      "sha256": "9dcff6384ee939cac6673f1a4c2b3509931ea6001caacc4ca470ef2cbbd91e01",
+      "bytes": 113348,
+      "retained": false
+    },
+    {
+      "path": "before/invalid-credentials-1280-panel.png",
+      "sha256": "46fd962be357881abadd283092d76096e82df684136ad397dfb1777dbaf91eeb",
+      "bytes": 37886,
+      "retained": true
+    },
+    {
+      "path": "before/busy-1280-page.png",
+      "sha256": "01e196081396f77d36c0e05276e6f6915dff7c10d0786b7db5dfe7c3778270fa",
+      "bytes": 107646,
+      "retained": false
+    },
+    {
+      "path": "before/busy-1280-panel.png",
+      "sha256": "6872a7d8d54b6f0f561df7dc112db988ef070dc3dc3f807929f9cd04006ee948",
+      "bytes": 32664,
+      "retained": true
+    },
+    {
+      "path": "before/methods-390-page.png",
+      "sha256": "5e037caa6379eb95792b1a444e9d5bf16a963b5f19524c230f952d52a4844dd4",
+      "bytes": 99254,
+      "retained": true
+    },
+    {
+      "path": "before/methods-390-panel.png",
+      "sha256": "1360c5dd43e393ffc0ac4f5241718f202a6183368ca08f2554dc257fa7479717",
+      "bytes": 35421,
+      "retained": true
+    },
+    {
+      "path": "before/methods-390-initial-viewport.png",
+      "sha256": "6e320cfbcee7007d63a7f0573447bc6dc424e65d18663ca45586d607d751dba1",
+      "bytes": 66449,
+      "retained": true
+    },
+    {
+      "path": "before/password-390-page.png",
+      "sha256": "eb11180ac95d44d23f5c96dbfcade943efc15b53d39bd1c3ed1705e9e9de6ab2",
+      "bytes": 95303,
+      "retained": false
+    },
+    {
+      "path": "before/password-390-panel.png",
+      "sha256": "9de53312714fe24d574a37123d55932e952a6216a8579139bf21bd46535da6fd",
+      "bytes": 32575,
+      "retained": true
+    },
+    {
+      "path": "before/password-390-focus.png",
+      "sha256": "75be1e79ce99105d3568e6c82e6a1508bb769d0f2712da740bf0c98a1fe4c7f9",
+      "bytes": 60248,
+      "retained": true
+    },
+    {
+      "path": "before/create-390-page.png",
+      "sha256": "f5531da164a826bce0395e546c9220c9fe703074d2444028320a9494c1787b22",
+      "bytes": 97265,
+      "retained": false
+    },
+    {
+      "path": "before/create-390-panel.png",
+      "sha256": "325696984d306dadbdc1cca06ca0b33410be4efba2e63e140d01c8368b375e63",
+      "bytes": 33980,
+      "retained": true
+    },
+    {
+      "path": "before/check-email-390-page.png",
+      "sha256": "3cb7d9600dcb457ac8eace1af1ef0275b922b5e94b9567af2cbe14a29e48520f",
+      "bytes": 101383,
+      "retained": false
+    },
+    {
+      "path": "before/check-email-390-panel.png",
+      "sha256": "f4efd831ecbfd7aeba716a55148e955686a8df769065acfee2155101845af1b6",
+      "bytes": 37823,
+      "retained": true
+    },
+    {
+      "path": "before/invalid-credentials-390-page.png",
+      "sha256": "5e34ec7059776607fc1e6279198ac558c623801b5e8ede76577f5d3b8e06e2a2",
+      "bytes": 100644,
+      "retained": false
+    },
+    {
+      "path": "before/invalid-credentials-390-panel.png",
+      "sha256": "1b3ed66f17eef84955c8530392c5d85ba13b742a9cdee0259ddddf192d16cdf4",
+      "bytes": 36969,
+      "retained": true
+    },
+    {
+      "path": "before/busy-390-page.png",
+      "sha256": "d3dddabcd369d54088c25f72944a4375779557726381e73a27153ca3b70a1106",
+      "bytes": 94723,
+      "retained": false
+    },
+    {
+      "path": "before/busy-390-panel.png",
+      "sha256": "e2811d1c4584aa148b43822369a9bbbb84754c826743c92ef42ed0efa6462bb1",
+      "bytes": 31273,
+      "retained": true
+    },
+    {
+      "path": "before/methods-320-page.png",
+      "sha256": "a251d67bdc14fd13d112c96f6a1daa4f6d2f38759c39f4b35769ece1df8d425c",
+      "bytes": 99035,
+      "retained": true
+    },
+    {
+      "path": "before/methods-320-panel.png",
+      "sha256": "eb38e864983e84465e30afbddab400a90fae0ff94b3c6d2f17b155a5feadb4e6",
+      "bytes": 35538,
+      "retained": true
+    },
+    {
+      "path": "before/methods-320-initial-viewport.png",
+      "sha256": "f44363aba7aa56072fa05bb133320e1b0e84749b46222be1bce75850facc5510",
+      "bytes": 48592,
+      "retained": true
+    },
+    {
+      "path": "before/password-320-page.png",
+      "sha256": "7b7096c4ef8cfbf15d45749ea0798c9132d9041afad13c6a1a4b77c762396ae1",
+      "bytes": 95300,
+      "retained": false
+    },
+    {
+      "path": "before/password-320-panel.png",
+      "sha256": "5eae4a56ec91f4e5a821b58a3f5a3f18db4daab4efd6faf97cd35ade5f2fc7d8",
+      "bytes": 32673,
+      "retained": true
+    },
+    {
+      "path": "before/password-320-focus.png",
+      "sha256": "07f8bb99a8f6bb9f87b7b16b5ce09d98bf4cea7bcbf8cab49f9c84d0707e3923",
+      "bytes": 47081,
+      "retained": true
+    },
+    {
+      "path": "before/create-320-page.png",
+      "sha256": "734a1f57dd2f8977b61d0221d054d60e311a8d4b2a12f67cfb9e49982f7c31a6",
+      "bytes": 97563,
+      "retained": false
+    },
+    {
+      "path": "before/create-320-panel.png",
+      "sha256": "48f3fe11ad5536b7f24c9e746b870f063bff42f0ca299278eb096cd17744fd48",
+      "bytes": 34364,
+      "retained": true
+    },
+    {
+      "path": "before/check-email-320-page.png",
+      "sha256": "0667703df5905f37e8468b35db64595e4e4bdc57184ee789197c7a9562c0efb5",
+      "bytes": 102264,
+      "retained": false
+    },
+    {
+      "path": "before/check-email-320-panel.png",
+      "sha256": "d931d26bd099e914ca803389594abc5bbb6d5bbd0960abe0d7a901b6ab1e7911",
+      "bytes": 39069,
+      "retained": true
+    },
+    {
+      "path": "before/invalid-credentials-320-page.png",
+      "sha256": "ea5d4bcebb3724311b996e23b6c6073c3432c7361f471c43c6723f1db805680f",
+      "bytes": 100012,
+      "retained": false
+    },
+    {
+      "path": "before/invalid-credentials-320-panel.png",
+      "sha256": "a43187ad914471aee853677743f899b4b31f44e1b892bec7986af61ab15dca2a",
+      "bytes": 36770,
+      "retained": true
+    },
+    {
+      "path": "before/busy-320-page.png",
+      "sha256": "fd8d7d75c93f3749263b77704ea5873b1ff1668a9ee092cb417dadcdb00f3e7a",
+      "bytes": 94331,
+      "retained": false
+    },
+    {
+      "path": "before/busy-320-panel.png",
+      "sha256": "ca60cf1a5fd48c9c82020f5ddd028762070b7f876c2b17391497d49a9c7eb52b",
+      "bytes": 31123,
+      "retained": true
+    }
+  ],
+  "pathPolicy": "All image paths are relative to the evidence root; retained=false full-page images remain only in the original temporary baseline. Raw measurements are unchanged.",
+  "networkSnapshotPolicy": "Standalone network reports preserve their earlier serialized console-message prefix. The aggregate receipt also contains the later aborted-busy-request diagnostic. Neither snapshot is rewritten to match the other."
+}

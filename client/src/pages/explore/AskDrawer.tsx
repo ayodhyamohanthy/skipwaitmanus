@@ -17,6 +17,7 @@ import {
   GoalTextInput,
 } from "@/components/goal";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
+import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
@@ -148,6 +149,8 @@ export function AskDrawer(props: AskDrawerProps) {
       <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
       <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
+      {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
+      <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
       <p data-testid="goal-money-sentence" className="text-pretty text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
       {/* One line per message: after a press the send error repeats a missing-field reason, so it is shown once. */}
       {props.sendGuidance && props.sendGuidance !== props.error ? (

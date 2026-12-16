@@ -103,6 +103,14 @@ Inspect current PR #1754 (`DEVICE-SIGNIN-referrer-passkeys`, published takeover 
 
 Do not publish unfixed private security detail. Preserve positive D-400 invariants with isolated tests and the private advisory route for sensitive evidence. An unavailable source or real owner policy holds only its affected action; it does not justify disabling a guard, changing money/document rules or marking the whole feature done.
 
+### D-433 notice prerequisite — December 7, 2026
+
+At integrated head `60281d78c`, the assumed existing transactional email path does not support both required recipients. `notifications` in `drizzle/schema.ts` stores in-app notices only. `notifyEmail` in `server/privateReferralRoutes.ts` sends independently after the write and retains no durable delivery obligation. `createTransactionalEmailSender` in `server/emailDelivery.ts` is provider transport, while `referralReviewDeliveries` and `referrersEmailedSince` in `server/poolReviewEmail.ts` serve request-review emails to referrers; they cannot represent a seeker notice or one aggregate leaver summary.
+
+Before completing `handBackOldWorkTx`, supply the bounded notice contract: the two notice kinds, request/operation idempotency, preferences and D-060 admission, a transaction-local durable email obligation, and a post-commit recovery consumer. Any necessary persistence extension needs its own contracts/additive-migration prerequisite; this child does not invent storage. Existing leased dispatches also need a shared send-authorization boundary consumed by initial, retry and pool senders; reopening must preserve the original debit/visibility and safely reuse the keyed delivery path. These remain composed acceptance requirements, not proof supplied by in-app notice rows.
+
+The independent `server/referrerEmploymentAccess.ts` checkpoint acquires the existing canonical owner lock, reuses `readContinuityEmploymentTx`, and asserts exact current company/version. Its version-zero baseline remains the existing strict reader's baseline; no production caller is wired and no selected credential/session is authorized by the snapshot alone. Full D-433 hand-back and caller integration remain blocked on the prerequisite above. Both creation switches stay off.
+
 ## Split into child rows (Dec 4 2026, D-223)
 
 From Dec 1 to Dec 4 this row was claimed or taken over eight times and produced two commits. It touched a dozen hot sign-in and identity files, more than one session can finish. Each cutover step below is now its own Tier 1 row, with its own branch and owned files. Each lands on green required CI, behaviour-preserving or behind the switches that stay off. This row becomes the composed acceptance: the red-first controls below across all children, plus the `AGENTS.md` map. It lives on a fresh branch so a child's landing never reads it as done. Shared files (`server/db.ts`, `server/referrerStepUp.ts`, `server/referrerSessionGate.ts`) need no dependency edge (D-309/D-314); the second lander merges main and keeps both changes.
@@ -163,14 +171,38 @@ precheck above and QA/release desktop/phone, accessibility/language, slow/offlin
 and canonical acceptance remain unproven; no owner, login, money, schema or
 activation rule changes here.
 
+## December 10 employment-access split (D-223, D-373 (6))
+
+`.employment-access` was claimed or taken over about 20 times from Dec 5 to Dec 10 and produced one source commit,
+`baa8b3c77` (the unwired transaction-local guard, [PR #2127](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2127)).
+Its red check was `e2e journeys` on Dec 8, the 0137 preflight that BUG-2366 fixed on main. Once that PR goes green,
+auto-land would merge it from the row's own branch and the picker would read the whole row as done, as it now reads
+`.routes` after an empty pull request (#2418) merged from that row's fresh carrier. So the row is split by owned files.
+Every rule in this packet is unchanged.
+
+| Child row | Branch | Depends on | Owns (plus this packet and the registry) |
+|---|---|---|---|
+| `.employment-access.guard` | `agent/queue/d057-continuity-employment-access` (PR #2127) | session-provenance | `server/referrerEmploymentAccess.ts` and its test, `AGENTS.md` |
+| `.employment-access.sessions` | `agent/queue/d057-continuity-employment-sessions` | guard | `server/referrerSessionGate.ts`, `referrerStepUp.ts`, `_core/passkeyLogin.ts` and their tests |
+| `.employment-access.callers` | `agent/queue/d057-continuity-employment-callers` | guard | `server/coverageDelivery.ts`, `referralReviewDispatch.ts`, `referrerDocumentAccess.ts`, the claim/allocation/accept lock order in `server/db.ts`, new `server/referrerEmploymentCallers.test.ts` |
+| `.employment-access.handback` | `agent/queue/d057-continuity-employment-handback` | guard | new `server/referrerEmploymentHandBack.ts` and its test, the D-038 lapse transitions in `server/db.ts` |
+
+`.employment-access` itself moves to the fresh branch `agent/queue/d057-continuity-employment-access-compose` and
+becomes the composed acceptance of the four children. `server/db.ts` is shared by `.callers` and `.handback`, so the
+second lander merges main and keeps both changes (D-309/D-314). `.enrollment-cutover` still depends on the parent.
+
 ## Status
 
 - D-057-referrer-continuity.session-provenance: done in this pull request — Claude Code · db76, 2026-12-04, from GPT-6.1 Sol · d212's commits `1e3a11d9d` and `a86b55013` on `agent/queue/d057-continuity-integration`. Session tokens carry `credential_open_id`; a legacy token reads its account as the credential, and a malformed claim signs out. Step-up renewal keeps `auth_time`, the session chain and the credential. Before, it minted a fresh sign-in time, so an old session looked freshly authenticated. Merged with main and fixed against it: `GateIdentity` gains the `authTime` devAuth already projects, and the renewed cookie keeps a passkey or work-code `amr`. The session-scoped logout test and a current-employment gate stub were unfinished work for `.revocation` and `.employment-access`, so main's logout test is back. `pnpm check` is clean, and the 15 session-related server test files pass (348 tests).
 - D-057-referrer-continuity.resolver: unblocked by D-480 (2)(f) — Claude Code — 2026-12-07 — dirty worktree on one host is session-local; next builder checks out a fresh session-tagged worktree from `origin/agent/queue/d057-continuity-resolver`, merges `origin/main` and finishes PR #2177 (`AGENTS.md` and `server/founderAdminRole.test.ts` added to `owns`).
 - D-057-referrer-continuity.routes: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — partial [#2128](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2128) preserved; fresh `agent/queue/d057-continuity-routes-runtime-20261208`; actual source/session/routes and composed acceptance remain unimplemented/unverified.
-- D-057-referrer-continuity.google-callback: todo
+- D-057-referrer-continuity.google-callback: built ahead of `.routes` (D-315/D-399), waiting on it to land — Claude Code · db76 — 2026-12-10 — takeover of GPT-6.1 Sol · a6af's claim (no source on the branch). The existing `/api/auth/workos/callback` now sends any state with the `continuity-link.` prefix to `completeContinuityGoogleLink` (`server/_core/workosSession.ts`) before the sign-in return cookie, the code exchange, ordinary login resolution and session issuance, including a provider cancellation that carries `error` and no code. It calls the injected `ContinuityGoogleLinkDispatch` (`resolveSource(req)`, the credential-selected source session or null, and the linking service's `completeGoogleLinkProof`), then answers 302 `no-store` to `/settings#purpose=continuity-link&result=<state>` or `&refused=<closed refusal>`; a malformed value is `proof_invalid` and an unexpected failure is `provider_unavailable`, logged by error type only. With nothing injected (today: no start route exists and the switch is off) a linking state is refused `not_available`. Ordinary and administrator callbacks are unchanged. Red first: 15 new cases failed (400 from the ordinary path), then `workosAuth.test.ts` 59/59; 25 affected auth/linking/login-rule files 421/421; `tsc --noEmit` clean. Left for `.routes`: build `resolveSource` in `referrerContinuitySource.ts` and pass `continuity: { resolveSource, completeGoogleLinkProof }` to `createWorkosAuthRoutesRegistrar` in `server/_core/index.ts`. Left for `.ui`: read and clear the `/settings` fragment before render, then recover the operation from the owner-bound state read. Open question for the composed acceptance: a linking proof is not a sign-in, so it writes no `auth.*` activity row (D-393); the attach writes `identityLinkAudits`. Required CI, real WorkOS/Google and browser journeys are unverified.
 - D-057-referrer-continuity.otp-canonical: todo
-- D-057-referrer-continuity.employment-access: unblocked by D-480 (2)(d) — Claude Code — 2026-12-07 — finish and wire `assertCurrentEmploymentTx` + transactional `handBackOldWorkTx` in-app `notifications` rows and post-commit `D-060`-capped email via `operationalActivityLogs` daily dedupe key (no new migration needed; `AGENTS.md` and `server/referrerEmploymentAccess.test.ts` added to `owns`).
+- D-057-referrer-continuity.employment-access: composed acceptance since the Dec 10 split — Claude Code · db76 — 2026-12-10 — fresh branch `agent/queue/d057-continuity-employment-access-compose`; waits on the four children below. Earlier: unblocked by D-480 (2)(d) — Claude Code — 2026-12-07.
+- D-057-referrer-continuity.employment-access.guard: make-green — Claude Code · db76 — 2026-12-10 — takeover of [PR #2127](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2127) (`baa8b3c77`), merged main `839b69bc7` (855 commits) with the `AGENTS.md` map row kept from both sides; `server/referrerEmploymentAccess.test.ts` and six neighbouring continuity/session suites 161/161, `tsc --noEmit` clean. The Dec 8 red `e2e journeys` was the 0137 preflight fixed on main by BUG-2366. Unwired; no caller, switch or migration change.
+- D-057-referrer-continuity.employment-access.sessions: todo
+- D-057-referrer-continuity.employment-access.callers: todo
+- D-057-referrer-continuity.employment-access.handback: todo
 - D-057-referrer-continuity.enrollment-cutover: todo
 - D-057-referrer-continuity.revocation: runtime continuation registered — GPT-6.1 Sol · 3b14 — 2026-12-08 — [#2369](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2369)/claim `609f920eb` preserve recovery history; fresh `agent/queue/d057-continuity-revocation-runtime-20261208` still needs route/source and [#2151](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2151) outputs; no runtime/activation.
 - D-057-referrer-continuity.integration: composed acceptance, waiting on the eight child rows; fresh branch `agent/queue/d057-continuity-compose` (Claude Code · db76, 2026-12-04). Before the split: GPT-6.1 Sol · d212 checked `e0822aa93`; an early combined run of uncommitted work was 255 passed and 24 failed. That work was never pushed and is not counted here.

@@ -117,7 +117,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review email, request drought, exhausted jobs and unused work-email codes; emails only counts and row ids, with a Monday all-clear",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
@@ -126,10 +126,11 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
-    // boards (every proven board hourly, D-452 (8)), oldest first, within two minutes. Does nothing
+    // boards (every proven board hourly, D-452 (8)), oldest first, one lane a provider, within four minutes
+    // (JOBS-catalog-sync-scale, D-503). Does nothing
     // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),

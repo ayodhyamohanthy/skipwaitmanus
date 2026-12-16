@@ -10,6 +10,11 @@
   "workers_dev": false,
   "routes": [
     { "pattern": "skipwait.me/api/*", "zone_name": "skipwait.me" },
+    // skipwait.tech is the product's public site (2026-12-16); it reaches the same
+    // API and sitemap through its own zone.
+    { "pattern": "skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "www.skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "skipwait.tech/sitemap.xml", "zone_name": "skipwait.tech" },
     // The sitemap is served by the container (direct DB reads); Pages keeps its function as the fallback shape.
     { "pattern": "skipwait.me/sitemap.xml", "zone_name": "skipwait.me" }
   ],
@@ -62,7 +67,8 @@
     "CHARGEBEE_LIVE_DOMAIN": "skipwait.me",
     "CHARGEBEE_LIVE_SITE": "skipwait",
     "BANDED_SALES_ENABLED": "true",
-    "BYOR_LINK_ENABLED": "true"
+    "BYOR_LINK_ENABLED": "true",
+    "SHARE_IMPACT_CARD_ENABLED": "true"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }

@@ -201,19 +201,22 @@ describe("discovered company admission", () => {
     expect(fixture.rows(companies)).toEqual([]); expect(fixture.rows(companyDomains)).toEqual([]); expect(fixture.rows(operationalActivityLogs)).toEqual([]);
   });
 
-  it("gives equal-named companies distinct domain-stable slugs, including non-Latin and long domains", async () => {
+  it("gives equal-named companies distinct readable slugs, including non-Latin and long domains", async () => {
     store();
     const first = await addDiscoveredCompany(1, pick);
     proof([{ ...official, domain: "another.example" }]);
     const second = await addDiscoveredCompany(1, { ...pick, domain: "another.example" });
-    expect(first.slug).not.toBe(second.slug);
+    // EXPLORE-clean-slugs: the address is the company's name, so an equal name is separated by a suffix.
+    expect(first.slug).toBe("acme-worldwide");
+    expect(second.slug).toBe("acme-worldwide-2");
+    // The address belongs to the directory row: a later source label never moves an existing company.
+    proof([{ ...official, name: "Changed source label" }]);
+    expect((await addDiscoveredCompany(1, pick)).slug).toBe(first.slug);
     const fixture = store(); proof([{ ...official, name: "世界会社", domain: `${"a".repeat(60)}.example` }]);
     const third = await addDiscoveredCompany(1, { name: "世界会社", domain: `${"a".repeat(60)}.example` });
     expect(third.slug).toMatch(/^[a-z0-9-]{1,48}$/);
     expect(third.name).toBe("世界会社");
     expect(fixture.rows(companies)).toHaveLength(1);
-    store(); proof([{ ...official, name: "Changed source label" }]);
-    expect((await addDiscoveredCompany(1, pick)).slug).toBe(first.slug);
   });
 });
 
