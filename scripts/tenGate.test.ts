@@ -1,15 +1,13 @@
 import { describe, expect, it } from "vitest";
 import fs from "node:fs";
 import path from "node:path";
-import { needsTenGate, parseTenGateBody, tenGateViolations } from "./ten-gate.mjs";
+import { PUBLIC_ENDPOINT_FILES, needsTenGate, parseTenGateBody, tenGateViolations } from "./ten-gate.mjs";
 
 const GAUGE_OK = "Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8 — evidence: [ask.test.tsx](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/main/client/src/pages/goal/ask.test.tsx)";
 const AGENT_OK = "Agent: read 2 · act 2 = 4/4 — evidence: https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1";
 const BODY_OK = `${GAUGE_OK}\n${AGENT_OK}`;
 const CLIENT_CHANGE = ["client/src/pages/ask.tsx"];
 const PUBLIC_ENDPOINT_CHANGE = ["server/searchRoutes.ts"];
-/** Assemble a focus/skip marker at runtime so this test never adds a skipped test. */
-const SKIP = ".sk" + "ip(";
 
 describe("PROCESS-ten-gate (D-528): which pull requests need 10/10 evidence", () => {
   it("requires evidence for a change under client/", () => {
@@ -21,6 +19,12 @@ describe("PROCESS-ten-gate (D-528): which pull requests need 10/10 evidence", ()
     expect(needsTenGate(PUBLIC_ENDPOINT_CHANGE)).toBe(true);
     expect(needsTenGate(["functions/api/[[path]].ts"])).toBe(true);
     expect(needsTenGate(["shared/search.ts"])).toBe(true);
+  });
+
+  it("names only real files as public endpoints, so the list cannot rot", () => {
+    const root = path.join(__dirname, "..");
+    const missing = [...PUBLIC_ENDPOINT_FILES].filter(file => !fs.existsSync(path.join(root, file)));
+    expect(missing).toEqual([]);
   });
 
   it("does not require evidence for docs, scripts or private server work", () => {
