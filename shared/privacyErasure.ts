@@ -69,7 +69,7 @@ export const ERASURE_FAILURE_COPY: Readonly<Record<ErasureFailureReason, string>
 };
 
 export const ERASURE_LOG_PREFIX = "erasure-v1:";
-const RESOLUTION_MAX = 500;
+export const PRIVACY_RESOLUTION_MAX = 500;
 
 export const erasureLogSchema = z.strictObject({
   v: z.literal(1),
@@ -121,7 +121,7 @@ export function parseErasureResolution(resolution: string | null | undefined): {
 /** The note (cut to fit) then the log, never over the column's 500 characters. */
 export function encodeErasureResolution(note: string, log: ErasureLog): string {
   const encoded = `${ERASURE_LOG_PREFIX}${JSON.stringify(erasureLogSchema.parse(log))}`;
-  const room = RESOLUTION_MAX - encoded.length - 1;
+  const room = PRIVACY_RESOLUTION_MAX - encoded.length - 1;
   const kept = note.trim().slice(0, Math.max(0, room)).trim();
   return kept ? `${kept}\n${encoded}` : encoded;
 }
@@ -135,6 +135,38 @@ export const erasureCompletionResponseSchema = z.object({
   }),
 });
 export type ErasureCompletionResponse = z.infer<typeof erasureCompletionResponseSchema>;
+
+// PRIVACY-erasure-decline (D-534): an administrator can decline a requested or in-review deletion
+// request with a required plain resolution note. Declining closes the request and clears activeKey, so
+// the person may submit a new request later; the account, its credits and documents stay untouched.
+export const privacyDeclineRequestSchema = z.strictObject({
+  status: z.literal("declined"),
+  resolution: z.string().trim().min(1, "Add a resolution note before declining this request.").max(PRIVACY_RESOLUTION_MAX, "Keep the resolution note to 500 characters or fewer."),
+});
+export type PrivacyDeclineRequest = z.infer<typeof privacyDeclineRequestSchema>;
+
+export const privacyInReviewRequestSchema = z.strictObject({
+  status: z.literal("in_review"),
+  resolution: z.string().optional(),
+});
+
+export const privacyReviewRequestSchema = z.discriminatedUnion("status", [privacyInReviewRequestSchema, privacyDeclineRequestSchema]);
+export type PrivacyReviewRequest = z.infer<typeof privacyReviewRequestSchema>;
+
+/** The review endpoint's answer: the request's new status and the stored resolution note. */
+export const privacyReviewResponseSchema = z.strictObject({
+  request: z.strictObject({
+    id: z.number().int().positive(),
+    status: z.enum(["in_review", "declined"]),
+    resolution: z.string().nullable().optional(),
+  }),
+});
+export type PrivacyReviewResponse = z.infer<typeof privacyReviewResponseSchema>;
+
+/** A review or decline that targets an already terminal request (completed or declined) changed nothing. */
+export class PrivacyReviewConflictError extends Error {
+  constructor() { super("This privacy request is already closed."); this.name = "PrivacyReviewConflictError"; }
+}
 
 /** The one email the person gets, to their last verified address, before that address is removed. */
 export const ERASURE_COMPLETE_EMAIL = {
