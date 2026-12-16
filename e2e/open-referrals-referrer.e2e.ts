@@ -16,7 +16,7 @@ import {
   openReferralConsents, openReferralInterests, openReferralOutbox, openReferralTargets,
   openReferralWeekCounters, profiles, userBlocks, users,
 } from "../drizzle/schema";
-import { OPEN_REFERRAL_POLICY_VERSION, openReferralWeekStart, type OpenReferralInterestInput } from "../shared/openToReferrals";
+import { OPEN_REFERRAL_POLICY_VERSION, openReferralWeekStart, type OpenReferralCard, type OpenReferralInterestInput } from "../shared/openToReferrals";
 
 const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
 if (!["127.0.0.1", "localhost"].includes(target.hostname) || target.pathname !== "/skipwait") {
@@ -185,8 +185,11 @@ test("real MySQL: k-anonymous cards, hash-bound grants and locked snapshots agai
   const blocker = await db.select({ id: userBlocks.id }).from(userBlocks)
     .where(and(eq(userBlocks.blockerUserId, viewer.userId), eq(userBlocks.blockedUserId, blockedSeeker.userId)));
   expect(blocker).toHaveLength(1);
-  const latestGrants = await db.select().from(openReferralCardGrants).where(eq(openReferralCardGrants.referrerPersonId, viewer.personId));
-  expect(latestGrants.map(grant => grant.seekerPersonId)).not.toContain(blockedSeeker.personId);
+  const afterGrants = await db.select().from(openReferralCardGrants).where(inArray(
+    openReferralCardGrants.tokenHash, after.response.cards.map(card => sha256(card.cardRef)),
+  ));
+  expect(afterGrants).toHaveLength(3);
+  expect(afterGrants.map(grant => grant.seekerPersonId)).not.toContain(blockedSeeker.personId);
 });
 
 test("real MySQL: replay, pair uniqueness, weekly quota, rollback and company isolation under concurrency", async () => {
@@ -235,6 +238,9 @@ test("real MySQL: replay, pair uniqueness, weekly quota, rollback and company is
   )))[0];
 
   const firstKey = randomUUID();
+  const firstGrant = (await db.select().from(openReferralCardGrants)
+    .where(eq(openReferralCardGrants.tokenHash, sha256(firstCard.cardRef))))[0];
+  if (!firstGrant) throw new Error("Missing grant for the first card");
   const createdBody: OpenReferralInterestInput = { cardRef: firstCard.cardRef, catalogJobId: company.roleId, idempotencyKey: firstKey };
   const created = await service.createInterest(viewerInput, createdBody);
   if (created.state !== "created") throw new Error(`Expected created, got ${created.state}`);
@@ -242,8 +248,9 @@ test("real MySQL: replay, pair uniqueness, weekly quota, rollback and company is
   expect(await outboxOf()).toHaveLength(1);
   const [stored] = await db.select().from(openReferralInterests).where(eq(openReferralInterests.publicRef, created.receipt.interestRef));
   expect(stored).toMatchObject({
-    referrerPersonId: viewer.personId, consentId: seekers[0]?.consentId, companyId: company.companyId,
-    catalogJobId: company.roleId, cardTokenHash: sha256(firstCard.cardRef), idempotencyKey: firstKey, state: "open",
+    referrerPersonId: viewer.personId, seekerPersonId: firstGrant.seekerPersonId, consentId: firstGrant.consentId,
+    companyId: company.companyId, catalogJobId: company.roleId, cardTokenHash: sha256(firstCard.cardRef),
+    idempotencyKey: firstKey, state: "open",
   });
   expect(stored?.expiresAt.getTime()).toBe(NOW.getTime() + 14 * 86_400_000);
 
@@ -256,17 +263,26 @@ test("real MySQL: replay, pair uniqueness, weekly quota, rollback and company is
   // to pair_exists (or channels a deadlock retry into the same answer). Exactly one row and one unit.
   const raceA = await cardsFor(viewerInput);
   const raceB = await cardsFor(viewerInput);
-  const refA = raceA[0];
-  const refB = raceB[0];
-  if (!refA || !refB) throw new Error("Missing race cards");
+  const grantOfCard = async (cardRef: string) => (await db.select().from(openReferralCardGrants)
+    .where(eq(openReferralCardGrants.tokenHash, sha256(cardRef))))[0];
+  let raceIndex = -1;
+  for (const [index, card] of raceA.entries()) {
+    const grant = await grantOfCard(card.cardRef);
+    if (grant && grant.seekerPersonId !== firstGrant.seekerPersonId) { raceIndex = index; break; }
+  }
+  const refA = raceA[raceIndex];
+  const refB = raceB[raceIndex];
+  if (!refA || !refB) throw new Error("Missing second-seeker race cards");
+  const refAGrant = await grantOfCard(refA.cardRef);
+  const refBGrant = await grantOfCard(refB.cardRef);
+  if (!refAGrant || !refBGrant) throw new Error("Missing race card grants");
+  expect(refBGrant.seekerPersonId).toBe(refAGrant.seekerPersonId);
   const pairRace = await Promise.all([
     service.createInterest(viewerInput, { cardRef: refA.cardRef, catalogJobId: company.roleId, idempotencyKey: randomUUID() }),
     service.createInterest(viewerInput, { cardRef: refB.cardRef, catalogJobId: company.roleId, idempotencyKey: randomUUID() }),
   ]);
   expect(pairRace.map(result => result.state).sort()).toEqual(["created", "pair_exists"]);
-  const winnerSeekerGrant = myGrants.find(grant => grant.tokenHash === sha256(refA.cardRef));
-  if (!winnerSeekerGrant) throw new Error("Missing grant for the raced card");
-  expect(await interestsOf(winnerSeekerGrant.seekerPersonId)).toHaveLength(1);
+  expect(await interestsOf(refAGrant.seekerPersonId)).toHaveLength(1);
   expect((await counterOf())?.used).toBe(2);
   expect(await outboxOf()).toHaveLength(2);
 
@@ -280,9 +296,18 @@ test("real MySQL: replay, pair uniqueness, weekly quota, rollback and company is
     eq(openReferralWeekCounters.referrerPersonId, viewer.personId), eq(openReferralWeekCounters.weekStart, weekStart),
   ));
   const quotaCards = await cardsFor(viewerInput);
-  const quotaA = quotaCards.find(card => sha256(card.cardRef) !== sha256(refA.cardRef));
-  const quotaB = quotaCards.filter(card => quotaA && card.cardRef !== quotaA.cardRef)[1];
-  if (!quotaA || !quotaB) throw new Error("Missing quota cards");
+  const occupiedSeekers = new Set([firstGrant.seekerPersonId, refAGrant.seekerPersonId]);
+  const seenSeekers = new Set<number>();
+  const quotaChoices: OpenReferralCard[] = [];
+  for (const card of quotaCards) {
+    const grant = await grantOfCard(card.cardRef);
+    if (!grant || occupiedSeekers.has(grant.seekerPersonId) || seenSeekers.has(grant.seekerPersonId)) continue;
+    seenSeekers.add(grant.seekerPersonId);
+    quotaChoices.push(card);
+    if (quotaChoices.length === 2) break;
+  }
+  const [quotaA, quotaB] = quotaChoices;
+  if (!quotaA || !quotaB) throw new Error("Missing quota race cards");
   const quotaRace = await Promise.all([
     service.createInterest(viewerInput, { cardRef: quotaA.cardRef, catalogJobId: company.roleId, idempotencyKey: randomUUID() }),
     service.createInterest(viewerInput, { cardRef: quotaB.cardRef, catalogJobId: company.roleId, idempotencyKey: randomUUID() }),

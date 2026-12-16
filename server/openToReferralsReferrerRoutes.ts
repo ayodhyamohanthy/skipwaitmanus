@@ -4,7 +4,7 @@
 // D-497). The verified work-email access check and the D-057/D-408 session gate run before any
 // card, role or interest data is read. Shapes come only from the shared contracts; failures are
 // fixed plain bodies with scrubbed server errors, never provider or SQL text.
-import express, { type Express, type Request, type Response } from "express";
+import express, { type Express, type Request, type RequestHandler, type Response } from "express";
 import {
   OPEN_REFERRAL_CARDS_PATH, OPEN_REFERRAL_INTEREST_PATH, OPEN_REFERRAL_ROLES_PATH,
   openReferralCardsQuerySchema, openReferralRolesQuerySchema,
@@ -59,9 +59,15 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     ...(deps.now ? { now: deps.now } : {}),
   });
 
-  /** Off switch, identity, verified access and the referrer session gate, in that order. Null means the response is sent. */
+  /** Off switch first, before any body parser, identity or storage work. */
+  const offSwitch: RequestHandler = (_req, res, next) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!enabled()) { res.status(404).json({ error: "Not found" }); return; }
+    next();
+  };
+
+  /** Identity, verified access and the referrer session gate, in that order. Null means the response is sent. */
   async function authorize(req: Request, res: Response): Promise<GateIdentity | null> {
-    if (!enabled()) { res.status(404).json({ error: "Not found" }); return null; }
     const identity = await deps.resolveIdentity(req);
     if (!identity) { res.status(401).json({ error: SIGN_IN_REQUIRED }); return null; }
     const access = await getAccess(identity.account.id);
@@ -73,8 +79,7 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     return identity;
   }
 
-  app.get(OPEN_REFERRAL_CARDS_PATH, async (req, res) => {
-    res.set("Cache-Control", "private, no-store");
+  app.get(OPEN_REFERRAL_CARDS_PATH, offSwitch, async (req, res) => {
     try {
       const identity = await authorize(req, res);
       if (!identity) return;
@@ -90,8 +95,7 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     }
   });
 
-  app.get(OPEN_REFERRAL_ROLES_PATH, async (req, res) => {
-    res.set("Cache-Control", "private, no-store");
+  app.get(OPEN_REFERRAL_ROLES_PATH, offSwitch, async (req, res) => {
     try {
       const identity = await authorize(req, res);
       if (!identity) return;
@@ -106,8 +110,7 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     }
   });
 
-  app.post(OPEN_REFERRAL_INTEREST_PATH, express.json(), async (req, res) => {
-    res.set("Cache-Control", "private, no-store");
+  app.post(OPEN_REFERRAL_INTEREST_PATH, offSwitch, express.json(), async (req, res) => {
     try {
       const identity = await authorize(req, res);
       if (!identity) return;

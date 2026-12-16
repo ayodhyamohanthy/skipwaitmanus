@@ -8,7 +8,6 @@ import { useId, useState } from "react";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, useOnlineStatus } from "@/components/goal";
 import { usePersistFn } from "@/hooks/usePersistFn";
-import { openReferralCountryName } from "@/components/requests/OpenToReferralsCountries";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { LEVEL_DISPLAY_NAME } from "@shared/planFamily";
 import {
@@ -27,11 +26,20 @@ export async function fetchOpenReferralCards(getToken: TokenSource, cursor?: str
 
 type Props = { companyDomain: string; companyName: string };
 
+function countryName(code: string): string {
+  if (typeof Intl.DisplayNames !== "function") return code;
+  try {
+    return new Intl.DisplayNames(["en"], { type: "region" }).of(code) ?? code;
+  } catch {
+    return code;
+  }
+}
+
 function cardSummary(card: OpenReferralCard): string {
   const role = displayJobFunction(card.jobFunction) ?? card.jobFunction;
   const level = LEVEL_DISPLAY_NAME[card.levelBand];
   if (card.detail === "coarse") return `${role} · ${level}`;
-  const place = card.preference.kind === "remote" ? "Remote" : openReferralCountryName(card.preference.countryCode);
+  const place = card.preference.kind === "remote" ? "Remote" : countryName(card.preference.countryCode);
   return `${role} · ${level} · ${place}`;
 }
 

@@ -76,6 +76,11 @@ describe("OPEN referrer routes: dark switch, authentication and session proof", 
     expect(calls.cards).not.toHaveBeenCalled();
     expect(calls.roles).not.toHaveBeenCalled();
     expect(calls.createInterest).not.toHaveBeenCalled();
+    // The POST gate runs before body parsing, so even malformed JSON is a plain 404 while off.
+    const malformed = await request(app).post(OPEN_REFERRAL_INTEREST_PATH)
+      .set("Content-Type", "application/json").send('{"cardRef":');
+    expect(malformed.status).toBe(404);
+    expect(resolveIdentity).not.toHaveBeenCalled();
   });
 
   it("refuses signed-out callers with 401 on every route before any data work", async () => {

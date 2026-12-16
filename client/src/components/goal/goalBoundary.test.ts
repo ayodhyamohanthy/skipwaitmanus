@@ -42,6 +42,10 @@ MOVED_SURFACES.add("components/requests/CompanyResponseTime.tsx");
 // while REQUEST_INBOX_LINK_ENABLED is on.
 MOVED_SURFACES.add("components/referrer-home/GoalReferralLinkPanel.tsx");
 MOVED_SURFACES.add("components/referrer-home/ColleagueInviteCard.tsx");
+// OPEN-referrer-cards (D-425/D-471): the anonymous cards and role-tied interest step, new and goal-native,
+// mounted only by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on; off on main.
+MOVED_SURFACES.add("components/referrer-home/OpenCandidates.tsx");
+MOVED_SURFACES.add("components/referrer-home/OpenCandidateInterest.tsx");
 // MOBILE-device-native (D-435 (3)): the Android share target, new and goal-native (behind MOBILE_DEVICE_NATIVE).
 MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
