@@ -437,6 +437,12 @@ adds six nullable catalog columns plus exact FULLTEXT-title/nonunique-dedupe
 indexes, with complete read-only preflight, replay and drift refusal; no backfill
 or runtime change. All migration and mirror proof remains unverified.
 
+**0157 `moderation_appeals`** — AUDIT-appeal-path (D-490 B9), `agent/queue/audit-appeal-path`, Dec 16 2026.
+`0157_moderation_appeals.sql` adds three empty tables: `moderationDecisions` (one enforcement decision with the
+sha256 of its single-use notice token), `moderationAppeals` (one appeal per decision), and
+`moderationAppealAnswers` (one answer per appeal, with email delivery state). Additive only; no backfill;
+rollback retains the tables. Production apply, checksum, schema and readiness remain unverified.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
