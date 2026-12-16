@@ -70,6 +70,37 @@ describe("a claim never opens the resume (D-019(e))", () => {
 });
 
 describe("acceptance opens the resume to the accepting referrer only", () => {
+  it("offers a stored PDF inline only after the same acceptance and block checks as downloads", async () => {
+    const storageGetBytes = vi.fn(async () => Buffer.from("%PDF-1.4\n% fictional resume\n%%EOF\n"));
+    const server = documentAccessApp([], { storageGetBytes });
+    const open = (user: number) => getDocument(server, user).query({ view: "inline" });
+    expect((await claim(server, REFERRER)).status).toBe(200);
+    expect((await open(REFERRER)).status).toBe(404);
+    expect(storageGetBytes).not.toHaveBeenCalled();
+    expect((await review(server, REFERRER)).status).toBe(200);
+
+    const pdf = await open(REFERRER);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect(pdf.headers["content-disposition"]).toMatch(/^inline;/);
+    expect(pdf.headers["cache-control"]).toBe("private, no-store");
+    expect(pdf.headers["x-content-type-options"]).toBe("nosniff");
+    expect((await getDocument(server, REFERRER)).headers["content-disposition"]).toMatch(/^attachment;/);
+    expect((await open(COLLEAGUE)).status).toBe(404);
+    expect((await open(999)).status).toBe(401);
+
+    const noBytes = await getDocument(documentAccessApp(), REFERRER).query({ view: "inline" });
+    expect(noBytes.status).toBe(503);
+    expect(noBytes.headers.location).toBeUndefined();
+    expect(noBytes.headers["content-disposition"]).toBeUndefined();
+
+    storageGetBytes.mockResolvedValueOnce(Buffer.from("not a PDF"));
+    const invalid = await open(REFERRER);
+    expect(invalid.status).toBe(415);
+    expect(invalid.headers["content-disposition"]).toBeUndefined();
+    await blockPair(SEEKER, REFERRER);
+    expect((await open(REFERRER)).status).toBe(404);
+  });
   it("one-click accept without a claim opens the resume to the accepter only", async () => {
     const activity: RecordedActivity[] = [];
     const server = documentAccessApp(activity);

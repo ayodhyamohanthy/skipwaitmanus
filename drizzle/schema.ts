@@ -2674,3 +2674,53 @@ export const feedbackStatusWrites = mysqlTable("feedbackStatusWrites", {
   check("feedback_status_write_digests_ck", sql`REGEXP_LIKE(actorDigest, '^[0-9a-f]{64}$', 'c') AND REGEXP_LIKE(payloadHash, '^[0-9a-f]{64}$', 'c')`),
   check("feedback_status_write_reviewer_ck", sql`reviewedByUserId > 0`),
 ]);
+
+// AUDIT-appeal-path (D-490 B9, 0157): the Guidelines' 14-day appeal path. One enforcement decision
+// (warning, restriction, suspension or ban) mints one single-use notice token (only its sha256 is kept);
+// one appeal may be submitted per decision inside the 14-day window; one immutable answer (upheld or
+// overturned) is recorded per appeal and emailed once to the person. Additive, empty tables.
+export const moderationDecisions = mysqlTable("moderationDecisions", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  reportId: int("reportId").references(() => safetyReports.id, { onDelete: "set null" }),
+  kind: mysqlEnum("kind", ["warning", "restriction", "suspension", "ban"]).notNull(),
+  reason: varchar("reason", { length: 600 }).notNull(),
+  issuedByUserId: int("issuedByUserId").references(() => users.id, { onDelete: "set null" }),
+  issuedAt: timestamp("issuedAt").notNull(),
+  appealDeadlineAt: timestamp("appealDeadlineAt").notNull(),
+  noticeTokenHash: varchar("noticeTokenHash", { length: 64 }).notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_decisions_notice_token_unique").on(table.noticeTokenHash),
+  index("moderation_decisions_user_idx").on(table.userId, table.issuedAt),
+  index("moderation_decisions_report_idx").on(table.reportId),
+  index("moderation_decisions_issuer_idx").on(table.issuedByUserId),
+]);
+
+export const moderationAppeals = mysqlTable("moderationAppeals", {
+  id: int("id").autoincrement().primaryKey(),
+  decisionId: int("decisionId").notNull().references(() => moderationDecisions.id, { onDelete: "cascade" }),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  statement: text("statement").notNull(),
+  submittedAt: timestamp("submittedAt").notNull(),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeals_decision_unique").on(table.decisionId),
+  index("moderation_appeals_user_idx").on(table.userId, table.submittedAt),
+]);
+
+export const moderationAppealAnswers = mysqlTable("moderationAppealAnswers", {
+  id: int("id").autoincrement().primaryKey(),
+  appealId: int("appealId").notNull().references(() => moderationAppeals.id, { onDelete: "cascade" }),
+  outcome: mysqlEnum("outcome", ["upheld", "overturned"]).notNull(),
+  note: varchar("note", { length: 500 }).notNull(),
+  answeredByUserId: int("answeredByUserId").references(() => users.id, { onDelete: "set null" }),
+  answeredAt: timestamp("answeredAt").notNull(),
+  emailStatus: varchar("emailStatus", { length: 16 }).default("pending").notNull(),
+  emailedAt: timestamp("emailedAt"),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+}, table => [
+  uniqueIndex("moderation_appeal_answers_appeal_unique").on(table.appealId),
+  index("moderation_appeal_answers_answered_idx").on(table.answeredAt),
+  index("moderation_appeal_answers_reviewer_idx").on(table.answeredByUserId),
+]);

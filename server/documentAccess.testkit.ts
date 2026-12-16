@@ -84,7 +84,7 @@ export type RecordedActivity = Parameters<NonNullable<PrivateReferralRouteDeps["
  * The real routes over the real store; `x-test-user` picks the signed-in person. No email or notification is sent.
  * Blocks go through the real lookup over the store (seed them with `blockPair`) unless a test replaces it.
  */
-export function documentAccessApp(activity: RecordedActivity[] = [], options: { getBlockedReferralRequestIds?: PrivateReferralRouteDeps["getBlockedReferralRequestIds"] } = {}) {
+export function documentAccessApp(activity: RecordedActivity[] = [], options: Pick<PrivateReferralRouteDeps, "getBlockedReferralRequestIds" | "storageGetBytes"> = {}) {
   const server = express();
   server.use(express.json());
   const people = new Set([SEEKER, REFERRER, COLLEAGUE, OUTSIDER]);
@@ -98,6 +98,7 @@ export function documentAccessApp(activity: RecordedActivity[] = [], options: { 
     resolveCompanyIdentities: async () => new Map(),
     recordActivity: async entry => { activity.push(entry); },
     storageGetSignedUrl: async key => `https://signed.example/${key}`,
+    storageGetBytes: options.storageGetBytes,
     getAccessibleReferralAttachment, claimCompanyReferralRequest, getClaimedCompanyReferralDetail, oneClickReviewReferralRequest, reviewReferralRequest,
     // The real email-review link store, so a private review link resolves and is consumed exactly as in production.
     resolveReferrerReviewEmailLink, consumeReferrerReviewEmailLink,

@@ -82,6 +82,9 @@ MOVED_SURFACES.add("components/refer/ReferDoorBand.tsx");
 // D-490 B4-5: the chat money-request notice and sender reminder, new and goal-native, mounted only by the
 // moved seeker/referrer conversations and the goal messages page; switch off.
 MOVED_SURFACES.add("pages/conversation/ChatMoneyGuard.tsx");
+// AUDIT-appeal-path (D-490 B9): the single-use notice appeal page, new and goal-native (GoalButton, GoalNextStep,
+// GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
+MOVED_SURFACES.add("pages/Appeal.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

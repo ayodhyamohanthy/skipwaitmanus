@@ -1,11 +1,15 @@
-// QA-sandbox-email-transport (D-516 within D-393/D-482/D-491): the default-off delivery boundary for the two
-// fixed D-393 sandbox accounts. Only the provider envelope recipient changes: the canonical email, code hashes and
-// storage keys, sign-in link identity, verified aliases, canonical person, sessions and sandbox classification
-// all stay the fixed reviewer identity. Nothing client- or request-supplied selects or changes the route.
+// QA-sandbox-email-transport (D-516 within D-393/D-482/D-491): the delivery boundary for the two fixed D-393
+// sandbox accounts. Only the provider envelope recipient changes: the canonical email, code hashes and storage
+// keys, sign-in link identity, verified aliases, canonical person, sessions and sandbox classification all stay
+// the fixed reviewer identity. Nothing client- or request-supplied selects or changes the route.
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 
-/** Source-controlled switch. QA-test-inbox-signin flips it only after its own proof and protected deployment. */
-export const SANDBOX_EMAIL_TRANSPORT_ENABLED = false;
+/**
+ * Source-controlled switch. On since QA-test-inbox-signin (D-516): true is the shipped state; false is the
+ * rollback (reviewer mail returns to suppression and the seeker standing exception ends). Admission still needs
+ * the protected TESTMAIL_NAMESPACE, which fails closed when missing or invalid.
+ */
+export const SANDBOX_EMAIL_TRANSPORT_ENABLED = true;
 
 /** Testmail's documented address form is `{namespace}.{tag}@inbox.testmail.app` with a lowercase alphanumeric namespace. */
 export const TESTMAIL_INBOX_DOMAIN = "inbox.testmail.app";
