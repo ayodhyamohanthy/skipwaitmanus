@@ -595,7 +595,7 @@
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-518",
+      "syncedTo": "D-521",
       "dependsOn": [
         "QA-test-inbox-signin"
       ],
