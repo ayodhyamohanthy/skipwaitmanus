@@ -65,6 +65,18 @@ async function readScreenshotBytes(req: Request): Promise<{ bytes: Uint8Array; m
   return null;
 }
 
+/**
+ * Off-switch gate for the global parser stack: while disabled, every feedback path answers
+ * 404 before any JSON parse, auth, session or storage work (D-472 §3.1).
+ */
+export const feedbackOffSwitchGate: import("express").RequestHandler = (req, res, next) => {
+  if (GIVE_FEEDBACK_ENABLED) { next(); return; }
+  const isFeedback = /^\/api\/feedback(?:\/|$)/.test(req.path) || /^\/api\/admin\/feedback(?:\/|$)/.test(req.path);
+  if (!isFeedback) { next(); return; }
+  res.set("Cache-Control", "private, no-store");
+  res.status(404).json(NOT_FOUND);
+};
+
 /** Same-origin guard for binary uploads: Origin or Sec-Fetch-Site, without requiring JSON. */
 function isSameOriginUpload(req: Request): boolean {
   const origin = req.header("origin");

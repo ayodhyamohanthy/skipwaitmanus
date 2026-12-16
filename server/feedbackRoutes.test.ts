@@ -1,7 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
-import { registerFeedbackRoutes } from "./feedbackRoutes";
+import { feedbackOffSwitchGate, registerFeedbackRoutes } from "./feedbackRoutes";
 import { ensureFeedbackSession, type FeedbackSessionOptions } from "./feedbackSession";
 import type { FeedbackRouteDeps } from "./feedbackRouteDeps";
 import type { FeedbackScreenshotService } from "./feedbackRouteDeps";
@@ -55,6 +55,22 @@ describe("feedback routes off switch (D-472 §3.1)", () => {
     }
     expect(h.submit).not.toHaveBeenCalled();
     expect(h.list).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("feedback off-switch gate before body parsers (D-472 §3.1)", () => {
+  it("answers 404 on feedback paths while off and passes other paths through", async () => {
+    const app = express();
+    app.use(feedbackOffSwitchGate);
+    app.use(express.json({ limit: "64kb" }));
+    app.post("/api/feedback", (_req, res) => { res.json({ reached: true }); });
+    app.get("/api/other", (_req, res) => { res.json({ reached: true }); });
+    const blocked = await request(app).post("/api/feedback").set("Content-Type", "application/json").send("{invalid");
+    expect(blocked.status).toBe(404);
+    expect(blocked.headers["cache-control"]).toBe("private, no-store");
+    const other = await request(app).get("/api/other");
+    expect(other.status).toBe(200);
   });
 });
 
