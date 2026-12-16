@@ -2,6 +2,7 @@
 // OPEN_TO_REFERRALS_ENABLED is false it answers 404 before identity, body or database work.
 // No route accepts a seeker, actor or company identity from the body: the session owns consent.
 import type { Express, Request, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { OPEN_TO_REFERRALS_ENABLED } from "../shared/openToReferrals";
 import {
   openReferralOptionsQuerySchema, openReferralOptionsSchema, openReferralPreviewInputSchema,
@@ -9,7 +10,6 @@ import {
 } from "../shared/openReferralSeeker";
 import { openReferralConsentInputSchema } from "../shared/openToReferrals";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
-import { requestIp } from "./_core/passwordLimits";
 import { getDb } from "./db";
 import {
   createOpenReferralStore, OpenReferralsError, type OpenReferralDatabase,
@@ -25,7 +25,6 @@ export const OPEN_REFERRALS_SEEKER_CONSENT_PATH = "/api/open-referrals/seeker/co
 const PRIVATE = "private, no-store";
 const DEFAULT_RATE_LIMIT = 120;
 const DEFAULT_RATE_WINDOW_MS = 60_000;
-const MAX_RATE_CLIENTS = 5_000;
 const INVALID = { code: "invalid_request", error: "Check your choices and try again." } as const;
 
 export type OpenReferralSeekerRouteDeps = {
@@ -38,28 +37,6 @@ export type OpenReferralSeekerRouteDeps = {
   now?: () => Date;
   rateLimit?: { limit: number; windowMs: number };
 };
-
-function createRateLimiter(nowMs: () => number, limit: number, windowMs: number) {
-  const hits = new Map<string, { start: number; count: number }>();
-  let calls = 0;
-  return (key: string): { allowed: true } | { allowed: false; retryAfter: number } => {
-    const at = nowMs();
-    if (++calls % 100 === 0 || hits.size > MAX_RATE_CLIENTS) {
-      hits.forEach((value, client) => { if (at - value.start >= windowMs) hits.delete(client); });
-      while (hits.size > MAX_RATE_CLIENTS) {
-        const oldest = hits.keys().next().value;
-        if (oldest === undefined) break;
-        hits.delete(oldest);
-      }
-    }
-    const hit = hits.get(key);
-    if (hit && at - hit.start < windowMs && hit.count >= limit) {
-      return { allowed: false, retryAfter: Math.max(1, Math.ceil((hit.start + windowMs - at) / 1000)) };
-    }
-    hits.set(key, !hit || at - hit.start >= windowMs ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
-    return { allowed: true };
-  };
-}
 
 function storeErrorResponse(res: Response, error: OpenReferralsError): Response {
   if (error.code === "storage_unavailable") return unavailable(res);
@@ -88,9 +65,12 @@ function internalFailure(res: Response): Response {
 
 export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenReferralSeekerRouteDeps): void {
   const enabled = deps.enabled ?? (() => OPEN_TO_REFERRALS_ENABLED);
-  const nowDate = deps.now ?? (() => new Date());
   const limit = deps.rateLimit ?? { limit: DEFAULT_RATE_LIMIT, windowMs: DEFAULT_RATE_WINDOW_MS };
-  const limiter = createRateLimiter(() => nowDate().getTime(), limit.limit, limit.windowMs);
+  const tooMany = (_req: Request, res: Response) => {
+    res.set("Retry-After", String(Math.max(1, Math.ceil(limit.windowMs / 1000))));
+    res.status(429).json({ code: "rate_limited", error: "Too many requests. Wait a minute and try again." });
+  };
+  const limiter = rateLimit({ windowMs: limit.windowMs, limit: limit.limit, standardHeaders: "draft-7", legacyHeaders: false, handler: tooMany });
   const storeOptions: OpenReferralStoreOptions = {};
   if (deps.pilotCompanies) storeOptions.pilotCompanies = deps.pilotCompanies;
   if (deps.now) storeOptions.now = deps.now;
@@ -100,14 +80,6 @@ export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenRefe
     return createOpenReferralStore(database as unknown as OpenReferralDatabase, storeOptions);
   });
 
-  /** Off switch already passed; rate-limit by IP before any identity or body work. */
-  const allowed = (req: Request, res: Response, route: string): boolean => {
-    const rate = limiter(`${route}|${requestIp(req)}`);
-    if (rate.allowed) return true;
-    res.set("Retry-After", String(rate.retryAfter));
-    res.status(429).json({ code: "rate_limited", error: "Too many requests. Wait a minute and try again." });
-    return false;
-  };
   const authenticated = async (req: Request, res: Response): Promise<number | null> => {
     const identity = await deps.resolveIdentity(req);
     const userId = identity?.account?.id;
@@ -123,11 +95,10 @@ export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenRefe
     return store;
   };
 
-  app.get(OPEN_REFERRALS_SEEKER_STATE_PATH, async (req, res) => {
+  app.get(OPEN_REFERRALS_SEEKER_STATE_PATH, limiter, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     try {
-      if (!allowed(req, res, "state")) return;
       const userId = await authenticated(req, res);
       if (userId === null) return;
       const store = await resolveStore(res);
@@ -139,11 +110,10 @@ export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenRefe
     }
   });
 
-  app.get(OPEN_REFERRALS_SEEKER_OPTIONS_PATH, async (req, res) => {
+  app.get(OPEN_REFERRALS_SEEKER_OPTIONS_PATH, limiter, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     try {
-      if (!allowed(req, res, "options")) return;
       const userId = await authenticated(req, res);
       if (userId === null) return;
       const parsed = openReferralOptionsQuerySchema.safeParse(req.query);
@@ -157,12 +127,11 @@ export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenRefe
     }
   });
 
-  app.post(OPEN_REFERRALS_SEEKER_PREVIEW_PATH, async (req, res) => {
+  app.post(OPEN_REFERRALS_SEEKER_PREVIEW_PATH, limiter, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     try {
       if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden", error: "This request must come from SkipWait." });
-      if (!allowed(req, res, "preview")) return;
       const userId = await authenticated(req, res);
       if (userId === null) return;
       const parsed = openReferralPreviewInputSchema.safeParse(req.body);
@@ -176,12 +145,11 @@ export function registerOpenToReferralsSeekerRoutes(app: Express, deps: OpenRefe
     }
   });
 
-  app.post(OPEN_REFERRALS_SEEKER_CONSENT_PATH, async (req, res) => {
+  app.post(OPEN_REFERRALS_SEEKER_CONSENT_PATH, limiter, async (req, res) => {
     res.set("Cache-Control", PRIVATE);
     if (!enabled()) return res.status(404).json({ error: "Not found" });
     try {
       if (!isTrustedAuthPost(req)) return res.status(403).json({ code: "forbidden", error: "This request must come from SkipWait." });
-      if (!allowed(req, res, "consent")) return;
       const userId = await authenticated(req, res);
       if (userId === null) return;
       const parsed = openReferralConsentInputSchema.safeParse(req.body);
