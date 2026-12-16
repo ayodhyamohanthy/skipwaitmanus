@@ -3,6 +3,7 @@ import { and, eq, gt, inArray, isNull, lt, sql } from "drizzle-orm";
 import { workEmailOtpCodes, workEmailOtpRateLimits, workEmailOtpReceipts } from "../drizzle/schema";
 import { getDb, isWorkEmailDomain } from "./db";
 import { sendTransactionalEmail } from "./emailDelivery";
+import { sandboxEmailRecipientDomain, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
 import { EMAIL_SIGN_IN_LINK_ENABLED, emailSignInLink } from "../shared/emailSignIn";
 import { captureServerError } from "./sentry";
 import { resolve4, resolveMx } from "node:dns/promises";
@@ -44,6 +45,8 @@ export type WorkEmailOtpDependencies = {
   sendEmail?: (input: WorkEmailOtpDeliveryInput) => Promise<{ sent: boolean; reason: string; requestId?: string }>;
   now?: () => number;
   logSend?: (line: OtpSendLine) => void;
+  /** QA-sandbox-email-transport (D-516): server-controlled only; asks the sink's domain for an admitted fixed account. */
+  sandboxTransport?: SandboxEmailTransportConfig;
 };
 
 const CODE_TTL_MS = 10 * 60 * 1000;
@@ -215,7 +218,10 @@ export function createWorkEmailOtpService(dependencies: WorkEmailOtpDependencies
       const email = rawEmail.trim().toLowerCase();
       if (!isValidOtpLoginEmail(email, { seeker: context.seeker })) return { sent: false, reason: "invalid_email" };
       const domain = email.slice(email.lastIndexOf("@") + 1);
-      if (!(await hasDeliverableMailDomain(domain))) return { sent: false, reason: "invalid_domain" };
+      // D-516: an admitted fixed sandbox account uses the derived sink's domain for the MX/A check; every
+      // ordinary recipient keeps its own domain (reviewer mail still has no mail domain and never sends).
+      const deliveryDomain = sandboxEmailRecipientDomain(email, dependencies.sandboxTransport) ?? domain;
+      if (!(await hasDeliverableMailDomain(deliveryDomain))) return { sent: false, reason: "invalid_domain" };
       const db = await getDb(); if (!db) return { sent: false, reason: "not_configured" };
       if (!sendEmail) return { sent: false, reason: "not_configured" };
       const timestamp = now();
