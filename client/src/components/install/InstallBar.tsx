@@ -94,8 +94,6 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
     setBlockedPath(current => (current === nextBlocked ? current : nextBlocked));
     const nextDialog = hasOpenDialog();
     setDialogOpen(current => (current === nextDialog ? current : nextDialog));
-    const nextDismissed = isInstallBarDismissed();
-    setDismissed(current => (current === nextDismissed ? current : nextDismissed));
     if (storageOkRef.current && !searchSeenRef.current && searchResultsShown()) {
       if (markInstallSearchSeen()) {
         searchSeenRef.current = true;

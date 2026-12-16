@@ -22,7 +22,6 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const installItem = useInstallMenuItem(variant === "bar");
-
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };

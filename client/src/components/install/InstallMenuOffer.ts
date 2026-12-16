@@ -12,19 +12,20 @@ import {
   usePhoneViewport,
 } from "./installSupport";
 
-export function useInstallMenuItem(enabled = MOBILE_INSTALL_BAR) {
-  const deferred = useDeferredInstallPrompt(enabled);
+export function useInstallMenuItem(present: boolean, enabled = MOBILE_INSTALL_BAR) {
+  const active = present && enabled;
+  const deferred = useDeferredInstallPrompt(active);
   const phone = usePhoneViewport();
   const [installed, setInstalled] = useState(() => isInstalledApp());
   const [sheetOpen, setSheetOpen] = useState(false);
   useEffect(() => {
-    if (!enabled) return undefined;
+    if (!active) return undefined;
     const onInstalled = () => setInstalled(true);
     window.addEventListener("appinstalled", onInstalled);
     return () => window.removeEventListener("appinstalled", onInstalled);
-  }, [enabled]);
+  }, [active]);
   const mode: "android" | "ios" | null = isIosSafari() ? "ios" : deferred ? "android" : null;
-  const available = enabled && phone && !installed && mode !== null;
+  const available = active && phone && !installed && mode !== null;
   const activate = () => {
     if (!available) return;
     if (mode === "ios") { setSheetOpen(true); return; }

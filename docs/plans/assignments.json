@@ -4860,7 +4860,9 @@
         "e2e/mobile-install-everyone.e2e.ts",
         "design/goal-ui/captures/mobile-install-everyone/**",
         "docs/plans/MOBILE-app-experience.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR (ships true in this PR after 320/390 captures and phone journeys; rollback false). Events: install_bar_shown, install_bar_add_tapped, install_bar_installed, install_bar_closed. Review install and landing-to-search numbers after 14 days (D-457).",
       "epic": "MOBILE-app-experience"

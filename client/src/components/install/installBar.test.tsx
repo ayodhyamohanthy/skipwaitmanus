@@ -9,6 +9,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { InstallBar, MOBILE_INSTALL_BAR } from "./InstallBar";
 import { InstallPrompt } from "./InstallPrompt";
+import { useInstallMenuItem } from "./InstallMenuOffer";
 import { GoalMoreMenu } from "@/components/goal/GoalMoreMenu";
 import { trackClarityEvent } from "@/lib/clarity";
 
@@ -80,10 +81,15 @@ afterEach(() => {
 describe("MOBILE_INSTALL_BAR", () => {
   it("ships on in its PR, and false is the rollback that leaves the after-success sheet alone", () => {
     expect(MOBILE_INSTALL_BAR).toBe(true);
-    render(<InstallBar enabled={false} />);
+    function MenuProbe() {
+      const item = useInstallMenuItem(true, false);
+      return item.available ? <button type="button">menu add</button> : null;
+    }
+    render(<><InstallBar enabled={false} /><MenuProbe /></>);
     const { event } = installEvent();
     expect(event.defaultPrevented).toBe(false);
     expect(bar()).toBeNull();
+    expect(screen.queryByRole("button", { name: "menu add" })).toBeNull();
   });
 
   it("is never on the first paint or the first visit, and appears at the start of the second visit", async () => {
