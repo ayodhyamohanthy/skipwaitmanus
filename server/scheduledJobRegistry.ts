@@ -189,6 +189,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createCareersSiteRefresh(),
   },
   {
+    // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "push-notification-sweep",
+    description: "Recovers due browser push handoffs, expires stale events and subscriptions and purges receipts in bounded batches; runs while the switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPushNotificationSweep(),
+  },
+  {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
     // bounded monthly/per-scope caps. Does nothing while BOARD_DISCOVERY_ENABLED is false.
     name: "board-discovery-sweep",
@@ -205,13 +214,5 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createJobsIndexSweep(),
-  },
-  {
-    // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
-    name: "push-notification-sweep",
-    description: "Recovers due browser push handoffs, expires stale events and subscriptions and purges receipts in bounded batches; runs while the switch is off",
-    windowMs: 60 * MINUTE,
-    leaseMs: 5 * MINUTE,
-    run: createPushNotificationSweep(),
   },
 ];
