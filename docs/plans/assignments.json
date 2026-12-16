@@ -1801,7 +1801,7 @@
       "tier": 2,
       "lane": "search-board-discovery-integration",
       "branch": "agent/queue/search-board-discovery-integration",
-      "status": "in progress",
+      "status": "todo",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery",
