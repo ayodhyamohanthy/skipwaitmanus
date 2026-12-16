@@ -87,6 +87,21 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     const value = typeof req.params.delegationId === "string" ? req.params.delegationId : "";
     return groupPlanIdSchema.safeParse(value).success ? value : null;
   };
+  const rateLimitDelegationChange = async (
+    res: Response, caller: GroupPlanDelegationCaller, namespace: string, limit: number,
+  ): Promise<boolean> => {
+    const admission = await consumeDurableLimits([{
+      key: durableLimiterKey(namespace, String(caller.userId)), windowMs: HOUR_MS, limit,
+    }], { store: deps.limitStore, now: now() });
+    if (admission.allowed) return true;
+    if (admission.reason === "rate_limited") {
+      res.set("Retry-After", String(admission.retryAfterSeconds));
+      res.status(429).json({ code: "rate_limited", error: "Too many permission changes. Try again later." });
+    } else {
+      res.status(503).json({ code: "unavailable", error: "We could not check your limit right now." });
+    }
+    return false;
+  };
 
   app.get(GROUP_PLAN_DELEGATION_ITEM_PATH, async (req, res) => {
     noStore(res);
@@ -137,19 +152,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
       return res.status(413).json({ code: "invalid_input", error: "Request body is too large" });
     }
     try {
-      const admission = await consumeDurableLimits([{
-        key: durableLimiterKey("group-delegation-consent", String(caller.userId)),
-        windowMs: HOUR_MS, limit: GROUP_PLAN_DELEGATION_LIMITS.consentsPerHour,
-      }], { store: deps.limitStore, now: now() });
-      if (!admission.allowed) {
-        if (admission.reason === "rate_limited") {
-          res.set("Retry-After", String(admission.retryAfterSeconds));
-          res.status(429).json({ code: "rate_limited", error: "Too many permission changes. Try again later." });
-        } else {
-          res.status(503).json({ code: "unavailable", error: "We could not check your limit right now." });
-        }
-        return;
-      }
+      if (!await rateLimitDelegationChange(res, caller, "group-delegation-consent", GROUP_PLAN_DELEGATION_LIMITS.consentsPerHour)) return;
       const result = await consentToDelegation({ caller, consent: parsed.data, now: new Date(now()), store: deps.store, newId });
       if (!result.ok) {
         void deps.recordActivity?.({ actorUserId: caller.userId, action: "group.delegation.denied", outcome: "denied", resourceType: "group_allocation", resourceId: parsed.data.allocationId, metadata: { reason: result.code } }).catch(() => undefined);
@@ -183,19 +186,7 @@ export function registerGroupPlanDelegationRoutes(app: Express, deps: GroupPlanD
     const delegationId = delegationIdOf(req);
     if (!delegationId) return refusal(res, "delegation_not_found");
     try {
-      const admission = await consumeDurableLimits([{
-        key: durableLimiterKey("group-delegation-revoke", String(caller.userId)),
-        windowMs: HOUR_MS, limit: GROUP_PLAN_DELEGATION_LIMITS.revocationsPerHour,
-      }], { store: deps.limitStore, now: now() });
-      if (!admission.allowed) {
-        if (admission.reason === "rate_limited") {
-          res.set("Retry-After", String(admission.retryAfterSeconds));
-          res.status(429).json({ code: "rate_limited", error: "Too many permission changes. Try again later." });
-        } else {
-          res.status(503).json({ code: "unavailable", error: "We could not check your limit right now." });
-        }
-        return;
-      }
+      if (!await rateLimitDelegationChange(res, caller, "group-delegation-revoke", GROUP_PLAN_DELEGATION_LIMITS.revocationsPerHour)) return;
       const result = await revokeDelegation({ delegationId, caller, now: new Date(now()), store: deps.store });
       if (!result.ok) {
         void deps.recordActivity?.({ actorUserId: caller.userId, action: "group.delegation.denied", outcome: "denied", resourceType: "group_delegation", resourceId: delegationId, metadata: { reason: result.code } }).catch(() => undefined);
