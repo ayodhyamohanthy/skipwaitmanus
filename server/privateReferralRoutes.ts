@@ -73,6 +73,7 @@ import {
 } from "./opportunityAskRulesStore";
 import type { AskInviteMine } from "../shared/askInvites";
 import { registerAdminActivityRoutes, type ActivityListInput, type AdminActivityDeps } from "./adminActivity";
+import { flagMoneyRequestMessages, isGuardedMoneyRequest } from "./chatMoneyGuard";
 import { registerAdminSupportRoutes } from "./adminSupportRoutes";
 
 type Account = Pick<User, "id" | "openId"> & Partial<Pick<User, "role" | "canonicalPersonId">>;
@@ -1729,7 +1730,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // Refusals above and below are always recorded.
       if (req.query.poll !== "1") record({ actorUserId, action: "company_referral.conversation_viewed", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { messageCount: messages.length } });
       res.set("Cache-Control", "private, no-store");
-      res.json({ messages, progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
+      res.json({ messages: flagMoneyRequestMessages(messages), progressStatus: progress?.status, referenceId: progress?.referenceId ?? null });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not open this private conversation";
@@ -1757,6 +1758,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (!deps.sendReferralConversationMessage) return res.status(503).json({ error: "Private conversations are not available yet" });
       const message = await deps.sendReferralConversationMessage(actorUserId, requestId, body);
       record({ actorUserId, action: "company_referral.conversation_message_sent", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { bodyLength: body.length } });
+      if (isGuardedMoneyRequest(body)) record({ actorUserId, action: "chat.money_request_detected", outcome: "success", resourceType: "referral_conversation", resourceId: requestId, metadata: { bodyLength: body.length } });
       res.status(201).json({ message });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
