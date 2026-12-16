@@ -354,8 +354,10 @@ describe("bounded inbox polling", () => {
   it("polls until one new correlated message arrives and never treats provider acceptance as arrival", async () => {
     let calls = 0;
     let clock = NOW;
-    const fetchImpl = async () => {
+    const urls: string[] = [];
+    const fetchImpl = async (url: string) => {
       calls += 1;
+      urls.push(url);
       const emails = calls === 1 ? [] : [mail({ id: "fresh", timestamp: NOW + 500 })];
       return httpResponse(apiResponse(emails));
     };
@@ -374,6 +376,11 @@ describe("bounded inbox polling", () => {
     expect(calls).toBe(2);
     expect(result.challenge.code).toBe("482913");
     expect(result.fetched).toBe(1);
+    // The provider query carries the same bounded clock-skew window the matcher accepts, so a fast message is
+    // never filtered out before the skew allowance applies.
+    const query = new URL(urls[0] ?? "");
+    expect(query.searchParams.get("timestamp_from")).toBe(String(NOW - 5_000));
+    expect(query.searchParams.get("timestamp_to")).toBe(String(NOW + 5000 + 5_000));
   });
 
   it("times out with a closed reason code and does not resend", async () => {

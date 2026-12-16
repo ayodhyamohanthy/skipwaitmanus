@@ -383,11 +383,16 @@ export async function pollForChallenge({
   if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 0 || !Number.isSafeInteger(pollMs) || pollMs <= 0) {
     throw new RangeError("timeoutMs/pollMs must be non-negative/positive integers");
   }
+  if (!Number.isSafeInteger(clockSkewMs) || clockSkewMs < 0) throw new RangeError("clockSkewMs must be a non-negative integer");
   const timeoutAt = nowMs() + timeoutMs;
+  // Ask the provider for the same skewed window the matcher accepts, so a fast message is never filtered out
+  // by the provider query before the bounded skew allowance can apply.
+  const queryFrom = Math.max(0, startedAt - clockSkewMs);
+  const queryTo = endedAt + clockSkewMs;
   let fetched = 0;
   let polls = 0;
   while (true) {
-    const parsed = await readMailbox({ config: resolved, role, startedAt, timestampTo: endedAt, fetchImpl });
+    const parsed = await readMailbox({ config: resolved, role, startedAt: queryFrom, timestampTo: queryTo, fetchImpl });
     fetched += parsed.emails.length;
     polls += 1;
     const challenge = findNewChallenge(parsed.emails, { role, namespace: resolved.namespace, seenIds, startedAt, endedAt, clockSkewMs });
