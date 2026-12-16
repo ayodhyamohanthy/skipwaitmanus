@@ -317,8 +317,8 @@ describe("board discovery transport composition (runtime row)", () => {
     expect(fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ collectionId: null, state: "source_unavailable" });
   });
 
-  it("does nothing while the activation switch is off", async () => {
-    const store = createBoardDiscoveryStore({ database: async () => null });
+  it("does nothing while the rollback switch is off", async () => {
+    const store = createBoardDiscoveryStore({ database: async () => null, enabled: () => false });
     let calls = 0;
     const result = await harvestBoardDiscoveryStep({
       store, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => HARVEST_NOW,
