@@ -4460,9 +4460,14 @@
         "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
         "server/feedbackStore.test.ts",
         "server/feedbackScreenshots.test.ts",
-        "server/feedbackRoutes.test.ts"
+        "server/feedbackRoutes.test.ts",
+        "server/bandedSchemaValidation.test.ts",
+        "server/feedbackMigration.test.ts",
+        "server/groupPlanSchema.test.ts",
+        "server/openToReferralsSchema.test.ts",
+        "server/schemaReconcile.test.ts"
       ],
-      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release Dec 16: GIVE_FEEDBACK_ENABLED = true in shared/feedback.ts (false is the rollback); the switch pins in the owned feedback tests move to the shipped state while retaining explicit-off fail-closed coverage. client/src/components/goal/goalFeedbackModal.test.tsx, client/src/components/goal/goalMoreMenu.test.tsx, client/src/pages/goal/admin/adminFeedback.goal.test.tsx, server/feedbackStore.test.ts, server/feedbackScreenshots.test.ts and server/feedbackRoutes.test.ts join owns for those pins."
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release Dec 16: GIVE_FEEDBACK_ENABLED = true in shared/feedback.ts (false is the rollback); the switch pins in the owned feedback tests move to the shipped state while retaining explicit-off fail-closed coverage. client/src/components/goal/goalFeedbackModal.test.tsx, client/src/components/goal/goalMoreMenu.test.tsx, client/src/pages/goal/admin/adminFeedback.goal.test.tsx, server/feedbackStore.test.ts, server/feedbackScreenshots.test.ts and server/feedbackRoutes.test.ts join owns for those pins; the five schema-readiness fixtures mock the switch off where they isolate pre-existing schema contracts from the shipped feedback switch."
     },
     {
       "id": "OFFER-early-bird-contracts",
