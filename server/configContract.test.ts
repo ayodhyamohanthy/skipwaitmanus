@@ -45,6 +45,24 @@ it("impact card release turns both production switches on and keeps the local de
   expect(workerPassthroughKeys()).not.toContain("VITE_SHARE_IMPACT_CARD");
 });
 
+// COMPANY-claim-release (D-107, D-481): production turns Claim your company on through the reviewed
+// release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for the web). Both
+// readers accept only the exact string "true"; local examples stay false so a fresh clone is off.
+it("company claim release turns both production switches on and keeps the local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^COMPANY_CLAIM_ENABLED=false$/m);
+  expect(example).toMatch(/^VITE_COMPANY_CLAIM=false$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"COMPANY_CLAIM_ENABLED"\s*:\s*"true"/);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_COMPANY_CLAIM:\s+"true"$/m);
+  // The server key reaches the container; the web key is a build input only and never a Worker secret.
+  expect(workerPassthroughKeys()).toContain("COMPANY_CLAIM_ENABLED");
+  expect(workerPassthroughKeys()).not.toContain("VITE_COMPANY_CLAIM");
+});
+
 it("demo test billing defaults off and reaches the server through the Worker", () => {
   expect(readFileSync(join(ROOT, ".env.example"), "utf8")).toMatch(/^DEMO_TEST_BILLING_ENABLED=false$/m);
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");
@@ -242,7 +260,7 @@ describe("config contract", () => {
   it("keeps every plaintext reviewer password workflow-only, never in the container", () => {
     const example = exampleKeys();
     const forwarded = new Set(workerPassthroughKeys());
-    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD"]) {
+    for (const key of ["REVIEWER_SEEKER_PASSWORD", "REVIEWER_REFERRER_PASSWORD", "REVIEWER_EMPLOYER_PASSWORD", "REVIEWER_ADMIN_PASSWORD"]) {
       expect(example.has(key), `missing workflow-only declaration: ${key}`).toBe(true);
       expect(forwarded.has(key), `plaintext must not reach the container: ${key}`).toBe(false);
     }

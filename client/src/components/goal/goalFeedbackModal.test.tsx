@@ -38,8 +38,8 @@ afterEach(() => {
 });
 
 describe("GoalFeedbackModal (FEEDBACK-ui)", () => {
-  it("keeps GIVE_FEEDBACK_ENABLED false by default", () => {
-    expect(GIVE_FEEDBACK_ENABLED).toBe(false);
+  it("ships GIVE_FEEDBACK_ENABLED true (false is the rollback)", () => {
+    expect(GIVE_FEEDBACK_ENABLED).toBe(true);
   });
 
   it("switches all 5 types cleanly and reveals Steps to Reproduce only for Bug Report", () => {

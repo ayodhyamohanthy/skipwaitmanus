@@ -130,7 +130,7 @@ describe("feedback 0140 additive storage contract", () => {
 
 describe("feedback group SELECT-only readiness", () => {
   it("skips only a fully absent group with the switch off; switch on requires all tables", async () => {
-    expect(await validateFeedbackSchema(reader(absent()))).toEqual([]);
+    expect(await validateFeedbackSchema(reader(absent()), false)).toEqual([]);
     expect(await validateFeedbackSchema(reader(absent()), true)).toContainEqual({ key: "table:userFeedback", ok: false });
     const { module, calls } = await reconcile(absent());
     expect(module.isSchemaReconciled()).toBe(true);
