@@ -22126,6 +22126,30 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "16 Dec 06:00 IST: skipwait.tech became the product's public site (Pages custom domain on the same project) but the Worker refused every host except skipwait.me, so /api/* 404ed there. The fix widens the host allowlist and registers the .tech routes; skipwait.me is unchanged. Sign-in returns to the host it started on for our own public hosts, so .tech does not bounce to .me."
+    },
+    {
+      "row": "TECH-product-origin",
+      "packet": "docs/plans/TECH-product-origin.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-product-origin",
+      "title": "A skipwait.tech page describes itself, not skipwait.me",
+      "tier": 1,
+      "lane": "tech-product-origin",
+      "branch": "agent/instinct/tech-seo-host",
+      "dependsOn": [
+        "TECH-public-api-hosts"
+      ],
+      "owns": [
+        "docs/plans/TECH-product-origin.md",
+        "docs/plans/assignments.json",
+        "shared/publicOrigin.ts",
+        "shared/publicOrigin.test.ts",
+        "client/src/lib/seo.ts",
+        "functions/_middleware.ts"
+      ],
+      "note": "16 Dec: .tech served .me HTML (canonical, og:url, schema, alternates, absolute links), which makes it a duplicate and sends the first click to .me. The origin now follows the host; .me is unchanged."
     }
   ]
 }
