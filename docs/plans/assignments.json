@@ -22023,11 +22023,15 @@
         "client/src/pages/explore/askSend.ts",
         "client/src/pages/Ask.tsx",
         "client/src/pages/Explore.tsx",
-        "client/src/pages/ExploreCompany.tsx"
+        "client/src/pages/ExploreCompany.tsx",
+        "shared/companyPageHtml.ts",
+        "shared/companyPageHtml.test.ts",
+        "functions/explore/[slug].ts",
+        "scripts/companyPageFunction.test.ts"
       ],
       "priority": "P0",
       "priorityBy": "D-517",
-      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged. New PostRulesGate component pins the two goal-boundary catalogues (client/src/test/goalPagesBoundary.test.ts AUDITED list, docs/plans/GOAL_UI_COVERAGE.md §3), widened Dec 16 like REFER-door's pins. Widened again Dec 16 for the rules step: the send body carries answers+version (explore/askSend.ts), and both composer surfaces mount the gate (pages/Ask.tsx, pages/Explore.tsx, pages/ExploreCompany.tsx)."
+      "note": "Server refuses a second request per canonical person per post and a stale rules version. Money rules unchanged. New PostRulesGate component pins the two goal-boundary catalogues (client/src/test/goalPagesBoundary.test.ts AUDITED list, docs/plans/GOAL_UI_COVERAGE.md §3), widened Dec 16 like REFER-door's pins. Widened again Dec 16 for the rules step: the send body carries answers+version (explore/askSend.ts), both composer surfaces mount the gate (pages/Ask.tsx, pages/Explore.tsx, pages/ExploreCompany.tsx), and the prerendered company page renders posted roles+rules (shared/companyPageHtml.ts, functions/explore/[slug].ts)."
     },
     {
       "row": "RULES-decide",
