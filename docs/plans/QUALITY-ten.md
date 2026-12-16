@@ -38,3 +38,4 @@ Not yet scored. `QUALITY-platform-audit` fills this table.
 ## Status
 
 - Registered — Claude Code (cloud session) — 2026-12-16 — D-528.
+- PROCESS-ten-gate: in progress — deepseek-v4.1-flash · 3230 — 2026-12-16 — branch agent/queue/process-ten-gate.
