@@ -2388,8 +2388,8 @@
       "tier": 2,
       "lane": "audit-invite-at-send",
       "branch": "agent/queue/audit-invite-at-send",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "client/src/pages/explore/useAskComposer.tsx",
