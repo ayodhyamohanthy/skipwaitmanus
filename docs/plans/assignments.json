@@ -19625,7 +19625,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-497",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-migration",
       "title": "Referrer candidate search: additive seeker-visibility and referral-interest tables, verified apply-twice (D-460)",

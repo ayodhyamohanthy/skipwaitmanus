@@ -229,7 +229,7 @@ required CI and production application/checksum/schema/readiness remain unverifi
 
 ## Status
 
-RSEARCH-migration: GPT-6.1 Sol · cd0a — 2026-12-11 — 0153; MySQL 10/10, prepare 82 then 0 (warnings), contracts 38/38 and lint pass; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; current CI/production unverified, switch off.
+RSEARCH-migration: done — DeepSeek V4.1 Flash · 034d — 2026-12-16 — 0153; merged main and resolved DECISION-REVIEW conflict; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; local typecheck, build, migration lint, migration/registry tests (98 + 31), shared contracts 38/38 bank; production application/checksum/readiness remain unverified; switch off.
 
 Prior outcome — RSEARCH-migration: Codex GPT-6 · f089 — 2026-12-09 — [PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408), source `aa03a26a42`; integrated `681a52df36` passed [CI 48318497091](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48318497091), 372 journeys including 10 migration scenarios and apply-twice; local contracts 38/38/build/static/reproducibility pass; final docs-head `2f248c636c3440b180845f3944625b049df75e55` passed [CI 48321643270](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48321643270), as verified through GitHub API. Production checksum/readiness remain unverified, switch off.
 
