@@ -3042,6 +3042,37 @@ provider, dependency or public-copy change. Cursor: D-301.
 - Action: existing D-496 steps select the careers-link fallback because Keka's list needs a robots-disallowed path. Existing D-373 (6) restores fresh carriers and a real release dependency, as a supplemental execution ruling, not a new source policy. Human: seeker fears stale roles and wants the employer route; effort reduction (Fogg) and uncertainty reduction (Hirsh, Mar & Peterson, 2012) require truth. No Gauge/Agent pass manufactured from failure captures; no runtime/owner-reserved change.
 - Cursor D-345. Strongest counterargument: source evidence and fresh carriers still deliver neither jobs nor link. Both rows stay `todo`; sandbox, protected activation and canonical acceptance remain explicit.
 
+### 2026-12-12, GPT-6.1 Sol · 6766 (GROUP-grants integration; D-206)
+
+- Receipt: main `f8d59f2608ce2e4fc2331007728e6db2a693163a`; clean `agent/queue/group-grants` at `77472adef`; no-commit integration preserves claim/doc history and [draft #1636](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1636), with no grants source. Read BRIEF/PRD/AGENTS, COLLABORATION/BUILD_CONTINUITY, KIT_V4_BUILD_PLAN process/queue/owner-actions, BUGFREE_GATE, assignments, Group packets, relevant DECISIONS and latest review (through D-512; cursor D-345). No product checks ran.
+- New D-513: active 9/10, restoring runtime after reference-only carrier; owner urgency offsets four open P0 repairs, without completion/live inference.
+- Assigned: active D-413 commercial terms 9/10; D-475 dark build 9/10; D-034/D-147/D-219 money constraints 10/10; December 7 funding/claim ruling 9/10. Funding is separate from claim-time subscription/invoice/term evidence; provider lifecycle unverified.
+- Top-five foundations, active: D-499 search 9/10; D-491 codes 9/10; D-492 preferences 9/10; D-490 A1 exact listed-domain routing 10/10; D-508/D-511 voluntary policy-safe door 9/10.
+
+Next twenty, applying current amendments:
+
+- D-345 8/10 amended: delegated evidence; legal owner-reserved.
+- D-346 9/10 amended: named scope; D-509 order.
+- D-347 6/10 partly superseded: D-370 no review; D-373 secrets.
+- D-348 9/10 active: capable roles retain eligibility.
+- D-349 8/10 amended: D-497 no waits; proof retained.
+- D-350 9/10 historical: WorkOS setup, not device proof.
+- D-351 9/10 active: three CI shards, assertions retained.
+- D-352 8/10 amended: D-370 removes reviewer gate.
+- D-353 8/10 amended: explicit claim still requires eligibility.
+- D-354 9/10 historical: no password sequencing wait.
+- D-355 9/10 historical: refuse paused checkout before provider.
+- D-356 8/10 superseded: D-370 all-session edit rights.
+- D-357 8/10 superseded: exact-name restriction replaced.
+- D-358 9/10 active: compact claim preserves assignment.
+- D-359 8/10 superseded: model gate replaced.
+- D-360 9/10 amended: D-508 landing; D-439 waiting copy.
+- D-361 9/10 active: bounded summaries; full listed reads.
+- D-362 9/10 active: support-address scope, no legal authority.
+- D-363 9/10 amended: wait free; reconfirm after 30 days.
+- D-364 9/10 active: scheme completion preserves safety.
+
+Below-10 gaps remain existing rows: runtime/ledger/replay tests, MySQL concurrency, exact CI, provider lifecycle and canonical audience journeys. Strongest counterargument: docs deliver no candidate benefit; buyer certainty/candidate autonomy require grants/recovery proof. Only own Status/review change; no new D-ID, policy, queue scope/status, owner question or landing implementation. Cursor D-365.
 ### 2026-12-11, GPT-6.1 Sol · 72a9 (careers-site acceptance standing review)
 
 - Receipt from the completed read-only Explore review: main `82f16f0f82bda20b288bf3a02408d9160fb7973c`, official claim `eb7b7668d`, status checkpoint `a69e20d6a`; current instructions through D-513, release packet and previous merged #2145 inspected. The latest retained cursor was D-345. Current claim source repairs, permitted-source matrix, browser journeys and switch flip remain unverified; no runtime or release pass claimed.
@@ -3178,3 +3209,22 @@ provider, dependency or public-copy change. Cursor: D-301.
 - Human / growth L1 and L4: seekers fear a missed request or surprise charge; second-domain employees expect their company's real inbox. Uncertainty reduction (Hirsh, Mar & Peterson 2012, [`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)) supports consistent identity and an honest next step. Strongest counterargument: core, auxiliary and UI consumers can drift even with a correct helper. Use the same exact-listed-family helper at each planned boundary and prove the composed paths on real SQL, retaining raw credential/link domains and all money/privacy exclusions.
 - Evidence/action: core, auxiliary-consumer and admin UI source integration plus disposable MySQL setup are underway. Exact [CI 49025758414](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49025758414) failed only e2e; typecheck, all unit shards and build passed. The primary session's earlier [CI 49011859443 log](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49011859443) read records 566 passed, 2 skipped and 3 domain-family failures (quote, retry, secondary enrollment). Main [CI 48953898574](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48953898574) passed; fresh canonical readiness returned 200/ready on `cdb128a7c3`. Open [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509), light 7, still holds ordinary landing. Missing evidence is the planned consumer tests, real-MySQL/idempotency proof, read-only missed-referrer count, D-393 two-domain request, 1280/390 admin captures and exact-release acceptance, not owner approval. No new local test pass, runtime acceptance, owner-reserved change or new D-ID is claimed.
 - Cursor: next extant entry **D-366**.
+
+## December 16, 2026 — owner-hold release (D-525), Claude Code cloud session
+
+Re-rated against the goal (go-to global referral site, referred faster), entries since the last cursor that the top open P0/P1 rows rest on:
+
+| Entry | Rating | Action |
+| --- | --- | --- |
+| D-520 | 8/10 active, amended | Its (2) premise (Testmail secrets missing) was already false on Dec 16: run 49722682450 passed. D-525 releases the row; the other three rules stand. |
+| D-521 | 8/10 active | `PERF-explore-lcp` stands; PR #2651's separate "D-521" is unregistered and superseded by D-525. |
+| D-522 | 9/10 active | No change. |
+| D-523 | 8/10 active | No change. |
+| D-524 | 9/10 active | No change. |
+| D-525 | 9/10 active | New: two owner-held rows back to `todo`; the One Tap ID is proved from the build before journeys count. |
+| D-526 | 9/10 active | New: owner approved the referrer-search Privacy sentence; it is published with the switch flip, not before (D-153). |
+| D-527 | 9/10 active | New: Azure named as the database processor; 10 once the owner confirms the provider account matches. |
+| D-528 | 9/10 active | New: 10/10 bar with evidence links; 10 once `PROCESS-ten-gate` enforces it in CI. |
+
+- Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence, approved the same day (D-526). Still open: the draft's Azure processor clause.
+- Cursor: next extant entry **D-529**; no wider audit claimed.

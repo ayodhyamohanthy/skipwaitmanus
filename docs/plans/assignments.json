@@ -594,8 +594,8 @@
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
-      "status": "owner",
-      "syncedTo": "D-520",
+      "status": "todo",
+      "syncedTo": "D-525",
       "dependsOn": [
         "QA-test-inbox-signin"
       ],
@@ -614,7 +614,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Parked at owner by D-520 (2), Dec 16 2026: the remaining acceptance needs the owner to add the protected TESTMAIL_API_KEY and TESTMAIL_NAMESPACE repository secrets and to authorize one Workers Logs read for a sanitized production otp_send sample; it returns to todo in the change that records that. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
+      "note": "Back to todo by D-525, Dec 16 2026: Testmail inbox proof passed (Live QA inbox-signin run 49722682450, 8/8) and the owner authorized one sanitized production otp_send read through the PR #2634 reader with existing deployment credentials; if the token lacks Workers Observability Read, name that one owner click and report blocked. Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -949,8 +949,8 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
-      "status": "owner",
-      "syncedTo": "D-511",
+      "status": "todo",
+      "syncedTo": "D-525",
       "dependsOn": [
         "AUTH-device-auto-prompt",
         "AUTH-passkey-first"
@@ -960,7 +960,7 @@
         "wrangler.jsonc",
         "docs/plans/AUTH-device-auto-prompt.md"
       ],
-      "note": "Parked at owner, Dec 16 2026 (D-520 (2), D-434 (3)): the flip waits on owner-only items no session can supply: (1) create the Google Cloud OAuth web client ID for One Tap (origins https://skipwait.me and https://www.skipwait.me) and set it as the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable (currently unset; live Pages uses vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID); (2) the owner's real-device check (iPhone Face ID, Android fingerprint). Agent-side build landed in PR #2581 and the device-auto-prompt e2e runs in CI; flipping DEVICE_AUTO_PROMPT_ENABLED with an empty client ID is a no-op (client returns before Google init). Returns to todo in the change that records the owner's action. Packet docs/plans/AUTH-device-auto-prompt.md.",
+      "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
     },
     {
@@ -2508,17 +2508,19 @@
       "tier": 1,
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-524",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
       "owns": [
         "shared/chatMoneyGuard.ts",
         "server/chatMoneyGuard.test.ts",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B4-5. Reproduce first, then fix.",
+      "note": "Packet B4-5. Parked at owner, Dec 16 2026 (D-434 (3), D-520 (2)): the Privacy Policy (TrustPrivacy.tsx §03 and §05) does not mention automated message checks, and Privacy text is the owner-reserved legal text. The exact proposed sentence and its §03 placement are drafted in docs/plans/GAPS-dec9.md B4-5; CHAT_MONEY_GUARD_ENABLED stays false. Returns to todo in the change that records the owner’s yes; that change adds the approved sentence and its trustPrivacy test pin, flips the switch, then proves the sandbox 1280/390 journey, the one-tap report in the admin queue and a 24 h Sentry watch. Rollback: the constant back to false.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3640,8 +3642,8 @@
       "tier": 1,
       "lane": "warm-path-finder",
       "branch": "agent/queue/warm-path-finder",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-524",
       "dependsOn": [
         "WARM-contracts",
         "WARM-ui"
@@ -3657,7 +3659,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 16 (ZCode · 1114): WARM_PATH_FINDER_ENABLED = true in source (false is the rollback); switch pin red first, 54 focused tests with switch on, Chromium zero-network-leak proof and 1280/390/320 captures in design/goal-ui/captures/warm-path-finder/ (0 overflow, 0 console errors, 0 axe WCAG 2.2 AA findings, 0 contact bytes in requests/headers/storage/cookies); required CI, canonical post-deploy live check and 24 h Sentry watch follow."
     },
     {
       "row": "ROADMAP",
@@ -19798,8 +19800,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "owner",
+      "syncedTo": "D-526",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-privacy-text",
       "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
@@ -19812,12 +19814,70 @@
       "owns": [
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-497 (Dec 9): not parked behind the go-live gate (D-475 (4) reopened D-461 (4)). It waits only for the owner to approve the exact Privacy line, which is legal text (D-434 (3))."
+      "note": "Done by D-526, Dec 16 2026: the owner approved the exact Privacy sentence in docs/plans/REFERRER-search.md (\"if its standard approve privacy\"). Publication on /privacy moves to RSEARCH-release, in the same pull request that turns the switch on. The separate Azure processor clause was not approved and stays an owner question. Terms and Privacy text is the owner's (D-434)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-527",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PRIVACY-azure-processor",
+      "title": "Name Microsoft Azure as the database processor in the Privacy Policy, word for word as the owner approved (D-527)",
+      "tier": 1,
+      "lane": "privacy-azure-processor",
+      "branch": "agent/queue/privacy-azure-processor",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx",
+        "docs/plans/REFERRER-search.md"
+      ],
+      "note": "D-527 (owner, Dec 16): add \"Microsoft Azure stores account and referral data in our database;\" after the Cloudflare clause in the §05 provider paragraph, set updated to 16 Dec 2026, pin the clause and placement in trustPrivacy.test.tsx. No other policy wording changes."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-528",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "PROCESS-ten-gate",
+      "title": "10/10 gate: the PR template asks for the 10/10 evidence and a CI check refuses a client or public-endpoint PR without Gauge 8/8 and Agent 4/4 lines with links, or a P0 exception (D-528)",
+      "tier": 2,
+      "lane": "process-ten-gate",
+      "branch": "agent/queue/process-ten-gate",
+      "owns": [
+        "scripts/ten-gate.mjs",
+        "scripts/tenGate.test.ts",
+        ".github/workflows/ci.yml",
+        ".github/pull_request_template.md",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md. Red-first tests: missing line, score below the bar, line without a link, P0 exception. Runs in required CI."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-528",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-platform-audit",
+      "title": "Score every live surface and journey (seeker, referrer, employer, admin, agent) against the 10/10 definition with evidence at 1280 and 390, publish the scorecard and queue one row per gap (D-528)",
+      "tier": 3,
+      "lane": "quality-platform-audit",
+      "branch": "agent/queue/quality-platform-audit",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md. Use the signed-in Live QA runner; no passwords in sessions. Every route in GOAL_UI_COVERAGE.md gets a scorecard row; every score below the bar gets a queued row."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFERRER-search.md",
+      "syncedTo": "D-526",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -19832,9 +19892,11 @@
       ],
       "owns": [
         "shared/referrerSearch.ts",
-        "docs/plans/REFERRER-search.md"
+        "docs/plans/REFERRER-search.md",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx"
       ],
-      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-526 (Dec 16): apply the owner-approved Privacy sentence word for word at its §05 placement in TrustPrivacy.tsx, pin it in trustPrivacy.test.tsx and set the updated date, in the same pull request as the switch flip; the line stays if the switch is rolled back."
     },
     {
       "row": "ROADMAP",
