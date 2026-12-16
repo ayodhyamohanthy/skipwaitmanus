@@ -7,8 +7,12 @@
 // no-JavaScript HTML the build writes.
 import { breadcrumbJsonLd, publicRoute } from "@shared/publicRoutes";
 import { hreflangFor } from "@shared/hreflang";
+import { CANONICAL_ORIGIN, publicOrigin } from "@shared/publicOrigin";
 
-const SITE = "https://skipwait.me";
+/** The host this page is being read on; skipwait.tech describes itself, not .me. */
+function siteOrigin(): string {
+  return typeof location !== "undefined" ? publicOrigin(location.hostname) : CANONICAL_ORIGIN;
+}
 const SUFFIX = " · skipwait.me";
 const JSON_LD_MARKER = "data-skipwait-jsonld";
 
@@ -37,7 +41,7 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
   if (typeof document === "undefined") return;
   document.documentElement.dataset.skipwaitSeoBuild = SEO_ASSET_BUILD;
   const path = input.path ?? (typeof location !== "undefined" ? location.pathname : "/");
-  const url = `${SITE}${path}`;
+  const url = `${siteOrigin()}${path}`;
   const title = input.fullTitle ?? (input.title ? `${input.title}${SUFFIX}` : "skipwait.me — Job Referrals");
   document.title = title;
   if (input.description) {
