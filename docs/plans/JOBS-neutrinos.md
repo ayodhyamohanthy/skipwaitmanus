@@ -125,4 +125,32 @@ dependency or spending change.
 ## Status
 
 JOBS-neutrinos-board: source-policy checkpoint — GPT-6.1 Sol · 8d77 — 2026-12-11 — preserved `560f25b8e`, takeover `e097dccff`, integration `a6d26e83b`; Keka robots refusal and missing canonical fallback proven; fresh carriers retain release/Neutrinos acceptance, neither done.
-- JOBS-neutrinos-board: in progress — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211
+- JOBS-neutrinos-board: in progress — ZCode · 0374 — 2026-12-16 — branch agent/queue/jobs-neutrinos-fallback-acceptance-20261211 — Dec 16 live re-read matches the source-policy record (Keka disallowed data path, no JobPosting, no board/seed); focused source-policy guard added in `server/jobSources/seed.test.ts` (6/6). Canonical Neutrinos link/jobs proof still waits on `CAREERS_SITE_ENABLED=true` (dependency `SEARCH-careers-site-release` reads done on the board while the switch stays false on this head).
+
+## December 16 re-verification (ZCode · 0374)
+
+Live re-read on 2026-12-16 with the named SkipWait crawler user agent, no
+disallowed or data-bearing request: `https://www.neutrinos.com/careers/` HTTP
+200 (111,862 bytes) still links `https://neutrinos.keka.com/careers/jobdetails/`
+for ids 43295, 48308, 48309 and 65850, plus `https://neutrinos.keka.com/careers`;
+zero `JobPosting` JSON-LD on the page (Organization/WebSite/WebPage/Breadcrumb
+only). `https://www.neutrinos.com/robots.txt` HTTP 200: `User-agent: *`, empty
+`Disallow`, sitemap `https://www.neutrinos.com/sitemap.xml`. Tenant
+`https://neutrinos.keka.com/robots.txt` HTTP 200: `User-agent: *`, `Disallow: /`,
+`Allow: /careers`, `Allow: /careers/`. The allowed `/careers/` shell answers HTTP
+200 (1,675 bytes) with no job links and no `JobPosting`, and its script still
+fetches the robots-disallowed `/ats/documents/...` document. No provider
+adapter or source seed is added (steps 3-4 select the official careers-link
+fallback).
+
+Dependency still open: `SEARCH-careers-site-release` reads `done` on the board
+because PR #2519 merged from its branch, but `CAREERS_SITE_ENABLED` is still
+`false` in `shared/careersSite.ts` on this head, so `GET /api/careers-site`
+answers 404 and `/explore/go-neutrinos` renders no careers link. This row keeps
+its post-release canonical proof (Neutrinos link at 1280/390, `/jobs?q=Neutrinos`
+honest empty, no Keka data request) `todo` until that switch flips.
+
+Focused guard added in `server/jobSources/seed.test.ts`: no seed entry for
+`go-neutrinos`, `keka` is not a catalog provider, and `permittedCareerRead`
+refuses the Keka data document through robots while reading only the allowed
+shell.
