@@ -2048,7 +2048,9 @@
         "client/src/components/goal/GoalWorkEmailStepUp.test.tsx",
         "client/src/hooks/useReferrerAccess.ts",
         "docs/DECISIONS.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/SeekerSignIn.tsx",
+        "client/src/components/seeker-sign-in/"
       ],
       "note": "Packet docs/plans/AUTH-password-everyone.md (D-494, owner say-so on the login rule). D-529: PR #2610 merged but left D-494/D-519 items unwired (day-25 confirm helper has no production caller; seeker password-first not built; work-email 30-day window never renews; no Confirm-you-still-work-at renewal action or bounced-address signal; referrer forgot-password refused; save-password sheet opens before the D-495 biometric step). The row keeps todo, its ID, lane, order and dependency and moves to absent fresh carrier agent/queue/auth-password-everyone-complete for those items. Behind PASSWORD_EVERYONE_ENABLED=false; current login pins unchanged while off. Passwords held by WorkOS only; a referrer password opens only the workemail_ account; 30-day work-email freshness like D-408; day-25 one-click confirm email; bounce = stale.",
       "epic": "AUTH-password-everyone"
