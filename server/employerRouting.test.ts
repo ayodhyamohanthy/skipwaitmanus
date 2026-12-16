@@ -1,4 +1,4 @@
-import{describe,expect,it}from"vitest";import{directEmployerDomainFromTargetUrl,hostedEmployerCandidatesFromTargetUrl,hostedJobBoardIdentityFromTargetUrl,isHostedJobPlatform}from"./employerRouting";
+import{describe,expect,it}from"vitest";import{boardTokenMatches,directEmployerDomainFromTargetUrl,hostedEmployerCandidatesFromTargetUrl,hostedJobBoardIdentityFromTargetUrl,isHostedJobPlatform}from"./employerRouting";
 describe("PSL employer routing",()=>{it.each([["https://careers.acme.co.uk/jobs/1","acme.co.uk"],["https://jobs.acme.com.au/x","acme.com.au"],["https://careers.acme.co.in/x","acme.co.in"],["https://jobs.acme.co.jp/x","acme.co.jp"],["https://careers.acme.com/x","acme.com"],["https://deep.jobs.careers.acme.co.uk/x","acme.co.uk"],["https://xn--bcher-kva.de/jobs","xn--bcher-kva.de"],["https://bücher.de/jobs","xn--bcher-kva.de"]])("resolves %s",(url,domain)=>expect(directEmployerDomainFromTargetUrl(url)).toBe(domain));it.each(["https://127.0.0.1/jobs","https://[::1]/jobs","http://localhost/jobs","not a url","ftp://acme.com/jobs","https://co.uk/jobs"])("fails closed for %s",url=>expect(directEmployerDomainFromTargetUrl(url)).toBeUndefined());it.each(["linkedin.com","jobs.linkedin.com","boards.greenhouse.io","acme.myworkdayjobs.com"])("keeps hosted ATS separate: %s",host=>expect(isHostedJobPlatform(host)).toBe(true));it("does not treat an unreviewed hosted listing as a direct employer",()=>expect(directEmployerDomainFromTargetUrl("https://boards.greenhouse.io/acme/jobs/1")).toBeUndefined())});
 describe("ATS vendor hosts are never the employer (D-012)",()=>{
   const vendorJobs=["https://acme.keka.com/careers/jobdetails/123","https://acme.darwinbox.in/ms/candidate/careers/a1","https://acme.darwinbox.com/ms/candidate/careers/a1","https://acme.zohorecruit.com/jobs/Careers/1","https://acme.zohorecruit.in/jobs/Careers/1","https://jobs.zoho.com/portal/acme/careers","https://acme.taleo.net/careersection/2/jobdetail.ftl?job=1","https://career4.successfactors.com/career?company=acme","https://career2.sapsf.eu/career?company=acme","https://acme.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX/job/1","https://acme.wd3.myworkdaysite.com/recruiting/acme/x/job/1","https://acme.freshteam.com/jobs/1"];
@@ -47,5 +47,20 @@ describe("exact supported job-board identities", () => {
     "https://jobs.smartrecruiters.com/acme/1", "not a url",
   ])("refuses a malformed, custom-domain or unsupported identity: %s", url => {
     expect(hostedJobBoardIdentityFromTargetUrl(url)).toBeUndefined();
+  });
+});
+
+describe("board token case (job-link preview)",()=>{
+  it("matches a copied link's display capitalisation to the stored board token",()=>{
+    expect(boardTokenMatches("elevenlabs","ElevenLabs")).toBe(true);
+    expect(boardTokenMatches("paytm","paytm")).toBe(true);
+  });
+  it("keeps every other difference exact",()=>{
+    expect(boardTokenMatches("elevenlabs","elevenlabs-io")).toBe(false);
+    expect(boardTokenMatches("acme","acme2")).toBe(false);
+    expect(boardTokenMatches("acme","")).toBe(false);
+  });
+  it("reads the board token from an Ashby link that keeps the org's capitalisation",()=>{
+    expect(hostedJobBoardIdentityFromTargetUrl("https://jobs.ashbyhq.com/ElevenLabs/6b5a902d-49ea-4fa9-ab67-d6e88c361695/application")).toEqual({provider:"ashby",boardToken:"ElevenLabs"});
   });
 });

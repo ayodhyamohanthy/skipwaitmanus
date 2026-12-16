@@ -2,6 +2,7 @@ import Clarity from "@microsoft/clarity";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "wouter";
 import { isClarityActive } from "@/lib/clarity";
+import { isClarityConfigured } from "@/lib/clarityConfig";
 import { useLandingContent } from "@/lib/landingLocale";
 
 const STORAGE_KEY = "skipwait:cookie-consent";
@@ -59,10 +60,37 @@ export function applyAnalyticsConsent(choice: CookieConsentChoice | null): void 
 // floating over it, so nothing on that screen is ever covered.
 const BAR_CHOICE_CLASS = "inline-flex items-center justify-center rounded-g-control border border-g-ink text-g-meta text-g-ink whitespace-nowrap h-8 px-3 select-none";
 
-function CookieWords({ className }: { className: string }) {
+function CookieWords({ className, essentialOnly = false }: { className: string; essentialOnly?: boolean }) {
   // I18N-es-pt-landing: locale landings render the banner in the locale's copy; everywhere else the context default is the English singleton, byte-identical.
   const { global } = useLandingContent();
-  return <p className={className}><strong>{global.cookieStrong}</strong> {global.cookieBody} <Link href="/privacy" className="underline">Privacy</Link></p>;
+  // D-490 A5: without an analytics project id built in, the notice says essential cookies only and offers no analytics choice.
+  return <p className={className}><strong>{global.cookieStrong}</strong> {essentialOnly ? global.cookieEssentialOnly : global.cookieBody} <Link href="/privacy" className="underline">Privacy</Link></p>;
+}
+
+/**
+ * The notice's controls: two equal choices when analytics is configured, or one
+ * acknowledgement when the build has no analytics project id (D-490 A5).
+ */
+function CookieActions({ className, rowClassName, essentialOnly, onChoose }: {
+  className: string;
+  rowClassName: string;
+  essentialOnly: boolean;
+  onChoose: (choice: CookieConsentChoice) => void;
+}) {
+  const { global } = useLandingContent();
+  if (essentialOnly) {
+    return (
+      <div className={rowClassName}>
+        <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieDismiss}</button>
+      </div>
+    );
+  }
+  return (
+    <div className={rowClassName}>
+      <button type="button" onClick={() => onChoose("essential")} className={className}>{global.cookieEssential}</button>
+      <button type="button" onClick={() => onChoose("all")} className={className}>{global.cookieAcceptAll}</button>
+    </div>
+  );
 }
 
 // BUG-2382 (D-414 rule 4): the notice for a phone page that has its own first step, such as Explore. A pinned
@@ -145,10 +173,12 @@ const CARD_IN_FLOW = "static mx-auto my-6 max-w-xl max-gdesk:my-0 max-gdesk:max-
  * page places after its own first step (both layout only).
  */
 export default function CookieConsent({ variant = "card" }: { variant?: "card" | "bar" | "inline" } = {}) {
-  const { global } = useLandingContent();
   const [visible, setVisible] = useState(() => readCookieConsent() === null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
   const [bannerHeight, setBannerHeight] = useState(0);
+  // D-490 A5: no analytics project id in this build -> an essential-cookies notice, not a choice.
+  const essentialOnly = !isClarityConfigured();
+  const dialogLabel = essentialOnly ? "Cookie notice" : "Cookie choices";
 
   useEffect(() => { applyAnalyticsConsent(readCookieConsent()); }, []);
 
@@ -232,24 +262,18 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "inline") {
     return (
-      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-inline" className={INLINE_CLASS}>
-        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
-        <div className="mt-1.5 flex justify-end gap-2">
-          <button type="button" onClick={() => save("essential")} className={INLINE_CHOICE_CLASS}>{global.cookieEssential}</button>
-          <button type="button" onClick={() => save("all")} className={INLINE_CHOICE_CLASS}>{global.cookieAcceptAll}</button>
-        </div>
+      <div role="dialog" aria-label={dialogLabel} data-testid="cookie-consent-inline" className={INLINE_CLASS}>
+        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
+        <CookieActions className={INLINE_CHOICE_CLASS} rowClassName="mt-1.5 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     );
   }
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label="Cookie choices" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
-        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" />
-        <div className="mt-1 flex justify-end gap-2">
-          <button type="button" onClick={() => save("essential")} className={BAR_CHOICE_CLASS}>{global.cookieEssential}</button>
-          <button type="button" onClick={() => save("all")} className={BAR_CHOICE_CLASS}>{global.cookieAcceptAll}</button>
-        </div>
+      <div role="dialog" aria-label={dialogLabel} data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+        <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
+        <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-1 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     );
   }
@@ -258,12 +282,9 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     <>
       {/* The floating notice reserves its height at the end of the page so the footer stays reachable. */}
       {place === "flow" ? null : <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />}
-      <div ref={bannerRef} role="dialog" aria-label="Cookie choices" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
-        <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" />
-        <div className="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2">
-          <button type="button" onClick={() => save("essential")} className={CHOICE_CLASS}>{global.cookieEssential}</button>
-          <button type="button" onClick={() => save("all")} className={CHOICE_CLASS}>{global.cookieAcceptAll}</button>
-        </div>
+      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
+        <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" essentialOnly={essentialOnly} />
+        <CookieActions className={CHOICE_CLASS} rowClassName="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
     </>
   );
