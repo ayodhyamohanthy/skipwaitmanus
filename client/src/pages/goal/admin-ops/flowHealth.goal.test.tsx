@@ -202,6 +202,24 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("shows the sign-in code step counts when the server measured them, and hides the panel when absent", async () => {
+    stub({ health: reply({ health: { ...HEALTH, signInCodes: { windowDays: 30, sent: 20, resent: 3, verified: 9, peopleSent: 14, peopleFinished: 8, completionPct: 57 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const panel = await screen.findByRole("heading", { level: 2, name: "Sign-in code step" });
+    expect(panel).toBeTruthy();
+    const section = within(panel.closest("section") as HTMLElement);
+    expect(section.getByText("20")).toBeTruthy();
+    expect(section.getByText("3")).toBeTruthy();
+    expect(section.getByText("9")).toBeTruthy();
+    expect(section.getByText("57%")).toBeTruthy();
+    expect(section.getByText("8 of 14 people who were sent a code.")).toBeTruthy();
+    cleanup();
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: "Sign-in code step" })).toBeNull();
+  });
 });
 
 describe("goal /admin/flow-health first answers after delivery (D-438, switch off)", () => {
