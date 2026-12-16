@@ -2324,7 +2324,8 @@
         "shared/landingContent.ts",
         "shared/landingContentEs.ts",
         "shared/landingContentPtBr.ts",
-        "e2e/mobile-install-release.e2e.ts"
+        "e2e/mobile-install-release.e2e.ts",
+        "scripts/qa/bug-1948-explore-composer.mjs"
       ],
       "note": "Packet A5. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
