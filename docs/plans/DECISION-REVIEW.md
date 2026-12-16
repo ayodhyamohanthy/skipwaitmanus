@@ -3209,3 +3209,19 @@ Below-10 gaps remain existing rows: runtime/ledger/replay tests, MySQL concurren
 - Human / growth L1 and L4: seekers fear a missed request or surprise charge; second-domain employees expect their company's real inbox. Uncertainty reduction (Hirsh, Mar & Peterson 2012, [`docs/PSYCHOLOGY.md`](../PSYCHOLOGY.md)) supports consistent identity and an honest next step. Strongest counterargument: core, auxiliary and UI consumers can drift even with a correct helper. Use the same exact-listed-family helper at each planned boundary and prove the composed paths on real SQL, retaining raw credential/link domains and all money/privacy exclusions.
 - Evidence/action: core, auxiliary-consumer and admin UI source integration plus disposable MySQL setup are underway. Exact [CI 49025758414](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49025758414) failed only e2e; typecheck, all unit shards and build passed. The primary session's earlier [CI 49011859443 log](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49011859443) read records 566 passed, 2 skipped and 3 domain-family failures (quote, retry, secondary enrollment). Main [CI 48953898574](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/48953898574) passed; fresh canonical readiness returned 200/ready on `cdb128a7c3`. Open [#2509](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2509), light 7, still holds ordinary landing. Missing evidence is the planned consumer tests, real-MySQL/idempotency proof, read-only missed-referrer count, D-393 two-domain request, 1280/390 admin captures and exact-release acceptance, not owner approval. No new local test pass, runtime acceptance, owner-reserved change or new D-ID is claimed.
 - Cursor: next extant entry **D-366**.
+
+## December 16, 2026 — owner-hold release (D-525), Claude Code cloud session
+
+Re-rated against the goal (go-to global referral site, referred faster), entries since the last cursor that the top open P0/P1 rows rest on:
+
+| Entry | Rating | Action |
+| --- | --- | --- |
+| D-520 | 8/10 active, amended | Its (2) premise (Testmail secrets missing) was already false on Dec 16: run 49722682450 passed. D-525 releases the row; the other three rules stand. |
+| D-521 | 8/10 active | `PERF-explore-lcp` stands; PR #2651's separate "D-521" is unregistered and superseded by D-525. |
+| D-522 | 9/10 active | No change. |
+| D-523 | 8/10 active | No change. |
+| D-524 | 9/10 active | No change. |
+| D-525 | 9/10 active | New: two owner-held rows back to `todo`; the One Tap ID is proved from the build before journeys count. |
+
+- Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence (`docs/plans/REFERRER-search.md`) still needs his explicit yes; "recommended options" was not read as legal approval.
+- Cursor: next extant entry **D-526**; no wider audit claimed.
