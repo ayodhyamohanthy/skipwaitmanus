@@ -19,6 +19,9 @@ describe("TrustPrivacy", () => {
     expect(text).toContain("page interactions and session replay");
     expect(text).toContain("analytics cookie choice");
     // MOBILE-near-me-release (D-514): the owner-approved "Use my location" sentence, word for word.
+    // PRIVACY-azure-processor (D-527): the owner-approved database processor clause, word for word.
+    expect(text).toContain("Microsoft Azure stores account and referral data in our database;");
+    expect(text).toContain("Cloudflare hosts and delivers the site (connection and request information); Microsoft Azure stores account and referral data in our database; Wikipedia");
     expect(text).toContain("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
   });
 
