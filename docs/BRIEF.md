@@ -31,18 +31,18 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 ## Working with the owner
 
 - **Roles (D-348):** Any capable session builds; ownership/required CI apply, no review (D-347).
-- Be brutally honest (D-023): risks first, strongest counter-argument, rate ideas 1–10, "I don't know" over guessing. Each session: fetch `main`, read new decisions, report log/rated ideas (D-026). D-123/D-126: research, decide on merit, ship flagged, report deviations.
+- Be brutally honest (D-023): risks first, strongest counter-argument, rate ideas 1–10, "I don't know" over guessing. Each session: fetch `main`, read new decisions, report ideas (D-026). D-123/D-126: research, decide on merit, ship flagged, report deviations.
 - Never override decisions; recommend with evidence. Value-adding features pre-approved (D-091). Owner approves cash, posts in his name, live prices/credit rules, new charges, anything upsetting users (D-123). Register highest ID + 1 once across main/open branches; sync affected docs in same push (D-068).
 
 ## How to pick work
-- **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior repo-only outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`; follow only its task/session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. `docs/DELEGATION.md` §4a.
+- **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`; follow only its task/session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. `docs/DELEGATION.md` §4a.
 - [Search recovery](plans/P0-search-500.md) (D-499): graceful failure, truthful retry.
 - [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
 - [Board discovery](plans/SEARCH-board-discovery.md): original +4 rows, migration first, no Wikidata enumeration; off/planning.
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
-- [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection is off. Live verification is pending.
-- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; source off; runtime/CI/activation unverified.
+- [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
+- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; off; runtime/CI/activation unverified.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: protected auto-merge on green CI; no review/model gate. QA secrets: Actions.
 - [Candidate contracts](plans/REFERRER-search.md): off.
@@ -50,13 +50,13 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## How to ship
 - Stack: Express, React, TypeScript, Azure MySQL (Drizzle), Tailwind, React Query; Cloudflare Containers and Pages; pnpm 10, Node 22+.
-- Lane branch/worktree; no force-push/history rewrite, shared-tree `git reset --hard` or committing others' files. Logic: failing test first. Zod at every boundary; contracts in `shared/`; no `any`. Every query checks signed-in owner/company scope (MySQL: no RLS); cross-user tests. Time: in-app, never MySQL `NOW()` vs `Date.now()`. Logs/Sentry: no tokens, query strings, personal data, single-use links. Dependencies need owner approval; env keys in `.env.example`; forward server secrets in `src/worker.ts`.
-- Gate, on your commit merged with latest `origin/main`: `pnpm check`; `node scripts/design-token-audit.mjs`; `bash scripts/lint-deploy-migrations.sh`; `node scripts/check-deploy-triggers.mjs`; `LANG=en_US.UTF-8 pnpm vitest run`; `pnpm build`.
+- Lane branch/worktree; no force-push/history rewrite, shared-tree `git reset --hard` or others' files. Logic: failing test first. Zod at every boundary; contracts in `shared/`; no `any`. Every query checks signed-in owner/company scope (MySQL: no RLS); cross-user tests. Time: in-app, never MySQL `NOW()` vs `Date.now()`. Logs/Sentry: no tokens, query strings, personal data, single-use links. Dependencies need owner approval; env keys in `.env.example`; forward server secrets in `src/worker.ts`.
+- Gate, on your commit merged with `origin/main`: `pnpm check`; `node scripts/design-token-audit.mjs`; `bash scripts/lint-deploy-migrations.sh`; `node scripts/check-deploy-triggers.mjs`; `LANG=en_US.UTF-8 pnpm vitest run`; `pnpm build`.
 - **Green before `main` (D-082/D-370).** Integrate main; protected PR auto-merge (merge commit) needs exact required CI + green main CI. Red main: only its fix lands. No independent review/landing slot, direct main push, bypass, weakened tests or `--no-verify`. Docs-only: focused checks + required CI; main moving alone needs no full re-gate.
 - **Release proof.** Target main CI gates path-filtered migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
 - Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
-- [Landing continuation](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; keep its later exact concept. FIFO `todo`, D-478; fresh/uncreated `agent/queue/global-trust-landing-acceptance-20261207`. Pending: packet repairs/canonical demo `/`→own-home proof. Deployment/46 tests prove baseline only; registration grants no runtime pass/approval.
+- [Landing continuation](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; keep its exact concept. FIFO `todo`, D-478; fresh/uncreated `agent/queue/global-trust-landing-acceptance-20261207`. Pending: packet repairs/canonical demo `/`→own-home proof. Deployment/46 tests prove baseline only; registration grants no runtime pass/approval.
 
 ## Group Plan
 
