@@ -191,6 +191,8 @@ real-device proof or feature activation is supplied by this planning handoff.
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
 
+Released Dec 16 2026 (ZCode · 1114): `WARM_PATH_FINDER_ENABLED = true` in `shared/warmPathFinder.ts`, `false` is the rollback. The switch pin was red first; 54 focused tests pass with the switch on; `design/goal-ui/captures/warm-path-finder/` holds the Chromium zero-network-leak proof (0 contact bytes in any request URL/method/headers/body, storage or cookie), 1280/390/320 captures and 0 axe WCAG 2.2 AA findings. Required CI, canonical live check and the 24 h Sentry watch (monitoring only, D-497) follow.
+
 ### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
 - **`SHELL-sidebar-240` (Tier 2, `done` — PR #2181):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.
 - **`PLANS-four-col-toggle` (Tier 1, `done` — PR #2180):** `/plans` 4-column `Free` + `PLAN_FAMILY` grid, `BETA · Early bird pricing` header pill, inline `₹ INR / $ USD` toggle and `Mid to Senior` highlight (`D-219` prices & referrer read-only `D-055` unchanged).

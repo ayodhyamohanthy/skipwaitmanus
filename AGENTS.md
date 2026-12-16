@@ -45,7 +45,7 @@ Packet `docs/plans/PICKER-priority.md`.
 ## Build speed recovery (D-520, owner, Dec 16 2026)
 
 The owner: "Start what you can do . Fix all issues". Four standing rules:
-- **Owner-blocked rows wait at `owner`, not at the top of the queue.** `P0-email-code-server` is parked until the owner adds the Testmail secrets and authorizes the Workers Logs read.
+- **Owner-blocked rows wait at `owner`, not at the top of the queue.** `P0-email-code-server` was parked there until the owner's action; D-525 (Dec 16) records it (Testmail proof passed, the `otp_send` read authorized) and the row is back in the queue.
 - **Another worktree's unsaved work never blocks a takeover the picker handed you.** Save it with `node scripts/salvage-worktree.mjs <path>` (that folder is never touched), work in your own detached worktree and push with `git push origin HEAD:<branch>`. Never report the row blocked for it.
 - **A merged pull request is already done.** Never open a pull request only to set `status: done` or record evidence; put the evidence in your `--report` note.
 - **Documentation lands through a red live release.** While D-212 lights 4-7 are red, a pull request that changes only documentation may land; runtime stays held except the registered fix, and a red main still holds everything but its fix.
@@ -109,7 +109,7 @@ Steps that need his own devices or accounts (real-device checks, admin captures,
 
 ## The 30-second gauge (D-442, owner, Dec 2 2026)
 
-"If it takes 5 min to feel magical we probably already lost them. In 30 seconds they should get the dopamine wow." Every agent scores user-facing work against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): (1) know the intent before they type, (2) a real win within 30 seconds, (3) trust from the first interaction, (4) a reason to come back tomorrow. Each pull request that changes a user surface writes `Gauge: intent n · win n · trust n · return n = n/8` with evidence; 8/8 is the bar, below 6 does not ship unless it fixes a P0. The wow is never manufactured: truth, money, privacy and sign-in rules win.
+"If it takes 5 min to feel magical we probably already lost them. In 30 seconds they should get the dopamine wow." Every agent scores user-facing work against [`docs/MAGIC_GAUGE.md`](./docs/MAGIC_GAUGE.md): (1) know the intent before they type, (2) a real win within 30 seconds, (3) trust from the first interaction, (4) a reason to come back tomorrow. Each pull request that changes a user surface writes `Gauge: intent n · win n · trust n · return n = n/8` with evidence; 8/8 is the bar and only 8/8 ships (D-528, owner, Dec 16 2026: "10/10 is our goal for entire platform"); a P0 fix ships at once and its row stays open until the surface is back at 8/8. 10/10 is measured with evidence links, never claimed: [`docs/plans/QUALITY-ten.md`](./docs/plans/QUALITY-ten.md). The wow is never manufactured: truth, money, privacy and sign-in rules win.
 
 ## Human nature first (D-454, owner, Dec 3 2026)
 
@@ -671,6 +671,24 @@ The build brief, rules, step-by-step tests and proof, name decision and pre-laun
 Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM (off). No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. QA and delivery verification required before enablement.
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
+## Company SEO edge delivery (D-430, SEO-company-edge)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the guard admits them only on `https://skipwait.me`.
+`src/companySeoEdge.ts` reads the strict public document from the container
+binding and rewrites only the current Pages shell metadata and `#root` through
+native HTMLRewriter, preserving CSP/security headers and assets; while
+`COMPANY_SEO_ENABLED=false` (the state on main) it passes traffic to Pages
+unchanged. Both sitemaps use the shared publication predicate only when on
+(`server/sitemapRoutes.ts` reads the store directly with current directory
+visibility; `functions/sitemap.xml.ts` reads
+`/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
+validation). `SEO-company-backend` still owes the lookup/publication routes,
+trusted admission and refresh on main, so activation belongs to
+`SEO-company-pages` only after those land. Local origin smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
+route-to-origin proof remains separate).
 
 ## Program registrations (moved)
 
