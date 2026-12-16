@@ -7,7 +7,7 @@ import * as Dialog from "@radix-ui/react-dialog";
 import { useMutation, useQueries, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { GoalButton, GoalErrorState, GoalFieldError, useOnlineStatus } from "@/components/goal";
-import type { TokenSource } from "@/components/verify/verifyApi";
+type TokenSource = () => Promise<string | null | undefined>;
 import { readApiJson } from "@/lib/apiResponse";
 import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { REFERRAL_LEVELS } from "@shared/planFamily";
