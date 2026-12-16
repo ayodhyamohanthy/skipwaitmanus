@@ -103,8 +103,8 @@ describe("board discovery durable operation contracts", () => {
     }).success).toBe(false);
   });
 
-  it("keeps activation off and gives every operation an explicit off and storage outcome", () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released and gives every operation an explicit off and storage outcome", () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     for (const schema of Object.values(boardDiscoveryStoreResultSchemas)) {
       expect(schema.safeParse({ status: "off" }).success).toBe(true);
       expect(schema.safeParse({ status: "storage_error", code: "board_discovery_storage_invalid" }).success).toBe(true);

@@ -30,8 +30,8 @@ function storeWith(seed: readonly unknown[] = []) {
 
 require("node:fs");
 describe("board discovery durable SQL store", () => {
-  it("keeps the activation switch off by default", () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released (false is the rollback)", () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     const store = createBoardDiscoveryStore({ database: async () => null });
     expect(store.reserveRequest).toBeTypeOf("function");
   });
