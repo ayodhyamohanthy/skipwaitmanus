@@ -1946,8 +1946,8 @@
       "tier": 2,
       "lane": "search-dual-bar-chips",
       "branch": "agent/queue/search-dual-bar-chips",
-      "status": "todo",
-      "syncedTo": "D-508",
+      "status": "done",
+      "syncedTo": "D-519",
       "dependsOn": [
         "LANDING-link-first",
         "SEARCH-universal"
