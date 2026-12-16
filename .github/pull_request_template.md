@@ -8,7 +8,7 @@ Agent: read n · act n = n/4 (D-443, for a user surface or public endpoint). Onl
 Agent: read n · act n = n/4 (D-443, docs/AGENT_READY.md). Evidence: a plain `curl` of the page showing its facts, and the action done through the agent API or by role-and-name in Playwright.
 
 ## 10/10 evidence (D-528, docs/plans/QUALITY-ten.md; any PR that changes `client/` or a public endpoint)
-<!-- A score with no evidence link counts as 0. `scripts/ten-gate.mjs` refuses a `client/` or public-endpoint PR without the Gauge: … = 8/8 and Agent: … = 4/4 lines carrying links, or `P0 exception: <row id>`. -->
+<!-- A score with no evidence link counts as 0. `scripts/ten-gate.mjs` refuses a `client/` or public-endpoint PR without the Gauge: … = 8/8 and Agent: … = 4/4 lines carrying links, or `P0 exception: <row id>`. After editing this body, push again (an empty commit is fine) so required CI re-runs. -->
 - [ ] 1. D-437 precheck written before the build: any user, device, entry path, location, network; empty, error and offline states
 - [ ] 2. Signed-in journeys pass for each audience on desktop and phone, with 1280 and 390 captures (link)
 - [ ] 3. `Gauge: intent n · win n · trust n · return n = n/8` with an evidence link for each check

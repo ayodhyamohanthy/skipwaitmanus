@@ -21,6 +21,7 @@ A change is 10/10 only when every item below holds and links to its evidence. A 
 - The pull-request template asks for the 10/10 evidence (items 1-6).
 - A CI check (`scripts/ten-gate.mjs`, with tests) refuses a pull request that changes `client/` or a public endpoint unless its body carries `Gauge: … = 8/8` and `Agent: … = 4/4` lines, each with at least one link, or a line `P0 exception: <row id>`.
 - Acceptance: red-first tests for a missing line, a score below the bar, a line with no link and the P0 exception; the check runs in required CI.
+- Landed: `scripts/ten-gate.mjs` and `scripts/tenGate.test.ts` (18 tests), the `10/10 evidence gate` step in the required `typecheck` job of `.github/workflows/ci.yml` (pull requests only, skipped for a verified empty diff), and the `10/10 evidence` section in `.github/pull_request_template.md`. Editing the PR body does not re-trigger CI; push again (an empty commit is fine) so the gate reads the new body. The public-endpoint list lives in `PUBLIC_ENDPOINT_FILES` + `functions/` in the script; a test fails if any listed file stops existing.
 
 ### `QUALITY-platform-audit` (Tier 3, P1)
 - Score every live surface and journey (seeker, referrer, employer, admin, agent) against items 2-5 with evidence, at 1280 and 390, using the signed-in Live QA runner (no passwords in sessions).
