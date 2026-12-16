@@ -38,6 +38,8 @@ import { registrableDomain } from "./discoveredCompanyJobs";
 import { guardedBoardIo, type BoardIo } from "./discoveredJobBoards";
 import { getDb } from "./db";
 import { countIndexAdditions, createBoardProof, createDrizzleJobsIndexStore, createJobsIndex, type JobsIndexContext } from "./jobsIndex";
+import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
+import { createDiscoveryIndexSource, type DiscoveryIndexSource, type DiscoverySweepCandidate } from "./boardDiscoveryIntegration";
 import { JOBS_INDEX_SEED } from "./jobsIndexSeed";
 import { fetchGuardedText, type GuardedFetchFailure, type GuardedFetchResult, type GuardedTextResult } from "./jobSources/fetch";
 import type { JobRunContext } from "./scheduledJobRunner";
@@ -256,6 +258,9 @@ export function createPoliteBoardIo(base: BoardIo, robots: RobotsGate, guardOrPa
 // ---------------------------------------------------------------- candidates
 
 export type SweepCandidate = JobsIndexCandidate & { origin: JobsIndexOrigin; nameTrusted: boolean };
+type SweepItem =
+  | { kind: "candidate"; candidate: SweepCandidate }
+  | { kind: "discovery"; discovery: DiscoverySweepCandidate };
 
 /**
  * Curated last-priority candidates (JOBS-index-seed-global): real employers and their official domains only, proven
@@ -320,6 +325,9 @@ export type JobsIndexSweepDeps = {
   concurrency?: number;
   budgetMs?: number;
   clock?: () => number;
+  /** Discovery candidates join only while BOARD_DISCOVERY_ENABLED is on (D-465 §7); off means zero reads. */
+  discoverySource?: DiscoveryIndexSource | null;
+  discoveryEnabled?: () => boolean;
 };
 
 /** Answers that are cached so the next run moves on; an added or already-indexed company is covered instead. */
@@ -337,6 +345,15 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
   let lazyIndex: IndexCandidate | undefined;
   const storeOf = () => (lazyStore ??= deps.store ?? createDrizzleSweepStore());
   const indexOf = (): IndexCandidate => (lazyIndex ??= deps.indexCandidate ?? defaultIndexCandidate(meter));
+  const discoveryOn = deps.discoveryEnabled ?? (() => BOARD_DISCOVERY_ENABLED);
+  let lazyDiscovery: DiscoveryIndexSource | null | undefined;
+  const discoveryOf = (): DiscoveryIndexSource | null => {
+    // D-465 §7: switch off means zero discovery source, queue or proof reads, even when a source is supplied.
+    if (!discoveryOn()) return null;
+    if (lazyDiscovery !== undefined) return lazyDiscovery;
+    lazyDiscovery = deps.discoverySource !== undefined ? deps.discoverySource : createDiscoveryIndexSource();
+    return lazyDiscovery;
+  };
 
   return async (context: JobRunContext): Promise<JobsIndexSweepResult & { firstError?: unknown }> => {
     if (!enabled()) return { processed: 0, added: 0, failed: 0, skipped: "flag_off" };
@@ -349,17 +366,11 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     meter.reset();
 
     const checked = await store.listRecentlyChecked(context.nowMs);
-    const picked: SweepCandidate[] = [];
+    const picked: SweepItem[] = [];
     const seen = new Set<string>();
     const sinceDay = new Date(context.nowMs - JOBS_INDEX_REACH_DAYS * DAY_MS).toISOString().slice(0, 10);
-    const sources: (() => Promise<SweepCandidate[]>)[] = [
-      () => store.listReachCandidates(sinceDay, JOBS_INDEX_CANDIDATE_LIMIT),
-      () => store.listSuggestionCandidates(JOBS_INDEX_CANDIDATE_LIMIT),
-      () => store.listDirectoryGaps(JOBS_INDEX_CANDIDATE_LIMIT),
-      async () => seed.map(company => ({ ...company, origin: "seed" as const, nameTrusted: true })),
-    ];
-    for (const read of sources) {
-      if (picked.length >= checkLimit) break;
+    const pickSource = async (read: () => Promise<SweepCandidate[]>) => {
+      if (picked.length >= checkLimit) return;
       const fresh = (await read()).filter(candidate => {
         if (seen.has(candidate.domain) || checked.has(candidate.domain)) return false;
         return jobsIndexCandidateSchema.safeParse({ name: candidate.name, domain: candidate.domain }).success;
@@ -368,9 +379,25 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
       for (const candidate of fresh) {
         if (picked.length >= checkLimit) break;
         seen.add(candidate.domain);
-        if (!covered.has(candidate.domain)) picked.push(candidate);
+        if (!covered.has(candidate.domain)) picked.push({ kind: "candidate", candidate });
+      }
+    };
+    // D-465 §7: seeker resolutions and website suggestions first, then demand-first discovery candidates,
+    // then the existing directory gaps and curated seed.
+    await pickSource(() => store.listReachCandidates(sinceDay, JOBS_INDEX_CANDIDATE_LIMIT));
+    await pickSource(() => store.listSuggestionCandidates(JOBS_INDEX_CANDIDATE_LIMIT));
+    const discovery = discoveryOf();
+    if (discovery !== null && picked.length < checkLimit) {
+      let due: DiscoverySweepCandidate[] = [];
+      try { due = await discovery.list(context.nowMs, checkLimit - picked.length); }
+      catch { due = []; }
+      for (const item of due) {
+        if (picked.length >= checkLimit) break;
+        picked.push({ kind: "discovery", discovery: item });
       }
     }
+    await pickSource(() => store.listDirectoryGaps(JOBS_INDEX_CANDIDATE_LIMIT));
+    await pickSource(async () => seed.map(company => ({ ...company, origin: "seed" as const, nameTrusted: true })));
 
     const started = clock();
     const now = new Date(context.nowMs);
@@ -389,10 +416,16 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
       lookups = next;
       return next;
     };
-    const check = async (picked: SweepCandidate) => {
+    const check = async (item: SweepItem) => {
       processed += 1;
       try {
-        const candidate = await withName(picked);
+        if (item.kind === "discovery") {
+          const status = (await discovery!.index(item.discovery, now, { dailyLimit: cap })).status;
+          if (status === "added") { added += 1; remaining -= 1; }
+          if (status === "daily_cap") remaining = 0;
+          return;
+        }
+        const candidate = await withName(item.candidate);
         const { status } = await index({ name: candidate.name, domain: candidate.domain }, now, { origin: candidate.origin, nameTrusted: candidate.nameTrusted, dailyLimit: cap });
         if (status === "added") { added += 1; remaining -= 1; }
         if (status === "daily_cap") remaining = 0;
@@ -405,10 +438,10 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     // Start a check only while every running one could still be an addition inside today's cap, and none
     // after a host answered 429 or 403 this run (D-452 (4): back off, never push through).
     const running = new Set<Promise<void>>();
-    for (const candidate of picked) {
+    for (const item of picked) {
       while (running.size > 0 && running.size >= Math.min(concurrency, remaining)) await Promise.race(running);
       if (remaining <= 0 || clock() - started >= budgetMs || meter.totals().throttled > 0) break;
-      const task: Promise<void> = check(candidate).finally(() => running.delete(task));
+      const task: Promise<void> = check(item).finally(() => running.delete(task));
       running.add(task);
     }
     await Promise.all(running);

@@ -13,6 +13,17 @@ export const ROUTE_PAGE_MODULES = Object.freeze({
   "/explore": "src/pages/Explore.tsx",
 });
 
+/**
+ * Refs #2178: signed-in routes have no file of their own, so Cloudflare Pages served them the landing's index.html with
+ * no page hint, and on slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox, one round trip after another
+ * before its heading painted. Each route lists its lazy page modules in load order; App.tsx and each page's own lazy
+ * import must match (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
+ */
+export const SIGNED_IN_ROUTE_MODULES: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
+  "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
+});
+
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
 const moduleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.js$/);
 const styleAsset = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*\.css$/);
@@ -71,6 +82,19 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
     modules: Array.from(modules).filter(file => !alreadyLoaded.has(file)),
     styles: Array.from(styles).filter(file => !alreadyLoaded.has(file)),
   };
+}
+
+/** A route with several lazy levels: each level's static graph in load order, once per asset. */
+export function routePreloadFiles(manifest: ViteManifest, pageModules: readonly string[], alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
+  if (pageModules.length === 0) throw new Error("routePreload: the route names no page module");
+  const modules = new Set<string>();
+  const styles = new Set<string>();
+  for (const pageModule of pageModules) {
+    const files = pagePreloadFiles(manifest, pageModule, alreadyLoaded);
+    for (const file of files.modules) modules.add(file);
+    for (const file of files.styles) styles.add(file);
+  }
+  return { modules: Array.from(modules), styles: Array.from(styles) };
 }
 
 /** Vite emits double-quoted absolute asset URLs for the entry script, modulepreloads and stylesheets. */

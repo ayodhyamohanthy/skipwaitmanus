@@ -277,6 +277,9 @@ const RETRY_MAX_RETRIES = 4;
 const RETRY_BASE_DELAY_MS = 500;
 const RETRY_MAX_DELAY_MS = 30_000;
 
+/** Capped callers disable hidden retries and share one deadline across provider operations. */
+export type LlmRequestOptions = { retry?: "none"; signal?: AbortSignal };
+
 type FetchInit = NonNullable<Parameters<typeof fetch>[1]>;
 
 const sleep = (ms: number) =>
@@ -306,14 +309,19 @@ const computeBackoffDelay = (
 // returns the final Response so callers keep their existing error handling.
 const fetchWithBackoff = async (
   url: string,
-  init: FetchInit
+  init: FetchInit,
+  options: LlmRequestOptions = {}
 ): Promise<Response> => {
   let lastError: unknown;
+  const maxRetries = options.retry === "none" ? 0 : RETRY_MAX_RETRIES;
+  const requestInit = options.signal ? { ...init, signal: options.signal } : init;
 
-  for (let attempt = 0; attempt <= RETRY_MAX_RETRIES; attempt++) {
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    options.signal?.throwIfAborted();
     try {
-      const response = await fetch(url, init);
-      if (response.ok || attempt === RETRY_MAX_RETRIES) {
+      const response = await fetch(url, requestInit);
+      options.signal?.throwIfAborted();
+      if (response.ok || attempt === maxRetries) {
         return response;
       }
 
@@ -326,14 +334,14 @@ const fetchWithBackoff = async (
         // Body already settled; nothing to clean up.
       }
       console.warn(
-        `LLM request retry ${attempt + 1}/${RETRY_MAX_RETRIES} after status ${response.status}`
+        `LLM request retry ${attempt + 1}/${maxRetries} after status ${response.status}`
       );
       await sleep(computeBackoffDelay(attempt, retryAfterMs));
     } catch (error) {
       lastError = error;
-      if (attempt === RETRY_MAX_RETRIES) throw error;
+      if (options.signal?.aborted || attempt === maxRetries) throw error;
       console.warn(
-        `LLM request retry ${attempt + 1}/${RETRY_MAX_RETRIES} after network error`
+        `LLM request retry ${attempt + 1}/${maxRetries} after network error`
       );
       await sleep(computeBackoffDelay(attempt));
     }
@@ -344,7 +352,7 @@ const fetchWithBackoff = async (
     : new Error("LLM request failed after exhausting retries");
 };
 
-export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
+export async function invokeLLM(params: InvokeParams, options: LlmRequestOptions = {}): Promise<InvokeResult> {
   assertApiKey();
 
   const {
@@ -413,9 +421,10 @@ export async function invokeLLM(params: InvokeParams): Promise<InvokeResult> {
       authorization: `Bearer ${ENV.forgeApiKey}`,
     },
     body: JSON.stringify(payload),
-  });
+  }, options);
 
   if (!response.ok) {
+    if (options.retry === "none") throw new Error(`LLM invoke failed: ${response.status}`);
     const errorText = await response.text();
     throw new Error(
       `LLM invoke failed: ${response.status} ${response.statusText} – ${errorText}`
@@ -449,7 +458,7 @@ export type ModelsResponse = {
   data: ModelInfo[];
 };
 
-export async function listLLMModels(): Promise<ModelsResponse> {
+export async function listLLMModels(options: LlmRequestOptions = {}): Promise<ModelsResponse> {
   assertApiKey();
 
   const url = ENV.forgeApiUrl && ENV.forgeApiUrl.trim().length > 0
@@ -458,9 +467,10 @@ export async function listLLMModels(): Promise<ModelsResponse> {
 
   const response = await fetchWithBackoff(url, {
     headers: { authorization: `Bearer ${ENV.forgeApiKey}` },
-  });
+  }, options);
 
   if (!response.ok) {
+    if (options.retry === "none") throw new Error(`List LLM models failed: ${response.status}`);
     const errorText = await response.text();
     throw new Error(
       `List LLM models failed: ${response.status} ${response.statusText} – ${errorText}`

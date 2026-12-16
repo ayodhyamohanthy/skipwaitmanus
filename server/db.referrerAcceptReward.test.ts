@@ -52,7 +52,7 @@ describe("D-055: skipwait.me never pays referrers", () => {
     const ledgerBefore = store.rows(tokenTransactions);
     const walletsBefore = store.rows(tokenBalances);
 
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
 
     expect(store.rows(referralRequests)[0]).toMatchObject({ status: "approved", referrerId: REFERRER });
     expect(store.rows(tokenTransactions)).toEqual(ledgerBefore);

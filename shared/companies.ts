@@ -92,6 +92,28 @@ export type AdminCompany = z.infer<typeof adminCompanySchema>;
 export const adminCompanyListResponseSchema = z.object({ companies: z.array(adminCompanySchema) });
 export const adminCompanyResponseSchema = z.object({ company: adminCompanySchema });
 
+/** Admin-only review hints: an owned suffix suggests investigation, never domain trust. */
+const suggestedDomainCompanySchema = z.strictObject({
+  id: z.number().int().positive(),
+  name: label(160),
+  primaryDomain: discoveredDomainSchema,
+  matchedDomain: discoveredDomainSchema,
+});
+export const unmatchedWorkDomainSchema = z.strictObject({
+  domain: companyDomainSchema,
+  verifiedReferrers: z.number().int().positive(),
+  firstVerifiedAt: z.string().datetime(),
+  /** Absent on older servers; null means there is no unambiguous listed owner to suggest. */
+  suggestedCompany: suggestedDomainCompanySchema.nullable().optional(),
+}).refine(row => !row.suggestedCompany || row.domain.endsWith(`.${row.suggestedCompany.matchedDomain}`), "The suggestion must match an explicitly owned domain suffix");
+export type UnmatchedWorkDomain = z.infer<typeof unmatchedWorkDomainSchema>;
+export const unmatchedWorkDomainsResponseSchema = z.strictObject({
+  domains: z.array(unmatchedWorkDomainSchema),
+  /** Verified profiles on listed companies' explicit secondary domains; scope estimate, not delivery history. */
+  secondaryDomainReferrers: z.number().int().nonnegative().optional(),
+});
+export type UnmatchedWorkDomainsResponse = z.infer<typeof unmatchedWorkDomainsResponseSchema>;
+
 const sortOrderSchema = z.number().int().min(0).max(100_000);
 const domainListSchema = z.array(companyDomainSchema).max(10);
 
@@ -127,6 +149,24 @@ export type AdminCompanyUpdate = z.infer<typeof adminCompanyUpdateSchema>;
 /** "Go Neutrinos" -> "go-neutrinos"; empty when the name has no letters or digits. */
 export function deriveCompanySlug(name: string): string {
   return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
+}
+
+/**
+ * The readable slug a company's own page uses: its name, or the domain's base label when the name
+ * slugifies empty. Never carries a machine hash; uniqueness is resolved by the caller with
+ * `suffixedCompanySlug`, because a duplicate slug is a directory fact only the database knows.
+ */
+export function cleanCompanySlug(name: string, domain = ""): string {
+  const fromName = deriveCompanySlug(name);
+  if (fromName) return fromName;
+  return deriveCompanySlug(domain.split(".")[0] ?? "") || "company";
+}
+
+/** `base` for n <= 1, else `base-2`, `base-3`, ... kept inside the 48-character column. */
+export function suffixedCompanySlug(base: string, n: number): string {
+  if (n <= 1) return base;
+  const suffix = `-${n}`;
+  return `${base.slice(0, 48 - suffix.length).replace(/-+$/, "")}${suffix}`;
 }
 
 /** "Go Neutrinos" -> "GN", "Merkle" -> "M". Admins may override (skipwait.me is "SW"). */

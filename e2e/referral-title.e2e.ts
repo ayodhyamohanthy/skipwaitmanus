@@ -6,7 +6,7 @@ import type { Page, TestInfo } from "playwright/test";
 import { catalogJobs, companies, companyDomains, companyJobSources, jobs, notifications, operationalActivityLogs, referralAttachments, referralRequests, savedRoles, tokenTransactions, users } from "../drizzle/schema";
 import * as db from "../server/db";
 import { databaseReaders } from "../server/adminSupport";
-import { devSignIn, expect, REASONS, REFERRER_COMPANY, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
+import { devSignIn, expect, REASONS, REFERRER_COMPANY, resumePdfBuffer, SEEDED_REFERRER_EMAIL, test } from "./fixtures";
 
 const target = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");
 if (!["127.0.0.1", "localhost"].includes(target.hostname) || target.pathname !== "/skipwait") throw new Error("Referral title QA requires the isolated local e2e database");
@@ -65,7 +65,7 @@ for (const width of [1280, 390]) {
       const drawer = page.getByTestId("goal-drawer");
       await expect(drawer.getByRole("heading", { name: SOURCE_TITLE, exact: true })).toBeVisible();
       for (const [index, placeholder] of [/One result/, /Another result/, /A third reason/].entries()) await drawer.getByPlaceholder(placeholder).fill(REASONS[index]);
-      await drawer.locator("input[type=file]").first().setInputFiles({ name: "fictional-title-resume.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% fictional title journey\n%%EOF\n") });
+      await drawer.locator("input[type=file]").first().setInputFiles({ name: "fictional-title-resume.pdf", mimeType: "application/pdf", buffer: resumePdfBuffer() });
       const answered = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals");
       await drawer.getByRole("button", { name: "Send referral request", exact: true }).click();
       const response = await answered;
@@ -105,6 +105,8 @@ for (const width of [1280, 390]) {
       await capture(referrerPage, info, "claimed-private", width);
       await referrerPage.getByRole("button", { name: "Accept & connect", exact: true }).click();
       const accept = referrerPage.getByRole("group", { name: "Accept this request" });
+      // D-511: the demo referrer has never worked with this seeker, so the honest answer is a profile match.
+      await accept.getByRole("radio", { name: /^Profile match/ }).check();
       await accept.getByRole("checkbox").check();
       await accept.getByRole("button", { name: "Accept", exact: true }).click();
       await expect(referrerPage.getByText("Fictional Title Journey Seeker", { exact: true }).first()).toBeVisible();

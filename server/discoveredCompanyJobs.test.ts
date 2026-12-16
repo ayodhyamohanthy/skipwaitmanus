@@ -8,6 +8,7 @@ import {
   boardBelongsTo,
   boardTargets,
   boardTokens,
+  DISCOVERED_JOBS_CACHE_TTL_MS,
   DISCOVERED_JOBS_CACHE_VERSION,
   lookupDiscoveredCompanyJobs,
   registrableDomain,
@@ -144,6 +145,76 @@ describe("lookupDiscoveredCompanyJobs", () => {
     expect(calls.length).toBe(reads);
   });
 
+  it("keeps the default six-hour cache window for ordinary callers", async () => {
+    const { io, calls } = fakeIo({
+      "https://boards-api.greenhouse.io/v1/boards/zalando": { json: { name: "Zalando" } },
+      "https://boards-api.greenhouse.io/v1/boards/zalando/jobs": { json: { jobs: [ghJob(1, "Engineer", "https://zalando.de/jobs/1")] } },
+    });
+    const first = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 });
+    expect(first.state).toBe("listed");
+    const reads = calls.length;
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + DISCOVERED_JOBS_CACHE_TTL_MS - 1 })).toBe(first);
+    expect(calls.length).toBe(reads);
+    const refreshed = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + DISCOVERED_JOBS_CACHE_TTL_MS, maxAgeMs: DISCOVERED_JOBS_CACHE_TTL_MS });
+    expect(refreshed.checkedAt).toBe(new Date(T0 + DISCOVERED_JOBS_CACHE_TTL_MS).toISOString());
+    expect(calls.length).toBeGreaterThan(reads);
+  });
+
+  it.each([15 * 60_000, 16 * 60_000])("refreshes a board aged %i ms for a stricter fifteen-minute caller", async ageMs => {
+    const world = {
+      "https://boards-api.greenhouse.io/v1/boards/zalando": { json: { name: "Zalando" } },
+      "https://boards-api.greenhouse.io/v1/boards/zalando/jobs": { json: { jobs: [ghJob(1, "Old role", "https://zalando.de/jobs/1")] } },
+    };
+    const { io, calls } = fakeIo(world);
+    const first = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 });
+    const reads = calls.length;
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + 15 * 60_000 - 1, maxAgeMs: 15 * 60_000 })).toBe(first);
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + ageMs })).toBe(first);
+    expect(calls.length).toBe(reads);
+    world["https://boards-api.greenhouse.io/v1/boards/zalando/jobs"].json.jobs = [ghJob(2, "Current role", "https://zalando.de/jobs/2")];
+    const refreshed = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + ageMs, maxAgeMs: 15 * 60_000 });
+    expect(refreshed.jobs.map(job => job.title)).toEqual(["Current role"]);
+    expect(refreshed.checkedAt).toBe(new Date(T0 + ageMs).toISOString());
+    expect(calls.length).toBeGreaterThan(reads);
+    const freshReads = calls.length;
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 + ageMs + 1 })).toBe(refreshed);
+    expect(calls.length).toBe(freshReads);
+  });
+
+  it("bypasses stored answers at zero age and only joins an active source read", async () => {
+    const { io, calls } = fakeIo({});
+    const first = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 });
+    let release: () => void = () => undefined;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const readJson = vi.fn(async (url: string, host: string) => { await gate; return io.json(url, host); });
+    const freshIo: BoardIo = { ...io, json: readJson };
+    const fresh = lookupDiscoveredCompanyJobs(zalando, { io: freshIo, now: () => T0, maxAgeMs: 0 });
+    const startedReads = readJson.mock.calls.length;
+    const joined = lookupDiscoveredCompanyJobs(zalando, { io: freshIo, now: () => T0, maxAgeMs: 0 });
+    const joinedReads = readJson.mock.calls.length;
+    release();
+    const refreshed = await fresh;
+    expect(startedReads).toBeGreaterThan(0);
+    expect(joinedReads).toBe(startedReads);
+    expect(joined).toBe(fresh);
+    expect(await joined).toBe(refreshed);
+    expect(refreshed).not.toBe(first);
+    const reads = calls.length;
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0, maxAgeMs: 0 })).not.toBe(refreshed);
+    expect(calls.length).toBeGreaterThan(reads);
+  });
+
+  it.each([-1, Number.NaN, Number.NEGATIVE_INFINITY, Number.POSITIVE_INFINITY, DISCOVERED_JOBS_CACHE_TTL_MS + 1])("rejects invalid maxAgeMs %s before source or cache access", async maxAgeMs => {
+    const { io, calls } = fakeIo({});
+    await expect(lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0, maxAgeMs })).rejects.toBeInstanceOf(RangeError);
+    expect(calls).toEqual([]);
+    const first = await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 });
+    const reads = calls.length;
+    await expect(lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0, maxAgeMs })).rejects.toBeInstanceOf(RangeError);
+    expect(calls.length).toBe(reads);
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 })).toBe(first);
+  });
+
   it("answers degraded, never none, when a board failed, and does not cache it", async () => {
     const { io, calls } = fakeIo({ "https://api.ashbyhq.com/posting-api/job-board/zalando": { fail: "network_error" } });
     expect((await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0 })).state).toBe("degraded");
@@ -210,6 +281,63 @@ describe("lookupDiscoveredCompanyJobs", () => {
       source: { provider: "workable", boardUrl: "https://apply.workable.com/zalando/" },
       jobs: [],
       total: 0,
+    });
+  });
+  it.each([
+    { scenario: "empty", board: { name: "Amazon", jobs: [] } },
+    { scenario: "different-name", board: { name: "Amazon Tours", jobs: [{ shortcode: "one", title: "Tour Guide", url: "https://apply.workable.com/j/one" }] } },
+  ])("FIRSTVISIT-discovery-ranking: refuses Amazon's $scenario guessed Workable board", async ({ board }) => {
+    const widgetUrl = "https://apply.workable.com/api/v1/widget/accounts/amazon";
+    const { io, calls } = fakeIo({ [widgetUrl]: { json: board } });
+    expect(await lookupDiscoveredCompanyJobs({ name: "Amazon", domain: "amazon.it" }, { io, now: () => T0 })).toMatchObject({
+      state: "none", source: null, jobs: [], total: 0,
+    });
+    expect(calls).toContain(widgetUrl);
+  });
+
+  const emptyOfficialBoards: { provider: string; boardUrl: string; replies: Record<string, Reply> }[] = [
+    {
+      provider: "greenhouse", boardUrl: "https://job-boards.greenhouse.io/zalando", replies: {
+        "https://boards-api.greenhouse.io/v1/boards/zalando": { json: { name: "Zalando Hiring" } },
+        "https://boards-api.greenhouse.io/v1/boards/zalando/jobs": { json: { jobs: [] } },
+      },
+    },
+    {
+      provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/zalando", replies: {
+        "https://api.ashbyhq.com/posting-api/job-board/zalando": { json: { jobs: [] } },
+        "https://jobs.ashbyhq.com/zalando": { text: ashbyPage("zalando", "Zalando Hiring", "https://hiring.example") },
+      },
+    },
+    ...["", "eu."].map(region => ({
+      provider: "lever", boardUrl: `https://jobs.${region}lever.co/zalando`, replies: {
+        [`https://api.${region}lever.co/v0/postings/zalando?mode=json`]: { json: [] },
+        [`https://jobs.${region}lever.co/zalando`]: { text: "<title>Zalando Hiring</title>" },
+      },
+    })),
+    ...["de", "com"].map(region => ({
+      provider: "personio", boardUrl: `https://zalando-hiring.jobs.personio.${region}`, replies: {
+        [`https://zalando-hiring.jobs.personio.${region}/xml?language=en`]: { text: "<workzag-jobs></workzag-jobs>" },
+      },
+    })),
+    {
+      provider: "teamtailor", boardUrl: "https://zalando-hiring.teamtailor.com", replies: {
+        "https://zalando-hiring.teamtailor.com/jobs.rss": { text: "<rss><channel><title>Zalando Hiring</title></channel></rss>" },
+      },
+    },
+    {
+      provider: "recruitee", boardUrl: "https://zalando-hiring.recruitee.com", replies: {
+        "https://zalando-hiring.recruitee.com/api/offers/": { json: { offers: [] } },
+      },
+    },
+  ];
+
+  it.each(emptyOfficialBoards)("preserves the empty $provider board at $boardUrl proven by the official careers page", async ({ provider, boardUrl, replies }) => {
+    const { io } = fakeIo({
+      ...replies,
+      "https://zalando.de/careers": { text: `<a href="${boardUrl}">Careers</a>` },
+    });
+    expect(await lookupDiscoveredCompanyJobs(zalando, { io, now: () => T0, careersSite: true })).toMatchObject({
+      state: "listed", source: { provider, boardUrl }, jobs: [], total: 0,
     });
   });
 });

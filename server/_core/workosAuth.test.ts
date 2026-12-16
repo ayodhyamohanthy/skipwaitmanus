@@ -12,6 +12,22 @@ const resolveLoginIdentity = vi.hoisted(() => vi.fn());
 const standings = vi.hoisted(() => ({ byEmail: new Map<string, string>(), referrerDomains: new Set<string>(), calls: [] as Array<[string, string | undefined]> }));
 const hosted = vi.hoisted(() => ({ list: vi.fn(async () => ({ data: [{ id: "session_live", status: "active" }] })), revoke: vi.fn(async () => {}) }));
 const authEvents = vi.hoisted(() => ({ record: vi.fn(async () => undefined) }));
+const revocations = vi.hoisted(() => ({
+  chains: new Set<string>(),
+  isSessionChainRevoked: vi.fn<(chain: string) => Promise<boolean>>(),
+  revokeSessionChain: vi.fn<(input: { sessionChainId: string; userId: number; revokedAt: Date }) => Promise<void>>(),
+}));
+const logoutErrors = vi.hoisted(() => ({ capture: vi.fn() }));
+vi.mock("./sessionRevocations", () => revocations);
+vi.mock("../sentry", () => ({ captureServerError: logoutErrors.capture }));
+beforeEach(() => {
+  revocations.chains.clear();
+  revocations.isSessionChainRevoked.mockReset().mockImplementation(async chain => revocations.chains.has(chain));
+  revocations.revokeSessionChain.mockReset().mockImplementation(async input => { revocations.chains.add(input.sessionChainId); });
+  hosted.list.mockReset().mockResolvedValue({ data: [{ id: "session_live", status: "active" }] });
+  hosted.revoke.mockReset().mockResolvedValue(undefined);
+  logoutErrors.capture.mockClear();
+});
 vi.mock("../authEvents", () => ({ recordAuthEvent: authEvents.record }));
 vi.mock("../db", () => ({
   upsertUser: vi.fn(),
@@ -420,28 +436,76 @@ describe("canonical WorkOS callback session", () => {
     } finally { restore(); }
   });
 
-  it("ends the signed-out person's hosted AuthKit sessions, only with a valid session of their own", async () => {
+  it("ends only the signed-out device's hosted session and preserves its second device", async () => {
     const { app, restore } = await buildApp(baseEnv);
     try {
+      const { sdk } = await import("./sdk");
+      const tokenA = await sdk.createSessionToken(account.openId, { sid: "session_DEVICEA" });
+      const tokenB = await sdk.createSessionToken(account.openId, { sid: "session_DEVICEB" });
       hosted.list.mockClear(); hosted.revoke.mockClear();
-      expect((await request(app).post("/api/auth/workos/logout")).body).toEqual({ signedOut: true });
+      const response = await request(app).post("/api/auth/workos/logout").set("Cookie", `app_session_id=${tokenA}`);
+      expect(response.status).toBe(200);
+      expect(response.body).toEqual({ signedOut: true });
       expect(hosted.list).not.toHaveBeenCalled();
-      const callback = await signIn(app);
-      const cookie = callback.headers["set-cookie"].find((value: string) => value.startsWith("app_session_id="))!.split(";")[0];
-      expect((await request(app).post("/api/auth/workos/logout").set("Cookie", cookie)).body).toEqual({ signedOut: true });
-      expect(hosted.list).toHaveBeenCalledWith("user_test");
-      expect(hosted.revoke).toHaveBeenCalledWith({ sessionId: "session_live" });
+      expect(hosted.revoke).toHaveBeenCalledExactlyOnceWith({ sessionId: "session_DEVICEA" });
+      expect(await sdk.verifySession(tokenA)).toBeNull();
+      expect(await sdk.verifySession(tokenB)).toMatchObject({ openId: account.openId, sid: "session_DEVICEB" });
+      expect(account.sessionsValidAfter).toEqual(new Date(0));
     } finally { restore(); }
   });
 
-  it("still signs out when WorkOS cannot list or revoke hosted sessions", async () => {
+  it("keeps cleanup claims on provider failure and retries only the original hosted session", async () => {
     const { app, restore } = await buildApp(baseEnv);
     try {
-      hosted.list.mockRejectedValueOnce(new Error("workos down"));
-      const callback = await signIn(app);
-      const cookie = callback.headers["set-cookie"].find((value: string) => value.startsWith("app_session_id="))!.split(";")[0];
-      expect((await request(app).post("/api/auth/workos/logout").set("Cookie", cookie)).body).toEqual({ signedOut: true });
-      expect((await request(app).get("/session-proof").set("Cookie", cookie)).status).toBe(401);
+      const { sdk } = await import("./sdk");
+      const token = await sdk.createSessionToken(account.openId, { sid: "session_DEVICEA" });
+      hosted.revoke.mockRejectedValueOnce(new Error("provider private detail"));
+      const response = await request(app).post("/api/auth/workos/logout").set("Cookie", `app_session_id=${token}`);
+      expect(response.status).toBe(503);
+      expect(response.body).toEqual({ error: "Sign-out could not be completed. Please try again.", code: "sign_out_failed" });
+      expect(response.headers["set-cookie"]).toBeUndefined();
+      expect(await sdk.verifySession(token)).toBeNull();
+      expect(logoutErrors.capture).toHaveBeenCalledWith(expect.objectContaining({ message: "SIGN_OUT_FAILED" }), expect.objectContaining({ code: "sign_out_failed" }));
+      expect(JSON.stringify(logoutErrors.capture.mock.calls)).not.toContain("provider private detail");
+      const retried = await request(app).post("/api/auth/workos/logout").set("Cookie", `app_session_id=${token}`);
+      expect(retried.status).toBe(200);
+      expect(retried.body).toEqual({ signedOut: true });
+      expect(hosted.revoke.mock.calls).toEqual([[{ sessionId: "session_DEVICEA" }], [{ sessionId: "session_DEVICEA" }]]);
+      expect(hosted.list).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it("never enumerates hosted sessions for absent, invalid or app-only cookies", async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      const { sdk } = await import("./sdk");
+      const token = await sdk.createSessionToken(account.openId);
+      for (const cookie of ["", "app_session_id=invalid", `app_session_id=${token}`]) {
+        const response = await request(app).post("/api/auth/workos/logout").set("Cookie", cookie);
+        expect(response.status).toBe(200);
+        expect(response.body).toEqual({ signedOut: true });
+      }
+      expect(hosted.list).not.toHaveBeenCalled();
+      expect(hosted.revoke).not.toHaveBeenCalled();
+    } finally { restore(); }
+  });
+
+  it("limits sign-out to a generous per-network allowance before any session or provider work", { timeout: 20000 }, async () => {
+    const { app, restore } = await buildApp(baseEnv);
+    try {
+      const { sdk } = await import("./sdk");
+      const token = await sdk.createSessionToken(account.openId, { sid: "session_DEVICEA" });
+      for (let call = 0; call < 60; call += 1) {
+        expect((await request(app).post("/api/auth/workos/logout").set("Cookie", "app_session_id=invalid")).status).toBe(200);
+      }
+      hosted.revoke.mockClear();
+      const limited = await request(app).post("/api/auth/workos/logout").set("Cookie", `app_session_id=${token}`);
+      expect(limited.status).toBe(429);
+      expect(limited.headers["cache-control"]).toBe("no-store");
+      expect(limited.body).toEqual({ error: "Too many sign-out attempts from this network. Wait a minute and try again.", code: "sign_out_rate_limited" });
+      expect(limited.headers["set-cookie"]).toBeUndefined();
+      expect(hosted.revoke).not.toHaveBeenCalled();
+      expect(await sdk.verifySession(token)).toMatchObject({ openId: account.openId, sid: "session_DEVICEA" });
     } finally { restore(); }
   });
 

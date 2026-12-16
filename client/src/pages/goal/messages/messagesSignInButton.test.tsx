@@ -40,6 +40,14 @@ vi.mock("@/lib/trpc", () => ({
     useUtils: () => ({ auth: { me: { invalidate: async () => {}, cancel: async () => {}, setData: () => {} } } }),
   },
 }));
+// D-510's global coordinator mounts inside AuthProvider and asks the public availability
+// endpoint once per signed-out visit after a 200 ms timer. This suite pins the /messages
+// sign-in button and that no DM data is fetched, so it silences that unrelated global
+// instead of letting its timer race `calls` under CI load.
+vi.mock("@/components/auth/DeviceAutoPrompt", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/components/auth/DeviceAutoPrompt")>();
+  return { ...actual, DeviceAutoPrompt: () => null };
+});
 vi.mock("@/lib/clarity", () => ({ identifyClarity: () => {} }));
 vi.mock("@/contexts/smokeRuntime", () => ({ smokeState: () => ({ active: false, identity: undefined }) }));
 vi.mock("@/_core/accessToken", () => ({ setGlobalAccessToken: () => {} }));
