@@ -136,6 +136,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/schema",
   "/admin/smoke",
   "/admin/skippie",
+  "/admin/feedback",
   "/admin/money-check",
   "/admin/token-recovery",
   "/admin/users",
