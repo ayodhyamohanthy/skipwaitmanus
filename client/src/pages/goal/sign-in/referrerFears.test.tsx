@@ -51,20 +51,22 @@ function stubFetch(routes: Record<string, unknown | (() => unknown)> = {}) {
 }
 
 /** Every surface shows the two lines and the five marks, beside the field and before the code step. */
-function expectFearsBesideField(container: HTMLElement, field: HTMLElement) {
-  const block = screen.getByTestId("referrer-fears");
+function expectFearsBesideField(container: HTMLElement, field: HTMLElement, compact = false) {
+  const block = compact ? container.querySelector('[data-testid="referrer-fears-lines"]') as HTMLElement : screen.getByTestId("referrer-fears");
+  expect(block).toBeTruthy();
   expect(within(block).getByText(EMPLOYER_SEES)).toBeTruthy();
   expect(within(block).getByText(SEEKERS_NEVER_SEE)).toBeTruthy();
-  // "Beside the field": the block follows the input in the document, before the commit button.
+  // "Beside the field": the lines follow the input in the document, before the commit button.
   expect(field.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   const commit = container.querySelector("[data-g-primary]");
   if (commit) expect(block.compareDocumentPosition(commit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   // Nothing else is promised on this step.
-  const text = block.textContent ?? "";
+  const text = (compact ? container.textContent : block.textContent) ?? "";
   expect(text).toMatch(/nothing from us/i);
   expect(text).not.toMatch(/you are safe|we guarantee|employer approves|employer allows/i);
-  // The five employer-rules points, word for word, each behind its own closed mark.
-  const points = within(block).getByTestId("referrer-fears-points");
+  // The five employer-rules points, word for word, each behind its own closed mark, in the same email step.
+  const points = container.querySelector('[data-testid="referrer-fears-points"]') as HTMLElement;
+  expect(points).toBeTruthy();
   const marks = Array.from(points.querySelectorAll("details"));
   expect(marks).toHaveLength(EMPLOYER_RULES_POINTS.length);
   EMPLOYER_RULES_POINTS.forEach((point, index) => {
@@ -98,7 +100,7 @@ describe("REFER-fears-signin: GoalReferrerCodeForm", () => {
     stubFetch();
     const { container } = render(<GoalReferrerCodeForm compact={compact} />);
     const field = container.querySelector("#goal-otp-referrer-email") as HTMLElement;
-    expectFearsBesideField(container, field);
+    expectFearsBesideField(container, field, compact);
     // Sign-in method unchanged: no personal email, social or password option on this form.
     expect(container.querySelector("input[type=password]")).toBeNull();
     expect(screen.queryByRole("button", { name: /Continue with|Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toBeNull();
