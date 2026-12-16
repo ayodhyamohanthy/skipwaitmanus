@@ -11,6 +11,7 @@ export { GoalFilterChip } from "./GoalFilterChip";
 export { GoalSearchInput } from "./GoalSearchInput";
 export { GoalReasonInput } from "./GoalReasonInput";
 export { GoalField, GoalFieldError, GoalTextInput } from "./GoalField";
+export { GoalCodeHelp, CODE_RESEND_SECONDS, CODE_HELP_LINE, CODE_SUPPORT_HREF, codeResentMessage, resendRefusalText, resendWaitSeconds, formatCodeCountdown, useCodeResendCountdown } from "./GoalCodeHelp";
 export { GoalEmptyState, GoalErrorState, GoalSkeletonRows } from "./GoalStates";
 export { useOnlineStatus } from "./useOnlineStatus";
 export { GoalShell, type GoalShellProps, type GoalShellCredits } from "./GoalShell";

@@ -2,6 +2,7 @@ import { createCipheriv, randomBytes } from "node:crypto";
 import express from "express";
 import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { pdfFixture } from "./fixtures/documents/pdf";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
 
 function encryptForTransport(value: Buffer) {
@@ -23,7 +24,7 @@ describe("opaque private-document upload route", () => {
       listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined,
       listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
     });
-    const pdf = Buffer.from("%PDF-1.4\n% encrypted test\n"); const encrypted = encryptForTransport(pdf);
+    const pdf = pdfFixture(); const encrypted = encryptForTransport(pdf);
     expect((await request(app).post("/api/documents/opaque").send({ fileName: "resume.pdf", mimeType: "application/pdf", ...encrypted })).status).toBe(401);
     const uploaded = await request(app).post("/api/documents/opaque").set("x-test-user", "seeker").send({ fileName: "resume.pdf", mimeType: "application/pdf", ...encrypted });
     expect(uploaded.status).toBe(201); expect(uploaded.body).toMatchObject({ id: 64, url: "/api/documents/64" }); expect(stored).toEqual(pdf);
@@ -45,7 +46,7 @@ describe("opaque private-document upload route", () => {
       saveVerifiedWorkEmail: async () => ({ workEmailDomain: "acme.com" }), createCompanyReferralRequest: async () => ({ requestId: 1, companyDomain: "acme.com", notifiedEmployees: 0 }), listCompanyReferralInbox: async () => [], claimCompanyReferralRequest: async () => ({ requestId: 1, claimed: true }), getClaimedCompanyReferralDetail: async () => undefined, listPublicCompanyOpportunities: async () => [], publishCompanyOpportunity: async () => ({ id: 1 }),
     });
     vi.stubGlobal("fetch", vi.fn(async (url: string) => new Response(privateBytes.get(decodeURIComponent(url.split("/").pop() || "")), { status: 200 })));
-    const pdf = Buffer.from("%PDF-1.4\n% fragmented secure test\n"); const started = await request(app).post("/api/documents/uploads").set("x-test-user", "seeker").send({ fileName: "resume.pdf", mimeType: "application/pdf", fileSize: pdf.length });
+    const pdf = pdfFixture(); const started = await request(app).post("/api/documents/uploads").set("x-test-user", "seeker").send({ fileName: "resume.pdf", mimeType: "application/pdf", fileSize: pdf.length });
     expect(started.status).toBe(201); expect((await request(app).post(`/api/documents/uploads/${started.body.sessionId}/chunks`).set("x-test-user", "outsider").send({ chunkIndex: 0, ...encryptForTransport(pdf) })).status).toBe(404);
     const appended = await request(app).post(`/api/documents/uploads/${started.body.sessionId}/chunks`).set("x-test-user", "seeker").send({ chunkIndex: 0, ...encryptForTransport(pdf) }); expect(appended.status).toBe(200);
     const completions = await Promise.all(Array.from({ length: 10 }, () => request(app).post(`/api/documents/uploads/${started.body.sessionId}/complete`).set("x-test-user", "seeker").send({})));
@@ -77,7 +78,7 @@ describe("opaque private-document upload route", () => {
     });
     // No fetch stub: any server-side HTTP read would throw, proving the
     // direct-read path is used.
-    const pdf = Buffer.from("%PDF-1.4\n% relative-url reassembly test\n");
+    const pdf = pdfFixture();
     const started = await request(app).post("/api/documents/uploads").set("x-test-user", "seeker").send({ fileName: "resume.pdf", mimeType: "application/pdf", fileSize: pdf.length });
     expect(started.status).toBe(201);
     expect((await request(app).post(`/api/documents/uploads/${started.body.sessionId}/chunks`).set("x-test-user", "seeker").send({ chunkIndex: 0, ...encryptForTransport(pdf) })).status).toBe(200);

@@ -18,6 +18,7 @@
  * this file disagree. Keep that test green when adding a route.
  */
 
+import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
@@ -35,6 +36,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/choosing-a-job-referral-platform",
   "/components",
   "/connect-assistant",
+  "/companies/:domain",
   "/contact",
   "/conversation/:requestId",
   "/developer-console",
@@ -84,6 +86,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/privacy",
   "/profile",
   "/queue",
+  "/appeal/:token",
   "/r/:token",
   "/refer",
   "/refer/:companySlug/:vanityAlias",
@@ -165,6 +168,10 @@ export function isKnownRoute(pathname: string): boolean {
   // treated as a match here.
   if (pathname.includes("//")) return false;
   const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized.startsWith("/companies/")) {
+    const domain = normalized.slice("/companies/".length);
+    return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
+  }
   return KNOWN_ROUTE_RE.test(normalized);
 }
 
@@ -269,6 +276,7 @@ export const onRequest: PagesFunction = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

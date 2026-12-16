@@ -42,7 +42,7 @@ function setOffline() {
   window.dispatchEvent(new Event("offline"));
 }
 
-type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean };
+type HomeStub = { verified?: boolean; paused?: boolean; reverifyDays?: number; fresh?: unknown[]; neverReviewed?: boolean | null; areas?: string[]; capacity?: number; notifyNewAsk?: boolean; atCapacity?: boolean; allocated?: number };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const preferences = { referralCapacity: options.capacity ?? 3, preferAreas: options.areas ?? ["Design"], preferLevels: [], referrerVisibility: "anon", notifyNewAsk: options.notifyNewAsk ?? true, paused: options.paused ?? false };
@@ -50,7 +50,11 @@ function stubHome(options: HomeStub = {}) {
     const path = String(url);
     if (path.endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
-    if (path.endsWith("/referrer/home") && options.atCapacity !== undefined) return ok({ home: { capacity: { total: preferences.referralCapacity, usedThisMonth: options.atCapacity ? preferences.referralCapacity : 0, left: options.atCapacity ? 0 : preferences.referralCapacity }, routing: { state: options.atCapacity ? "at_capacity" : "open" } } });
+    if (path.endsWith("/referrer/home")) {
+      const total = preferences.referralCapacity;
+      const allocated = options.atCapacity ? total : options.allocated ?? 0;
+      return ok({ home: { capacity: { total, allocated, usedThisMonth: 0, left: Math.max(0, total - allocated) }, routing: { state: options.atCapacity ? "at_capacity" : "active" }, waiting: 0, expiringSoon: 0 } });
+    }
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { ...preferences, ...JSON.parse(String(init.body)) } });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences });
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: options.reverifyDays === undefined ? iso(now - 20 * DAY) : iso(now - (30 - options.reverifyDays) * DAY), referralCapacity: 3 } });
@@ -116,7 +120,7 @@ describe("Goal /referrer-home", () => {
   });
 
   it.each([
-    { paused: true, atCapacity: true, waiting: false, label: "Review open referrals", href: "/queue" },
+    { paused: true, atCapacity: true, waiting: false, label: "Review referral settings", href: "/referrer-setup" },
     { paused: true, atCapacity: false, waiting: true, label: "Open referral queue", href: "/queue" },
     { paused: true, atCapacity: false, waiting: false, label: "Review referral settings", href: "/referrer-setup" },
   ])("D-492: preserves the next-step priority for $label", async ({ paused, atCapacity, waiting, label, href }) => {
@@ -292,12 +296,12 @@ describe("Goal /referrer-home", () => {
   });
 
   it("R1: the capacity bar shows what remains and states it in its aria-label", async () => {
-    stubHome();
+    stubHome({ allocated: 1 });
     renderWithQuery(<ReferrerHome />);
-    expect(await screen.findByText("Monthly capacity remaining")).toBeTruthy();
-    // Stub: capacity 3, one claimed approved referral in use, so 2 of 3 remain.
+    expect(await screen.findByText("Referral capacity remaining")).toBeTruthy();
+    // Stub: capacity 3, one allocated slot, so 2 of 3 remain.
     const bar = screen.getByRole("progressbar");
-    expect(bar.getAttribute("aria-label")).toBe("2 of 3 monthly referral capacity remaining");
+    expect(bar.getAttribute("aria-label")).toBe("2 of 3 referral capacity remaining");
     expect(bar.getAttribute("aria-valuenow")).toBe("2");
     expect(bar.getAttribute("aria-valuemin")).toBe("0");
     expect(bar.getAttribute("aria-valuemax")).toBe("3");
