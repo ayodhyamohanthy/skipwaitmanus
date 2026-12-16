@@ -5,6 +5,12 @@ import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
+import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
+import { createFeedbackStore } from "../feedbackStore";
+import { createFeedbackStatusStore } from "../feedbackStatusStore";
+import { createFeedbackScreenshotStore } from "../feedbackScreenshotStore";
+import { configuredFeedbackR2Provider } from "../feedbackScreenshotR2";
+import { getDb } from "../db";
 
 initServerSentry();
 if (process.env.NODE_ENV !== "production") {
@@ -213,6 +219,8 @@ async function startServer() {
   registerJobDescriptionRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
+  // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
+  app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -295,6 +303,38 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
   registerCompanyClaimRoutes(app, { resolveIdentity });
+  // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
+  // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
+  registerFeedbackRoutes(app, {
+    resolveIdentity,
+    getStore: async () => { const database = await getDb(); return database ? createFeedbackStore(database as unknown as Parameters<typeof createFeedbackStore>[0]) : null; },
+    getStatusWriter: async () => { const database = await getDb(); return database ? createFeedbackStatusStore(database as unknown as Parameters<typeof createFeedbackStatusStore>[0]) : null; },
+    get screenshots() {
+      const provider = configuredFeedbackR2Provider();
+      if (!provider) return null;
+      const screenshotStore = async () => {
+        const database = await getDb();
+        return database ? createFeedbackScreenshotStore(database as unknown as Parameters<typeof createFeedbackScreenshotStore>[0], provider) : null;
+      };
+      return {
+        upload: async (
+          input: Parameters<NonNullable<Awaited<ReturnType<typeof screenshotStore>>>["upload"]>[0],
+          bytes: Uint8Array, mimeType: string,
+          actor: Parameters<NonNullable<Awaited<ReturnType<typeof screenshotStore>>>["upload"]>[3],
+          now: Date,
+        ) => {
+          const store = await screenshotStore();
+          if (!store) return { ok: false as const, status: 503 as const, error: "Feedback is unavailable right now. Please try again." };
+          return store.upload(input, bytes, mimeType, actor, now);
+        },
+        adminUrl: async (feedbackId: number) => {
+          const store = await screenshotStore();
+          return store ? store.adminUrl(feedbackId) : null;
+        },
+      };
+    },
+    recordActivity: db.recordOperationalActivity,
+  });
   // skipwait.me/sitemap.xml routes to the Worker (wrangler routes), which
   // forwards it here: the sitemap's live reads come straight from the DB.
   // SEARCH-job-pages: the sitemap lists only real pages. Job URLs return once a job has its own path and its own
