@@ -3642,8 +3642,8 @@
       "tier": 1,
       "lane": "warm-path-finder",
       "branch": "agent/queue/warm-path-finder",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-524",
       "dependsOn": [
         "WARM-contracts",
         "WARM-ui"
@@ -3659,7 +3659,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 16 (ZCode · 1114): WARM_PATH_FINDER_ENABLED = true in source (false is the rollback); switch pin red first, 54 focused tests with switch on, Chromium zero-network-leak proof and 1280/390/320 captures in design/goal-ui/captures/warm-path-finder/ (0 overflow, 0 console errors, 0 axe WCAG 2.2 AA findings, 0 contact bytes in requests/headers/storage/cookies); required CI, canonical post-deploy live check and 24 h Sentry watch follow."
     },
     {
       "row": "ROADMAP",
@@ -19800,8 +19800,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "owner",
+      "syncedTo": "D-526",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-privacy-text",
       "title": "Referrer candidate search: one Privacy Policy line for opt-in visibility, drafted by agents and approved by the owner (D-460)",
@@ -19814,12 +19814,12 @@
       "owns": [
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Terms and Privacy text is the owner's (D-434). Agents draft the line in the packet; the owner approves the exact wording before release. D-497 (Dec 9): not parked behind the go-live gate (D-475 (4) reopened D-461 (4)). It waits only for the owner to approve the exact Privacy line, which is legal text (D-434 (3))."
+      "note": "Done by D-526, Dec 16 2026: the owner approved the exact Privacy sentence in docs/plans/REFERRER-search.md (\"if its standard approve privacy\"). Publication on /privacy moves to RSEARCH-release, in the same pull request that turns the switch on. The separate Azure processor clause was not approved and stays an owner question. Terms and Privacy text is the owner's (D-434)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-526",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -19834,9 +19834,11 @@
       ],
       "owns": [
         "shared/referrerSearch.ts",
-        "docs/plans/REFERRER-search.md"
+        "docs/plans/REFERRER-search.md",
+        "client/src/pages/TrustPrivacy.tsx",
+        "client/src/pages/trustPrivacy.test.tsx"
       ],
-      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Rollback: the switch back to false; interests already accepted stay normal requests. D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. The 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-526 (Dec 16): apply the owner-approved Privacy sentence word for word at its §05 placement in TrustPrivacy.tsx, pin it in trustPrivacy.test.tsx and set the updated date, in the same pull request as the switch flip; the line stays if the switch is rolled back."
     },
     {
       "row": "ROADMAP",
