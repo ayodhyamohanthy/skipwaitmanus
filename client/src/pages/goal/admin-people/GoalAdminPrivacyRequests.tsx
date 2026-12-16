@@ -27,6 +27,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { adminPeopleKeys, adminPeoplePaths, adminPeoplePost, asSentence, privacyRequestsResponseSchema, privacyReviewOutcome, privacyReviewResultSchema, privacyStatus, requestedOn, requesterLabelOf, rereadOrNull, stamp, type PrivacyRequestRow } from "./adminPeopleData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Act on people requests." } as const;
 const BODY = "Start deletion reviews deliberately. Completion is disabled until a real erasure workflow verifies every resource step and any approved retained-data exception.";
@@ -107,6 +108,7 @@ function RequestQueue({ list, selectedId, loading, error, onRetry, onPick }: { l
 }
 
 export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_COMPLETION_ENABLED }: { completionEnabled?: boolean } = {}) {
+  useGoalPageTitle("adminPrivacyRequests");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
