@@ -2366,7 +2366,7 @@
       "tier": 2,
       "lane": "audit-alert-words",
       "branch": "agent/queue/audit-alert-words",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-490",
       "dependsOn": [],
       "owns": [
