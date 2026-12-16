@@ -1544,8 +1544,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-518",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-levels",
       "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
