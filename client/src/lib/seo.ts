@@ -57,7 +57,7 @@ export function applySeo(input: { title?: string; fullTitle?: string; descriptio
     const link = document.createElement("link");
     link.rel = "alternate";
     link.hreflang = item.hreflang;
-    link.href = `${SITE}${item.path}`;
+    link.href = `${siteOrigin()}${item.path}`;
     document.head.appendChild(link);
   }
 
@@ -94,7 +94,7 @@ export function jobsJsonLd(jobs: Array<{ id: number; title: string; company: str
         hiringOrganization: { "@type": "Organization", name: job.company },
         jobLocation: job.location ? { "@type": "Place", address: { "@type": "PostalAddress", addressLocality: job.location } } : undefined,
         employmentType: job.seniority || undefined,
-        url: `${SITE}/jobs?job=${job.id}`,
+        url: `${siteOrigin()}/jobs?job=${job.id}`,
         datePosted: new Date().toISOString().slice(0, 10),
       },
     })),
