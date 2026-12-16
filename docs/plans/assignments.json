@@ -4245,7 +4245,7 @@
       "lane": "feedback-api",
       "branch": "agent/queue/feedback-api",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-519",
       "dependsOn": [
         "FEEDBACK-contracts",
         "FEEDBACK-migration",
