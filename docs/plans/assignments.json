@@ -3642,8 +3642,8 @@
       "tier": 1,
       "lane": "warm-path-finder",
       "branch": "agent/queue/warm-path-finder",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-524",
       "dependsOn": [
         "WARM-contracts",
         "WARM-ui"
@@ -3659,7 +3659,7 @@
         "docs/plans/WARM-path-finder.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (3) retained release carrier. Flips WARM_PATH_FINDER_ENABLED = true after verifying 0 contact bytes transmitted over HTTP, 1280/390/320 captures and 24 h Sentry watch. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Dec 16 (ZCode · 1114): WARM_PATH_FINDER_ENABLED = true in source (false is the rollback); switch pin red first, 54 focused tests with switch on, Chromium zero-network-leak proof and 1280/390/320 captures in design/goal-ui/captures/warm-path-finder/ (0 overflow, 0 console errors, 0 axe WCAG 2.2 AA findings, 0 contact bytes in requests/headers/storage/cookies); required CI, canonical post-deploy live check and 24 h Sentry watch follow."
     },
     {
       "row": "ROADMAP",
