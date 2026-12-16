@@ -108,6 +108,20 @@ describe("package content pin", () => {
     expect(() => validatePackageContents(files)).toThrow(ExtensionContractError);
   });
 
+  it("refuses a script body before a spaced closing tag and an unclosed script", () => {
+    const body = popupFiles();
+    body["popup.html"] = strToU8('<!doctype html><script src="popup.js">alert(1)</script >');
+    expect(() => validatePackageContents(body)).toThrow(/inline script bodies/);
+
+    const spacedOpen = popupFiles();
+    spacedOpen["popup.html"] = strToU8('<!doctype html><script src="popup.js" defer></script >');
+    expect(() => validatePackageContents(spacedOpen)).toBeTruthy();
+
+    const unclosed = popupFiles();
+    unclosed["popup.html"] = strToU8('<!doctype html><script src="popup.js">alert(1)');
+    expect(() => validatePackageContents(unclosed)).toThrow(ExtensionContractError);
+  });
+
   it("refuses two script tags or a data: script", () => {
     const two = popupFiles();
     two["popup.html"] = strToU8('<script src="popup.js"></script><script src="popup.js"></script>');

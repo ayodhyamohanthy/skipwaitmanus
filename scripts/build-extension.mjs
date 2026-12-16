@@ -106,19 +106,20 @@ export function validatePackageContents(files) {
     if (!files[name]) throw new ExtensionContractError(`manifest references a missing file: ${name}`);
   }
   const html = new TextDecoder().decode(files["popup.html"]);
-  const scriptTags = [...html.matchAll(/<script\b[^>]*>/gi)].map(match => match[0]);
-  if (scriptTags.length !== 1) {
+  const opens = [...html.matchAll(/<script\b[^>]*>/gi)];
+  const closes = [...html.matchAll(/<\/script\s*>/gi)];
+  if (opens.length !== 1 || closes.length !== 1) {
     throw new ExtensionContractError("popup.html must load exactly one local popup.js script");
   }
-  const tag = scriptTags[0];
+  const tag = opens[0][0];
   if (!/\bsrc\s*=\s*["']popup\.js["']/i.test(tag)) {
     throw new ExtensionContractError("popup.html must load only the local popup.js");
   }
   if (/\b(?:https?:)?\/\//i.test(tag) || /\bsrc\s*=\s*["']\s*(?:data:|blob:)/i.test(tag)) {
     throw new ExtensionContractError("popup.html must not load remote or inline-data scripts");
   }
-  const inlineBodies = [...html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)].map(match => match[1].trim());
-  if (inlineBodies.some(body => body.length > 0)) {
+  const body = html.slice(opens[0].index + tag.length, closes[0].index);
+  if (body.trim().length > 0) {
     throw new ExtensionContractError("popup.html must not carry inline script bodies");
   }
   if (!/href\s*=\s*["']popup\.css["']/i.test(html)) {
