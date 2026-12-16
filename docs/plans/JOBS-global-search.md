@@ -117,13 +117,26 @@ If the review returns more than four yes verdicts, split this row into one row p
 
 ### 4.3 `JOBS-search-scale-migration` (Tier 1; additive SQL only)
 
-New `drizzle/deploy/0143_catalog_jobs_search.sql` (next free number at build time), mirrored in `drizzle/schema.ts`, covering:
-- a `FULLTEXT` index on `catalogJobs.title`;
-- nullable `employmentType` enum: full_time, part_time, contract, temporary, internship, unknown;
-- nullable `salaryMin`, `salaryMax` (int), `salaryCurrency` char(3) and `salaryPeriod` enum (year, month, day, hour). These are set only from a posting's own structured data and never guessed;
-- `dedupeKey` char(64) with an index.
+**Reserved:** `drizzle/deploy/0155_catalog_jobs_search.sql` (0154 was taken by RULES-migration, `0154_opportunity_ask_rules.sql`, merged a61ab2fa5; replacing the provisional 0143 path); [coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804). Storage only: no sync/search readers, API, UI or backfill.
 
-No backfill in the migration. Test it with `GATE-migration-apply` and the e2e schema check.
+**Exact persistence contract:** `catalogJobs` remains InnoDB; existing `title` remains `VARCHAR(300) NOT NULL` with `utf8mb4`. Add exactly six nullable columns, each `DEFAULT NULL`, with no generated expression:
+
+| Column | Definition |
+|---|---|
+| `employmentType` | `ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin` |
+| `salaryMin` | signed `INT` |
+| `salaryMax` | signed `INT` |
+| `salaryCurrency` | `CHAR(3) CHARACTER SET ascii COLLATE ascii_bin` |
+| `salaryPeriod` | `ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin` |
+| `dedupeKey` | `CHAR(64) CHARACTER SET ascii COLLATE ascii_bin` |
+
+The token columns' ASCII/`ascii_bin` definitions are explicit and deterministic. Named indexes: `catalog_jobs_title_fulltext` on exactly `title`, type `FULLTEXT`, visible and nonunique; `catalog_jobs_dedupe_idx` on exactly `dedupeKey`, type `BTREE`, visible and nonunique. Neither uses a prefix or expression; no new dedupe uniqueness. Later readers use only the posting's own structured employment/salary data, never guesses.
+
+**Execution and preservation:** a complete read-only preflight validates the table/title and every already-present target column/index before ANY DDL. Compatible or partially applied installations add only missing pieces; a retry adds nothing. Incompatible parent/table, column or index metadata errors before any write, with no repair or partial change. Preserve all jobs, other columns/keys and every stored value, including existing target values. Fresh columns remain NULL on legacy rows and on legacy-shape inserts. Rollback retains the additive storage and values.
+
+**Proof:** deterministic checks in `scripts/catalogJobsSearchMigration.test.ts` and real-MySQL fixtures/configuration in `e2e/catalog-jobs-search-migration.{e2e,fixture,config}.ts`, plus `GATE-migration-apply` and the e2e schema check. Capture before/after row and schema snapshots; apply twice on empty and populated installations; recover a compatible partial install; execute actual FULLTEXT `MATCH` queries and accept duplicate and NULL dedupe keys. Unsupported parent, column and index definitions must fail before any write, with unchanged row/schema snapshots.
+
+**Migration first** (`docs/BRIEF.md:52`, `AGENTS.md:686`): stage SQL plus local/required-CI proof only until production migration application, checksum and schema proof pass. The `drizzle/schema.ts` and `server/schemaReconcile.ts` mirrors are later work on this same row; neither lands as a schema consumer on main before that proof. Drizzle 0.45.2 has no native FULLTEXT index builder: the later mirror must preserve explicit FULLTEXT metadata, never an ordinary BTREE surrogate or invalid `.using('fulltext')`. SQL/proof and later mirrors remain unverified; this checkpoint does not complete the row.
 
 ### 4.4 `JOBS-search-scale` (Tier 2; depends on 4.3 and `P0-title-search`)
 
@@ -242,6 +255,10 @@ Then the password and passkey rows.
 ## Status
 The D-501 and D-503 entries describe the work as it stood on their registration dates.
 
+- JOBS-search-scale-migration: SQL/proof checkpoint — Claude Code · 226f — 2026-12-16 — branch agent/queue/jobs-search-scale-migration. `0155_catalog_jobs_search.sql` adds the six nullable columns and the FULLTEXT-title/nonunique-dedupe indexes behind a complete read-only preflight; `scripts/catalogJobsSearchMigration.test.ts` 6/6; `e2e/catalog-jobs-search-migration.{e2e,fixture,config}.ts` 21/21 on MySQL 8.0.46; `e2e-server prepare` applied 84 then 0 (`apply 0155…`, `skip 0155…`) with only the expected extra-column warnings. `pnpm check`, token audit, migration lint, deploy triggers, decision-id check, scope-check and `pnpm build` 0. The row stays todo: the `drizzle/schema.ts` and `server/schemaReconcile.ts` mirrors and production apply/checksum/schema proof remain later work on this row (D-501 §4.3).
+- JOBS-search-scale-migration: takeover — Claude Code · 226f — 2026-12-15 — branch agent/queue/jobs-search-scale-migration — takes over the quiet claim; no SQL yet. §4.3 now reserves 0155 because 0154 landed for RULES-migration (`a61ab2fa5`); 0155 is free on main and every published origin branch.
+- JOBS-search-scale-migration — GPT-6.1 Sol · 16a2 — 2026-12-13 — published claim `9fb3c7d3b3` on `agent/queue/jobs-search-scale-migration`; 0154 reserved; SQL/local/required-CI proof, production apply/checksum/schema proof and later mirrors remain unverified.
+- JOBS-search-scale-migration: in progress — GPT-6.1 Sol · 5db7 — 2026-12-12 — branch agent/queue/jobs-search-scale-migration
 - D-501 registered (Dec 9 2026). No row built yet.
 - D-503 (Dec 10 2026): the owner restated the goal as a job-search engine. Measurements and three new rows (`JOBS-catalog-sync-scale`, `JOBS-index-seed-global`, `JOBS-filters-company-sort`) are in `docs/plans/JOBS-engine.md`; `JOBS-filters-more` now waits for `JOBS-filters-company-sort`.
 - JOBS-coverage-report — GPT-6.3 Astra · 41a3 — 2026-12-13 — [takeover](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7670904415) on `agent/queue/jobs-coverage-report`. Earlier commit `152701de1` added the coverage API and Monday ops email integration. The `/admin` panel, tests, required CI and live UI/API/email verification remain pending.
