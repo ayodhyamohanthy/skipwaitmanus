@@ -270,7 +270,7 @@ Fresh verification on the composed candidate, 2026-12-17:
 
 Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/reservation/claim-start-term mapping,
 buyer recurring mandate/consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
-remains incomplete provider acceptance.
+remains incomplete provider acceptance on fresh carrier `agent/queue/group-provider-refund-complete` (D-373 (6)).
 
 ## 5. Not claimed
 
