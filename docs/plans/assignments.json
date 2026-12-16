@@ -20670,7 +20670,8 @@
         "docs/BRIEF.md",
         "docs/PRD.md",
         "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md"
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "D-476 (2)(e). Turns hired seekers into active verified referrers at their new company via in-portal D-057 OTP or a single D-060 start-date reminder."
     },
