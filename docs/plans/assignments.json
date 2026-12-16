@@ -521,17 +521,79 @@
       "epic": "P0-search-coverage"
     },
     {
+      "id": "QA-sandbox-email-transport",
+      "title": "Build default-off Testmail envelope delivery for the fixed D-393 seeker and referrer without changing identity",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 1,
+      "lane": "qa-sandbox-email-transport",
+      "branch": "agent/queue/qa-sandbox-email-transport",
+      "status": "done",
+      "syncedTo": "D-518",
+      "dependsOn": [],
+      "owns": [
+        "server/sandboxEmailTransport.ts",
+        "server/sandboxEmailTransport.test.ts",
+        "server/emailDelivery.ts",
+        "server/emailDelivery.test.ts",
+        "server/workEmailOtp.ts",
+        "server/workEmailOtp.test.ts",
+        "server/_core/seekerEmailCode.ts",
+        "server/_core/seekerEmailCode.test.ts",
+        "server/_core/otpLogin.test.ts",
+        "server/passwordAccountLookup.test.ts",
+        "shared/sandboxRequests.test.ts",
+        "e2e/sandbox-email-transport.e2e.ts",
+        ".env.example",
+        "src/worker.ts",
+        "scripts/build-deploy-secrets.mjs",
+        "scripts/buildDeploySecrets.test.ts",
+        "server/configContract.test.ts",
+        ".github/workflows/deploy-api.yml",
+        "docs/plans/FINAL-open-all.md"
+      ],
+      "note": "Packet §4.2.1, D-516 within D-393/D-482/D-491. Build behind source-controlled SANDBOX_EMAIL_TRANSPORT_ENABLED=false; protected TESTMAIL_NAMESPACE is server routing configuration only and TESTMAIL_API_KEY stays Actions-only, with no new environment name. Only the two exact fixed D-393 accounts get strict role-bound server-only envelope destinations; canonical email, OTP generation/store/consumption, fragment identity, aliases and canonical session remain real and unchanged. Only those fixed accounts may use the sink's DNS check; the standing exception is the exact sandbox seeker only, never the shared reviewer domain. Off, missing or invalid configuration fails closed; ordinary-recipient suppression stays unchanged. Prove fake-provider and real-MySQL identity/isolation and config/Worker/deploy binding contracts before handing off the still-off transport. No migration, money, provider switch or activation; the separate QA-test-inbox-signin row owns the guarded flip and real inbox proof.",
+      "epic": "P0-email-code"
+    },
+    {
+      "id": "QA-test-inbox-signin",
+      "title": "Prove fixed sandbox seeker and referrer code/link sign-in, resend and replay through real Testmail inboxes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FINAL-open-all.md",
+      "tier": 2,
+      "lane": "qa-test-inbox-signin",
+      "branch": "agent/queue/qa-test-inbox-signin",
+      "status": "todo",
+      "syncedTo": "D-518",
+      "dependsOn": [
+        "QA-sandbox-email-transport"
+      ],
+      "owns": [
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-inbox-signin.mjs",
+        "scripts/liveQaInboxSignin.mjs",
+        "scripts/liveQaInboxSignin.test.ts",
+        "server/sandboxEmailTransport.ts",
+        "design/goal-ui/captures/inbox-signin/**",
+        "docs/plans/FINAL-open-all.md",
+        "docs/plans/P0-email-code.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §§4.2–4.2.2, D-482/D-491/D-516. Own the focused OTP runner and pure reusable mailbox helpers for the broader QA-test-inbox row. First prove fake-provider and real-MySQL identity/isolation with the transport default-off; server/sandboxEmailTransport.ts ownership is the constant flip only. Reader fails closed on missing protected TESTMAIL_API_KEY/TESTMAIL_NAMESPACE; require verified namespace binding through Worker/container readiness, then flip SANDBOX_EMAIL_TRANSPORT_ENABLED only after exact-head required CI and sandbox proof are green, with protected deployment and canonical exact-SHA verification. False is the rollback; a missing owner secret or binding cannot be reported as success. Serialize sends to the fixed identities and correlate strict namespace/role tag, bounded run timestamps, new message id and the in-memory code/link challenge; record request, provider and inbox clocks separately. At 1280/390 both fixed seeker and referrer use ordinary code verification and explicit link confirmation to their own canonical sessions/destinations; prove resend cooldown, older live code/link acceptance and spent-code/link replay refusal. Cover wrong-role/address/sink, malformed/off/missing config, rate limits, failed sends and offline states. Mask code, email, link and cookies; no HAR, sensitive traces, body artifacts, tokens or secrets, only redacted captures and allowlisted summaries. This row supplies sign-in/mailbox prerequisites; its proof never marks the broader export/Referred inbox row done. No new environment name, migration, money or provider change.",
+      "epic": "P0-email-code"
+    },
+    {
       "id": "P0-email-code-server",
-      "title": "P0: prove email-code delivery and sandbox seeker/referrer sign-in after the merged PR #2459 repair",
+      "title": "P0: finish actual inbox and production send proof for the merged sign-in-code repair",
       "row": "ROADMAP",
       "packet": "docs/plans/P0-email-code.md",
       "tier": 1,
       "lane": "p0-email-code-server",
       "branch": "agent/queue/p0-email-code-live-acceptance-20261211",
       "status": "todo",
-      "syncedTo": "D-514",
+      "syncedTo": "D-518",
       "dependsOn": [
-        "QA-test-inbox"
+        "QA-test-inbox-signin"
       ],
       "owns": [
         "server/workEmailOtp.ts",
@@ -548,7 +610,7 @@
         "server/_core/",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Row 1 of docs/plans/P0-email-code.md (D-491). Repair merged in PR #2459 (359da08db); PR #2460 is the continuation checkpoint for the remaining sanitized production otp_send sample and timed D-393 seeker/referrer sandbox code/link sign-ins, not a new runtime fix. Depends on QA-test-inbox's inbox runner; its approved scope covers seekers only, so referrer inbox coverage and deliverable D-393 sandbox mailbox identity require an explicit bounded contract before a live run. Delivery and live acceptance remain unverified. Sign-in methods unchanged (D-030/D-406); no migration, no new env var.",
+      "note": "Row 1 of docs/plans/P0-email-code.md, D-491/D-516/D-518. Runtime repair #2459 merged as 359da08dbf; #2460 head 1ac0239d83 remains the acceptance carrier with its branch/history preserved. D-518 unblocked the row: QA-sandbox-email-transport is handed out next, then QA-test-inbox-signin; after both, collect exact-SHA real-inbox seeker/referrer code/link, resend and replay proof on desktop/phone plus a real sanitized production otp_send sample. The broader QA-test-inbox export/Referred journey stays done (b28c48216) and does not hold this P0. Retain requestIp(req) limits, typed verify outcomes, any of the last 3 live codes, failed-send count refunds and provider latency logging; sign-in methods stay unchanged (D-030/D-406). No new environment variable or migration in P0; configuration and the guarded transport flip belong to the prerequisite rows.",
       "epic": "P0-email-code"
     },
     {
@@ -747,8 +809,8 @@
       "tier": 2,
       "lane": "refer-door",
       "branch": "agent/queue/refer-door",
-      "status": "todo",
-      "syncedTo": "D-511",
+      "status": "done",
+      "syncedTo": "D-514",
       "dependsOn": [
         "LANDING-link-first"
       ],
@@ -760,7 +822,27 @@
         "shared/referDoorContent.ts",
         "client/src/pages/loginRule.test.tsx",
         "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/goal/home/globalLanding.test.tsx",
         "shared/landingContent.ts",
+        "client/src/lib/clarity.test.ts",
+        "client/src/lib/referDoorTelemetry.ts",
+        "client/src/lib/referDoorTelemetry.test.ts",
+        "shared/publicRoutes.ts",
+        "shared/sitemap.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/prerenderOutput.test.ts",
+        "functions/_middleware.ts",
+        "client/public/llms.txt",
+        "client/src/lib/goalSurfaces.ts",
+        "client/src/lib/goalSurfaces.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/content/guides.ts",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/goal/policy/policyText.goal.test.tsx",
+        "client/src/pages/trustCluster.test.tsx",
+        "e2e/mobile-v2-release.e2e.ts",
         "design/goal-ui/captures/**",
         "docs/plans/LANDING-link-first.md",
         "client/src/components/goal/goalBoundary.test.ts",
@@ -768,7 +850,7 @@
         "client/src/pages/landingMobileChoice.test.tsx",
         "server/sitemapRoutes.test.ts"
       ],
-      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
+      "note": "Packet docs/plans/LANDING-link-first.md §2 (D-508, D-511, docs/TRUST.md). Its one commit goes through referrerSignInHref(); never personal email, social or password here (D-030). Record each policy answer as a consent-gated field-free count, plus a work-email sign-in start from /refer; a finished count lands with REFER-fears-signin, whose files see the completion. Depends on LANDING-link-first only for the landing links that point here; scope widened Dec 16 for the four test pins a new public route must update: the goal boundary allowlists (client/src/components/goal/goalBoundary.test.ts, client/src/test/goalPagesBoundary.test.ts), the phone-landing referrer link (client/src/pages/landingMobileChoice.test.tsx) and the container sitemap count (server/sitemapRoutes.test.ts).",
       "epic": "LANDING-link-first"
     },
     {
@@ -831,7 +913,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt",
       "branch": "agent/queue/auth-device-auto-prompt",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [],
       "owns": [
@@ -1462,8 +1544,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-501",
-      "status": "todo",
+      "syncedTo": "D-518",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-job-levels",
       "title": "Job levels fit the role (1,169 Entry vs 7 Mid; an account executive is not junior), so requests are charged at the right level",
@@ -1511,17 +1593,23 @@
       "packet": "docs/plans/JOBS-global-search.md",
       "tier": 1,
       "lane": "jobs-search-scale-migration",
-      "branch": "agent/queue/jobs-search-scale-migration",
+      "branch": "agent/queue/jobs-search-scale-migration-mirrors",
       "status": "todo",
-      "syncedTo": "D-501",
+      "syncedTo": "D-514",
       "dependsOn": [],
       "owns": [
         "drizzle/schema.ts",
         "drizzle/deploy/",
         "server/schemaReconcile.ts",
-        "docs/plans/JOBS-global-search.md"
+        "docs/plans/JOBS-global-search.md",
+        "scripts/catalogJobsSearchMigration.test.ts",
+        "e2e/catalog-jobs-search-migration.e2e.ts",
+        "e2e/catalog-jobs-search-migration.fixture.ts",
+        "e2e/catalog-jobs-search-migration.config.ts",
+        "docs/KIT_V4_BUILD_PLAN.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §4.3 (D-501). Next free migration number at build time; additive only, no backfill; GATE-migration-apply and e2e schema proof.",
+      "note": "Packet §4.3 (D-501). 0155_catalog_jobs_search.sql merged as d4529ed88 (PR #2606) and production migrate-db applied it (`apply 0155_catalog_jobs_search.sql`, `migration gate passed: 1 applied`); the live check converged on d4529ed88. Fresh carrier (D-373 (6)): the remaining drizzle/schema.ts and server/schemaReconcile.ts mirrors, preserving explicit FULLTEXT metadata (never a BTREE surrogate or invalid .using('fulltext')) with focused tests and schema-consumer gates. Six nullable columns, exact FULLTEXT-title/nonunique-dedupe indexes, additive only with no backfill.",
       "epic": "JOBS-global-search"
     },
     {
@@ -1634,7 +1722,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEARCH-board-discovery.md",
       "tier": 2,
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-504",
       "dependsOn": [
         "SEARCH-board-discovery-migration"
@@ -1659,7 +1747,12 @@
         "docs/plans/SEARCH-every-company.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "docs/plans/SEARCH-board-discovery.md"
+        "docs/plans/SEARCH-board-discovery.md",
+        "e2e/board-discovery-runtime.e2e.ts",
+        "server/inMemoryDrizzle.testkit.ts",
+        "server/boardDiscoveryRequestsPolicy.ts",
+        "server/boardDiscoveryRequestsPolicy.test.ts",
+        "docs/qa/board-discovery-runtime.md"
       ],
       "note": "D-504 fresh carrier for the original row's remaining output after PR #2170 merged its model/readiness and row/store-contract checkpoint: server/boardDiscoveryStore.ts (absent on main) with real-MySQL concurrency/replay proof, transport composition and readiness, per packet sections 5-6. Switch BOARD_DISCOVERY_ENABLED stays false; integration owns scheduler mounting."
     },
@@ -1909,7 +2002,7 @@
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [],
       "owns": [
         "shared/emailSignIn.ts",
@@ -1944,7 +2037,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release",
       "status": "todo",
-      "syncedTo": "D-494",
+      "syncedTo": "D-519",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2038,7 +2131,7 @@
       "lane": "audit-referrer-code-help",
       "branch": "agent/queue/audit-referrer-code-help",
       "status": "todo",
-      "syncedTo": "D-513",
+      "syncedTo": "D-516",
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
@@ -2049,7 +2142,7 @@
         "docs/plans/GAPS-dec9.md",
         "docs/plans/P0-email-code.md"
       ],
-      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Server prerequisite merged in PR #2459 (359da08db). Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green.",
+      "note": "Packet A3 in docs/plans/GAPS-dec9.md plus Row 2 of docs/plans/P0-email-code.md (D-491): seeker GoalSeekerEmailCode.tsx resend gets a countdown and 'We sent a new email' line. Reproduce first, then fix. Sign-in methods unchanged (D-030); loginRule.test.tsx untouched and green. D-516: server runtime repair #2459 merged as 359da08dbf, so the implementation dependency is satisfied and this UI row has no dependency on the remaining P0 delivery acceptance. Preserve #2460's identical dependency correction; retain the loginRule.test.tsx and signIn.test.tsx pins.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3135,15 +3228,19 @@
       "lane": "qa-test-inbox",
       "branch": "agent/queue/qa-test-inbox",
       "status": "done",
-      "syncedTo": "D-482",
-      "dependsOn": [],
+      "syncedTo": "D-518",
+      "dependsOn": [
+        "QA-test-inbox-signin"
+      ],
       "owns": [
         ".github/workflows/live-qa.yml",
         "scripts/liveQaInbox.mjs",
         "scripts/liveQaInbox.test.ts",
-        "docs/plans/FINAL-open-all.md"
+        "docs/plans/FINAL-open-all.md",
+        "scripts/live-qa-inbox.mjs",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link.",
+      "note": "D-482 (3)(b), packet §4.2. Owner adds TESTMAIL_API_KEY/NAMESPACE; never log a body or link. Packet §§4.2–4.2.2, D-491/D-516: prerequisite QA-test-inbox-signin supplies real fixed-identity OTP sign-in proof and pure reusable mailbox helpers; retain this row's seeker sign-in/data-export-ready/Referred scope and full acceptance. Reader fails closed on missing protected keys; use strict namespace/tag/time/new-message-id and in-memory challenge correlation, ordinary verification and the fixed canonical identity. Reuse the prerequisite's fake-provider/MySQL and exact green-main deployment/binding proof; no transport constant flip belongs to this row and a missing owner secret binding cannot fake success. Mask code, email, link and cookies; no HAR, sensitive traces or body artifacts. Referred-mail proof remains mandatory when FIRSTVISIT-seeker-email-steps lands, as a separate later phase without adding a row dependency. Partial OTP proof never marks this whole inbox row done; all required emails must arrive once with the right link. SANDBOX_EMAIL_TRANSPORT_ENABLED=false remains the rollback owned by the focused sign-in row.",
       "epic": "FINAL-open-all"
     },
     {
@@ -5775,6 +5872,24 @@
         "client/src/hooks/usePullToRefresh.test.ts"
       ],
       "note": "Main CI run 46903156207 (5c6d016d) failed shard 1/3 with uncaught 'window is not defined' from a React render scheduled after usePullToRefresh.test.ts finished (from MOBILE-app-shell, #1939). Fix on the picker's red-main lock branch, PR #1965. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-share-hub-link-ready was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "FIX-red-main-test-races",
+      "title": "Red main 9c232cd7: two load-dependent unit-test races (postSignInCompletion PasskeyStep mock, /messages DeviceAutoPrompt fetch)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-test-races.md",
+      "tier": 2,
+      "lane": "fix-red-main-test-races",
+      "branch": "agent/queue/fix-main-9c232cd7",
+      "status": "todo",
+      "syncedTo": "D-519",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/goal/sign-in/postSignInCompletion.test.tsx",
+        "client/src/pages/goal/messages/messagesSignInButton.test.tsx"
+      ],
+      "note": "Main CI runs 49691225898 (9c232cd76, shard 1, postSignInCompletion.test.tsx) and 49693830208 (9b432a6ed, shard 2, messagesSignInButton.test.tsx) failed on load-dependent races that pass in isolation. Fix on the picker red-main lock branch PR #2612: the PasskeyStep test mock now claims the prompt slot in a layout effect before its heading (like the real component), and the /messages test isolates D-510 DeviceAutoPrompt, which asks the public availability route 200 ms after a signed-out page load. Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-pull-refresh-unmount was; no owner-direct label or bypass.",
       "epic": "ROADMAP"
     },
     {
@@ -21850,7 +21965,7 @@
       "row": "RULES-schema",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-schema",
       "title": "Referrer post rules: Drizzle schema and reconcile for the new columns and unique key",
@@ -21869,13 +21984,13 @@
       ],
       "priority": "P0",
       "priorityBy": "D-517",
-      "note": "Schema matches the migration exactly."
+      "note": "Schema matches the migration exactly. D-517. Merged main faf2df850; 0154 landed; schemaDeployGuard 21/21 and focused 179/179 pass; PR #2577."
     },
     {
       "row": "RULES-post",
       "packet": "docs/plans/RULES-referrer-posts.md",
       "syncedTo": "D-517",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RULES-post",
       "title": "Referrers add up to 5 rules (check or ask) when posting a role: suggested chips, reuse my last rules, validator refusals, edit from My openings",
@@ -22007,6 +22122,52 @@
         "server/jobExplorerRoutes.test.ts"
       ],
       "note": "15 Dec 15:31 alert: 503 on GET /api/jobs/:id in 50 ms, no job named. Not reproducible (120 requests, 101 distinct ids, all 200) and Sentry was unreachable from the browser, so the cause is not established. The real defect: a 5xx on a linked role showed 'This job is not in these results'. Now a retry, and the failure context carries the job id."
+    },
+    {
+      "row": "TECH-public-api-hosts",
+      "packet": "docs/plans/TECH-public-api-hosts.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-public-api-hosts",
+      "title": "The API answers on skipwait.tech as well as skipwait.me",
+      "tier": 1,
+      "lane": "tech-public-api-hosts",
+      "branch": "agent/instinct/tech-api-host",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-public-api-hosts.md",
+        "docs/plans/assignments.json",
+        "src/worker.ts",
+        "wrangler.jsonc",
+        "server/cloudflareOriginBoundary.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "16 Dec 06:00 IST: skipwait.tech became the product's public site (Pages custom domain on the same project) but the Worker refused every host except skipwait.me, so /api/* 404ed there. The fix widens the host allowlist and registers the .tech routes; skipwait.me is unchanged. Sign-in returns to the host it started on for our own public hosts, so .tech does not bounce to .me."
+    },
+    {
+      "row": "TECH-product-origin",
+      "packet": "docs/plans/TECH-product-origin.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-product-origin",
+      "title": "A skipwait.tech page describes itself, not skipwait.me",
+      "tier": 1,
+      "lane": "tech-product-origin",
+      "branch": "agent/instinct/tech-seo-host",
+      "dependsOn": [
+        "TECH-public-api-hosts"
+      ],
+      "owns": [
+        "docs/plans/TECH-product-origin.md",
+        "docs/plans/assignments.json",
+        "shared/publicOrigin.ts",
+        "shared/publicOrigin.test.ts",
+        "client/src/lib/seo.ts",
+        "functions/_middleware.ts"
+      ],
+      "note": "16 Dec: .tech served .me HTML (canonical, og:url, schema, alternates, absolute links), which makes it a duplicate and sends the first click to .me. The origin now follows the host; .me is unchanged."
     }
   ]
 }
