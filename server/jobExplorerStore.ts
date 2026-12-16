@@ -5,7 +5,7 @@ import { canonicalPeople, companyDomains, profiles, users } from "../drizzle/sch
 import {
   JOBS_RESULTS_MAX_OFFSET, JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_POSTED,
   jobsResultsJobSchema, jobsResultsQuerySchema, jobsResultsResponseSchema,
-  type JobsResultsFacets, type JobsResultsQuery, type JobsResultsResponse,
+  type JobsResultsFacets, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse,
 } from "../shared/jobsResults";
 import { buildJobTitleTermGroups, buildPhraseCollapsedGroups } from "../shared/jobTitleTerms";
 import { computePresentCompanyIds } from "./companyDirectory";
@@ -26,8 +26,21 @@ export interface JobExplorerSnapshot {
 export interface JobExplorerDatabase {
   readSnapshot<T>(read: (snapshot: JobExplorerSnapshot) => Promise<T>): Promise<T>;
 }
+/** One sitemap read covers 10,000 job ids; the cap keeps a single sitemap file inside the 50,000-URL limit. */
+export const JOB_SITEMAP_PAGE_SIZE = 10_000;
+export const JOB_SITEMAP_MAX_URLS = 50_000;
+
+export interface JobSitemapPage {
+  total: number;
+  jobs: Array<{ id: number; lastmod: string | null }>;
+}
+
 export interface JobExplorerStore {
   results(query: JobsResultsQuery): Promise<JobsResultsResponse>;
+  /** One eligible open job by id, or null when it is closed, unlisted or unverified. */
+  job(id: number): Promise<JobsResultsJob | null>;
+  /** A slice of every eligible open job id, newest first, for the sitemap. */
+  sitemapPage(page: number): Promise<JobSitemapPage>;
 }
 export interface JobExplorerStoreOptions {
   database?: () => Promise<JobExplorerDatabase | null>;
@@ -125,10 +138,7 @@ export function buildJobExplorerQueries(input: JobsResultsQuery, now: Date, loca
         SELECT ${window} AS value, COUNT(DISTINCT j.id) AS count ${source}
         WHERE ${predicates(query, now, "posted", locationFilter)} AND ${recent(now, days)}`), sql` UNION ALL `),
     },
-    page: sql`SELECT j.id AS id, j.companyId AS companyId, c.slug AS companySlug, c.name AS companyName,
-      j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
-      j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
-      j.publishedAt AS publishedAt ${source} WHERE ${where}
+    page: sql`SELECT ${jobColumns} ${source} WHERE ${where}
       ORDER BY ${pageOrderBy(query)} LIMIT ${JOBS_RESULTS_PAGE_SIZE} OFFSET ${query.offset}`,
   };
 }
@@ -157,9 +167,25 @@ const pageRow = jobsResultsJobSchema.omit({ referrerPresence: true }).extend({
   ]),
 });
 
+const sitemapRow = z.strictObject({
+  id: z.number().int().positive(),
+  // Same UTC storage format as publishedAt, kept as a date for <lastmod>; a missing date is allowed.
+  lastmod: z.union([
+    z.date().transform(date => date.toISOString()),
+    z.string().regex(/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}(?:\.\d{1,6})?$/).transform(value => `${value.replace(" ", "T")}Z`),
+    z.null(),
+  ]).transform(value => (value === null ? null : value.slice(0, 10))),
+});
+
 function rows<T extends z.ZodType>(schema: T, result: object): z.output<T>[] {
   return z.tuple([z.array(schema), z.array(z.object({}).passthrough())]).parse(result)[0];
 }
+
+/** The column list every catalog projection reads; one definition so the page and a single job cannot drift. */
+const jobColumns = sql`j.id AS id, j.companyId AS companyId, c.slug AS companySlug, c.name AS companyName,
+      j.title AS title, j.locations AS locations, j.workMode AS workMode, j.department AS department,
+      j.jobFunction AS jobFunction, j.level AS level, j.applyUrl AS applyUrl, j.snippet AS snippet,
+      j.publishedAt AS publishedAt`;
 
 export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): JobExplorerStore {
   return {
@@ -209,6 +235,44 @@ export function createJobExplorerStore(options: JobExplorerStoreOptions = {}): J
         const next = query.offset + jobs.length;
         const nextOffset = jobs.length === JOBS_RESULTS_PAGE_SIZE && next < total && next <= JOBS_RESULTS_MAX_OFFSET ? next : null;
         return jobsResultsResponseSchema.parse({ jobs, total, facets, nextOffset });
+      });
+    },
+
+    async job(input) {
+      const id = z.number().int().positive().max(Number.MAX_SAFE_INTEGER).parse(input);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const found = rows(pageRow, await snapshot.execute(sql`SELECT ${jobColumns} ${source}
+          WHERE ${predicates(query, now)} AND j.id = ${id} LIMIT 1`));
+        const row = found[0];
+        if (!row) return null;
+        const { companyId, ...job } = row;
+        const present = await snapshot.presentCompanyIds([companyId]);
+        return jobsResultsJobSchema.parse({ ...job, referrerPresence: present.has(companyId) ? "present" : "none" });
+      });
+    },
+
+    async sitemapPage(input) {
+      const page = z.number().int().nonnegative().parse(input);
+      const now = (options.now ?? (() => new Date()))();
+      const database = await (options.database ?? productionDatabase)();
+      if (!database) throw new JobExplorerUnavailableError();
+      const query = jobsResultsQuerySchema.parse({ q: "" });
+      return database.readSnapshot(async snapshot => {
+        const totals = rows(totalRow, await snapshot.execute(sql`SELECT COUNT(*) AS total ${source} WHERE ${predicates(query, now)}`));
+        if (totals.length !== 1 || !totals[0]) throw new Error("Invalid sitemap total");
+        const total = Math.min(totals[0].total, JOB_SITEMAP_MAX_URLS);
+        const offset = page * JOB_SITEMAP_PAGE_SIZE;
+        if (offset >= total) return { total, jobs: [] };
+        const jobs = rows(sitemapRow, await snapshot.execute(sql`SELECT j.id AS id, j.publishedAt AS lastmod ${source}
+          WHERE ${predicates(query, now)}
+          ORDER BY j.publishedAt IS NULL ASC, j.publishedAt DESC, j.id DESC
+          LIMIT ${JOB_SITEMAP_PAGE_SIZE} OFFSET ${offset}`));
+        if (new Set(jobs.map(job => job.id)).size !== jobs.length) throw new Error("Duplicate sitemap job");
+        return { total, jobs };
       });
     },
   };

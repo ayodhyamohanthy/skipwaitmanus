@@ -47,11 +47,30 @@ describe("greenhouse source fetch (D-174-job-catalog)", () => {
     }
   });
 
-  it("a response over the 25 MB cap is over_cap, never a truncated list", async () => {
-    const big = new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+  it("re-reads a board without descriptions when the full one is over the 25 MB cap", async () => {
+    const urls: string[] = [];
+    const board = { jobs: [{ id: 8643277002, title: "Accountant", absolute_url: "https://boards.greenhouse.io/spacex/jobs/8643277002", location: { name: "Hawthorne, CA" } }] };
+    const fetchImpl = async (url: string) => {
+      urls.push(String(url));
+      if (String(url).endsWith("content=true")) return new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+      return new Response(JSON.stringify(board), { status: 200 });
+    };
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "spacex", etag: 'W/"full"' }, { fetchImpl });
+    expect(urls).toEqual([
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=true",
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=false",
+    ]);
+    expect(result.ok).toBe(true);
+    if (result.ok && !result.notModified) {
+      expect(result.jobs.map(job => job.title)).toEqual(["Accountant"]);
+      expect(result.jobs[0].snippet).toBe("");
+    }
+  });
+
+  it("is over_cap, never a truncated list, when the board without descriptions is over the cap too", async () => {
     const result = await fetchJobBoard(
       { provider: "greenhouse", boardToken: "stripe" },
-      { fetchImpl: async () => big }
+      { fetchImpl: async () => new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 }) }
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("over_cap");
