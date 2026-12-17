@@ -24417,6 +24417,171 @@
         "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547). D-200 owns widening (Dec 18): docs/plans/GOAL_UI_COVERAGE.md added because D-167 §6.3 requires a catalogue line for every new component under client/src/components/ in the same pull request."
+    },
+    {
+      "id": "A11Y-developers-code-region",
+      "title": "/developers: the quick-start code block that scrolls sideways on a phone is reachable and named for keyboard and screen-reader users (axe scrollable-region-focusable, serious, at 390)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "a11y-developers-code-region",
+      "branch": "agent/queue/a11y-developers-code-region",
+      "owns": [
+        "client/src/pages/goal/developers/GoalDevelopers.tsx",
+        "client/src/pages/goal/developers/developersGoal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-developers-code-region/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). A signed-out read-only Playwright probe of live web release ab353dd8 on 17 Dec 2026 ran axe WCAG 2.2 AA through scripts/liveQaA11y.mjs (summarizeScan, remeasureBottomBarTargets) on 53 public routes at 1280 and 390: the only serious violation was /developers at 390, scrollable-region-focusable on the quick-start <pre> (client/src/pages/goal/developers/GoalDevelopers.tsx line 71, overflow-x-auto with no tabIndex or name); 1280 passes because the code fits. Fix: make the scrolling region focusable and named (tabIndex 0, role region, an accessible name such as 'Quick start code') without changing the text, with a red-first component test and an axe pass at 390 and 1280. GoalDevelopers.tsx is also touched by FIRSTVISIT-pricing-consistency (PR #2965, wording only): the second lander merges main and keeps both (D-314). No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+    },
+    {
+      "id": "GUIDES-inline-page-links",
+      "title": "Guide pages name other pages as bare paths in plain text ('/referral-request-message-template has wording you can copy'): make each a named link in the app and in the prerendered HTML",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "guides-inline-page-links",
+      "branch": "agent/queue/guides-inline-page-links",
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/content/guidesEs.ts",
+        "client/src/content/guidesPtBr.ts",
+        "client/src/content/guidesEs.test.ts",
+        "client/src/content/guidesPtBr.test.ts",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/policyText.goal.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/guides-inline-page-links/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Live guide pages (web release ab353dd8, 17 Dec 2026) show internal paths as unlinked text, e.g. /how-to-ask-for-a-referral at 390: 'The steps below show how to do each part, and /referral-request-message-template has wording you can copy.' The same pattern is in client/src/content/guides.ts (12 sentences naming /referral-request-message-template, /how-to-get-a-referral-without-knowing-anyone, /choosing-a-job-referral-platform, /explore and /pricing), guidesEs.ts (3) and guidesPtBr.ts (4); guidesHi.ts has none. A reader meets a dead end where a link was promised. Fix: render each named page as a link with readable text (its title, in the guide's language) in the SPA and in the plain HTML prerender, so people and agents both get a real href; keep every sentence's meaning, add a test that fails on any bare '/path' left in guide prose, and capture 1280/390. No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+    },
+    {
+      "id": "PERF-prerender-remount-lcp",
+      "title": "Prerendered public pages: the app's createRoot mount rebuilds the prerendered page about 3.7 s into a slow-4G load, so Chrome records LCP at 4.1-4.6 s although the content showed at 1.5 s",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "perf-prerender-remount-lcp",
+      "branch": "agent/queue/perf-prerender-remount-lcp",
+      "owns": [
+        "client/src/main.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "client/index.html",
+        "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-prerender-remount-lcp.md",
+        "design/goal-ui/captures/perf-prerender-remount-lcp/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Local slow-4G probe (150 ms, 200 kbps, 4x CPU, 390x844, the scripts/liveQaNetwork.mjs profile) of live web release ab353dd8, 17 Dec 2026: on /how-to-ask-for-a-referral, three runs each paint the prerendered paragraph at 1460-1596 ms (LCP size 35947), the web font moves it up 24 px at about 2.2 s (CLS 0.01), and createRoot (client/src/main.tsx line 147) replaces #root at 3576-3953 ms; Chrome counts the rebuilt, now more visible paragraph as a new largest paint (size 42799) at 4080-4476 ms. /referral-request-message-template, same template, keeps LCP at 1488-1552 ms because its rebuilt paragraph is no larger. The same pattern puts /cancellations, /contact, /skipwait-vs-job-boards, /for-employees, /how-to-get-a-referral-without-knowing-anyone, /hi/job-referral-kaise-maange and /pt-br/como-escolher-plataforma-de-indicacoes at 4028-4596 ms locally (proxy adds 0-500 ms against clean Live QA). People see the page at 1.5 s; field LCP and Core Web Vitals record the later paint. Fix the cause, not the measurement: keep the prerendered DOM (hydrate instead of rebuilding where the markup matches, or reserve the font metrics so the first paint is final), reproduce with a paired A/B at 390 and 1280 on a production build first, and prove LCP <= 4000 ms on the listed pages with no visible change. Acceptance: A/B evidence in docs/qa/perf-prerender-remount-lcp.md, focused prerender tests, required CI green, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change."
+    },
+    {
+      "id": "AGENT-public-email-readable",
+      "title": "Plain HTML of /contact, /support, /about, /privacy and /terms shows '[email protected]' instead of the support address (Cloudflare email obfuscation), so agents reading without JavaScript cannot find how to reach a person",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "agent-public-email-readable",
+      "branch": "agent/queue/agent-public-email-readable",
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/lib/seo.ts",
+        "client/src/lib/business.ts",
+        "client/public/llms.txt",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/agent-public-email-readable/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-443, D-528). On live web release ab353dd8 (17 Dec 2026) a plain fetch of /contact, /support, /about, /privacy and /terms returns Cloudflare's email-protection markup (__cf_email__ spans and /cdn-cgi/scripts/.../email-decode) in place of every address, and a no-JavaScript browser shows '[email protected]' on /contact; the address is not in the pages' JSON-LD or in /llms.txt either, so an agent acting for a person cannot find how to reach support. Keep the address readable without JavaScript in the prerendered HTML (for example Cloudflare's <!--email_off--> markers around the published support address, or the address in an Organization contactPoint and in llms.txt), weigh spam exposure in the pull request, and add a plain-HTML test. Turning the zone setting off is a provider-dashboard step and stays the founder's; prefer a code path. No price, money, login or legal-text change (the legal pages' wording is unchanged; only how the existing address is delivered)."
+    },
+    {
+      "id": "A11Y-public-one-main",
+      "title": "/how-it-works has no main landmark and /help, /safety and /report have two nested ones, so 'Skip to main content' does nothing on one and screen readers announce two mains on three",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "a11y-public-one-main",
+      "branch": "agent/queue/a11y-public-one-main",
+      "owns": [
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "client/src/pages/goal/how-it-works/howItWorksLandmark.test.tsx",
+        "client/src/pages/goal/support/GoalHelp.tsx",
+        "client/src/pages/goal/support/GoalSafety.tsx",
+        "client/src/pages/goal/support/GoalReport.tsx",
+        "client/src/pages/goal/support/supportGoal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-public-one-main/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). On live web release ab353dd8 (17 Dec 2026), 49 of 53 public routes render exactly one <main>. /how-it-works renders none: its sections sit outside any main landmark (GoalHowItWorks.tsx). The global skip link in client/index.html targets #main-content and falls back to the first visible <main>; with neither, its click handler prevents the jump, so 'Skip to main content' is the first Tab stop and does nothing (WCAG 2.4.1). /help, /safety and /report render two: the shell's <main id=\"main-content\"> wraps each page's own <main data-goal-page> (GoalHelp.tsx, GoalSafety.tsx, GoalReport.tsx), so screen readers announce two main landmarks and the inner one is not top-level (HTML hierarchically-correct main; axe best-practice landmark-no-duplicate-main and landmark-main-is-top-level). Give each of the four routes exactly one main: wrap /how-it-works like GoalStaticFrame and GoalShell do, and make the three support pages' inner element a non-landmark container that keeps its data attributes. Red-first tests that each page has exactly one main containing its h1, plus captures at 1280 and 390. No visible change, no price, money, login or legal-text change."
+    },
+    {
+      "id": "GUIDES-next-step",
+      "title": "Guide pages end without a next step: a reader of 'How to ask for a referral' and the other public guides gets no in-page way to find their company or start a request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "guides-next-step",
+      "branch": "agent/queue/guides-next-step",
+      "owns": [
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/guideNextStep.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/guides-next-step/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-150, D-200, D-442, D-528). On live web release ab353dd8 (17 Dec 2026) the 14 English guides and the 6 /hi, /es and /pt-br guides show only breadcrumbs, language links and related-guide links in their main content; none has a 'Your next step' block or a link into /explore or a request (two English guides carry a /refer callout for referrers). The goal UI asks every screen for one next-step block with one black commit (D-150), and the gauge's return check fails a visit that ends with nothing pending (D-442). Add one next-step block per guide, in the guide's language, that opens the seeker's real next action (find your company on /explore, or for referrer guides the existing /refer door), in the SPA and in the plain-HTML prerender; no fabricated counts or urgency. Coordinate with GUIDES-inline-page-links (same files, second lander merges, D-314). Acceptance: a test that every guide has exactly one next-step block with a real href, prerender output with it, captures at 1280 and 390. No price, money, login or legal-text change."
+    },
+    {
+      "id": "HELP-plan-carryover-truth",
+      "title": "/help says plan referrals roll over and /support says 'Buy credits'; the monthly plans on sale carry nothing forward and that page is called 'Get more referral requests'",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "help-plan-carryover-truth",
+      "branch": "agent/queue/help-plan-carryover-truth",
+      "owns": [
+        "client/src/pages/goal/support/supportContent.ts",
+        "client/src/pages/goal/support/supportGoal.test.tsx",
+        "client/src/pages/Support.tsx",
+        "client/src/pages/trustCluster.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/help-plan-carryover-truth/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-153, D-173, D-180). On live web release ab353dd8 (17 Dec 2026) the /help FAQ 'Do credits expire?' answers 'Purchased credits never expire. Plan credits roll over based on your plan.' (supportContent.ts, pinned by trustCluster.test.tsx against the legacy plan model). The plans on sale are the banded plans (BANDED_SALES_ENABLED=true), whose included referrals carry nothing forward (server/bandedGrants.ts rule 1; the free allowance has no carry-forward either, shared/planFamily.ts). /support (Support.tsx) shows 'A payment didn't add credits' and links 'Buy credits' to /premium, whose heading is 'Get more referral requests.'. Make both pages true today in referral words: state the no-carry-forward rule for included and free referrals, keep 'purchased referrals don't expire' only while PAID_CREDITS_NEVER_EXPIRE stays true (import it, never retype it), and word any older plan's carry-over only from what the ledger code does for existing members. Name the link after its destination. Copy only: no amount, rule, price, ledger or legal-text change (Refunds, Shipping and Terms pages are owner text and stay as they are). Red-first tests that fail on the old answer and on 'credit' in these two pages' visible text; captures at 1280 and 390."
     }
   ]
 }

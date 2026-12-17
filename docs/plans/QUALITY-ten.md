@@ -51,6 +51,70 @@ Registered by `QUALITY-referrer-10-evidence` (18 Dec 2026, D-200). The clean slo
 - Where it reproduces, make the smallest change that brings LCP to ≤ 4000 ms without changing what a referrer sees, using the existing `scripts/routePreload.ts` schema and `scripts/prerender-public-pages.tsx` shell/preload output.
 - Acceptance: paired A/B evidence for each route in `docs/qa/`, focused route-preload/prerender tests, required CI green on the exact head, and live evidence after landing. No login, money, price or legal-text change; `Gauge:` and `Agent:` lines on the pull request as for every user surface.
 
+### `A11Y-developers-code-region` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). A signed-out, read-only Playwright probe of live web release `ab353dd8` ran axe WCAG 2.2 AA (through `scripts/liveQaA11y.mjs`) on 53 public routes at 1280 and 390. Its only serious violation was `/developers` at 390: `scrollable-region-focusable` on the quick-start `<pre>` in `client/src/pages/goal/developers/GoalDevelopers.tsx`, which scrolls sideways on a phone but cannot be reached by keyboard and has no name. At 1280 the code fits and the check passes.
+- Make the scrolling region focusable and named (`tabIndex={0}`, `role="region"`, an accessible name such as "Quick start code") without changing its text.
+- Acceptance: a red-first component test, an axe pass at 390 and 1280, and captures in `design/goal-ui/captures/a11y-developers-code-region/`. `FIRSTVISIT-pricing-consistency` (PR #2965) also edits this file's wording; the second to land merges main and keeps both (D-314). No price, money, login or legal-text change; `Gauge:` and `Agent:` lines on the pull request.
+
+### `GUIDES-inline-page-links` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). Live guide pages show other pages as bare, unlinked paths. For example, `/how-to-ask-for-a-referral` at 390 reads "The steps below show how to do each part, and /referral-request-message-template has wording you can copy." The same pattern appears in 12 sentences of `client/src/content/guides.ts` (`/referral-request-message-template`, `/how-to-get-a-referral-without-knowing-anyone`, `/choosing-a-job-referral-platform`, `/explore`, `/pricing`), 3 of `guidesEs.ts` and 4 of `guidesPtBr.ts`; `guidesHi.ts` has none. The reader is promised wording to copy and gets a dead end.
+- Render each named page as a link with readable text (its title, in the guide's language) in the app and in the plain-HTML prerender, so people and agents both get a real `href`. Keep every sentence's meaning.
+- Acceptance: a test that fails on any bare `/path` left in guide prose, prerender output with the links, captures at 1280 and 390 in `design/goal-ui/captures/guides-inline-page-links/`. No price, money, login or legal-text change; `Gauge:` and `Agent:` lines on the pull request.
+
+### `PERF-prerender-remount-lcp` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). A local slow-4G probe (the `scripts/liveQaNetwork.mjs` profile, 390×844) of live web release `ab353dd8` shows the sequence on `/how-to-ask-for-a-referral`, the same in three runs:
+1. The prerendered paragraph paints at 1460–1596 ms (LCP size 35,947).
+2. The web font moves it up 24 px at about 2.2 s (CLS 0.01).
+3. `createRoot` (`client/src/main.tsx`) replaces `#root` at 3576–3953 ms.
+4. Chrome counts the rebuilt, now more visible paragraph as a new largest paint (size 42,799) at 4080–4476 ms.
+
+`/referral-request-message-template`, which uses the same template, keeps LCP at about 1.5 s because its rebuilt paragraph is no larger. Seven more prerendered pages read 4028–4596 ms locally: `/cancellations`, `/contact`, `/skipwait-vs-job-boards`, `/for-employees`, `/how-to-get-a-referral-without-knowing-anyone`, `/hi/job-referral-kaise-maange` and `/pt-br/como-escolher-plataforma-de-indicacoes`. The sandbox proxy adds 0–500 ms against clean Live QA. People see the page at 1.5 s, but field LCP records the later paint.
+- Fix the cause, not the measurement. Keep the prerendered DOM: hydrate where the markup matches, or make the first paint final by reserving the font metrics. Reproduce with a paired A/B at 390 and 1280 on a production build first.
+- Acceptance:
+  - LCP ≤ 4000 ms on the listed pages with no visible change;
+  - A/B evidence in `docs/qa/perf-prerender-remount-lcp.md`;
+  - focused prerender tests;
+  - required CI green;
+  - live evidence after landing.
+
+  No login, money, price or legal-text change.
+
+### `AGENT-public-email-readable` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200, D-443). On live web release `ab353dd8`, a plain fetch of `/contact`, `/support`, `/about`, `/privacy` and `/terms` returns Cloudflare's email-protection markup (`__cf_email__` and `/cdn-cgi/scripts/…/email-decode`) in place of every address. A browser without JavaScript shows "[email protected]" on `/contact`. The address is not in those pages' JSON-LD or in `/llms.txt`, so an agent acting for a person cannot find how to reach support.
+- Keep the published support address readable without JavaScript, through a code path: Cloudflare's `<!--email_off-->` markers in the prerendered HTML, or the address in an Organization `contactPoint` and in `llms.txt`. Weigh spam exposure in the pull request.
+- Turning the zone setting off is a provider-dashboard step and stays the founder's.
+- Acceptance: a plain-HTML test that the address is present on each page, and before/after plain fetches. The legal pages' wording does not change, only how the existing address is delivered. No price, money or login change.
+
+### `A11Y-public-one-main` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). On live web release `ab353dd8`, 49 of the 53 public routes render exactly one `<main>`. The other four:
+- `/how-it-works` renders none: its sections sit outside any main landmark (`GoalHowItWorks.tsx`). The global skip link (`client/index.html`) targets `#main-content` and otherwise falls back to the first visible `<main>`. With neither present, it is the first Tab stop and does nothing (WCAG 2.4.1).
+- `/help`, `/safety` and `/report` render two: the shell's `<main id="main-content">` (`GoalShell`) wraps each page's own `<main data-goal-page>` (`GoalHelp.tsx`, `GoalSafety.tsx`, `GoalReport.tsx`). Screen readers announce two main landmarks, and the inner one is not top-level (axe best-practice `landmark-no-duplicate-main` and `landmark-main-is-top-level`).
+
+Fix:
+- Wrap `/how-it-works` in `<main id="main-content" tabIndex={-1}>`, as `GoalStaticFrame` and `GoalShell` do.
+- Make the three support pages' inner element a non-landmark container that keeps its data attributes.
+
+Acceptance: red-first tests that each of the four pages has exactly one `main` containing its `h1`, plus captures at 1280 and 390. No visible change.
+
+### `GUIDES-next-step` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live web release `ab353dd8`, the 14 English guides and the 6 `/hi`, `/es` and `/pt-br` guides offer only breadcrumbs, language links and related guides in their main content. Two English guides carry a `/refer` callout for referrers, but no guide has a "Your next step" block or a link into `/explore` or a request. A reader of "How to ask for a referral" finishes with nothing pending.
+- Add one next-step block per guide, in the guide's language, opening the reader's real next action: their company on `/explore`, or the existing `/refer` door on referrer guides. It must appear in the app and in the plain-HTML prerender, with no invented counts or urgency.
+- Shares files with `GUIDES-inline-page-links`; the second lander merges main and keeps both (D-314).
+- Acceptance: a test that every guide has exactly one next-step block with a real `href`, prerender output with it, and captures at 1280 and 390. No price, money, login or legal-text change.
+
+### `HELP-plan-carryover-truth` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-153, D-173, D-180). On live web release `ab353dd8`, the `/help` question "Do credits expire?" answers "Purchased credits never expire. Plan credits roll over based on your plan." (`client/src/pages/goal/support/supportContent.ts`, pinned by `trustCluster.test.tsx` against the legacy plan model). The plans on sale are the banded plans. Their included referrals carry nothing forward (`server/bandedGrants.ts` rule 1), and neither does the free allowance (`shared/planFamily.ts`). `/support` (`client/src/pages/Support.tsx`) also shows "A payment didn't add credits" and links "Buy credits" to `/premium`, whose heading is "Get more referral requests."
+- Make both pages true today, in referral words (`docs/PRICING.md`, "Unit and words"):
+  - State the no-carry-forward rule for included and free referrals.
+  - Keep "purchased referrals don't expire" only while `PAID_CREDITS_NEVER_EXPIRE` is true. Import the flag; never retype it.
+  - Word any older plan's carry-over only from what the ledger code does for existing members.
+  - Name the link after the page it opens.
+- Copy only: no amount, rule, price, ledger or legal-text change. The Refunds, Shipping and Terms pages are owner text and stay as they are.
+- Acceptance:
+  - red-first tests that fail on the old answer, and on "credit" in the visible text of these two pages;
+  - captures at 1280 and 390 in `design/goal-ui/captures/help-plan-carryover-truth/`;
+  - `Gauge:` and `Agent:` lines on the pull request.
+
 ## Platform scorecard
 
 Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).
