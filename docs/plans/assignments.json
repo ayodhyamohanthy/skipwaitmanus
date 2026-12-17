@@ -3409,7 +3409,7 @@
       "tier": 2,
       "lane": "employer-opening-company-page",
       "branch": "agent/queue/employer-opening-company-page",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
