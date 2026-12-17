@@ -2131,7 +2131,7 @@
       "tier": 1,
       "lane": "auth-device-referrer",
       "branch": "agent/queue/device-signin-referrer-passkeys-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-495",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
