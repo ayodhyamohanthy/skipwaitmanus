@@ -60,7 +60,7 @@ function makeApp(options: { enabled?: boolean; grant?: GrantRow | undefined; row
   app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => options.enabled ?? true,
-    allowedUserIds: () => new Set([7]),
+    allowedUser: userId => userId === 7,
     resolveIdentity: async () => ({ account: { id: 7 } }),
     store,
     listCompanies: async () => [],

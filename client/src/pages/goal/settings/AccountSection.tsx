@@ -4,6 +4,7 @@ import { useCompanyAccess } from "@/components/settings/settingsQueries";
 import { hasVerifiedWorkEmail, type TokenSource } from "@/components/settings/settingsApi";
 import { GoalButton, GoalNextStep, GoalSkeletonRows, GoalVerifiedMark } from "@/components/goal";
 import { Link } from "wouter";
+import { PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
 import { DeleteAccountPanel, SessionsPanel } from "./accountPanels";
 
 export default function AccountSection({ getToken, online }: { getToken: TokenSource; online: boolean }) {
@@ -34,6 +35,12 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
             <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href="/verify">Add work email</Link></GoalButton>
           </GoalNextStep>
         )
+      ) : null}
+
+      {PASSWORD_EVERYONE_ENABLED ? (
+        <GoalNextStep reason="Save a password so next time is one tap. You can also use Forgot password to set one.">
+          <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href="/forgot-password">Set or change password</Link></GoalButton>
+        </GoalNextStep>
       ) : null}
 
       <SessionsPanel getToken={getToken} online={online} />

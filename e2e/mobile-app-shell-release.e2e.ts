@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -49,6 +49,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname) && url.pathname !== "/api/auth/passkey/login/options") {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -57,6 +59,13 @@ async function isolate(context: BrowserContext) {
   });
 }
 
+// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
+// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
+async function searchFromLanding(page: Page, words: string): Promise<void> {
+  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
+  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+}
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
@@ -149,9 +158,33 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  const companyInput = page.getByLabel("Search companies", { exact: true });
+  await companyInput.fill(companyName);
+  // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
+  // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
+  // the value was lost, and prove the field holds it before waiting on the button.
+  if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
+  await expect(companyInput).toHaveValue(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
-  await expect(find).not.toHaveAttribute("aria-disabled", "true");
+  // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
+  // wait out those bounded calls instead of treating the button as broken at the default 15 s.
+  try {
+    await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const describedBy = button?.getAttribute("aria-describedby") ?? "";
+      const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+      return {
+        reason, inputValue: input?.value ?? null,
+        statuses: Array.from(document.querySelectorAll('[role="status"], [role="alert"]')).map(element => (element.textContent ?? "").trim()).filter(Boolean),
+        path: `${location.pathname}${location.search}`,
+      };
+    });
+    console.error("FIND_BUTTON_DISABLED", JSON.stringify(diagnostic));
+    throw error;
+  }
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
   const drawer = page.getByTestId("goal-drawer");
@@ -160,12 +193,14 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
   await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
   await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
-  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: resumePdfBuffer() });
   const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
   const { status } = await sendAsk(page);
   expectCreated(status);
   const requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
   await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+  // The released first-request sheet sits above the drawer; dismiss it before closing.
+  await dismissBothRolesPromptIfShown(page);
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   return requestId;
@@ -181,9 +216,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
-      const search = page.getByRole("searchbox").first();
-      await search.fill(companyName);
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await searchFromLanding(page, companyName);
       await expect(page).toHaveURL(/\/explore/);
       await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
@@ -343,6 +376,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await accept.click();
         // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
         const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+        await acceptStep.getByRole("radio", { name: "I know their work" }).check();
         await acceptStep.getByRole("checkbox").check();
         await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);

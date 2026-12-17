@@ -140,7 +140,13 @@ export function createGazetteer(data: GazetteerData): GazetteerIndex {
 let bundled: Promise<GazetteerIndex> | undefined;
 /** Build copies data beside the server bundle; native reads avoid browser/compiler JSON transforms. */
 export function loadGazetteer(): Promise<GazetteerIndex> {
-  bundled ??= readFile(new URL("./data/gazetteer.json", import.meta.url), "utf8")
-    .then(text => createGazetteer(JSON.parse(text)));
+  if (!bundled) {
+    const loading = readFile(new URL("./data/gazetteer.json", import.meta.url), "utf8")
+      .then(text => createGazetteer(JSON.parse(text)));
+    bundled = loading;
+    void loading.catch(() => {
+      if (bundled === loading) bundled = undefined;
+    });
+  }
   return bundled;
 }

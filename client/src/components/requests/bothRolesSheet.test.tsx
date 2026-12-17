@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // MOBILE-both-prompt (D-414 (2), packet docs/plans/MOBILE-app-flow.md): the "Where do you work now?" sheet.
-// 1. The contract (shared/bothRolesPrompt.ts): the switch ships off, the packet's words verbatim, the read's edges.
+// 1. The contract (shared/bothRolesPrompt.ts): the switch ships on (false is the rollback), the packet's words verbatim, the read's edges.
 // 2. The sheet: dialog semantics, "Not now" and Escape, the personal-inbox refusal, and the verification through the
 //    existing in-portal work-email routes (D-057) only - never the standalone referrer code login.
 // 3. The mount: only in the composer's sent state, only with the switch on and the server's yes, at most once.
@@ -62,9 +62,9 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 describe("the contract (shared/bothRolesPrompt.ts)", () => {
-  it("ships the switch off", async () => {
+  it("ships the switch on (MOBILE-both-prompt-release, D-538); false is the rollback", async () => {
     const actual = await vi.importActual<typeof import("@shared/bothRolesPrompt")>("@shared/bothRolesPrompt");
-    expect(actual.BOTH_ROLES_PROMPT).toBe(false);
+    expect(actual.BOTH_ROLES_PROMPT).toBe(true);
   });
 
   it("carries the packet's words verbatim", () => {

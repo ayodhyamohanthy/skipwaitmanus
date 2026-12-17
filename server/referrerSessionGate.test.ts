@@ -38,12 +38,26 @@ function unlistedReferrerRoutes(source: string): string[] {
 const privateSource = readFileSync(new URL("./privateReferralRoutes.ts", import.meta.url), "utf8");
 const profileSource = readFileSync(new URL("./profileRoutes.ts", import.meta.url), "utf8");
 const askInviteSource = readFileSync(new URL("./askInviteRoutes.ts", import.meta.url), "utf8");
+const requestShareSource = readFileSync(new URL("./requestShareRoutes.ts", import.meta.url), "utf8");
+const outcomeSource = readFileSync(new URL("./referralOutcomeRoutes.ts", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 
 describe("referrer action route list (§4.4 pin)", () => {
   it("gates or explicitly allowlists every route that calls a referrer action function", () => {
     expect(unlistedReferrerRoutes(privateSource)).toEqual([]);
     expect(unlistedReferrerRoutes(profileSource)).toEqual([]);
+    expect(unlistedReferrerRoutes(requestShareSource)).toEqual([]);
+    expect(unlistedReferrerRoutes(outcomeSource)).toEqual([]);
+  });
+
+  it("keeps the outcome routes off the blanket referrer gate: proof is actor-specific so seekers keep their path", () => {
+    expect(routesOf(outcomeSource).map(route => `${route.method} ${route.path}`)).toEqual(expect.arrayContaining([
+      "get /api/company-referrals/:id/outcomes",
+      "put /api/company-referrals/:id/outcomes",
+      "get /api/companies/:slug/outcomes",
+    ]));
+    expect(REFERRER_ACTION_ROUTES.some(route => route.path.includes("/outcomes"))).toBe(false);
+    expect(REFERRER_GATE_ALLOWLIST.some(route => route.path.includes("/outcomes"))).toBe(false);
   });
 
   it("fails for a new referrer route that is on neither list", () => {
@@ -52,7 +66,7 @@ describe("referrer action route list (§4.4 pin)", () => {
   });
 
   it("names each listed route exactly as the router registers it, and every allowlist entry has a reason", () => {
-    const registered = new Set([...routesOf(privateSource), ...routesOf(profileSource), ...routesOf(askInviteSource)].map(route => `${route.method} ${route.path}`));
+    const registered = new Set([...routesOf(privateSource), ...routesOf(profileSource), ...routesOf(askInviteSource), ...routesOf(requestShareSource)].map(route => `${route.method} ${route.path}`));
     for (const route of [...REFERRER_ACTION_ROUTES, ...REFERRER_GATE_ALLOWLIST]) expect(registered.has(`${route.method} ${route.path}`), `${route.method} ${route.path}`).toBe(true);
     for (const entry of REFERRER_GATE_ALLOWLIST) expect(entry.reason.length).toBeGreaterThan(10);
     expect(REFERRER_ACTION_ROUTES.map(route => `${route.method} ${route.path}`)).toEqual(expect.arrayContaining([
@@ -81,6 +95,7 @@ describe("referrer action route list (§4.4 pin)", () => {
       "get /api/referrer-impact/me",
       "get /api/referrer/impact-summary",
       "get /api/referrer/home-bundle",
+      "post /api/request-shares/:token/resolve",
     ]));
   });
 

@@ -101,9 +101,29 @@ describe("GET /api/companies/:slug/jobs (D-174-job-catalog)", () => {
     companyJobsResponseSchema.parse(res.body);
     expect(res.body.completeness).toBe("complete");
     expect(res.body.jobs).toHaveLength(2);
-    expect(res.body.facets.locations).toMatchObject({ Bengaluru: 1, Remote: 1 });
+    expect(res.body.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 1, Remote: 1 });
     expect(res.body.facets.functions).toMatchObject({ Engineering: 1, Design: 1 });
     expect(res.body.source.boardToken).toBe("acme");
+  });
+
+  it("FIRSTVISIT-location-facets: one location option per place, counted as choosing it filters, never a placeholder", async () => {
+    const { app } = appWith({}, [
+      jobRow({ locations: ["Dublin, IE"] }),
+      jobRow({ id: 2, externalId: "2", locations: ["Dublin, Ireland", "LOCATION"] }),
+      jobRow({ id: 3, externalId: "3", locations: ["LOCATION"] }),
+      jobRow({ id: 4, externalId: "4", locations: ["Bangalore, India", "Bengaluru"] }),
+    ]);
+    const res = await request(app).get("/api/companies/acme/jobs");
+    expect(res.status).toBe(200);
+    companyJobsResponseSchema.parse(res.body);
+    const options = Object.entries(res.body.facets.locations as Record<string, number>);
+    expect(options.some(([label]) => /location/i.test(label))).toBe(false);
+    const dublin = options.filter(([label]) => label.startsWith("Dublin"));
+    expect(dublin).toHaveLength(1);
+    expect(dublin[0]?.[1]).toBe(2);
+    expect(options.filter(([label]) => label.startsWith("Bengaluru"))).toEqual([["Bengaluru, Karnataka, India", 1]]);
+    const chosen = await request(app).get("/api/companies/acme/jobs").query({ location: dublin[0]?.[0] });
+    expect(chosen.body.jobs.map((job: { id: number }) => job.id).sort()).toEqual([1, 2]);
   });
 
   it("a closed job leaves the API", async () => {

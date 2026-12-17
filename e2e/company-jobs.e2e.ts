@@ -11,6 +11,13 @@ const COMPANY: PublicCompany = {
   slug: "example-works", name: "Example Works", initials: "EW", industry: "Technology",
   location: "Remote", functions: ["Engineering"], blurb: "Synthetic careers-list browser fixture.", domains: ["example.com"],
 };
+const MEANWHILE = {
+  companies: [{
+    slug: "northstar-labs", name: "Northstar Labs",
+    jobs: [{ id: 801, title: "Staff Backend Engineer", locations: ["Remote"], applyUrl: "https://careers.northstar.example/jobs/staff-backend-engineer" }],
+    syncedAt: "2026-11-20T12:00:00.000Z",
+  }],
+};
 const CATALOG: CompanyJobsResponse = {
   jobs: [
     { id: 701, companyId: 7, sourceId: 3, externalId: "platform-1", title: "Senior Platform Engineer", rawLocation: "Bengaluru · Remote", locations: ["Bengaluru", "Remote"], workMode: "hybrid", department: "Platform", jobFunction: "Engineering", level: 5, applyUrl: "https://careers.example.com/platform-engineer", snippet: "Build reliable infrastructure and developer tooling for product teams.", publishedAt: "2026-11-19T09:00:00.000Z" },
@@ -30,6 +37,15 @@ test.beforeAll(async () => {
       name: "synthetic-company-jobs-preview",
       enforce: "pre",
       transform(code, id) {
+        if (id.split("?")[0].endsWith("/shared/companySeo.ts")) {
+          // This preview exercises the pre-SEO directory door (the rollback path); the
+          // released switch is on, so turn it off here only, like the jobs switch below.
+          const offSwitch = "export const COMPANY_SEO_ENABLED = false;";
+          const onSwitch = "export const COMPANY_SEO_ENABLED = true;";
+          if (code.includes(offSwitch)) return;
+          if (!code.includes(onSwitch)) throw new Error("Company SEO switch not found in shared/companySeo.ts for this legacy-door preview");
+          return { code: code.replace(onSwitch, offSwitch), map: null };
+        }
         if (!id.split("?")[0].endsWith("/pages/explore/companyJobsApi.ts")) return;
         // The preview always runs with the jobs list on. Since the D-394 release the shipped switch is already on;
         // before it, the preview turned it on here. Any other form of the switch is a contract change: fail loudly.
@@ -69,10 +85,16 @@ for (const width of [1280, 390]) {
         return json({ error: "Synthetic browse must not write" }, 405);
       }
       if (url.pathname === "/api/trpc/auth.me") return json([{ result: { data: { json: null } } }]);
+      if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
       if (url.pathname === "/api/companies/example-works") return json({ company: { ...COMPANY, ...(presence ? { referrerPresence: presence } : {}) } });
       if (url.pathname === "/api/companies/example-works/jobs") return failJobs ? json({ error: "Synthetic unavailable source" }, 503) : json(catalog);
+      // D-538 SEEKER-meanwhile-release: the company page asks for similar covered companies in the waiting state; one synthetic covered company answers.
+      if (url.pathname === "/api/companies/example-works/similar") return json(MEANWHILE);
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
+      // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
+      if (url.pathname === "/api/locations/default") return json({ place: null });
+      if (url.pathname === "/api/careers-site") return json({ company: { name: COMPANY.name, domain: COMPANY.domains[0] ?? "example.com" }, careersUrl: null, checkedAt: null });
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });
@@ -110,6 +132,17 @@ for (const width of [1280, 390]) {
     await expect(section.getByTestId("company-jobs-waiting-explainer")).toBeVisible();
     await expect(section.getByRole("button", { name: "Copy company link" })).toBeVisible();
     await expect(section.getByRole("heading", { name: "Senior Platform Engineer" })).toBeVisible();
+    // D-538: Meanwhile shows the server's covered company and open job as real, named, 44px links with no number or employee field.
+    const meanwhile = section.getByRole("region", { name: "Meanwhile" });
+    await expect(meanwhile).toBeVisible();
+    const alternative = meanwhile.getByRole("link", { name: "Northstar Labs", exact: true });
+    await expect(alternative).toHaveAttribute("href", "/explore/northstar-labs");
+    const alternativeJob = meanwhile.getByRole("link", { name: "Staff Backend Engineer, Remote (opens in a new tab)", exact: true });
+    await expect(alternativeJob).toHaveAttribute("href", "https://careers.northstar.example/jobs/staff-backend-engineer");
+    await expect(alternativeJob).toHaveAttribute("rel", "noopener noreferrer");
+    expect(await meanwhile.innerText()).not.toMatch(/\d/);
+    for (const link of [alternative, alternativeJob]) expect((await link.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44);
+    expect(await section.evaluate(element => element.scrollWidth > element.clientWidth)).toBe(false);
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-none-${width}.png`) });
 
     presence = undefined;
@@ -133,7 +166,7 @@ for (const width of [1280, 390]) {
 
     catalog = { ...CATALOG, jobs: [], source: null, completeness: "unavailable" };
     await page.reload();
-    await expect(section.getByText(/We can’t list careers-site jobs right now/)).toBeVisible();
+    await expect(section.getByText(/No listed jobs we can read yet for Example Works/)).toBeVisible();
     await expect(section.getByRole("button", { name: "Paste a job link" })).toBeVisible();
     await section.screenshot({ path: testInfo.outputPath(`company-jobs-unavailable-${width}.png`) });
 

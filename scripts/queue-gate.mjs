@@ -6,7 +6,7 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { bugIssueBranch, eligibleBugIssue, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranch, eligibleBugIssue, isDocumentPath, slugOf } from "./nextTaskCore.mjs";
 import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
@@ -36,14 +36,6 @@ function knownTaskList(tasks) {
   );
 }
 
-function isDocumentPath(path) {
-  if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
-  if (path === ASSIGNMENTS) return true;
-  if (path.endsWith(".md") && !path.includes("/")) return true;
-  if (!path.startsWith(".github/")) return false;
-  const underGithub = path.slice(".github/".length);
-  return underGithub.endsWith(".md") && !underGithub.includes("/");
-}
 
 const bugBranchNumber = branch => /^agent\/bug\/([1-9][0-9]*)-[a-z0-9.-]+$/.exec(branch ?? "")?.[1] ?? null;
 const closingReference = (text, number) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*(?:[: ]\\s*)?#${number}\\b`, "i").test(String(text ?? ""));

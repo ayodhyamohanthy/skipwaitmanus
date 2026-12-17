@@ -8,6 +8,8 @@ import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 export const ADMIN_DOORS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin-review", label: "Review queue" },
+  { href: "/admin/feedback", label: "Feedback" },
+  { href: "/admin/open-referrals", label: "Open to referrals" },
 ] as const;
 
 export type AdminDoor = (typeof ADMIN_DOORS)[number]["href"];
@@ -16,7 +18,7 @@ export function AdminGoalFrame({ screen, current, children }: { screen: string; 
   return (
     <div data-skipwait-screen={screen} data-goal-page="admin" className="g-scope min-h-dvh bg-g-canvas font-g-sans text-g-body text-g-ink">
       <header className="border-b border-g-hairline bg-g-surface">
-        <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-4 px-4 gdesk:px-5">
+        <div className="mx-auto flex min-h-14 max-w-6xl flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-2 gdesk:px-5">
           <div className="flex min-w-0 items-center gap-3">
             <a href="/" aria-label="skipwait.me home" className="inline-flex shrink-0 items-center"><GoalBrandMark /></a>
             <span className="truncate text-g-meta text-g-ink-3 max-gdesk:hidden">Internal operations</span>

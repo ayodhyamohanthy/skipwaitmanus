@@ -40,7 +40,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); fullDescription.on = false; });
 
 describe("jobs-results viewport layout regressions", () => {
-  it("keeps all five filters out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
+  it("keeps all filters out of the initial phone list and discloses them in an accessible quiet dialog", async () => {
     const user = userEvent.setup(); mount();
     await screen.findByRole("list", { name: "Job results" });
     expect(screen.queryByRole("combobox")).toBeNull();
@@ -48,7 +48,9 @@ describe("jobs-results viewport layout regressions", () => {
     await user.click(trigger);
     const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
     expect(dialog.getAttribute("aria-modal")).toBe("true");
-    expect(within(dialog).getAllByRole("combobox")).toHaveLength(5);
+    expect(within(dialog).getAllByRole("combobox")).toHaveLength(8);
+    expect(within(dialog).getAllByRole("checkbox")).toHaveLength(2);
+    expect(within(dialog).getByRole("button", { name: /^Company/ })).toBeTruthy();
     const location = within(dialog).getByRole("combobox", { name: "Location" });
     expect(location.getAttribute("aria-autocomplete")).toBe("list");
     fireEvent.change(location, { target: { value: "London" } });
@@ -75,10 +77,55 @@ describe("jobs-results viewport layout regressions", () => {
     expect(screen.getByRole("button", { name: /^Filters/ }).textContent).not.toMatch(/\d/);
   });
 
-  it("keeps the desktop five-filter row expanded rather than adding a second filter surface", async () => {
+  it("keeps the desktop filter row expanded rather than adding a second filter surface", async () => {
     desktop = true; mount(); await screen.findByRole("list", { name: "Job results" });
-    expect(screen.getAllByRole("combobox")).toHaveLength(5);
+    expect(screen.getAllByRole("combobox")).toHaveLength(8);
+    expect(screen.getAllByRole("checkbox")).toHaveLength(2);
+    expect(screen.getByRole("button", { name: /^Company/ })).toBeTruthy();
     expect(screen.queryByRole("button", { name: /^Filters/ })).toBeNull();
+  });
+
+  it("puts employment type, industry, posted salary and verified referrer in the URL with their disjunctive counts (JOBS-filters-more)", async () => {
+    const user = userEvent.setup(); mount(); await screen.findByRole("list", { name: "Job results" });
+    await user.click(screen.getByRole("button", { name: /^Filters/ }));
+    const dialog = screen.getByRole("dialog", { name: "Filter jobs" });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Employment type" }), { target: { value: "full_time" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("employmentType")).toBe("full_time"));
+    await within(dialog).findByRole("option", { name: "Technology (12)" });
+    fireEvent.change(within(dialog).getByRole("combobox", { name: "Industry" }), { target: { value: "Technology" } });
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("industry")).toBe("Technology"));
+    expect(await within(dialog).findByRole("option", { name: "Technology (12)" })).toBeTruthy();
+    expect(await within(dialog).findByRole("option", { name: "Full-time (11)" })).toBeTruthy();
+    const salary = within(dialog).getByRole("checkbox", { name: "Posted salary" });
+    const referrer = within(dialog).getByRole("checkbox", { name: "Has a verified referrer" });
+    expect(salary.parentElement?.textContent).toContain("8");
+    expect(referrer.parentElement?.textContent).toContain("3");
+    await user.click(salary);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("postedSalary")).toBe("posted"));
+    await user.click(referrer);
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get("referrer")).toBe("verified"));
+    expect((within(dialog).getByRole("checkbox", { name: "Posted salary" }) as HTMLInputElement).checked).toBe(true);
+    expect((within(dialog).getByRole("checkbox", { name: "Has a verified referrer" }) as HTMLInputElement).checked).toBe(true);
+    expect(within(dialog).getByText(/Posted salary is shown only where the posting states it; it is never estimated\./)).toBeTruthy();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Reset filters" }));
+    await waitFor(() => expect(window.location.search).toBe(""));
+  });
+
+  it("shows posted salary and employment type only where the posting states them, labelled Posted salary (JOBS-filters-more)", async () => {
+    desktop = true;
+    const stated = resultJob(1, { employmentType: "full_time", postedSalary: { min: 100000, max: 140000, currency: "USD", period: "year" } });
+    vi.stubGlobal("fetch", vi.fn(async () => jsonResponse(resultPage({ jobs: [stated], total: 1 }))));
+    window.history.replaceState(null, "", "/jobs?job=1");
+    render(<QueryClientProvider client={client}><JobsResultsPage /></QueryClientProvider>);
+    await screen.findByRole("list", { name: "Job results" });
+    expect(screen.getAllByText("Posted salary: USD 100,000–140,000 per year").length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Full-time/).length).toBeGreaterThan(0);
+  });
+
+  it("shows no salary label or employment type when the posting states neither", async () => {
+    desktop = true; mount(); const list = await screen.findByRole("list", { name: "Job results" });
+    expect(within(list).queryByText(/Posted salary:/)).toBeNull();
+    expect(within(list).queryByText(/Full-time|Part-time|Contract|Temporary|Internship/)).toBeNull();
   });
 
   it("keeps the phone request dock outside the bounded, independently scrolling long-title/summary content", async () => {

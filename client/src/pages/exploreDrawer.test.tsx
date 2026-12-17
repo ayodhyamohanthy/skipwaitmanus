@@ -10,6 +10,11 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 // D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
 // no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../../../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
@@ -162,7 +167,7 @@ describe("ask drawer", () => {
     expect(within(drawer).getByRole("button", { name: "Send referral request" })).toBeTruthy();
   });
 
-  it("reads the job link honestly: another employer is an error, Wipro's own site passes, a job board is confirmed on send", async () => {
+  it("reads the job link honestly: another employer is an error, Wipro's own site passes, and hosted-board ownership is checked before request creation", async () => {
     stub();
     const drawer = await openWipro();
     fillLink(drawer, "https://careers.acme.com/jobs/senior-designer");
@@ -172,7 +177,7 @@ describe("ask drawer", () => {
     expect(within(drawer).getByText("Matches Wipro’s careers site")).toBeTruthy();
     expect(within(drawer).getByText("Wipro · Product Designer")).toBeTruthy();
     fillLink(drawer, "https://www.linkedin.com/jobs/view/4446365088");
-    expect(within(drawer).getByText("We’ll confirm it’s a Wipro role when you send.")).toBeTruthy();
+    expect(within(drawer).getByText("We’ll check whether this job link belongs to a Wipro role before creating your request.")).toBeTruthy();
   });
 
   it("sends the live ask contract and reports the sent ask truthfully", async () => {

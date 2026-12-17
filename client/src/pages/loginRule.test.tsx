@@ -9,8 +9,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import SignIn from "./SignIn";
+import { REFERRER_PASSKEY_SIGNIN_ENABLED } from "@shared/referrerPasskeys";
 import { SEEKER_SOCIAL, seekerSocialUrl } from "@/components/SeekerSignIn";
 import { referrerSignInHref, safeReturnTo } from "@/lib/referrerSignIn";
+import { createDevicePromptStorage, type DevicePromptStorageLike } from "@/components/auth/devicePromptStorage";
+import { maybeRunDeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -129,18 +132,76 @@ describe("login rule: referrer", () => {
     expect(document.querySelector("input[type=password]")).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
     expect(screen.queryByRole("link", { name: /Forgot password/ })).toBeNull();
-    for (const file of ["pages/ReferrerSetup.tsx", "pages/ReferrerHome.tsx", "pages/ReferrerImpact.tsx", "pages/Verify.tsx", "pages/Referrer.tsx", "pages/MyCompanyInbox.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "lib/referrerSignIn.ts", "pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "pages/goal/sign-in/GoalReferrerCodeForm.tsx"]) {
+    for (const file of ["pages/ReferrerSetup.tsx", "pages/ReferrerHome.tsx", "pages/ReferrerImpact.tsx", "pages/Verify.tsx", "pages/Referrer.tsx", "pages/MyCompanyInbox.tsx", "pages/ReferDoor.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx", "lib/referrerSignIn.ts", "pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "pages/goal/sign-in/GoalReferrerCodeForm.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/\/api\/auth\/password|type="password"|forgot-password/);
     }
   });
 
   it("no referrer-facing page opens the full AuthKit sign-in (SignInButton / openSignIn)", () => {
-    for (const file of ["ReferrerSetup", "ReferrerHome", "ReferrerImpact", "Verify", "Referrer", "MyCompanyInbox"]) {
+    for (const file of ["ReferrerSetup", "ReferrerHome", "ReferrerImpact", "Verify", "Referrer", "MyCompanyInbox", "ReferDoor"]) {
       const source = readFileSync(`client/src/pages/${file}.tsx`, "utf8");
       expect(source, `${file}.tsx must use referrerSignInHref / the OTP dialog`).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
     }
+    // REFER-door (D-511): the door adds no second way in - its one commit is the existing
+    // work-email sign-in, and its components never reach a personal, social or password route.
+    for (const file of ["pages/ReferDoor.tsx", "components/refer/PolicyCheck.tsx", "components/refer/RequestArt.tsx", "components/refer/ReferDoorBand.tsx", "components/refer/MeritArt.tsx"]) {
+      expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
+    }
+    expect(readFileSync("client/src/components/refer/PolicyCheck.tsx", "utf8")).toContain("referrerSignInHref");
     for (const file of ["pages/goal/referrer/GoalReferrer.tsx", "pages/goal/referrer/GoalReferrerImpact.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx", "components/referrer/ReferrerSignInDialog.tsx", "components/ReferrerOtpSignIn.tsx"]) {
       expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/SignInButton|openSignIn|auth\/workos/);
+    }
+  });
+
+  // D-510 (owner, Dec 10 2026): no Google One Tap, FedCM sheet or personal-account prompt on any referrer surface.
+  it("D-510: Google One Tap and FedCM are seeker-only, never on a referrer surface", async () => {
+    const sources = (readdirSync("client/src", { recursive: true }) as string[])
+      .filter(file => /\.(ts|tsx)$/.test(file) && !/\.test\.(ts|tsx)$/.test(file))
+      .map(file => ({ file: file.split("\\").join("/"), source: readFileSync(`client/src/${file}`, "utf8") }));
+    for (const { file, source } of sources) {
+      if (/google\.accounts\.id|use_fedcm_for_prompt|accounts\.google\.com\/gsi\/client/.test(source)) {
+        expect(file, "Google One Tap / FedCM belongs only in the device-prompt coordinator").toBe("components/auth/DeviceAutoPrompt.tsx");
+      }
+    }
+    const memory = (): DevicePromptStorageLike => { const entries = new Map<string, string>(); return { getItem: key => entries.get(key) ?? null, setItem: (key, value) => { entries.set(key, value); } }; };
+    for (const input of [
+      { pathname: "/refer", search: "", activeIntent: undefined },
+      { pathname: "/referrer-home", search: "", activeIntent: undefined },
+      { pathname: "/sign-in", search: "?intent=referrer", activeIntent: undefined },
+      { pathname: "/sign-in", search: "", activeIntent: "referrer" as const },
+    ]) {
+      const runGoogle = vi.fn(async () => {});
+      const storage = createDevicePromptStorage({ sessionStorage: memory(), localStorage: memory() });
+      const result = await maybeRunDeviceAutoPrompt({
+        authLoaded: true, signedIn: false, requestInProgress: false, origin: "https://skipwait.me", now: Date.UTC(2026, 11, 15),
+        ...input, storage, enabled: async () => true, runGoogle,
+      });
+      expect(result).toBe("attempted");
+      expect(runGoogle).not.toHaveBeenCalled();
+    }
+  });
+
+  // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer
+  // passkey signs into the work-email account only, is enrolled only in a work-email-code
+  // session, and its sign-in/management use referrer-only routes, never the seeker ones.
+  it("D-408: referrer passkeys stay work-email-only and on referrer routes, with the switch off until release", () => {
+    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
+    window.history.replaceState({}, "", "/sign-in?intent=referrer");
+    render(<SignIn />);
+    // Referrer surfaces never show a personal email, social login or password option; a passkey
+    // control may appear only when the switch and availability are on.
+    expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
+    expect(document.querySelector("input[type=password]")).toBeNull();
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
+    for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
+      expect(referrerPasskey).toContain(route);
+    }
+    // The referrer module never calls a seeker passkey route.
+    expect(referrerPasskey).not.toMatch(/["'`]\/api\/auth\/passkey\/(login|register|list|revoke|availability)/);
+    // Referrer surfaces never offer a password or social provider as a new method.
+    for (const file of ["pages/goal/sign-in/GoalReferrerCodeForm.tsx", "pages/goal/referrer/GoalOtpSignIn.tsx"]) {
+      expect(readFileSync(`client/src/${file}`, "utf8"), file).not.toMatch(/Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/);
     }
   });
 });

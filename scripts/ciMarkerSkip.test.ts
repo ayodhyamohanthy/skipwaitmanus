@@ -62,7 +62,7 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 /** GATE-release-captures: the non-required planner (job key `capture-plan`) and its capture matrix (job key `capture`). */
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
-const CI_JOBS = [...REQUIRED_JOBS, SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /** The event-count claim, byte for byte: only ever an input to the classifier. */
@@ -241,7 +241,9 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n");
+    // Issue #2804: superseded runs are cancelled on pull-request refs only. Each main commit gets its own group and is
+    // never cancelled, so a busy main still produces green commits for the release gate (require-green-release).
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
@@ -293,6 +295,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(SHARD_JOB).toContain(`/${SHARD_COUNT})`);
   });
 
+  it("keeps each shard's frozen install isolated from the shared pnpm cache", () => {
+    expect(jobBlock(SHARD_JOB)).not.toMatch(/^\s*cache:\s*["']?pnpm\b/m);
+  });
+
   it("each shard runs its slice of the full suite, and nothing is excluded", () => {
     const vitest = stepNamed(SHARD_JOB, "Vitest");
     expect(vitest).toContain(`run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);
@@ -306,6 +312,26 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // The one vitest command in the file is the shard command, with nothing after it.
     const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
     expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`]);
+  });
+
+  it("runs the careers-site audit harness only in substantive shard 1 after install", () => {
+    const block = jobBlock(SHARD_JOB);
+    const install = stepNamed(SHARD_JOB, "Install dependencies");
+    const audit = stepNamed(SHARD_JOB, "Careers-site audit harness");
+    const vitest = stepNamed(SHARD_JOB, "Vitest");
+    const command = "pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(audit.split("\n").filter((line) => /^\s+run:/.test(line))).toEqual([`        run: ${command}`]);
+    expect(audit.split("\n").filter((line) => /^\s+if:/.test(line))).toEqual([
+      "        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}",
+    ]);
+    expect(audit).not.toContain("continue-on-error");
+    expect(block.indexOf(install)).toBeLessThan(block.indexOf(audit));
+    expect(block.indexOf(audit)).toBeLessThan(block.indexOf(vitest));
+    expect(ci.split("\n").filter((line) => line.includes(command))).toEqual([`        run: ${command}`]);
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
@@ -342,12 +368,40 @@ describe("D-351: three unit-test shards under the one required check", () => {
 // required checks, start only for a pull request that releases a surface, and
 // change nothing about the required jobs.
 describe("GATE-release-captures: non-required release captures", () => {
+  // This deterministic test's source path is not an input from either capture job.
+  function captureJobInputs(block: string): string {
+    return block.replaceAll("design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts", "[audit-test-source]");
+  }
+
+  it("admits only the exact audit source path while still detecting capture-job inputs", () => {
+    const run = "run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(captureJobInputs(run)).toBe("run: pnpm tsx --test [audit-test-source]");
+    expect(captureJobInputs(run)).not.toMatch(/capture/i);
+    for (const input of [
+      "needs.capture-plan.outputs.matrix",
+      "needs.capture.result",
+      "${{ needs['capture'].outputs.matrix }}",
+      "${{ needs['capture-plan'].outputs.capture }}",
+      "needs: capture",
+      "needs: [capture-plan]",
+      "with:\n  capture: true",
+      "CAPTURE_OUTPUT: ${{ steps.plan.outputs.capture }}",
+      "DEPENDENCIES: capture-plan",
+      "run: node scripts/release-captures.mjs plan",
+      "design/goal-ui/captures/search-careers-site-release/another.test.ts",
+      "design/goal-ui/captures/another/sandbox-audit.test.ts",
+    ]) {
+      // Include the permitted path too: normalization must retain all other inputs.
+      expect(captureJobInputs(`${run}\n${input}`), input).toMatch(/capture/i);
+    }
+  });
+
   it("no required job, shard or aggregate reads the capture jobs", () => {
     for (const job of [...REQUIRED_JOBS, SHARD_JOB]) {
-      const runnable = jobBlock(job)
+      const runnable = captureJobInputs(jobBlock(job)
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
-        .join("\n");
+        .join("\n"));
       expect(runnable, `${job} must not read the capture jobs`).not.toMatch(/capture/i);
     }
     expect(REQUIRED_JOBS).not.toContain(CAPTURE_PLAN_JOB);
@@ -419,7 +473,7 @@ describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
         }
       }
     }
-    // ci.yml e2e + capture, six Live QA jobs, Release verify and the banded test-card QA.
-    expect(playwrightJobs).toBe(10);
+    // ci.yml e2e + capture, eleven Live QA jobs (privacy, employer, safety joined; AGENT-release agent proof added), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(15);
   });
 });

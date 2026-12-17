@@ -2,14 +2,16 @@
 // top bar + bottom bar on phones. Nothing here fetches: credits, verification, menu and
 // optional feature slots (Offer, Feedback, Warm Paths, Agents) arrive as props.
 import { ArrowLeft, Bell } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { applyShellTitle, seoTitleVersion } from "@/lib/seo";
 import { BetaBadge } from "@/components/BetaNotice";
 import { GOAL_NAV, GOAL_SIDEBAR_EXTRAS, goalNavFor, type GoalNavId } from "./nav";
 import { GoalMoreMenu } from "./GoalMoreMenu";
 import { GoalNum } from "./GoalNum";
 import { GoalButton } from "./GoalButton";
+import { SignedInAs, type SignedInIdentity } from "./SignedInAs";
 import { useMobileAppShell } from "./mobileAppShell";
 
 export type GoalShellCredits =
@@ -25,7 +27,10 @@ export type GoalShellProps = {
   credits: GoalShellCredits;
   /** D-467: false marks a referrer surface and hides the seeker allowance. */
   referralCountLinked?: boolean;
-  account: { initials: string; menu?: ReactNode };
+  /** D-493: optional identity line beside the desktop sidebar avatar; phone keeps the avatar alone. */
+  account: { initials: string; menu?: ReactNode; identity?: SignedInIdentity | null };
+  /** D-493: one-time first-landing welcome line, mounted at the top of the content column. */
+  welcome?: ReactNode;
   languagePicker?: ReactNode;
   alertsHref: string;
   /** Designer review (W0): signed-out visitors get no bell — /alerts is a dead end without sign-in. */
@@ -140,7 +145,8 @@ function AccountSlot({ account, variant }: { account: GoalShellProps["account"];
   if (variant !== "sidebar") return inner;
   if (!account.menu && !account.initials) return null;
   return (
-    <div className="flex w-full items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+    <div className="flex w-full min-w-0 items-center gap-2 rounded-g-tile border border-g-hairline bg-g-surface px-2.5 py-2">
+      {account.identity ? <SignedInAs {...account.identity} /> : null}
       {inner}
     </div>
   );
@@ -153,6 +159,7 @@ export function GoalShell({
   credits,
   referralCountLinked = true,
   account,
+  welcome,
   languagePicker,
   alertsHref,
   showAlerts = true,
@@ -188,6 +195,16 @@ export function GoalShell({
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
+  // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
+  // that calls applySeo/applyPageTitle sets its own title; when it did not, the
+  // shell's page name is the fallback. The version is captured during this
+  // render, before children's effects run, so a title written in the same
+  // commit wins.
+  const versionAtRender = useRef(0);
+  versionAtRender.current = seoTitleVersion();
+  useEffect(() => {
+    applyShellTitle(pageTitle, versionAtRender.current);
+  }, [pageTitle]);
   return (
     <div
       data-testid="goal-shell"
@@ -277,7 +294,8 @@ export function GoalShell({
           {/* A detail screen's back arrow takes this door's place, so the bar fits a 320 px phone; every tab keeps it. */}
           {!verifiedReferrer && !app.backHref ? <GiveReferralLink href={giveReferralHref} variant="bar" /> : null}
         </span>
-        <h1 className="max-gdesk:hidden text-g-meta text-g-ink-3">{pageTitle}</h1>
+        {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
+        <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
           {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
@@ -297,6 +315,7 @@ export function GoalShell({
           rows and land in an implicit 4th row below a blank viewport. */}
       <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">
         {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
+        {welcome}
         {children}
       </main>
 

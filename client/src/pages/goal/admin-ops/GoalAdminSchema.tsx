@@ -13,11 +13,13 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readSchemaReconcile, runSchemaReconcile } from "./adminOpsApi";
 import { OpsPanel } from "./goalOpsParts";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Reconcile the database schema." } as const;
 const BODY = "Runs the fixed, allowlisted ALTER/CREATE statements the app expects (missing columns and B2B tables). Only statements still missing are executed — the run is idempotent and safe to repeat. No free-form SQL can be submitted here.";
 
 export default function GoalAdminSchema() {
+  useGoalPageTitle("adminSchema");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();

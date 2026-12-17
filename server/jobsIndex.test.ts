@@ -232,12 +232,16 @@ describe("D-424 (3) board proof", () => {
       source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
   });
 
-  it("keeps the live sweep on Greenhouse, Ashby and Lever while BOARD_DISCOVERY_ENABLED is off (D-504)", async () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
-    const { io, urls } = fakeIo({ "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
-      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } });
-    expect(await createBoardProof({ io })(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
-    const hosts = new Set(urls.map(url => new URL(url).hostname));
+  it("adds the four permitted providers by default once released, and keeps the three-provider rollback (D-504)", async () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
+    const workable = { "https://apply.workable.com/api/v1/widget/accounts/acme": { json: { ok: true, bytes: 1,
+      payload: { name: "Acme Robotics", jobs: [{ shortcode: "one", title: "Engineer", url: "https://careers.acme.com/one" }] } } } };
+    const released = fakeIo(workable);
+    expect(await createBoardProof({ io: released.io })(company, { nameTrusted: false })).toEqual({ state: "listed",
+      source: { provider: "workable", boardUrl: "https://apply.workable.com/acme/" }, name: "Acme Robotics", proof: "domain" });
+    const rolledBack = fakeIo(workable);
+    expect(await createBoardProof({ io: rolledBack.io, discoveryProviders: false })(company, { nameTrusted: false })).toEqual({ state: "none", source: null });
+    const hosts = new Set(rolledBack.urls.map(url => new URL(url).hostname));
     expect(Array.from(hosts).some(host => /workable|personio|teamtailor|recruitee/.test(host))).toBe(false);
     expect(Array.from(hosts)).toEqual(expect.arrayContaining(["boards-api.greenhouse.io", "api.ashbyhq.com", "api.lever.co"]));
   });
@@ -278,7 +282,7 @@ describe("MySQL jobs-index store", () => {
     await expect(store.registerSource(registration())).resolves.toBe("added");
     await expect(store.registerSource(registration())).resolves.toBe("already_indexed");
 
-    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: expect.stringMatching(/^acme-com-[a-f0-9]{16}$/) })]);
+    expect(fixture.rows(companies)).toEqual([expect.objectContaining({ name: "Acme", status: "listed", slug: "acme" })]);
     expect(fixture.rows(companyDomains)).toEqual([expect.objectContaining({ companyId: 1, domain: "acme.com", isPrimary: true })]);
     expect(fixture.rows(companyJobSources)).toEqual([expect.objectContaining({ companyId: 1, provider: "greenhouse", boardToken: "acme", status: "verified", verifiedAt: T, evidenceUrl: source.evidenceUrl })]);
     expect(fixture.rows(operationalActivityLogs)).toEqual([

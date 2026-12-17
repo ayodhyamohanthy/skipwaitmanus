@@ -10,6 +10,7 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, useOnlineStat
 import { useCompanyDirectory } from "@/lib/companyDirectory";
 import { WARM_CSV_MAX_BYTES, matchWarmConnections, parseLinkedInConnectionsInBrowser, type WarmCompanyMatch, type WarmConnection } from "@shared/warmPathFinder";
 import { OWN_DOMAINS_ERROR, useOwnEmployerDomains, useWaitingDomains, waitingSlugsFor, warmMessage } from "./warmPathsData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See who you already know at companies on SkipWait." } as const;
 const TOO_LARGE = "Choose a Connections.csv file no larger than 5 MB.";
@@ -71,6 +72,7 @@ function CompanyCard({ match, origin }: { match: WarmCompanyMatch; origin: strin
 }
 
 export default function GoalWarmPaths() {
+  useGoalPageTitle("warmPaths");
   const { isLoaded, isSignedIn } = useAuth();
   const online = useOnlineStatus();
   const directory = useCompanyDirectory();

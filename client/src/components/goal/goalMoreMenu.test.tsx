@@ -14,7 +14,7 @@ describe("GoalMoreMenu (W0)", () => {
     expect(screen.getAllByRole("button", { name: "More" })).toHaveLength(2);
   });
 
-  it("opens upward with the four disclosure rows and closes on Escape", () => {
+  it("opens upward with the four disclosure rows plus Give Feedback and closes on Escape", () => {
     render(<GoalMoreMenu variant="rail" />);
     const button = screen.getByRole("button", { name: "More" });
     expect(button.getAttribute("aria-expanded")).toBe("false");
@@ -23,10 +23,17 @@ describe("GoalMoreMenu (W0)", () => {
     const menu = screen.getByRole("menu", { name: "More" });
     expect(menu.className).toContain("bottom-full");
     const rows = screen.getAllByRole("menuitem");
-    expect(rows.map(row => row.textContent)).toEqual(["Help & safety", "Terms", "Privacy", "Support"]);
-    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/help", "/terms", "/privacy", "/support"]);
+    expect(rows.map(row => row.textContent)).toEqual(["Help & safety", "Terms", "Privacy", "Support", "Give Feedback"]);
+    expect(rows.map(row => row.getAttribute("href"))).toEqual(["/help", "/terms", "/privacy", "/support", null]);
     fireEvent.keyDown(document, { key: "Escape" });
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("keeps the four disclosure rows unchanged when feedbackEnabled is false (rollback)", () => {
+    render(<GoalMoreMenu variant="rail" feedbackEnabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const rows = screen.getAllByRole("menuitem");
+    expect(rows.map(row => row.textContent)).toEqual(["Help & safety", "Terms", "Privacy", "Support"]);
   });
 
   it("closes on an outside pointer and never on a click inside the card", () => {
@@ -36,6 +43,17 @@ describe("GoalMoreMenu (W0)", () => {
     expect(screen.queryByRole("menu")).not.toBeNull();
     fireEvent.pointerDown(screen.getByRole("button", { name: "elsewhere" }));
     expect(screen.queryByRole("menu")).toBeNull();
+  });
+
+  it("adds the permanent Turn on notifications entry to the phone menu only (D-489)", () => {
+    render(<GoalMoreMenu variant="bar" feedbackEnabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const entry = screen.getByRole("menuitem", { name: "Turn on notifications" });
+    expect(entry.getAttribute("href")).toBe("/settings?section=notifications");
+    cleanup();
+    render(<GoalMoreMenu variant="rail" feedbackEnabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menuitem", { name: "Turn on notifications" })).toBeNull();
   });
 
   it("reveals Give Feedback item only when feedbackEnabled is true", () => {

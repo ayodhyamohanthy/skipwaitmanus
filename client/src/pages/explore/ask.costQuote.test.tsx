@@ -18,6 +18,11 @@ import ExploreCompany from "@/pages/ExploreCompany";
 import { useAskComposer as useRealAskComposer, type AskComposer } from "./useAskComposer";
 
 let recoveryComposer: AskComposer | null = null;
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("./useAskComposer", async importOriginal => {
   const actual = await importOriginal<typeof import("./useAskComposer")>();
   return { ...actual, useAskComposer: (...args: Parameters<typeof useRealAskComposer>) => {
@@ -102,6 +107,7 @@ function stub(options: { quote?: { status: number; body: QuoteBody | { error: st
     if (path === "/api/companies") return json(200, typeof options.directory === "function" ? options.directory() : options.directory ?? ALL_OPEN);
     if (path === "/api/companies/wipro") return json(200, { company: company("wipro") });
     if (path === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
+    if (path === "/api/trust/score-summary") return json(200, { enabled: true, referrer: null, seeker: null });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     if (path.startsWith("/api/plans/catalog")) return json(200, options.catalog ?? defaultCatalog(true));
     if (path === "/api/profile/setup") return json(200, setup);
@@ -399,7 +405,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ quote: { status: 200, body: { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 } } });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -416,7 +423,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     const fetchMock = stub({ quote: () => gate.then(() => json(200, { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 })) });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -549,7 +557,8 @@ describe("shared composer quote (D-132 item 3)", () => {
     stub({ quote: { status: 200, body: { level: 4, cost: 4, totalAvailable: 3, shortfall: 1 } }, workItems });
     window.history.replaceState(null, "", "/explore");
     renderPage(<Explore />);
-    const card = await screen.findAllByText("Wipro");
+    // SEARCH-dual-bar-chips (D-477): the Try: presets also say "Wipro", so the row is found by its link name.
+    const card = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card[0]);
     const drawer = await screen.findByRole("dialog");
     await typeLink(drawer);
@@ -562,7 +571,7 @@ describe("shared composer quote (D-132 item 3)", () => {
     cleanup();
     // Return to explore drawer
     renderPage(<Explore />);
-    const card2 = await screen.findAllByText("Wipro");
+    const card2 = await screen.findAllByRole("link", { name: /^Wipro / });
     fireEvent.click(card2[0]);
     const drawer2 = await screen.findByRole("dialog");
     await waitFor(() => expect((within(drawer2).getByLabelText(/job link/i) as HTMLInputElement).value).toBe(LINK));

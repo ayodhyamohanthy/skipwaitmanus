@@ -133,7 +133,7 @@ function stubFetch(
         );
       }
       reviewSettled = true;
-      return response(options.review ?? { status: "approved" });
+      return response(options.review ?? { status: "approved", vouchBasis: "known_work", replayed: false });
     }
     if (url.includes("/preview")) {
       if (options.previewAttempts) {
@@ -192,6 +192,7 @@ async function openFirstAsk(waitForPreview = true) {
 function acceptThroughStep(presses = 1) {
   fireEvent.click(screen.getByRole("button", { name: /Accept & connect/ }));
   const step = screen.getByRole("group", { name: "Accept this request" });
+  fireEvent.click(within(step).getByRole("radio", { name: "I know their work" }));
   fireEvent.click(within(step).getByRole("checkbox"));
   const accept = within(step).getByRole("button", { name: "Accept" });
   for (let press = 0; press < presses; press += 1) fireEvent.click(accept);
@@ -260,7 +261,7 @@ describe("Quillmint company inbox goal review", () => {
     ).toHaveLength(1));
     expect(accept.getAttribute("aria-disabled")).toBe("true");
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
     await waitFor(() =>
       expect(
         fetchMock.mock.calls.filter(([url]) =>
@@ -314,7 +315,7 @@ describe("Quillmint company inbox goal review", () => {
       )
     ).toHaveLength(1));
 
-    resolveReview({ status: "approved" });
+    resolveReview({ status: "approved", vouchBasis: "known_work", replayed: false });
   });
 
   it("announces a one-click-review error in the selected detail, not only in the hidden mobile list", async () => {

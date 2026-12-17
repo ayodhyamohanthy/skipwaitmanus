@@ -9,6 +9,7 @@
 // a count, an id or a name, and it is never availability (D-176).
 import { z } from "zod";
 import { discoveredCompanySchema, publicCompanySchema } from "./companies";
+import { companyTypoFields } from "./companyTypos";
 import { preferredLocationSchema } from "./jobLocation";
 
 /** The route's length cap: longer input is refused, never truncated. */
@@ -25,6 +26,10 @@ export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
   /** Opt-in representation: older strict clients must not receive new job fields. */
   locationDetails: z.literal("1").optional(),
+  /** SEARCH-company-typos (D-498), opt-in for the same reason: forgive a company-name typo (correctedQuery, suggestions). */
+  typos: z.literal("1").optional(),
+  /** "Search instead for …": the typed words exactly, no correction. */
+  exact: z.literal("1").optional(),
 });
 
 /** What the server decided the input is. */
@@ -91,6 +96,8 @@ export const searchResponseSchema = z
     catalogState: z.enum(["ok", "unavailable"]),
     /** Opt-in location verdict; absent for searches without a location and URL inputs. */
     locationResult: searchLocationResultSchema.optional(),
+    /** Only with typos=1 (D-498): the company the results are for, or up to three "Did you mean" names. */
+    ...companyTypoFields,
   })
   .strict();
 export type SearchResponse = z.infer<typeof searchResponseSchema>;

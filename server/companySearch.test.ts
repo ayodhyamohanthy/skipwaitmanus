@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { PublicCompany } from "../shared/companies";
-import { normalizeCompanyName, searchCompanies } from "./companySearch";
+import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 
 const make = (slug: string, name: string, extra: Partial<PublicCompany> = {}): PublicCompany => ({ slug, name, initials: name.slice(0, 2), industry: "Technology", location: "Global", functions: ["Data"], blurb: "x", domains: [`${slug}.com`], openToReferrals: true, ...extra });
 const tcs = make("tcs", "TCS");
@@ -70,5 +70,49 @@ describe("searchCompanies", () => {
       const results = searchCompanies(companies, query);
       expect(results.map(c => c.slug), `query "${query}" should find "${expectedSlug}"`).toContain(expectedSlug);
     }
+  });
+});
+
+describe("searchCompaniesForgiving (SEARCH-company-typos, D-498)", () => {
+  const infosys = make("infosys", "Infosys Ltd");
+  const infosysBpm = make("infosys-bpm", "Infosys BPM");
+  const infor = make("infor", "Infor");
+  const meta = make("meta", "Meta Platforms Inc");
+  const beta = make("beta", "Beta");
+  const neutrinos = make("go-neutrinos", "Go Neutrinos");
+
+  it("answers a real match exactly as searchCompanies does, with no correction", () => {
+    expect(searchCompaniesForgiving([beta, meta], "Meta")).toEqual({ companies: [meta] });
+    expect(searchCompaniesForgiving([infosys, infosysBpm], "infos")).toEqual({ companies: [infosys, infosysBpm] });
+  });
+
+  it("corrects a clear typo to the company, which leads the answer", () => {
+    expect(searchCompaniesForgiving([infosysBpm, infor, infosys], "infosis")).toEqual({ companies: [infosys, infosysBpm], correctedQuery: "Infosys Ltd", correctedSlug: "infosys" });
+    // Joined words: "Acme Labs" has no listed other name, so "acmelabs" needs the correction.
+    expect(searchCompaniesForgiving([make("acme-labs", "Acme Labs")], "acmelabs").correctedQuery).toBe("Acme Labs");
+    // "goneutrinos" is a listed other name of Go Neutrinos, so it is a real match, not a correction.
+    expect(searchCompaniesForgiving([neutrinos], "goneutrinos")).toEqual({ companies: [neutrinos] });
+  });
+
+  it("offers up to three names when no one company is clearly meant, and changes no result", () => {
+    const acmd = make("acmd", "Acmd");
+    const acmf = make("acmf", "Acmf");
+    expect(searchCompaniesForgiving([acmd, acmf], "acme")).toEqual({ companies: [], suggestions: [{ slug: "acmd", name: "Acmd" }, { slug: "acmf", name: "Acmf" }] });
+  });
+
+  it("returns nothing extra when nothing is close, and never corrects with exact", () => {
+    expect(searchCompaniesForgiving([infosys], "quantumbanana")).toEqual({ companies: [] });
+    expect(searchCompaniesForgiving([infosys], "infosis", { exact: true })).toEqual({ companies: [] });
+  });
+
+  it("corrects through a listed other name", () => {
+    expect(searchCompaniesForgiving([make("tcs", "TCS")], "tata consultancy servics").correctedSlug).toBe("tcs");
+  });
+
+  it("a failing typo lookup never fails the search: it answers as before, with no correction (D-499)", () => {
+    const broken = ["acme labs"];
+    Object.defineProperty(broken, Symbol.iterator, { value: () => { throw new Error("typo index broke"); } });
+    expect(searchCompaniesForgiving([make("acme", "Acme")], "acmr labz", { aliases: { acme: broken } })).toEqual({ companies: [] });
+    expect(searchCompaniesForgiving([make("acme", "Acme")], "acme labs", { aliases: { acme: broken } })).toEqual({ companies: [make("acme", "Acme")] });
   });
 });

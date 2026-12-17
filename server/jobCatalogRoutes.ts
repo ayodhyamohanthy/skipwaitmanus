@@ -15,6 +15,7 @@ import { getDb } from "./db";
 import { seedJobSourcesIfMissing } from "./jobSources/seed";
 import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./jobSources/sync";
 import { captureServerError } from "./sentry";
+import { jobPlaceFacets } from "./jobPlaceFacets";
 import { loadJobPlaceResolver } from "./jobPlaces";
 
 export type StoredCatalogJob = {
@@ -131,23 +132,33 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
 
       const open = (await deps.store.listCatalogJobs(company.id)).filter((job) => !job.closedAt).sort(newestFirst);
       const queried = q ? open.filter((job) => job.title.toLowerCase().includes(q) || job.snippet.toLowerCase().includes(q)) : open;
-      const matchesLocation = location ? (await loadJobPlaceResolver()).matcher(location) : null;
+      const places = await loadJobPlaceResolver();
+      const matchesLocation = location ? places.matcher(location) : null;
       const filtered = queried.filter(
         (job) =>
           (!matchesLocation || matchesLocation(job.locations, job.workMode)) &&
           (!Number.isInteger(levelParam) || job.level === levelParam) &&
           (!fn || (job.jobFunction ?? "").toLowerCase() === fn)
       );
-      const facets = { locations: {} as Record<string, number>, levels: {} as Record<string, number>, functions: {} as Record<string, number> };
+      // One location option per place, counted the way choosing it filters (FIRSTVISIT-location-facets).
+      const facets = {
+        locations: jobPlaceFacets(queried.map(job => ({ locations: job.locations, workMode: job.workMode, count: 1 })), places),
+        levels: {} as Record<string, number>, functions: {} as Record<string, number>,
+      };
       for (const job of queried) {
-        for (const l of job.locations) facets.locations[l] = (facets.locations[l] ?? 0) + 1;
         facets.levels[String(job.level)] = (facets.levels[String(job.level)] ?? 0) + 1;
         if (job.jobFunction) facets.functions[job.jobFunction] = (facets.functions[job.jobFunction] ?? 0) + 1;
       }
       const page = filtered.slice(offset, offset + JOB_CATALOG_PAGE_SIZE);
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
       const body = {
-        jobs: page.map(({ closedAt: _closed, ...job }) => job),
+        // The public API contract carries only these fields; storage-only catalog columns stay out.
+        jobs: page.map((job) => ({
+          id: job.id, companyId: job.companyId, sourceId: job.sourceId, externalId: job.externalId,
+          title: job.title, rawLocation: job.rawLocation, locations: job.locations, workMode: job.workMode,
+          department: job.department, jobFunction: job.jobFunction, level: job.level, applyUrl: job.applyUrl,
+          snippet: job.snippet, publishedAt: job.publishedAt,
+        })),
         nextCursor,
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },

@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
 import {
@@ -29,8 +31,10 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
+import { SkippyEntry } from "./explore/SkippyEntry";
 
 const SUBTITLE = "Where each request stands and what happens next.";
 
@@ -72,7 +76,9 @@ function StatusHelpDisclosure({ request }: { request: ReferralRequest }) {
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen(value => !value)}
-        className="text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink"
+        // BUG-2436: a bare text line measured ~16px tall, a serious axe target-size failure at 390px. The box, not
+        // the text, is the target: 44px on phones (DESIGN.md §15), 24px from the desktop breakpoint (WCAG 2.5.8).
+        className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px] hover:text-g-ink gdesk:min-h-6"
       >
         What this means
       </button>
@@ -121,6 +127,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         </Link>
         <StatusHelpDisclosure request={request} />
         <ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} />
+        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
           <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
         ) : null}
@@ -178,6 +185,7 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
       <GoalButton variant="primary" asChild className="mt-4">
         <Link href={target ? `/conversation/${target.id}` : "/explore"}>{label}</Link>
       </GoalButton>
+      <SkippyEntry className="mt-3" />
     </section>
   );
 }
@@ -299,6 +307,7 @@ export default function MyRequests() {
     <main data-skipwait-screen="my-requests" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {body}
+      <TrustScoreCard role="seeker" />
     </main>,
   );
 }

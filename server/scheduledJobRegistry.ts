@@ -1,6 +1,8 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
+import { createPushNotificationSweep } from "./pushNotificationSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -23,6 +25,9 @@ import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
+import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
+import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -75,7 +80,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "work-email-reverify-sweep",
-    description: "DRY RUN: counts verified referrers past the 90-day work-email re-check (grandfathered to 16 Oct 2026 + 90 days); changes nothing",
+    description: "DRY RUN: counts verified referrers past the 90-day re-check; with the password-everyone switch on also sends the D-494 day-25 one-click confirm, once a day",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createWorkEmailReverifySweep(),
@@ -117,7 +122,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "daily-ops-check",
-    description: "Read-only daily audit of stuck review email, request drought, exhausted jobs and unused work-email codes; emails only counts and row ids, with a Monday all-clear",
+    description: "Read-only daily audit of stuck review emails, request droughts, exhausted job retries and unused work-email codes. Monday's email includes job coverage totals with the findings or all-clear.",
     windowMs: 24 * 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createDailyOpsCheck(),
@@ -126,10 +131,11 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
     // D-174-job-catalog (packet section 5.5): refresh of catalog rows from
     // verified boards. Hourly since SEARCH-jobs-index: each run reads only due
-    // boards (every proven board hourly, D-452 (8)), oldest first, within two minutes. Does nothing
+    // boards (every proven board hourly, D-452 (8)), oldest first, one lane a provider, within four minutes
+    // (JOBS-catalog-sync-scale, D-503). Does nothing
     // while JOB_CATALOG_ENABLED is false.
     name: "job-catalog-sync",
-    description: "Refreshes due verified company boards (each hourly, a failing one after 20 hours; oldest first, two minutes a run): upserts the full fetch, closes missing jobs, marks a failed source failing",
+    description: "Re-reads due verified boards (hourly; failing ones after 20 h; a lane per provider; 4 min a run): writes changed jobs only, closes missing ones, keeps the last good list a day, then marks it failing",
     windowMs: 60 * MINUTE,
     leaseMs: 15 * MINUTE,
     run: createJobCatalogSync(),
@@ -184,6 +190,51 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createCareersSiteRefresh(),
+  },
+  {
+    // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
+    // COMPANY_SEO_ENABLED is false.
+    name: "company-seo-refresh",
+    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createDefaultCompanySeoRefresh(),
+  },
+  {
+    // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
+    // sits before the two top-tier search sweeps so those remain last. Inert while ALERTS_DIGEST_ENABLED is false.
+    name: "seeker-alerts-digest",
+    description: "Emails seekers at most one daily digest of newly reachable insiders at watched companies and up to 10 new jobs matching their saved searches; inert while ALERTS_DIGEST_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSeekerAlertsDigestSweep(),
+  },
+  {
+    // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "push-notification-sweep",
+    description: "Recovers due browser push handoffs, expires stale events and subscriptions and purges receipts in bounded batches; runs while the switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPushNotificationSweep(),
+  },
+  {
+    // PRIVACY-erasure-recovery (D-436/D-481): purges expired temporary completion addresses (24 h fixed
+    // expiry) with a database readback and turns expired sending leases uncertain. Runs while creation is off.
+    name: "privacy-erasure-recovery-tick",
+    description: "Purges expired temporary erasure completion addresses with a readback and recovers expired dispatch leases as uncertain; bounded oldest-first, runs while erasure completion is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPrivacyErasureRecoveryTick(),
+  },
+  {
+    // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
+    // bounded monthly/per-scope caps. Does nothing while BOARD_DISCOVERY_ENABLED is false.
+    name: "board-discovery-sweep",
+    description: "Resumes the current UTC month's Common Crawl board discovery within its monthly request budget, one request at a time and with source backoff",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createBoardDiscoverySweepJob(),
   },
   {
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it

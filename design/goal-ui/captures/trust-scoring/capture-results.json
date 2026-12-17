@@ -1,0 +1,134 @@
+[
+  {
+    "page": "/referrer-home",
+    "width": 1280,
+    "file": "referrer-home-1280.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/referrer-home",
+    "width": 390,
+    "file": "referrer-home-390.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/referrer-home",
+    "width": 320,
+    "file": "referrer-home-320.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/queue",
+    "width": 1280,
+    "file": "queue-1280.png",
+    "cardState": null,
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/queue",
+    "width": 390,
+    "file": "queue-390.png",
+    "cardState": null,
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/queue",
+    "width": 320,
+    "file": "queue-320.png",
+    "cardState": null,
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/requests",
+    "width": 1280,
+    "file": "requests-1280.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/requests",
+    "width": 390,
+    "file": "requests-390.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/requests",
+    "width": 320,
+    "file": "requests-320.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/ask",
+    "width": 1280,
+    "file": "ask-1280.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/ask",
+    "width": 390,
+    "file": "ask-390.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  },
+  {
+    "page": "/ask",
+    "width": 320,
+    "file": "ask-320.png",
+    "cardState": "building_record",
+    "cardError": false,
+    "pii": [],
+    "violations": [],
+    "pageErrors": [],
+    "overflow": 0
+  }
+]

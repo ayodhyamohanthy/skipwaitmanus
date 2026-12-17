@@ -1,11 +1,12 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import path from "node:path";
-import { describe, expect, it } from "vitest";
-import { isKnownRoute, KNOWN_ROUTE_PATTERNS } from "../functions/_middleware";
+import { describe, expect, it, vi } from "vitest";
+import { isKnownRoute, KNOWN_ROUTE_PATTERNS, onRequest } from "../functions/_middleware";
 import { STATIC_ROUTES } from "../functions/sitemap.xml";
 import { PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
+import * as companySeoContract from "../shared/companySeo";
 
 /**
  * The route tables are the contract that keeps skipwait.me from advertising an
@@ -40,6 +41,14 @@ describe("route tables agree with the screens the app renders", () => {
       expect(appRoutes, `${pattern} is served by the middleware but not routed in App.tsx`).toContain(pattern);
     }
   });
+
+  it("serves the token request-share landing without listing it for indexing", () => {
+    expect(appRoutes).toContain("/request-share/:token");
+    expect(KNOWN_ROUTE_PATTERNS).toContain("/request-share/:token");
+    expect(isKnownRoute(`/request-share/${"A".repeat(43)}`)).toBe(true);
+    expect(JSON.stringify(PUBLIC_ROUTES)).not.toContain("request-share");
+    expect(JSON.stringify(STATIC_ROUTES)).not.toContain("request-share");
+  });
 });
 
 describe("isKnownRoute answers the way the status rule needs", () => {
@@ -68,6 +77,57 @@ describe("isKnownRoute answers the way the status rule needs", () => {
     expect(isKnownRoute("/jobss")).toBe(false);
     expect(isKnownRoute("/start-over")).toBe(false);
     expect(isKnownRoute("/administrator")).toBe(false);
+  });
+});
+
+function companyPageContext(pathname: string): Parameters<typeof onRequest>[0] {
+  return {
+    request: new Request(`https://skipwait.me${pathname}`),
+    env: {}, params: {}, data: {}, functionPath: pathname,
+    waitUntil: () => {}, passThroughOnException: () => {},
+    next: async () => new Response("<!doctype html><title>App shell</title>", { headers: { "Content-Type": "text/html" } }),
+  };
+}
+
+describe("the worldwide company door launches only with its feature", () => {
+  it("keeps the rollback worldwide door a real noindex 404", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: false }));
+    try {
+      const off = await import("../functions/_middleware");
+      expect(off.isKnownRoute("/companies/acme.com")).toBe(false);
+      const response = await off.onRequest(companyPageContext("/companies/acme.com"));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+    } finally {
+      vi.doUnmock("../shared/companySeo");
+      vi.resetModules();
+    }
+  });
+
+  it("accepts only valid worldwide domains when enabled, preserving ordinary routes", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: true }));
+    try {
+      // Reload the boundary with the released worldwide door switch on.
+      const enabled = await import("../functions/_middleware");
+      for (const pathname of ["/companies/acme.com", "/companies/acme.com/"]) {
+        expect(enabled.isKnownRoute(pathname)).toBe(true);
+        expect((await enabled.onRequest(companyPageContext(pathname))).status).toBe(200);
+      }
+      for (const pathname of ["/companies/", "/companies/gmail.com", "/companies/127.0.0.1", "/companies/acme.com/extra"]) {
+        expect(enabled.isKnownRoute(pathname)).toBe(false);
+        const response = await enabled.onRequest(companyPageContext(pathname));
+        expect(response.status).toBe(404);
+        expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+      }
+      for (const pathname of ["/", "/explore/acme", "/jobs", "/sign-in", "/admin/users/7/support"]) expect(enabled.isKnownRoute(pathname)).toBe(true);
+      expect(enabled.KNOWN_ROUTE_PATTERNS).toContain("/companies/:domain");
+      expect(appRoutes).toContain("/companies/:domain");
+    } finally {
+      vi.doUnmock("../shared/companySeo");
+      vi.resetModules();
+    }
   });
 });
 

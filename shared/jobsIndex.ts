@@ -90,7 +90,7 @@ export const jobsIndexCandidateSchema = z.strictObject({
 export type JobsIndexCandidate = z.infer<typeof jobsIndexCandidateSchema>;
 
 /** Where a candidate came from, in priority order (D-432 (3), ruling Dec 3). */
-export const JOBS_INDEX_ORIGINS = ["reach", "suggestion", "directory", "seed"] as const;
+export const JOBS_INDEX_ORIGINS = ["reach", "suggestion", "directory", "seed", "discovery"] as const;
 export const jobsIndexOriginSchema = z.enum(JOBS_INDEX_ORIGINS);
 export type JobsIndexOrigin = z.infer<typeof jobsIndexOriginSchema>;
 

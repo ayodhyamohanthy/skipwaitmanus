@@ -18,6 +18,13 @@ describe("TrustPrivacy", () => {
     expect(text).toContain("Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse)");
     expect(text).toContain("page interactions and session replay");
     expect(text).toContain("analytics cookie choice");
+    // MOBILE-near-me-release (D-514): the owner-approved "Use my location" sentence, word for word.
+    // PRIVACY-chat-check-line (D-530): the owner-approved chat-check sentence, word for word, in section 03.
+    expect(text).toContain("To help keep money out of SkipWait, chat messages (in an accepted referral conversation and direct messages) are checked automatically for a request for payment, for example asking for an amount of money, sharing a UPI or PayPal payment handle or link, or asking for bank details. The check is rule-based, uses no AI, sends nothing to another company, and never blocks a message or applies a penalty. When a message you receive matches, you see “SkipWait referrers never ask for money” with a one-tap Report option; when a message you are writing matches, your browser shows a reminder before you send it. When a sent message matches, we record in our internal activity log that it happened, with the sender's account, the conversation and the message length but not the message text; admin flow health shows only a count.");
+    // PRIVACY-azure-processor (D-527): the owner-approved database processor clause, word for word.
+    expect(text).toContain("Microsoft Azure stores account and referral data in our database;");
+    expect(text).toContain("Cloudflare hosts and delivers the site (connection and request information); Microsoft Azure stores account and referral data in our database; Wikipedia");
+    expect(text).toContain("If you tap Use my location, your device's approximate position (rounded to about 10 km) is sent once to pick the nearest city; it is not stored.");
   });
 
   it("explains private referral safeguards and links users to their account controls", () => {

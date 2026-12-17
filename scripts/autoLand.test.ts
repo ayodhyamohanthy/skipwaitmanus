@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand } from "./autoLand.mjs";
+import { CLOUD_ROUTES, autoLandCandidates, autoLandHold, graphqlOrRest, prNumberOf, releaseHoldLine, runAutoLand, UPDATE_BEHIND_BRANCHES } from "./autoLand.mjs";
 
 // PICKER-auto-land (D-371): green, in-sync task pull requests land on their own.
 const SHA = "a".repeat(40);
@@ -68,9 +68,24 @@ describe("runAutoLand", () => {
   const c = (number: number, quietHours: number | null = 3) => ({ id: `T${number}`, number, branch: `agent/queue/t${number}`, sha: SHA, quietHours });
   const pr = (number: number, extra: object = {}) => ({ ...base, head: { ref: `agent/queue/t${number}`, sha: SHA }, ...extra });
 
-  it("marks a draft ready, updates a behind branch and turns auto-merge on", async () => {
+  it("does not update a branch only because it is behind main (D-542: the up-to-date rule is off)", async () => {
+    expect(UPDATE_BEHIND_BRANCHES).toBe(false);
     const h = harness({ 1: pr(1, { draft: true, mergeable_state: "behind" }) });
     const r = await runAutoLand([c(1)], h.io);
+    expect(h.calls).toEqual(["read 1", "ready N", "auto N"]);
+    expect(r).toEqual([{ id: "T1", number: 1, outcome: "queued", detail: "ready, auto-merge on" }]);
+  });
+
+  it("still reports a conflicting branch to its holder without updating it", async () => {
+    const h = harness({ 5: pr(5, { mergeable_state: "dirty" }) });
+    const r = await runAutoLand([c(5)], h.io);
+    expect(h.calls).toEqual(["read 5"]);
+    expect(r[0]).toEqual({ id: "T5", number: 5, outcome: "conflict", detail: "merge conflict with main; the holder merges main" });
+  });
+
+  it("with updateBehind on, marks a draft ready, updates a behind branch and turns auto-merge on", async () => {
+    const h = harness({ 1: pr(1, { draft: true, mergeable_state: "behind" }) });
+    const r = await runAutoLand([c(1)], h.io, { updateBehind: true });
     expect(h.calls).toEqual(["read 1", "ready N", "update 1 a", "auto N"]);
     expect(r).toEqual([{ id: "T1", number: 1, outcome: "queued", detail: "ready, updated with main, auto-merge on" }]);
     expect(h.lines).toEqual(["auto-land: T1 #1 queued (ready, updated with main, auto-merge on)"]);
@@ -121,7 +136,7 @@ describe("runAutoLand", () => {
 
   it("never merges a behind or draft PR over REST", async () => {
     const h = harness({ 13: pr(13, { mergeable_state: "behind" }) }, { auto: "GitHub GraphQL answered 403" });
-    const r = await runAutoLand([c(13)], h.io);
+    const r = await runAutoLand([c(13)], h.io, { updateBehind: true });
     expect(r[0].outcome).toBe("error");
     expect(h.calls).toEqual(["read 13", "update 13 a", "auto N"]);
   });
@@ -150,7 +165,7 @@ describe("release hold (D-376)", () => {
 
   it("lands only a registered release fix while the live release is red", () => {
     expect(ids(red)).toEqual(["FIX", "INC"]);
-    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix lands (D-212, D-376)`);
+    expect(releaseHoldLine(red)).toBe(`live release ${REL.slice(0, 8)} is red on lights 5, 7; only a registered release fix or a documentation-only pull request lands (D-212, D-376, D-520 (5))`);
   });
   it("adds no hold for a green or unreadable release, or for a red light on another SHA", () => {
     expect(ids(green)).toEqual(["FIX", "INC", "OTHER"]);
@@ -190,7 +205,7 @@ describe("cloud route (D-373 (4))", () => {
 
   it("marks a quiet draft ready and turns auto-merge on over REST when GraphQL is refused", async () => {
     const h = io({ 30: pr(30, { draft: true, mergeable_state: "behind" }) });
-    const r = await runAutoLand([c(30)], h.io);
+    const r = await runAutoLand([c(30)], h.io, { updateBehind: true });
     expect(r).toEqual([{ id: "T30", number: 30, outcome: "queued", detail: "ready, updated with main, auto-merge on" }]);
     expect(h.calls).toEqual([
       "graphql ready", "POST /pulls/30/ccr/ready_for_review {}",

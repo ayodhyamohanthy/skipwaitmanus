@@ -4,8 +4,10 @@
 // pick/upload, the remote draft, the cost line and the send itself
 // (idempotency key, slot and per-company caps, sign-in hand-off with a saved
 // prefill). The parent owns where the composer lives and what closing means.
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { companyDirectoryKeys } from "@/lib/companyDirectory";
+import { companyOpportunityKeys, fetchCompanyOpportunities } from "@/lib/companyOpportunities";
+import { emptyPostRuleAnswers, isPostRulesComplete, serializePostRuleAnswers, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { goalErrorToast } from "@/components/goal/wrapper/goalToaster";
 import { z } from "zod";
@@ -15,6 +17,7 @@ import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, pars
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
+import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
@@ -30,6 +33,10 @@ import { discardAskDraftRemote, saveAskDraftRemote, useAskDraft } from "@/lib/as
 import { fastTrackAskFields } from "@/lib/fastTrackHandoff";
 import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
+import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
+import {
+  ResumeAutofillBanner, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
+} from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
@@ -38,6 +45,7 @@ import { ADD_CREDITS_HREF, askCostLine, CREDIT_ENDED_CAVEAT, creditUsedPhrase, t
 import { usePlansCatalog } from "@/components/plans/plansCatalogApi";
 import { trackClarityEvent } from "@/lib/clarity";
 import { OPPORTUNITY_FIRST_LOOK_HOURS } from "@shared/companyOpportunities";
+import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { ASK_LEVEL_COST_CLIENT } from "@/lib/goalFlags";
 import { COMPANY_CAP_REACHED, COMPANY_COVERAGE_CHANGED, companyCapCopy, slotCapNudgeCopy } from "@shared/openAskSlots";
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
@@ -279,6 +287,8 @@ export type AskComposer = {
   reasons: WhyMeReasons;
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** AUTOFILL-ui (D-475 (6)(b)): editable reasons from the uploaded PDF resume; null unless the switch is on and suggestions are usable. */
+  resumeAutofillBanner: ReactNode;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed, so the seeker can ask again without losing their work. */
@@ -316,6 +326,12 @@ export type AskComposer = {
   work: PinnedWorkState;
   /** D-022: the posted role this ask opened from, while it still applies. */
   postSelection: OpportunityAskSearch | null;
+  /** RULES-ask (D-517): the selected post's rules, the seeker's answers and whether the step is complete. */
+  postRules: OpportunityAskRules;
+  postRuleAnswers: PostRuleAnswersDraft;
+  onPostRuleChange(index: number, answer: PostRuleAnswerDraft): void;
+  postRulesComplete: boolean;
+  postRulesVersion: string | null;
   /** D-174: the careers-site catalog job this ask opened from, while it still applies. */
   jobSelection: CatalogJob | null;
   /** D-094 item 2 (switch off): the preview for the current link, read by /ask's company rule (§4.5). */
@@ -356,6 +372,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<ResumeDoc | null>(null);
+  const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
+  const [autofillDismissed, setAutofillDismissed] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
+  const autoUploadRef = useRef<Promise<ResumeDoc> | null>(null);
+  const resumeAutofill = useResumeAutofillSuggestions(autofillDismissed ? null : autofillAttachment, fetchToken);
   const [linkTouched, setLinkTouched] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [resumeError, setResumeError] = useState("");
@@ -383,6 +404,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
       return;
     }
     if (topUpRestoreAttempted.current) return;
@@ -422,6 +447,32 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [startHandoff] = useState(() => readStartHandoff());
   const [postSelection, setPostSelection] = useState<OpportunityAskSearch | null>(() => discoveredCompany ? null : parseOpportunityAskSearch(typeof window === "undefined" ? "" : window.location.search));
   const [jobSelection, setJobSelection] = useState<CatalogJob | null>(null);
+  // RULES-ask (D-517): the selected post's rules and version come from the same
+  // company-page JSON the door read, so a post picked on the door shows the step
+  // at once and /ask?post= reads the same shape. Posts without rules keep today's flow.
+  const postRulesQuery = useQuery({
+    queryKey: companyOpportunityKeys.company(company?.slug ?? ""),
+    queryFn: () => fetchCompanyOpportunities(company!.slug),
+    enabled: Boolean(company?.slug && postSelection?.opportunityId),
+    staleTime: 60_000,
+    retry: 1,
+  });
+  const postRules = postSelection?.opportunityId
+    ? postRulesQuery.data?.find(post => post.id === postSelection.opportunityId) ?? null
+    : null;
+  const postRuleList = postRules?.rules ?? [];
+  const postRulesVersion = postRules?.rulesVersion ?? null;
+  const [postRuleAnswers, setPostRuleAnswers] = useState<PostRuleAnswersDraft>([]);
+  // A new post starts from empty answers; the version the seeker read is the one sent.
+  useEffect(() => {
+    setPostRuleAnswers(prev => prev.length === postRuleList.length ? prev : emptyPostRuleAnswers(postRuleList));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [postSelection?.opportunityId, postRuleList.length]);
+  const postRulesComplete = postRuleList.length === 0 || isPostRulesComplete(postRuleList, postRuleAnswers);
+  const onPostRuleChange = (index: number, answer: PostRuleAnswerDraft) => {
+    setPostRuleAnswers(current => current.map((item, i) => i === index ? answer : item));
+    setDraftState("idle");
+  };
 
   // The posted role's link fills an untouched composer, wherever the composer lives.
   useEffect(() => {
@@ -435,6 +486,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const selectPost = (selection: OpportunityAskSearch | null) => {
     if (selection === null && postSelection === null) return;
     setPostSelection(selection);
+    setPostRuleAnswers([]);
     if (selection) {
       setJobSelection(null);
       setUrl(selection.jobUrl ?? "");
@@ -555,10 +607,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const missing = !linkOk
     ? (jobLinkBlocked ?? (hint?.tone === "error" ? hint.text : "Add the official job link first."))
     : isSignedIn && !resumeView ? "Add your resume first."
-      : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
-        : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
-          : null;
-  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? undefined : jobLinkBlocked ?? undefined;
+      : !postRulesComplete ? "Answer every rule before sending your request."
+        : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
+          : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
+            : null;
+  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : undefined) : jobLinkBlocked ?? undefined;
   const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
   const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
@@ -582,11 +635,19 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setSentRequestId(null);
     setDraftState("idle");
     setPostSelection(null);
+    setPostRuleAnswers([]);
     setJobSelection(null);
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
-    if (options?.clearResume) { setResumeFile(null); setUploaded(null); }
+    if (options?.clearResume) {
+      setResumeFile(null);
+      setUploaded(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
+    }
   };
 
   const clearAfterClose = () => {
@@ -601,11 +662,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!file) return;
     const invalid = validateResumeFile(file);
     setResumeError(invalid ?? "");
-    if (!invalid) { setResumeFile(file); setUploaded(null); }
+    setAutofillAttachment(null);
+    setAutofillDismissed(false);
+    setAutofillApplied(false);
+    autoUploadRef.current = null;
+    if (!invalid) {
+      setResumeFile(file);
+      setUploaded(null);
+      if (RESUME_AUTOFILL_ENABLED && /\.pdf$/i.test(file.name)) {
+        const pending = uploadResume(file, fetchToken);
+        autoUploadRef.current = pending;
+        void pending.then(doc => {
+          if (autoUploadRef.current !== pending) return;
+          autoUploadRef.current = null;
+          setUploaded(doc);
+          setResumeFile(null);
+          setAutofillAttachment({ id: doc.id, fileName: doc.fileName });
+        }).catch(() => { if (autoUploadRef.current === pending) autoUploadRef.current = null; });
+      }
+    }
   };
 
   const ensureResume = async (): Promise<ResumeDoc> => {
     if (resumeFile) {
+      const pending = autoUploadRef.current;
+      if (pending) {
+        try { const doc = await pending; setUploaded(doc); setResumeFile(null); return doc; }
+        catch { autoUploadRef.current = null; }
+      }
       setSendStage("resume");
       const doc = await uploadResume(resumeFile, fetchToken);
       setUploaded(doc);
@@ -658,6 +742,9 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         catalogJobId: jobSelection?.id,
         expectedCost: quote?.acceptedCost,
         workItemIds: selectedWork,
+        // RULES-ask (D-517): the rules step sends what the seeker answered and the exact version they read.
+        askRulesVersion: postRulesVersion,
+        askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
       });
       const token = await fetchToken();
       const response = await fetch("/api/company-referrals", {
@@ -721,6 +808,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       // key, because the corrected ask is a different body and must not replay
       // against one that was never created. Nothing was charged, no ask exists.
       const pinLimit = parsePlanLimit(response.status, payload);
+      // RULES-ask (D-517): the poster edited the rules while the seeker was writing.
+      // Nothing was sent or charged; reload the rules and answers so they read the new ones.
+      if (response.status === 409 && payload.code === "rules_changed") {
+        await queryClient.invalidateQueries({ queryKey: companyOpportunityKeys.company(company?.slug ?? "") });
+        setPostRuleAnswers([]);
+        session()?.removeItem(ASK_IDEMPOTENCY_KEY);
+        const changed = typeof payload.error === "string" ? payload.error : "The referrer changed their rules. Read them again.";
+        setSendError(changed);
+        announceSendProblem(changed);
+        return;
+      }
       if (pinLimit?.limit === "showcase_pins") {
         setPinCap(pinLimit.cap);
         setPickedWork(selectedWork.slice(0, pinLimit.cap));
@@ -738,8 +836,12 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       clearAskTopUpSelection(session());
       clearStartHandoff();
       clearDiscoveryHandoff();
+      // The invite offer names the role the seeker picked; a posted-role ask has no title here, and the
+      // sheet then says "referral request" rather than inventing one.
+      const sentRoleTitle = jobSelection?.title ?? "";
       setDiscoveryPick(null);
       setPostSelection(null);
+      setPostRuleAnswers([]);
       setJobSelection(null);
       if (!discoveredCompany) void discardAskDraftRemote(fetchToken);
       const name = discoveredCompany?.name ?? company?.name ?? created.companyDomain ?? "the company";
@@ -749,6 +851,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
+        requestId: created.requestId,
+        roleTitle: sentRoleTitle,
+        // D-429 (3): a request that reached employees gets no invite offer; one waiting for coverage does.
+        waitingForCoverage: created.waitingForCoverage,
       });
       setSentRequestId(created.requestId);
       notifyInstallSuccess();
@@ -807,6 +913,27 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     navigate(resolvedTopUpHref);
   };
 
+  const applyResumeAutofill = (): boolean => {
+    if (resumeAutofill.state !== "ready") return false;
+    const next = applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions);
+    if (!next) return false;
+    setReasons(next);
+    setDraftState("idle");
+    return true;
+  };
+  const showResumeAutofill = RESUME_AUTOFILL_ENABLED && resumeAutofill.state === "ready" && !autofillDismissed
+    && (autofillApplied || applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions) !== null);
+  const resumeAutofillBanner = showResumeAutofill && resumeAutofill.state === "ready"
+    ? <ResumeAutofillBanner
+        fileName={autofillAttachment?.fileName}
+        suggestions={resumeAutofill.suggestions}
+        applied={autofillApplied}
+        appliedMessage="Added to your Why me reasons. Edit them any time."
+        onApply={() => { if (applyResumeAutofill()) setAutofillApplied(true); }}
+        onDismiss={() => setAutofillDismissed(true)}
+      />
+    : null;
+
   return {
     signedIn: Boolean(isSignedIn),
     url,
@@ -824,6 +951,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("idle");
     },
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
+    resumeAutofillBanner,
     watch: null,
     cost,
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
@@ -848,8 +976,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     draftState,
     sendError,
     sent,
-    bothRolesPrompt: BOTH_ROLES_PROMPT && isSignedIn && sent && sentRequestId !== null && !bothRolesSettled
-      ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+    // Shared sent-state slot: BothRolesPrompt and OpenToReferralsPrompt stay both mounted.
+    bothRolesPrompt: isSignedIn && sent && sentRequestId !== null
+      ? <>
+          {BOTH_ROLES_PROMPT && !bothRolesSettled
+            ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+            : null}
+          <OpenToReferralsPrompt companySlug={company?.slug ?? null} companyName={company?.name ?? null} source="after_request" fetchToken={fetchToken} />
+        </>
       : null,
     work: {
       pieces: workPieces.pieces,
@@ -861,6 +995,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       toggle: toggleWork,
     },
     postSelection,
+    postRules: postRuleList,
+    postRuleAnswers,
+    onPostRuleChange,
+    postRulesComplete,
+    postRulesVersion,
     selectPost,
     jobSelection,
     selectJob,

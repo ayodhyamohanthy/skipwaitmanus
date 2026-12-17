@@ -5,17 +5,27 @@
 // public route (signed out, length cap, rate limit).
 import express from "express";
 import request from "supertest";
-import { describe, expect, it, vi } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import type { AdminCompany, DiscoveredCompany } from "../shared/companies";
 import { SEARCH_JOB_LIMIT, SEARCH_QUERY_MAX, searchResponseSchema } from "../shared/search";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
-import { classifySearchInput, companiesNamedBy, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
+import { classifySearchInput, companiesNamedBy, createUniversalSearchDeps, rankJobTitle, rankedSearchJobs, runUniversalSearch, searchCatalogJobs, sqlErrorCode, titleTermsSql, withPlainFallback, type CatalogJobRow, type DirectorySnapshot, type UniversalSearchDeps } from "./search";
 import { registerSearchRoutes } from "./searchRoutes";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import type { DiscoveryOutcome } from "./companyDiscovery";
 import type { JobLinkPreview } from "./jobLinkPreview";
+import * as jobPlaces from "./jobPlaces";
+import * as locationSearch from "./locationSearch";
+import * as database from "./db";
+import { captureServerError } from "./sentry";
+
+vi.mock("./sentry", () => ({ captureServerError: vi.fn() }));
+
+beforeEach(() => {
+  vi.mocked(captureServerError).mockClear();
+});
 
 const company = (over: Partial<AdminCompany> & Pick<AdminCompany, "id" | "slug" | "name">): AdminCompany => ({
   initials: over.name.slice(0, 2).toUpperCase(),
@@ -189,6 +199,93 @@ describe("runUniversalSearch", () => {
     expect(result.catalogState).toBe("unavailable");
   });
 
+  it("P0-search-500: a failed preview returns no job link, keeps the host's company and reports one closed reason", async () => {
+    const failure = new Error("preview failed");
+    const result = await runUniversalSearch("https://acme.com/careers/123", deps({
+      preview: async () => { throw failure; },
+    }));
+    expect(result.kind).toBe("job-link");
+    expect(result.jobLink).toBeNull();
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(result.companies[0]?.referrerPresence).toBe("present");
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+      route: "/api/search", failure: expect.stringMatching(/^[a-z_]{1,48}$/),
+    });
+    expect(vi.mocked(captureServerError).mock.calls[0]?.[0]).not.toBe(failure);
+  });
+
+  it("P0-search-500: drops one malformed catalog row while retaining the valid job and company", async () => {
+    const valid = job({ id: 71, title: "Product Designer" });
+    const malformed = job({ id: 72, title: "Product Designer", locations: [""] });
+    const result = await runUniversalSearch("Acme", deps({ searchJobs: async () => [malformed, valid] }));
+    expect(result.catalogState).toBe("ok");
+    expect(result.jobs.map(hit => hit.id)).toEqual([valid.id]);
+    expect(result.jobs[0]).toMatchObject({ title: valid.title, locations: valid.locations });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    { canonicalUrl: "invalid private URL" },
+    { roleTitle: "private title ".repeat(40) },
+    { companyDomain: undefined, companyName: "private company ".repeat(20) },
+  ])("P0-search-500: a malformed preview degrades before the final response schema (%j)", async malformed => {
+    const result = await runUniversalSearch("https://acme.com/careers/123", deps({
+      preview: async () => preview(malformed),
+    }));
+    expect(result.jobLink).toBeNull();
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { route: "/api/search", failure: "job_link_preview" });
+    const event = vi.mocked(captureServerError).mock.calls[0];
+    expect(String(event?.[0])).not.toContain("private");
+    expect(JSON.stringify(event?.[1])).not.toContain("private");
+  });
+
+  it.each([
+    { locations: [7] }, { locations: null }, { title: null },
+    { applyUrl: "private invalid link" }, { publishedAt: "private invalid date" },
+  ])("P0-search-500: validates catalog fields before ranking or place matching (%j)", async malformed => {
+    const valid = job({ id: 73, title: "Product Designer", locations: ["Bengaluru"] });
+    const invalid = { ...job({ id: 74, title: "Product Designer" }), ...malformed } as CatalogJobRow;
+    const reads = vi.fn(async () => [invalid, valid]);
+    const result = await runUniversalSearch("Acme", deps({ searchJobs: reads }), undefined, "Bengaluru", true);
+    expect(result.catalogState).toBe("ok");
+    expect(result.jobs.map(hit => hit.id)).toEqual([valid.id]);
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "matched" });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(reads).toHaveBeenCalledTimes(2);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { route: "/api/search", failure: "catalog_row", id: 74 });
+    expect(String(vi.mocked(captureServerError).mock.calls[0]?.[0])).not.toContain("private");
+  });
+
+  it("P0-search-500: all invalid rows mean unavailable, while a real empty read remains ok", async () => {
+    const invalid = job({ id: 75, title: "", locations: ["Bengaluru"] });
+    const result = await runUniversalSearch("Acme", deps({ searchJobs: async () => [invalid] }), undefined, "Bengaluru", true);
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "unavailable" });
+    expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(captureServerError).toHaveBeenCalledTimes(1);
+  });
+
+  it("P0-search-500: a missing database is unavailable instead of a successful empty catalog", async () => {
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue(null);
+    try {
+      const live = createUniversalSearchDeps(async () => undefined);
+      const result = await runUniversalSearch("Acme", deps({ searchJobs: live.searchJobs }));
+      expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.jobs).toEqual([]);
+      expect(getDb).toHaveBeenCalledTimes(1);
+      expect(captureServerError).toHaveBeenCalledTimes(1);
+    } finally {
+      getDb.mockRestore();
+    }
+  });
+
   it("keeps a degraded discovery portion out of a public cache and never calls it a no-match", async () => {
     const discover = vi.fn(async (): Promise<DiscoveryOutcome> => ({ companies: [], degraded: true, reason: "rate_limited" }));
     const result = await runUniversalSearch("zeta", deps({ discover }));
@@ -204,6 +301,16 @@ describe("runUniversalSearch", () => {
     expect(result.kind).toBe("company-name");
     expect(result.discovered).toEqual([candidate]);
     expect(result.discoveryState).toBe("ok");
+  });
+
+  it("never waits on worldwide discovery for a job-title search (JOBS-search-scale section 4.4)", async () => {
+    const discover = vi.fn(async (): Promise<DiscoveryOutcome> => ({ companies: [{ name: "SOFEL", domain: "sofel.example", source: "wikidata" }], degraded: false }));
+    const result = await runUniversalSearch("software engineer", deps({ discover, searchJobs: async () => [job({ id: 7, title: "Software Engineer II" })] }));
+    expect(discover).not.toHaveBeenCalled();
+    expect(result.kind).toBe("job-title");
+    expect(result.discovered).toEqual([]);
+    expect(result.discoveryState).toBeUndefined();
+    expect(result.jobs.map(hit => hit.id)).toEqual([7]);
   });
 
   it.each([["Notion", "notion.so"], ["Rippling", "rippling.com"], ["Square", "squareup.com"], ["Box", "box.com"]])("keeps %s alongside matching catalog jobs", async (name, domain) => {
@@ -438,12 +545,50 @@ describe("D-463 location result contract", () => {
     expect(reads).toHaveBeenCalledTimes(enabled ? 2 : 0);
   });
 
-  it.each(["general", "local"])("propagates a thrown %s catalog read instead of declaring none", async failingRead => {
+  // Transient retry policy belongs to the catalog-read helper; these reads stay failed through every attempt.
+  it.each(["general", "local"])("P0-search-500: a failed %s catalog read returns unavailable catalog and location verdicts", async failingRead => {
     const source = deps({ searchJobs: async (_q, _limit, location) => {
       if (Boolean(location) === (failingRead === "local")) throw new Error("catalog read failed");
       return [elsewhere];
     } });
-    await expect(runUniversalSearch("product manager bengaluru", source, undefined, undefined, true)).rejects.toThrow("catalog read failed");
+    const result = await runUniversalSearch("product manager bengaluru", source, undefined, undefined, true);
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(result).toHaveProperty("locationResult", { location: "bengaluru", state: "unavailable" });
+    expect(searchResponseSchema.parse(result)).toEqual(result);
+  });
+
+  it("P0-search-500: a failed place resolver preserves companies with unavailable catalog and location verdicts", async () => {
+    const resolver = vi.spyOn(jobPlaces, "loadJobPlaceResolver").mockRejectedValue(new Error("place resolver failed"));
+    try {
+      const result = await runUniversalSearch("Acme", deps({ searchJobs: async () => [local] }), undefined, "Bengaluru", true);
+      expect(resolver).toHaveBeenCalled();
+      expect(result.companies.map(hit => hit.slug)).toEqual(["acme"]);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.jobs).toEqual([]);
+      expect(result).toHaveProperty("locationResult", { location: "Bengaluru", state: "unavailable" });
+      expect(searchResponseSchema.parse(result)).toEqual(result);
+    } finally {
+      resolver.mockRestore();
+    }
+  });
+
+  it("P0-search-500: trailing-place failure preserves directory results without inventing a location verdict", async () => {
+    const failure = new Error("private query in gazetteer failure");
+    const split = vi.spyOn(locationSearch, "splitTrailingLocation").mockRejectedValue(failure);
+    const reads = vi.fn(async () => [local]);
+    try {
+      const result = await runUniversalSearch("missing employer", deps({ searchJobs: reads }), undefined, undefined, true);
+      expect(result.catalogState).toBe("unavailable");
+      expect(result.jobs).toEqual([]);
+      expect(result).not.toHaveProperty("locationResult");
+      expect(reads).not.toHaveBeenCalled();
+      expect(split).toHaveBeenCalledTimes(1);
+      expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { route: "/api/search", failure: "location_split" });
+      expect(vi.mocked(captureServerError).mock.calls[0]?.[0]).not.toBe(failure);
+    } finally {
+      split.mockRestore();
+    }
   });
 
   it("omits location metadata for text without a location even when details are requested", async () => {
@@ -509,13 +654,20 @@ describe("D-463 location result contract", () => {
     expect(search).toHaveBeenLastCalledWith("product manager bengaluru", expect.anything(), undefined);
   });
 
-  it("the route preserves errors when an opted-in catalog read fails", async () => {
+  it("P0-search-500: the route returns 200 with company data when an opted-in catalog read fails", async () => {
     const app = express();
     registerSearchRoutes(app, { search: (q, key, location, details) => runUniversalSearch(q, deps({ searchJobs: async () => { throw new Error("catalog read failed"); } }), key, location, details) });
-    const result = await request(app).get("/api/search").query({ q: "product manager bengaluru", locationDetails: "1" });
-    expect(result.status).toBe(500);
-    expect(result.headers["cache-control"]).toBe("no-store");
-    expect(result.body).toEqual({ error: "We could not search right now" });
+    const result = await request(app).get("/api/search").query({ q: "Acme", loc: "Bengaluru", locationDetails: "1" });
+    expect(result.status).toBe(200);
+    const body = searchResponseSchema.parse(result.body);
+    expect(body.kind).toBe("company-name");
+    expect(body.companies.map(hit => hit.slug)).toEqual(["acme"]);
+    expect(body.companies[0]?.referrerPresence).toBe("present");
+    expect(body.catalogState).toBe("unavailable");
+    expect(body.jobs).toEqual([]);
+    expect(body).toHaveProperty("locationResult", { location: "Bengaluru", state: "unavailable" });
+    expect(result.headers["cache-control"]).toBe("private, no-store");
+    expect(captureServerError).toHaveBeenCalledTimes(1);
   });
 });
 
@@ -681,6 +833,23 @@ describe("D-500 follow-up: the term patterns never take search down with them", 
     await expect(withPlainFallback(read, true, vi.fn())).rejects.toThrow("second");
   });
 
+  it("P0-search-500: does not run the compatibility fallback for a transient connection failure", async () => {
+    const failure = Object.assign(new Error("private query"), { code: "ECONNRESET" });
+    const read = vi.fn(async (_withPatterns: boolean) => { throw failure; });
+    const report = vi.fn();
+    await expect(withPlainFallback(read, true, report)).rejects.toBe(failure);
+    expect(read.mock.calls).toEqual([[true]]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
+  it("P0-search-500: reports no compatibility recovery when both readings fail", async () => {
+    const read = vi.fn(async (withPatterns: boolean) => { throw new Error(withPatterns ? "first" : "second"); });
+    const report = vi.fn();
+    await expect(withPlainFallback(read, true, report)).rejects.toThrow("second");
+    expect(read.mock.calls).toEqual([[true], [false]]);
+    expect(report).not.toHaveBeenCalled();
+  });
+
   it("reports the database's error code, never its message", () => {
     expect(sqlErrorCode(Object.assign(new Error("Timeout exceeded for 'frontend developer'"), { code: "ER_REGEXP_TIME_OUT" }))).toBe("ER_REGEXP_TIME_OUT");
     expect(sqlErrorCode(new Error("Failed query: select ... params: frontend developer", { cause: Object.assign(new Error("inner"), { code: "ER_REGEXP_ILLEGAL_ARGUMENT" }) }))).toBe("ER_REGEXP_ILLEGAL_ARGUMENT");
@@ -751,5 +920,89 @@ describe("GET /api/search", () => {
       expect(createReachSigner("root").verifyWitness(body.discovered[0]?.reachWitness ?? "", "zeta.com", now)).toBe("valid");
       expect(JSON.stringify(body.companies)).not.toContain("reachWitness");
     });
+  });
+});
+
+describe("company-name typos in the universal search (SEARCH-company-typos, D-498)", () => {
+  const stripeJob = job({ id: 41, title: "Payments Engineer", companyId: stripe.id, companySlug: "stripe", companyName: "Stripe" });
+
+  it("answers a clear typo as a search for that company, its own jobs first, only when asked", async () => {
+    const discover = vi.fn(async () => ({ companies: [], degraded: false }));
+    const searchJobs = vi.fn(async (_q: string, _limit: number, _loc?: string, own?: readonly number[]) => own?.includes(stripe.id) ? [stripeJob] : []);
+    const result = await runUniversalSearch("stirpe", deps({ discover, searchJobs }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBe("Stripe");
+    expect(result.suggestions).toBeUndefined();
+    expect(result.query).toBe("stirpe");
+    expect(result.kind).toBe("company-name");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.jobs.map(hit => hit.id)).toEqual([41]);
+    expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
+  });
+
+  it.each(["initial", "corrected", "local"])("P0-search-500: the %s typo catalog failure degrades once without a repeated failed read", async phase => {
+    const failure = new Error("private query and database details");
+    const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string, own?: readonly number[]) => {
+      if (phase === "initial" || (phase === "corrected" && own?.includes(stripe.id)) || (phase === "local" && location)) throw failure;
+      return [];
+    });
+    const result = await runUniversalSearch("stirpe", deps({ searchJobs }), undefined, "Bengaluru", true, true);
+    expect(result.catalogState).toBe("unavailable");
+    expect(result.jobs).toEqual([]);
+    expect(result.locationResult).toEqual({ location: "Bengaluru", state: "unavailable" });
+    expect(result.correctedQuery).toBe("Stripe");
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(searchJobs).toHaveBeenCalledTimes(phase === "initial" ? 1 : phase === "local" ? 2 : 3);
+    expect(captureServerError).toHaveBeenCalledExactlyOnceWith(expect.any(Error), { route: "/api/search", failure: "catalog_read" });
+    const event = vi.mocked(captureServerError).mock.calls[0];
+    expect(event?.[0]).not.toBe(failure);
+    expect(String(event?.[0])).not.toContain("private");
+  });
+
+  it("leaves the answer byte-identical when the caller did not ask, or asked for the exact words", async () => {
+    for (const run of [() => runUniversalSearch("stirpe", deps()), () => runUniversalSearch("stirpe", deps(), undefined, undefined, false, false)]) {
+      const result = await run();
+      expect(result.companies).toEqual([]);
+      expect("correctedQuery" in result || "suggestions" in result).toBe(false);
+    }
+  });
+
+  it("offers up to three names when no one company is clearly meant, results unchanged", async () => {
+    const acmd = company({ id: 5, slug: "acmd", name: "Acmd" });
+    const acmf = company({ id: 6, slug: "acmf", name: "Acmf" });
+    const result = await runUniversalSearch("acmz", deps({ loadDirectory: async () => ({ companies: [acmd, acmf], presentIds: new Set() }) }), undefined, undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.suggestions).toEqual([{ slug: "acmd", name: "Acmd" }, { slug: "acmf", name: "Acmf" }]);
+    expect(result.companies).toEqual([]);
+  });
+
+  it("never corrects a search whose words find jobs, or that holds a job-title word", async () => {
+    const titled = job({ id: 7, title: "Stirpe Analyst" });
+    const withJobs = await runUniversalSearch("stirpe", deps({ searchJobs: async () => [titled] }), undefined, undefined, false, true);
+    expect(withJobs.correctedQuery).toBeUndefined();
+    expect(withJobs.jobs.map(hit => hit.id)).toEqual([7]);
+    const engineer = await runUniversalSearch("stirpe engineer", deps(), undefined, undefined, false, true);
+    expect(engineer.correctedQuery).toBeUndefined();
+  });
+
+  it("never replaces a real company match", async () => {
+    const result = await runUniversalSearch("Stripe", deps(), undefined, undefined, false, true);
+    expect(result.companies.map(hit => hit.slug)).toEqual(["stripe"]);
+    expect(result.correctedQuery).toBeUndefined();
+  });
+
+  it("is asked for with typos=1 and switched off again with exact=1 on GET /api/search", async () => {
+    const app = express();
+    const search = vi.fn(async (q: string, key?: string, location?: string, details?: boolean, typos?: boolean) => runUniversalSearch(q, deps(), key, location, details, typos));
+    registerSearchRoutes(app, { search });
+    const corrected = await request(app).get("/api/search").query({ q: "stirpe", typos: "1" });
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe("Stripe");
+    const exact = await request(app).get("/api/search").query({ q: "stirpe", typos: "1", exact: "1" });
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.companies).toEqual([]);
+    await request(app).get("/api/search").query({ q: "stirpe" });
+    expect(search).toHaveBeenLastCalledWith("stirpe", expect.anything(), undefined);
+    expect((await request(app).get("/api/search").query({ q: "stirpe", typos: "yes" })).status).toBe(400);
+    expect((await request(app).get("/api/search").query({ q: "stirpe", exact: "0" })).status).toBe(400);
   });
 });

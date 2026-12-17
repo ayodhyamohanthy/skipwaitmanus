@@ -47,11 +47,30 @@ describe("greenhouse source fetch (D-174-job-catalog)", () => {
     }
   });
 
-  it("a response over the 25 MB cap is over_cap, never a truncated list", async () => {
-    const big = new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+  it("re-reads a board without descriptions when the full one is over the 25 MB cap", async () => {
+    const urls: string[] = [];
+    const board = { jobs: [{ id: 8643277002, title: "Accountant", absolute_url: "https://boards.greenhouse.io/spacex/jobs/8643277002", location: { name: "Hawthorne, CA" } }] };
+    const fetchImpl = async (url: string) => {
+      urls.push(String(url));
+      if (String(url).endsWith("content=true")) return new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 });
+      return new Response(JSON.stringify(board), { status: 200 });
+    };
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "spacex", etag: 'W/"full"' }, { fetchImpl });
+    expect(urls).toEqual([
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=true",
+      "https://boards-api.greenhouse.io/v1/boards/spacex/jobs?content=false",
+    ]);
+    expect(result.ok).toBe(true);
+    if (result.ok && !result.notModified) {
+      expect(result.jobs.map(job => job.title)).toEqual(["Accountant"]);
+      expect(result.jobs[0].snippet).toBe("");
+    }
+  });
+
+  it("is over_cap, never a truncated list, when the board without descriptions is over the cap too", async () => {
     const result = await fetchJobBoard(
       { provider: "greenhouse", boardToken: "stripe" },
-      { fetchImpl: async () => big }
+      { fetchImpl: async () => new Response(new Uint8Array(25 * 1024 * 1024 + 1), { status: 200 }) }
     );
     expect(result.ok).toBe(false);
     if (!result.ok) expect(result.reason).toBe("over_cap");
@@ -249,5 +268,38 @@ describe("city-state labels (PR #650 re-review regression)", () => {
     const jobs = parseGreenhouseJobs({ jobs: [{ id: 9, title: "Renewals Specialist", absolute_url: "https://boards.greenhouse.io/stripe/jobs/9", location: { name: "Dublin" }, content: "&lt;h2&gt;&lt;strong&gt;Who we are&lt;/strong&gt;&lt;/h2&gt; &lt;p&gt;Stripe is a financial infrastructure platform.&lt;/p&gt;", updated_at: "2026-11-25T00:00:00.000Z", departments: [] }] });
     expect(jobs[0].snippet).toBe("Who we are Stripe is a financial infrastructure platform.");
     expect(jobs[0].snippet).not.toMatch(/[<>]/);
+  });
+});
+
+describe("the posted date is the first publication, not the last edit (JOBS-catalog-sync-scale, D-503 (5))", () => {
+  const job = (dates: Record<string, string | null>) => parseGreenhouseJobs({ jobs: [{
+    id: 11, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/11", location: { name: "Pune" }, content: "", ...dates,
+  }] })[0];
+
+  it("uses first_published when the board gives it, in the shared Z-only shape", () => {
+    expect(job({ first_published: "2026-11-06T10:32:55-05:00", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-06T15:32:55.000Z");
+  });
+
+  it("falls back to updated_at when first_published is missing, null or unreadable", () => {
+    expect(job({ updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: null, updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+    expect(job({ first_published: "not a date", updated_at: "2026-11-19T12:12:30-05:00" }).publishedAt).toBe("2026-11-19T17:12:30.000Z");
+  });
+
+  it("has no date when the board gives neither", () => {
+    expect(job({}).publishedAt).toBeNull();
+  });
+});
+
+describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
+  const parse = (metadata?: Array<{ name: string; value: string }>) => parseGreenhouseJobs({ jobs: [{ id: 12, title: "Data Analyst", absolute_url: "https://boards.greenhouse.io/stripe/jobs/12", location: { name: "Pune" }, content: "", ...(metadata ? { metadata } : {}) }] })[0];
+  it("reads the posting's own Employment Type metadata field", () => {
+    expect(parse([{ name: "Employment Type", value: "Full-time" }])).toMatchObject({ employmentType: "full_time" });
+    expect(parse([{ name: "Employment Type", value: "Intern" }])).toMatchObject({ employmentType: "internship" });
+  });
+  it("leaves absent or unrecognised metadata null and never guesses a salary from text", () => {
+    expect(parse()).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Employment Type", value: "Other" }])).not.toHaveProperty("employmentType");
+    expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
   });
 });

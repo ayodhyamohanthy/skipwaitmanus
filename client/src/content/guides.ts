@@ -37,6 +37,13 @@ export type Guide = {
   readonly summary: string;
   /** One or two sentences under the H1. The page's opening claim. */
   readonly intro: string;
+  /**
+   * One policy-first link, printed in plain HTML under the intro (REFER-door,
+   * D-511). Only the two employee guides carry it: "does this fit my employer's
+   * rules" belongs where an employee is deciding, and raising it on a seeker
+   * page costs trust (docs/POSITIONING.md 4).
+   */
+  readonly callout?: { readonly href: string; readonly label: string; readonly body: string };
   readonly sections: readonly GuideSection[];
   /** Printed as visible questions *and* marked up as FAQPage. */
   readonly faq: readonly { readonly question: string; readonly answer: string }[];
@@ -229,6 +236,11 @@ const HOW_EMPLOYEES_REFER_CANDIDATES: Guide = {
   summary: "What the reviewer reads, how they decide, and what the employer and candidate end up with.",
   intro:
     "The employee side is the part most of these platforms never explain. Here is what happens between a person deciding to help and the candidate hearing anything back.",
+  callout: {
+    href: "/refer",
+    label: "Check your employer's policy first",
+    body: "Some employers ask you to refer only people you know or have worked with. Before you sign in, see what reaches you and the rules the product runs by.",
+  },
   sections: [
     {
       heading: "Why an employee does this at all",
@@ -401,6 +413,11 @@ const FOR_EMPLOYEES: Guide = {
   summary: "How employees review private referral requests for their own company, for free.",
   intro:
     "If you work at a company, you can review private referral requests from job seekers who want to join it. You verify your work email once, you choose which requests to take, and you are never paid.",
+  callout: {
+    href: "/refer",
+    label: "See the door before the work email",
+    body: "Your employer's referral policy decides, not us. See what reaches you, and the five rules the product runs by, before any work email is asked for.",
+  },
   sections: [
     {
       heading: "How it works for employees",

@@ -30,6 +30,8 @@ beforeEach(() => {
   // A desktop width, answered like a real browser: the phone query "(max-width: 640px)" does not match.
   vi.stubGlobal("matchMedia", vi.fn((query: string) => ({ matches: !query.includes("max-width"), addEventListener: vi.fn(), removeEventListener: vi.fn() })));
   window.history.replaceState(null, "", "/jobs"); localStorage.clear(); onlineManager.setOnline(true);
+  // These cases are about loading states; a seeker who emptied the location box gets no country default (D-514).
+  localStorage.setItem("skipwait:preferred-location-source", "cleared");
 });
 afterEach(() => { cleanup(); client.clear(); go.mockClear(); vi.restoreAllMocks(); vi.unstubAllGlobals(); onlineManager.setOnline(true); });
 

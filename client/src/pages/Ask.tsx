@@ -26,9 +26,11 @@ import {
 } from "@/components/goal";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -38,9 +40,12 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
 import { ReasonsCoach } from "./explore/ReasonsCoach";
+import { SkippyEntry } from "./explore/SkippyEntry";
+import { PostRulesGate } from "@/components/opportunities/PostRulesGate";
 import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
 
 const PLACEHOLDERS = [
@@ -120,6 +125,7 @@ export default function Ask() {
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
+            <SentInviteOffer sent={sent} />
             <div className="mt-6 flex flex-wrap items-center gap-2 max-gdesk:grid">
               <GoalButton asChild variant="ghost" touch="large"><Link href="/explore">Ask another company</Link></GoalButton>
               <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my asks</Link></GoalButton>
@@ -138,9 +144,19 @@ export default function Ask() {
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
+            <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
               <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              {composer.postRules.length > 0 ? (
+                <PostRulesGate
+                  rules={composer.postRules}
+                  answers={composer.postRuleAnswers}
+                  onChange={composer.onPostRuleChange}
+                  onRequest={() => composer.send()}
+                  showRequest={false}
+                />
+              ) : null}
             </div>
 
             <div className="mt-8">
@@ -180,6 +196,7 @@ export default function Ask() {
           </>
         )}
       </div>
+      <TrustScoreCard role="seeker" />
       {composer.bothRolesPrompt}
     </GoalAppShell>
   );
@@ -256,11 +273,14 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
+        {composer.resumeAutofillBanner}
         {composer.reasons.map((reason, index) => (
           <GoalReasonInput key={index} index={index} value={reason} max={WHY_ME_MAX} placeholder={PLACEHOLDERS[index]} onChange={value => composer.onReasonChange(index, value)} />
         ))}
         {composer.reasonsError ? <p role="alert" className="text-g-meta text-g-ink">{composer.reasonsError}</p> : null}
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
+        <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
+          companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />

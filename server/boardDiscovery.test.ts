@@ -234,3 +234,97 @@ describe("Common Crawl NDJSON board pages", () => {
     expect(parseCommonCrawlBoardPage(row("é".repeat(2 * 1024 * 1024)))).toEqual({ ok: false, code: "page_too_large" });
   });
 });
+
+// ---------------------------------------------------------------- transport composition (runtime row)
+import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
+import { createBoardDiscoveryStore, type BoardDiscoveryDatabase } from "./boardDiscoveryStore";
+import { boardDiscoveryCursors, boardDiscoveryMonths, boardDiscoverySources } from "../drizzle/schema";
+import { boardDiscoveryRetryAfter, COMMON_CRAWL_COLLECTION_LIST_URL, harvestBoardDiscoveryStep } from "./boardDiscovery";
+
+const HARVEST_NOW = new Date("2026-12-12T12:00:00.000Z");
+const HARVEST_OWNER = "0123456789abcdef0123456789abcdef";
+const harvestScope = { host: "jobs.personio.de", matchType: "domain" } as const;
+const collectionPayload = [{
+  id: "CC-MAIN-2026-47", name: "Fixture index", timegate: "https://index.commoncrawl.org/CC-MAIN-2026-47/",
+  "cdx-api": "https://index.commoncrawl.org/CC-MAIN-2026-47-index",
+  from: "2026-11-20T00:00:00", to: "2026-11-30T23:59:59",
+}];
+const harvestSeed = () => [
+  [boardDiscoverySources, [{ source: "common_crawl", leaseOwner: null, leaseUntil: null, fence: BigInt(0), nextDispatchAt: HARVEST_NOW, backoffUntil: null, requestSequence: BigInt(0), inflightMonth: null, inflightScope: null, inflightPage: null, inflightKind: null, lastError: null }]],
+  [boardDiscoveryMonths, [{ source: "common_crawl", month: "2026-12", requestsUsed: 0 }]],
+  [boardDiscoveryCursors, [{ source: "common_crawl", month: "2026-12", scope: "domain:jobs.personio.de", collectionId: null, collectionEndpoint: null, totalPages: null, nextPage: BigInt(0), dataDispatches: 0, retryCount: 0, version: BigInt(0), state: "pending" }]],
+] as const;
+
+describe("board discovery transport composition (runtime row)", () => {
+  it("parses Retry-After seconds and dates, never returning a past instant", () => {
+    expect(boardDiscoveryRetryAfter("120", HARVEST_NOW.getTime())).toBe("2026-12-12T12:02:00.000Z");
+    expect(boardDiscoveryRetryAfter(new Date(HARVEST_NOW.getTime() + 60_000).toUTCString(), HARVEST_NOW.getTime()))
+      .toBe("2026-12-12T12:01:00.000Z");
+    expect(boardDiscoveryRetryAfter("0", HARVEST_NOW.getTime())).toBe("2026-12-12T12:00:00.000Z");
+    expect(boardDiscoveryRetryAfter("invalid", HARVEST_NOW.getTime())).toBeNull();
+    expect(boardDiscoveryRetryAfter(null, HARVEST_NOW.getTime())).toBeNull();
+  });
+
+  it("runs metadata → count → page through one transport and settles the scope complete", async () => {
+    const fixture = createInMemoryDrizzle(harvestSeed() as never);
+    let at = HARVEST_NOW.getTime();
+    const store = createBoardDiscoveryStore({ database: async () => fixture.db as unknown as BoardDiscoveryDatabase, clock: () => new Date(at), enabled: () => true });
+    const requests: string[] = [];
+    const transport = async (url: string) => {
+      requests.push(url);
+      if (url === COMMON_CRAWL_COLLECTION_LIST_URL) return { ok: true as const, status: 200, text: JSON.stringify(collectionPayload) };
+      if (url.includes("showNumPages=true")) return { ok: true as const, status: 200, text: JSON.stringify({ pages: 1, blocks: 1, pageSize: 1 }) };
+      return { ok: true as const, status: 200, text: `${JSON.stringify({ url: "https://acme.jobs.personio.de/jobs/1" })}\n` };
+    };
+    const run = () => harvestBoardDiscoveryStep({ store, transport, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => new Date(at) });
+    expect(await run()).toEqual({ status: "step", kind: "metadata", committed: true, next: "count" });
+    at += 10_000;
+    expect(await run()).toEqual({ status: "step", kind: "count", committed: true, next: "page" });
+    at += 10_000;
+    expect(await run()).toEqual({ status: "step", kind: "page", committed: true, next: "complete" });
+    expect(requests).toHaveLength(3);
+    expect(requests[0]).toBe(COMMON_CRAWL_COLLECTION_LIST_URL);
+    expect(requests[1]).toContain("showNumPages=true");
+    at += 10_000;
+    expect(await run()).toEqual({ status: "complete" });
+    expect(requests).toHaveLength(3);
+  });
+
+  it("records a source failure with its cooldown and never dispatches during backoff", async () => {
+    const fixture = createInMemoryDrizzle(harvestSeed() as never);
+    let at = HARVEST_NOW.getTime();
+    const store = createBoardDiscoveryStore({ database: async () => fixture.db as unknown as BoardDiscoveryDatabase, clock: () => new Date(at), enabled: () => true });
+    let calls = 0;
+    const transport = async () => { calls += 1; return { ok: false as const, status: 429, retryAfter: "7200" }; };
+    const failed = await harvestBoardDiscoveryStep({ store, transport, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => new Date(at) });
+    expect(failed).toMatchObject({ status: "failed", code: "http_429" });
+    if (failed.status !== "failed") throw new Error("failed");
+    // A 429 blocks at least 24 hours even when Retry-After is shorter, and the longer value wins.
+    expect(failed.backoffUntil).toBe("2026-12-13T12:00:00.000Z");
+    expect(await harvestBoardDiscoveryStep({ store, transport, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => new Date(at) }))
+      .toEqual({ status: "backoff", retryAt: "2026-12-13T12:00:00.000Z" });
+    expect(calls).toBe(1);
+  });
+
+  it("records an invalid metadata payload as invalid_schema without advancing the cursor", async () => {
+    const fixture = createInMemoryDrizzle(harvestSeed() as never);
+    const store = createBoardDiscoveryStore({ database: async () => fixture.db as unknown as BoardDiscoveryDatabase, clock: () => HARVEST_NOW, enabled: () => true });
+    const failed = await harvestBoardDiscoveryStep({
+      store, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => HARVEST_NOW,
+      transport: async () => ({ ok: true as const, status: 200, text: "not json" }),
+    });
+    expect(failed).toMatchObject({ status: "failed", code: "invalid_schema", backoffUntil: "2026-12-12T13:00:00.000Z" });
+    expect(fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ collectionId: null, state: "source_unavailable" });
+  });
+
+  it("does nothing while the rollback switch is off", async () => {
+    const store = createBoardDiscoveryStore({ database: async () => null, enabled: () => false });
+    let calls = 0;
+    const result = await harvestBoardDiscoveryStep({
+      store, source: "common_crawl", month: "2026-12", scope: harvestScope, owner: HARVEST_OWNER, now: () => HARVEST_NOW,
+      transport: async () => { calls += 1; return { ok: true as const, status: 200, text: "[]" }; },
+    });
+    expect(result).toEqual({ status: "off" });
+    expect(calls).toBe(0);
+  });
+});

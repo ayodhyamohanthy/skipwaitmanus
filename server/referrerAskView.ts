@@ -2,6 +2,7 @@ import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
 import { toLockedAskAttachment, toOpenAskAttachment, type ReferrerAskAttachment } from "../shared/referrerAskView";
+import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 /*
@@ -38,6 +39,8 @@ const detailRowSchema = z.object({
   documentAccessActive: z.boolean().optional(),
   /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */
   sentViaAssistant: z.boolean().optional(),
+  /** REFER-honest-vouch: the accepting account's own answer (null = unanswered legacy acceptance). */
+  vouchBasis: vouchBasisSchema.nullish(),
   attachments: z.array(attachmentRowSchema),
 });
 
@@ -55,6 +58,8 @@ export type ClaimedAskDetailView = {
   candidateName?: string | null;
   /** SKIPPY-6 (D-142): present and true only for an agent ask, so /queue can say so. */
   sentViaAssistant?: boolean;
+  /** Present only once accepted: this referrer's own answer to "How do you know this person?" (null = unanswered). */
+  vouchBasis?: VouchBasis | null;
   attachments: ReferrerAskAttachment[];
 };
 
@@ -80,6 +85,9 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
     attachments: data.attachments.map(attachment => (accepted ? toOpenAskAttachment(attachment, linked) : toLockedAskAttachment(attachment))),
   };
   if (accepted) view.candidateName = data.candidateName ?? null;
+  // REFER-honest-vouch (D-511): the answer stays private to the accepting referrer's accepted view; the store sends it
+  // only for this account's own acceptance, and nothing before acceptance reads it.
+  if (accepted) view.vouchBasis = data.vouchBasis ?? null;
   // Only an agent ask carries the label; a page or Skippy ask sends the same
   // payload it always did.
   if (data.sentViaAssistant === true) view.sentViaAssistant = true;
