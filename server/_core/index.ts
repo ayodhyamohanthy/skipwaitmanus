@@ -80,6 +80,7 @@ import { warmJobPlaceResolver } from "../jobPlaces";
 import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
+import { defaultReachInviteStore } from "../reachInviteStore";
 import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
@@ -352,7 +353,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   const universalSearch = createUniversalSearch(db.resolveEmployerDomainFromTargetUrl);
   registerSearchRoutes(app, { search: universalSearch, reachWitness });
   // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
-  registerReachRoutes(app, { resolveIdentity });
+  // REACH-invite-backend (D-450 (5)): the private invitation-arrival store feeds the two weekly counts into that report.
+  registerReachRoutes(app, { resolveIdentity, inviteStore: defaultReachInviteStore });
   // JOBS-coverage-report: administrator-only aggregate stored-catalog snapshot, independent of reach collection.
   registerJobsCoverageRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.
