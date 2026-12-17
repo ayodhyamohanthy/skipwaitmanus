@@ -56,7 +56,7 @@ async function withDatabase(run: (fixture: Fixture) => Promise<void>) {
     db = await mysql.createConnection({ ...options, database });
     await db.query("SET SESSION sql_mode = 'STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION'");
     await db.query(`
-      CREATE TABLE users (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, name varchar(100) NULL);
+      CREATE TABLE users (id int NOT NULL AUTO_INCREMENT PRIMARY KEY, name varchar(100) NULL, canonicalPersonId int NULL);
       CREATE TABLE tokenBalances (
         id int NOT NULL AUTO_INCREMENT PRIMARY KEY,
         userId int NOT NULL,

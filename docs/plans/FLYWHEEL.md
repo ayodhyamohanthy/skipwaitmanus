@@ -843,6 +843,15 @@ duplicate joiner refusals; the fourth company in one UTC month is capped and
 the next month unlocks; expiry at the 90-day boundary inline and in cleanup;
 the 10% monthly guardrail boundary. No workflow change is introduced.
 
+CI e2e follow-up: the exact-head journey run found two banded MySQL fixtures
+written while the switch was dark. `e2e/banded-spend.e2e.ts` (copies the `users`
+structure and inserts user 1 with no `canonicalPersonId`) and
+`e2e/banded-grants.e2e.ts` (adds `users.canonicalPersonId`) now let the
+released supply-reward read return no active reward, so their existing
+assertions run unchanged; all 4 tests pass locally. The run's other failure
+(`e2e/device-auto-prompt.e2e.ts`, 503 on `/api/auth/one-tap/ceremony`) is
+outside this change and is re-run on the new exact head.
+
 Release captures (owner, D-497): the real GoalShareHub at `/share` with the
 released switch on from the local Vite server, only the session and API
 responses fictional; viewport/client/scroll widths equal at every width, the
