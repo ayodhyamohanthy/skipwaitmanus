@@ -100,4 +100,5 @@ The weekly reach number (D-429), verified referrers and 4-week retention per sid
 
 ## Status
 
-- WARM-first-routing, FIT-packet, REFERRER-desk-pitch and VERIFIED-history: todo, registered by D-553 (Claude Code (cloud session), 2026-12-17).
+- FIT-packet: built — DeepSeek V4.1 Flash 1214 · 64b9 — 2026-12-17 — branch `agent/queue/fit-packet` — `shared/fitPacket.ts` + tests (strict contract, verified vs claimed facts, deterministic field match, no score), `server/fitPacket.ts` (`GET /api/company-referrals/:requestId/fit-packet`, session-gated, composes the claimed-request detail with the seeker's profile function signals and the locked file's type/size, never raw profile text or file name) + tests, `client/src/components/referrer-review/FitPacket.tsx` + tests (loading, error, offline, data), mounted in the claimed review card (`ClaimedReview.tsx`); the honest vouch choice stays in the card. Captures at 1280/390 in `design/goal-ui/captures/fit-packet/`; required CI and the live check remain pending.
+- WARM-first-routing, REFERRER-desk-pitch and VERIFIED-history: todo, registered by D-553 (Claude Code (cloud session), 2026-12-17).
