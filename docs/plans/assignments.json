@@ -20733,6 +20733,8 @@
       "owns": [
         "client/src/components/ask/PitchBuilder.tsx",
         "client/src/components/ask/pitchBuilder.test.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/Ask.tsx",
         "client/src/pages/explore/useAskComposer.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
