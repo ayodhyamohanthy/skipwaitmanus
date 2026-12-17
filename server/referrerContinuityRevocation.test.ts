@@ -18,8 +18,9 @@ const mocked = vi.hoisted(() => ({ database: vi.fn(), getUserByOpenId: vi.fn() }
 // Minimal db boundary: the real module is circular with the continuity state it guards.
 vi.mock("./db", () => ({ getDb: mocked.database, getUserByOpenId: mocked.getUserByOpenId, listJobs: vi.fn(async () => []) }));
 
-const NOW = new Date("2026-12-02T03:05:00.000Z");
-const EPOCH = new Date("2026-12-01T00:00:00.000Z");
+// The logout and hosted-session hooks use the app clock, so the fixture window is real.
+const NOW = new Date();
+const EPOCH = new Date(NOW.getTime() - 24 * 60 * 60_000);
 const TTL = 10 * 60_000;
 const ACCOUNT = { id: 21, openId: "user_P", suspended: false, sessionsValidAfter: EPOCH };
 const UUID = (n: number) => `${String(n).padStart(8, "0")}-1234-4123-8123-123456789abc`;
@@ -118,7 +119,9 @@ describe("logout cancellation of the selected session's continuity proof", () =>
     expect(verify).toHaveBeenCalledWith("signed-cookie");
     expect(store.rows().find(row => row.challengeIdHash === sha256Hex(`challenge-${kind}`))?.revokedReason).toBe("logout");
     const rows = fixture.rows(referrerContinuityIntents);
-    expect(rows.find(row => row.intentId === UUID(10))).toMatchObject({ state: "cancelled", cancelledAt: NOW });
+    expect(rows.find(row => row.intentId === UUID(10))).toMatchObject({ state: "cancelled", cancelledAt: expect.any(Date) });
+    const cancelledAt = new Date(rows.find(row => row.intentId === UUID(10))?.cancelledAt as Date).getTime();
+    expect(cancelledAt).toBeGreaterThanOrEqual(NOW.getTime());
     expect(rows.find(row => row.intentId === UUID(11))).toMatchObject({ state: "pending", cancelledAt: null });
     expect(rows.find(row => row.intentId === UUID(12))).toMatchObject({ state: "pending", cancelledAt: null });
   });
