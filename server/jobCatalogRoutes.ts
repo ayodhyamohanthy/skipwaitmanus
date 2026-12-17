@@ -152,7 +152,13 @@ export function registerJobCatalogRoutes(app: Express, deps: JobCatalogRouteDeps
       const page = filtered.slice(offset, offset + JOB_CATALOG_PAGE_SIZE);
       const nextCursor = offset + JOB_CATALOG_PAGE_SIZE < filtered.length ? String(offset + JOB_CATALOG_PAGE_SIZE) : null;
       const body = {
-        jobs: page.map(({ closedAt: _closed, ...job }) => job),
+        // The public API contract carries only these fields; storage-only catalog columns stay out.
+        jobs: page.map((job) => ({
+          id: job.id, companyId: job.companyId, sourceId: job.sourceId, externalId: job.externalId,
+          title: job.title, rawLocation: job.rawLocation, locations: job.locations, workMode: job.workMode,
+          department: job.department, jobFunction: job.jobFunction, level: job.level, applyUrl: job.applyUrl,
+          snippet: job.snippet, publishedAt: job.publishedAt,
+        })),
         nextCursor,
         facets,
         source: { companyId: source.companyId, provider: source.provider, boardToken: source.boardToken, evidenceUrl: source.evidenceUrl, status: source.status },

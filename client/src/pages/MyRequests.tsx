@@ -31,6 +31,7 @@ import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
+import { SkippyEntry } from "./explore/SkippyEntry";
 
 const SUBTITLE = "Where each request stands and what happens next.";
 
@@ -180,6 +181,7 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
       <GoalButton variant="primary" asChild className="mt-4">
         <Link href={target ? `/conversation/${target.id}` : "/explore"}>{label}</Link>
       </GoalButton>
+      <SkippyEntry className="mt-3" />
     </section>
   );
 }

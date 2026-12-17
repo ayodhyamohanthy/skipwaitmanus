@@ -26,10 +26,11 @@ export function passReasonSeekerLabel(code: string | null | undefined): string |
   return option && option.code !== "prefer_not_to_say" ? option.label : null;
 }
 
-/** D-038-A/B: exclusion codes written as pass rows so a lapsed referrer is excluded everywhere
- * (inbox, preview, save, claim, review email, first look, claimed detail, documents).
- * They are not pass reasons: isPassReasonCode stays false for them, nothing shows them to anyone. */
-export const REFERRER_EXCLUSION_CODES = ["lapsed_claim", "lapsed_allocation", "lapsed_referred", "stepped_back"] as const;
+/** D-038-A/B and D-433: exclusion codes written as pass rows so a lapsed or
+ * moved referrer is excluded everywhere (inbox, preview, save, claim, review
+ * email, first look, claimed detail, documents). They are not pass reasons:
+ * isPassReasonCode stays false for them, nothing shows them to anyone. */
+export const REFERRER_EXCLUSION_CODES = ["lapsed_claim", "lapsed_allocation", "lapsed_referred", "stepped_back", "employment_change"] as const;
 export type ReferrerExclusionCode = (typeof REFERRER_EXCLUSION_CODES)[number];
 
 /** True for the codes above. They exclude a referrer exactly like a pass, but they are not

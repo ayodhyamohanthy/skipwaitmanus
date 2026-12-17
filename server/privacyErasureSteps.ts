@@ -23,6 +23,7 @@ import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
 import { isFounderSuperAdmin } from "./_core/adminIdentity";
 import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, withdrawCompanyReferralRequest } from "./db";
+import { supplyRewardGrants } from "./supplyReward";
 
 /** Everything the steps act on: one canonical person and every account row that belongs to them. */
 export type ErasureSubject = {
@@ -341,6 +342,13 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+          // D-473: supply reward grants link the inviter and the invited employee; an erased person's
+          // grant rows go on either side. Ledger audit rows stay untouched.
+          await tx.delete(supplyRewardGrants).where(or(
+            inArray(supplyRewardGrants.inviterUserId, owned),
+            inArray(supplyRewardGrants.joinerUserId, owned),
+            ...(personIds.length ? [inArray(supplyRewardGrants.inviterCanonicalPersonId, personIds), inArray(supplyRewardGrants.joinerCanonicalPersonId, personIds)] : []),
+          )),
           // D-472: feedback without a screenshot upload has no provider cleanup; delete it now.
           // Owned feedback with an upload is removed in forgetStoredDocuments after §7 settlement.
           await tx.delete(userFeedback).where(and(
