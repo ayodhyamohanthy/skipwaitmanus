@@ -33,6 +33,8 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/assistants",
   "/agents",
   "/cancellations",
+  "/circles",
+  "/circles/join/:code",
   "/choosing-a-job-referral-platform",
   "/components",
   "/connect-assistant",

@@ -45,7 +45,7 @@ describe("route tables agree with the screens the app renders", () => {
 
 describe("isKnownRoute answers the way the status rule needs", () => {
   it("accepts real screens, including parameterised ones", () => {
-    for (const path of ["/", "/jobs", "/wall", "/start", "/settings", "/share-card/tok_123", "/fast/abc", "/admin/users", "/conversation/42"]) {
+    for (const path of ["/", "/jobs", "/wall", "/start", "/settings", "/share-card/tok_123", "/fast/abc", "/admin/users", "/conversation/42", "/circles", "/circles/join/abc"]) {
       expect(isKnownRoute(path), `${path} should be a real route`).toBe(true);
     }
   });

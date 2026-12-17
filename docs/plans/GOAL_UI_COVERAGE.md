@@ -84,6 +84,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
 | `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) |
+| `/circles` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: goal-native from the start, behind `REFERRAL_CIRCLES_ENABLED = false` (rollback: keep false); `assertGoalPage` in `circlesGoal.test.tsx` |
+| `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
 | `/inbox` | `pages/UnifiedInbox` | `D-048-p3-inbox` | D-048-p3-inbox: todo |
 | `/queue` | `pages/MyCompanyInbox` | `D-048-p3-live-review-queue` | D-048-p3-live-review-queue: todo |
 | `/settings` | `pages/Settings` | `D-048-p3-settings` | D-048-p3-settings: to be added by its lane packet |
