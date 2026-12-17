@@ -38,7 +38,7 @@ async function columns(db: Connection) {
   return rows.map(row => ({ ...row }));
 }
 
-test("0166 applies twice, preserves existing requests and stores nullable contact fields", async () => {
+test("0167 applies twice, preserves existing requests and stores nullable contact fields", async () => {
   await isolatedDatabase(async db => {
     await db.query(migration());
     expect(await columns(db)).toEqual([
@@ -56,7 +56,7 @@ test("0166 applies twice, preserves existing requests and stores nullable contac
   });
 });
 
-test("0166 refuses an incompatible existing contact column without altering the table", async () => {
+test("0167 refuses an incompatible existing contact column without altering the table", async () => {
   await isolatedDatabase(async db => {
     await db.query("ALTER TABLE referralRequests ADD COLUMN contactEmail VARCHAR(320) NOT NULL DEFAULT ''");
     await expect(db.query(migration())).rejects.toMatchObject({ code: "ER_BAD_FIELD_ERROR" });

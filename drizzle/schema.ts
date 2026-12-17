@@ -1260,7 +1260,7 @@ export const referralRequests = mysqlTable("referralRequests", {
   askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
   declineRuleIndex: tinyint("declineRuleIndex"),
-  // FIRSTVISIT-packet-contact (§2.8, 0166): seeker-chosen contact details, nullable and revealed only to the
+  // FIRSTVISIT-packet-contact (§2.8, 0167): seeker-chosen contact details, nullable and revealed only to the
   // accepting referrer's accepted view. Erasure clears them; the switch starts off.
   contactEmail: varchar("contactEmail", { length: 320 }),
   contactPhone: varchar("contactPhone", { length: 40 }),
