@@ -7025,7 +7025,7 @@
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-538",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -7035,9 +7035,24 @@
         "server/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.test.ts",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/openToReferralsMetricsReader.ts",
+        "server/openToReferralsMetricsReader.test.ts",
+        "server/openToReferralsMetricsRoutes.ts",
+        "server/openToReferralsMetricsRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/admin/GoalAdminOpenReferrals.tsx",
+        "client/src/pages/goal/admin/openReferralsPanel.goal.test.tsx",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "server/cspReport.ts",
+        "server/cspReport.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
       "epic": "OPEN"
     },
     {
