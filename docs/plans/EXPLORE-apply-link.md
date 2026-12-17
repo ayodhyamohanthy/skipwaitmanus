@@ -1,6 +1,6 @@
 # EXPLORE-apply-link: Apply on the careers site on each Explore job row
 
-**Status: superseded by D-561 (owner, Dec 17 2026, issue #3031).** The per-job "Apply on the careers site" link
+**Status: superseded by D-562 (owner, Dec 17 2026, issue #3031).** The per-job "Apply on the careers site" link
 is removed from every job row and the `/jobs` detail panel: the job title opens the original posting and "Ask for a
 referral" is the one action button. The company-level "Open <company>'s careers page" link (D-432 (1)) and the
 `applyUrl` field in the data and API (D-443) stay. The text below is history.

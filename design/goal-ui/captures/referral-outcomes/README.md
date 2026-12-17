@@ -19,6 +19,8 @@ pnpm build && node design/goal-ui/captures/referral-outcomes/capture.mjs
 ```
 
 See `PROOF.md` for the inspected results and measured metrics, and `proof.json` for
-raw per-capture values. The manual live QA mode `referral-outcomes` writes redacted
+raw per-capture values. `live-verify-20261217/` holds the canonical exact-SHA live
+readback and manual `referral-outcomes` Live QA summary (run 50134516216) after the
+release deployed. The manual live QA mode `referral-outcomes` writes redacted
 off/on boundary captures and `live-qa/referral-outcomes/summary.json` through
 `.github/workflows/live-qa.yml`.

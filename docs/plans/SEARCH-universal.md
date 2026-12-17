@@ -14,14 +14,14 @@ The one search box on `/explore` (and the home search) accepts anything and deci
 
 1. **A job link** (any `https://` posting URL): the existing job-link preview resolves company and role; the
    result opens that company with the job picked, ready to ask; its role title links to the posting itself
-   (D-561 replaced the separate "Apply on the careers site" link).
+   (D-562 replaced the separate "Apply on the careers site" link).
 2. **A company website** (`stripe.com`, `https://www.stripe.com`): resolves to that company, directory first,
    then discovery (`SEARCH-work-domain` rules).
 3. **A company name**: today's typeahead (directory, then worldwide discovery).
 4. **Anything else** (a job title, skill or keyword): searches catalog job titles (and locations) across all
    companies with jobs, newest first, each result showing company, title, location, "Referrers here" or
    "No referrers yet", the title as the link to the job's `applyUrl`, and "Ask for a referral" as the one action
-   (D-561, Dec 17 2026, replaced the separate "Apply on the careers site" link).
+   (D-562, Dec 17 2026, replaced the separate "Apply on the careers site" link).
 
 One server endpoint answers all four (`GET /api/search?q=`), with Zod-validated input and output, a length cap
 and a rate limit; no new data source and no paid API. Empty states say what to try next and offer the "invite

@@ -18,6 +18,7 @@ import type { CompanyJobsFilters } from "./companyJobsApi";
 
 import type { CompanySeoDocument, CompanySeoJob } from "@shared/companySeo";
 import { MeanwhileCompanies } from "./MeanwhileCompanies";
+import { WarmFirstSection } from "@/components/warm-first/WarmFirstSection";
 export interface CompanyJobsProps {
   company: Pick<PublicCompany, "slug" | "name" | "referrerPresence">;
   onPickJob?: (job: CatalogJob) => void;
@@ -138,7 +139,9 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
     </>;
   }
 
-  return <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
+  return <>
+  <WarmFirstSection company={{ slug: company.slug, name: company.name }} variant="company" />
+  <section aria-label="Jobs from the company careers site" className="mt-6 border-t border-g-hairline pt-4">
     <h2 className="text-g-heading text-g-ink">Jobs at {company.name}</h2>
     {company.referrerPresence ? <p className="mt-1 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{company.referrerPresence === "none" ? referrerPresenceLabel("none", company.name) : "Verified referrers have joined"}</p> : null}
     {company.referrerPresence === "none" ? <p data-testid="company-jobs-waiting-explainer" className="mt-1 text-pretty text-g-meta text-g-ink-3">{noReferrerYetExplainer(company.name)}</p> : null}
@@ -175,5 +178,6 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
       {first?.completeness === "partial" ? null : <p className="mt-1">This list covers this source only, not every company opening.</p>}
     </details> : null}
     <p className="mt-2 text-g-meta text-g-ink-3">Have another role in mind?{onPasteJobLink ? <GoalButton variant="ghost" flush className="ml-1" onClick={() => onPasteJobLink()}>Paste a job link</GoalButton> : <> <Link href="/ask" className={`inline-flex min-h-11 items-center ${TEXT_LINK}`}>Paste a job link</Link></>}</p>
-  </section>;
+  </section>
+  </>;
 }
