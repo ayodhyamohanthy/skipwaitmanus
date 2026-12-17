@@ -293,6 +293,25 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralDrives" || op.table === "referralDriveCoHosts")).toBe(false);
   });
 
+  it("removes the person's circle memberships and the circles they own with their profile data", async () => {
+    selects.referralCircles = [[{ id: 11 }, { id: 12 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const membershipDeletes = writes().filter(op => op.kind === "delete" && op.table === "referralCircleMembers");
+    expect(membershipDeletes).toHaveLength(2);
+    expect(membershipDeletes[0]?.params).toEqual([3]);
+    expect(membershipDeletes[1]?.params).toEqual([11, 12]);
+    const circleDelete = writes().find(op => op.kind === "delete" && op.table === "referralCircles");
+    expect(circleDelete?.params).toEqual([11, 12]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves circles alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralCircles" || op.table === "referralCircleMembers")).toBe(false);
+  });
+
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
     selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
     const db = await port();

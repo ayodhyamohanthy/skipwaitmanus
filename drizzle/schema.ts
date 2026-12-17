@@ -1451,6 +1451,66 @@ export const referralDriveCoHosts = mysqlTable("referralDriveCoHosts", {
   check("referralDriveCoHosts_person_ck", sql`canonicalPersonId > 0`),
 ]);
 
+// CIRCLE-backend (0165, D-476): Trusted Referral Circles. Exact migrated schema;
+// ASCII binary identifiers and enums, UTF-8 binary circle names, app UTC time and
+// RESTRICT identity links. No contact, resume, message, money or priority column.
+const referralCircleAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralCircleUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 80 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralCircleKind = customType<{ data: "friends" | "alumni" | "cohort" | "community" | "layoff_pod"; driverData: string }>({
+  dataType: () => "enum('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const referralCircleRole = customType<{ data: "owner" | "member"; driverData: string }>({
+  dataType: () => "enum('owner','member') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralCircles = mysqlTable("referralCircles", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  name: referralCircleUtf8Varchar("name", { length: 80 }).notNull(),
+  kind: referralCircleKind("kind").notNull(),
+  ownerCanonicalPersonId: int("ownerCanonicalPersonId").notNull(),
+  operationId: referralCircleAsciiChar("operationId", { length: 36 }).notNull(),
+  inviteCodeHash: referralCircleAsciiChar("inviteCodeHash", { length: 64 }),
+  inviteRevokedAt: datetime("inviteRevokedAt", { fsp: 3 }),
+  inviteOperationId: referralCircleAsciiChar("inviteOperationId", { length: 36 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("referralCircles_operation_uq").on(table.ownerCanonicalPersonId, table.operationId),
+  uniqueIndex("referralCircles_invite_uq").on(table.inviteCodeHash),
+  index("referralCircles_owner_idx").on(table.ownerCanonicalPersonId, table.createdAt, table.id),
+  foreignKey({ name: "referralCircles_person_fk", columns: [table.ownerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralCircles_person_ck", sql`ownerCanonicalPersonId > 0`),
+  check("referralCircles_name_ck", sql`CHAR_LENGTH(name) >= 1`),
+  check("referralCircles_invite_hash_ck", sql`inviteCodeHash IS NULL OR REGEXP_LIKE(inviteCodeHash, _utf8mb4'^[0-9a-f]{64}$', _utf8mb4'c')`),
+  check("referralCircles_invite_ck", sql`(inviteCodeHash IS NOT NULL AND inviteRevokedAt IS NULL) OR (inviteCodeHash IS NULL AND inviteRevokedAt IS NOT NULL AND inviteOperationId IS NOT NULL)`),
+  check("referralCircles_time_ck", sql`updatedAt >= createdAt AND (inviteRevokedAt IS NULL OR inviteRevokedAt >= createdAt)`),
+]);
+
+export const referralCircleMembers = mysqlTable("referralCircleMembers", {
+  circleId: int("circleId", { unsigned: true }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  role: referralCircleRole("role").notNull(),
+  joinOperationId: referralCircleAsciiChar("joinOperationId", { length: 36 }).notNull(),
+  leaveOperationId: referralCircleAsciiChar("leaveOperationId", { length: 36 }),
+  joinedAt: datetime("joinedAt", { fsp: 3 }).notNull(),
+  leftAt: datetime("leftAt", { fsp: 3 }),
+}, table => [
+  primaryKey({ columns: [table.circleId, table.canonicalPersonId] }),
+  uniqueIndex("referralCircleMembers_join_uq").on(table.canonicalPersonId, table.joinOperationId),
+  uniqueIndex("referralCircleMembers_leave_uq").on(table.canonicalPersonId, table.leaveOperationId),
+  index("referralCircleMembers_circle_idx").on(table.circleId, table.leftAt, table.joinedAt, table.canonicalPersonId),
+  index("referralCircleMembers_person_idx").on(table.canonicalPersonId, table.leftAt, table.circleId),
+  foreignKey({ name: "referralCircleMembers_circle_fk", columns: [table.circleId], foreignColumns: [referralCircles.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralCircleMembers_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralCircleMembers_ids_ck", sql`circleId > 0 AND canonicalPersonId > 0`),
+  check("referralCircleMembers_ops_ck", sql`CHAR_LENGTH(joinOperationId) = 36 AND (leaveOperationId IS NULL OR CHAR_LENGTH(leaveOperationId) = 36)`),
+  check("referralCircleMembers_lifecycle_ck", sql`leftAt IS NULL OR (leftAt >= joinedAt AND leaveOperationId IS NOT NULL)`),
+]);
+
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),

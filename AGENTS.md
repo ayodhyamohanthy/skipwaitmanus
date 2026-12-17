@@ -725,6 +725,23 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
+## Trusted Referral Circles API (D-476, CIRCLE-backend; off)
+
+`server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
+`POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
+`REFERRAL_CIRCLES_ENABLED = false` switch, after the early gate
+(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off. Every
+response is `private, no-store`; POSTs require trusted same-origin and 60/min per-route limits. The
+actor's canonical person and invite digests come only from the server; invite codes are derived
+(HMAC-SHA256, never stored) and only their SHA-256 hex lives in `referralCircles`, so create/rotate
+replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
+and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
+own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
+email or resume identity appears in a circle response. The 0165 `referralCircles` and
+`referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
+person's memberships and any circle they own. No money, priority, payout or automatic message;
+`CIRCLE-ui` and `CIRCLE-release` follow.
+
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
