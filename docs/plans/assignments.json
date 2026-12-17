@@ -23491,6 +23491,26 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-scorecard-d370.md",
+      "syncedTo": "D-546",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PROCESS-scorecard-d370",
+      "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
+      "tier": 3,
+      "lane": "process-scorecard-d370",
+      "branch": "agent/queue/process-scorecard-d370",
+      "dependsOn": [],
+      "owns": [
+        "scripts/scorecard.mjs",
+        "scripts/scorecard.test.ts",
+        "docs/plans/PROCESS-scorecard-d370.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
     }
   ]
 }
