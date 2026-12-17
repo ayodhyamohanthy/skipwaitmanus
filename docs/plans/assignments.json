@@ -24422,7 +24422,9 @@
         "docs/SYSTEM_MAP.md",
         "client/src/test/goalPagesBoundary.test.ts",
         "design/goal-ui/captures/wall-refer-from-careers/",
-        "docs/qa/wall-refer-from-careers.md"
+        "docs/qa/wall-refer-from-careers.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "D-568 (3)(a), (5). Server checks the catalog job's company equals the referrer's verified work-email company; idempotent per referrer and catalog job; at most 25 open posts; closed jobs cannot be ticked and their posts close; /refer employer-policy step (D-508) before the first tick; posts are D-022 posts (30-day expiry, \"a verified employee\" unless a first name is chosen). Cross-company, idempotency and cap tests, 1280/390 captures, signed-in sandbox journey (D-547)."
     },
