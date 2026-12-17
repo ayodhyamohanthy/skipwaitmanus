@@ -394,7 +394,7 @@ describe("Explore company door (goal, W2)", () => {
     // D-176: no open/not-open pill; the goal line and the commit carry the truth.
     expect(screen.queryByText("People open to referral requests")).toBeNull();
     expect(screen.getByText("One request to a verified employee of this company.")).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Ask for a referral" }).getAttribute("data-g-primary")).toBe("true");
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
     expect(screen.getByText(MONEY_SENTENCE)).toBeTruthy();
     // Company mark is initials, never a logo; functions join the hero, not the old kit meta.
     expect(screen.getByText("W", { exact: true })).toBeTruthy();
@@ -516,6 +516,53 @@ describe("Explore company door (goal, W2)", () => {
 // opens with the goal line, carries exactly one "Your next step" block with
 // the page's single black commit inside it, states the free-credit line from
 // the shared money copy, and never imports a kit class (GOAL_UI_COVERAGE §1).
+describe("D-536 opening-only company page for an unlisted verified domain", () => {
+  const reviewerCompany: PublicCompany = {
+    slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+    industry: "", location: "", functions: [], blurb: "",
+    domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+  };
+  const reviewerPost: PublicOpportunityPost = {
+    id: 501, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "QA Walk-in Role",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-16T10:00:00.000Z", expiresAt: "2027-01-15T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+
+  it("renders the honest domain, role and Ask control with no invented directory facts or claim section", async () => {
+    routeState.slug = "reviewer";
+    vi.stubEnv("VITE_COMPANY_CLAIM", "true");
+    const fetchMock = vi.fn(async (input: string) => {
+      const path = String(input);
+      if (path === "/api/companies") return json(200, directoryOf([company("wipro")]));
+      if (path === "/api/companies/reviewer") return json(200, { company: reviewerCompany });
+      if (path === "/api/companies/reviewer/opportunities") return json(200, { opportunities: [reviewerPost] });
+      if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 0 } });
+      if (path === "/api/profile/setup") return json(200, setup(null));
+      if (path.startsWith("/api/search")) return json(200, { kind: "job-title", query: "", companies: [], discovered: [], jobLink: null, jobs: [], catalogState: "ok" });
+      return json(404, { error: "Not found" });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderWithQuery(<ExploreCompany />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at reviewer.skipwait.me." })).toBeTruthy();
+    expect(screen.getByText("RS")).toBeTruthy();
+    expect(await screen.findByText("QA Walk-in Role")).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: "Ask for a referral" }).some(button => button.getAttribute("data-g-primary") === "true")).toBe(true);
+    // No claim section, no directory-only facts or sections invented for an opening-only page.
+    expect(screen.queryByRole("link", { name: "Claim this company" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Company responsiveness" })).toBeNull();
+    expect(paths(fetchMock).some(path => path.includes("/jobs"))).toBe(false);
+    expect(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByText(MONEY_SENTENCE)).toBeTruthy();
+  });
+
+  it("keeps the listed company page experience unchanged", async () => {
+    const fetchMock = stubDirectory();
+    renderWithQuery(<ExploreCompany />);
+    expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+  });
+});
+
 describe("Goal redesign of the find surfaces", () => {
   // The contract pieces (GOAL_UI_COVERAGE §1) asserted on the rendered page.
   // §1.7's assertGoalPage h1-count is NOT asserted: the goal shell renders a
