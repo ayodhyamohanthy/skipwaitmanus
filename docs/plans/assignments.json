@@ -3607,7 +3607,7 @@
       "tier": 2,
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "D-099-bonus-pages",
@@ -19059,7 +19059,7 @@
       "tier": 1,
       "lane": "d057-continuity-otp-canonical",
       "branch": "agent/queue/d057-continuity-otp-canonical",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance",
