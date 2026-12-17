@@ -254,6 +254,18 @@ async function nameMatches(page, control, role, text, shownText) {
   return await named({ name: text, includeHidden: true }) || shownText !== text && await named({ name: shownText, includeHidden: true });
 }
 
+/**
+ * Whether an icon-only primary has any accessible name. Its words may be clipped to sr-only text
+ * (the phone landing's arrow commit) or it may be a glyph alone, so there are no visible words to
+ * compare; a screen reader still needs a non-empty name. Playwright's regex name matches any
+ * control whose accessible name has a non-space character, and a nameless or blank control matches none.
+ */
+async function hasAccessibleName(page, control, role) {
+  const named = async options => await control.and(page.getByRole(role, { name: /\S/, ...options })).count() > 0;
+  if (await control.and(page.getByRole(role, {})).count() > 0) return named({});
+  return await named({ includeHidden: true });
+}
+
 export async function primaryNameProblems(page) {
   const controls = page.locator("[data-g-primary]");
   const problems = [];
@@ -281,7 +293,8 @@ export async function primaryNameProblems(page) {
       return { text: read(true), shownText: read(false), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
     });
     const selector = `[data-g-primary] >> nth=${index}`;
-    if (!text || !role || !await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    if (!role || text && !await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    else if (!text && !await hasAccessibleName(page, control, role)) problems.push(`${selector}: primary has no accessible name`);
   }
   return problems;
 }

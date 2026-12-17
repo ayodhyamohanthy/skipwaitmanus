@@ -111,7 +111,7 @@ describe("primary action names", () => {
   // and Playwright's includeHidden reads it into the name anyway (checked in Chromium with Playwright 1.63, #2064).
   type Control = { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean; shownText?: string; fullName?: string };
   function pageFor(controls: Control[]) {
-    const queries: { name?: string; includeHidden?: boolean }[] = [];
+    const queries: { name?: string | RegExp; includeHidden?: boolean }[] = [];
     return {
       queries,
       locator: () => ({
@@ -119,13 +119,14 @@ describe("primary action names", () => {
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
           evaluate: async () => ({ text: controls[index].text, shownText: controls[index].shownText ?? controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name?: string; exact?: boolean; includeHidden?: boolean }) => ({
+          and: (query: { role: string; name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({
             count: async () => {
               queries.push({ name: query.name, includeHidden: query.includeHidden });
               const control = controls[index];
               if (query.role !== control.role || control.hiddenFromTree && query.includeHidden !== true) return 0;
               if (query.name === undefined) return 1;
               const name = query.includeHidden ? control.fullName ?? control.accessibleName : control.accessibleName;
+              if (query.name instanceof RegExp) return query.name.test(name) ? 1 : 0;
               return query.exact && query.name === name ? 1 : 0;
             },
           }),
@@ -178,6 +179,21 @@ describe("primary action names", () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/\[data-g-primary\].*accessible name/);
     expect(problems[0]).not.toMatch(/Private visible|Different private/);
+  });
+
+  it("accepts an icon-only primary whose accessible name carries its action (QA-a11y-icon-primary)", async () => {
+    const page = pageFor([{ text: "", accessibleName: "Request a referral", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports an icon-only primary with no accessible name", async () => {
+    const page = pageFor([{ text: "", accessibleName: "", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual(["[data-g-primary] >> nth=0: primary has no accessible name"]);
+  });
+
+  it("still reports visible action words whose accessible name differs", async () => {
+    const page = pageFor([{ text: "Request a referral", accessibleName: "Search", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
   });
 });
 
