@@ -707,6 +707,20 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
+## Saved job search alerts API (D-455, ALERTS-backend; off)
+
+`server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
+`/api/seeker-job-alerts` CRUD envelope (`GET`, `POST`, `PATCH /:id`, `DELETE /:id`) and the
+unauthenticated RFC 8058 one-click unsubscribe (`GET`/`POST /api/seeker-alerts/unsubscribe`,
+HMAC token signed with `JWT_SECRET`). `server/seekerJobAlertsSweep.ts` is the hourly
+`seeker-alerts-digest` job: at most one combined email per canonical person per UTC day
+(unique `seekerAlertDigestReceipts(canonicalPersonId, utcDay)` receipt, own-employer domains
+excluded across all aliases, up to 10 open verified-catalog jobs matching saved searches,
+uncertain-send leases never resent the same day). Every route answers 404 and the sweep does
+nothing while `ALERTS_DIGEST_ENABLED` is false; erasure removes both alert tables and their
+idempotency records; `server/emailDelivery.ts` accepts optional provider headers
+(`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
+
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
