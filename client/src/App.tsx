@@ -91,6 +91,7 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+const RequestShare = lazy(() => import("./pages/RequestShare"));
 // AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
 const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
@@ -165,6 +166,7 @@ function Router() {
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">

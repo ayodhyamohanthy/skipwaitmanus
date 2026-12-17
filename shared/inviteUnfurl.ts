@@ -2,8 +2,8 @@ import { z } from "zod";
 import { ASK_INVITE_TOKEN_PATTERN } from "./askInvites";
 import { isSafeFastTrackAlias } from "./requestInboxLink";
 
-// UNFURL-invite-links: only UNFURL-invite-release enables both the API and Pages handlers.
-export const INVITE_UNFURL_ENABLED = false;
+// UNFURL-invite-release (D-475): released on after the build and proof gates; false is the rollback.
+export const INVITE_UNFURL_ENABLED = true;
 export const INVITE_UNFURL_PATH = "/api/invite-unfurl";
 export const INVITE_UNFURL_LIMIT = 60;
 export const INVITE_UNFURL_WINDOW_MS = 60_000;

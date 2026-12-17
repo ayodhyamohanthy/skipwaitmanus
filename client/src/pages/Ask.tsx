@@ -30,6 +30,7 @@ import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
@@ -195,6 +196,7 @@ export default function Ask() {
           </>
         )}
       </div>
+      <TrustScoreCard role="seeker" />
       {composer.bothRolesPrompt}
     </GoalAppShell>
   );

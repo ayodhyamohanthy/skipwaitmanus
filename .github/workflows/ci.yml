@@ -304,6 +304,10 @@ jobs:
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+      # Issue #2823: vite.typeahead-flag.ts turns the company typeahead (and its place field) on only when
+      # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
+      # different /explore than main and production, so a phone layout that fails on main passed every PR.
+      VITE_COMPANY_TYPEAHEAD: "true"
     steps:
       - uses: actions/checkout@v4
         with:

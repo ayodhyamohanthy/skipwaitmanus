@@ -15,9 +15,10 @@ describe("describeUserAgent", () => {
   });
 });
 
-function setup(over: { sid?: string | null; owned?: string[]; sessions?: Record<string, Array<{ id: string; status?: string; userAgent?: string }>>; revoke?: SessionsApi["revokeSession"]; sessionKey?: string; revokePush?: AccountSessionDeps["revokePushForOtherSessions"] } = {}) {
+function setup(over: { sid?: string | null; owned?: string[]; sessions?: Record<string, Array<{ id: string; status?: string; userAgent?: string }>>; revoke?: SessionsApi["revokeSession"]; sessionKey?: string; revokePush?: AccountSessionDeps["revokePushForOtherSessions"]; revokeProofs?: AccountSessionDeps["revokeOtherSessionProofs"] } = {}) {
   const revokeSession = vi.fn(over.revoke ?? (async () => undefined));
   const revokePush = vi.fn(over.revokePush ?? (async () => undefined));
+  const revokeProofs = vi.fn(over.revokeProofs ?? (async () => 0));
   const sessions = over.sessions ?? { user_a: [{ id: "session_cur", userAgent: CHROME_MAC }, { id: "session_two", userAgent: SAFARI_IOS }, { id: "session_dead", status: "revoked" }], user_b: [{ id: "session_three" }] };
   const api: SessionsApi = { listSessions: vi.fn(async (userId: string) => ({ data: sessions[userId] ?? [] })), revokeSession };
   const deps: AccountSessionDeps = {
@@ -27,9 +28,10 @@ function setup(over: { sid?: string | null; owned?: string[]; sessions?: Record<
     currentSessionId: async () => (over.sid === undefined ? "session_cur" : over.sid),
     record: vi.fn(),
     revokePushForOtherSessions: revokePush,
+    revokeOtherSessionProofs: revokeProofs,
   };
   const app = express(); app.use(express.json()); registerAccountSessionRoutes(app, deps);
-  return { app, revokeSession, revokePush, api };
+  return { app, revokeSession, revokePush, revokeProofs, api };
 }
 const as = (r: request.Test) => r.set("x-test-user", "1");
 
@@ -102,6 +104,46 @@ describe("account session routes", () => {
     expect((await as(request(some.app).post("/api/account/sessions/revoke-others"))).body).toMatchObject({ revoked: 1, failed: 1 });
     const none = setup({ revoke: async () => { throw new Error("x"); } });
     expect((await as(request(none.app).post("/api/account/sessions/revoke-others"))).status).toBe(502);
+  });
+  it("cancels the revoked device's pending continuity proof before the provider revoke and reports the count", async () => {
+    const { app, revokeSession, revokeProofs } = setup({ revokeProofs: async () => 2 });
+    const res = await as(request(app).delete("/api/account/sessions/session_two"));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ revoked: 1, pendingProofsCancelled: 2 });
+    expect(revokeProofs).toHaveBeenCalledWith({ actorUserId: 7, hostedSessionId: "session_two" });
+    expect(revokeProofs.mock.invocationCallOrder[0]).toBeLessThan(revokeSession.mock.invocationCallOrder[0]!);
+  });
+  it("never cancels this device's own proof when signing out the other devices", async () => {
+    const { app, revokeProofs } = setup({ revokeProofs: async () => 1 });
+    const res = await as(request(app).post("/api/account/sessions/revoke-others"));
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ revoked: 2, failed: 0, pendingProofsCancelled: 2 });
+    expect(revokeProofs.mock.calls.map(call => (call[0] as { hostedSessionId: string }).hostedSessionId).sort()).toEqual(["session_three", "session_two"]);
+  });
+  it("reports a local proof-cancellation failure as a failed device and never revokes it at the provider", async () => {
+    const one = setup({ revokeProofs: async () => { throw new Error("store down"); } });
+    expect((await as(request(one.app).delete("/api/account/sessions/session_two"))).status).toBe(502);
+    expect(one.revokeSession).not.toHaveBeenCalled();
+    const others = await as(request(one.app).post("/api/account/sessions/revoke-others"));
+    expect(others.status).toBe(502);
+    expect(one.revokeSession).not.toHaveBeenCalled();
+  });
+  it("reports a provider failure after the proof was cancelled, never as full revocation", async () => {
+    const { app, revokeSession, revokeProofs } = setup({ revoke: async () => { throw new Error("provider"); }, revokeProofs: async () => 1 });
+    const res = await as(request(app).delete("/api/account/sessions/session_two"));
+    expect(res.status).toBe(502);
+    expect(revokeProofs).toHaveBeenCalledWith({ actorUserId: 7, hostedSessionId: "session_two" });
+    expect(revokeSession).toHaveBeenCalledWith({ sessionId: "session_two" });
+    const some = setup({ revoke: vi.fn().mockRejectedValueOnce(new Error("x")).mockResolvedValue(undefined), revokeProofs: async () => 1 });
+    expect((await as(request(some.app).post("/api/account/sessions/revoke-others"))).body)
+      .toMatchObject({ revoked: 1, failed: 1, pendingProofsCancelled: 2 });
+  });
+  it("cancels no proof for a foreign, dead or current session", async () => {
+    const { app, revokeProofs } = setup();
+    expect((await as(request(app).delete("/api/account/sessions/session_someone_else"))).status).toBe(404);
+    expect((await as(request(app).delete("/api/account/sessions/session_cur"))).status).toBe(409);
+    expect((await as(request(app).delete("/api/account/sessions/session_dead"))).status).toBe(404);
+    expect(revokeProofs).not.toHaveBeenCalled();
   });
   it("returns 503 when WorkOS is not configured and an empty list for non-WorkOS accounts", async () => {
     const app = express(); registerAccountSessionRoutes(app, { resolveIdentity: async () => ({ account: { id: 1 } }), listWorkosSubjects: async () => [], api: () => undefined, currentSessionId: async () => null });

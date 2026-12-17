@@ -35,7 +35,7 @@ MOVED_SURFACES.add("pages/explore/CompanyBonusLine.tsx");
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
 // MOBILE-both-prompt (D-414): the "Where do you work now?" sheet, new and goal-native, mounted only by the moved
-// composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT off.
+// composer (useAskComposer) in its sent state on the moved AskDrawer and Ask pages; switch BOTH_ROLES_PROMPT on (D-538).
 MOVED_SURFACES.add("components/requests/BothRolesSheet.tsx");
 // SEEKER-wait-ui (D-438): the answer-time context paragraph, new and goal-native, mounted only by the moved AskDrawer,
 // Ask and MyRequests pages; switch COMPANY_RESPONSE_TIME_ENABLED off.
@@ -101,6 +101,14 @@ MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
 // MATCH-best-bets (D-456, D-475): new goal-native best bets component (GoalButton, GoalSkeletonRows and
 // goal tokens only), mounted by the moved /explore and /jobs pages; switch off.
 MOVED_SURFACES.add("components/home/BestBets.tsx");
+// SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
+// behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
+MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
+MOVED_SURFACES.add("pages/RequestShare.tsx");
+// OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
+// goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
+MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
+MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
