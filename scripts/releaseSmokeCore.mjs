@@ -156,6 +156,8 @@ export function checkAdminGate(response) {
   return result(name, true, "status 302");
 }
 
+const FEDCM_NO_ACCOUNT_LINE = "Provider's accounts list is empty.";
+
 /**
  * Console lines the browser prints for expected states: the signed-out 401s,
  * and Chrome's own FedCM line, "Provider's accounts list is empty.", when a
@@ -165,13 +167,23 @@ export function checkAdminGate(response) {
  */
 export function isExpectedConsoleError(text) {
   const line = String(text);
-  return /^Failed to load resource: the server responded with a status of 401\b/.test(line) || line === "Provider's accounts list is empty.";
+  return /^Failed to load resource: the server responded with a status of 401\b/.test(line) || line === FEDCM_NO_ACCOUNT_LINE;
 }
+
+/**
+ * Google's sign-in library logs the FedCM rejection that follows the line
+ * above. Chrome gives other FedCM failures (such as Google's accounts endpoint
+ * not answering) the same NetworkError text, so this line alone does not prove
+ * the no-account state: it is expected only on a page whose console also holds
+ * the browser's exact no-account line (#2835, #2892, #2896).
+ */
+const GSI_NO_ACCOUNT_REJECTION_LINE = "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.";
 
 /**
  * One signed-out page load. Fails on a page error, any 5xx response, a request
  * that never completed on this origin, or a console error other than the
- * browser's own lines for an expected 401 or the FedCM no-account state.
+ * browser's own lines for an expected 401 or the FedCM no-account state, and
+ * Google's log of that same rejection when the no-account line is present.
  */
 export function evaluatePage({ route, pageErrors = [], responses = [], consoleErrors = [], navigationError = null }) {
   const name = `page ${route} loads clean`;
@@ -181,8 +193,11 @@ export function evaluatePage({ route, pageErrors = [], responses = [], consoleEr
   for (const res of responses) {
     if (res.status >= 500) problems.push(`${res.status} ${templatePath(res.url)}`);
   }
+  const noGoogleAccount = consoleErrors.some(text => String(text) === FEDCM_NO_ACCOUNT_LINE);
   for (const text of consoleErrors) {
-    if (!isExpectedConsoleError(text)) problems.push(`console: ${String(text).slice(0, 160)}`);
+    if (isExpectedConsoleError(text)) continue;
+    if (noGoogleAccount && String(text) === GSI_NO_ACCOUNT_REJECTION_LINE) continue;
+    problems.push(`console: ${String(text).slice(0, 160)}`);
   }
   if (problems.length) return result(name, false, problems.slice(0, 4).join("; "));
   return result(name, true, `${responses.length} responses`);
