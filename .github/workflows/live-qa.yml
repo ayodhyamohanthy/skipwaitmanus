@@ -75,7 +75,7 @@ jobs:
           done
       - name: Sign in and capture
         id: qa
-if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'agent' && inputs.mode != 'referral-outcomes')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'agent' && inputs.mode != 'referral-outcomes')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -104,7 +104,7 @@ if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' 
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'agent' && inputs.mode != 'referral-outcomes')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey' && inputs.mode != 'agent' && inputs.mode != 'referral-outcomes')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
