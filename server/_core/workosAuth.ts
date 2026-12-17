@@ -6,7 +6,7 @@ import { registerSeekerEmailCodeRoutes } from "./seekerEmailCode";
 import { HOSTED_LINK_COOKIE, readHostedLink, revokeLinkedHostedSession, signHostedLink } from "./hostedAccountSwitch";
 import { COOKIE_NAME } from "@shared/const";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
-import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
+import { safeAuthReturnTo, safeSignInReturnTo, signInPagePath } from "@shared/authReturnTo";
 import type { Express, Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import { parse as parseCookieHeader } from "cookie";
@@ -327,7 +327,7 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
           const requested = typeof req.query.provider === "string" ? req.query.provider : "";
           const authProvider = Object.hasOwn(SOCIAL_PROVIDERS, requested) ? SOCIAL_PROVIDERS[requested] : undefined;
           if (!authProvider) return res.set("Cache-Control", "no-store").redirect(302, signInPagePath(req.query.returnTo, redirectUri));
-          const returnTo = safeAuthReturnTo(req.query.returnTo, redirectUri) ?? safeAuthReturnTo(process.env.WORKOS_POST_SIGNIN_PATH, redirectUri) ?? "/";
+          const returnTo = safeSignInReturnTo(req.query.returnTo, redirectUri) ?? safeSignInReturnTo(process.env.WORKOS_POST_SIGNIN_PATH, redirectUri) ?? "/explore";
           // A caller may pass the typed address so the provider pre-fills its account chooser.
           const hint = typeof req.query.login_hint === "string" ? req.query.login_hint.trim().toLowerCase() : "";
           const loginHint = hint.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hint) ? hint : "";
@@ -393,7 +393,7 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
         res.clearCookie(returnCookie, returnCookieOptions(req));
         try {
           const { payload } = await jwtVerify(token ?? "", returnKey, { algorithms: ["HS256"], audience: returnAudience, subject: state });
-          const destination = safeAuthReturnTo(payload.returnTo, redirectUriFor(req));
+          const destination = safeSignInReturnTo(payload.returnTo, redirectUriFor(req));
           if (!state || !destination) throw new Error("Invalid auth return");
           returnTo = destination;
         } catch {
@@ -593,7 +593,7 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
   const standing = options.emailStanding ?? passwordEmailStanding;
   const safeDestination = (req: Request, requested: string | undefined): string => {
     const origin = `${req.protocol}://${req.get("host") ?? ""}`;
-    return safeAuthReturnTo(requested, origin) ?? "/";
+    return safeSignInReturnTo(requested, origin) ?? "/explore";
   };
 
   const oneTapRateLimit = rateLimit({

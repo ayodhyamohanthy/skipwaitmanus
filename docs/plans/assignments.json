@@ -2996,7 +2996,14 @@
         "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
         ".env.example",
         "wrangler.jsonc",
-        "src/worker.ts"
+        "src/worker.ts",
+        "shared/scheduledJobs.ts",
+        "server/scheduledJobsContract.test.ts",
+        "server/configContract.test.ts",
+        "server/firstVisitSeekerEmailSteps.test.ts",
+        "server/referrerReviewEmail.test.ts",
+        "client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx",
+        "docs/qa/firstvisit-seeker-email-steps.md"
       ],
       "note": "Packet §2.4. D-060, D-019(e)."
     },
@@ -6400,7 +6407,7 @@
       "tier": 2,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2835-gsi-logger-line",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-546",
       "dependsOn": [
         "P0-2835-fedcm-console"
