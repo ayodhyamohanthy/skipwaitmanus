@@ -28,6 +28,9 @@ import { askView } from "@/components/requests/askView";
 import { companyIdentity } from "@/components/inbox/inboxThreads";
 import { canWithdrawRequest, isClosedRequest, requestNote, slotsFullCopy } from "@/components/requests/requestModel";
 import { fetchMyRequests, type ReferralRequest } from "@/components/requests/requestsApi";
+import { fetchOpenReferralInbox, openReferralInboxQueryKey } from "@/components/requests/requestsApi";
+import { InterestedInYou } from "@/components/requests/InterestedInYou";
+import { OPEN_REFERRAL_TABS, OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -190,14 +193,39 @@ function NextStep({ requests }: { requests: ReferralRequest[] }) {
   );
 }
 
-export default function MyRequests() {
+export type OpenReferralTab = (typeof OPEN_REFERRAL_TABS)[number];
+/** OPEN-interest-inbox (D-425 rule 10): pending waits on a referrer; approved is shortlisted; everything after is Closed. */
+export function requestTabFor(request: Pick<ReferralRequest, "status">): Exclude<OpenReferralTab, "Interested in you"> {
+  if (request.status === "pending") return "Pending";
+  if (request.status === "approved") return "Shortlisted";
+  return "Closed";
+}
+
+function tabSlug(tab: OpenReferralTab): string {
+  return tab.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+}
+
+function emptyTabCopy(tab: Exclude<OpenReferralTab, "Interested in you">): { title: string; body: string } {
+  if (tab === "Pending") return { title: "No requests waiting on a referrer.", body: "When you send a referral request, it waits here until a verified employee decides." };
+  if (tab === "Shortlisted") return { title: "No accepted requests yet.", body: "When a referrer accepts your request, it moves here." };
+  return { title: "Nothing closed yet.", body: "Referred, declined, withdrawn and closed requests appear here." };
+}
+
+export function MyRequestsView({ openToReferralsEnabled }: { openToReferralsEnabled: boolean }) {
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   useDisplayPrefs();
 
   const scope = userId ?? "session";
+  const [openTab, setOpenTab] = useState<OpenReferralTab>("Interested in you");
   const requestsQuery = useQuery({ queryKey: ["requests", "mine", scope], enabled: isSignedIn, retry: false, queryFn: () => fetchMyRequests(fetchToken) });
+  const inboxQuery = useQuery({
+    queryKey: openReferralInboxQueryKey(scope),
+    enabled: isSignedIn && openToReferralsEnabled,
+    retry: false,
+    queryFn: () => fetchOpenReferralInbox(fetchToken),
+  });
 
   const loading = isSignedIn && (requestsQuery.isPending || (requestsQuery.isError && requestsQuery.isFetching));
   const { showSkeleton, isSlow } = useSlowLoad(loading);
@@ -235,6 +263,16 @@ export default function MyRequests() {
   const active = requests.filter(request => !isClosedRequest(request));
   const closed = requests.filter(isClosedRequest);
   const full = slots?.full ? slotsFullCopy(slots, requests.some(canWithdrawRequest)) : null;
+  const openInterests = (inboxQuery.data?.interests ?? []).filter(interest => interest.state === "open");
+  const requestsByTab: Record<Exclude<OpenReferralTab, "Interested in you">, ReferralRequest[]> = { Pending: [], Shortlisted: [], Closed: [] };
+  for (const request of requests) requestsByTab[requestTabFor(request)].push(request);
+  const tabCount = (tab: OpenReferralTab) => tab === "Interested in you" ? openInterests.length : requestsByTab[tab].length;
+  const slotsNotice = full ? (
+    <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
+      {full.lead} {full.next}
+      {slots?.nextPlan ? <> <Link href="/plans" className="text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
+    </p>
+  ) : null;
 
   let body: ReactNode = null;
   if (showSkeleton) {
@@ -260,15 +298,63 @@ export default function MyRequests() {
       </>
     );
   } else if (ready) {
-    body = (
+    body = openToReferralsEnabled ? (
       <>
         <NextStep requests={requests} />
-        {full ? (
-          <p role="status" className="mx-4 mt-3 rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink-2 gdesk:mx-5">
-            {full.lead} {full.next}
-            {slots?.nextPlan ? <> <Link href="/plans" className="text-g-ink underline underline-offset-[3px]">See plans</Link></> : null}
-          </p>
-        ) : null}
+        {slotsNotice}
+        <div role="tablist" aria-label="Your referral requests" className="mx-4 mt-3 flex gap-1 overflow-x-auto border-b border-g-hairline gdesk:mx-5">
+          {OPEN_REFERRAL_TABS.map(tab => (
+            <button
+              key={tab}
+              type="button"
+              role="tab"
+              id={`requests-tab-${tabSlug(tab)}`}
+              aria-selected={openTab === tab}
+              aria-controls={`requests-panel-${tabSlug(tab)}`}
+              tabIndex={openTab === tab ? 0 : -1}
+              onClick={() => setOpenTab(tab)}
+              onKeyDown={event => {
+                if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                event.preventDefault();
+                const index = OPEN_REFERRAL_TABS.indexOf(openTab);
+                const next = OPEN_REFERRAL_TABS[(index + (event.key === "ArrowRight" ? 1 : -1) + OPEN_REFERRAL_TABS.length) % OPEN_REFERRAL_TABS.length];
+                if (!next) return;
+                setOpenTab(next);
+                document.getElementById(`requests-tab-${tabSlug(next)}`)?.focus();
+              }}
+              className={`inline-flex min-h-11 items-center gap-1 whitespace-nowrap border-b-2 px-3 text-g-label transition-colors duration-(--g-dur-hover) ease-g-out ${openTab === tab ? "border-g-ink text-g-ink" : "border-transparent text-g-ink-2 hover:text-g-ink"}`}
+            >
+              {tab}<span className="text-g-meta text-g-ink-3" aria-label={`${tabCount(tab)} items`}>{tabCount(tab)}</span>
+            </button>
+          ))}
+        </div>
+        <div role="tabpanel" id={`requests-panel-${tabSlug(openTab)}`} aria-labelledby={`requests-tab-${tabSlug(openTab)}`} className="pt-2">
+          {openTab === "Interested in you" ? (
+            <InterestedInYou
+              enabled={openToReferralsEnabled}
+              scope={scope}
+              getToken={fetchToken}
+              onChanged={() => { void inboxQuery.refetch(); void requestsQuery.refetch(); }}
+              navigate={path => go(path)}
+            />
+          ) : requestsByTab[openTab].length > 0 ? (
+            <div className="px-1 gdesk:px-2">
+              <GoalListSection label={openTab} count={requestsByTab[openTab].length}>
+                {requestsByTab[openTab].map(request => <AskRow key={request.id} request={request} nowMs={nowMs} getToken={fetchToken} onInviteChanged={() => requestsQuery.refetch()} />)}
+              </GoalListSection>
+            </div>
+          ) : (
+            <section className="px-3 pt-5" aria-labelledby={`requests-empty-${tabSlug(openTab)}`}>
+              <h2 id={`requests-empty-${tabSlug(openTab)}`} className="text-g-label text-g-ink">{emptyTabCopy(openTab).title}</h2>
+              <p className="mt-1 text-g-meta text-g-ink-2">{emptyTabCopy(openTab).body}</p>
+            </section>
+          )}
+        </div>
+      </>
+    ) : (
+      <>
+        <NextStep requests={requests} />
+        {slotsNotice}
         <div className="px-1 gdesk:px-2">
           {active.length > 0 ? (
             <GoalListSection label="Active" count={active.length}>
@@ -310,4 +396,8 @@ export default function MyRequests() {
       <TrustScoreCard role="seeker" />
     </main>,
   );
+}
+
+export default function MyRequests() {
+  return <MyRequestsView openToReferralsEnabled={OPEN_TO_REFERRALS_ENABLED} />;
 }

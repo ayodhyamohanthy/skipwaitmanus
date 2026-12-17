@@ -136,7 +136,9 @@ the composed flow. Group creation stays off; local and required-CI evidence live
 The [mobile flow](plans/MOBILE-app-flow.md) gives phones a one-screen sign-in presentation behind
 `MOBILE_SIGNIN_V2 = true` in `GoalSignInPage.tsx` (released by MOBILE-v2-release, D-435 (4); rollback is false; desktop unchanged). A carried role skips the role choice; Switch returns to it.
 Seekers keep email link/code and visible Google, with other social providers, password and available passkeys
-in a sheet. Referrers keep the existing work-email code flow only. Authentication endpoints and methods,
+in a sheet. Referrers use only their work-email account: the work-email code first and fallback, with D-494's
+saved work-email password from the second sign-in (released by AUTH-password-everyone-release) and released
+work-email passkeys (D-408). Authentication endpoints and methods,
 desktop layout and the switch-off presentation are unchanged. Local 390x664/320x568 entry captures and
 1280 desktop captures establish preview layout, not live activation. The switch stays off until the
 landing/search-start and sign-in-completion comparison plus a real-phone check meet the packet's release gate.
