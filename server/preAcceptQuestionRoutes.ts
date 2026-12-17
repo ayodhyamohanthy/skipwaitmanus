@@ -5,6 +5,7 @@
 // The switch PRE_ACCEPT_QUESTION_ENABLED answers 404 before body parsing, identity or store work.
 // The request id is route-bound; the store owns all authority, ownership, blocks and current-claim checks.
 import type { Express, Request, RequestHandler, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   PRE_ACCEPT_QUESTION_ENABLED, PRE_ACCEPT_QUESTION_ERRORS, preAcceptQuestionAskSchema,
   preAcceptQuestionErrorSchema, preAcceptQuestionMutationSchema, preAcceptQuestionReadSchema,
@@ -75,6 +76,13 @@ export function registerPreAcceptQuestionRoutes(app: Express, deps: PreAcceptQue
     sweepOutbox: async input => sweepPreAcceptQuestionOutbox(input),
   };
   const sweep = deps.sweep ?? ((input: { questionId?: string; limit?: number }) => sweepPreAcceptQuestionOutbox(input));
+  const limitOptions = {
+    windowMs: 60_000, limit: 60, standardHeaders: "draft-7" as const, legacyHeaders: false,
+    handler: (_req: Request, res: Response): void => { res.set("Retry-After", "60"); fail(res, 429, "temporarily_unavailable"); },
+  };
+  const readLimit = rateLimit(limitOptions);
+  const askLimit = rateLimit(limitOptions);
+  const replyLimit = rateLimit(limitOptions);
   let gate: Promise<ReferrerSessionGateDeps> | undefined;
   const loadGate = (): Promise<ReferrerSessionGateDeps> => gate ??= (
     typeof deps.gate === "function" ? deps.gate() : deps.gate ? Promise.resolve(deps.gate) : defaultReferrerSessionGateDeps());
@@ -96,7 +104,7 @@ export function registerPreAcceptQuestionRoutes(app: Express, deps: PreAcceptQue
     void Promise.resolve().then(() => sweep({ questionId, limit: 1 })).catch(() => undefined);
   }
 
-  app.get("/api/company-referrals/:id/pre-accept-question", async (req, res) => {
+  app.get("/api/company-referrals/:id/pre-accept-question", readLimit, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return fail(res, 404, "not_available_yet");
     const requestId = requestIdOf(req.params.id);
@@ -125,7 +133,7 @@ export function registerPreAcceptQuestionRoutes(app: Express, deps: PreAcceptQue
     return res.status(200).json(parsed.data);
   });
 
-  app.post("/api/company-referrals/:id/pre-accept-question", async (req, res) => {
+  app.post("/api/company-referrals/:id/pre-accept-question", askLimit, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return fail(res, 404, "not_available_yet");
     const requestId = requestIdOf(req.params.id);
@@ -157,7 +165,7 @@ export function registerPreAcceptQuestionRoutes(app: Express, deps: PreAcceptQue
     triggerSweep(parsed.data.clarification.questionId);
   });
 
-  app.post("/api/company-referrals/:id/pre-accept-question/reply", async (req, res) => {
+  app.post("/api/company-referrals/:id/pre-accept-question/reply", replyLimit, async (req, res) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled()) return fail(res, 404, "not_available_yet");
     const requestId = requestIdOf(req.params.id);

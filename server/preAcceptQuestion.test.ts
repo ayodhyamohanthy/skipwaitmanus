@@ -71,8 +71,8 @@ describe("0162 schema, readiness metadata and contracts (D-475)", () => {
       }
       return normalize(definition);
     });
-    const expectedColumns = expected.filter(clause => !/^(primary key|unique key|key |constraint )/.test(clause)).map(clause => clause.replace(/auto_increment$/, "").replace(/ default 'pending'$/, " default 'pending'"));
-    expect(definitions.map(item => item.replace(/auto_increment$/, ""))).toEqual(expectedColumns);
+    const expectedColumns = expected.filter(clause => !/^(primary key|unique key|key |constraint )/.test(clause));
+    expect(definitions).toEqual(expectedColumns);
     const dialect = new MySqlDialect();
     const checks = config.checks.map(check => normalize(`CONSTRAINT ${check.name} CHECK (${dialect.sqlToQuery(check.value).sql})`)).sort();
     expect(checks).toEqual(expected.filter(clause => clause.includes(" check(")).map(clause => clause.replace(/enforced$/, "")).sort());
