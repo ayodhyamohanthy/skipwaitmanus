@@ -210,7 +210,7 @@ function useCompat(hookName: string): CompatValue {
 
 export function useAuth() {
   const compat = useCompat("useAuth");
-  return { isLoaded: compat.isLoaded, isSignedIn: compat.isSignedIn, userId: compat.userId, getToken: compat.getToken, signOut: compat.signOut, openSignIn: compat.openSignIn };
+  return { isLoaded: compat.isLoaded, isSignedIn: compat.isSignedIn, userId: compat.userId, user: compat.user, getToken: compat.getToken, signOut: compat.signOut, openSignIn: compat.openSignIn };
 }
 
 export function useUser() {

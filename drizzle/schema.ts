@@ -1260,6 +1260,11 @@ export const referralRequests = mysqlTable("referralRequests", {
   askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
   declineRuleIndex: tinyint("declineRuleIndex"),
+  // FIRSTVISIT-packet-contact (§2.8, 0166): seeker-chosen contact details, nullable and revealed only to the
+  // accepting referrer's accepted view. Erasure clears them; the switch starts off.
+  contactEmail: varchar("contactEmail", { length: 320 }),
+  contactPhone: varchar("contactPhone", { length: 40 }),
+  contactLinkedIn: varchar("contactLinkedIn", { length: 500 }),
   // D-034/D-047/D-061 (migration 0095): when an available referrer could first
   // see the ask (starts the 7-day clock; null while it waits for coverage), and
   // when coverage opened but the seeker had no credit, so the ask is held

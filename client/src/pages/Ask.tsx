@@ -24,6 +24,7 @@ import {
   GoalTextInput,
   GoalVerifiedMark,
 } from "@/components/goal";
+import { AskContactFields } from "@/components/ask/AskContactFields";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
@@ -140,7 +141,7 @@ export default function Ask() {
 
             <div className="mt-5 grid gap-2">
               {company ? <GoalVerifiedMark mutedText className="font-semibold text-g-ink">{`Only verified ${company.name} employees can see it`}</GoalVerifiedMark> : null}
-              <p className="text-pretty text-g-body text-g-ink-2">{composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts."}</p>
+              <p className="text-pretty text-g-body text-g-ink-2">{composer.contact ? (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name, resume and the contact details you share are visible only to a referrer who accepts." : "Referrers see your job link and reasons. Your name, resume and the contact details you share are visible only to a referrer who accepts.") : (composer.discoveredCompany ? "Referrers see your reasons and any job link you add. Your name and resume are shared only if one accepts." : "Referrers see your job link and reasons. Your name and resume are shared only if one accepts.")}</p>
               {composer.discoveredCompany ? <p className="text-pretty text-g-meta text-g-ink-2">Your request waits for a verified employee who can see it. Employee availability and a referral are not guaranteed.</p> : null}
               {!composer.signedIn ? <p className="text-pretty text-g-meta text-g-ink-2">{composer.discoveredCompany ? "You’ll sign in before it’s sent. We keep your company, optional link and reasons." : "You’ll sign in before it’s sent. We keep your link and reasons."}</p> : null}
             </div>
@@ -189,7 +190,7 @@ export default function Ask() {
                 <div className="mt-3 rounded-g-control border border-g-hairline bg-g-surface-sunken px-3.5 py-2.5 text-g-meta text-g-ink-2">
                   <p className="font-semibold text-g-ink">Before you send:</p>
                   <p className="mt-0.5">{MONEY_SENTENCE}</p>
-                  <p className="mt-0.5 text-g-ink-3">Your identity and resume stay hidden until accepted.</p>
+                  <p className="mt-0.5 text-g-ink-3">{composer.contact ? "Your identity, resume and shared contact details stay hidden until accepted." : "Your identity and resume stay hidden until accepted."}</p>
                 </div>
               </GoalNextStep>
             </div>
@@ -282,6 +283,8 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
           companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
       </fieldset>
+
+      {composer.contact ? <AskContactFields contact={composer.contact} /> : null}
 
       <PinnedWorkPicker work={composer.work} />
     </div>

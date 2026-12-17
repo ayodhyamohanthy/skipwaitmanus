@@ -49,6 +49,8 @@ import { AskPriceChangedError, CompanyCapReachedError, CoverageOpenedUpError, Op
 import { InsufficientCreditsError } from "./creditLedger";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type AcceptedAskCost, type BandedAskQuote } from "../shared/acceptedAskCost";
 import { companyReferralRequestBodySchema } from "../shared/companyReferralRequest";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
+import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
@@ -1006,6 +1008,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         return res.status(400).json({ error: "Invalid referral request" });
       }
       const body = parsedBody.data;
+      const contactInput = { contactEmail: body.contactEmail, contactPhone: body.contactPhone, contactLinkedIn: body.contactLinkedIn };
+      const contactProvided = hasReferralContactInput(contactInput);
+      if (contactProvided && !REFERRAL_PACKET_ENABLED) return res.status(400).json({ error: "Contact details are not available yet." });
+      const contactErrors = referralContactErrors(contactInput);
+      const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
+      if (contactError) return res.status(400).json({ error: contactError });
       if (body.discoveredCompany) {
         if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
         if (body.companySlug || body.catalogJobId || body.opportunityId || body.fastTrackCode || body.fastTrackCompanySlug || body.fastTrackAlias || body.confirmedCompanyDomain) {
@@ -1071,6 +1079,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // RULES (D-517 (3)): carry the seeker's answers and the exact rules version they read, on a rules post only.
         ...(body.askRulesVersion !== undefined && body.askRulesVersion !== null ? { askRulesVersion: body.askRulesVersion } : {}),
         ...(body.askRuleAnswers !== undefined && body.askRuleAnswers !== null ? { askRuleAnswers: body.askRuleAnswers } : {}),
+        ...(contactProvided ? { contact: contactInput } : {}),
       });
       // Referrer email + Slack delivery runs after the response (shared dispatcher, D-137):
       // the ask is already committed, each send has a durable claim/lease row, and every

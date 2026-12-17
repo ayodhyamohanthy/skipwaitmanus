@@ -777,3 +777,7 @@ switch stays false.
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
+
+## Referral packet contact (FIRSTVISIT-packet-contact, §2.8)
+
+Behind the existing `REFERRAL_PACKET_ENABLED = false` source switch (D-456, unchanged), the seeker may add up to three contact fields when sending: email (defaulted to the sign-in email in the composer), phone and LinkedIn. Both `useAskComposer` surfaces (`/ask` and the Explore/company ask drawers) render the same `AskContactFields`; nothing is put in drafts or browser storage. The route validates trimmed values (`shared/referrerAskView.ts`) and 0166 adds nullable `contactEmail`/`contactPhone`/`contactLinkedIn` columns to `referralRequests` (schema, readiness, guarded migration; no backfill). They appear only in the accepting referrer's accepted-view allow-list (`server/referrerAskView.ts`) and the referral packet's copy buttons; nothing leaks before acceptance, after a pass, or when the switch is off. Erasure (`server/privacyErasureSteps.ts`) clears all three fields. No new switch, dependency, provider or production activation.

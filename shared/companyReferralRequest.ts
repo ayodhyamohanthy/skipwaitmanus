@@ -32,6 +32,10 @@ export const companyReferralRequestBodySchema = z
     // RULES (D-517): answers and the exact version the seeker read, on a rules post only.
     askRulesVersion: opportunityRulesVersionSchema.nullish(),
     askRuleAnswers: opportunityAskRuleAnswersSchema.nullish(),
+    // FIRSTVISIT-packet-contact (§2.8): optional seeker-shared contact details; the route validates and gates them.
+    contactEmail: z.string().trim().max(320).nullish(),
+    contactPhone: z.string().trim().max(40).nullish(),
+    contactLinkedIn: z.string().trim().max(500).nullish(),
   })
   .strict();
 
