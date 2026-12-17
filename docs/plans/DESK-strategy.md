@@ -87,6 +87,11 @@ Owns:
 - The open `D-057-referrer-continuity.*` chain: a verified record that follows the person across employers, so density re-seeds at the new company.
 - `FIRSTVISIT-fit-honest`.
 
+### Completeness additions (D-553 (3b))
+- `WARM-sources` raised to P1: past-colleague and college matches beside LinkedIn connections, on the device.
+- `OUTCOME-contracts` and `OUTCOME-tracking` raised to P1. "My referral record" shows the referrer's private hire rate (for example "3 of your 5 referrals were hired"), only from consented outcome reports and only to that referrer.
+- `ATS-employer-submit` (P2, design and spike): send a referral into the employer's own applicant-tracking system (Greenhouse, Lever and others) as that employer's referral, using the employer's own credentials and consent (D-179). Employer agreements and spending stay with the owner.
+
 ## How it is judged
 
 The weekly reach number (D-429), verified referrers and 4-week retention per side, on the Monday report.
