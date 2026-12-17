@@ -119,6 +119,7 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/company-referrals/access") return json(200, { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });
     if (url.pathname === "/api/company-demand") return json(200, { companies: [] });
     if (url.pathname === "/api/skippie/access") return json(200, { available: false });
+    if (url.pathname === "/api/trust/score-summary") return json(200, { enabled: true, referrer: null, seeker: null });
     if (url.pathname === "/api/locations/default") return json(404, { error: "unavailable" });
     if (url.pathname === "/api/job-link/preview" && method === "POST") return json(404, { error: "preview unavailable" });
     if (url.pathname === "/api/work-items") return json(200, { items: [] });
