@@ -6,7 +6,7 @@ import { registerSeekerEmailCodeRoutes } from "./seekerEmailCode";
 import { HOSTED_LINK_COOKIE, readHostedLink, revokeLinkedHostedSession, signHostedLink } from "./hostedAccountSwitch";
 import { COOKIE_NAME } from "@shared/const";
 import { createRemoteJWKSet, jwtVerify, SignJWT } from "jose";
-import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
+import { safeAuthReturnTo, safeSignInReturnTo, signInPagePath } from "@shared/authReturnTo";
 import type { Express, Request } from "express";
 import { rateLimit } from "express-rate-limit";
 import { parse as parseCookieHeader } from "cookie";
@@ -327,7 +327,7 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
           const requested = typeof req.query.provider === "string" ? req.query.provider : "";
           const authProvider = Object.hasOwn(SOCIAL_PROVIDERS, requested) ? SOCIAL_PROVIDERS[requested] : undefined;
           if (!authProvider) return res.set("Cache-Control", "no-store").redirect(302, signInPagePath(req.query.returnTo, redirectUri));
-          const returnTo = safeAuthReturnTo(req.query.returnTo, redirectUri) ?? safeAuthReturnTo(process.env.WORKOS_POST_SIGNIN_PATH, redirectUri) ?? "/";
+          const returnTo = safeSignInReturnTo(req.query.returnTo, redirectUri) ?? safeSignInReturnTo(process.env.WORKOS_POST_SIGNIN_PATH, redirectUri) ?? "/explore";
           // A caller may pass the typed address so the provider pre-fills its account chooser.
           const hint = typeof req.query.login_hint === "string" ? req.query.login_hint.trim().toLowerCase() : "";
           const loginHint = hint.length <= 320 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(hint) ? hint : "";
@@ -393,7 +393,7 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
         res.clearCookie(returnCookie, returnCookieOptions(req));
         try {
           const { payload } = await jwtVerify(token ?? "", returnKey, { algorithms: ["HS256"], audience: returnAudience, subject: state });
-          const destination = safeAuthReturnTo(payload.returnTo, redirectUriFor(req));
+          const destination = safeSignInReturnTo(payload.returnTo, redirectUriFor(req));
           if (!state || !destination) throw new Error("Invalid auth return");
           returnTo = destination;
         } catch {
@@ -517,6 +517,18 @@ export function createWorkosAuthRoutesRegistrar(deps: { workos?: WorkOS; passwor
 
 const ONE_TAP_COOKIE = "skipwait_one_tap_ceremony";
 const ONE_TAP_COOKIE_PATH = "/api/auth/one-tap";
+
+/**
+ * A closed, PII-free description of an upstream failure: its name and its error code or status, never its message.
+ * A WorkOS message can quote an address or a token, and this goes to Sentry, so only these closed fields travel.
+ */
+function upstreamFailureCode(error: unknown): string {
+  const source = error as { code?: unknown; status?: unknown; name?: unknown } | null;
+  const name = typeof source?.name === "string" ? source.name : undefined;
+  const code = typeof source?.code === "string" ? source.code : undefined;
+  const status = typeof source?.status === "number" ? String(source.status) : undefined;
+  return [name, code ?? status].filter(Boolean).join(":") || "unknown";
+}
 const ONE_TAP_BODY = z.object({
   credential: z.string().min(1).max(16_384),
   returnTo: z.string().max(2048).optional(),
@@ -581,7 +593,7 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
   const standing = options.emailStanding ?? passwordEmailStanding;
   const safeDestination = (req: Request, requested: string | undefined): string => {
     const origin = `${req.protocol}://${req.get("host") ?? ""}`;
-    return safeAuthReturnTo(requested, origin) ?? "/";
+    return safeSignInReturnTo(requested, origin) ?? "/explore";
   };
 
   const oneTapRateLimit = rateLimit({
@@ -618,7 +630,11 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
       proof = await resolveCeremony().consume({ ceremonyToken: cookie, credential: body.data.credential });
     } catch (error) {
       const code = error instanceof GoogleOneTapCeremonyError ? error.code : "proof_invalid";
-      if (code === "unavailable" || code === "not_configured") { event("failure", { reason: "provider_error" }); return res.status(503).json({ error: "Google sign-in is not available right now." }); }
+      if (code === "unavailable" || code === "not_configured") {
+        captureServerError(new Error("ONE_TAP_CEREMONY_UNAVAILABLE"), { route: "/api/auth/one-tap/verify", stage: "ceremony", code, upstream: upstreamFailureCode(error) });
+        event("failure", { reason: "provider_error" });
+        return res.status(503).json({ error: "Google sign-in is not available right now." });
+      }
       event("failure", { reason: "invalid_request" });
       return res.status(400).json({ error: code === "replayed" ? "That sign-in was already used. Try again." : "That sign-in could not be verified. Try again." });
     }
@@ -627,7 +643,12 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
       binding = await resolveIdentity().resolve(proof);
     } catch (error) {
       const code = error instanceof GoogleOneTapIdentityError ? error.code : "provider_unavailable";
-      if (code === "provider_unavailable") { event("failure", { reason: "provider_error" }); return res.status(503).json({ error: "Google sign-in is not available right now." }); }
+      if (code === "provider_unavailable") {
+        // "A provider said no" is not diagnosable on its own: record which closed failure it was.
+        captureServerError(new Error("ONE_TAP_IDENTITY_UNAVAILABLE"), { route: "/api/auth/one-tap/verify", stage: "identity", upstream: upstreamFailureCode(error) });
+        event("failure", { reason: "provider_error" });
+        return res.status(503).json({ error: "Google sign-in is not available right now." });
+      }
       event("denied", { reason: "use_another_method" });
       return res.status(409).json({ error: "Use Continue with Google or another sign-in method.", code: "use_another_method" });
     }
@@ -647,7 +668,8 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
       }
       event("success", { userId: outcome.userId });
       res.json({ signedIn: true, redirectTo: safeDestination(req, body.data.returnTo) });
-    } catch {
+    } catch (error) {
+      captureServerError(new Error("ONE_TAP_SESSION_FAILED"), { route: "/api/auth/one-tap/verify", stage: "session", upstream: upstreamFailureCode(error) });
       event("failure", { reason: "provider_error" });
       res.status(503).json({ error: "We could not complete sign-in. Try again shortly." });
     }

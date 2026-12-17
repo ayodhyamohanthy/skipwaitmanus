@@ -24,6 +24,7 @@ import { hapticTick } from "@/lib/deviceNative";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAcceptance";
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
+import { referrerReviewAskSummarySchema, type ReferrerReviewAskSummary } from "@shared/referrerAskView";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
@@ -32,6 +33,7 @@ const ReviewReadySchema = z.object({
   review: z.object({
     ready: z.literal(true),
     decisions: z.array(z.string()).optional(),
+    ask: referrerReviewAskSummarySchema.optional(),
   }),
 });
 
@@ -141,6 +143,7 @@ export default function GoalEmailReviewAction() {
   // REFER-honest-vouch (D-511): unanswered until the referrer picks; a retry or a step-up resume keeps the choice.
   const [vouch, setVouch] = useState<VouchBasis | null>(null);
   const [savedVouch, setSavedVouch] = useState<VouchBasis | null>(null);
+  const [ask, setAsk] = useState<ReferrerReviewAskSummary | null>(null);
   const [decisionFailed, setDecisionFailed] = useState(false);
   const pendingDecision = useRef<{ decision: Decision; declineReason?: DeclineReason; vouchBasis?: VouchBasis } | null>(null);
 
@@ -169,6 +172,7 @@ export default function GoalEmailReviewAction() {
         const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
         throw new Error(message);
       }
+      setAsk(parsed.data.review.ask ?? null);
       setState("review");
     } catch (reason) {
       setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -197,7 +201,7 @@ export default function GoalEmailReviewAction() {
           const message = typeof payload.error === "string" ? payload.error : "This private review link is unavailable";
           throw new Error(message);
         }
-        if (active) setState("review");
+        if (active) { setAsk(parsed.data.review.ask ?? null); setState("review"); }
       } catch (reason) {
         if (!active) return;
         setError(getErrorMessageAndReport(reason, "email-review", reviewPath));
@@ -345,6 +349,28 @@ export default function GoalEmailReviewAction() {
         <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">PRIVATE REVIEW</p>
         <h1 className="mt-3 text-g-display">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Each button records the named action immediately.</p>
+        {ask ? (
+          <section aria-label="Referral request summary" className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6]">
+            <dl className="grid gap-2">
+              <div>
+                <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Role</dt>
+                <dd className="text-g-ink">{ask.roleTitle ?? "Role not stated"}</dd>
+              </div>
+              <div>
+                <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Company</dt>
+                <dd className="text-g-ink">{ask.companyDomain ?? "Company not stated"}</dd>
+              </div>
+              <div>
+                <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Note</dt>
+                <dd className="whitespace-pre-wrap text-g-ink-2">{ask.note ?? "No note shared."}</dd>
+              </div>
+              <div>
+                <dt className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Files</dt>
+                <dd className="text-g-ink-2">{ask.lockedFileCount === 0 ? "No files attached" : `${ask.lockedFileCount} ${ask.lockedFileCount === 1 ? "file stays" : "files stay"} locked until you accept`}</dd>
+              </div>
+            </dl>
+          </section>
+        ) : null}
         <p className="mt-4 rounded-g-tile border border-g-hairline p-4 text-g-small leading-[1.6] text-g-ink-2">
           Accepting shares names both ways and the job seeker’s resume. Referring comes later, through your company’s own process.
         </p>
