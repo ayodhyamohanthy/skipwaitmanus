@@ -19,8 +19,12 @@ import {
   employmentChangeConfirmSchema,
   employmentChangeStartSchema,
   employmentGapSchema,
+  personalLoginStartResponseSchema,
   personalLoginStartSchema,
   personalPasswordConfirmSchema,
+  REFERRER_CONTINUITY_BASE_PATH,
+  REFERRER_CONTINUITY_PATHS,
+  referrerContinuityOperationPath,
 } from "./referrerContinuity";
 
 const operationId = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
@@ -286,5 +290,28 @@ describe("referrer continuity consumer contracts", () => {
     rejects(continuityRefusalResponseSchema, { version: 1, code: "proof_invalid", retryAfterSeconds: 30 });
     rejects(continuityRefusalResponseSchema, { version: 1, code: "provider_unavailable", retryAfterSeconds: 0 });
     rejects(continuityRefusalResponseSchema, { version: 1, code: "not_available", retryAfterSeconds: null, detail: "other account" });
+  });
+
+  it("exposes the exact account route paths and a closed personal-start response", () => {
+    expect(REFERRER_CONTINUITY_BASE_PATH).toBe("/api/account/referrer-continuity");
+    expect(REFERRER_CONTINUITY_PATHS).toEqual({
+      state: "/api/account/referrer-continuity",
+      personalPasswordStart: "/api/account/referrer-continuity/personal/password/start",
+      personalPasswordConfirm: "/api/account/referrer-continuity/personal/password/confirm",
+      personalGoogleStart: "/api/account/referrer-continuity/personal/google/start",
+      personalConfirm: "/api/account/referrer-continuity/personal/confirm",
+      employmentStart: "/api/account/referrer-continuity/employment/start",
+      employmentConfirm: "/api/account/referrer-continuity/employment/confirm",
+      gap: "/api/account/referrer-continuity/gap",
+      cancel: "/api/account/referrer-continuity/cancel",
+      operation: "/api/account/referrer-continuity/operations/:operationId",
+    });
+    expect(referrerContinuityOperationPath(operationId)).toBe(`/api/account/referrer-continuity/operations/${operationId}`);
+    const response = { version: 1, operationId, intentId, expiresAt, state: "pending" };
+    expect(personalLoginStartResponseSchema.parse({ response, authorizationUrl: null }).authorizationUrl).toBeNull();
+    expect(personalLoginStartResponseSchema.parse({ response, authorizationUrl: "https://auth.example/start" }).response.state).toBe("pending");
+    rejects(personalLoginStartResponseSchema, { response, authorizationUrl: "not a url" });
+    rejects(personalLoginStartResponseSchema, { response, authorizationUrl: null, email: "me@example.com" });
+    rejects(personalLoginStartResponseSchema, { response: { ...response, proof: "private" }, authorizationUrl: null });
   });
 });
