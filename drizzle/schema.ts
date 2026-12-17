@@ -352,6 +352,10 @@ export const profiles = mysqlTable("profiles", {
   company: varchar("company", { length: 160 }),
   workEmailDomain: varchar("workEmailDomain", { length: 255 }),
   workEmailVerifiedAt: timestamp("workEmailVerifiedAt"),
+  // D-494/D-529: day-25 one-click confirm email last sent (at most one per person per day).
+  workEmailConfirmSentAt: timestamp("workEmailConfirmSentAt"),
+  // D-494: a hard-bounced or suppressed work address counts as stale at once; a new code clears it.
+  workEmailBouncedAt: timestamp("workEmailBouncedAt"),
   currentTitle: varchar("currentTitle", { length: 160 }),
   resumeUrl: varchar("resumeUrl", { length: 1024 }),
   skills: text("skills"),
