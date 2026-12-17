@@ -5,8 +5,11 @@
 // stores or sends what it reads; the Contacts API is deliberately not used.
 import { useSyncExternalStore } from "react";
 
-/** Ships false. The release flips it together with the manifest's share_target. */
-export const MOBILE_DEVICE_NATIVE = false;
+/**
+ * On since MOBILE-device-native-release (D-538), together with the manifest's
+ * share_target. Rollback: set false and remove share_target from the manifest.
+ */
+export const MOBILE_DEVICE_NATIVE = true;
 
 let testOverride: boolean | null = null;
 /** Test seam: production reads the constant above. */
