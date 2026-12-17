@@ -275,6 +275,24 @@ describe("database erasure port", () => {
     expect(alertRequestDelete?.params).toEqual(["seeker_job_alert.request", 7, 8]);
   });
 
+  it("closes the person's drives and removes their co-host memberships with their profile data", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const driveClose = writes().find(op => op.kind === "update" && op.table === "referralDrives");
+    expect(driveClose?.set).toEqual({ state: "closed", closedAt: expect.any(Date) });
+    expect(driveClose?.params).toEqual(expect.arrayContaining([3]));
+    const cohostDelete = writes().find(op => op.kind === "delete" && op.table === "referralDriveCoHosts");
+    expect(cohostDelete?.params).toEqual([3]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
+  it("leaves drives alone when the erased person has no canonical person", async () => {
+    const db = await port();
+    await db.removeProfileData({ ...subject, personId: null });
+    expect(writes().some(op => op.table === "referralDrives" || op.table === "referralDriveCoHosts")).toBe(false);
+  });
+
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
     selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
     const db = await port();
