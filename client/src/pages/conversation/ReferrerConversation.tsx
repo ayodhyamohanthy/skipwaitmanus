@@ -225,7 +225,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <p className="mt-2 text-g-meta text-g-ink-2">{VOUCH_QUESTION} <span className="text-g-ink">{vouchLabel(request.vouchBasis)}</span> · only you see this answer.</p>
             ) : null}
             {packet ? <>
-              <ReferralPacket key={request.id} packet={packet} />
+              <ReferralPacket key={request.id} packet={packet} canMessage={props.canMessage} />
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
