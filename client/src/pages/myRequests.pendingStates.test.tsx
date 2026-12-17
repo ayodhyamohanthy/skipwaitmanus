@@ -145,6 +145,7 @@ describe("My asks pending states", () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).includes("/api/credits/summary")) return { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
       if (String(url).includes("/api/trust/score-summary")) return { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) };
+      if (String(url).includes("/api/chargebee/banded/offer")) return { ok: true, status: 200, json: async () => ({ onSale: false }) };
       attempts += 1;
       return attempts === 1
         ? { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }
