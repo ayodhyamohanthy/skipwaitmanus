@@ -331,7 +331,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
-  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
