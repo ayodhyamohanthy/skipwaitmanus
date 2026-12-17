@@ -5756,19 +5756,9 @@ export async function hasUserMadePayment(userId: number): Promise<boolean> {
   return personalInviteUnlockedFromEvidence({ paidPayments: 0, subscriptionPayments: 0 });
 }
 
-export type PersonalReferralInviteState = { status: "locked" } | { status: "unlocked"; inviteCode: string };
-
-/**
- * The /share personal invite link (D-155): locked until the account's first
- * paid invoice; no invite row is created while locked. Once unlocked, the
- * existing get-or-create behaviour applies unchanged.
- */
-export async function getPersonalReferralInviteState(userId: number): Promise<PersonalReferralInviteState> {
-  if (!(await hasUserMadePayment(userId))) return { status: "locked" };
-  const invite = await getOrCreatePersonalReferralInvite(userId);
-  return { status: "unlocked", inviteCode: invite.inviteCode };
-}
-
+// FIRSTVISIT-invite-links (D-553): the personal invite link is issued to every account; the
+// D-194 paid-invoice issuance lock is removed. D-450's 1-and-1 claim reward and its eligibility
+// rules in claimPersonalReferralInvite are unchanged.
 export async function getOrCreatePersonalReferralInvite(userId: number) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const existing = (await db.select().from(personalReferralInvites).where(eq(personalReferralInvites.inviterUserId, userId)).limit(1))[0];

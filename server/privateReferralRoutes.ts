@@ -247,8 +247,6 @@ export type PrivateReferralRouteDeps = {
   /** D-473 §8.4: private aggregate supply-reward summary; 404 while SUPPLY_REWARD_V2_ENABLED is false. */
   getSupplyRewardSummary?: (userId: number) => Promise<SupplyRewardSummary>;
   getOrCreatePersonalReferralInvite?: (userId: number) => Promise<{ inviteCode: string }>;
-  // D-155: locked until the account's first paid invoice; preferred over getOrCreatePersonalReferralInvite.
-  getPersonalReferralInviteState?: (userId: number) => Promise<{ status: "locked" } | { status: "unlocked"; inviteCode: string }>;
   claimPersonalReferralInvite?: (joinerUserId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<{ rewarded: boolean; tokenCount?: number; reason?: string }>;
   exportUserData?: (userId: number) => Promise<unknown>;
   requestDataExport?: (userId: number) => Promise<{ kind: "created" | "active" | "cooldown"; id: number; retryAfterSeconds?: number }>;
@@ -1436,15 +1434,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch { res.status(500).type("html").send("<!doctype html><title>Share card unavailable</title>"); }
   });
   app.get("/api/personal-invites/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create your personal invite link" });
-      // D-155: the link unlocks after the first paid invoice; locked accounts
-      // get no invite row and a 200 with locked: true, never an error.
-      if (deps.getPersonalReferralInviteState) {
-        const state = await deps.getPersonalReferralInviteState(identity.account.id);
-        return res.json({ invite: state.status === "unlocked" ? { inviteCode: state.inviteCode } : null, locked: state.status === "locked" });
-      }
+      // FIRSTVISIT-invite-links (D-553): every signed-in account gets its attributed personal link.
+      // The D-194 paid-invoice issuance lock is gone; claim and reward rules are unchanged.
       if (!deps.getOrCreatePersonalReferralInvite) return res.status(503).json({ error: "Personal invites are not available yet" });
       const invite = await deps.getOrCreatePersonalReferralInvite(identity.account.id);
       res.json({ invite, locked: false });

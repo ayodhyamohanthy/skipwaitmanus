@@ -3164,8 +3164,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-553",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-invite-links",
       "title": "Every account gets an attributed invite link; no paid-invoice lock, no generic /verify",
@@ -3182,9 +3182,17 @@
         "client/src/pages/goal/seeker-small/GoalShareHub.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
         "client/src/components/referrer-home/referrerData.ts",
-        "server/askInviteRoutes.ts"
+        "server/askInviteRoutes.ts",
+        "client/src/pages/goal/invite/GoalInvite.tsx",
+        "client/src/pages/goal/invite/goalInvite.test.tsx",
+        "client/src/pages/goal/seeker-small/shareHubGoal.test.tsx",
+        "client/src/pages/shareHub.test.tsx",
+        "server/privateReferralRoutes.ts",
+        "server/privateReferralRoutes.integration.test.ts",
+        "server/_core/index.ts",
+        "server/db.ts"
       ],
-      "note": "Packet §2.25. No reward attached (D-457)."
+      "note": "Packet §2.25. No new reward attached (D-457); D-553 lifts the D-194 paid-invoice issuance lock for every account (claim rules unchanged)."
     },
     {
       "row": "ROADMAP",
