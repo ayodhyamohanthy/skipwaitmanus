@@ -751,8 +751,7 @@ jobs:
   # Once sharing is enabled it exits red and hands off to the D-393 demo-only enabled journey in release acceptance.
   request-sharing:
     if: github.event_name == 'workflow_dispatch' && inputs.mode == 'request-sharing'
-    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 15

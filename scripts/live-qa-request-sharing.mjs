@@ -24,7 +24,7 @@ function markdownOf(summary) {
   const rows = ["## Live QA request sharing (dark pre-release probe)", "",
     `Origin ${summary.origin} · API \`${summary.release.api?.slice(0, 8) ?? "unknown"}\` · web \`${summary.release.web?.slice(0, 8) ?? "unknown"}\``, "",
     "| Step | Result | Detail |", "|---|---|---|"];
-  for (const step of summary.steps) rows.push(`| ${step.name} | ${step.ok ? "ok" : "FAIL"} | ${String(step.detail ?? "").replace(/\|/g, "\\|").slice(0, 120)} |`);
+  for (const step of summary.steps) rows.push(`| ${step.name} | ${step.ok ? "ok" : "FAIL"} | ${String(step.detail ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/[\r\n]+/g, " ").slice(0, 120)} |`);
   return `${rows.join("\n")}\n`;
 }
 
