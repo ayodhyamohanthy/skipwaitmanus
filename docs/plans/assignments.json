@@ -3815,7 +3815,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-packet-contact",
       "title": "Seeker-chosen email, phone and LinkedIn revealed only to the accepting referrer, for their employer's form (switch off)",
@@ -3838,7 +3838,27 @@
         "client/src/components/referrer/ReferralPacket.tsx",
         "client/src/pages/conversation/ReferrerConversation.tsx",
         "client/src/pages/explore/useAskComposer.tsx",
-        ".env.example"
+        ".env.example",
+        "server/packetContact.test.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "server/schemaReconcile.ts",
+        "shared/companyReferralRequest.ts",
+        "shared/referralPacket.ts",
+        "shared/referralPacket.test.ts",
+        "client/src/_core/auth.tsx",
+        "client/src/lib/threadApi.ts",
+        "client/src/components/ask/AskContactFields.tsx",
+        "client/src/components/referrer/ReferralPacket.test.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/pages/explore/ExploreAskDrawer.tsx",
+        "client/src/pages/explore/CompanyAskDrawer.tsx",
+        "client/src/pages/explore/packetContact.test.tsx",
+        "e2e/packet-contact-migration.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/askNoteProjection.test.ts"
       ],
       "note": "Packet §2.8. Pairs with REFER-packet; D-019(e)."
     },
@@ -6074,7 +6094,7 @@
       "tier": 2,
       "lane": "reach-invite-ui",
       "branch": "agent/queue/reach-invite-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-backend",
@@ -24402,7 +24422,9 @@
         "docs/SYSTEM_MAP.md",
         "client/src/test/goalPagesBoundary.test.ts",
         "design/goal-ui/captures/wall-refer-from-careers/",
-        "docs/qa/wall-refer-from-careers.md"
+        "docs/qa/wall-refer-from-careers.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "D-568 (3)(a), (5). Implemented wall career picks: shared/wallCareersPicks.ts, server/wallCareersPicksRoutes.ts (verified own-company catalog jobs, search/location, policy answer before tick, cross-company refusal, idempotent one D-022 post per referrer and job, 25-open-post cap, closed-job refusal/close, optional rules) and client/src/components/wall-picks/ on referrer setup and home. 34 focused tests; real local-server signed-in journey at 1280/390 and axe 0 with captures in design/goal-ui/captures/wall-refer-from-careers/; evidence docs/qa/wall-refer-from-careers.md. Required CI and live post-deploy check pending."
     },

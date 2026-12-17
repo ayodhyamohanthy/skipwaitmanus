@@ -51,6 +51,9 @@ import { COMPANY_CAP_REACHED, COMPANY_COVERAGE_CHANGED, companyCapCopy, slotCapN
 import { ASK_TTL_DAYS, COVERAGE_WAIT_DAYS } from "@shared/referral";
 import { ASK_NO_EXPIRY_ENABLED } from "@shared/askNoExpiry";
 import { MAX_ASK_WORK_ITEMS } from "@shared/askWorkItems";
+import { REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
+import { referralContactErrors, referralContactFromInput } from "@shared/referrerAskView";
+import type { AskContactState } from "@/components/ask/AskContactFields";
 import { parseOpportunityAskSearch, type OpportunityAskSearch } from "@shared/companyOpportunities";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, jobLinkFitsCompany, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { composeWhyMe, overLimitReasons, splitWhyMe, WHY_ME_MAX, type WhyMeReasons } from "@shared/whyMe";
@@ -242,6 +245,8 @@ export type AskComposer = {
   reasons: WhyMeReasons;
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** FIRSTVISIT-packet-contact (§2.8): non-null only while REFERRAL_PACKET_ENABLED is on. */
+  contact: AskContactState | null;
   /** AUTOFILL-ui (D-475 (6)(b)): editable reasons from the uploaded PDF resume; null unless the switch is on and suggestions are usable. */
   resumeAutofillBanner: ReactNode;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
@@ -303,8 +308,9 @@ export type AskComposer = {
 };
 
 export function useAskComposer(directoryCompany: PublicCompany | null, options?: { companyDoor?: boolean }): AskComposer {
-  const { isLoaded, isSignedIn, userId, getToken } = useAuth();
+  const { isLoaded, isSignedIn, userId, getToken, user: authUser } = useAuth();
   const fetchToken = usePersistFn(getToken);
+  const signInEmail = authUser?.primaryEmailAddress?.emailAddress ?? authUser?.emailAddresses?.[0]?.emailAddress ?? "";
   const online = useOnlineStatus();
   const queryClient = useQueryClient();
   const [, navigate] = useLocation();
@@ -355,6 +361,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [sent, setSent] = useState<AskSentView | null>(null);
   // MOBILE-both-prompt: the request the sent state is about, and whether this session already had its one answer.
   const [sentRequestId, setSentRequestId] = useState<number | null>(null);
+  const [contactEmail, setContactEmail] = useState("");
+  const [contactPhone, setContactPhone] = useState("");
+  const [contactLinkedin, setContactLinkedin] = useState("");
+  const contactEmailEdited = useRef(false);
   const [bothRolesSettled, setBothRolesSettled] = useState(false);
   const [draftState, setDraftState] = useState<"idle" | "saving" | "saved">("idle");
   // Task 13: the seeker's own showcase, the pieces they pick, and the plan cap
@@ -525,6 +535,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     previouslySignedIn.current = Boolean(isSignedIn);
   }, [isLoaded, isSignedIn, discoveredCompany]);
+  useEffect(() => {
+    if (!REFERRAL_PACKET_ENABLED) return;
+    if (!isSignedIn) {
+      setContactEmail("");
+      setContactPhone("");
+      setContactLinkedin("");
+      contactEmailEdited.current = false;
+      return;
+    }
+    if (signInEmail && !contactEmailEdited.current) setContactEmail(current => current || signInEmail);
+  }, [isLoaded, isSignedIn, signInEmail]);
   // What is sent and saved: the link with "https://" added when the seeker left it off.
   const jobUrl = completeTargetRoleUrl(url).trim();
   const linkCompany = discoveredCompany ? { name: discoveredCompany.name, domains: [discoveredCompany.domain] } : company;
@@ -573,14 +594,18 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const topUp = null;
   const context = discoveredCompany ? discoveredCompany.domain : company ? [company.name, roleTitleFromUrl(url)].filter(Boolean).join(" · ") : roleTitleFromUrl(url);
 
+  const contactErrors = REFERRAL_PACKET_ENABLED
+    ? referralContactErrors({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })
+    : { email: null, phone: null, linkedin: null };
+  const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
   const missing = !linkOk
     ? (jobLinkBlocked ?? (hint?.tone === "error" ? hint.text : "Add the official job link first."))
     : isSignedIn && !resumeView ? "Add your resume first."
       : !postRulesComplete ? "Answer every rule before sending your request."
         : tooLong ? `Keep each reason to ${WHY_ME_MAX} characters.`
           : words < MIN_WORDS ? "Write your reasons first (at least a sentence or two)."
-            : null;
-  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : undefined) : jobLinkBlocked ?? undefined;
+            : contactError ?? null;
+  const blocked = !online ? "You’re offline. Sending needs a connection." : isSignedIn ? cost.blockedReason ?? jobLinkBlocked ?? (!postRulesComplete ? "Answer every rule before sending your request." : contactError ?? undefined) : jobLinkBlocked ?? undefined;
   const balanceBlocked = Boolean(isSignedIn && cost.blockedReason) && !priceBlocked;
   const sendProblemField: "link" | "resume" | "reasons" | null = !linkOk ? "link" : isSignedIn && !resumeView ? "resume" : tooLong || words < MIN_WORDS ? "reasons" : null;
   // Every send problem is also a toast (owner, Nov 24): what is wrong, then how to fix it. One id, so a second
@@ -609,6 +634,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
+    setContactEmail(REFERRAL_PACKET_ENABLED ? signInEmail : "");
+    setContactPhone("");
+    setContactLinkedin("");
+    contactEmailEdited.current = false;
     if (options?.clearResume) {
       setResumeFile(null);
       setUploaded(null);
@@ -739,6 +768,12 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         askRulesVersion: postRulesVersion,
         askRuleAnswers: postRuleList.length ? serializePostRuleAnswers(postRuleList, postRuleAnswers) : null,
       });
+      const contact = REFERRAL_PACKET_ENABLED
+        ? referralContactFromInput({ contactEmail, contactPhone, contactLinkedIn: contactLinkedin })
+        : null;
+      if (contact?.email) body.contactEmail = contact.email;
+      if (contact?.phone) body.contactPhone = contact.phone;
+      if (contact?.linkedin) body.contactLinkedIn = contact.linkedin;
       const token = await fetchToken();
       const response = await fetch("/api/company-referrals", {
         method: "POST",
@@ -965,6 +1000,17 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("idle");
     },
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
+    contact: REFERRAL_PACKET_ENABLED && isSignedIn ? {
+      email: contactEmail,
+      phone: contactPhone,
+      linkedin: contactLinkedin,
+      onEmailChange: value => { contactEmailEdited.current = true; setContactEmail(value); setDraftState("idle"); },
+      onPhoneChange: value => { setContactPhone(value); setDraftState("idle"); },
+      onLinkedinChange: value => { setContactLinkedin(value); setDraftState("idle"); },
+      emailError: contactErrors.email ?? "",
+      phoneError: contactErrors.phone ?? "",
+      linkedinError: contactErrors.linkedin ?? "",
+    } : null,
     resumeAutofillBanner,
     watch: null,
     cost,
