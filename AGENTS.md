@@ -690,6 +690,26 @@ trusted admission and refresh on main, so activation belongs to
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
+## Request sharing API (D-507, SHARE-api; off)
+
+`server/requestShareRoutes.ts` exposes six routes behind the shared
+`REQUEST_SHARING_ENABLED = false` switch: owner `GET /api/company-referrals/:id/share-link/preview`,
+`POST /api/company-referrals/:id/share-link` (`{operationId, publicationDigest}`),
+`GET /api/company-referrals/:id/share-link`, `POST /api/company-referrals/:id/share-link/revoke`,
+the minimal public landing `GET /api/request-shares/:token` and the
+work-email-code-gated `POST /api/request-shares/:token/resolve`. Every path re-enters the
+SHARE-storage eligibility chain and store (`server/requestShareEligibility.ts`,
+`server/requestShareStore.ts`); the resolve route is pinned in `REFERRER_ACTION_ROUTES`. Public
+and resolve paths carry the 60/min bounded per-IP rail, and token routes always answer
+`private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`.
+Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
+logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
+charging, claim or notification path changes.
+
+## Browser push integration (D-427/D-435)
+
+`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
