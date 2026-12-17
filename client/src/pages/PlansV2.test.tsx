@@ -203,3 +203,19 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
   });
 });
+
+describe("PlansV2 narrow desktop (FIRSTVISIT-speed-a11y §2.28)", () => {
+  it("stacks the header and uses two columns from 641px until the 1024px four-column layout", () => {
+    render(<PlansV2 book="INR" />);
+    const planGrid = screen.getByRole("region", { name: "Free" }).parentElement;
+    expect(planGrid?.className).toContain("gdesk:grid-cols-2");
+    expect(planGrid?.className).toContain("min-[1024px]:grid-cols-4");
+    expect(planGrid?.className).not.toContain("gdesk:grid-cols-4");
+    const header = screen.getByRole("heading", { level: 1, name: "Choose your referrers." }).closest("div.flex");
+    expect(header?.className).toContain("min-[1024px]:flex-row");
+    expect(header?.className).not.toContain("gdesk:flex-row");
+    const topUpGrid = screen.getByRole("region", { name: "Extra referrals" }).querySelector("div.grid");
+    expect(topUpGrid?.className).toContain("min-[1024px]:grid-cols-4");
+    expect(topUpGrid?.className).not.toContain("gdesk:grid-cols-4");
+  });
+});

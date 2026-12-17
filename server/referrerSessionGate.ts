@@ -41,7 +41,7 @@ export const REFERRER_ACTION_FUNCTIONS: readonly string[] = [
   "saveCompanyReferralRequest", "getUnclaimedCompanyReferralPreview", "listCompanyReferralInboxByState", "loadInbox", "getClaimedCompanyReferralDetail",
   "openCompanyReferralAvailability", "updateReferralProgress", "publishCompanyOpportunity", "renewCompanyOpportunity", "closeCompanyOpportunity",
   "updateReferrerPreferences", "saveReferrerSlackWebhook", "getReferrerSlackWebhookStatus", "deactivateReferrerSlackWebhook", "getOrCreateReferrerFastTrackLink",
-  "getPrivateReferrerImpactSummary", "getReferrerImpactSummary",
+  "getPrivateReferrerImpactSummary", "getReferrerImpactSummary", "getReferrerRecord", "getFitPacket",
   // D-089.server (§5.1 step 4): naming and resuming the referral link are referrer actions too.
   "setReferrerScreenName", "resumeReferrerFastTrackLink",
 ];
@@ -56,6 +56,8 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   { method: "post", path: "/api/opportunities/:id/close" },
   { method: "get", path: "/api/referrer-impact/me" },
   { method: "get", path: "/api/referrer/impact-summary" },
+  // RECORD-referrer-home (D-552): the private record is a referrer action like the impact page.
+  { method: "get", path: "/api/referrer/record" },
   { method: "get", path: "/api/referrer-fast-track/me" },
   // D-089.server (§5.1 step 4): the two link write routes.
   { method: "put", path: "/api/referrer-fast-track/me/screen-name" },
@@ -71,6 +73,8 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   { method: "post", path: "/api/company-referrals/:requestId/progress", when: "referrer_actor" },
   { method: "get", path: "/api/company-referrals/:requestId/preview" },
   { method: "get", path: "/api/company-referrals/:requestId" },
+  // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
+  { method: "get", path: "/api/company-referrals/:requestId/fit-packet" },
   { method: "post", path: "/api/company-referrals/:requestId/claim" },
   // D-090-BYOR §2: taking a one-time invite link is a referrer action too.
   { method: "post", path: "/api/ask-invites/:token/claim" },

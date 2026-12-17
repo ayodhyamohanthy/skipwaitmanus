@@ -261,6 +261,20 @@ export function expectedApiSha(lsRemoteOutput) {
 const ACTIVE = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 
 /**
+ * Any queued, waiting, pending, requested or running deploy run on main (D-551).
+ * The live site can change under a smoke while one is active, so a dispatched
+ * verification is superseded rather than smoking a moving site (D-240).
+ */
+export function activeDeployRun(runs) {
+  for (const run of runs || []) {
+    if (!ACTIVE.has(run.status)) continue;
+    if (!DEPLOY_WORKFLOWS.includes(run.name) || run.head_branch !== "main") continue;
+    return run;
+  }
+  return null;
+}
+
+/**
  * A verification triggered by a deploy run is superseded when a newer run of
  * the same deploy workflow is still going (its completion triggers its own
  * verification), or when a run of the other deploy workflow is still going:
@@ -300,6 +314,11 @@ export function planVerification({ event, trigger = null, dispatchSha = null, ru
   const apiSha = expectedApiSha(apiTagOutput);
   let statusSha;
   if (event === "workflow_dispatch") {
+    // D-551: a dispatched verification (for example the release-verify catch-up) must
+    // not smoke the live site while a deploy run is queued or running. The deploy's
+    // completion triggers a fresh verification, and the catch-up retries after it.
+    const active = activeDeployRun(runs);
+    if (active) return { action: "superseded", reason: `${active.name} run ${active.id} is ${active.status}` };
     statusSha = dispatchSha;
   } else if (event === "workflow_run") {
     if (!trigger) return { action: "skip", reason: "no triggering deploy run" };
