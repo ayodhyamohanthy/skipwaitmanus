@@ -3566,8 +3566,8 @@
       "tier": 2,
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
