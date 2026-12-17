@@ -100,6 +100,7 @@ function referenceDatabase(db) {
 export const DEPLOY_OWNED_TABLES = Object.freeze([
   "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
   "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
+  "referralDriveRoles", "referralDriveCoHosts", "referralDrives", // 0139_referral_drives.sql
   "privacyErasureRecovery", // 0142_privacy_erasure_recovery.sql
   "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
   "referralOutcomeReports", // 0145_referral_outcomes.sql

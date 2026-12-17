@@ -582,6 +582,7 @@ test("[DB-2] deploy-owned tables drop after the primary push and before both mig
   const expectedTables = [
     "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137
     "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138
+    "referralDriveRoles", "referralDriveCoHosts", "referralDrives", // 0139
     "privacyErasureRecovery", // 0142
     "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143
     "referralOutcomeReports", // 0145
