@@ -282,7 +282,7 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
         <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
           companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
-        <PitchCardPanel roleTitle={composer.jobSelection?.title} signedIn={composer.signedIn} onReasonChange={composer.onReasonChange} />
+        <PitchCardPanel roleTitle={composer.jobSelection?.title} signedIn={composer.signedIn} getToken={getToken} onReasonChange={composer.onReasonChange} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />

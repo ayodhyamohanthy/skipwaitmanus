@@ -90,8 +90,21 @@ describe("pitchCardForm helpers", () => {
 });
 
 describe("PitchCardPanel", () => {
+  it("sends the page's session token when given one and opens the editor on an explicit tap", async () => {
+    const fetchMock = stubFetch();
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    expect(screen.getByText("Referral pitch card")).toBeTruthy();
+    expect(screen.queryByLabelText("Target role")).toBeNull();
+    openPanel();
+    expect((screen.getByLabelText("Target role") as HTMLInputElement).value).toBe("Senior Backend Engineer");
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
+    const [, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(init.credentials).toBe("include");
+    expect((init.headers as Record<string, string>).Authorization).toBe("Bearer test-token");
+  });
+
   it("starts collapsed and opens the editor on an explicit tap", () => {
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     expect(screen.getByText("Referral pitch card")).toBeTruthy();
     expect(screen.queryByLabelText("Target role")).toBeNull();
     openPanel();
@@ -100,7 +113,7 @@ describe("PitchCardPanel", () => {
 
   it("prefills empty facts from the signed-in account's real profile and never overwrites an edit", async () => {
     stubFetch(PREFILL);
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     expect((await screen.findByDisplayValue("TypeScript, Go")).getAttribute("id")).toBeTruthy();
     expect((screen.getByLabelText("Current company") as HTMLInputElement).value).toBe("Acme");
@@ -111,7 +124,7 @@ describe("PitchCardPanel", () => {
     cleanup();
     localStorage.clear();
     const pending = stubPendingFetch();
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     await waitFor(() => expect(pending.fetchMock).toHaveBeenCalled());
     fill(set => set("Location", "Mysuru"));
@@ -121,7 +134,7 @@ describe("PitchCardPanel", () => {
   });
 
   it("refuses to save an incomplete card and names what is missing", async () => {
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     await waitFor(() => expect((screen.getByLabelText("Target role") as HTMLInputElement).value).toBe("Senior Backend Engineer"));
     fireEvent.click(screen.getByRole("button", { name: "Save card" }));
@@ -130,7 +143,7 @@ describe("PitchCardPanel", () => {
   });
 
   it("saves a complete card on this device, lists it and shows the forwardable text", async () => {
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     fillCompleteCard();
     fireEvent.click(screen.getByRole("button", { name: "Save card" }));
@@ -148,7 +161,7 @@ describe("PitchCardPanel", () => {
 
   it("reopens a card saved for the same role without asking again", () => {
     localStorage.setItem(PITCH_CARD_STORAGE_KEY, JSON.stringify({ version: 1, cards: [card()] }));
-    render(<PitchCardPanel roleTitle="senior backend engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="senior backend engineer" onReasonChange={vi.fn()} />);
     openPanel();
     expect((screen.getByLabelText("Current company") as HTMLInputElement).value).toBe("Acme");
     expect((screen.getByLabelText("Saved cards on this device") as HTMLSelectElement).value).toBe("Senior Backend Engineer");
@@ -158,7 +171,7 @@ describe("PitchCardPanel", () => {
     const onReasonChange = vi.fn();
     const longShipped = `Shipped ${"x".repeat(160)}`;
     localStorage.setItem(PITCH_CARD_STORAGE_KEY, JSON.stringify({ version: 1, cards: [card({ brief: { shippedWork: longShipped, measurableImpact: "Cut latency 40% across three services", whyThisTeam: "The platform team's reliability work is the problem I want." } })] }));
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={onReasonChange} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={onReasonChange} />);
     openPanel();
     fireEvent.click(screen.getByRole("button", { name: "Use in this request" }));
     expect(onReasonChange).toHaveBeenCalledTimes(3);
@@ -173,7 +186,7 @@ describe("PitchCardPanel", () => {
 
   it("copies the card text and says plainly when copy is unavailable", async () => {
     localStorage.setItem(PITCH_CARD_STORAGE_KEY, JSON.stringify({ version: 1, cards: [card()] }));
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     fireEvent.click(screen.getByRole("button", { name: "Copy card" }));
     expect(await screen.findByText("Pitch card copied.")).toBeTruthy();
@@ -186,7 +199,7 @@ describe("PitchCardPanel", () => {
 
   it("removes a saved card from this device", async () => {
     localStorage.setItem(PITCH_CARD_STORAGE_KEY, JSON.stringify({ version: 1, cards: [card()] }));
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     fireEvent.click(screen.getByRole("button", { name: "Remove saved card" }));
     expect(await screen.findByText("Saved pitch card removed from this device.")).toBeTruthy();
@@ -197,7 +210,7 @@ describe("PitchCardPanel", () => {
   it("switches between saved cards and a new card", async () => {
     const second = card({ targetRole: "Staff Engineer", location: "Remote", currentCompany: null });
     localStorage.setItem(PITCH_CARD_STORAGE_KEY, JSON.stringify({ version: 1, cards: [card(), second] }));
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     const picker = screen.getByLabelText("Saved cards on this device") as HTMLSelectElement;
     fireEvent.change(picker, { target: { value: "Staff Engineer" } });
@@ -211,7 +224,7 @@ describe("PitchCardPanel", () => {
 
   it("shows a loading line, an honest prefill error and an offline line; the card still works", async () => {
     const pending = stubPendingFetch();
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     expect(screen.getByText("Loading your profile details…")).toBeTruthy();
     await waitFor(() => expect(pending.fetchMock).toHaveBeenCalled());
@@ -222,7 +235,7 @@ describe("PitchCardPanel", () => {
 
     Object.defineProperty(window.navigator, "onLine", { configurable: true, value: false });
     stubFetch();
-    render(<PitchCardPanel roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     expect(screen.getByText("You're offline. You can still edit and save your card on this device.")).toBeTruthy();
     openPanel();
     fillCompleteCard();
@@ -232,7 +245,7 @@ describe("PitchCardPanel", () => {
 
   it("skips the profile read while signed out and says so when storage refuses the write", async () => {
     const fetchMock = stubFetch();
-    render(<PitchCardPanel signedIn={false} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
+    render(<PitchCardPanel getToken={auth.getToken} signedIn={false} roleTitle="Senior Backend Engineer" onReasonChange={vi.fn()} />);
     openPanel();
     expect(fetchMock).not.toHaveBeenCalled();
     fillCompleteCard();

@@ -5,7 +5,6 @@
 // on the card is the seeker's own words; nothing is invented and SkipWait verifies none.
 import { Trash2 } from "lucide-react";
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalField, GoalFieldError, useOnlineStatus } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import {
@@ -29,6 +28,8 @@ export type PitchCardPanelProps = {
   /** The current request's role title; becomes the target role only while that field is empty. */
   roleTitle?: string | null;
   signedIn?: boolean;
+  /** The page's session bearer when it has one; the GET carries the session cookie either way. */
+  getToken?: () => Promise<string | null>;
   onReasonChange: (index: number, value: string) => void;
 };
 
@@ -37,8 +38,7 @@ const matchingCard = (cards: readonly PitchCard[], form: PitchCardForm): PitchCa
   return key ? cards.find(card => card.targetRole.toLowerCase() === key) : undefined;
 };
 
-export function PitchCardPanel({ roleTitle, signedIn = true, onReasonChange }: PitchCardPanelProps) {
-  const { getToken } = useAuth();
+export function PitchCardPanel({ roleTitle, signedIn = true, getToken, onReasonChange }: PitchCardPanelProps) {
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
   const online = useOnlineStatus();
@@ -67,7 +67,7 @@ export function PitchCardPanel({ roleTitle, signedIn = true, onReasonChange }: P
     if (!signedIn) return;
     setPrefill("loading");
     try {
-      const token = await getTokenRef.current();
+      const token = getTokenRef.current ? await getTokenRef.current().catch(() => null) : null;
       const response = await fetch(PITCH_CARD_PATH, {
         credentials: "include",
         headers: token ? { Authorization: `Bearer ${token}` } : {},

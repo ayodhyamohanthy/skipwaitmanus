@@ -24052,7 +24052,8 @@
         "client/src/pages/Ask.tsx",
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/components/goal/goalBoundary.test.ts",
-        "design/goal-ui/captures/pitch-card/**"
+        "design/goal-ui/captures/pitch-card/**",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Builds on PITCH-contracts; seeker owns and edits it; prefills the request; never invents facts (D-086); agent read/write under grant (D-443); 1280/390 captures and live check (D-547)."
     },
