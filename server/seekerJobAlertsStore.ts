@@ -179,11 +179,15 @@ export function createSeekerJobAlertsStore(db: Transactional, deps: SeekerJobAle
           .where(eq(canonicalPeople.id, personId)).limit(1).for("update");
         if (!locked[0]) throw new SeekerJobAlertsStoreError("account_not_ready", "Sign in again to manage your saved job searches.");
 
-        const requests = await tx.select({ resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata })
+        // Bound the idempotency lookup to every account of this canonical person (users_canonical_person_idx).
+        const personAccounts = await tx.select({ id: users.id }).from(users).where(eq(users.canonicalPersonId, personId));
+        const personAccountIds = personAccounts.map(row => row.id).filter(id => Number.isSafeInteger(id) && id > 0);
+        const requests = personAccountIds.length === 0 ? [] : await tx.select({ resourceId: operationalActivityLogs.resourceId, metadata: operationalActivityLogs.metadata })
           .from(operationalActivityLogs)
           .where(and(
             eq(operationalActivityLogs.action, SEEKER_JOB_ALERT_REQUEST_ACTION),
             eq(operationalActivityLogs.resourceType, SEEKER_JOB_ALERT_REQUEST_RESOURCE),
+            inArray(operationalActivityLogs.actorUserId, personAccountIds),
           ));
         const replay = requests.find(row => {
           const record = idempotencyMetadata(row.metadata);
