@@ -2200,7 +2200,12 @@
         "client/src/components/auth/DeviceAutoPrompt.tsx",
         "client/src/components/auth/deviceAutoPrompt.test.tsx",
         "client/src/pages/goal/sign-in/",
-        "docs/BRIEF.md"
+        "docs/BRIEF.md",
+        "client/src/pages/referrerHome.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "client/src/components/referrerPrivacyCopy.test.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx"
       ],
       "note": "D-475 (5), D-555. REFERRER_PASSKEY_SIGNIN_ENABLED = true in shared/referrerPasskeys.ts (rollback false); work-email-OTP-only enrollment, 30-day freshness/renewal and loginRule pins proven by 463 focused tests and a real-server virtual-authenticator journey at 1280/390; captures design/goal-ui/captures/referrer-passkeys/README.md. Sentry watch follows flip (D-497); live check pending deploy."
     },

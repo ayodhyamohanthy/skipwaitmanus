@@ -6,7 +6,7 @@ import type { CatalogJob, CompanyJobsResponse } from "@shared/jobCatalog";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import type { JobLevel } from "@shared/jobLevel";
 import { SITE_ORIGIN } from "@shared/publicRoutes";
-import { GoalButton, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalJobTitleLink, GoalNum, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
 import { GoalShareButton } from "@/components/goal/GoalShareButton";
 import { trackClarityEvent } from "@/lib/clarity";
 import { formatDay } from "@/lib/displayPrefs";
@@ -126,13 +126,12 @@ function CompanyJobsContent({ company, onPickJob, onPasteJobLink, bootstrap, onP
       {!online ? <p role="status" className="mt-4 text-g-meta text-g-ink-3">You’re offline. Showing the last loaded jobs.</p> : null}
       <ul aria-label="Careers-site jobs" className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">
         {shownJobs.map(job => <li key={job.id} className="grid min-w-0 gap-x-4 py-3 gdesk:grid-cols-[minmax(0,1fr)_auto] max-gdesk:py-2">
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`View posting for ${job.title}`} className="block min-h-11 min-w-0 hover:[&_h3]:underline underline-offset-[3px]">
-            <h3 aria-label={job.title} className="line-clamp-2 break-words text-g-label text-g-ink">{job.title}</h3>
+          <div className="min-h-11 min-w-0">
+            <h3 className="line-clamp-2 break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={company.name} applyUrl={job.applyUrl} /></h3>
             <p className="mt-1 flex min-w-0 items-baseline gap-2 text-g-meta text-g-ink-3"><span className="min-w-0 truncate" title={job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}>{job.locations.join(" · ") || ("rawLocation" in job ? job.rawLocation : "") || "Location not stated"}</span><span className="shrink-0"> · {levelLabel(job.level)}</span></p>
-          </a>
+          </div>
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-x-3 gap-y-1 gdesk:col-start-2 gdesk:row-span-2 gdesk:row-start-1 gdesk:flex-col gdesk:items-end gdesk:justify-center">
             {"companyId" in job ? onPickJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); onPickJob(job); }}>Ask for a referral</GoalButton> : null : onPickPublicJob ? <GoalButton variant="outline" size="sm" onClick={() => { trackClarityEvent("journey_job_picked"); onPickPublicJob(job); }}>Ask for a referral</GoalButton> : null}
-            <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
             {job.publishedAt ? <p className="shrink-0 text-g-meta text-g-ink-3">Posted <GoalNum>{formatDay(job.publishedAt)}</GoalNum></p> : null}
           </div>
         </li>)}
