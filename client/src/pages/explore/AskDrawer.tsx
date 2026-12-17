@@ -26,6 +26,7 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine }
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -346,6 +347,8 @@ export function AskDrawer(props: AskDrawerProps) {
             {/* A screen names no status hue (R3): the crimson error line comes from the GoalField primitive. */}
             {props.reasonsError ? <GoalFieldError role="alert">{props.reasonsError}</GoalFieldError> : null}
             <ReasonsCoach reasons={props.reasons} signedIn={props.signedIn} companyName={props.company?.name} />
+            <PitchBuilder reasons={props.reasons} onReasonChange={props.onReasonChange}
+              companyName={props.company?.name} roleTitle={props.jobSelection?.title} />
           </fieldset>
 
           <PinnedWorkPicker work={props.work} />
