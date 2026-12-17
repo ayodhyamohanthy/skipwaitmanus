@@ -18,6 +18,11 @@ import ExploreCompany from "@/pages/ExploreCompany";
 import { useAskComposer as useRealAskComposer, type AskComposer } from "./useAskComposer";
 
 let recoveryComposer: AskComposer | null = null;
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("./useAskComposer", async importOriginal => {
   const actual = await importOriginal<typeof import("./useAskComposer")>();
   return { ...actual, useAskComposer: (...args: Parameters<typeof useRealAskComposer>) => {
@@ -102,6 +107,7 @@ function stub(options: { quote?: { status: number; body: QuoteBody | { error: st
     if (path === "/api/companies") return json(200, typeof options.directory === "function" ? options.directory() : options.directory ?? ALL_OPEN);
     if (path === "/api/companies/wipro") return json(200, { company: company("wipro") });
     if (path === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
+    if (path === "/api/trust/score-summary") return json(200, { enabled: true, referrer: null, seeker: null });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     if (path.startsWith("/api/plans/catalog")) return json(200, options.catalog ?? defaultCatalog(true));
     if (path === "/api/profile/setup") return json(200, setup);

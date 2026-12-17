@@ -21,7 +21,17 @@ export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const
 
 /** ALERTS-ui: the /jobs filters an alert keeps (title, location, work mode) and the ones it names as not kept. */
 export function jobsAlertFilters(filters: Filters) {
-  const omitted = [filters.level ? "level" : null, filters.function ? "function" : null, filters.posted ? "date posted" : null]
+  const omitted = [
+    filters.company?.length ? "company" : null,
+    filters.level ? "level" : null,
+    filters.function ? "function" : null,
+    filters.posted ? "date posted" : null,
+    filters.employmentType ? "employment type" : null,
+    filters.industry ? "industry" : null,
+    filters.postedSalary ? "posted salary" : null,
+    filters.referrer ? "verified referrer" : null,
+    filters.sort && filters.sort !== "newest" ? "sort" : null,
+  ]
     .filter((name): name is string => name !== null);
   return { query: filters.q, location: filters.location ?? null, workMode: filters.workMode ?? null, omitted };
 }
@@ -95,7 +105,7 @@ export default function JobsResultsPage() {
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
   const retry = () => { if (online) void (results.isFetchNextPageError ? results.fetchNextPage() : results.refetch()); };
-  const reset = () => changeFilters({ q: "", location: undefined });
+  const reset = () => changeFilters({ q: "", location: undefined, industry: undefined });
   const paused = !online || results.fetchStatus === "paused";
   const account = isSignedIn ? <a href={GOAL_NAV.asks.href} className="text-g-ink hover:underline">{GOAL_NAV.asks.label}</a> : <GoalButton size="sm" variant="ghost" onClick={() => openSignIn()}>Sign in</GoalButton>;
 

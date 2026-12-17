@@ -12,6 +12,7 @@ const SENSITIVE_PATHS = [
   /\/company\/dashboard\//i,
   /\/email-review\//i,
   /\/share-card\//i,
+  /\/request-share\//i,
   /\/fast\//i,
   /\/refer\//i,
   /\/r\//i,

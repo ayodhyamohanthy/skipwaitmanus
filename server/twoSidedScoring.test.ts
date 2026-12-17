@@ -281,9 +281,9 @@ describe("GET /api/trust/score-summary and pre-accept readiness routes", () => {
     return { app, getScoreSummary, getPreAcceptReadiness, resolveIdentity, reportError };
   }
 
-  it("ships off and answers 404 before identity or service work on both routes", async () => {
-    expect(TRUST_SCORING_ENABLED).toBe(false);
-    const h = harness();
+  it("is released and the rollback switch answers 404 before identity or service work on both routes", async () => {
+    expect(TRUST_SCORING_ENABLED).toBe(true);
+    const h = harness({ enabled: false });
     for (const path of ["/api/trust/score-summary", "/api/company-referrals/41/readiness-tag"]) {
       const response = await request(h.app).get(path);
       expect(response.status).toBe(404);

@@ -1,6 +1,6 @@
 # Packet TRUST-two-sided-scoring: Mutual Quality Rating, Scoring & Referral-to-Interview Ratio Check (D-478)
 
-> Read `docs/BRIEF.md`, `DESIGN.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (`D-019(e)`, `D-055`, `D-104`, `D-323`, `D-426`, `D-434`, `D-454`, `D-457`, `D-478`) first. This packet registers five file-owned v1.1 build and release rows behind `TRUST_SCORING_ENABLED = false`; registration is not runtime, migration or activation proof.
+> Read `docs/BRIEF.md`, `DESIGN.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (`D-019(e)`, `D-055`, `D-104`, `D-323`, `D-426`, `D-434`, `D-454`, `D-457`, `D-478`) first. This packet registers five file-owned v1.1 build and release rows. `TRUST-scoring-release` turned `TRUST_SCORING_ENABLED` on (D-478/D-497, 2026-12-17); `false` remains the rollback.
 
 ## 1. User moment and why (D-434 / D-454 / D-457)
 
@@ -132,8 +132,16 @@ One private snapshot per canonical person per role, written only by the server a
   - defaults, the eight checks (45 invalid rows), uniqueness and the cascade;
   - refusal of 13 drifts, including a lowered floor, plus a partial table and disabled key checks.
 
+### December 17 release (3b4b)
+
+`TRUST_SCORING_ENABLED` flips to `true` in `shared/twoSidedScoring.ts`; `false` is the rollback (both routes answer 404 before identity or storage work and `TrustScoreCard` renders nothing). Pins in `shared/twoSidedScoring.test.ts` and `server/twoSidedScoring.test.ts` assert the released value and cover the rollback explicitly; page tests for `/requests` and `/ask` stub `/api/trust/score-summary` so their own states stay isolated.
+
+The release proof is `design/goal-ui/captures/trust-scoring/PROOF.md` plus `capture.mjs`: 12 full-page captures at 1280/390/320 of `/referrer-home`, `/queue`, `/requests` and `/ask` against the built server and seeded local MySQL accounts, with zero axe violations (WCAG 2 A/AA + 2.1/2.2; the fixed phone bottom bar handled by the repo's `remeasureBottomBarTargets`), zero overflow, zero page errors and no seeker PII on referrer surfaces before accept. The 24-hour Sentry watch follows the deploy (D-497); no date or waiting period gates it.
+
 ## Status
 
+- `TRUST-scoring-release`: done — DeepSeek V4.1 Flash · 3b4b — 2026-12-17 — flipped `TRUST_SCORING_ENABLED=true` (`false` is the rollback), added 12 captures + axe/PII proof at 1280/390/320 under `design/goal-ui/captures/trust-scoring/`; 24 h Sentry watch follows the deploy; see `design/goal-ui/captures/trust-scoring/PROOF.md`.
+- `TRUST-scoring-ui`: in progress — Buffy · 2a1d — 2026-12-17 — branch `agent/queue/trust-scoring-ui`: Goal-token `TrustScoreCard` (off while `TRUST_SCORING_ENABLED` is false) on `/referrer-home`, `/requests` and `/ask`, fetching `/api/trust/score-summary`.
 - `TRUST-scoring-backend`: done — e39b3fb72 — DeepSeek V4.1 Flash · d7ec — 2026-12-17 — branch `agent/queue/trust-scoring-backend`: `server/twoSidedScoringService.ts` derives the referrer/seeker inputs from `referralRequests`, `referralTransitionEvents` and seeker `referralOutcomeReports`, computes the D-478 contract scores and upserts `trustScoreSnapshots` (0146, role/band bound, revision bumped); `server/twoSidedScoringRoutes.ts` mounts `GET /api/trust/score-summary` and `GET /api/company-referrals/:requestId/readiness-tag` (preview-authorized anonymized tag), both 404 while `TRUST_SCORING_ENABLED=false`; `drizzle/schema.ts` and the `schemaReconcile` `DESIRED_*` metadata match 0146. Focused scoring suites 20/20, schema/migration guards 217/217 and `pnpm check` pass; exact-head CI and live proof pending.
 - Packet written and five v1.1 queue rows (`TRUST-scoring-contracts` .. `TRUST-scoring-release`) registered under `D-478` — Gemini · d477 — 2026-12-06. `TRUST_SCORING_ENABLED` starts `false`.
 - `TRUST-scoring-contracts`: in progress — Gemini · d477 — 2026-12-06 — branch `agent/queue/trust-scoring-contracts`; implements `shared/twoSidedScoring.ts` (`TRUST_SCORING_ENABLED = false`, `computeReferrerQualityScore`, `computeSeekerSignalScore`, `buildPreAcceptReadinessTag`) and `shared/twoSidedScoring.test.ts`.

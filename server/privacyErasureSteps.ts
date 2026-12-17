@@ -12,10 +12,11 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlerts,
+  referralShareCards, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
+import { SEEKER_JOB_ALERT_REQUEST_ACTION } from "./seekerJobAlertsStore";
 import { revokePushBindingsTx } from "./pushNotificationStore";
 import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
 import type { ErasureFailureReason, ErasureStepId } from "../shared/privacyErasure";
@@ -334,6 +335,15 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_DISMISS_ACTION), inArray(operationalActivityLogs.actorUserId, owned))),
           await tx.delete(notifications).where(inArray(notifications.userId, owned)),
           await tx.delete(seekerAlerts).where(inArray(seekerAlerts.userId, owned)),
+          // ALERTS-backend (D-455, D-475): saved job searches, their digest receipts and create-request
+          // idempotency records go with the person, matched by canonical person id and every owned account.
+          await tx.delete(seekerJobAlerts).where(personIds.length > 0
+            ? or(inArray(seekerJobAlerts.userId, owned), inArray(seekerJobAlerts.canonicalPersonId, personIds))
+            : inArray(seekerJobAlerts.userId, owned)),
+          ...(personIds.length > 0 ? [await tx.delete(seekerAlertDigestReceipts).where(inArray(seekerAlertDigestReceipts.canonicalPersonId, personIds))] : []),
+          await tx.delete(operationalActivityLogs).where(and(
+            eq(operationalActivityLogs.action, SEEKER_JOB_ALERT_REQUEST_ACTION), inArray(operationalActivityLogs.actorUserId, owned),
+          )),
           await tx.delete(askDrafts).where(inArray(askDrafts.userId, owned)),
           await tx.delete(savedRoles).where(inArray(savedRoles.jobSeekerId, owned)),
           await tx.delete(userFollows).where(or(inArray(userFollows.followerUserId, owned), inArray(userFollows.followingUserId, owned))),
@@ -341,6 +351,13 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
+          // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host
+          // memberships go with the profile data; drive rows stay without any contact field.
+          ...(personIds.length > 0 ? [
+            await tx.update(referralDrives).set({ state: "closed", closedAt: now })
+              .where(and(inArray(referralDrives.canonicalPersonId, personIds), eq(referralDrives.state, "active"))),
+            await tx.delete(referralDriveCoHosts).where(inArray(referralDriveCoHosts.canonicalPersonId, personIds)),
+          ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.

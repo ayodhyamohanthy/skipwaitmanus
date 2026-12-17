@@ -109,6 +109,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
       state.sends.push(JSON.parse(request.postData() ?? "{}") as Record<string, unknown>);
       return json(200, CREATED);
     }
+    // D-538: the released first-request sheet asks once; this fixture is already verified/not eligible.
+    if (url.pathname === "/api/account/both-roles-prompt" && method === "GET") return json(200, { show: false });
     if (url.pathname === "/api/companies") return json(200, { companies: [WIPRO], openCount: 1 });
     if (url.pathname === "/api/companies/wipro") return json(200, { company: WIPRO });
     if (url.pathname === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
@@ -117,6 +119,7 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/company-referrals/access") return json(200, { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });
     if (url.pathname === "/api/company-demand") return json(200, { companies: [] });
     if (url.pathname === "/api/skippie/access") return json(200, { available: false });
+    if (url.pathname === "/api/trust/score-summary") return json(200, { enabled: true, referrer: null, seeker: null });
     if (url.pathname === "/api/locations/default") return json(404, { error: "unavailable" });
     if (url.pathname === "/api/job-link/preview" && method === "POST") return json(404, { error: "preview unavailable" });
     if (url.pathname === "/api/work-items") return json(200, { items: [] });
