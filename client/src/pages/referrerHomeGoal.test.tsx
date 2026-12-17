@@ -310,6 +310,22 @@ describe("Goal /referrer-home", () => {
     expect(fill?.style.width).toBe(`${(2 / 3) * 100}%`);
   });
 
+  it("describes a complete request by its checks and warns on a different field, never claiming Strong", async () => {
+    stubHome({ fresh: [ask(31, Date.now() - DAY, { askStrength: "strong", differentField: true })] });
+    renderWithQuery(<ReferrerHome />);
+    const meta = await screen.findByTestId("goal-referrer-row-meta");
+    expect(meta.textContent).toContain("Request complete");
+    expect(meta.textContent).toContain("Different field");
+    expect(meta.textContent).not.toMatch(/Strong|referral fit/i);
+  });
+
+  it("keeps a partial request free of any fit or strength claim", async () => {
+    stubHome({ fresh: [ask(31, Date.now() - DAY, { askStrength: "good", differentField: false })] });
+    renderWithQuery(<ReferrerHome />);
+    const meta = await screen.findByTestId("goal-referrer-row-meta");
+    expect(meta.textContent).not.toMatch(/Strong|Good|Basic|referral fit|Request complete/i);
+  });
+
   it("R2: a titled referral request keeps its Ref ID first in the row metadata, visible at mobile width", async () => {
     const now = Date.now();
     stubHome({ fresh: [ask(31, now - 2 * DAY, { jobTitle: "Senior Product Designer", jobFunction: "design" })] });

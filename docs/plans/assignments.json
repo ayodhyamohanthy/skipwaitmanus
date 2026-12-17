@@ -3064,8 +3064,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-fit-honest",
       "title": "'Referral fit: Strong' says only what it measures, plus a deterministic different-field warning",
@@ -4196,9 +4196,19 @@
         "AGENTS.md",
         "docs/BUGFREE_GATE.md",
         "docs/qa/referral-outcomes.md",
-        "design/goal-ui/captures/referral-outcomes/"
+        "design/goal-ui/captures/referral-outcomes/",
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "server/_core/index.ts",
+        ".env.example",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "e2e/company-jobs.e2e.ts"
       ],
-      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release prep 2026-12-17 (ZCode · 58db): REFERRAL_OUTCOMES_ENABLED = true with false rollback; focused outcome suites 169/169, composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings), pnpm check/build; exact required CI, protected landing, canonical live readback and 24 h watch follow.",
       "epic": "ROADMAP"
     },
     {

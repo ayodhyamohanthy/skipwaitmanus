@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** No collection, routes or client reads until the separately verified release. */
-export const REFERRAL_OUTCOMES_ENABLED = false;
+/** Released by OUTCOME-tracking (D-426/D-497); rollback is false (routes 404, client renders nothing). */
+export const REFERRAL_OUTCOMES_ENABLED = true;
 const signedIdSchema = z.number().int().min(1).max(2147483647);
 const revisionSchema = z.number().int().min(0).max(2147483647);
 const operationIdSchema = z.string().uuid().regex(/^[a-f0-9-]{36}$/);
