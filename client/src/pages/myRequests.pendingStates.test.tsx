@@ -144,6 +144,7 @@ describe("My asks pending states", () => {
     let attempts = 0;
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).includes("/api/credits/summary")) return { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
+      if (String(url).includes("/api/trust/score-summary")) return { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) };
       attempts += 1;
       return attempts === 1
         ? { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }
@@ -173,7 +174,9 @@ describe("My asks pending states", () => {
   it("shows one error for a failed list, not a second slots line in the heading", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("/api/credits/summary")
       ? { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) }
-      : { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }));
+      : String(url).includes("/api/trust/score-summary")
+        ? { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) }
+        : { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }));
     renderPage();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByTestId("asks-slots-error")).toBeNull();
