@@ -23,9 +23,33 @@ export type JobsResultsPosted = z.infer<typeof jobsResultsPostedSchema>;
 export const jobsResultsSortSchema = z.enum(["newest", "relevant"]);
 export type JobsResultsSort = z.infer<typeof jobsResultsSortSchema>;
 
+/** Employment type (JOBS-filters-more, D-501): only the type the posting itself states; unstated or unknown never matches. */
+export const JOBS_RESULTS_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship"] as const;
+export const jobsResultsEmploymentTypeSchema = z.enum(JOBS_RESULTS_EMPLOYMENT_TYPES);
+export type JobsResultsEmploymentType = z.infer<typeof jobsResultsEmploymentTypeSchema>;
+
+/** "posted" keeps only jobs whose posting states a salary amount; never an estimate (JOBS-filters-more). */
+export const jobsResultsPostedSalaryFilterSchema = z.enum(["posted"]);
+export type JobsResultsPostedSalaryFilter = z.infer<typeof jobsResultsPostedSalaryFilterSchema>;
+
+/** "verified" keeps jobs at a company with the existing present referrer-presence verdict (JOBS-filters-more). */
+export const jobsResultsReferrerFilterSchema = z.enum(["verified"]);
+export type JobsResultsReferrerFilter = z.infer<typeof jobsResultsReferrerFilterSchema>;
+
+export const jobsResultsSalaryPeriodSchema = z.enum(["year", "month", "day", "hour"]);
+/** Posted salary exactly as the posting states it: never estimated, converted or invented. */
+export const jobsResultsPostedSalarySchema = z.strictObject({
+  min: z.number().int().nonnegative().max(2_147_483_647).nullable(),
+  max: z.number().int().nonnegative().max(2_147_483_647).nullable(),
+  currency: z.string().regex(/^[A-Z]{3}$/).nullable(),
+  period: jobsResultsSalaryPeriodSchema.nullable(),
+}).refine(value => value.min !== null || value.max !== null, "A posted salary states at least one amount");
+export type JobsResultsPostedSalary = z.infer<typeof jobsResultsPostedSalarySchema>;
+
 const countSchema = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
 const offsetSchema = countSchema.max(JOBS_RESULTS_MAX_OFFSET);
 const levelKeySchema = z.string().regex(/^(?:[1-9]|10)$/);
+const industrySchema = z.string().min(1).max(80);
 
 const companyFilterInputSchema = z.union([
   z.string().max(1_500),
@@ -58,6 +82,10 @@ export const jobsResultsQuerySchema = z.strictObject({
   level: z.union([jobLevelSchema, levelKeySchema.transform(Number).pipe(jobLevelSchema)]).optional(),
   function: jobFunctionSchema.optional(),
   posted: jobsResultsPostedSchema.optional(),
+  employmentType: jobsResultsEmploymentTypeSchema.optional(),
+  postedSalary: jobsResultsPostedSalaryFilterSchema.optional(),
+  referrer: jobsResultsReferrerFilterSchema.optional(),
+  industry: z.string().trim().max(80).optional().transform(value => value || undefined),
   sort: jobsResultsSortSchema.optional(),
   offset: z.union([
     offsetSchema,
@@ -88,6 +116,9 @@ export const jobsResultsJobSchema = catalogJobSchema.omit({
   locations: catalogJobSchema.shape.locations.max(20).transform(values => Array.from(new Set(values))),
   jobFunction: jobFunctionSchema.nullable(),
   applyUrl: applyUrlSchema,
+  /** Stated by the posting itself; null/absent when it states none (JOBS-filters-more, D-501). */
+  employmentType: jobsResultsEmploymentTypeSchema.nullable().optional(),
+  postedSalary: jobsResultsPostedSalarySchema.nullable().optional(),
 }).strict();
 export type JobsResultsJob = z.infer<typeof jobsResultsJobSchema>;
 
@@ -112,10 +143,16 @@ export const jobsResultsFacetsSchema = z.strictObject({
   levels: z.record(levelKeySchema, countSchema),
   functions: z.partialRecord(jobFunctionSchema, countSchema),
   posted: z.partialRecord(jobsResultsPostedSchema, countSchema),
+  // Added by JOBS-filters-more (D-501); optional so an older recorded response or client still parses.
+  employmentTypes: z.partialRecord(jobsResultsEmploymentTypeSchema, countSchema).optional(),
+  postedSalary: z.partialRecord(jobsResultsPostedSalaryFilterSchema, countSchema).optional(),
+  referrer: z.partialRecord(jobsResultsReferrerFilterSchema, countSchema).optional(),
+  industries: z.record(industrySchema, countSchema).optional(),
 });
 export type JobsResultsFacets = z.infer<typeof jobsResultsFacetsSchema>;
 export const EMPTY_JOBS_RESULTS_FACETS: JobsResultsFacets = {
   locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {},
+  employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {},
 };
 
 /**

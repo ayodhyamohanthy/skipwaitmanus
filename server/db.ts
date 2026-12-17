@@ -132,6 +132,7 @@ import { captureServerError } from "./sentry";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, isBandedPlan, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { SUPPLY_REWARD_V2_ENABLED, type SupplyRewardSummary } from "../shared/supplyReward";
 import { createPendingSupplyRewardTx, readSupplyRewardSummaryTx, unlockSupplyRewardForDecisionTx } from "./supplyReward";
+import { recordReachInviteArrivalSafely } from "./reachInviteStore";
 import { bandedSalesEnabled } from "./billingSettings";
 import { readBandedAllocationTx, readBandedChargeTx, refundBandedDebitTx, spendBandedReferralTx } from "./bandedSpend";
 import { authorizeDeferredAgentPaidSpendTx, completeDeferredAgentPaidSpendTx } from "./agentPaymentGrants";
@@ -811,9 +812,12 @@ export async function getSeekerEntitlements(userId: number, now: Date = new Date
   return resolvePlanEntitlements(wallet ?? null, now);
 }
 
-/** GET /api/assistants/access: the Land tier only (a wallet still marked max reads as Free, D-067). */
+/**
+ * GET /api/assistants/access: the wallet readout stays honest (a wallet still marked max reads as Free,
+ * D-067), while `hasAccess` is the D-178.gate agent switch plus allow-list, never a plan (D-290 R2).
+ */
 export async function getAssistantAccess(userId: number): Promise<AssistantAccess> {
-  return assistantAccessFrom(await getSeekerEntitlements(userId));
+  return { ...assistantAccessFrom(await getSeekerEntitlements(userId)), hasAccess: agentPortalAllowed(userId) };
 }
 
 /** D-178.gate (D-290 R2): agent access is the Skippy agent switch plus the account allow-list, never a plan. */
@@ -2079,6 +2083,7 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     if (Number(consumed[0]?.affectedRows ?? 0) !== 1) throw new Error("OTP_RECEIPT_USED");
     await tx.insert(profiles).values({ userId: input.userId, accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true }).onDuplicateKeyUpdate({ set: { accountType: "referrer", company: domain, workEmailDomain: domain, workEmailVerifiedAt: new Date(), isOnboarded: true } });
     let reward: { rewarded: boolean; tokenCount?: number; reason?: string } = { rewarded: false };
+    let inviteCompleted = false;
     const inviteCode = input.inviteCode?.trim();
     if (inviteCode) {
       const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1).for("update"))[0];
@@ -2087,6 +2092,7 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
           // D-473 §8.2: the v2 path records a pending grant (unlocked by the employee's first decision). The
           // legacy one-credit path below is the instant rollback and runs untouched while the switch is off.
           const outcome = await createPendingSupplyRewardTx(tx as LedgerTx, { invitationId: invitation.id, joinerUserId: input.userId, workEmailDomain: domain });
+          if (outcome.outcome === "pending") inviteCompleted = true;
           reward = outcome.outcome === "pending" ? { rewarded: false, reason: "pending_first_decision" } : outcome.outcome === "ineligible" ? { rewarded: false, reason: outcome.reason } : { rewarded: false, reason: "unavailable" };
         } else {
           const priorForInviter = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.inviterUserId, invitation.inviterUserId)).limit(1);
@@ -2098,10 +2104,15 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
             await tx.insert(notifications).values([{ userId: invitation.inviterUserId, category: "system" as const, ...coverageRewardPendingNotice("inviter") }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: input.userId, category: "system" as const, ...coverageRewardPendingNotice("joiner") }] : [])]);
             await tx.update(companyCoverageInvitations).set({ status: "completed", joinerUserId: input.userId, completedAt: new Date() }).where(and(eq(companyCoverageInvitations.id, invitation.id), eq(companyCoverageInvitations.status, "active")));
             reward = { rewarded: true, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS };
+            inviteCompleted = true;
           }
         }
       }
     }
+    // D-450 (5): a completed coverage invitation is the authoritative referrer arrival; the app clock at this
+    // completion is the arrival time (never completedAt or reward/verification dates). Fail-soft and off while
+    // REACH_TELEMETRY_ENABLED is false.
+    if (inviteCompleted) await recordReachInviteArrivalSafely(tx as LedgerTx, { joinerUserId: input.userId, channel: "company_coverage_invite", now: new Date() });
     return { workEmailDomain: domain, reward, replayed: false };
   });
   if (!result.replayed) {
@@ -5577,6 +5588,7 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     if (SUPPLY_REWARD_V2_ENABLED) {
       // D-473 §8.2: pending grant only; the invited employee's first real decision unlocks it.
       const outcome = await createPendingSupplyRewardTx(tx as LedgerTx, { invitationId: invitation.id, joinerUserId, workEmailDomain });
+      if (outcome.outcome === "pending") await recordReachInviteArrivalSafely(tx as LedgerTx, { joinerUserId, channel: "company_coverage_invite", now: new Date() });
       return outcome.outcome === "pending"
         ? { rewarded: false as const, reason: "pending_first_decision" as const }
         : outcome.outcome === "ineligible"
@@ -5595,6 +5607,8 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     await tx.insert(tokenTransactions).values([{ userId: invitation.inviterUserId, role: "job_seeker", tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending", rewardStatus: "pending" }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: joinerUserId, role: "referrer" as const, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending" as const, rewardStatus: "pending" as const }] : [])]);
     await tx.insert(notifications).values([{ userId: invitation.inviterUserId, category: "system" as const, ...coverageRewardPendingNotice("inviter") }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: joinerUserId, category: "system" as const, ...coverageRewardPendingNotice("joiner") }] : [])]);
     await tx.update(companyCoverageInvitations).set({ status: "completed", joinerUserId, completedAt: new Date() }).where(eq(companyCoverageInvitations.id, invitation.id));
+    // D-450 (5): a completed coverage invitation is the authoritative referrer arrival, timed by the app clock here.
+    await recordReachInviteArrivalSafely(tx as LedgerTx, { joinerUserId, channel: "company_coverage_invite", now: new Date() });
     return { rewarded: true as const, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS };
   });
 }
@@ -5755,6 +5769,9 @@ export async function claimPersonalReferralInvite(joinerUserId: number, input: {
         { userId: invitation.inviterUserId, category: "system", ...inviteRewardPendingNotice("inviter") },
         { userId: joinerUserId, category: "system", ...inviteRewardPendingNotice("joiner") },
       ]);
+      // D-450 (5): the claim only reaches here with a verified primary email (route evidence) matching the
+      // account; the app clock at this completed claim is the authoritative seeker arrival time.
+      await recordReachInviteArrivalSafely(tx as LedgerTx, { joinerUserId, channel: "personal_referral_invite", now: new Date() });
       return { rewarded: true as const, tokenCount: PERSONAL_REFERRAL_REWARD_TOKENS };
     });
   } catch (error) {

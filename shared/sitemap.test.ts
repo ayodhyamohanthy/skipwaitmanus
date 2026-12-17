@@ -184,8 +184,8 @@ describe("companySeoSitemapEntries", () => {
 });
 
 describe("existing sitemap behavior", () => {
-  it("keeps SEO disabled and legacy company serialization unchanged", () => {
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+  it("keeps legacy company serialization unchanged on the released switch", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(true);
     expect(companySitemapEntries("https://legacy.example", [{ slug: "acme" }, { slug: "two words" }, { slug: "" }, {}])).toEqual([
       { loc: "https://legacy.example/explore/acme", changefreq: "weekly", priority: "0.7" },
       { loc: "https://legacy.example/explore/two%20words", changefreq: "weekly", priority: "0.7" },
