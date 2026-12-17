@@ -32,6 +32,7 @@ import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { askWorkItemsListSchema, ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import { workKindLabel } from "@/components/profile/workItems";
 import { splitWhyMe } from "@shared/whyMe";
@@ -507,6 +508,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               Accept &amp; connect
             </GoalButton>
           </div>
+          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
+          <PreAcceptQuestionPanel requestId={item.id} viewer="referrer" />
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.

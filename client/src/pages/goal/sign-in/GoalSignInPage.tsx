@@ -22,6 +22,7 @@ import { GoalAuthFrame } from "./GoalAuthFrame";
 import { GoalPostSignInCompletion } from "./GoalPostSignInCompletion";
 import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
 import { seekerSignInReturnTo } from "./seekerReturnTo";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
@@ -79,6 +80,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 }
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
+  useGoalPageTitle("signIn");
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");

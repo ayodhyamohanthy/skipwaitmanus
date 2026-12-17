@@ -25,6 +25,7 @@ import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
+import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -77,7 +78,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "work-email-reverify-sweep",
-    description: "DRY RUN: counts verified referrers past the 90-day work-email re-check (grandfathered to 16 Oct 2026 + 90 days); changes nothing",
+    description: "DRY RUN: counts verified referrers past the 90-day re-check; with the password-everyone switch on also sends the D-494 day-25 one-click confirm, once a day",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createWorkEmailReverifySweep(),
@@ -187,6 +188,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createCareersSiteRefresh(),
+  },
+  {
+    // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
+    // COMPANY_SEO_ENABLED is false.
+    name: "company-seo-refresh",
+    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createDefaultCompanySeoRefresh(),
   },
   {
     // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.

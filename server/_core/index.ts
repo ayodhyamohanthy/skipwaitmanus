@@ -3,6 +3,8 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { createReasonsCoachService } from "../reasonsCoachProvider";
+import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
@@ -56,11 +58,14 @@ import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
+import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { requestShareActivityRow } from "../requestSharing";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -73,6 +78,7 @@ import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
+import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
@@ -130,6 +136,7 @@ import { registerPayForwardInsiderRoutes } from "../payForwardInsider";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
+import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -212,16 +219,23 @@ async function startServer() {
     : async (req: express.Request) => {
     const identity = await resolveDevIdentity(req);
     if (!identity) return undefined;
-    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey };
+    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
-  registerReasonsCoachRoutes(app, { resolveIdentity });
+  // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
+  registerReasonsCoachRoutes(app, {
+    resolveIdentity,
+    service: createReasonsCoachService({ database: async () => (await db.getDb()) as unknown as CoachDatabase | null }),
+  });
   registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
   // SEARCH-full-description (D-465 (6)): 404 while JOB_FULL_DESCRIPTION_ENABLED is false; construction reads nothing.
   registerJobDescriptionRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
+  // SHARE-api (D-507): sharing off answers 404 before body parsers, session renewal or identity work,
+  // and token routes always carry the no-referrer/no-robots headers from this first boundary.
+  app.use(requestShareFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -260,6 +274,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
   // WorkOS AuthKit takes precedence over the dev fallback when configured.
@@ -268,6 +283,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerOtpLoginRoutes(app);
   registerGoogleOneTapRoutes(app);
   registerPasskeyLoginRoutes(app, { resolveIdentity });
+  // D-408 (2): work-email-bound referrer passkeys, behind their own off switch.
+  registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerReviewerLoginRoutes(app);
@@ -275,6 +292,12 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   if (workosConfigured()) createWorkosAuthRoutesRegistrar()(app);
   else { registerDevAuthRoutes(app); registerPasswordAuthRoutes(app, { client: null }); }
   registerAskInviteRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // SHARE-api (D-507): owner preview/create/metadata/revoke, minimal public landing and the
+  // work-email-code-gated continuation; behind REQUEST_SHARING_ENABLED=false until release.
+  registerRequestShareRoutes(app, {
+    resolveIdentity,
+    recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
+  });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -308,6 +331,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
+  // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
+  registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.

@@ -17,6 +17,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { readApiJson } from "@/lib/apiResponse";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 import {
   FEEDBACK_TYPE_COPY, GIVE_FEEDBACK_ENABLED, feedbackAdminListResultSchema,
   feedbackAdminScreenshotResultSchema, feedbackAdminStatusResultSchema, feedbackSessionResultSchema,
@@ -208,6 +209,7 @@ function Detail({ item }: { item: FeedbackAdminItem }) {
 }
 
 export function GoalAdminFeedback({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedbackEnabled?: boolean } = {}) {
+  useGoalPageTitle("adminFeedback");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();

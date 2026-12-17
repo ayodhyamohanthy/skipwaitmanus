@@ -18,6 +18,7 @@ import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { readApiJson } from "@/lib/apiResponse";
 import { LINK_LANDING_PRIVACY_LINE, REQUEST_INBOX_LINK_ENABLED, isChosenScreenName, linkLandingGoalLine, publicReferralLinkSchema } from "@shared/requestInboxLink";
 import { LinkEyebrow, LinkFrame, LinkLoading, LinkUnavailable, loadFailureMessage } from "./LinkFrame";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const UNAVAILABLE = "This private referral link is unavailable";
 
@@ -36,6 +37,7 @@ function chosenScreenName(link: unknown): string | null {
 }
 
 export function GoalPrivateLinkLanding({ screen, apiPath, startHref }: { screen: string; apiPath: string; startHref: string }) {
+  useGoalPageTitle("privateLink");
   const [, go] = useLocation();
   const [companyDomain, setCompanyDomain] = useState<string | null>(null);
   const [screenName, setScreenName] = useState<string | null>(null);
