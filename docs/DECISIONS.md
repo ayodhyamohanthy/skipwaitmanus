@@ -3371,3 +3371,25 @@ committed): record/replay/coverage/week read, savepoint rollback preserving the 
 retention, and composed `GET /api/admin/reach` counts with a closed-code 503 when the invite store read fails.
 Exact-head CI, landing and live release acceptance remain unverified; `REACH_TELEMETRY_ENABLED=false` and no switch,
 UI, price, legal, login, identity, money or provider change. Growth loop L1.
+
+## December 18 public proof build receipt (D-088, D-426 floors)
+
+`PROOF-public` (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9a61) builds the public proof
+section ordered by the owner's Dec 9 build list §2d (5) in `docs/plans/FIRSTVISIT-fixes.md`. It adds
+`shared/publicProof.ts` (strict sourced/dated report contract and pure `summarizePublicProof`: a 90-day
+window by the request's earliest approve/review/pass decision; k-anonymity floors of 3 distinct
+answered requests, 3 distinct canonical deciding referrers and 3 completed referrals; consented
+company outcome buckets in fixed public outcome order, capped at 6; every block carries `source` and
+`asOf`) and `server/publicProofRoutes.ts` (`GET /api/public-proof`, public, 60/min per client,
+`public, max-age=300`; 404 `not_available` while `PUBLIC_PROOF_ENABLED=false`; a failed read answers
+503 `temporarily_unavailable` with `no-store`, never a fabricated zero; sandbox, operator, admin and
+suspended accounts are excluded; consented buckets come from the existing
+`buildCompanyOutcomeCandidates`/`projectCompanyOutcomes` eligibility and 3-seeker/3-referrer floor).
+`client/src/pages/goal/home/PublicProof.tsx` renders the four sourced, dated blocks on `/how-it-works`
+with loading, error, offline and working-retry states; the landing page keeps fetching nothing
+(D-508). Red first: the focused tests failed before the modules existed; after the implementation
+`shared/publicProof.test.ts` (14), `server/publicProofRoutes.test.ts` (8) and
+`client/src/pages/goal/home/publicProof.test.tsx` (7) pass, with the landing, prerender and
+how-it-works regressions (39 tests) green. No schema, migration, env key, dependency, price, legal,
+login rule, identity or money change; rollback is `PUBLIC_PROOF_ENABLED = false`. Required CI,
+landing, canonical deployment and the live readback remain unverified here. Growth loop L6, trust.

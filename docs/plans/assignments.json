@@ -4216,9 +4216,16 @@
         "AGENTS.md",
         "shared/publicProof.ts",
         "server/publicProofRoutes.ts",
-        "client/src/pages/goal/home/"
+        "client/src/pages/goal/home/",
+        "shared/publicProof.test.ts",
+        "server/publicProofRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "docs/SYSTEM_MAP.md",
+        "docs/PRD.md",
+        "client/public/llms.txt"
       ],
-      "note": "Packet §2d (5). D-088, D-426 floors."
+      "note": "Packet §2d (5). D-088, D-426 floors. Built 2026-12-18 (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9a61): GET /api/public-proof (shared/publicProof.ts, server/publicProofRoutes.ts) + PublicProof on /how-it-works; floors, sources/dates, loading/error/offline states; PUBLIC_PROOF_ENABLED=false is the rollback. Required CI, landing and live readback pending."
     },
     {
       "row": "ROADMAP",

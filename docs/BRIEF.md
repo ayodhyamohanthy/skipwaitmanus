@@ -36,6 +36,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## How to pick work
 - **`build`/`resume`/`continue`/`next` (D-225):** [Preflight](BUILD_CONTINUITY.md): fetch main, read instructions/decisions/prior outcome, check goal/ownership; run `node scripts/next-task.mjs --claim "<your model name>"`; follow only its task/session-tagged name. Newer decisions win: `--report blocked` with ID; named work waits for `re-sync (D-nnn)` (D-202). `docs/plans/assignments.json`: red main; P0-P3 (D-509): own (unowned pending above first); pending; new. Red/blocked holds lane/dependents; unmet dependencies hold landing only (D-315); red main holds landings (D-324). No push/`--heartbeat` for 2h frees a claim. `--report` stops/landings/PRs/blocks to CEO; `--status` board. `docs/DELEGATION.md` §4a.
+- [Public proof](plans/FIRSTVISIT-fixes.md) (PROOF-public, D-088/D-426 floors): `GET /api/public-proof` gives the real accept rate, median first answer, referrals completed and consented shared outcome buckets, each with its source and UTC date; blocks under the 3-request/3-referrer/3-referral or 3-seeker/3-referrer floors say insufficient with no number. Shown on `/how-it-works`; landing fetches nothing; `PUBLIC_PROOF_ENABLED=false` rollback.
 - [Search recovery](plans/P0-search-500.md) (D-499): graceful failure, truthful retry.
 - [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
