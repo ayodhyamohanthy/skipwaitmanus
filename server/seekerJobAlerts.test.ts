@@ -447,7 +447,7 @@ describe("seeker job alerts routes", () => {
 
   it("gates every route on ALERTS_DIGEST_ENABLED before identity or body work, with token headers on unsubscribe", async () => {
     const gate = createSeekerJobAlertsFeatureGate(() => false);
-    expect(ALERTS_DIGEST_ENABLED).toBe(false);
+    expect(ALERTS_DIGEST_ENABLED).toBe(true);
     expect(isSeekerJobAlertsPath("/api/seeker-job-alerts")).toBe(true);
     expect(isSeekerJobAlertsPath("/api/seeker-job-alerts/7")).toBe(true);
     expect(isSeekerJobAlertsPath(SEEKER_ALERT_UNSUBSCRIBE_PATH)).toBe(true);
@@ -472,6 +472,11 @@ describe("seeker job alerts routes", () => {
     expect(nextCalled).toBe(true);
     expect(res.headers["referrer-policy"]).toBe("no-referrer");
     expect(res.headers["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
+    const shippedGate = createSeekerJobAlertsFeatureGate();
+    const shipped = fakeResponse();
+    let shippedNext = false;
+    await shippedGate({ path: "/api/seeker-job-alerts" } as Request, shipped as never, () => { shippedNext = true; });
+    expect(shippedNext).toBe(true);
   });
 
   it("lists, creates, replays, pauses and deletes with the pinned envelope and cache headers", async () => {
@@ -693,13 +698,23 @@ function sweepFixture(seed: Seed = sweepSeed, overrides: Partial<Parameters<type
 }
 
 describe("seeker alerts digest sweep", () => {
-  it("is inert while ALERTS_DIGEST_ENABLED is false and never reads storage or email", async () => {
+  it("is inert when the rollback disables it and never reads storage or email", async () => {
     const getDb = vi.fn(async () => { throw new Error("must not read"); });
     const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" as const }));
-    const sweep = createSeekerAlertsDigestSweep({ getDb: getDb as never, sendEmail });
-    expect(ALERTS_DIGEST_ENABLED).toBe(false);
+    const sweep = createSeekerAlertsDigestSweep({ enabled: () => false, getDb: getDb as never, sendEmail });
+    expect(ALERTS_DIGEST_ENABLED).toBe(true);
     expect(await sweep({ nowMs: NOW, windowKey: "2026-12-17T10:00Z" })).toEqual({ processed: 0, failed: 0, skipped: "alerts digest disabled" });
     expect(getDb).not.toHaveBeenCalled();
+    expect(sendEmail).not.toHaveBeenCalled();
+  });
+
+  it("uses the released switch by default when no enabled seam is injected", async () => {
+    const getDb = vi.fn(async () => null);
+    const sendEmail = vi.fn(async () => ({ sent: true, reason: "sent" as const }));
+    const sweep = createSeekerAlertsDigestSweep({ secret: () => SECRET, getDb: getDb as never, sendEmail });
+    expect(ALERTS_DIGEST_ENABLED).toBe(true);
+    expect(await sweep({ nowMs: NOW, windowKey: "2026-12-17T10:00Z" })).toEqual({ processed: 0, failed: 0, skipped: "database unavailable" });
+    expect(getDb).toHaveBeenCalledTimes(1);
     expect(sendEmail).not.toHaveBeenCalled();
   });
 
