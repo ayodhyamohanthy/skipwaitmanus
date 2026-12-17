@@ -5876,7 +5876,7 @@
       "tier": 1,
       "lane": "reach-invite-migration",
       "branch": "agent/queue/reach-invite-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-contracts"
