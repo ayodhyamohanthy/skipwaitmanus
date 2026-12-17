@@ -57,6 +57,7 @@ import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
+import { registerOpenToReferralsSeekerRoutes } from "../openToReferralsSeekerRoutes";
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
@@ -64,6 +65,7 @@ import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } f
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
+import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -80,6 +82,7 @@ import { warmJobPlaceResolver } from "../jobPlaces";
 import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
+import { defaultReachInviteStore } from "../reachInviteStore";
 import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
@@ -248,6 +251,8 @@ async function startServer() {
   app.use(referralOutcomeFeatureGateMiddleware);
   // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
   app.use(referralDrivesFeatureGateMiddleware);
+  // CIRCLE-backend (D-476): circles off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralCirclesFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
   // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
@@ -284,6 +289,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPushNotificationRoutes(app, { resolveIdentity });
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
+  // OPEN-seeker-optin (D-425, D-471): seeker consent routes; 404 while OPEN_TO_REFERRALS_ENABLED is off.
+  registerOpenToReferralsSeekerRoutes(app, { resolveIdentity });
   registerPayForwardInsiderRoutes(app, { resolveIdentity });
   // WARM-ui (D-475): the person's own verified work domains for /warm-paths; 404 while WARM_PATH_FINDER_ENABLED is off.
   registerWarmPathDomainsRoute(app, { resolveIdentity });
@@ -327,6 +334,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerReferralDrivesRoutes(app, { resolveIdentity });
+  registerReferralCirclesRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -352,7 +360,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   const universalSearch = createUniversalSearch(db.resolveEmployerDomainFromTargetUrl);
   registerSearchRoutes(app, { search: universalSearch, reachWitness });
   // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
-  registerReachRoutes(app, { resolveIdentity });
+  // REACH-invite-backend (D-450 (5)): the private invitation-arrival store feeds the two weekly counts into that report.
+  registerReachRoutes(app, { resolveIdentity, inviteStore: defaultReachInviteStore });
   // JOBS-coverage-report: administrator-only aggregate stored-catalog snapshot, independent of reach collection.
   registerJobsCoverageRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.

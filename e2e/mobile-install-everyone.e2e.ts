@@ -142,6 +142,33 @@ async function captureBar(page: Page, info: TestInfo, name: string, controls: Lo
   await page.screenshot({ path: info.outputPath(`mobile-v2-${name}-in-place.png`), fullPage: false });
 }
 
+/**
+ * A second visit is eligible at the start, before any search: the bar's anchor is on the page. Whether a reload
+ * restores the first visit's scroll position is the browser's choice (main's run did, #2837's did not), so start
+ * from the top of /explore. Where a primary commit sits in the bar's place (at 320x568, "Find your company") the
+ * bar stays hidden (D-488); it shows once the person scrolls that commit clear (issue #2823).
+ */
+async function showBarFromTheTop(page: Page) {
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await settled(page);
+  await expect(page.locator("[data-install-bar-anchor]"), "a second visit is eligible without a search").toHaveCount(1);
+  for (let step = 0; step < 5; step += 1) {
+    const covered = await page.evaluate(() => {
+      const place = document.querySelector("[data-install-bar-anchor]")?.getBoundingClientRect();
+      if (!place) return 0;
+      const under = Array.from(document.querySelectorAll('[data-g-primary="true"]'))
+        .map(element => element.getBoundingClientRect())
+        .filter(rect => rect.width > 0 && rect.height > 0 && place.left < rect.right && place.right > rect.left && place.top < rect.bottom && place.bottom > rect.top);
+      return under.length ? Math.ceil(Math.max(...under.map(rect => rect.bottom)) - place.top) + 1 : 0;
+    });
+    if (covered === 0) return;
+    await expect(barRegion(page), "the bar steps aside while a primary commit sits in its place").toHaveCount(0);
+    await page.evaluate(distance => window.scrollBy(0, distance), covered);
+    await settled(page);
+  }
+  throw new Error("a primary commit still sits in the install bar's place after five scrolls");
+}
+
 for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
@@ -184,6 +211,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.reload();
       await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
       expect(await offerBrowserInstall(page)).toBe(true);
+      await showBarFromTheTop(page);
       const bar = barRegion(page);
       await expect(bar).toBeVisible();
       const { close } = await checkBarLayout(page, bar);
