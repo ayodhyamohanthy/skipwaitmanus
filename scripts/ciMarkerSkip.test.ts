@@ -257,7 +257,9 @@ describe("CI-architect-real-checks: what must not move", () => {
 
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
-    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n");
+    // Issue #2804: superseded runs are cancelled on pull-request refs only. Each main commit gets its own group and is
+    // never cancelled, so a busy main still produces green commits for the release gate (require-green-release).
+    expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}\n");
     // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
     expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
