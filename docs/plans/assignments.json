@@ -19197,7 +19197,7 @@
       "tier": 1,
       "lane": "d057-continuity-employment-handback",
       "branch": "agent/queue/d057-continuity-employment-handback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
@@ -19207,6 +19207,7 @@
         "server/referrerEmploymentHandBack.ts",
         "server/referrerEmploymentHandBack.test.ts",
         "server/db.ts",
+        "shared/passReasons.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
