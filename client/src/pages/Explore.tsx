@@ -57,6 +57,13 @@ import CookieConsent from "@/components/CookieConsent";
 // PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
 const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 
+/** Keep other params and the hash; carry the typed words exactly as `q` so the search URL is shareable and reloads (#2908). */
+export function exploreSearchHref(currentHref: string, query: string): string {
+  const url = new URL(currentHref);
+  if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+  return `${url.pathname}${url.search}${url.hash}`;
+}
+
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
 // GOAL_PAGE yet: §1.7's assertGoalPage needs exactly one h1, and the goal
@@ -80,6 +87,15 @@ export default function Explore() {
   const formCompany = useRef<string | null>(selectedSlug);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
+  // The box owns the exact words; keep /explore?q= in step with them so a reload or shared
+  // link reopens the same title-plus-city search without rewriting it (#2908).
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const href = exploreSearchHref(window.location.href, next);
+    if (href !== current) window.history.replaceState(window.history.state, "", href);
+  };
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
@@ -171,7 +187,7 @@ export default function Explore() {
     });
   };
 
-  const clearFilters = () => { setQuery(""); setFn(null); };
+  const clearFilters = () => { updateQuery(""); setFn(null); };
 
   // The next step's single black commit: an unambiguous search opens the
   // company's door; an answered no-match routes to /ask's paste-a-link path
@@ -229,7 +245,7 @@ export default function Explore() {
   // SEARCH-dual-bar-chips (D-477): a Try: preset fills the words and the place it names, nothing else:
   // a company preset leaves the place as the seeker set it (an empty place is never cleared).
   const applyTry = (chip: (typeof SEARCH_TRY_CHIPS)[number]) => {
-    setQuery(chip.query);
+    updateQuery(chip.query);
     setExactFor(null);
     setPickedDiscovered(null);
     if (chip.location) {
@@ -306,11 +322,11 @@ export default function Explore() {
           <div data-testid="search-dual-bar" className="mt-3 flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus gdesk:flex-row gdesk:items-stretch">
             <div className="relative min-w-0 flex-1">
               {typeahead ? (
-                <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
+                <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
               ) : (
                 <div data-testid="goal-search-input" className="relative">
                   <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
-                  <input type="search" aria-label="Search companies" value={query} placeholder="Job title, company or job link" onChange={event => setQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+                  <input type="search" aria-label="Search companies" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
                 </div>
               )}
             </div>
