@@ -60,7 +60,7 @@ describe("explicit company resolutions from released /jobs", () => {
     mount();
     await screen.findByRole("heading", { name: "Summary" });
     expect(resolutions(fetchMock)).toHaveLength(0);
-    fireEvent.click(within(screen.getByRole("list", { name: "Job results" })).getByRole("button", { name: /^Second role/ }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Job results" })).getByRole("button", { name: /^Details for Second role/ }));
     expect(resolutions(fetchMock)).toHaveLength(0);
     fireEvent.click(screen.getByRole("button", { name: "Request a referral" }));
     await waitFor(() => expect(resolutions(fetchMock)).toHaveLength(1));
@@ -140,7 +140,7 @@ describe("explicit company resolutions from released /jobs", () => {
     mount();
     fireEvent.click(await screen.findByRole("button", { name: "Load more roles" }));
     await waitFor(() => expect(document.getElementById("jobs-result-51")).toBeTruthy());
-    fireEvent.click(within(screen.getByRole("list", { name: "Job results" })).getByRole("button", { name: /^Platform Engineer 51/ }));
+    fireEvent.click(within(screen.getByRole("list", { name: "Job results" })).getByRole("button", { name: /^Details for Platform Engineer 51/ }));
     failRead = true;
     fireEvent.change(screen.getByRole("combobox", { name: /^Work mode/ }), { target: { value: "hybrid" } });
     await screen.findByRole("alert");
@@ -177,11 +177,11 @@ describe("explicit company resolutions from released /jobs", () => {
     desktop = false;
     const user = userEvent.setup();
     const fetchMock = respond(); mount();
-    await user.click(await screen.findByRole("button", { name: /^Platform Engineer 1/ }));
+    await user.click(await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ }));
     await user.click(screen.getByRole("button", { name: "Back to job results" }));
     await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
     expect(resolutions(fetchMock)).toHaveLength(0);
-    await user.click(screen.getByRole("button", { name: /^Platform Engineer 1/ }));
+    await user.click(screen.getByRole("button", { name: /^Details for Platform Engineer 1/ }));
     screen.getByRole("button", { name: "Request a referral" }).focus();
     await user.keyboard("{Enter}");
     await waitFor(() => expect(resolutions(fetchMock)).toHaveLength(1));
