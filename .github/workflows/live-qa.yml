@@ -17,7 +17,7 @@ on:
         description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or request-sharing (D-507 dark pre-release probe; reads only)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, inbox, meanwhile, request-sharing]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, request-sharing, inbox, meanwhile]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
