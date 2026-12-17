@@ -6354,6 +6354,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-install-bar-outcomes",
+      "title": "Red main d5799665: install-bar e2e at 320x568 (PR CI built /explore without the typeahead) and the outcome-line test after the SEO door release",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-outcomes.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-outcomes",
+      "branch": "agent/queue/fix-main-d5799665",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/ci.yml",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "client/src/pages/explore/companyOutcomes.test.tsx"
+      ],
+      "note": "Main CI run 50030177517 (d5799665e) failed e2e (three 320x568 mobile-install-everyone cases, red on every non-docs main run since #2725: pull-request builds leave the company typeahead and its place field off, main and production build it on) and unit shard 3 (nine companyOutcomes cases since #2827, which was tested before #2816 released COMPANY_SEO_ENABLED). Fix on the picker red-main lock branch, PR #2837: the e2e job builds with VITE_COMPANY_TYPEAHEAD=true, the bar captures check the controls at the person scroll, and the outcome suite pins the pre-SEO door as its siblings do. Issue #2823; proof in draft #2832 (run 50028428800). Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-test-races was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -7478,7 +7497,7 @@
       "tier": 1,
       "lane": "share-ui",
       "branch": "agent/queue/share-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-api"
@@ -19355,7 +19374,7 @@
       "tier": 1,
       "lane": "d057-continuity-revocation",
       "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.routes",
@@ -19717,8 +19736,8 @@
       "tier": 2,
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "ALERTS-backend",
         "ALERTS-ui"
@@ -19727,12 +19746,20 @@
       "owns": [
         "shared/seekerJobAlerts.ts",
         "shared/seekerJobAlerts.test.ts",
+        "server/seekerJobAlerts.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "e2e/seeker-job-alerts-release.e2e.ts",
         "design/goal-ui/captures/alerts-digest/**",
+        "docs/qa/alerts-digest.md",
+        "docs/qa/board-discovery.md",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/ALERTS-referrer-joins.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "AGENTS.md"
       ],
-      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cb6f): ALERTS_DIGEST_ENABLED = true with false rollback; evidence in docs/qa/alerts-digest.md and design/goal-ui/captures/alerts-digest/ (focused 85/85, composed MySQL release e2e 1/1, 9 captures at 1280/390/320 with 0 px overflow, 44 px targets and 0 axe violations); canonical live check and 24 h Sentry watch follow the deploy."
     },
     {
       "id": "TRUST-scoring-contracts",
@@ -20784,7 +20811,7 @@
       "tier": 2,
       "lane": "unfurl-invite-release",
       "branch": "agent/queue/unfurl-invite-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "UNFURL-invite-links"
@@ -20793,6 +20820,9 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
@@ -20950,7 +20980,9 @@
         "design/goal-ui/captures/pitch-builder/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/ask/PitchBuilder.tsx",
+        "client/src/components/ask/pitchBuilder.test.tsx"
       ],
       "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
