@@ -16,7 +16,7 @@ const shell = `<!doctype html><html><head><title>Home</title>
 </head><body><div id="root"></div><script src="/app.js"></script></body></html>`;
 
 describe("invite unfurl contract", () => {
-  it("starts disabled", () => expect(INVITE_UNFURL_ENABLED).toBe(false));
+  it("is enabled after the D-475 release (false is the rollback)", () => expect(INVITE_UNFURL_ENABLED).toBe(true));
 
   it.each([
     { kind: "refer", companySlug: "example", vanityAlias: "helpful-person" },
