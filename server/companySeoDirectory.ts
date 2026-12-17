@@ -22,10 +22,16 @@ export type CompanySeoDirectoryView = {
 
 /** Primary first, normalized, unique; a company without a valid primary domain is left out, never guessed. */
 export function buildCompanySeoDirectory(rows: readonly CompanyRecord[], domains: readonly CompanyDomainRecord[]): CompanySeoDirectoryView {
+  const domainsByCompany = new Map<number, CompanyDomainRecord[]>();
+  for (const domain of domains) {
+    const own = domainsByCompany.get(domain.companyId);
+    if (own) own.push(domain);
+    else domainsByCompany.set(domain.companyId, [domain]);
+  }
   const records: CompanySeoDirectoryRecord[] = [];
   const bySlug = new Map<string, CompanySeoDirectoryCompany>();
   for (const company of rows) {
-    const own = domains.filter(domain => domain.companyId === company.id)
+    const own = (domainsByCompany.get(company.id) ?? [])
       .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
       .map(domain => normalizeCompanySeoDomain(domain.domain))
       .filter((domain): domain is string => domain !== null);
