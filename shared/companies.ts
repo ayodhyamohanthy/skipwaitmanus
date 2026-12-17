@@ -146,6 +146,29 @@ export const adminCompanyUpdateSchema = z.strictObject({
 }).refine(value => Object.keys(value).length > 0, "Change at least one field");
 export type AdminCompanyUpdate = z.infer<typeof adminCompanyUpdateSchema>;
 
+/**
+ * D-536: the readable page slug for a work-email domain (its first label without www.,
+ * alphanumerics and dashes, max 48). Shared so an unlisted-domain opening page and
+ * the poster's own links use the exact same rule.
+ */
+export function companySlugFromDomain(companyDomain: string): string {
+  const normalized = companyDomain.trim().toLowerCase().replace(/^www\./, "");
+  const parts = normalized.split(".").filter(Boolean);
+  return (parts.length > 1 ? parts[0] : normalized).replace(/[^a-z0-9-]/g, "").slice(0, 48);
+}
+
+/**
+ * D-536: factual initials from a domain's labels (max 4, e.g. reviewer.skipwait.me -> RS).
+ * Never guesses a company name; an opening-only page shows these next to the domain itself.
+ */
+export function companyInitialsFromDomain(domain: string): string {
+  const normalized = domain.trim().toLowerCase().replace(/^www\./, "");
+  const labels = normalized.split(".").filter(Boolean);
+  const named = labels.length > 1 ? labels.slice(0, -1) : labels;
+  const initials = named.map(label => label.match(/[a-z0-9]/)?.[0] ?? "").join("").toUpperCase();
+  return (initials || normalized.match(/[a-z0-9]/)?.[0]?.toUpperCase() || "?").slice(0, 4);
+}
+
 /** "Go Neutrinos" -> "go-neutrinos"; empty when the name has no letters or digits. */
 export function deriveCompanySlug(name: string): string {
   return name.normalize("NFKD").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 48).replace(/-+$/g, "");
