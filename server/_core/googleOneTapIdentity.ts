@@ -33,7 +33,6 @@ export type GoogleOneTapIdentityBinding = {
   readonly reservedExternalId: string;
 };
 export type GoogleOneTapWorkosClient = {
-  getUserByGoogleSubject(subject: string): Promise<GoogleOneTapWorkosUser | null>;
   getUserByExternalId(externalId: string): Promise<GoogleOneTapWorkosUser | null>;
   listUsers(input: { readonly email: string; readonly limit: 2 }): Promise<readonly GoogleOneTapWorkosUser[]>;
   createUser(input: { readonly email: string; readonly emailVerified: true; readonly externalId: string }): Promise<
@@ -62,39 +61,34 @@ export function createGoogleOneTapIdentityResolver({ client }: { readonly client
           }
           return { ...user, emailVerified: true as const };
         };
-        const exact = async () => {
-          const nativeValue = await client.getUserByGoogleSubject(verified.subject);
-          const native = nativeValue === null ? null : userSchema.parse(nativeValue);
-          const externalValue = await client.getUserByExternalId(reservedExternalId);
-          const external = externalValue === null ? null : userSchema.parse(externalValue);
-          if ((native && external && native.id !== external.id)
-            || (native?.externalId?.startsWith(namespace) && native.externalId !== reservedExternalId)
-            || (external && external.externalId !== reservedExternalId)
-            || (native && external && native.externalId !== external.externalId)) {
-            throw new GoogleOneTapIdentityError("identity_conflict");
-          }
-          // Both responses must agree on mailbox trust, even when the ID agrees.
-          if (external) checked(external);
-          return { native, external };
-        };
-        const initial = await exact();
-        const matched = initial.native ?? initial.external;
-        if (matched) return { user: checked(matched), googleSubject: verified.subject, reservedExternalId };
+        const binding = (user: GoogleOneTapWorkosUser) => ({
+          user: checked(user), googleSubject: verified.subject, reservedExternalId,
+        });
+        // 1. The durable exact binding written by an earlier One Tap sign-in. (WorkOS has no
+        // user-management lookup by OAuth subject; external_id is the supported exact lookup.)
+        const boundValue = await client.getUserByExternalId(reservedExternalId);
+        if (boundValue !== null) {
+          const bound = userSchema.parse(boundValue);
+          if (bound.externalId !== reservedExternalId) throw new GoogleOneTapIdentityError("identity_conflict");
+          return binding(bound);
+        }
+        // 2. An existing WorkOS account with this proved, verified mailbox signs in as itself.
         const existing = z.array(userSchema).max(2).parse(await client.listUsers({ email: verified.email, limit: 2 }));
-        if (existing.length) throw new GoogleOneTapIdentityError("link_required");
+        if (existing.length === 1) {
+          const [only] = existing;
+          if (only) return binding(only);
+        }
+        if (existing.length > 0) throw new GoogleOneTapIdentityError("link_required");
+        // 3. A new mailbox becomes a new WorkOS account with the reserved exact binding.
         const creation = z.discriminatedUnion("status", [
           z.object({ status: z.literal("created"), user: userSchema }), z.object({ status: z.literal("conflict") }),
         ]).parse(await client.createUser({ email: verified.email, emailVerified: true, externalId: reservedExternalId }));
         if (creation.status === "created") {
           if (creation.user.externalId !== reservedExternalId) throw new GoogleOneTapIdentityError("identity_conflict");
-          checked(creation.user);
+          return binding(creation.user);
         }
-        // A conflict is not an email match: recover only a durable exact reserved binding.
-        const after = await exact();
-        if (!after.external || (creation.status === "created" && after.external.id !== creation.user.id)) {
-          throw new GoogleOneTapIdentityError("identity_conflict");
-        }
-        return { user: checked(after.native ?? after.external), googleSubject: verified.subject, reservedExternalId };
+        // A create conflict is an existing-account conflict: continue with Google sign-in.
+        throw new GoogleOneTapIdentityError("link_required");
       } catch (error) {
         if (error instanceof GoogleOneTapIdentityError) throw error;
         // Do not retain Zod/provider messages, causes, tokens, names or addresses.
@@ -186,10 +180,6 @@ export function createGoogleOneTapWorkosClient(config: { readonly apiKey: string
     throw new GoogleOneTapIdentityError("provider_unavailable");
   };
   return {
-    getUserByGoogleSubject: subject => {
-      if (!subjectSchema.safeParse(subject).success) throw new GoogleOneTapIdentityError("provider_unavailable");
-      return find(`${usersPath}/identities/GoogleOAuth/${encodeURIComponent(subject)}`);
-    },
     getUserByExternalId: externalId => {
       if (!externalIdSchema.safeParse(externalId).success) throw new GoogleOneTapIdentityError("provider_unavailable");
       return find(`${usersPath}/external_id/${encodeURIComponent(externalId)}`);

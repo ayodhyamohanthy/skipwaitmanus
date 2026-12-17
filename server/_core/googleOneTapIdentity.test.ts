@@ -11,6 +11,9 @@ const wireUser = (id = "user_A", externalId: string | null = reserved, email = p
 const json = (body: Json, status = 200) => Response.json(body, { status });
 const absent = () => json({ message: "Not found" }, 404);
 const list = (data: ReturnType<typeof wireUser>[] = []) => json({ object: "list", data, list_metadata: { before: null, after: null } });
+const externalUrl = (externalId = reserved) => `https://api.workos.com/user_management/users/external_id/${encodeURIComponent(externalId)}`;
+const listUrl = (email = proof.email) => `https://api.workos.com/user_management/users?email=${encodeURIComponent(email)}&limit=2`;
+const createUrl = "https://api.workos.com/user_management/users";
 function fixture(...replies: (Response | Error)[]) {
   const fetchMock = vi.fn<typeof fetch>().mockImplementation(async () => {
     const reply = replies.shift();
@@ -24,103 +27,68 @@ const refusal = (code: "provider_unavailable" | "identity_conflict" | "link_requ
 afterEach(() => vi.useRealTimers());
 
 describe("verified Google subject to WorkOS identity", () => {
-  it("prefers the exact native Google subject, retaining an unrelated external identifier", async () => {
-    const { resolver, fetchMock } = fixture(json(wireUser("user_Native", "legacy-customer")), absent());
+  it("uses the exact reserved external-id binding and never calls the unavailable identity lookup", async () => {
+    const { resolver, fetchMock } = fixture(json(wireUser("user_Bound", reserved)));
     const answer = await resolver.resolve(proof);
     expect(answer).toEqual({
-      user: { id: "user_Native", email: proof.email, emailVerified: true, externalId: "legacy-customer", firstName: null, lastName: null },
+      user: { id: "user_Bound", email: proof.email, emailVerified: true, externalId: reserved, firstName: null, lastName: null },
       googleSubject: proof.subject, reservedExternalId: reserved,
     });
-    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([
-      "https://api.workos.com/user_management/users/identities/GoogleOAuth/abc",
-      `https://api.workos.com/user_management/users/external_id/${encodeURIComponent(reserved)}`,
-    ]);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([externalUrl()]);
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes("/identities/"))).toBe(true);
   });
 
-  it("uses only the exact reserved subject binding when native OAuth has not been linked", async () => {
-    const { resolver, fetchMock } = fixture(absent(), json(wireUser()));
-    expect((await resolver.resolve(proof)).user.id).toBe("user_A");
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+  it("signs an existing verified account in by email without creating a second user", async () => {
+    const { resolver, fetchMock } = fixture(absent(), list([wireUser("user_Existing", "legacy-customer")]));
+    const answer = await resolver.resolve(proof);
+    expect(answer.user).toMatchObject({ id: "user_Existing", email: proof.email, emailVerified: true });
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([externalUrl(), listUrl()]);
+    expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
 
-  it("accepts agreement between native and reserved lookups", async () => {
-    const { resolver } = fixture(json(wireUser()), json(wireUser()));
-    expect((await resolver.resolve(proof)).user.id).toBe("user_A");
-  });
-
-  it.each([
-    [wireUser("user_A"), wireUser("user_B")],
-    [wireUser("user_A", "google-one-tap:v1:other"), null],
-    [wireUser("user_A", "google-one-tap:v2:other"), null],
-    [null, wireUser("user_A", "substituted")],
-  ])("refuses a conflicting or substituted exact binding", async (native, external) => {
-    const { resolver, fetchMock } = fixture(native ? json(native) : absent(), external ? json(external) : absent());
-    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("identity_conflict"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it.each(["native", "external"])("requires explicit OAuth linking after an email change on %s", async source => {
-    const changed = json(wireUser("user_A", reserved, "changed@gmail.com"));
-    const { resolver, fetchMock } = fixture(source === "native" ? changed : absent(), source === "external" ? changed : absent());
-    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
-    expect(fetchMock).toHaveBeenCalledTimes(2);
-  });
-
-  it("requires verified management email even for a proven subject", async () => {
-    const { resolver } = fixture(json({ ...wireUser(), email_verified: false }), absent());
-    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
-  });
-
-  it.each([
-    { rows: [{ ...wireUser(), email_verified: false }] }, { rows: [wireUser("user_A", "another-login")] },
-    { rows: [wireUser("user_A"), wireUser("user_B")] }, { rows: [wireUser("user_A", null)] },
-  ])("never adopts or overwrites existing email records", async ({ rows }) => {
-    const { resolver, fetchMock } = fixture(absent(), absent(), list(rows));
-    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
-    expect(fetchMock.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
-    expect(fetchMock).toHaveBeenCalledTimes(3);
-  });
-
-  it.each(["seeker@gmail.com", "seeker@workspace.example"])("creates an authoritative new mailbox %s and proves its durable binding", async email => {
+  it.each(["seeker@gmail.com", "seeker@workspace.example"])("creates an authoritative new mailbox %s and returns its binding", async email => {
     const created = wireUser("user_New", reserved, email);
-    const { resolver, fetchMock } = fixture(absent(), absent(), list(), json(created, 201), absent(), json(created));
+    const { resolver, fetchMock } = fixture(absent(), list(), json(created, 201));
     const answer = await resolver.resolve({ ...proof, email });
     expect(answer.user.id).toBe("user_New");
     expect(answer.user.emailVerified).toBe(true);
-    expect(fetchMock.mock.calls[2]?.[0]).toBe(`https://api.workos.com/user_management/users?email=${encodeURIComponent(email)}&limit=2`);
-    expect(fetchMock.mock.calls[3]?.[1]).toMatchObject({ method: "POST", body: JSON.stringify({ email, email_verified: true, external_id: reserved }) });
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([externalUrl(), listUrl(email), createUrl]);
+    expect(fetchMock.mock.calls[2]?.[1]).toMatchObject({ method: "POST", body: JSON.stringify({ email, email_verified: true, external_id: reserved }) });
   });
 
-  it("refuses third-party mailbox proof before all reads, including an existing verified native account", async () => {
-    const { resolver, fetchMock } = fixture(json(wireUser()));
-    await expect(resolver.resolve({ ...proof, email: "person@thirdparty.example", emailAuthoritative: false })).rejects.toMatchObject(refusal("link_required"));
-    expect(fetchMock).not.toHaveBeenCalled();
-  });
-
-  it.each([409, 422])("recovers create conflict %i only through the same exact reserved binding", async status => {
-    const { resolver, fetchMock } = fixture(absent(), absent(), list(), json({ message: "Conflict" }, status), json(wireUser()), json(wireUser()));
-    expect((await resolver.resolve(proof)).user.id).toBe("user_A");
+  it.each([409, 422])("continues create conflict %i to Google sign-in with the email", async status => {
+    const { resolver, fetchMock } = fixture(absent(), list(), json({ message: "Conflict" }, status));
+    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
+    expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([externalUrl(), listUrl(), createUrl]);
     expect(fetchMock.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
   });
 
   it.each([
-    [wireUser("user_Other"), wireUser("user_A")],
-    [wireUser("user_A", "legacy"), null], [null, null],
-    [null, wireUser("user_A", "substituted")],
-  ])("refuses conflict recovery without agreement and the reserved binding", async (native, external) => {
-    const { resolver, fetchMock } = fixture(absent(), absent(), list(), json({ message: "Conflict" }, 409), native ? json(native) : absent(), external ? json(external) : absent());
-    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("identity_conflict"));
-    expect(fetchMock).toHaveBeenCalledTimes(6);
+    { rows: [{ ...wireUser(), email_verified: false }] },
+    { rows: [wireUser("user_A", "legacy-customer", "other@gmail.com")] },
+    { rows: [wireUser("user_A", "legacy-customer"), wireUser("user_B", "legacy-customer")] },
+  ])("continues an ambiguous or unverified existing email account to Google sign-in", async ({ rows }) => {
+    const { resolver, fetchMock } = fixture(absent(), list(rows));
+    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
+    expect(fetchMock.mock.calls.every(([, init]) => init?.method === "GET")).toBe(true);
+    expect(fetchMock.mock.calls).toHaveLength(2);
   });
 
-  it.each([
-    [wireUser("user_Created"), wireUser("user_Raced"), null],
-    [wireUser("user_Created"), null, wireUser("user_Raced")],
-    [wireUser("user_Created"), null, null],
-  ])("rechecks the create result's ID against both durable mappings", async (created, native, external) => {
-    const { resolver } = fixture(absent(), absent(), list(), json(created, 201), native ? json(native) : absent(), external ? json(external) : absent());
+  it.each(["changed@gmail.com", "unverified"])("refuses a bound account whose email is %s", async changed => {
+    const bound = changed === "unverified" ? { ...wireUser(), email_verified: false } : wireUser("user_A", reserved, changed);
+    const { resolver, fetchMock } = fixture(json(bound));
+    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("refuses a substituted external-id response", async () => {
+    const { resolver } = fixture(json(wireUser("user_A", "google-one-tap:v1:other")));
     await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("identity_conflict"));
+  });
+
+  it("requires verified management email even for a proven subject", async () => {
+    const { resolver } = fixture(json({ ...wireUser(), email_verified: false }));
+    await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("link_required"));
   });
 
   it.each([
@@ -128,17 +96,25 @@ describe("verified Google subject to WorkOS identity", () => {
     [wireUser("user_New", reserved, "other@gmail.com"), "link_required"],
     [{ ...wireUser(), email_verified: false }, "link_required"],
   ])("refuses an unbound or mismatched create response", async (created, code) => {
-    const { resolver } = fixture(absent(), absent(), list(), json(created, 201));
+    const { resolver } = fixture(absent(), list(), json(created, 201));
     await expect(resolver.resolve(proof)).rejects.toMatchObject({ code });
   });
 
-  it("keeps subject case and bytes opaque while encoding native and external path segments", async () => {
+  it("refuses third-party mailbox proof before all reads, including an existing verified account", async () => {
+    const { resolver, fetchMock } = fixture(json(wireUser()));
+    await expect(resolver.resolve({ ...proof, email: "person@thirdparty.example", emailAuthoritative: false })).rejects.toMatchObject(refusal("link_required"));
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("keeps subject case and bytes opaque while encoding the external-id path segment", async () => {
     const externalIds: string[] = [];
     for (const subject of ["abc", "ABC", "A/b+?%#é"]) {
-      const { resolver, fetchMock } = fixture(absent(), absent(), list([wireUser()]));
+      const { resolver, fetchMock } = fixture(absent(), list([wireUser("user_A", "legacy-customer", "other@gmail.com")]));
       await expect(resolver.resolve({ ...proof, subject })).rejects.toMatchObject(refusal("link_required"));
-      expect(fetchMock.mock.calls[0]?.[0]).toBe(`https://api.workos.com/user_management/users/identities/GoogleOAuth/${encodeURIComponent(subject)}`);
-      const externalId = decodeURIComponent(String(fetchMock.mock.calls[1]?.[0]).split("/").at(-1) ?? "");
+      const first = String(fetchMock.mock.calls[0]?.[0]);
+      expect(first).toMatch(/^https:\/\/api\.workos\.com\/user_management\/users\/external_id\//);
+      expect(fetchMock.mock.calls.every(([url]) => !String(url).includes("/identities/"))).toBe(true);
+      const externalId = decodeURIComponent(first.split("/").at(-1) ?? "");
       expect(externalId).toMatch(/^google-one-tap:v1:[A-Za-z0-9_-]{43}$/);
       expect(externalId).toHaveLength(61);
       externalIds.push(externalId);
@@ -164,8 +140,8 @@ describe("bounded WorkOS management boundary", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
-  it("does not trust a malformed external lookup after a native match", async () => {
-    const { resolver, fetchMock } = fixture(json(wireUser()), json({ message: "Down" }, 500));
+  it("does not trust a malformed list after an absent external-id lookup", async () => {
+    const { resolver, fetchMock } = fixture(absent(), json({ message: "Down" }, 500));
     await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("provider_unavailable"));
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
@@ -175,16 +151,16 @@ describe("bounded WorkOS management boundary", () => {
     json({ object: "list", data: [{ ...wireUser(), id: "bad" }], list_metadata: { before: null, after: null } }),
     json({ message: "Not found" }, 404),
   ])("never creates after an unproven empty email list", async response => {
-    const { resolver, fetchMock } = fixture(absent(), absent(), response);
+    const { resolver, fetchMock } = fixture(absent(), response);
     await expect(resolver.resolve(proof)).rejects.toMatchObject(refusal("provider_unavailable"));
-    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect(fetchMock.mock.calls).toHaveLength(2);
   });
 
   it("keeps management credentials in the fixed host's header and strips unrelated response fields", async () => {
     const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const error = vi.spyOn(console, "error").mockImplementation(() => {});
     try {
-      const { resolver, fetchMock } = fixture(json({ ...wireUser(), access_token: "private-provider-token", metadata: { private: "hidden" } }), absent());
+      const { resolver, fetchMock } = fixture(json({ ...wireUser(), access_token: "private-provider-token", metadata: { private: "hidden" } }));
       const answer = await resolver.resolve(proof);
       expect(JSON.stringify(answer)).not.toMatch(/private-provider-token|hidden|test_server_key|access_token|metadata/);
       for (const [url, init] of fetchMock.mock.calls) {
@@ -225,11 +201,11 @@ describe("bounded WorkOS management boundary", () => {
   });
 
   it("sanitizes an injected client failure without accepting it as a conflict", async () => {
-    const base = fixture(absent(), absent(), list());
+    const base = fixture(absent(), list());
     const client = { ...base.client, createUser: vi.fn().mockRejectedValue(new Error("private credential")) };
     const pending = createGoogleOneTapIdentityResolver({ client }).resolve(proof);
     await expect(pending).rejects.toBeInstanceOf(GoogleOneTapIdentityError);
     await expect(pending).rejects.toMatchObject(refusal("provider_unavailable"));
-    expect(base.fetchMock).toHaveBeenCalledTimes(3);
+    expect(base.fetchMock).toHaveBeenCalledTimes(2);
   });
 });
