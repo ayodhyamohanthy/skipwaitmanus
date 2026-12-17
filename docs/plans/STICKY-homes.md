@@ -73,4 +73,4 @@ A home that does not move its side's return rate gets rethought.
 ## Status
 
 - RECORD-referrer-home: todo, registered by D-552 (Claude Code (cloud session), 2026-12-17).
-- RADAR-seeker-home: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · b32f — 2026-12-17 — branch agent/queue/radar-seeker-home
+- RADAR-seeker-home: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · b32f — 2026-12-17 — branch agent/queue/radar-seeker-home. Contract locked: `shared/seekerRadar.ts` strict read schema (`GET /api/seeker/radar?since=`) and `resolveRadarSince` window (default 7 days, 30-day clamp) with `shared/seekerRadar.test.ts` 12/12; server route, mount, `/radar` page, shell nav, digest link, captures and live check remain.
