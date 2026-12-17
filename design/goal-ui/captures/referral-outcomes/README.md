@@ -1,12 +1,24 @@
-# Referral outcomes captures (OUTCOME-qa, D-426)
+# Referral outcomes captures (OUTCOME-tracking release, D-426/D-497)
 
-The shared `REFERRAL_OUTCOMES_ENABLED = false` switch stays off until the retained
-release row flips it. The outcome panel therefore renders nothing on the live site,
-so no enabled-state pixels exist to capture yet; none are fabricated here.
+The released `REFERRAL_OUTCOMES_ENABLED = true` switch renders the private outcome
+panel in both moved conversation pages and the optional factual counts line on the
+company page. Setting the switch to `false` is the one-line rollback: every outcome
+route answers 404 and both components render nothing and fetch nothing.
 
-When the switch is on in a sandbox or released build, capture and inspect at 1280,
-390 and 320 (keyboard focus, loading, empty, save, correct, remove, conflict, error,
-offline, blocked permission/count states, hidden partner, below-threshold company
-line, and the company page with jobs/request actions intact) into this folder. The
-manual live QA mode `referral-outcomes` writes redacted off-state page captures and
-`live-qa/referral-outcomes/summary.json` through `.github/workflows/live-qa.yml`.
+## Release captures
+
+`capture.mjs` previews the production bundle on a loopback server with every API
+answered by fictional local fixtures (no production account, no provider, no write).
+It produces 21 captures at 1280, 390 and 320 across seven states: returned company
+counts, below-threshold company page without the line, seeker ready panel, seeker
+update sheet, seeker load error, referrer ready panel and referrer sheet without
+public company-count consent.
+
+```bash
+pnpm build && node design/goal-ui/captures/referral-outcomes/capture.mjs
+```
+
+See `PROOF.md` for the inspected results and measured metrics, and `proof.json` for
+raw per-capture values. The manual live QA mode `referral-outcomes` writes redacted
+off/on boundary captures and `live-qa/referral-outcomes/summary.json` through
+`.github/workflows/live-qa.yml`.
