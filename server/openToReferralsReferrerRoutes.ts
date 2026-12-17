@@ -5,6 +5,7 @@
 // card, role or interest data is read. Shapes come only from the shared contracts; failures are
 // fixed plain bodies with scrubbed server errors, never provider or SQL text.
 import express, { type Express, type Request, type RequestHandler, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   OPEN_REFERRAL_CARDS_PATH, OPEN_REFERRAL_INTEREST_PATH, OPEN_REFERRAL_ROLES_PATH,
   openReferralCardsQuerySchema, openReferralRolesQuerySchema,
@@ -28,6 +29,9 @@ export type OpenReferralReferrerRouteDeps = {
   gate?: ReferrerSessionGateDeps | (() => Promise<ReferrerSessionGateDeps>);
   now?: () => Date;
   cursorSecret?: string;
+  /** Test overrides only; production uses 60 requests a minute per route. */
+  rateWindowMs?: number;
+  rateLimitMax?: number;
 };
 
 const SIGN_IN_REQUIRED = "Sign in with your work email to continue.";
@@ -35,31 +39,6 @@ const VERIFY_REQUIRED = "Verify your work email to see open referrals.";
 const UNAVAILABLE = "We could not load open referrals. Try again.";
 const INVALID_CURSOR = "This list changed. Refresh it to see candidates.";
 const CARD_UNAVAILABLE = "This card is no longer available. Refresh the list.";
-const RATE_WINDOW_MS = 60_000;
-const RATE_LIMIT = 60;
-const MAX_RATE_CLIENTS = 5_000;
-
-function createRateLimiter(now: () => number) {
-  const hits = new Map<string, { start: number; count: number }>();
-  let calls = 0;
-  return (key: string): { allowed: true } | { allowed: false; retryAfter: number } => {
-    const at = now();
-    if (++calls % 100 === 0 || hits.size > MAX_RATE_CLIENTS) {
-      hits.forEach((value, client) => { if (at - value.start >= RATE_WINDOW_MS) hits.delete(client); });
-      while (hits.size > MAX_RATE_CLIENTS) {
-        const oldest = hits.keys().next().value;
-        if (oldest === undefined) break;
-        hits.delete(oldest);
-      }
-    }
-    const hit = hits.get(key);
-    if (hit && at - hit.start < RATE_WINDOW_MS && hit.count >= RATE_LIMIT) {
-      return { allowed: false, retryAfter: Math.max(1, Math.ceil((hit.start + RATE_WINDOW_MS - at) / 1000)) };
-    }
-    hits.set(key, !hit || at - hit.start >= RATE_WINDOW_MS ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
-    return { allowed: true };
-  };
-}
 
 function reportUnavailable(res: Response): void {
   // Fixed metadata only: driver failures can carry SQL, identities and tokens.
@@ -91,15 +70,16 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     next();
   };
 
-  const limit = createRateLimiter(() => (deps.now ? deps.now().getTime() : Date.now()));
-  /** One per-client 60/minute budget for each route, spent before identity or storage work. */
-  const rateLimited = (req: Request, res: Response, route: string): boolean => {
-    const rate = limit(`${route}|${req.ip || "unknown"}`);
-    if (rate.allowed) return false;
-    res.set("Retry-After", String(rate.retryAfter));
+  const windowMs = deps.rateWindowMs ?? 60_000;
+  const tooMany = (_req: Request, res: Response) => {
+    res.set("Retry-After", String(Math.max(1, Math.ceil(windowMs / 1000))));
     res.status(429).json({ error: "Too many requests. Wait a minute and try again." });
-    return true;
   };
+  /** One per-client 60/minute budget for each route, spent before identity or storage work. */
+  const limitOptions = { windowMs, limit: deps.rateLimitMax ?? 60, standardHeaders: "draft-7" as const, legacyHeaders: false, handler: tooMany };
+  const cardsRateLimit = rateLimit(limitOptions);
+  const rolesRateLimit = rateLimit(limitOptions);
+  const interestRateLimit = rateLimit(limitOptions);
 
   /** Identity, verified access and the referrer session gate, in that order. Null means the response is sent. */
   async function authorize(req: Request, res: Response): Promise<GateIdentity | null> {
@@ -114,9 +94,8 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     return identity;
   }
 
-  app.get(OPEN_REFERRAL_CARDS_PATH, offSwitch, async (req, res) => {
+  app.get(OPEN_REFERRAL_CARDS_PATH, offSwitch, cardsRateLimit, async (req, res) => {
     try {
-      if (rateLimited(req, res, OPEN_REFERRAL_CARDS_PATH)) return;
       const identity = await authorize(req, res);
       if (!identity) return;
       const parsed = openReferralCardsQuerySchema.safeParse(req.query);
@@ -131,9 +110,8 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     }
   });
 
-  app.get(OPEN_REFERRAL_ROLES_PATH, offSwitch, async (req, res) => {
+  app.get(OPEN_REFERRAL_ROLES_PATH, offSwitch, rolesRateLimit, async (req, res) => {
     try {
-      if (rateLimited(req, res, OPEN_REFERRAL_ROLES_PATH)) return;
       const identity = await authorize(req, res);
       if (!identity) return;
       const parsed = openReferralRolesQuerySchema.safeParse(req.query);
@@ -147,9 +125,8 @@ export function registerOpenToReferralsReferrerRoutes(app: Express, deps: OpenRe
     }
   });
 
-  app.post(OPEN_REFERRAL_INTEREST_PATH, offSwitch, express.json(), async (req, res) => {
+  app.post(OPEN_REFERRAL_INTEREST_PATH, offSwitch, interestRateLimit, express.json(), async (req, res) => {
     try {
-      if (rateLimited(req, res, OPEN_REFERRAL_INTEREST_PATH)) return;
       const identity = await authorize(req, res);
       if (!identity) return;
       const parsed = openReferralInterestInputSchema.safeParse(req.body);

@@ -217,28 +217,27 @@ describe("OPEN referrer routes: service results map to truthful fixed answers", 
 });
 
 describe("OPEN referrer routes: request rate limits", () => {
-  it("rate-limits each route before identity or storage work and recovers after the minute", async () => {
-    let nowMs = Date.parse("2026-12-17T01:00:00.000Z");
-    const { app, calls, resolveIdentity } = appFor({ now: () => new Date(nowMs) });
-    for (let i = 0; i < 60; i += 1) await request(app).get(OPEN_REFERRAL_CARDS_PATH).expect(200);
-    expect(calls.cards).toHaveBeenCalledTimes(60);
+  it("rate-limits each route before identity or storage work and recovers after the window", async () => {
+    const { app, calls, resolveIdentity } = appFor({ rateWindowMs: 200, rateLimitMax: 5 });
+    for (let i = 0; i < 5; i += 1) await request(app).get(OPEN_REFERRAL_CARDS_PATH).expect(200);
+    expect(calls.cards).toHaveBeenCalledTimes(5);
     const limited = await request(app).get(OPEN_REFERRAL_CARDS_PATH);
     expect(limited.status).toBe(429);
     expect(limited.headers["cache-control"]).toBe("private, no-store");
     expect(Number(limited.headers["retry-after"])).toBeGreaterThanOrEqual(1);
     expect(limited.body).toEqual({ error: "Too many requests. Wait a minute and try again." });
-    expect(calls.cards).toHaveBeenCalledTimes(60);
-    expect(resolveIdentity).toHaveBeenCalledTimes(60);
+    expect(calls.cards).toHaveBeenCalledTimes(5);
+    expect(resolveIdentity).toHaveBeenCalledTimes(5);
     // Each route keeps its own budget while the cards route cools down.
     await request(app).get(OPEN_REFERRAL_ROLES_PATH).expect(200);
-    for (let i = 0; i < 60; i += 1) await request(app).post(OPEN_REFERRAL_INTEREST_PATH).send(VALID_BODY).expect(201);
-    expect(calls.createInterest).toHaveBeenCalledTimes(60);
+    for (let i = 0; i < 5; i += 1) await request(app).post(OPEN_REFERRAL_INTEREST_PATH).send(VALID_BODY).expect(201);
+    expect(calls.createInterest).toHaveBeenCalledTimes(5);
     const interestLimited = await request(app).post(OPEN_REFERRAL_INTEREST_PATH).send(VALID_BODY);
     expect(interestLimited.status).toBe(429);
     expect(interestLimited.body).toEqual({ error: "Too many requests. Wait a minute and try again." });
-    expect(calls.createInterest).toHaveBeenCalledTimes(60);
-    nowMs += 60_000;
+    expect(calls.createInterest).toHaveBeenCalledTimes(5);
+    await new Promise(resolve => setTimeout(resolve, 250));
     await request(app).get(OPEN_REFERRAL_CARDS_PATH).expect(200);
-    expect(calls.cards).toHaveBeenCalledTimes(61);
+    expect(calls.cards).toHaveBeenCalledTimes(6);
   });
 });
