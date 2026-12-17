@@ -174,11 +174,12 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home and /sign-in, none of them a public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them a public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
+      "/requests": ["src/pages/MyRequests.tsx"],
     });
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(publicRoute(route), route).toBeFalsy();
   });
@@ -191,6 +192,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
     expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
+    expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
+    expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
   });
 });
 
