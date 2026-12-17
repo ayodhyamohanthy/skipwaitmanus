@@ -23340,7 +23340,7 @@
       "tier": 2,
       "lane": "perf-requests-usable",
       "branch": "agent/queue/perf-requests-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [

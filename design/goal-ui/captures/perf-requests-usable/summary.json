@@ -1,0 +1,185 @@
+{
+  "source": {
+    "head": "71cefb0e299a652731c8e4f979cf2bc839bccc93",
+    "diffSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  "manifestHash": "0171173973bce034de37071c4cf16aa398c3b33ddd185ca6f3bece346888f1c5",
+  "shellGraph": {
+    "modules": [
+      {
+        "file": "assets/MyRequests-Wun5Sbmz.js",
+        "brotliBytes": 5063
+      },
+      {
+        "file": "assets/AskInviteSheet-D1T97ddJ.js",
+        "brotliBytes": 2440
+      },
+      {
+        "file": "assets/companyResponseTime-nK8uWSny.js",
+        "brotliBytes": 769
+      },
+      {
+        "file": "assets/askInviteApi-BisEJhCT.js",
+        "brotliBytes": 911
+      },
+      {
+        "file": "assets/askInvites-CIQl47b2.js",
+        "brotliBytes": 485
+      },
+      {
+        "file": "assets/requestSharing-Cf_gHUCL.js",
+        "brotliBytes": 1502
+      },
+      {
+        "file": "assets/requestsApi-CGlUeIN6.js",
+        "brotliBytes": 899
+      },
+      {
+        "file": "assets/openAskSlots-D2hOVbGE.js",
+        "brotliBytes": 687
+      },
+      {
+        "file": "assets/coerce-CkathJg9.js",
+        "brotliBytes": 79
+      },
+      {
+        "file": "assets/GoalStatus-BLMWwQ1e.js",
+        "brotliBytes": 609
+      },
+      {
+        "file": "assets/GoalAppShell-CKzelK6E.js",
+        "brotliBytes": 667
+      },
+      {
+        "file": "assets/GoalListRow-BnOyY8kV.js",
+        "brotliBytes": 1198
+      },
+      {
+        "file": "assets/askView-0K8nJVzO.js",
+        "brotliBytes": 339
+      },
+      {
+        "file": "assets/useSlowLoad-0AvO1Uph.js",
+        "brotliBytes": 295
+      },
+      {
+        "file": "assets/TrustScoreCard-DQOGbPlZ.js",
+        "brotliBytes": 1517
+      },
+      {
+        "file": "assets/SkippyEntry-Cya9ke3f.js",
+        "brotliBytes": 341
+      },
+      {
+        "file": "assets/lock-keyhole-C4FYApQu.js",
+        "brotliBytes": 192
+      }
+    ],
+    "styles": [
+      {
+        "file": "assets/index-B9J3VyTD.css",
+        "brotliBytes": 54108
+      }
+    ],
+    "moduleCount": 17,
+    "styleCount": 1,
+    "moduleBrotliBytes": 17993,
+    "styleBrotliBytes": 54108
+  },
+  "summary": {
+    "landing": {
+      "samples": 4,
+      "green": 0,
+      "lcpMs": [
+        4116,
+        4108,
+        4164,
+        4168
+      ],
+      "meanLcpMs": 4139,
+      "commitMs": [
+        3896,
+        3893,
+        3954,
+        3962
+      ],
+      "meanCommitMs": 3926
+    },
+    "shell": {
+      "samples": 4,
+      "green": 4,
+      "lcpMs": [
+        3620,
+        3568,
+        3592,
+        3668
+      ],
+      "meanLcpMs": 3612,
+      "commitMs": [
+        3399,
+        3342,
+        3398,
+        3435
+      ],
+      "meanCommitMs": 3394
+    }
+  },
+  "contentParity": {
+    "390": true,
+    "1280": true
+  },
+  "waterfall": {
+    "landing": {
+      "entry": {
+        "path": "/assets/index-LQhc5tC-.js",
+        "startMs": 176,
+        "endMs": 2635,
+        "durationMs": 2460
+      },
+      "myRequestsChunk": {
+        "path": "/assets/MyRequests-Wun5Sbmz.js",
+        "startMs": 2810,
+        "endMs": 3094,
+        "durationMs": 285
+      },
+      "authMe": {
+        "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+        "startMs": 2857,
+        "endMs": 3559,
+        "durationMs": 702
+      },
+      "mine": {
+        "path": "/api/company-referrals/mine",
+        "startMs": 3589,
+        "endMs": 3829,
+        "durationMs": 240
+      }
+    },
+    "shell": {
+      "entry": {
+        "path": "/assets/index-LQhc5tC-.js",
+        "startMs": 192,
+        "endMs": 2447,
+        "durationMs": 2256
+      },
+      "myRequestsChunk": {
+        "path": "/assets/MyRequests-Wun5Sbmz.js",
+        "startMs": 192,
+        "endMs": 528,
+        "durationMs": 336
+      },
+      "authMe": {
+        "path": "/api/trpc/auth.me?batch=1&input=%7B%220%22%3A%7B%22json%22%3Anull%2C%22meta%22%3A%7B%22values%22%3A%5B%22undefined%22%5D%7D%7D%7D",
+        "startMs": 2718,
+        "endMs": 2953,
+        "durationMs": 235
+      },
+      "mine": {
+        "path": "/api/company-referrals/mine",
+        "startMs": 2995,
+        "endMs": 3364,
+        "durationMs": 368
+      }
+    }
+  }
+}
