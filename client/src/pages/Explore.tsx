@@ -8,10 +8,11 @@
 // shared money copy, and closes with the three-step how-it-goes. The ask
 // drawer (desktop: docked 480px column, no scrim; phone: full-height sheet)
 // and its composer machinery (useAskComposer, shared with the company page)
-// are unchanged; every number comes from GET /api/companies,
+// load on first interaction in a lazy chunk (PERF-explore-lcp, D-521), so
+// explore.html's first-paint graph stays small; every number comes from GET /api/companies,
 // /api/credits/summary and the live send response; D-176: availability never
 // appears in the directory - it only routes the sent ask.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
@@ -39,9 +40,8 @@ import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
-import { AskDrawer } from "./explore/AskDrawer";
+import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
 import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/findModel";
-import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
@@ -53,6 +53,9 @@ import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 import { SkippyEntry } from "./explore/SkippyEntry";
 import CookieConsent from "@/components/CookieConsent";
+
+// PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
+const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -80,7 +83,9 @@ export default function Explore() {
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
-  const composer = useAskComposer(company);
+  // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
+  const askControls = useRef<ExploreAskControls | null>(null);
+  const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
   const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
   const summary = directorySummary(shown);
   // D-394: the one box answers a company name, a company website, a job link
@@ -132,9 +137,10 @@ export default function Explore() {
     // not again in the nested openJobLink/findCompany callbacks.
     if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
+    setAskPendingUrl(null);
     if (formCompany.current !== slug) {
       formCompany.current = slug;
-      composer.resetForm();
+      askControls.current?.resetForm();
     }
     setSelectedSlug(slug);
     setDrawerOpen(true);
@@ -149,7 +155,8 @@ export default function Explore() {
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null;
       setSelectedSlug(null);
-      composer.clearAfterClose();
+      setAskPendingUrl(null);
+      askControls.current?.clearAfterClose();
     }, 200);
   };
   const closeDrawer = (open: boolean) => {
@@ -159,7 +166,7 @@ export default function Explore() {
 
   const another = () => {
     dismissDrawer(() => {
-      composer.resetForm({ clearResume: true });
+      askControls.current?.resetForm({ clearResume: true });
       navigate("/explore", { replace: true });
     });
   };
@@ -198,7 +205,8 @@ export default function Explore() {
     : undefined;
   const openJobLink = (slug: string, url: string) => {
     selectCompany(slug);
-    composer.onUrlChange(url);
+    if (askControls.current) askControls.current.onUrlChange(url);
+    else setAskPendingUrl(url);
   };
   const findCompany = () => {
     if (!query.trim()) return;
@@ -274,49 +282,17 @@ export default function Explore() {
       active="find"
       pageTitle="Find a referral"
       drawer={company ? (
-        <AskDrawer
-          open={drawerOpen}
-          onOpenChange={closeDrawer}
-          company={company}
-          postRules={composer.postRules}
-          postRuleAnswers={composer.postRuleAnswers}
-          onPostRuleChange={composer.onPostRuleChange}
-          context={composer.sent ? null : composer.context}
-          signedIn={composer.signedIn}
-          url={composer.url}
-          onUrlChange={composer.onUrlChange}
-          onUrlBlur={composer.onUrlBlur}
-          hint={composer.hint}
-          resume={composer.resumeView}
-          onPickResume={composer.pickResume}
-          resumeError={composer.resumeError}
-          reasons={composer.reasons}
-          onReasonChange={composer.onReasonChange}
-          reasonsError={composer.reasonsError}
-          work={composer.work}
-          watch={composer.watch}
-          cost={composer.cost}
-          costRetry={composer.costRetry}
-          topUp={composer.topUp}
-          onTopUp={composer.onTopUp}
-          sendLabel={composer.sendLabel}
-          sendBusyLabel={composer.sendBusyLabel}
-          sending={composer.sending}
-          sendBlocked={composer.sendBlocked}
-          sendGuidance={composer.sendGuidance}
-          sendAttempted={composer.sendAttempted}
-          onBlockedSend={composer.blockedSend}
-          sendProblemField={composer.sendProblemField}
-          linkBlocked={composer.linkBlocked}
-          creditRecovery={composer.creditRecovery}
-          onSend={composer.send}
-          onSaveDraft={composer.onSaveDraft}
-          draftState={composer.draftState}
-          error={composer.sendError}
-          sent={composer.sent}
-          bothRolesPrompt={composer.bothRolesPrompt}
-          onAnother={another}
-        />
+        <Suspense fallback={null}>
+          <ExploreAskDrawer
+            company={company}
+            open={drawerOpen}
+            onOpenChange={closeDrawer}
+            onAnother={another}
+            controls={askControls}
+            initialUrl={askPendingUrl}
+            onInitialUrlApplied={() => setAskPendingUrl(null)}
+          />
+        </Suspense>
       ) : undefined}
     >
       <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
