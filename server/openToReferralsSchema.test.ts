@@ -159,6 +159,7 @@ async function readiness(rows = presenceRows, foreignKeys = foreignKeyRows) {
   // Isolate OPEN presence/uniqueness checks from the separately tested banded validator.
   vi.doMock("./bandedSchemaValidation", () => ({ validateBandedSchema: async () => [] }));
   vi.doMock("./groupPlanSchema", () => ({ validateGroupPlanSchema: async () => [] }));
+  vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql;
     calls.push(text);

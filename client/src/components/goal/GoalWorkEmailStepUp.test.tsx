@@ -100,4 +100,18 @@ describe("GoalWorkEmailStepUp", () => {
     expect(await screen.findByText("Sign out and sign in again, then confirm your work email.")).toBeTruthy();
     expect(document.querySelector('a[href*="/api/auth/otp"]')).toBeNull();
   });
+
+  it("D-494: a stale password session gets one next step, the one-click confirm link", async () => {
+    replies = {
+      "/api/referrer/work-email/renewal": [{ status: 200, body: { renewalRequired: true } }],
+      "/api/referrer/work-email/renewal/send": [{ status: 200, body: { sent: true } }],
+    };
+    renderStepUp();
+    expect(await screen.findByRole("heading", { name: "Confirm you still work at Acme." })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Email me a confirmation link" }));
+    expect(await screen.findByText(/Check your work email for the one-click link/)).toBeTruthy();
+    expect(fetchMock).toHaveBeenCalledWith("/api/referrer/work-email/renewal/send", expect.objectContaining({ method: "POST" }));
+    fireEvent.click(screen.getByRole("button", { name: "Use a code instead" }));
+    expect(screen.getByRole("button", { name: "Send code" })).toBeTruthy();
+  });
 });

@@ -28,6 +28,7 @@ import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { registerPrivateReferralRoutes, type PrivateReferralRouteDeps } from "./privateReferralRoutes";
 import { OTP_LOCK_AFTER_FAILURES } from "./otpPolicy";
+import { passwordSessionCredentialOpenId } from "./_core/referrerPassword";
 import { STEP_UP_CODE_TTL_MS, STEP_UP_PROOF_TTL_MS } from "../shared/referrerStepUp";
 
 const T0 = Date.UTC(2026, 9, 30, 9, 0, 0);
@@ -580,5 +581,69 @@ describe("D-057 step 6: step-up proofs belong to the current employment version"
     expect(isFreshStepUpProof(proof, { ...context, employment: employment({ employment: "gap", companyDomain: null, workEmailFingerprint: null }) })).toBe(false);
     expect(isFreshStepUpProof(proof, { ...context, employment: employment({ verifiedAt: new Date(T0 + 70_000) }) })).toBe(false);
     expect(isFreshStepUpProof(proof, { ...context, employment: null })).toBe(false);
+  });
+});
+
+// D-494/D-529: the 30-day window is renewed by a fresh code, and a stale password session gets one-click confirm.
+describe("D-494 work-email renewal", () => {
+  it("a successful in-session step-up renews the work-email window for the account", async () => {
+    const w = world();
+    const renew = vi.fn(async () => true);
+    w.deps.renewWorkEmail = renew;
+    const s = await w.stepUp("P-S1");
+    const res = await s.verify();
+    expect(res.status).toBe(200);
+    expect(res.body.verified).toBe(true);
+    expect(renew).toHaveBeenCalledWith(1, "acme.com", w.now());
+  });
+
+  it("offers a stale password session the one-click confirm link and sends it at most once a day", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
+    try {
+      const w = world();
+      w.setNow(T0 + 31 * 24 * 60 * 60 * 1000);
+      w.identities.set("Q-pass", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionOpenId: passwordSessionCredentialOpenId("ref@acme.com") });
+      w.profiles.set(2, Object.assign(w.profiles.get(2)!, { userId: 2 }) as never);
+      const status = await w.as("Q-pass").get("/api/referrer/work-email/renewal");
+      expect(status.status).toBe(200);
+      expect(status.body).toEqual({ renewalRequired: true });
+      // A personal-login session keeps the in-session code step-up, never the one-click work-email link.
+      expect((await w.as("P-S1").get("/api/referrer/work-email/renewal")).body).toEqual({ renewalRequired: false });
+      expect((await w.as("P-S1").post("/api/referrer/work-email/renewal/send")).status).toBe(403);
+
+      const sentLinks: Array<{ to: string; company: string }> = [];
+      const marked: number[] = [];
+      w.deps.renewal = {
+        sendConfirm: async input => { sentLinks.push(input); return { sent: true, reason: "sent" }; },
+        hasSentToday: async () => false,
+        markSent: async userId => { marked.push(userId); },
+      };
+      const res = await w.as("Q-pass").post("/api/referrer/work-email/renewal/send");
+      expect(res.status).toBe(200);
+      expect(res.body).toEqual({ sent: true });
+      expect(sentLinks).toEqual([{ to: "ref@acme.com", company: "acme.com" }]);
+      expect(marked).toEqual([2]);
+
+      const secondSend = vi.fn(async () => ({ sent: true, reason: "sent" }));
+      w.deps.renewal = { ...w.deps.renewal, hasSentToday: async () => true, sendConfirm: secondSend };
+      expect((await w.as("Q-pass").post("/api/referrer/work-email/renewal/send")).body).toEqual({ sent: true });
+      expect(secondSend).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("reports renewalRequired false while the password session is still fresh", async () => {
+    vi.stubEnv("NODE_ENV", "test");
+    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
+    try {
+      const w = world();
+      w.identities.set("Q-pass", { account: { id: 2, openId: "workemail_ref@acme.com" }, sessionOpenId: passwordSessionCredentialOpenId("ref@acme.com") });
+      w.profiles.set(2, Object.assign(w.profiles.get(2)!, { userId: 2 }) as never);
+      expect((await w.as("Q-pass").get("/api/referrer/work-email/renewal")).body).toEqual({ renewalRequired: false });
+    } finally {
+      vi.unstubAllEnvs();
+    }
   });
 });

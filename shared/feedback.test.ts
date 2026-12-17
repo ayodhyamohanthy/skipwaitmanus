@@ -31,8 +31,8 @@ function webp(marker = "VP8L", chunkSize = 5): Uint8Array {
 }
 
 describe("feedback contract and frozen copy", () => {
-  it("starts dark and offers exactly the five owner-approved types", () => {
-    expect(GIVE_FEEDBACK_ENABLED).toBe(false);
+  it("ships on since FEEDBACK-release (false stays the rollback) and offers exactly the five owner-approved types", () => {
+    expect(GIVE_FEEDBACK_ENABLED).toBe(true);
     expect(FEEDBACK_TYPES).toEqual(["bug_report", "feature_request", "auth_and_billing", "referral_or_company_issue", "general_feedback"]);
     for (const type of FEEDBACK_TYPES) expect(feedbackTypeSchema.parse(type)).toBe(type);
     for (const value of ["bug", "Bug Report", "", null]) expect(feedbackTypeSchema.safeParse(value).success).toBe(false);

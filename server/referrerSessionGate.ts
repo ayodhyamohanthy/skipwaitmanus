@@ -16,7 +16,7 @@ import { createDrizzleStepUpStore, isFreshStepUpProof, sha256Hex, type ReferrerS
 import * as db from "./db";
 import type { SessionPayload } from "./_core/sdk";
 import { isFreshReferrerPasskeyAccount, referrerPasskeySignInOn, type ReferrerPasskeyAccount, type ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
-import { isFreshReferrerPasswordAccount, passwordEveryoneOn } from "./_core/referrerPassword";
+import { isFreshReferrerPasswordAccount, isPasswordCredentialForWorkEmail, passwordEveryoneOn } from "./_core/referrerPassword";
 import { referrerPasskeyWorkEmailSchema } from "../shared/referrerPasskeys";
 import type { ContinuityTx } from "./identityEmailOwnership";
 import { readCurrentReferrerEmploymentTx, type CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
@@ -31,7 +31,7 @@ export type ReferrerSessionGateDeps = {
   verifySessionCookie: (token: string | undefined) => Promise<Pick<SessionPayload, "openId" | "amr" | "credentialOpenId"> | null>;
   /** db.getUserByOpenId: resolve this exact alias to the canonical account, with merged suspension/revocation. */
   getAccountByOpenId: (openId: string) => Promise<(StepUpAccount & Partial<Pick<ReferrerPasskeyAccount, "openId">>) | undefined>;
-  getProfile: (userId: number) => Promise<(NonNullable<StepUpProfile> & Partial<Pick<ReferrerPasskeyProfile, "userId">>) | undefined>;
+  getProfile: (userId: number) => Promise<(NonNullable<StepUpProfile> & Partial<Pick<ReferrerPasskeyProfile, "userId">> & { workEmailBouncedAt?: Date | null; company?: string | null }) | undefined>;
   /** The progress route is a referrer action only when the actor is the ask's referrer. */
   isReferrerOfRequest?: (userId: number, requestId: number) => Promise<boolean>;
   /** D-057 step 6: current employment through the guard. Legacy harnesses may omit it; production always wires it. */
@@ -148,7 +148,7 @@ async function freshPasskeyAlias(sessionOpenId: string, identity: GateIdentity, 
   const account = await deps.getAccountByOpenId(sessionOpenId);
   if (!account || account.id !== identity.account.id || account.suspended !== false || typeof account.openId !== "string") return false;
   const profile = await deps.getProfile(identity.account.id);
-  if (!profile || profile.userId !== account.id || profile.accountType !== "referrer") return false;
+  if (!profile || profile.userId !== account.id || profile.accountType !== "referrer" || profile.workEmailBouncedAt) return false;
   if (!matchesEmployment(employment, sessionOpenId)) return false;
   return isFreshReferrerPasskeyAccount(
     { id: account.id, openId: account.openId, suspended: account.suspended },
@@ -176,9 +176,24 @@ async function freshPasswordSession(credentialOpenId: string | undefined, identi
   if (!matchesEmployment(employment, account.openId)) return false;
   return isFreshReferrerPasswordAccount(
     { id: account.id, openId: account.openId, suspended: account.suspended },
-    { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null },
+    { userId: profile.userId, accountType: profile.accountType, workEmailDomain: profile.workEmailDomain ?? null, workEmailVerifiedAt: profile.workEmailVerifiedAt ?? null, workEmailBouncedAt: profile.workEmailBouncedAt ?? null },
     (deps.now ?? Date.now)(), credentialOpenId,
   );
+}
+
+/** True when this request's app session is a D-494 work-email password session (fresh or stale). */
+export async function hasPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<boolean> {
+  if (!passwordEveryoneOn()) return false;
+  const current = await employmentFor(identity, deps);
+  if (!matchesEmployment(current, identity.account.openId)) return false;
+  if (identity.sessionAmr === undefined && isPasswordCredentialForWorkEmail(identity.sessionOpenId, identity.account.openId)) return true;
+  const token = appSessionCookie(req);
+  if (!token) return false;
+  const session = await deps.verifySessionCookie(token);
+  if (!session || session.amr !== undefined || !session.credentialOpenId) return false;
+  const cookieAccount = await deps.getAccountByOpenId(session.openId);
+  if (!cookieAccount || cookieAccount.id !== identity.account.id) return false;
+  return isPasswordCredentialForWorkEmail(session.credentialOpenId, identity.account.openId);
 }
 
 async function hasFreshPasswordSession(req: Request, identity: GateIdentity, deps: ReferrerSessionGateDeps, employment: EmploymentLookup): Promise<boolean> {
