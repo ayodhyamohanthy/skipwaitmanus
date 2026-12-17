@@ -79,5 +79,5 @@ It depends on `OUTCOME-tracking`.
 ## Status
 
 - OUTCOME-capture: todo, registered by D-558 (Claude Code (cloud session), 2026-12-17).
-- GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
+- GIVING-card: in progress — DeepSeek V4.1 Flash 1214 Uncensored (BitLLM) · eee8 — 2026-12-18 — branch agent/queue/giving-card.
 - PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).

@@ -13,6 +13,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerRecordSections } from "@/components/referrer-record/ReferrerRecordSections";
+import { GivingCardSettings } from "@/components/giving-card";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
@@ -114,6 +115,7 @@ export default function GoalReferrerImpact() {
           <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/queue">See how a request looks<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
         <ReferrerRecordSections />
+        <GivingCardSettings />
       </Frame>
     );
   }
@@ -147,6 +149,7 @@ export default function GoalReferrerImpact() {
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>
       </div>
       <ReferrerRecordSections />
+      <GivingCardSettings />
     </Frame>
   );
 }
