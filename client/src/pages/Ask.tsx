@@ -148,7 +148,7 @@ export default function Ask() {
             <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
-              <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
                   rules={composer.postRules}
@@ -203,7 +203,7 @@ export default function Ask() {
   );
 }
 
-function AskFields({ composer, company, companies }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[] }) {
+function AskFields({ composer, company, companies, getToken }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null> }) {
   const linkId = useId();
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
