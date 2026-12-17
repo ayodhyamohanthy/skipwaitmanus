@@ -57,6 +57,6 @@ record the paired evidence and report that with no code change.
 
 ## Status
 
-- PERF-inbox-usable: in progress — ZCode · 58db — 2026-12-17 — branch agent/queue/perf-inbox-usable
+- PERF-inbox-usable: done — 9c1c14924 — ZCode · 58db, 2026-12-17 — paired local slow-4G A/B (4 pairs at 390 on production build `3f0d62b42`) did not reproduce the 6814 ms live sample: shell LCP mean 3007 ms, primary usable mean 3602 ms (landing control 3482/3952), 4/4 GREEN; 1280/390 content, privacy and actions pass; no runtime code change; live referrer-journey run 50061931385 measured `/inbox` LCP 3664 ms / usable 4089 ms and the QA filer closed #2739 (D-409); method and numbers in `docs/qa/perf-inbox-usable.md`.
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.
