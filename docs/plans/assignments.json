@@ -4721,8 +4721,8 @@
       "tier": 1,
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "OPS-ai-durable-caps",
         "OPS-ai-model-build"
@@ -4736,9 +4736,13 @@
         "docs/plans/OPS-ai-model-on.md",
         "docs/plans/assignments.json",
         "server/_core/llm.ts",
-        "server/_core/llm.test.ts"
+        "server/_core/llm.test.ts",
+        "wrangler.jsonc",
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-ai.mjs",
+        "scripts/liveQaAi.test.ts"
       ],
-      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-485 flip: wrangler.jsonc AI_MODEL is gpt-5.4-mini; request shape verified against Microsoft Learn docs updated 2026-12-16 (max_completion_tokens, no temperature, reasoning_effort none for gpt-5.4-mini); new manual Live QA ai mode checks the demo-account helpers live (pre-flip fallback run 49847597716; post-flip run and 24 h Sentry 429 watch reported after deploy); rollback sets AI_MODEL back to empty."
     },
     {
       "row": "ROADMAP",
@@ -18426,9 +18430,11 @@
       "epic": "GROUP",
       "owns": [
         "drizzle/deploy/*_group_email_day_claim.sql",
-        "docs/plans/GROUP-plan-split.md"
+        "e2e/group-email-day-claim-migration.e2e.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/KIT_V4_BUILD_PLAN.md"
       ],
-      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged."
+      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged. Dec 17 (DeepSeek V4.1 Flash · 8bb8): takeover; 0161_group_email_day_claim.sql allocated against main e843b91fa and all open PRs (renumbered from 0159 after main took 0159 and 0160); owns widened for its real-MySQL proof e2e/group-email-day-claim-migration.e2e.ts and the plan §5 registry entry."
     },
     {
       "id": "GROUP-notifications",

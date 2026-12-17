@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), inbox (testmail.app email proof), or meanwhile (manual canonical UI proof; no payment)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), or meanwhile (manual canonical UI proof; no payment)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, inbox, meanwhile]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, ai, inbox, meanwhile]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'safety') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
@@ -635,4 +635,46 @@ jobs:
         with:
           name: live-qa-employer-${{ steps.employer.outputs.web_sha || github.run_id }}
           path: live-qa/employer/
+          retention-days: 14
+
+  # OPS-ai-model-on (D-485): manual dispatch only, after the AI_MODEL flip is live on skipwait.me. It signs in as the
+  # two fixed demo accounts through the reviewer route and calls the server/ai.ts helpers; no browser, no Playwright.
+  ai:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'ai'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          for value in "$SEEKER" "$REFERRER"; do
+            if [ -n "$value" ]; then echo "::add-mask::$value"; fi
+          done
+      - name: Check the AI helpers live
+        id: ai-check
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-ai.mjs
+      - name: Upload AI live check summary
+        if: ${{ always() && hashFiles('live-qa/ai/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-ai-${{ github.run_id }}
+          path: live-qa/ai/
           retention-days: 14
