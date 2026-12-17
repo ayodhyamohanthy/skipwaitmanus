@@ -8,7 +8,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { BrowserContext, Locator, Page } from "playwright/test";
+import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
 import { expect, test } from "./fixtures";
@@ -125,6 +125,23 @@ async function checkBarLayout(page: Page, bar: Locator) {
   return { add, close };
 }
 
+/**
+ * The bar is fixed and steps aside while a primary commit sits under it (D-488). At 320x568 the place field
+ * (and, after a search, the open suggestions) push "Find your company" into the bar's place at the top of
+ * /explore, so there the bar is correctly hidden while it shows where the person actually is, scrolled to
+ * the results or returned to their earlier position (issue #2823). capture() always
+ * photographs the top of the page, so check the controls at the person's own scroll position (its
+ * firstScreen mode), keep a second picture of that position, and return there before the next tap.
+ */
+async function captureBar(page: Page, info: TestInfo, name: string, controls: Locator[]) {
+  const at = await page.evaluate(() => ({ x: scrollX, y: scrollY }));
+  await capture(page, info, name, controls, true);
+  await page.evaluate(position => window.scrollTo(position.x, position.y), at);
+  await settled(page);
+  for (const control of controls) await expect(control).toBeInViewport({ ratio: 1 });
+  await page.screenshot({ path: info.outputPath(`mobile-v2-${name}-in-place.png`), fullPage: false });
+}
+
 for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }]) {
   test.describe(`phone ${viewport.width}x${viewport.height}, Android Chrome`, () => {
     test.use({ userAgent: ANDROID_CHROME, hasTouch: true, contextOptions: { hasTouch: true, userAgent: ANDROID_CHROME } });
@@ -145,7 +162,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await searchForCompany(page);
       const bar = barRegion(page);
       const { add, close } = await checkBarLayout(page, bar);
-      await capture(page, info, `install-everyone-android-search-${viewport.width}`, [add, close]);
+      await captureBar(page, info, `install-everyone-android-search-${viewport.width}`, [add, close]);
       expect(await page.evaluate(() => (window as Marked).__installPrompts), "the browser prompt waits for a deliberate tap").toBe(0);
       await add.click();
       await expect.poll(() => page.evaluate(() => (window as Marked).__installPrompts), "one tap opens the browser's prompt once").toBe(1);
@@ -170,7 +187,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       const bar = barRegion(page);
       await expect(bar).toBeVisible();
       const { close } = await checkBarLayout(page, bar);
-      await capture(page, info, `install-everyone-android-second-visit-${viewport.width}`, [close]);
+      await captureBar(page, info, `install-everyone-android-second-visit-${viewport.width}`, [close]);
       await close.click();
       await expect(bar).toHaveCount(0);
       expect(await page.evaluate(key => Number(localStorage.getItem(key)), DISMISSED_KEY), "Close stores the 30-day dismissal").toBeGreaterThan(0);
@@ -212,7 +229,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await searchForCompany(page);
       const bar = barRegion(page);
       const { add } = await checkBarLayout(page, bar);
-      await capture(page, info, `install-everyone-ios-bar-${viewport.width}`, [add]);
+      await captureBar(page, info, `install-everyone-ios-bar-${viewport.width}`, [add]);
       await add.click();
       await expect(bar).toHaveCount(0);
       const sheet = installSheet(page);

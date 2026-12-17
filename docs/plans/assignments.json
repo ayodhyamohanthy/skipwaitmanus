@@ -6373,6 +6373,26 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "P0-2835-fedcm-console",
+      "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-fedcm-console.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-fedcm-console",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "dependsOn": [],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/P0-2835-fedcm-console.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-fedcm-console.md (checked through D-545). release-verify run 50032448771 failed seven public pages on Chrome's own FedCM console line for a signed-out visitor with no Google account (One Tap prompt, D-172); every server check passed. Verification-only fix: allow exactly that browser line in isExpectedConsoleError, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -21069,7 +21089,7 @@
       "tier": 1,
       "lane": "circle-migration",
       "branch": "agent/queue/circle-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts"
@@ -21195,8 +21215,8 @@
       "tier": 1,
       "lane": "drive-backend",
       "branch": "agent/queue/drive-backend",
-      "status": "todo",
-      "syncedTo": "D-476",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "DRIVE-contracts-migration"
       ],
@@ -21211,6 +21231,7 @@
         "server/privacyErasureSteps.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
@@ -23416,6 +23437,36 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged."
+    },
+    {
+      "row": "TECH-one-tap-sign-in-fix",
+      "packet": "docs/plans/AUTH-device-auto-prompt.md",
+      "syncedTo": "D-545",
+      "status": "todo",
+      "epic": "AUTH-device-auto-prompt",
+      "id": "TECH-one-tap-sign-in-fix",
+      "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
+      "tier": 1,
+      "lane": "tech-one-tap-sign-in-fix",
+      "branch": "agent/claude/one-tap-sign-in-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "client/src/components/auth/devicePromptStorage.ts",
+        "docs/DECISIONS.md",
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "docs/plans/TECH-one-tap-provider-code.md",
+        "docs/plans/assignments.json",
+        "e2e/device-auto-prompt.e2e.ts",
+        "server/_core/googleOneTapIdentity.test.ts",
+        "server/_core/googleOneTapIdentity.ts",
+        "server/_core/googleOneTapRoutes.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
     }
   ]
 }
