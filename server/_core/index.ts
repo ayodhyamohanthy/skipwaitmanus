@@ -64,6 +64,7 @@ import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } f
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
+import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -249,6 +250,8 @@ async function startServer() {
   app.use(referralOutcomeFeatureGateMiddleware);
   // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
   app.use(referralDrivesFeatureGateMiddleware);
+  // CIRCLE-backend (D-476): circles off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralCirclesFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
   // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
@@ -328,6 +331,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerReferralDrivesRoutes(app, { resolveIdentity });
+  registerReferralCirclesRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.

@@ -106,6 +106,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "trustScoreSnapshots", // 0146_two_sided_scoring.sql
   "seekerAlertDigestReceipts", "seekerJobAlerts", // 0147_seeker_job_alerts.sql
   "referrerSearchInterests", "referrerSearchDailyCounts", "referrerSearchCardGrants", "referrerSearchExclusions", "referrerSearchConsents", // 0153_referrer_candidate_search.sql
+  "referralCircleMembers", "referralCircles", // 0165_referral_circles.sql
 ]);
 
 async function dropDeployOwnedTables(db) {
