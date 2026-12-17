@@ -4838,8 +4838,8 @@
       "tier": 2,
       "lane": "offer-early-bird-release",
       "branch": "agent/queue/offer-early-bird-release-complete",
-      "status": "todo",
-      "syncedTo": "D-555",
+      "status": "done",
+      "syncedTo": "D-566",
       "dependsOn": [
         "OFFER-claim-button-shell",
         "OFFER-early-bird-pricing-ui"
@@ -4860,7 +4860,18 @@
         "docs/plans/DECISION-REVIEW.md",
         "design/goal-ui/captures/early-bird-offer/**",
         "docs/plans/OFFER-early-bird-claim.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        ".env.example",
+        "client/src/components/plans/bandedSales.test.tsx",
+        "scripts/bandedTestCardQa.ts",
+        "client/src/test/goalShellHarness.tsx",
+        "client/src/test/goalShellHarness.test.tsx",
+        "client/src/pages/myRequests.goal.test.tsx",
+        "client/src/pages/myRequests.pendingStates.test.tsx",
+        "docs/plans/ROADMAP-versions.md",
+        "server/db.ts",
+        "server/db.creditLedger.test.ts",
+        "e2e/reasons-coach.e2e.ts"
       ],
       "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2361 merged from its branch without the flip; EARLY_BIRD_OFFER_ENABLED is still false on main. Fresh carrier: flip EARLY_BIRD_OFFER_ENABLED = true after the packet §4 journey, captures and rollback proof; rollback false."
     },

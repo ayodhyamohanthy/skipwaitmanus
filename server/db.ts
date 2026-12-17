@@ -6086,7 +6086,13 @@ export async function ensureTokenWallet(userId: number, role: WalletRole) {
   const now = new Date();
   const existing = await db.select().from(tokenBalances).where(and(eq(tokenBalances.userId, userId), eq(tokenBalances.role, role))).limit(1);
   if (!existing[0]) {
-    await db.insert(tokenBalances).values({ userId, role, balance: 0, ...freshWalletCycle(role, now) });
+    try {
+      await db.insert(tokenBalances).values({ userId, role, balance: 0, ...freshWalletCycle(role, now) });
+    } catch (error) {
+      // Two first requests for the same wallet (for example the balance and the Claim offer check together on a
+      // new seeker's first page) can race on token_balances_user_role_unique; the winner's row is the wallet.
+      if (!isDuplicateKey(error)) throw error;
+    }
     const created = (await db.select().from(tokenBalances).where(and(eq(tokenBalances.userId, userId), eq(tokenBalances.role, role))).limit(1))[0];
     // A new seeker wallet opens Free's current month (3 credits, one plan_grant row) at once.
     if (role !== "job_seeker" || !created) return created;
