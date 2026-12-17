@@ -101,6 +101,9 @@ const AUDITED: AuditEntry[] = [
   { file: "components/install/InstallPrompt.tsx", kind: "goal-styled", reason: "MOBILE-install-everyone (D-488) shared install sheet: GoalSheet, GoalButton and goal tokens only, no kit/ui imports; reached through GoalMoreMenu" },
   { file: "components/install/InstallMenuOffer.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone menu availability and activation hook, no JSX or className" },
   { file: "components/install/installSupport.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone and browser checks, beforeinstallprompt capture and fail-closed install memory, no JSX or className" },
+  // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
+  // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
+  { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
 ];
 
 type Read = (file: string) => string | null;
