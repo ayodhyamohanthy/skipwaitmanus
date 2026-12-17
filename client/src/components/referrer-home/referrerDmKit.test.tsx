@@ -24,8 +24,13 @@ function renderKit(props: React.ComponentProps<typeof ReferrerDmKit>) {
 }
 
 describe("ReferrerDmKit (DM-KIT-contracts-ui)", () => {
-  it("renders nothing while default switch is off", () => {
+  it("renders by default now the switch ships on (DM-KIT-release, D-538)", () => {
     renderKit({ companyName: "Wipro", personalUrl: "https://skipwait.me/refer/wipro/quietfalcon" });
+    expect(screen.getByTestId("referrer-dm-kit")).toBeTruthy();
+  });
+
+  it("renders nothing when switched off (rollback path)", () => {
+    renderKit({ enabled: false, companyName: "Wipro", personalUrl: "https://skipwait.me/refer/wipro/quietfalcon" });
     expect(screen.queryByTestId("referrer-dm-kit")).toBeNull();
   });
 
