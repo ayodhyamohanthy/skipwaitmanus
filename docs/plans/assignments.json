@@ -3899,7 +3899,8 @@
         "client/src/components/accountMenu.language.test.tsx",
         "client/src/components/accountMenu.stepUp.test.tsx",
         "docs/SKIPPY.md",
-        "docs/plans/FINAL-open-all.md"
+        "docs/plans/FINAL-open-all.md",
+        "client/src/pages/goal/messages/messagesAccountMenu.test.tsx"
       ],
       "note": "Packet §2d (4) and §2.29. D-201 gates. D-539 (ZCode · b980, 2026-12-17): SKIPPIE_SEEKER_ENABLED=true and SKIPPIE_SEEKER_USER_IDS=all (D-444 allow-all convention) in wrangler.jsonc vars, pinned red-first in server/configContract.test.ts; .env.example stays blank and the switch off/removed is the rollback. GET /api/skippie/access answers { available } for the signed-in account; Explore, Ask, My referrals and the account menu link /skippy only when available (D-153 zero dead links). Owns widened under D-200 to the files this row must touch (the registered client/src/pages/goal/requests/ path does not exist on main; the goal requests screen is client/src/pages/MyRequests.tsx)."
     },
