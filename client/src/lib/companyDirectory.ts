@@ -72,9 +72,15 @@ export function useCompany(slug: string) {
   });
 }
 
-/** D-536: an opening-only company page has no directory facts by contract; never invent them for display. */
-export function isOpeningOnlyCompany(company: Pick<PublicCompany, "industry" | "location" | "functions" | "blurb">): boolean {
-  return company.industry.trim() === "" && company.location.trim() === "" && company.functions.length === 0 && company.blurb.trim() === "";
+/**
+ * D-536: an opening-only company page's factual shape: its name is the posting domain
+ * itself and every directory-only field is empty. Listed companies keep their own name
+ * and directory facts (and a listed company with missing optional facts is not misread).
+ */
+export function isOpeningOnlyCompany(company: Pick<PublicCompany, "name" | "domains" | "industry" | "location" | "functions" | "blurb">): boolean {
+  const domain = company.domains[0]?.trim().toLowerCase() ?? "";
+  return domain !== "" && company.name.trim().toLowerCase() === domain
+    && company.industry.trim() === "" && company.location.trim() === "" && company.functions.length === 0 && company.blurb.trim() === "";
 }
 
 export type OpeningCompanyPageLink = { href: string } | { unavailable: string };
