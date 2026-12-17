@@ -64,6 +64,7 @@ import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from ".
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
@@ -333,6 +334,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
+  // PROOF-public (D-088, D-426 floors): one public, cached, aggregate-only GET with its source
+  // and UTC date. PUBLIC_PROOF_ENABLED=false is the one-line rollback (404, UI renders nothing).
+  registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
