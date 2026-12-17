@@ -2970,8 +2970,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-seeker-email-steps",
       "title": "Email at every step: 'You've been referred', a daily message digest from the unread DM outbox, and a request summary on the referrer review page (switch off)",
@@ -3005,13 +3005,13 @@
         "client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx",
         "docs/qa/firstvisit-seeker-email-steps.md"
       ],
-      "note": "Packet §2.4. D-060, D-019(e)."
+      "note": "Packet §2.4. D-060, D-019(e). Built behind default-off FIRSTVISIT_EMAIL_STEPS_ENABLED: Referred seeker email, dm-notification-digest job, allow-listed review pre-acceptance summary. Evidence: docs/qa/firstvisit-seeker-email-steps.md; PR #2956. Live inbox captures/release remain separate QA-test-inbox phase (D-516)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-preference-routing",
       "title": "Notify referrers whose saved areas and levels match first, falling back to everyone; waiting hand-off prefers a match (switch off)",
@@ -4130,7 +4130,7 @@
       "tier": 1,
       "lane": "outcome-qa",
       "branch": "agent/queue/outcome-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "OUTCOME-ui"
@@ -6419,6 +6419,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-gsi-logger-line.md (checked through D-546). release-verify runs 50065407086 (#2892) and 50070592871 (#2896) also fail /share and /components on \"[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.\", Google’s library logging the same no-account rejection that P0-2835-fedcm-console (#2913) allows. Verification-only: allow that exact line only on a page that also logged the exact Provider line, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "P0-2835-sitemap-scan",
+      "title": "Incident #2835 follow-up: /sitemap.xml re-checks the whole company directory once per published company, so it takes 7-10 s and timed out the release smoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-sitemap-scan.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-sitemap-scan",
+      "status": "todo",
+      "syncedTo": "D-549",
+      "dependsOn": [],
+      "owns": [
+        "shared/companySeo.ts",
+        "shared/companySeo.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/companySeoDirectory.ts",
+        "server/companySeoDirectory.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts",
+        "server/companySeoRefresh.ts",
+        "server/companySeoRefresh.test.ts",
+        "docs/plans/P0-2835-sitemap-scan.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-sitemap-scan.md (checked through D-549). release-verify run 50101726839 passed all ten pages after P0-2835-gsi-logger-line and failed only /sitemap.xml (TimeoutError at the 15 s smoke limit). Live, the API-served sitemap takes 7-10 s when ready and 40 s or a 500 during a rollout, because it validates the whole company directory once per published company and groups domains with a per-company filter. Behaviour-preserving fix: one validated, indexed resolver per directory read and domains grouped once; same URLs, same identity rules, no cache, switch or migration.",
       "epic": "ROADMAP"
     },
     {
@@ -23518,6 +23546,63 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
+    },
+    {
+      "id": "PICKER-superseded-bug-pr",
+      "title": "Picker: a superseded duplicate bug-fix pull request never reopens or lands; a closed PR is not auto-merged and a post-fix QA failure uses a fresh round branch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-superseded-bug-pr.md",
+      "tier": 2,
+      "lane": "picker-superseded-bug-pr",
+      "branch": "agent/queue/picker-superseded-bug-pr",
+      "status": "todo",
+      "syncedTo": "D-548",
+      "dependsOn": [],
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/autoLand.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugIssues.test.ts",
+        "scripts/nextTask.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/PICKER-superseded-bug-pr.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Packet docs/plans/PICKER-superseded-bug-pr.md. PR #2887 (BUG-2661) was closed as superseded by merged PR #2877 (13:49:51Z, web c3254be37), then reopened 15:46:48Z with auto-merge enabled 15:46:50Z; auto-land on --claim (scripts/autoLand.mjs) never reads a closed/reopened/superseded PR, and the board repeats the session's 'closed' note. Skip and close superseded PRs; never reopen; fresh agent/bug/<n>-r<k>-<slug> for a post-fix failure (D-512). Named by D-548.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-referrer-home-lcp",
+      "title": "`/referrer-home` at 390 slow 4G: bring LCP under the 4000 ms budget without changing what a referrer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-referrer-home-lcp.md",
+      "tier": 2,
+      "lane": "perf-referrer-home-lcp",
+      "branch": "agent/queue/perf-referrer-home-lcp",
+      "status": "todo",
+      "syncedTo": "D-549",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/index.html",
+        "client/src/pages/ReferrerHome.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerHomeThankYous.test.tsx",
+        "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+        "client/src/pages/goal/referrer-home/**",
+        "client/src/components/referrer-home/**",
+        "docs/plans/PERF-referrer-home-lcp.md",
+        "docs/qa/perf-referrer-home-lcp.md",
+        "design/goal-ui/captures/perf-referrer-home-lcp/**"
+      ],
+      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change.",
+      "epic": "ROADMAP"
     }
   ]
 }
