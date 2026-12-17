@@ -35,6 +35,7 @@ import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } fr
 import { JobLinkFromPosting } from "./JobLinkFromPosting";
 import { ReasonsCoach } from "./ReasonsCoach";
 import { SentInviteOffer } from "./SentInviteOffer";
+import { WarmFirstSection } from "@/components/warm-first/WarmFirstSection";
 
 export type AskResume = { name: string } | null;
 export type AskSentView = {
@@ -230,6 +231,9 @@ export function AskDrawer(props: AskDrawerProps) {
             <p className="text-pretty text-g-meta text-g-ink-2">Referrers see your job link and reasons. Your name and resume are shared only if one accepts.</p>
             {!props.signedIn ? <p className="text-pretty text-g-meta text-g-ink">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
           </div>
+
+          {/* WARM-first-routing (D-553): people you already know at this company come before strangers. */}
+          {company ? <WarmFirstSection company={{ slug: company.slug, name: company.name, domains: company.domains }} variant="composer" roleTitle={props.jobSelection?.title ?? null} /> : null}
 
           {/* RULES-ask (D-517): a post's rules are the first step of the request, before any field or spend. */}
           {props.postRules && props.postRules.length > 0 ? (

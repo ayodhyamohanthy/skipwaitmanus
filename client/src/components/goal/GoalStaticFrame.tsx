@@ -59,7 +59,7 @@ export function GoalStaticFrame({ status, children, chromeLang }: GoalStaticFram
           {status}
         </p>
       ) : null}
-      <main className="mx-auto max-w-3xl px-5 py-8">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto max-w-3xl px-5 py-8 outline-none">{children}</main>
       <footer lang={chromeLang} className="border-t border-g-hairline">
         <div className="mx-auto max-w-3xl px-5 py-8">
           <nav aria-label="Policies" className="flex flex-wrap gap-x-4 gap-y-2 text-g-meta text-g-ink-2">

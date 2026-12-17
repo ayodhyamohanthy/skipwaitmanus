@@ -711,6 +711,20 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
+## Public proof (D-088, D-426 floors, PROOF-public; on)
+
+`shared/publicProof.ts` (`PUBLIC_PROOF_ENABLED = true`; setting it false is the one-line rollback:
+the route answers 404 and the UI renders nothing) and `server/publicProofRoutes.ts` serve the public,
+read-only `GET /api/public-proof`: accept rate and median first answer over the last 90 days,
+referrals completed, and consented shared company outcome buckets, each with its `source` and `asOf`
+UTC date. A block below its k-anonymity floor (3 distinct answered requests, 3 distinct deciding
+referrers, 3 completed referrals, or the existing 3-seeker/3-referrer company outcome floor) answers
+`insufficient` with no number; sandbox, operator, admin and suspended accounts are excluded. The
+response is cached `public, max-age=300`, limited to 60 calls a client a minute, and answers 503
+`temporarily_unavailable` rather than a fabricated zero. `client/src/pages/goal/home/PublicProof.tsx`
+renders the four blocks on `/how-it-works` with loading, error and offline states; the landing page
+fetches nothing (D-508).
+
 ## Saved job search alerts API (D-455, ALERTS-referrer-joins; released)
 
 `server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
@@ -743,13 +757,13 @@ email or resume identity appears in a circle response. The 0165 `referralCircles
 person's memberships and any circle they own. No money, priority, payout or automatic message;
 `CIRCLE-ui` and `CIRCLE-release` follow.
 
-## Private referral outcomes API (D-426, OUTCOME-api; off)
+## Private referral outcomes API (D-426, OUTCOME-tracking; released)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
 anonymous `GET /api/companies/:slug/outcomes` behind the shared
-`REFERRAL_OUTCOMES_ENABLED = false` switch. Its early gate
-(`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser in
-`server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
+`REFERRAL_OUTCOMES_ENABLED` switch (`true` since `OUTCOME-tracking`; `false` is the one-line
+rollback). Its early gate (`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser
+in `server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
 responses carry `private, no-store` and company counts `no-store`. Every eligibility, replay,
 revision and projection rule stays in `server/referralOutcomeStore.ts` and
 `server/companyOutcomeCounts.ts`; the referrer session proof (`referrerSessionPasses`) runs only
@@ -759,8 +773,14 @@ come only from the strict contracts in `shared/referralOutcomes.ts` (`400 invali
 `401 sign_in_required`, neutral `404 not_available`, `403 work_email_code_required`, `409
 not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` with
 `Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
-and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
-switch stays false.
+and closed-code diagnostics. The UI (`client/src/components/outcomes/OutcomePanel.tsx` in both
+moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`) renders nothing
+and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
+`design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
+`GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains merge `1e4dc8ee4`): public counts
+200 `no-store`, signed-out private 401, manual `referral-outcomes` Live QA run 50134516216 passed;
+the 24 h Sentry watch follows as monitoring.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 
