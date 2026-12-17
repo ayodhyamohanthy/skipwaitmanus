@@ -49,6 +49,17 @@ A design packet for employer referral-programme management: eligible roles, bonu
 | "Fast responders rank higher, slow ones drop". This pressures unpaid helpers (D-454) and drives away supply. | The existing capacity setting: referrers who ask for more get more. |
 | Public badges and leaderboards (D-176, referrer privacy). | The referrer chooses to share their record and verified history by link (D-553). Employer-run leaderboards for their own staff belong in `EMPLOYER-program-design`. |
 
+## The giving record as the sticky asset (D-557, amends D-556 (2)(c))
+
+The referrer's giving record is the asset SkipWait is built around: private in My referral record and portable across employers. With `GIVING-card` (P1) the referrer can choose to make it public: "Referred 30 · 12 interviews · 5 hired". It is opt-in and can be turned off at any time, it shows on the referrer's own link, as a LinkedIn line and beside their name for seekers at their company, and each count says whether it is verified or reported. Nothing is ranked or sorted by hire rate, and a referrer who has not opted in is never shown.
+
+Owns:
+- `shared/givingCard.ts` and its test
+- `server/givingCardRoutes.ts` and its test
+- `client/src/components/giving-card/**`
+- `server/_core/index.ts` (mount only)
+
 ## Status
 
+- GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
 - PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
