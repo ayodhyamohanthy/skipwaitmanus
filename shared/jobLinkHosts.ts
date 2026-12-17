@@ -184,3 +184,40 @@ export function canonicalJobApplyUrl(value: string): string | null {
     return null;
   }
 }
+
+/** Boards whose job has a posting page at `/<board>/<job>` and its application form one segment below it. */
+const POSTING_FORM_SEGMENT: Readonly<Record<string, string>> = {
+  "jobs.ashbyhq.com": "application",
+  "jobs.lever.co": "apply",
+  "jobs.eu.lever.co": "apply",
+};
+
+/**
+ * The other page of one Ashby or Lever job, canonical: the application form for a posting page, the posting
+ * page for an application form; null for any other link. The catalog stores the posting page (issue #3054,
+ * D-562), so a pasted link in either form, and a row still holding the form until the next sync, match.
+ */
+export function jobApplyUrlCounterpart(value: string): string | null {
+  const canonical = canonicalJobApplyUrl(value);
+  if (!canonical) return null;
+  const url = new URL(canonical);
+  const formSegment = POSTING_FORM_SEGMENT[url.hostname];
+  if (!formSegment) return null;
+  const parts = url.pathname.split("/").filter(Boolean);
+  if (parts.length === 3 && parts[2] === formSegment) {
+    url.pathname = `/${parts[0]}/${parts[1]}`;
+  } else if (parts.length === 2) {
+    url.pathname = `/${parts[0]}/${parts[1]}/${formSegment}`;
+  } else {
+    return null;
+  }
+  return url.toString();
+}
+
+/** One job's link: equal canonical forms, or the posting page and application form of one Ashby or Lever job. */
+export function sameJobApplyUrl(a: string, b: string): boolean {
+  const left = canonicalJobApplyUrl(a);
+  const right = canonicalJobApplyUrl(b);
+  if (!left || !right) return false;
+  return left === right || jobApplyUrlCounterpart(left) === right;
+}

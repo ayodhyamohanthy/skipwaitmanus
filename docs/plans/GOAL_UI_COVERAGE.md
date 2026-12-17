@@ -41,6 +41,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/start` | `pages/Onboarding` | `D-048-p3-start` | D-048-p3-start: todo |
 | `/request` | — | none: redirect to /ask | — |
 | `/requests` | `pages/MyRequests` | `D-048-p3-live-review-requests` | D-048-p3-live-review-requests: done |
+| `/radar` | `pages/goal/radar/GoalRadar` | `RADAR-seeker-home` | RADAR-seeker-home: goal-native from the start (D-552; `assertGoalPage` in `radar.test.tsx`); loading, signed-out, empty, error, offline and ready states |
 | `/verify` | `pages/Verify` | `D-048-p3-verify` | D-048-p3-verify: to be added by its lane packet |
 | `/ask` | `pages/Ask` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
 | `/explore` | `pages/Explore` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
@@ -201,6 +202,8 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 | `opportunities/PostRulesGate.tsx` | `/wall` and the company door composer (RULES-ask, D-517) | `RULES-ask` | Goal-native from the start: ticks per `check` rule, fields per `ask` rule, cost line on the same step, Request disabled until every rule is answered, Report rules link; goal tokens only, no kit/ui |
 | `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (on since `AUTOFILL-release`, D-497; rollback: false): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
+
+| `home/BestBets.tsx` | `/explore` (seeker home) and `/jobs` (under the results) | `MATCH-best-bets` (D-456, D-475, D-539) | New and goal-native, behind `BEST_BETS_ENABLED` (off): up to ten open jobs ranked by fit then current referrer visibility; "Ask for a referral" to `/ask?jobUrl=`; loading, error/retry, zero-profile prompt, empty and offline-with-cache states; never implies a referral is likely |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
