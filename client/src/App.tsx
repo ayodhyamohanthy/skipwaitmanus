@@ -54,7 +54,7 @@ const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
 const ReferDoor = lazy(() => import("./pages/ReferDoor"));
-const Premium = lazy(() => import("./pages/Premium"));
+const PremiumRoute = lazy(() => import("./pages/Premium").then(module => ({ default: module.PremiumRoute })));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
 const Plans = lazy(() => import("./pages/Plans"));
@@ -283,7 +283,7 @@ function Router() {
           <Route path="/referrer/impact">
             <AppShell><ReferrerImpact /></AppShell>
           </Route>
-          <Route path="/premium" component={Premium} />
+          <Route path="/premium" component={PremiumRoute} />
           <Route path="/plans">
             <AppShell>{PLAN_FAMILY_V2_CLIENT ? <PlansV2 /> : <Plans />}</AppShell>
           </Route>
