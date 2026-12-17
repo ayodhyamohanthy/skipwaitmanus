@@ -20377,8 +20377,8 @@
       "tier": 1,
       "lane": "clarify-migration",
       "branch": "agent/queue/clarify-migration",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "CLARIFY-contracts"
       ],
