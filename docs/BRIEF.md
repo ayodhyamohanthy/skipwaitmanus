@@ -39,7 +39,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Search recovery](plans/P0-search-500.md) (D-499): graceful failure, truthful retry.
 - [Sharing](plans/SHARE-waiting-request.md): proven native company/role by consent; jobs private; off.
 - [Erasure](plans/PRIVACY-erasure-recovery.md) off; gates remain. [Coach](plans/REASONS-coach-release.md)
-- [Board discovery](plans/SEARCH-board-discovery.md): +4 rows, migration first; no Wikidata; off/planning.
+- [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
 - [Best bets](plans/TOP-features.md) (D-539, L6): runtime absent on main; returned to queue; unverified.
