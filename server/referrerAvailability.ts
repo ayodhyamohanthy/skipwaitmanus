@@ -10,6 +10,45 @@
 // this predicate govern whether an ask can reach a referrer (D-034/D-047) and
 // whether a poster can take a first look (D-022).
 
+// FIRSTVISIT-preference-routing: the saved profile preferences are plain JSON lists of the shared
+// taxonomy values. Reads are lenient (stored JSON may predate validation or be corrupt) and never
+// throw; an empty saved axis is "no preference" and an empty saved pair never counts as a match.
+import { JOB_LEVELS, REFERRER_AREAS, parseJobFunction, type JobLevel as ReferrerLevel } from "../shared/jobFunctions";
+
+export type ReferrerPreferenceProfile = { preferAreas?: unknown; preferLevels?: unknown };
+export type ReferrerPreferenceRequest = { jobFunction?: string | null; level?: number | null };
+
+export function referrerLevelBandForJobLevel(level: number | null | undefined): ReferrerLevel | null {
+  if (typeof level !== "number" || !Number.isInteger(level) || level < 1 || level > 10) return null;
+  if (level === 1) return "Intern";
+  if (level <= 3) return "Early career";
+  if (level === 4) return "Mid-level";
+  if (level <= 6) return "Senior";
+  return "Lead+";
+}
+
+function parsePreferenceList(raw: unknown, options: readonly string[]): string[] | null {
+  if (raw === null || raw === undefined || raw === "") return [];
+  let parsed: unknown = raw;
+  if (typeof raw === "string") {
+    try { parsed = JSON.parse(raw); } catch { return null; }
+  }
+  if (!Array.isArray(parsed)) return null;
+  return parsed.filter((item): item is string => typeof item === "string" && options.includes(item));
+}
+
+/** Every saved axis must match the ask; an empty saved axis is unbounded, both empty never matches and corrupt prefs never match. */
+export function referrerPreferencesMatch(profile: ReferrerPreferenceProfile | null | undefined, request: ReferrerPreferenceRequest | null | undefined): boolean {
+  const areas = parsePreferenceList(profile?.preferAreas, REFERRER_AREAS);
+  const levels = parsePreferenceList(profile?.preferLevels, JOB_LEVELS);
+  if (areas === null || levels === null || (areas.length === 0 && levels.length === 0)) return false;
+  const jobFunction = parseJobFunction(request?.jobFunction ?? null);
+  const band = referrerLevelBandForJobLevel(request?.level);
+  const areaMatches = areas.length === 0 || (jobFunction !== null && jobFunction !== "Other" && areas.includes(jobFunction));
+  const levelMatches = levels.length === 0 || (band !== null && levels.includes(band));
+  return areaMatches && levelMatches;
+}
+
 export const DEFAULT_REFERRAL_CAPACITY = 3;
 
 /** The fields every availability check reads. Structural, so any profile-shaped row works. */

@@ -3011,7 +3011,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-preference-routing",
       "title": "Notify referrers whose saved areas and levels match first, falling back to everyone; waiting hand-off prefers a match (switch off)",
