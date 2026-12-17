@@ -4171,7 +4171,14 @@
         "AGENTS.md",
         "docs/BUGFREE_GATE.md",
         "docs/qa/referral-outcomes.md",
-        "design/goal-ui/captures/referral-outcomes/"
+        "design/goal-ui/captures/referral-outcomes/",
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "server/_core/index.ts",
+        ".env.example",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx"
       ],
       "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "epic": "ROADMAP"
