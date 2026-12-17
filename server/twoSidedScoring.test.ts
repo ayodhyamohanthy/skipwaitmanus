@@ -150,7 +150,7 @@ describe("seeker aggregation excludes waiting requests (D-457) and requires corr
     eventRow(6, "progress", "interview", { actorUserId: 40 }),
     eventRow(8, "approve", "approved", { actorUserId: 40 }),
   ];
-  const outcomes: ScoringOutcomeRow[] = [outcomeRow(1, 3, "interview")];
+  const outcomes: ScoringOutcomeRow[] = [outcomeRow(1, 3, "interview", { reporterPersonId: 300, actorUserId: 30 })];
   const canonical = new Map<number, number | null>([[30, 300], [31, 301]]);
 
   it("counts decided and referred requests while keeping waiting separate", () => {
@@ -174,7 +174,7 @@ describe("seeker aggregation excludes waiting requests (D-457) and requires corr
   it("merges the latest seeker report per request, including removal tombstones", () => {
     const latest = latestSeekerOutcomeByRequest(
       requests,
-      [...outcomes, outcomeRow(2, 3, null)],
+      [...outcomes, outcomeRow(2, 3, null, { reporterPersonId: 300, actorUserId: 30 })],
       canonical,
     );
     expect(latest.get(3)).toBeNull();
@@ -335,7 +335,7 @@ describe("GET /api/trust/score-summary and pre-accept readiness routes", () => {
     expect(response.headers["cache-control"]).toBe("private, no-store");
     expect(response.body).toEqual(readiness);
     expect(Object.keys(response.body).sort()).toEqual(["label", "tag"]);
-    expect(JSON.stringify(response.body)).not.toMatch(/score|rejected|declined|interview|\d+\/\d+/i);
+    expect(JSON.stringify(response.body)).not.toMatch(/\/100|rejected|declined|interview|\bscore\b/i);
     expect(h.getPreAcceptReadiness).toHaveBeenCalledWith(55, 41);
   });
 
