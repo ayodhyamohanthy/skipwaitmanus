@@ -277,18 +277,16 @@ const bodyParityAt = width => {
   return Boolean(landing && shell) && normalize(landing.bodyText) === normalize(shell.bodyText);
 };
 const contentParity = { "390": bodyParityAt(390), "1280": bodyParityAt(1280) };
-const milestone = (result, pathMatch) => result.waterfall.find(entry => pathMatch(entry.path));
 const waterfallKey = result => {
   const resources = result.resources ?? [];
   const chunk = resources.find(entry => /\/assets\/MyRequests-/.test(entry.path));
-  const entry = resources.find(entry => /\/assets\/index-.*\.js$/.test(entry.path) || /\/assets\/index-/.test(entry.path));
+  const entry = resources.find(entry => /\/assets\/index-[^/]+\.js(\?|$)/.test(entry.path));
   const mine = resources.find(entry => entry.path.startsWith("/api/company-referrals/mine"));
   const auth = resources.find(entry => entry.path.startsWith("/api/trpc/"));
   const pick = entry => entry ? { path: entry.path, startMs: Math.round(entry.startMs), endMs: Math.round(entry.endMs), durationMs: Math.round(entry.durationMs) } : null;
   return { entry: pick(entry), myRequestsChunk: pick(chunk), authMe: pick(auth), mine: pick(mine) };
 };
 const waterfallSummaries = Object.fromEntries(["landing", "shell"].map(phase => [phase, waterfallKey(phone.find(result => result.phase === phase) ?? {})]));
-for (const result of phone) result.phaseSummary = { contractPath: true };
 const full = {
   route: "/requests", source, manifestHash, apiDelayMs, compression: "brotli quality 5", budgets: NETWORK_BUDGET,
   shellGraph,
