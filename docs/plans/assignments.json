@@ -24414,6 +24414,8 @@
         "shared/referralProof.test.ts",
         "server/referralProofRoutes.ts",
         "server/referralProofRoutes.test.ts",
+        "server/referralProofStore.test.ts",
+        "server/referralProofStore.ts",
         "client/src/pages/goal/referral-proof/",
         "server/_core/index.ts",
         "client/src/App.tsx",
