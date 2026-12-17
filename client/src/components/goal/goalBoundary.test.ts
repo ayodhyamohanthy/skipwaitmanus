@@ -98,6 +98,9 @@ MOVED_SURFACES.add("pages/Appeal.tsx");
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// MATCH-best-bets (D-456, D-475): new goal-native best bets component (GoalButton, GoalSkeletonRows and
+// goal tokens only), mounted by the moved /explore and /jobs pages; switch off.
+MOVED_SURFACES.add("components/home/BestBets.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

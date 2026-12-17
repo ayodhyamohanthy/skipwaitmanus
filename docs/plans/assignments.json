@@ -20085,8 +20085,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-539",
-      "status": "todo",
+      "syncedTo": "D-544",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
       "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
@@ -20122,7 +20122,7 @@
         "AGENTS.md",
         ".env.example"
       ],
-      "note": "D-456/D-475 (4), D-539 carrier recovery. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only title/level/functions/locations; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031); one-line reason never implies a referral is likely. Built dark on agent/queue/match-best-bets-complete (Claude Sonnet 4.5 · b607, Dec 17): shared contract/ranking, MySQL store, private GET /api/best-bets mounted in server/_core/index.ts (404 before identity while off), home (/explore) and /jobs mounts, and focused tests. Metric: requests from best bets and their referral rate versus search. Required CI and MATCH-best-bets-release (flip, 1280/390/320 captures, zero-profile check, 24 h Sentry watch) remain."
+      "note": "D-456/D-475 (4), D-539 carrier recovery. Done (Claude Sonnet 4.5 · b607, Dec 17, agent/queue/match-best-bets-complete): dark build behind BEST_BETS_ENABLED=false (shared source constant, no env override): shared contract/ranking, MySQL store, private GET /api/best-bets mounted in server/_core/index.ts (404 before identity while off), home (/explore) and /jobs UI mounts, focused 6 files/33 tests and boundary 76 tests, pnpm check, token audit, migration lint, deploy triggers and build pass. Metric: requests from best bets and their referral rate versus search. Required CI and MATCH-best-bets-release (flip, 1280/390/320 captures, zero-profile check, 24 h Sentry watch) remain."
     },
     {
       "id": "MATCH-best-bets-release",
