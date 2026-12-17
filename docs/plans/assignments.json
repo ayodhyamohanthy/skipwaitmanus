@@ -2122,7 +2122,8 @@
         "client/src/pages/signInGoal.test.tsx",
         "server/passwordReset.test.ts",
         "server/workEmailReverify.test.ts",
-        "shared/emailSignIn.test.ts"
+        "shared/emailSignIn.test.ts",
+        "e2e/mobile-v2-release.e2e.ts"
       ],
       "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false. D-560 (Dec 18): unblock ruling clears the stale block after PR #2723 (9a8d43515) completed the D-529 items; proceed with the flip only after the D-393 sandbox proof, login pins and AGENTS.md update; false stays the rollback. Release flip 2026-12-18: owns also the pin/test files the on state touches (AccountSection, goal sign-in tests, signInGoal, passwordReset/workEmailReverify/emailSignIn tests).",
       "epic": "AUTH-password-everyone"
