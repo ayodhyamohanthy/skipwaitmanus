@@ -351,7 +351,8 @@ describe("Explore resolved-company reach actions", () => {
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    const field = screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement;
+    // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
+    const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
     expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
@@ -369,7 +370,7 @@ describe("Explore resolved-company reach actions", () => {
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0].company).toEqual({ kind: "directory", slug: "wipro" });
   });
@@ -386,7 +387,7 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(attempts).toBe(1));
     pending.resolve();
     await waitFor(() => expect(reach.capture).toHaveBeenCalledTimes(1));

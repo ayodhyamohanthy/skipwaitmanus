@@ -39,8 +39,8 @@ Captures: [390 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explo
 
 - `scripts/routePreload.test.ts` pins the lazy import and that `explore.html`'s preload graph keeps the
   composer chunk out (red without the Explore change).
-- `client/src/pages/explore.test.tsx`: the directory answer is awaited; the drawer, composer, prefill,
-  send, draft and top-up suites still pass (all 7 Explore/AskDrawer suites, 46 Explore tests).
+- `client/src/pages/explore.test.tsx` and `client/src/pages/explore/universalSearch.test.tsx` await the lazy
+  drawer's answer and Job link field; all 13 Explore-rendering and graph suites pass (335 tests).
 
 ## Unverified
 
