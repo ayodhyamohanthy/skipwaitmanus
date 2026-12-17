@@ -61,7 +61,15 @@
           return trim(new URL(link.href).pathname) === trim(location.pathname);
         } catch (e) { return true; }
       };
-      setTimeout(function () { if (!window.__swBootAlive && window.__swSnapshotIsThisPage()) window.__swReveal(); }, 2500);
+      // Refs #2879: the 2.5s failsafe is measured from navigation start, not from this script, because a
+      // blocking stylesheet can delay this inline script on a slow phone. A late bundle then still leaves the
+      // page's own static snapshot painted by 2.5s instead of a blank screen, while a fast bundle sets
+      // __swBootAlive and keeps the normal React reveal path.
+      var bootNow = function () {
+        try { return typeof performance !== "undefined" && typeof performance.now === "function" ? performance.now() : 0; }
+        catch (e) { return 0; }
+      };
+      setTimeout(function () { if (!window.__swBootAlive && window.__swSnapshotIsThisPage()) window.__swReveal(); }, Math.max(0, 2500 - bootNow()));
       setTimeout(window.__swReveal, 12000);
       // Start the referrer home data request now, in parallel with the app and sign-in loading (the session cookie
       // authenticates it). The page uses it once if it is fresh, and otherwise asks again. Only started when this browser loaded the bundle before (hint set by the app), so signed-out visitors do not log a 401.

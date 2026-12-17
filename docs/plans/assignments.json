@@ -2996,7 +2996,14 @@
         "client/src/pages/goal/email-review/GoalEmailReviewAction.tsx",
         ".env.example",
         "wrangler.jsonc",
-        "src/worker.ts"
+        "src/worker.ts",
+        "shared/scheduledJobs.ts",
+        "server/scheduledJobsContract.test.ts",
+        "server/configContract.test.ts",
+        "server/firstVisitSeekerEmailSteps.test.ts",
+        "server/referrerReviewEmail.test.ts",
+        "client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx",
+        "docs/qa/firstvisit-seeker-email-steps.md"
       ],
       "note": "Packet §2.4. D-060, D-019(e)."
     },
@@ -6393,6 +6400,28 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "P0-2835-gsi-logger-line",
+      "title": "Incident #2835 follow-up: the release smoke reads Google’s own [GSI_LOGGER] log of the same FedCM no-account rejection as a page error",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-gsi-logger-line.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-gsi-logger-line",
+      "status": "done",
+      "syncedTo": "D-546",
+      "dependsOn": [
+        "P0-2835-fedcm-console"
+      ],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/P0-2835-gsi-logger-line.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-gsi-logger-line.md (checked through D-546). release-verify runs 50065407086 (#2892) and 50070592871 (#2896) also fail /share and /components on \"[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.\", Google’s library logging the same no-account rejection that P0-2835-fedcm-console (#2913) allows. Verification-only: allow that exact line only on a page that also logged the exact Provider line, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -7019,7 +7048,7 @@
       "tier": 1,
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
@@ -20770,8 +20799,8 @@
       "tier": 2,
       "lane": "autofill-release",
       "branch": "agent/queue/autofill-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "AUTOFILL-contracts-backend",
         "AUTOFILL-ui"
@@ -20840,13 +20869,15 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
         "server/inviteUnfurlRoutes.test.ts",
         "scripts/inviteUnfurlEdge.test.ts",
         "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "shared/inviteUnfurlPage.ts"
       ],
       "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -21111,7 +21142,7 @@
       "tier": 1,
       "lane": "circle-backend",
       "branch": "agent/queue/circle-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts",
@@ -21141,7 +21172,7 @@
       "tier": 1,
       "lane": "circle-ui",
       "branch": "agent/queue/circle-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "CIRCLE-contracts"
@@ -22231,8 +22262,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-global-trust.md",
-      "syncedTo": "D-478",
-      "status": "todo",
+      "syncedTo": "D-546",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LANDING-global-trust",
       "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
@@ -22280,7 +22311,7 @@
         "client/src/pages/goal/home/globalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts"
       ],
-      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration. D-546 unblock ruling (2026-12-17): closed as superseded by D-508; LANDING-link-first and REFER-door already own the live link-first landing and /refer; no implementation, source edit or release is authorized by this row; PR #2340 preserved unmerged."
     },
     {
       "row": "ROADMAP",
@@ -22475,8 +22506,8 @@
       "tier": 2,
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
-      "status": "todo",
-      "syncedTo": "D-542",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "EXTENSION-handoff",
         "EXTENSION-mv3-package"
@@ -22488,7 +22519,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+      "note": "D-475 (3) retained QA & store-kit carrier. Done (Claude Sonnet 4.5 · b607, Dec 17): built package (ZIP SHA-256 672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5) loaded unpacked in Chromium on a real Greenhouse job posting; popup job/fallback captures, live /start?jobUrl=...&src=ext receiver resolving Anthropic · 3P Revenue Accounting & Reporting, store listing and one-step founder upload checklist in packet §4. A real toolbar-click activeTab grant, Firefox target and store review remain unverified; upload/fee stays with EXTENSION-store-publish at owner.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -23350,7 +23381,7 @@
       "tier": 2,
       "lane": "perf-requests-usable",
       "branch": "agent/queue/perf-requests-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
@@ -23374,7 +23405,7 @@
       "tier": 2,
       "lane": "perf-inbox-usable",
       "branch": "agent/queue/perf-inbox-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
@@ -23390,7 +23421,7 @@
         "docs/qa/perf-inbox-usable.md",
         "design/goal-ui/captures/perf-inbox-usable/**"
       ],
-      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change."
+      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode · 58db): paired slow-4G A/B on production build 3f0d62b42 did not reproduce (shell LCP mean 3007 ms, primary usable mean 3602 ms, 4/4 GREEN; landing control 3482/3952; 1280/390 privacy, content and actions pass); no runtime code change; live referrer-journey run 50061931385 measured /inbox LCP 3664 ms / usable 4089 ms and the QA filer closed #2739; method and numbers in docs/qa/perf-inbox-usable.md."
     },
     {
       "id": "QA-a11y-icon-primary",
@@ -23477,6 +23508,26 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-scorecard-d370.md",
+      "syncedTo": "D-546",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PROCESS-scorecard-d370",
+      "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
+      "tier": 3,
+      "lane": "process-scorecard-d370",
+      "branch": "agent/queue/process-scorecard-d370",
+      "dependsOn": [],
+      "owns": [
+        "scripts/scorecard.mjs",
+        "scripts/scorecard.test.ts",
+        "docs/plans/PROCESS-scorecard-d370.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
     }
   ]
 }

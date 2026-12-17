@@ -100,6 +100,9 @@ const AUDITED: AuditEntry[] = [
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  { file: "components/requests/OpenToReferralsPrompt.tsx", kind: "goal-styled", reason: "OPEN-seeker-optin (D-425, D-471): the opt-in prompt, editor, ceiling preview and revocation, new and goal-native (Goal primitives and goal tokens only), mounted by the moved composer sent state and the goal settings PrivacySection while OPEN_TO_REFERRALS_ENABLED is off" },
+  { file: "components/requests/OpenToReferralsCountries.ts", kind: "behavior-only", reason: "OPEN-seeker-optin ISO country codes and display names, no JSX and no className; read by the goal-styled opt-in editor" },
+  { file: "components/requests/OpenToReferralsModel.ts", kind: "behavior-only", reason: "OPEN-seeker-optin preview completeness and selection body helpers over the shared contract, no JSX and no className" },
   // MOBILE-install-everyone (D-488): the phone install bar's shared sheet and menu hook,
   // reached through GoalMoreMenu's phone "Add to home screen" item.
   { file: "components/install/InstallPrompt.tsx", kind: "goal-styled", reason: "MOBILE-install-everyone (D-488) shared install sheet: GoalSheet, GoalButton and goal tokens only, no kit/ui imports; reached through GoalMoreMenu" },

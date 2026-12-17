@@ -12,16 +12,17 @@ import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
-import Home from "./pages/Home";
-import { LandingContentProvider } from "@/lib/landingLocale";
-import { landingContentFor } from "@shared/landingLocales";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
+import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
 import { parseJobPathSegment } from "@shared/jobPath";
+const Home = lazy(() => import("./pages/Home"));
+const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -69,6 +70,11 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
+// CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
+const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
+// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
+const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
@@ -164,16 +170,8 @@ function Router() {
         <Switch>
           <Route path="/" component={Home} />
           {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
-          <Route path="/es">
-            <LandingContentProvider value={landingContentFor("es")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
-          <Route path="/pt-br">
-            <LandingContentProvider value={landingContentFor("pt-BR")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
+          <Route path="/es"><LocalizedLanding locale="es" /></Route>
+          <Route path="/pt-br"><LocalizedLanding locale="pt-BR" /></Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
@@ -268,6 +266,18 @@ function Router() {
           <Route path="/share" component={ShareHub} />
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles/join/:code">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/drive/:driveSlug">
+            {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/drives/new">
+            {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalCreateDrive /></AppShell> : <NotFound />}
           </Route>
           <Route path="/inbox">
             <AppShell><UnifiedInbox /></AppShell>
