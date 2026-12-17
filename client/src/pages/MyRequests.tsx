@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
 import {
@@ -124,6 +126,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         </Link>
         <StatusHelpDisclosure request={request} />
         <ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} />
+        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
           <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
         ) : null}
