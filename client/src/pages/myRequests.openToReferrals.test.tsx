@@ -127,12 +127,12 @@ describe("OPEN interest inbox tabs on /requests", () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/open-referrals/seeker/interests"))).toBe(false);
   });
 
-  it("keeps the default export mounted (switch off) unchanged for the app route", async () => {
+  it("mounts the released default export with the four tabs and the inbox request", async () => {
     const fetchMock = stubApi();
     const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
-    await screen.findByText("Pending Role");
-    expect(screen.queryByRole("tablist")).toBeNull();
-    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/open-referrals/seeker/interests"))).toBe(false);
+    await screen.findByText("Globex");
+    expect(screen.getAllByRole("tab")).toHaveLength(4);
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/open-referrals/seeker/interests"))).toBe(true);
   });
 });
