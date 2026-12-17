@@ -121,7 +121,8 @@ export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean
   const eligible = enabled && storageOk && painted && phone && !installed && !dismissed && !answered && !blockedPath && !dialogOpen && mode !== null && (visit.returning || searchSeen);
   const showing = eligible && commitClear;
 
-  useEffect(() => {
+  // Attached in the same commit that paints the bar, so Escape closes it from the first frame it is visible.
+  useLayoutEffect(() => {
     if (!showing) return undefined;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeBar(); };
     document.addEventListener("keydown", onKey);
