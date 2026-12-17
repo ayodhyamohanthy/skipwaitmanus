@@ -41,7 +41,15 @@ export function isUndeliverableRecipient(address: string): boolean {
   return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
 }
 
-export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch; sandboxTransport?: SandboxEmailTransportConfig };
+/**
+ * D-494 background work-email check: a provider refusal of the recipient (422) or a suppressed address is the
+ * strongest signal that the person may have left, so it counts as stale at once. Transient failures do not.
+ */
+export function isHardBounceDelivery(result: Pick<TransactionalEmailResult, "sent" | "reason" | "providerStatus">): boolean {
+  return !result.sent && (result.reason === "suppressed" || (result.reason === "delivery_failed" && result.providerStatus === 422));
+}
+
+export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch; sandboxTransport?: SandboxEmailTransportConfig; env?: NodeJS.ProcessEnv };
 
 const EMAIL_TIMEOUT_MS = 10_000;
 
@@ -51,16 +59,17 @@ const EMAIL_TIMEOUT_MS = 10_000;
  */
 export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
+  const env = dependencies.env ?? process.env;
   return async ({ to, subject, html, text }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
-    const apiKey = process.env.ZEPTOMAIL_API_KEY;
-    const from = process.env.ZEPTOMAIL_FROM_EMAIL || process.env.ERROR_ALERT_FROM_EMAIL;
+    const apiKey = env.ZEPTOMAIL_API_KEY;
+    const from = env.ZEPTOMAIL_FROM_EMAIL || env.ERROR_ALERT_FROM_EMAIL;
     if (!apiKey || !from) return { sent: false, reason: "not_configured" };
     try {
       const response = await fetchImpl("https://api.zeptomail.com/v1.1/email", {
         method: "POST",
         headers: { Authorization: `Zoho-enczapikey ${apiKey}`, "Content-Type": "application/json" },
         body: JSON.stringify({
-          from: { address: from, name: process.env.ZEPTOMAIL_FROM_NAME || "skipwait.me" },
+          from: { address: from, name: env.ZEPTOMAIL_FROM_NAME || "skipwait.me" },
           to: [{ email_address: { address: to } }],
           subject,
           ...(html ? { htmlbody: html } : {}),
@@ -80,9 +89,10 @@ export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = 
  */
 export function createResendSender(dependencies: EmailDeliveryDependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
+  const env = dependencies.env ?? process.env;
   return async ({ to, subject, html, text }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
-    const apiKey = process.env.RESEND_API_KEY;
-    const from = process.env.ERROR_ALERT_FROM_EMAIL;
+    const apiKey = env.RESEND_API_KEY;
+    const from = env.ERROR_ALERT_FROM_EMAIL;
     if (!apiKey || !from) return { sent: false, reason: "not_configured" };
     try {
       const response = await fetchImpl("https://api.resend.com/emails", {

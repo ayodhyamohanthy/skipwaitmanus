@@ -181,7 +181,7 @@ export function deriveReferrerScoreInput(input: {
   const eventsByRequest = eventsByRequestOf(input.events);
   const requestById = new Map(input.requests.map(request => [request.id, request]));
   const requestIds = new Set<number>(input.requests.filter(request => request.referrerId !== null && person.has(request.referrerId)).map(request => request.id));
-  for (const [requestId, events] of eventsByRequest) {
+  for (const [requestId, events] of Array.from(eventsByRequest.entries())) {
     if (events.some(event => person.has(event.actorUserId) && includes(REFERRER_ACTIVITY_ACTIONS, event.action))) requestIds.add(requestId);
   }
 
@@ -193,7 +193,7 @@ export function deriveReferrerScoreInput(input: {
   let reviewedTotal = 0;
   let repliedWithin3Days = 0;
 
-  for (const requestId of requestIds) {
+  for (const requestId of Array.from(requestIds)) {
     const request = requestById.get(requestId);
     if (!request) continue;
     const events = eventsByRequest.get(requestId) ?? [];

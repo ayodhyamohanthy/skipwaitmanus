@@ -450,7 +450,7 @@ export function GoalFeedbackModal({ open, onOpenChange }: GoalFeedbackModalProps
                       onChange={e => { startNewRequestOnEdit(); setSendAsUser(e.target.checked); }}
                       className="mt-1 size-4 accent-g-ink"
                     />
-                    <span>Send feedback as {accountEmail}</span>
+                    <span className="min-w-0 break-words">Send feedback as <span className="break-all">{accountEmail}</span></span>
                   </label>
                 ) : (
                   <div className="space-y-2">

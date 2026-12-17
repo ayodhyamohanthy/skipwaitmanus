@@ -74,7 +74,8 @@ Insert these three children immediately before the retained parent at its existi
 | Row / branch / tier | Output dependencies | Exact owned implementation paths |
 |---|---|---|
 | `SEEKER-wait-contracts` / `agent/queue/seeker-wait-contracts` / 1 | none | `shared/companyResponseTime.ts`, `shared/companyResponseTime.test.ts`; switch, strict query/company/admin schemas, output invariants and coarse formatting contract |
-| `SEEKER-wait-backend` / `agent/queue/seeker-wait-backend` / 1 | SEEKER-wait-contracts | `server/companyResponseTime.ts`, `server/companyResponseTimeSource.ts`, `server/companyResponseTimeRoutes.ts`, `server/companyResponseTime.test.ts`, `server/companyResponseTimeSource.test.ts`, `server/companyResponseTimeRoutes.test.ts`, `server/_core/index.ts`, `e2e/company-response-time.e2e.ts`, `AGENTS.md`, `docs/PRD.md`, `docs/DECISIONS.md`; read model, ownership/admin routes and mount, no mutation |
+| `SEEKER-wait-index-migration` / `agent/queue/seeker-wait-index-migration` / 1 | none | `drizzle/deploy/*_company_response_time_indexes.sql`, `drizzle/schema.ts`, `server/schemaReconcile.ts`, `server/companyResponseTimeIndexes.test.ts`, `e2e/company-response-time-migration.e2e.ts`; additive visibility-leading request index and action/time-leading event index with Drizzle mirrors, apply-twice and bounded-query proof (§10.1) |
+| `SEEKER-wait-backend` / `agent/queue/seeker-wait-backend` / 1 | SEEKER-wait-contracts, SEEKER-wait-index-migration | `server/companyResponseTime.ts`, `server/companyResponseTimeSource.ts`, `server/companyResponseTimeRoutes.ts`, `server/companyResponseTime.test.ts`, `server/companyResponseTimeSource.test.ts`, `server/companyResponseTimeRoutes.test.ts`, `server/_core/index.ts`, `e2e/company-response-time.e2e.ts`, `AGENTS.md`, `docs/PRD.md`, `docs/DECISIONS.md`; read model, ownership/admin routes and mount, no mutation |
 | `SEEKER-wait-ui` / `agent/queue/seeker-wait-ui` / 2 | SEEKER-wait-backend | `client/src/components/requests/CompanyResponseTime.tsx`, `client/src/components/requests/companyResponseTime.test.tsx`, `client/src/lib/companyResponseTimeApi.ts`, `client/src/lib/companyResponseTimeApi.test.ts`, `client/src/pages/Ask.tsx`, `client/src/pages/ask.test.tsx`, `client/src/pages/explore/AskDrawer.tsx`, `client/src/pages/exploreDrawer.test.tsx`, `client/src/pages/MyRequests.tsx`, `client/src/pages/myRequests.goal.test.tsx`, `client/src/pages/goal/admin-ops/GoalResponseTimePanel.tsx`, `client/src/pages/goal/admin-ops/GoalResponseTimePanel.test.tsx`, `client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx`, `client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx`, `design/goal-ui/content.json`, `shared/i18n/locales/es.json`, `shared/i18n/locales/pt.json`, `shared/i18n/locales/hi.json`, `shared/i18n/hi.test.ts`, `design/goal-ui/captures/seeker-wait/**`; independent React Query state, existing goal components and i18n |
 | Retained `SEEKER-wait-expectation` / `agent/queue/seeker-wait-expectation` / 2 | SEEKER-wait-backend, SEEKER-wait-ui | `shared/companyResponseTime.ts` (switch only), `shared/companyResponseTime.test.ts` (release assertions only), `e2e/company-response-time.e2e.ts`, `design/goal-ui/captures/seeker-wait/**`, `docs/qa/seeker-wait-expectation.md`, `docs/plans/ROADMAP-versions.md`, `docs/plans/QUALITY-ten-gaps.md`, `docs/BUGFREE_GATE.md`, `docs/PRD.md`, `AGENTS.md`, `docs/DECISIONS.md`; composed acceptance, activation and recovery proof |
 
@@ -170,7 +171,16 @@ mounted, and `COMPANY_RESPONSE_TIME_ENABLED` remains false.
 
 **Release condition:** register a separately owned additive migration prerequisite
 under the normal D-200/D-223 route, reserve its next free number, and verify
-apply-twice/compatibility before schema-dependent backend landing. Evaluate a
+apply-twice/compatibility before schema-dependent backend landing.
+
+**Registered 17 December 2026 (takeover DeepSeek V4.1 Flash · bbf5):**
+`SEEKER-wait-index-migration` (Tier 1, `todo`, no dependencies, branch
+`agent/queue/seeker-wait-index-migration`) owns the additive migration, its
+Drizzle schema/reconcile mirrors, its tests and the real-MySQL apply-twice and
+EXPLAIN proof. `SEEKER-wait-backend` now lists it as an output dependency so no
+schema-dependent backend lands before it. The number is reserved at build time
+across main and open branches (0161 unless taken). No route, switch flip or
+production change is made by this registration. Evaluate a
 visibility-leading request index and an action/time-leading event index against
 the final snapshot query, preserving the whole-history earliest-answer check.
 Prove range/index access with a large historical tail and recent/unanswered
@@ -186,6 +196,7 @@ price, legal, sign-in or spending decision is requested.
 ## Status
 
 - SEEKER-wait-expectation: packet/registry verified — Cline GPT-6 · 33d0 — 2026-12-02 — claim `f0e553d75`; 210 picker/architect/common-lock tests, 587-row validation, 583-unrelated-row preservation and next-build simulation pass; runtime, query-plan, screenshots, activation and live acceptance remain unimplemented/unverified.
+- SEEKER-wait-expectation: in progress — DeepSeek V4.1 Flash · bbf5 — 2026-12-17 — takeover after a quiet claim; registered the §10.1 additive index migration prerequisite row `SEEKER-wait-index-migration` (Tier 1) and added it to `SEEKER-wait-backend`'s dependencies; no switch flip, no runtime or schema change; backend, index migration, UI, real-MySQL/query-plan proof, 1280/390/320 captures, activation and live acceptance remain unverified.
 - SEEKER-wait-contracts: implemented and locally verified — takeover GPT-6.1 Sol · fee2 — 2026-12-05 — strict private query/company/admin contracts, cohort invariants and locale-aware coarse durations; red-first missing-module/unsafe-median failures observed, 199 focused tests (including the unchanged legacy signal), `pnpm check --incremental false` and `pnpm build` pass; `COMPANY_RESPONSE_TIME_ENABLED=false`; required CI, protected landing, backend/UI and live acceptance remain unverified.
 - SEEKER-wait-backend: blocked on the measured index prerequisite in §10.1 — takeover Cline GPT-6 · 557c — 2026-12-05 — retained `3889ec0d0`, integrated `b948a65e2`; 247 focused tests (including the unchanged legacy signal), production build, typecheck and token/migration/trigger checks pass; SQL source/routes, required CI, bounded query plan and live acceptance remain unverified; switch off.
 - SEEKER-wait-ui: built, switch off — Claude Fable 5.2 · c904 — 2026-12-09 — took over [PR #2352](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2352) (it held notes only): read boundary, context block, drawer, `/ask`, My referrals and the flow-health section in `43d7e73ab` and `eca68a18e`, en/es/pt/hi copy; 473 tests in the 25 affected files, typecheck and token/migration/trigger checks pass locally; fictional-fixture captures at 1280/390/320 in `design/goal-ui/captures/seeker-wait/`. Unverified: the routes are not mounted on main (`server/companyResponseTimeRoutes.ts` is absent), so nothing ran against a real server; es/pt strings are not native-reviewed; signed-in live journeys and activation belong to the release row.
