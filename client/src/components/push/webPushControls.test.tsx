@@ -275,6 +275,12 @@ describe("Success-moment offer (D-489)", () => {
     await new Promise(resolve => setTimeout(resolve, 500));
     expect(screen.queryByRole("region", { name: "Turn on notifications" })).toBeNull();
     dialog.remove();
+    const bar = document.createElement("section");
+    bar.setAttribute("data-testid", "install-bar");
+    document.body.appendChild(bar);
+    await new Promise(resolve => setTimeout(resolve, 150));
+    expect(screen.queryByRole("region", { name: "Turn on notifications" })).toBeNull();
+    bar.remove();
     expect(await screen.findByRole("region", { name: "Turn on notifications" }, { timeout: 3000 })).toBeTruthy();
   });
 

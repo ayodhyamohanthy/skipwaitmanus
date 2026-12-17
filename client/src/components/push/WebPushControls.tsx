@@ -20,6 +20,7 @@ const UNSUPPORTED_MESSAGE = "This browser doesn't support device notifications."
 const INSECURE_MESSAGE = "Notifications need a secure connection to skipwait.me.";
 const IOS_NOT_INSTALLED_MESSAGE = "On iPhone and iPad, notifications work only in the SkipWait app added to your Home Screen.";
 const OFFLINE_REASON = "Reconnect to change notifications on this device.";
+const STACKING_SELECTOR = '[role="dialog"], [role="alertdialog"], [data-testid="install-bar"]';
 const EQUAL_QUIET_MESSAGE = "Choose different quiet-hour start and end times.";
 
 type TokenSource = () => Promise<string | null | undefined>;
@@ -319,9 +320,9 @@ export function WebPushOffer() {
         roleInfo = await offerRoleFor({ getToken });
       }
       if (cancelled) return;
-      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) {
+      if (document.querySelector(STACKING_SELECTOR)) {
         observer = new MutationObserver(() => {
-          if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+          if (document.querySelector(STACKING_SELECTOR)) return;
           observer?.disconnect(); observer = null;
           show(roleInfo);
         });
