@@ -19,7 +19,7 @@ import {
 } from "../shared/seekerJobAlerts";
 import { createInMemoryDrizzle, type Row, type Seed } from "./inMemoryDrizzle.testkit";
 import { createSeekerJobAlertsStore, SEEKER_JOB_ALERT_REQUEST_ACTION, SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
-import { createSeekerJobAlertsFeatureGate, createSeekerJobAlertsRateLimiter, isSeekerJobAlertsPath, registerSeekerJobAlertsRoutes, type SeekerJobAlertsRateLimiter } from "./seekerJobAlertsRoutes";
+import { createSeekerJobAlertsFeatureGate, isSeekerJobAlertsPath, registerSeekerJobAlertsRoutes, unsubscribeRateLimitedResponse } from "./seekerJobAlertsRoutes";
 import {
   buildDigestEmailMessage, classifyDelivery, createSeekerAlertsDigestSweep, DIGEST_LEASE_MS,
   domainsOverlap, type DigestEmailInput,
@@ -371,7 +371,8 @@ describe("seeker job alerts store", () => {
 // 3. Routes, switch gate and RFC 8058 one-click unsubscribe
 // ------------------------------------------------------------------------------------------------
 
-type Handler = (req: Request, res: FakeResponse) => unknown;
+type Handler = (req: Request, res: FakeResponse, next?: () => void) => unknown;
+type Middleware = (req: Request, res: FakeResponse, next: () => void) => unknown;
 type FakeResponse = {
   statusCode: number; headers: Record<string, string>; body: unknown; contentType?: string; locals: Record<string, unknown>;
   set: (header: string | Record<string, string>, value?: string) => FakeResponse;
@@ -395,7 +396,7 @@ function fakeResponse(): FakeResponse {
   return res;
 }
 
-function routeHarness(routes: Array<{ method: string; path: string; handler: Handler }>) {
+function routeHarness(routes: Array<{ method: string; path: string; handlers: Handler[] }>) {
   const compiled = routes.map(route => ({
     ...route,
     pattern: new RegExp(`^${route.path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/:([A-Za-z]+)/g, "([^/]+)")}$`),
@@ -406,26 +407,28 @@ function routeHarness(routes: Array<{ method: string; path: string; handler: Han
     if (!route) throw new Error(`no route ${method} ${url}`);
     const match = route.pattern.exec(path ?? "") as RegExpExecArray;
     const req = {
-      method, path: path ?? "", params: { ...(match[1] ? { id: match[1] } : {}), ...options.params },
+      method, path: path ?? "", ip: "203.0.113.7", app: { get: () => undefined },
+      params: { ...(match[1] ? { id: match[1] } : {}), ...options.params },
       query: options.query ?? Object.fromEntries(new URLSearchParams(queryString ?? "")), body: options.body, headers: {},
     } as unknown as Request;
     const res = fakeResponse();
-    await route.handler(req, res);
+    for (const handler of route.handlers) {
+      let nextCalled = false;
+      const result = handler(req, res, () => { nextCalled = true; });
+      if (result && typeof (result as Promise<unknown>).then === "function") await result;
+      if (!nextCalled) break;
+    }
     return res;
   };
   return call;
 }
 
-function routeFixture(limit: number | null = 3, seed: Seed = storeSeed, rateLimiter?: SeekerJobAlertsRateLimiter) {
+function routeFixture(limit: number | null = 3, seed: Seed = storeSeed, rateLimitMiddleware?: Middleware) {
   const f = storeFixture(seed, limit);
   let identity: { account: { id: number } } | undefined = { account: { id: 1 } };
-  const routes: Array<{ method: string; path: string; handler: Handler }> = [];
-  const app = {
-    get: (path: string, handler: Handler) => routes.push({ method: "GET", path, handler }),
-    post: (path: string, handler: Handler) => routes.push({ method: "POST", path, handler }),
-    patch: (path: string, handler: Handler) => routes.push({ method: "PATCH", path, handler }),
-    delete: (path: string, handler: Handler) => routes.push({ method: "DELETE", path, handler }),
-  } as unknown as Express;
+  const routes: Array<{ method: string; path: string; handlers: Handler[] }> = [];
+  const add = (method: string) => (path: string, ...handlers: Handler[]) => { routes.push({ method, path, handlers }); };
+  const app = { get: add("GET"), post: add("POST"), patch: add("PATCH"), delete: add("DELETE") } as unknown as Express;
   const activities: Array<Record<string, unknown>> = [];
   registerSeekerJobAlertsRoutes(app, {
     resolveIdentity: async () => identity,
@@ -434,9 +437,9 @@ function routeFixture(limit: number | null = 3, seed: Seed = storeSeed, rateLimi
     secret: () => SECRET,
     now: () => NOW,
     recordActivity: async input => { activities.push(input as Record<string, unknown>); },
-    ...(rateLimiter ? { rateLimiter } : {}),
+    ...(rateLimitMiddleware ? { rateLimitMiddleware: rateLimitMiddleware as never } : {}),
   });
-  return { ...f, call: routeHarness(routes), setIdentity: (next: { account: { id: number } } | undefined) => { identity = next; }, activities };
+  return { ...f, call: routeHarness(routes), setIdentity: (next: { account: { id: number } } | undefined) => { identity = next; }, activities, routes };
 }
 
 describe("seeker job alerts routes", () => {
@@ -571,23 +574,23 @@ describe("seeker job alerts routes", () => {
     expect((await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token: future } })).statusCode).toBe(400);
   });
 
-  it("rate-limits unauthenticated unsubscribe requests per IP with 429 and Retry-After", async () => {
-    let clock = NOW;
-    const limiter = createSeekerJobAlertsRateLimiter({ limit: 2, windowMs: 60_000, now: () => clock });
-    expect(limiter.check("1.1.1.1").allowed).toBe(true);
-    expect(limiter.check("1.1.1.1").allowed).toBe(true);
-    expect(limiter.check("1.1.1.1")).toEqual({ allowed: false, retryAfterSeconds: 60 });
-    expect(limiter.check("2.2.2.2").allowed).toBe(true);
-    clock += 61_000;
-    expect(limiter.check("1.1.1.1").allowed).toBe(true);
-
-    const f = routeFixture(3, storeSeed, createSeekerJobAlertsRateLimiter({ limit: 1, windowMs: 60_000, now: () => NOW }));
+  it("rate-limits unauthenticated unsubscribe requests with express-rate-limit and a 429 Retry-After answer", async () => {
+    let allowed = 0;
+    const refusal: Middleware = (req, res, next) => {
+      if (allowed++ < 1) return next();
+      unsubscribeRateLimitedResponse(req, res as never);
+    };
+    const f = routeFixture(3, storeSeed, refusal);
+    // Both unsubscribe routes carry the rate-limit middleware ahead of the handler.
+    const unsubscribeRoutes = f.routes.filter(route => route.path === SEEKER_ALERT_UNSUBSCRIBE_PATH);
+    expect(unsubscribeRoutes.map(route => [route.method, route.handlers.length])).toEqual([["GET", 2], ["POST", 2]]);
     const token = await signSeekerAlertUnsubscribeToken(SECRET, { canonicalPersonId: 10, scope: "all", issuedAt: "2026-12-17T09:00:00.000Z" });
     expect((await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } })).statusCode).toBe(200);
     const post = await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } });
     expect(post.statusCode).toBe(429);
     expect(post.headers["retry-after"]).toBe("60");
     expect(post.headers["referrer-policy"]).toBe("no-referrer");
+    expect(post.headers["x-robots-tag"]).toBe("noindex, nofollow, noarchive");
     expect(post.body).toEqual({ error: "Too many requests. Try again in a moment." });
     const get = await f.call("GET", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } });
     expect(get.statusCode).toBe(429);
