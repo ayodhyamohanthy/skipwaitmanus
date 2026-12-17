@@ -139,7 +139,7 @@ describe("full job description", () => {
       vi.stubGlobal("fetch", vi.fn(fetchImpl));
       mount(<JobDescription jobId={7} companyName="Example Labs" />);
       const status = await screen.findByRole("status");
-      expect(status.textContent).toBe("The full description didn’t load. The summary and the careers site link above still work.");
+      expect(status.textContent).toBe("The full description didn’t load. The summary and the posting link in the title above still work.");
       expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
       expect(screen.queryByRole("heading", { level: 4 })).toBeNull();
       cleanup();

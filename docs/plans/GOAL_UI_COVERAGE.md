@@ -84,7 +84,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/messages` | `pages/Messages` | `D-048-p3-messages` | D-048-p3-messages: to be added by its lane packet |
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
-| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) |
+| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) | WARM-sources (D-553, D-566): two more optional on-device CSV sources (college and past-employer lists) behind `WARM_SOURCES_ENABLED = false`, merged by company with honest source labels; `warmSources.test.tsx`.
 | `/circles` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: goal-native from the start, behind `REFERRAL_CIRCLES_ENABLED = false` (rollback: keep false); `assertGoalPage` in `circlesGoal.test.tsx` |
 | `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
 | `/drive/:driveSlug` | `pages/goal/drives/GoalReferralDrive` | `DRIVE-ui` | DRIVE-ui: goal-native from the start, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
@@ -239,7 +239,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/PublicProfile.tsx`: `profile/PublicWorkGrid.tsx`
 - `pages/ReferralConversation.tsx`: `thread/ShareWinCard.tsx`, `thread/ThreadMain.tsx`
 - `pages/ReferDoor.tsx` (owner `REFER-door`, D-508 (2), D-511; goal-readable, fetch-free): `refer/PolicyCheck.tsx`, `refer/RequestArt.tsx`, `refer/MeritArt.tsx`, `refer/ReferDoorBand.tsx`
-- `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, built behind `REFERRAL_PACKET_ENABLED` off): `referrer/ReferralPacket.tsx`, beside Mark as referred; default-off and not enabled
+- `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, released by `REFER-packet-release`: `REFERRAL_PACKET_ENABLED` true, false is the rollback): `referrer/ReferralPacket.tsx`, beside Mark as referred
 - `pages/ReferralRequest.tsx`: `SeekerCreditsCard.tsx`
 - `pages/Referrer.tsx`: `referrer/CapacitySettingsPanel.tsx`, `referrer/ClaimedReview.tsx`, `referrer/CoverageInviteBanner.tsx`, `referrer/ReferrerOverview.tsx`, `referrer/ReferrerSignInDialog.tsx`
 - `pages/ReferrerHome.tsx`: `referrer-home/HomeAside.tsx`, `referrer-home/ReferrerSampleRows.tsx`, `referrer-home/ShareImpactCard.tsx`, `referrer-home/WaitingAsks.tsx`

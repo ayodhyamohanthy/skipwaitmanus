@@ -1,7 +1,7 @@
 // SEARCH-universal (D-394): the one search answer. One box takes a job title,
 // a job link, a company name or a company website and answers with careers job
-// links, referrer presence, "Apply on the careers site" and "Ask for a
-// referral". Classification and ranking are pure; the route
+// links (each job's applyUrl, the original posting), referrer presence and
+// "Ask for a referral". Classification and ranking are pure; the route
 // (server/searchRoutes.ts) owns HTTP and the default wiring reads the same
 // directory, discovery, preview and catalog sources the existing surfaces use.
 //
