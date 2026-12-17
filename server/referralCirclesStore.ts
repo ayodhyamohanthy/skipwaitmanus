@@ -287,6 +287,7 @@ async function circleCompaniesCoverage(
   tx: ReadDb,
   circleId: number,
   viewerUserId: number,
+  viewerPersonId: number,
 ): Promise<ReferralCircleCompanyAggregate[]> {
   const memberships = await tx.select({ canonicalPersonId: referralCircleMembers.canonicalPersonId })
     .from(referralCircleMembers)
@@ -354,6 +355,8 @@ async function circleCompaniesCoverage(
   const companiesForAggregate = buildCircleCompanyEntries({ domains, directory });
 
   return aggregateReferralCircleCompanies({
+    viewerUserId,
+    viewerCanonicalPersonId: viewerPersonId,
     viewerSuspended: false,
     blockedPersonIds,
     blockedUserIds,
@@ -594,7 +597,7 @@ export function createReferralCircleStore(
           .limit(100);
         const circles: ReferralCircleSummary[] = [];
         for (const row of rows) {
-          const companies = await circleCompaniesCoverage(tx, row.circle.id, userId);
+          const companies = await circleCompaniesCoverage(tx, row.circle.id, userId, personId);
           const ready = referralCircleSummarySchema.safeParse({
             circle: membershipView(row.circle, row.member),
             companies,
