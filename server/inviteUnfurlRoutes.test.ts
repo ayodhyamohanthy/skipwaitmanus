@@ -36,15 +36,15 @@ const expectHeaders = (headers: Record<string, string>) => {
 beforeEach(() => vi.clearAllMocks());
 
 describe("GET invite unfurl metadata", () => {
-  it("defaults off and refuses before touching query or metadata", async () => {
-    expect(INVITE_UNFURL_ENABLED).toBe(false);
+  it("is enabled after release and refuses when explicitly disabled before touching query or metadata", async () => {
+    expect(INVITE_UNFURL_ENABLED).toBe(true);
     const readMetadata = vi.fn(async () => AVAILABLE);
     const app = express();
     app.use((req, _res, next) => {
       Object.defineProperty(req, "query", { get: () => { throw new Error("query must not be read"); } });
       next();
     });
-    registerInviteUnfurlRoutes(app, { readMetadata });
+    registerInviteUnfurlRoutes(app, { enabled: () => false, readMetadata });
     const res = await get(app);
     expect(res.status).toBe(404);
     expectHeaders(res.headers);
