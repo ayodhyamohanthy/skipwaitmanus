@@ -1,6 +1,6 @@
 {
   "note": "Fictional local fixtures with the switch forced on in a test-only Vite transform; not production data, not live acceptance.",
-  "sourceCommit": "3a3a42c598d96f882f1e05af721d52a00d7cddbf",
+  "sourceCommit": "cce62020132987f756cd09129538657fd03690e8",
   "productionFlagFalse": true,
   "sourceHash": "412e3e6ae093ef5e49105d1096295eb16ebb11945f9e3560800038188b6dd3ac",
   "browser": "151.0.7922.34",
@@ -11,7 +11,7 @@
       "width": 390,
       "height": 2057,
       "horizontalOverflow": 0,
-      "sha256": "cf127234337600ac3c6857d7eb7b6892c772ad6b7c0f9644dd65cd4f152fae60"
+      "sha256": "f9373100e490d31a63c243d3432bf6e2c619dec93f306228991fecef4e7b174d"
     },
     {
       "name": "ask-off-1280.png",
