@@ -13,7 +13,10 @@ import { recordAuthEvent } from "../authEvents";
  * Reviewer sign-in (founder-approved Oct 22 2026, for the Razorpay website review and our own QA).
  * The public login stays code-only. This route is OFF unless REVIEWER_LOGIN_ENABLED=true, accepts only the
  * fixed demo emails below, checks a scrypt hash held in a secret, and issues an ordinary session for a demo
- * account that has no real data. The admin demo account exists only where REVIEWER_ALLOW_ADMIN=true (QA, never prod).
+ * account that has no real data. The admin demo account exists only where REVIEWER_ALLOW_ADMIN=true and its
+ * REVIEWER_ADMIN_PASSWORD_HASH was derived by a protected reset from the owner's REVIEWER_ADMIN_PASSWORD secret
+ * (D-542, owner Dec 17 2026); without that hash it refuses like any other wrong password. The admin demo is the
+ * fixed admin@reviewer.skipwait.me identity, never the founder and never a company authority (D-400).
  */
 export const REVIEWER_DOMAIN = "reviewer.skipwait.me";
 export type ReviewerRole = "seeker" | "referrer" | "employer" | "admin";
