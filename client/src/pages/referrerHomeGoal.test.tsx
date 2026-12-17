@@ -185,7 +185,7 @@ describe("Goal /referrer-home", () => {
 
   it("keeps requests behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     const link = screen.getByRole("link", { name: "Sign in with work email" });
@@ -394,7 +394,7 @@ describe("Goal /referrer-setup", () => {
 
   it("keeps setup behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", async () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerSetup />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
