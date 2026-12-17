@@ -153,6 +153,8 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       mkdirSync(path.join(scratch, ".vite"));
       writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
         "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
+        "src/pages/JobExplorer.tsx": { file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true },
+        "src/pages/jobs/JobsResultsPage.tsx": { file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true },
         "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js", imports: ["shared"], dynamicImports: ["admin"] },
         shared: { file: "assets/shared-123.js" },
         admin: { file: "assets/Admin-123.js" },
@@ -211,8 +213,16 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "assets/Admin-123.js", src: "src/pages/Admin.tsx", isDynamicEntry: true, css: ["assets/admin-123.css"],
         },
         "src/pages/JobExplorer.tsx": {
-          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true, css: ["assets/jobs-123.css"],
+          file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true,
+          imports: ["index.html"], css: ["assets/jobs-123.css"],
+          dynamicImports: ["src/pages/jobs/JobsResultsPage.tsx", "src/pages/Admin.tsx"],
         },
+        "src/pages/jobs/JobsResultsPage.tsx": {
+          file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true,
+          imports: ["index.html", "_jobs-data.js"], css: ["assets/jobs-results-123.css"],
+          dynamicImports: ["src/pages/Admin.tsx"],
+        },
+        "_jobs-data.js": { file: "assets/jobs-data-123.js" },
         ...ROUTE_SHELL_MANIFEST,
       }));
       await main(scratch);
@@ -221,6 +231,12 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "explore.html",
           modules: ["/assets/Explore-123.js", "/assets/explore-search-123.js", "/assets/directory-shared-123.js"],
           styles: ["/assets/explore-123.css", "/assets/explore-search-123.css", "/assets/directory-shared-123.css"],
+        },
+        // Refs #2880: /jobs starts both lazy page levels with the snapshot HTML; later dynamic pages do not.
+        {
+          file: "jobs.html",
+          modules: ["/assets/JobExplorer-123.js", "/assets/JobsResultsPage-123.js", "/assets/jobs-data-123.js"],
+          styles: ["/assets/jobs-123.css", "/assets/jobs-results-123.css"],
         },
         {
           file: APP_SHELL_FILE,
@@ -244,7 +260,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           modules: ["/assets/SignIn-123.js", "/assets/signin-data-123.js"],
           styles: ["/assets/signin-123.css"],
         },
-        ...PUBLIC_ROUTES.filter(route => route.route !== "/explore").map(route => ({
+        ...PUBLIC_ROUTES.filter(route => !["/explore", "/jobs"].includes(route.route)).map(route => ({
           file: fileFor(route.route), modules: [], styles: [],
         })),
       ];
@@ -262,9 +278,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344: only the company shell leaves out the landing's headline font; every other page keeps it.
+          // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE);
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html");
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }

@@ -42,7 +42,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -263,14 +263,23 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
   const companyTemplate = withoutLandingFontPreloads(template);
   const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
-  const exploreTemplate = manifest
-    ? withPagePreloads(template, pagePreloadFiles(manifest, ROUTE_PAGE_MODULES["/explore"], shellAssetFiles(template)))
-    : template;
+  const templateAssets = shellAssetFiles(template);
+  const routeTemplates = new Map<string, string>();
+  if (manifest) {
+    for (const [routePath, pageModule] of Object.entries(ROUTE_PAGE_MODULES)) {
+      routeTemplates.set(routePath, withPagePreloads(template, pagePreloadFiles(manifest, pageModule, templateAssets)));
+    }
+    for (const [routePath, modules] of Object.entries(ROUTE_PAGE_LEVELS)) {
+      // Refs #2880: the /jobs snapshot never renders the landing's SW Instrument Sans headline, so its
+      // two headline-font preloads only compete with the page graph on a slow phone.
+      routeTemplates.set(routePath, withPagePreloads(companyTemplate, routePreloadFiles(manifest, modules, templateAssets)));
+    }
+  }
   // Refs #2178, #2664: each shell route gets its own bare shell (no landing snapshot) that starts its lazy page levels
   // with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => ({
     file: outputFileFor(dist, routePath),
-    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, shellAssetFiles(template))) : template,
+    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, templateAssets)) : template,
   }));
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   for (const shell of routeShells) writeFileSync(shell.file, shell.html);
@@ -300,7 +309,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = snapshot.route === "/explore" ? exploreTemplate : template;
+    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? template;
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
   }
 
