@@ -15,6 +15,7 @@ import {
   type ReachReport, type ReachResolutionInput,
 } from "../shared/reach";
 import { utcWeekStartMs } from "../shared/flowBaseline";
+import { reachInviteWeeklyReportUnavailable } from "../shared/reachInvites";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import { ENV } from "./_core/env";
 import type { CompanyDirectorySource } from "./companyDirectorySource";
@@ -114,6 +115,8 @@ export function buildReachReport(input: { now: Date; weekStart: string; rows: Re
     dailySignedInSearchers,
     outreachState: input.outreach.state,
     topCompaniesWithoutReferrers: input.outreach.state === "ok" ? input.outreach.companies : [],
+    // D-450 (5): no authoritative invitation arrival evidence exists yet; report unavailable with stated coverage.
+    invitationArrivals: reachInviteWeeklyReportUnavailable({ weekStart: input.weekStart, weekEndExclusive: new Date(endMs).toISOString() }),
   };
 }
 
