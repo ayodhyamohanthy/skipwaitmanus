@@ -5,12 +5,11 @@
 // shared/sitemap.ts. Failures here are loud: error log + the live note.
 import type { Express, Request, Response } from "express";
 import {
-  COMPANY_SEO_ENABLED, companySeoDirectoryRecordSchema, createCompanySeoDocumentSchema,
-  createCompanySeoPublicationSchema, createCompanySeoResolver, normalizeCompanySeoDomain,
+  COMPANY_SEO_ENABLED, companySeoDirectoryRecordSchema, createCompanySeoPublicationSchema, createCompanySeoResolver, normalizeCompanySeoDomain,
   type CompanySeoDirectoryRecord, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoResolver,
 } from "../shared/companySeo";
 import {
-  SITEMAP_STATIC_ROUTES, buildSitemapXml, companySitemapEntries, companySeoSitemapEntries,
+  SITEMAP_STATIC_ROUTES, buildSitemapXml, companySitemapEntries, companySeoSitemapEntries, companySeoSitemapEntriesFromValidated,
   type SitemapEntry,
 } from "../shared/sitemap";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
@@ -19,6 +18,7 @@ import { getDb } from "./db";
 
 const SEO_SCAN_PAGE_SIZE = 100;
 const SEO_SCAN_MAX_PAGES = 100;
+const SEO_SCAN_BATCH_SIZE = 500;
 
 export type SitemapRouteDeps = {
   listCompanySlugs: () => Promise<Array<{ slug?: string }>>;
@@ -48,14 +48,41 @@ export function companySeoPublicationFromSnapshot(
   } else if (resolution.status !== "candidate" || resolution.domain !== identity.domain) {
     return null;
   }
-  const document = createCompanySeoDocumentSchema(() => nowMs).safeParse({
-    ...payload, presence: "unknown", indexable: payload.state === "ready",
-  });
-  if (!document.success) return null;
   const publication = createCompanySeoPublicationSchema(() => nowMs).safeParse({
-    version: 1, document: document.data, lastmod: snapshot.contentLastmod,
+    version: 1,
+    document: { ...payload, presence: "unknown", indexable: payload.state === "ready" },
+    lastmod: snapshot.contentLastmod,
   });
   return publication.success ? publication.data : null;
+}
+
+/** For a snapshot that just came from the store's current-scan contract: the store already
+ * validated its payload, digest and expiry at `nowMs`, so only the fresh directory identity
+ * (never the stored row), readiness, clock and lastmod bound are checked here. */
+function verifiedPublicationFromSnapshot(
+  snapshot: CompanySeoStoredSnapshot,
+  resolve: CompanySeoResolver,
+  nowMs: number,
+): CompanySeoPublication | null {
+  const payload = snapshot.payload;
+  const identity = payload.identity;
+  const lookup: CompanySeoLookup = identity.kind === "directory"
+    ? { version: 1, kind: "directory", slug: identity.slug }
+    : { version: 1, kind: "worldwide", domain: identity.domain };
+  const resolution = resolve(lookup);
+  if (identity.kind === "directory") {
+    if (resolution.status !== "resolved" || resolution.redirect || resolution.identity.kind !== "directory"
+      || resolution.identity.slug !== identity.slug || resolution.identity.domain !== identity.domain) return null;
+  } else if (resolution.status !== "candidate" || resolution.domain !== identity.domain) {
+    return null;
+  }
+  if (payload.state !== "ready" || Date.parse(payload.validUntil) <= nowMs) return null;
+  if (snapshot.contentLastmod !== null && Date.parse(snapshot.contentLastmod) > Date.parse(payload.generatedAt)) return null;
+  return {
+    version: 1,
+    document: { ...payload, presence: "unknown", indexable: true },
+    lastmod: snapshot.contentLastmod,
+  };
 }
 
 async function loadDirectoryRecords(): Promise<CompanySeoDirectoryRecord[]> {
@@ -86,19 +113,39 @@ async function loadDirectoryRecords(): Promise<CompanySeoDirectoryRecord[]> {
 
 async function listStorePublications(nowMs: number): Promise<readonly CompanySeoPublication[]> {
   const store = createMysqlCompanySeoStore(getDb);
-  const records = await loadDirectoryRecords();
+  // One query for the whole current set when it fits the batch cap, alongside the directory read;
+  // larger directories or feeds without the batch method fall back to cursor pages overlapped
+  // with the previous page's identity checks (SEO_SCAN_PAGE_SIZE stays the store's cap).
+  const batchSupported = typeof store.listCurrentBatch === "function";
+  const batchRead = batchSupported ? store.listCurrentBatch?.(SEO_SCAN_BATCH_SIZE, nowMs) ?? Promise.resolve(null) : Promise.resolve(null);
+  const firstPageRead = batchSupported ? null : store.listCurrent(null, SEO_SCAN_PAGE_SIZE, nowMs);
+  const [records, batchSnapshots] = await Promise.all([loadDirectoryRecords(), batchRead]);
   const resolve = createCompanySeoResolver(records);
   const publications: CompanySeoPublication[] = [];
-  let cursor: string | null = null;
-  for (let page = 0; page < SEO_SCAN_MAX_PAGES; page += 1) {
-    const result = await store.listCurrent(cursor, SEO_SCAN_PAGE_SIZE, nowMs);
-    for (const snapshot of result.snapshots) {
-      const publication = companySeoPublicationFromSnapshot(snapshot, resolve, nowMs);
+  if (batchSnapshots !== null) {
+    for (const snapshot of batchSnapshots) {
+      const publication = verifiedPublicationFromSnapshot(snapshot, resolve, nowMs);
       if (publication !== null) publications.push(publication);
     }
-    if (result.nextCursor === null) return publications;
-    if (result.nextCursor === cursor) throw new Error("Company SEO cursor did not advance");
-    cursor = result.nextCursor;
+    return publications;
+  }
+  let cursor: string | null = null;
+  let result: { snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null } =
+    await (firstPageRead ?? store.listCurrent(null, SEO_SCAN_PAGE_SIZE, nowMs));
+  for (let page = 0; page < SEO_SCAN_MAX_PAGES; page += 1) {
+    if (result.nextCursor !== null && result.nextCursor === cursor) throw new Error("Company SEO cursor did not advance");
+    const nextCursor: string | null = result.nextCursor;
+    const nextPage = nextCursor !== null && page + 1 < SEO_SCAN_MAX_PAGES
+      ? store.listCurrent(nextCursor, SEO_SCAN_PAGE_SIZE, nowMs)
+      : null;
+    for (const snapshot of result.snapshots) {
+      const publication = verifiedPublicationFromSnapshot(snapshot, resolve, nowMs);
+      if (publication !== null) publications.push(publication);
+    }
+    if (nextCursor === null) return publications;
+    if (nextPage === null) throw new Error("Company SEO publication scan exceeded its page bound");
+    cursor = nextCursor;
+    result = await nextPage;
   }
   throw new Error("Company SEO publication scan exceeded its page bound");
 }
@@ -125,8 +172,11 @@ export function registerSitemapRoutes(app: Express, deps: SitemapRouteDeps) {
         // SEO-company-edge: only current, indexable, directory-visible
         // publications from the container's own store; never the raw directory.
         const nowMs = (deps.now ?? Date.now)();
-        const publications = await (deps.listCompanySeoPublications ?? (() => listStorePublications(nowMs)))();
-        const companyEntries = companySeoSitemapEntries(publications, nowMs);
+        const customPublications = deps.listCompanySeoPublications;
+        const publications = await (customPublications ? customPublications() : listStorePublications(nowMs));
+        const companyEntries = customPublications
+          ? companySeoSitemapEntries(publications, nowMs)
+          : companySeoSitemapEntriesFromValidated(publications, nowMs);
         entries.push(...companyEntries);
         companyCount = companyEntries.length;
         const omitted = publications.length - companyEntries.length;

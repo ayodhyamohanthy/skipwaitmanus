@@ -166,7 +166,7 @@ Money rules in `docs/DECISIONS.md`:
 - **D-057 (owner, Oct 18):** a referrer may add a personal login (personal email + password, or Google) from inside the portal so their private track record survives a job change or a gap; a new employer is added by verifying its work email with a code inside the portal. The referrer-facing sign-in stays the work-email code, and reviewing or accepting asks needs a work-email code in that session. Linking never merges two people who each have their own credits, asks or referrals. **D-245 (Oct 30):** in a personal-login session that code is an in-session step-up (`/api/referrer/step-up/send|verify`): a server-side proof bound to the account, session, exact work email and purpose, never the standalone code login (which would make another account); packet `docs/plans/D-057-session-gate.md` §0b.
 - **Referrer login = work email org verification ONLY** (work-email OTP). No personal email, no social logins, on any referrer-facing sign-in (`/sign-in` with "Give a referral", `/referrer` dialog, `/referrer-setup`, `/referrer-home`, `/referrer/impact`, `/verify`). Use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton` or `openSignIn` on a referrer surface.
 - Pinned by `client/src/pages/loginRule.test.tsx` and `client/src/pages/signIn.test.tsx`; a failing pin means the rule drifted. Decision register: D-030.
-- **D-408 (owner's explicit say-so, Nov 26 2026): passkeys and device biometrics for seekers and referrers.** Seekers get the built passkey sign-in after a real-device release (`DEVICE-SIGNIN-seeker-release`). A referrer adds a passkey only in a work-email-code session; it signs into that work-email account only and works only while the work email was verified in the last 30 days (then one code renews it); referrer surfaces still never offer personal email, social or password (`DEVICE-SIGNIN-referrer-passkeys`, switch off until released). This supersedes D-333 (a) below.
+- **D-408 (owner's explicit say-so, Nov 26 2026): passkeys and device biometrics for seekers and referrers.** Seekers get the built passkey sign-in after a real-device release (`DEVICE-SIGNIN-seeker-release`). A referrer adds a passkey only in a work-email-code session; it signs into that work-email account only and works only while the work email was verified in the last 30 days (then one code renews it); referrer surfaces show "Use a passkey" beside the work-email code only when server availability is on and still never offer personal email, social or password (`DEVICE-SIGNIN-referrer-passkeys-release`, released: `REFERRER_PASSKEY_SIGNIN_ENABLED = true`; setting it false is the rollback). This supersedes D-333 (a) below.
 - **D-172/D-209 (Oct 23-26): device-saved sign-in is a separate build, and it does not move this rule.** The owner wants the device's saved passkey/account offered on arrival (D-172) and approved SimpleWebAuthn (MIT) for native passkey sign-in on skipwait.me (Oct 25); row `DEVICE-SIGNIN-passkeys` (`docs/plans/DEVICE-SIGNIN-passkeys.md`) is the only place that lands, never a sign-in fix's branch. Until it does: seekers use the methods above, referrers keep the work-email code only, and the owner answered both D-209 (4) points on Nov 13 (D-333): no passkey for a referrer, and no Sign in with Apple.
 
 ## Team rules (owner standing instructions, Oct 16 2026, relayed by the parent - numbered, binding for every agent and model)
@@ -711,6 +711,20 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
+## Public proof (D-088, D-426 floors, PROOF-public; on)
+
+`shared/publicProof.ts` (`PUBLIC_PROOF_ENABLED = true`; setting it false is the one-line rollback:
+the route answers 404 and the UI renders nothing) and `server/publicProofRoutes.ts` serve the public,
+read-only `GET /api/public-proof`: accept rate and median first answer over the last 90 days,
+referrals completed, and consented shared company outcome buckets, each with its `source` and `asOf`
+UTC date. A block below its k-anonymity floor (3 distinct answered requests, 3 distinct deciding
+referrers, 3 completed referrals, or the existing 3-seeker/3-referrer company outcome floor) answers
+`insufficient` with no number; sandbox, operator, admin and suspended accounts are excluded. The
+response is cached `public, max-age=300`, limited to 60 calls a client a minute, and answers 503
+`temporarily_unavailable` rather than a fabricated zero. `client/src/pages/goal/home/PublicProof.tsx`
+renders the four blocks on `/how-it-works` with loading, error and offline states; the landing page
+fetches nothing (D-508).
+
 ## Saved job search alerts API (D-455, ALERTS-referrer-joins; released)
 
 `server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
@@ -726,22 +740,28 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; off)
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
-`REFERRAL_CIRCLES_ENABLED = false` switch, after the early gate
-(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off. Every
+`REFERRAL_CIRCLES_ENABLED` switch (`true`; rollback is `false`), after the early gate
+(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off; `/circles`
+and `/circles/join/:code` (`client/src/pages/goal/circles/GoalCircles.tsx`) render the app's 404 while off. Every
 response is `private, no-store`; POSTs require trusted same-origin and 60/min per-route limits. The
 actor's canonical person and invite digests come only from the server; invite codes are derived
 (HMAC-SHA256, never stored) and only their SHA-256 hex lives in `referralCircles`, so create/rotate
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. The 0165 `referralCircles` and
+email or resume identity appears in a circle response. D-565: the viewer (every linked account) is
+never counted in their own view and never shown a company where they hold a verified work email; no
+company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
+its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
+linked account of the viewer; a person under identity review (`reviewReason`) acts and counts nowhere. The share panel sends the full `https://skipwait.me/circles/join/<code>`
+address. Real-MySQL proof: `e2e/referral-circles.e2e.ts`. The 0165 `referralCircles` and
 `referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
-person's memberships and any circle they own. No money, priority, payout or automatic message;
-`CIRCLE-ui` and `CIRCLE-release` follow.
+person's memberships and any circle they own. No money, priority, payout or automatic message.
+No navigation entry links `/circles` yet; people reach it by URL or an invite link.
 
 ## Private referral outcomes API (D-426, OUTCOME-tracking; released)
 
@@ -764,8 +784,9 @@ moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`)
 and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
 `design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
 `GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
-robots.txt, and writes are strict, typed and `operationId`-idempotent. Canonical exact-SHA
-readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow the deploy.
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains merge `1e4dc8ee4`): public counts
+200 `no-store`, signed-out private 401, manual `referral-outcomes` Live QA run 50134516216 passed;
+the 24 h Sentry watch follows as monitoring.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 

@@ -36,7 +36,9 @@ export function ReferDoor() {
     <GoalStaticFrame>
       <div data-skipwait-screen={REFER_DOOR_ROUTE} data-testid="refer-door">
         <GoalBreadcrumbs path={REFER_DOOR_ROUTE} />
-        <h1 className="text-g-display text-g-ink">
+        {/* D-553 desk lead is longer than the old goal line; heading size on phones keeps the
+            policy question and the commit on the first screen (D-508, mobile-v2 capture). */}
+        <h1 className="text-g-heading text-g-ink gdesk:text-g-display">
           {/* Two visual lines; one sentence, so the h1's text is the goal line exactly. */}
           {REFER_DOOR.headingLines.map((line, index) => (
             <span key={line} className="block">

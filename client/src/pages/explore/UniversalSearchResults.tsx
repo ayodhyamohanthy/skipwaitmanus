@@ -1,13 +1,14 @@
 // SEARCH-universal (D-394): the results under the one box. A resolved posting
-// shows its company and role with "Apply on the careers site" and "Ask for a
-// referral"; a title or keyword answer lists open careers-site jobs, newest
-// first, each with the company, its locations, the honest presence label
-// ("Referrers here" / "Request now · goes to <Company> employees as they join", D-439) and the same two actions.
+// shows its company and role, the role title opening the original posting, and
+// "Ask for a referral"; a title or keyword answer lists open careers-site jobs,
+// newest first, each with the company, its locations, the honest presence label
+// ("Referrers here" / "Request now · goes to <Company> employees as they join", D-439),
+// the title as the posting link and "Ask for a referral" as the one action (owner, Dec 17 2026, issue 3031).
 // An empty job list while no source is live says so instead of claiming no
 // such job (D-175).
 import { Link } from "wouter";
 import type { SearchJobHit, SearchJobLink } from "@shared/search";
-import { GoalButton } from "@/components/goal";
+import { GoalButton, GoalJobTitleLink } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
 import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
@@ -41,10 +42,9 @@ function JobLinkCard({ link, onOpen }: { link: SearchJobLink; onOpen(slug: strin
   const slug = link.companySlug;
   return (
     <div data-testid="universal-search-job-link" className="rounded-g-tile border border-g-hairline p-4">
-      <p className="text-g-label text-g-ink">{link.roleTitle ?? "A role"}{link.companyName ? ` at ${link.companyName}` : ""}</p>
+      <p className="text-g-label text-g-ink"><GoalJobTitleLink title={`${link.roleTitle ?? "A role"}${link.companyName ? ` at ${link.companyName}` : ""}`} applyUrl={link.url} /></p>
       <p className="mt-1 text-g-meta text-g-ink-3">From the posting.</p>
       <div className="mt-3 flex flex-wrap items-center gap-3">
-        <a href={link.url} target="_blank" rel="noopener noreferrer" className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
         {slug ? <GoalButton variant="outline" onClick={() => onOpen(slug, link.url)}>Ask for a referral</GoalButton> : null}
       </div>
       {slug ? null : <p className="mt-2 text-g-meta text-g-ink-3">We could not match this posting to a company in the directory. <Link href="/invite" className={TEXT_LINK}>Request this company</Link>.</p>}
@@ -60,12 +60,11 @@ function JobList({ jobs, label, heading, onOpenJobLink }: { jobs: SearchJobHit[]
           {jobs.map(job => (
             <li key={job.id} className="flex gap-4 py-4 max-gdesk:flex-col max-gdesk:gap-3">
               <div className="min-w-0 flex-1">
-                <h3 className="break-words text-g-label text-g-ink">{job.title}</h3>
+                <h3 className="break-words text-g-label text-g-ink"><GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} /></h3>
                 <p className="mt-1 break-words text-g-meta text-g-ink-3">{job.companyName}{job.locations.length ? ` · ${job.locations.join(" · ")}` : ""}</p>
                 <p className="mt-2 inline-flex items-center gap-2 text-g-meta text-g-ink-2"><span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-current" />{referrerPresenceLabel(job.referrerPresence, job.companyName)}</p>
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1 gdesk:items-end">
-                <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={`inline-flex min-h-11 items-center text-g-meta ${TEXT_LINK}`}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
                 <GoalButton variant="outline" onClick={() => onOpenJobLink(job.companySlug, job.applyUrl)}>Ask for a referral</GoalButton>
               </div>
             </li>

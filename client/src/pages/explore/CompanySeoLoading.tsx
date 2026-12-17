@@ -9,6 +9,7 @@ import { readCompanySeoBootstrap } from "@/lib/companySeo";
 import { formatDay } from "@/lib/displayPrefs";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalNum } from "@/components/goal/GoalNum";
+import { GoalJobTitleLink } from "@/components/goal/GoalJobTitleLink";
 
 const LINK = "inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline underline-offset-[3px]";
 
@@ -46,9 +47,8 @@ export function CompanySeoRouteLoading({ fallback }: { fallback: ReactNode }) {
       {company.state === "ready" ? <>
         <p className="mt-3 text-g-meta text-g-ink-3"><GoalNum>{company.jobs.length}</GoalNum> of <GoalNum>{company.total}</GoalNum> jobs loaded.{company.truncated ? " Use the careers sources below for the full lists." : ""}</p>
         <ul aria-label={`Jobs at ${company.name}`} className="mt-2 divide-y divide-g-hairline border-t border-g-hairline">{company.jobs.map(job => <li key={job.id} className="py-4">
-          <h3 className="break-words text-g-label">{job.title}</h3>
+          <h3 className="break-words text-g-label"><GoalJobTitleLink title={job.title} companyName={company.name} applyUrl={job.applyUrl} /></h3>
           <p className="mt-1 break-words text-g-meta text-g-ink-3">{job.locations.join(" · ") || "Location not stated"}</p>
-          <a href={job.applyUrl} target="_blank" rel="noopener noreferrer" aria-label={`Apply on the careers site for ${job.title}`} className={LINK}>Apply on the careers site<span className="sr-only"> (opens in a new tab)</span></a>
         </li>)}</ul>
       </> : <p role="status" className="mt-3 text-g-meta text-g-ink-2">{company.state === "empty" ? "No open jobs we can read right now. The company’s own careers site may list more." : "We couldn’t check the careers sources just now, so we can’t say which jobs are open."}</p>}
       <ul aria-label="Careers sources" className="mt-3 text-g-meta text-g-ink-3">{company.sources.map(source => <li key={source.key}>
