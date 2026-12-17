@@ -19,10 +19,10 @@ Each turn of the wheel brings the next side in.
 | Action | Reward | Status |
 |---|---|---|
 | A seeker's friend joins with their link and sends a first request | Each gets 1 extra referral request; the inviter's unlocks on their next sent request, the friend's on their first | Live (`PERSONAL_REFERRAL_REWARD_TOKENS = 1`, `GoalShareHub`) |
-| A seeker brings an employee who verifies a work email at a company | Today 1 extra referral request. **Approved: 3, once per company, at most 3 companies a month** (owner's yes, D-457) | Live at 1 (`COMPANY_COVERAGE_REWARD_TOKENS = 1`); the change is `FLYWHEEL-supply-reward` |
+| A seeker brings an employee who verifies a work email at a company | **3 extra referral requests, once per company, at most 3 companies a month** (owner's yes, D-457); they unlock on the invited employee's first decision | Released at 3 (`SUPPLY_REWARD_V2_ENABLED = true`); rollback `false` restores 1 (`COMPANY_COVERAGE_REWARD_TOKENS = 1`); `FLYWHEEL-supply-reward` (§8.16) |
 | A referrer invites a colleague at the same company | **No credits, money or perks (D-055, employer rules).** What they get: the waiting requests are shared across more colleagues, and a private line on their impact page saying how many people their colleagues have since helped | `FLYWHEEL-colleague-invite` (new) |
 | A referrer helps people | Private recognition only: impact stats, thank-yous, their own request link, the impact card they choose to share. Never ranked, never public (D-057) | Impact page live; card built and switched off (`SHARE-impact-card-release`) |
-| A seeker brings people in | A private "people you brought in" line on the share hub: referrers who verified through them and how many people those referrers have helped | Part of `FLYWHEEL-supply-reward` |
+| A seeker brings people in | A private "people you brought in" line on the share hub: referrers who verified through them and how many people those referrers have helped | Released (`FLYWHEEL-supply-reward`, §8.16) |
 
 ## 3. Guardrails (each a test in its row)
 
@@ -64,7 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
-- FLYWHEEL-supply-reward: in progress — Claude Sonnet 4.5 · b607 — 2026-12-17 — branch `agent/queue/flywheel-supply-reward`; takeover on [PR #2121](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2121); merged latest main; the release proof is next.
+- FLYWHEEL-supply-reward: done — Claude Sonnet 4.5 · b607 — 2026-12-17 — [PR #2121](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2121); `SUPPLY_REWARD_V2_ENABLED = true` (false is the instant rollback); composed real-MySQL proof 8/8 and six 1280/390/320 captures; live check and the 24 h Sentry watch follow the deploy (§8.16).
 - FLYWHEEL-supply-backend: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b — 2026-12-17 — [PR #2780](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2780); pending-grant/unlock/spend/summary/erasure hooks built dark behind `SUPPLY_REWARD_V2_ENABLED`; focused 6 files / 119 tests and typecheck pass; required CI, live activation, the migration row's schema/reconcile stage and the 24 h watch remain unverified (§8.15).
 - FLYWHEEL-supply-ui: done — Claude Code · db76 (make-green takeover) — 2026-12-10 — [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370). Merged current main as `4963c2fda` (two-parent). Conflicts: `GoalShareHub.tsx` keeps both main's warm-path link and the supply summary; this packet and `DECISION-REVIEW.md` keep both sides of their logs. Typecheck clean; 5 focused files, 157 tests pass (share hub, supply-reward contracts, goal boundary). The earlier red e2e was the 0137 prerequisite, fixed on main (BUG-2366). `SUPPLY_REWARD_V2_ENABLED` stays false; `FLYWHEEL-supply-reward` turns it on. Landing waits while D-212 light 6 is red.
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
@@ -792,6 +792,63 @@ trigger checks pass. `SUPPLY_REWARD_V2_ENABLED` remains false. Still unverified:
 required exact-head CI, production 0141 applied/model-readiness stage,
 composed real-MySQL concurrency/replay/non-refund proof, canonical 1280/390/320
 activation and the 24 h Sentry watch (`FLYWHEEL-supply-reward`).
+
+### 8.16 Release execution record (Claude Sonnet 4.5 · b607, December 17, 2026)
+
+Read receipt: starting main `b6d2f2249`; BRIEF, AGENTS, BUILD_CONTINUITY, this
+packet §§8.1–8.15, the board and D-450/D-457/D-473/D-497/D-509/D-538/D-540
+checked; [PR #2121](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2121)
+retained and its history merged with the latest main (two-parent). This row
+flips `SUPPLY_REWARD_V2_ENABLED = true` in `shared/supplyReward.ts`; `false` is
+the instant rollback (the live 1-credit coverage path and the
+included/free/purchased allocator run unchanged). No amount, price, legal,
+login, identity, privacy or schema change.
+
+Red first: with the switch set back to false, the three released-switch
+assertions fail (`shared/supplyReward.test.ts`, `shared/planFamily.test.ts`,
+`server/supplyRewardMigration.test.ts`: 3 failed / 74 passed) and the composed
+MySQL proof fails `Expected: true, Received: false`; after the flip all pass.
+Focused proof: 7 files / 138 tests pass (`shared/supplyReward.test.ts`,
+`shared/planFamily.test.ts`, `server/supplyRewardMigration.test.ts`,
+`server/supplyReward.test.ts`, `server/bandedSpend.test.ts`,
+`client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`,
+`client/src/pages/shareHub.test.tsx`); `pnpm exec tsc --noEmit --incremental
+false` exits 0.
+
+Composed real-MySQL proof: `e2e/supply-reward.e2e.ts` (new) builds a throwaway
+database from the migrated local CI database's table structures and calls the
+real server functions inside real MySQL transactions. All 8 tests pass on a
+private local MySQL 8.0.40 instance: the composed lifecycle (pending grant at
+verification with no credit, first-decision unlock of 3 units with a 90-day
+expiry and audit ledger row, the deciding referrer untouched, the private
+summary across linked accounts, replay changing nothing, supply_reward spent
+across any band before purchased, `readBandedChargeTx` reconstructing
+`supply:<grantId>`, non-refund returning `{handled:true,restored:0}` with
+wallet and band buckets unchanged); eight concurrent first decisions unlock
+exactly once; eight concurrent spends take exactly three units and refuse the
+rest; own-employer alias refusal (D-414); self, sandbox, duplicate company and
+duplicate joiner refusals; the fourth company in one UTC month is capped and
+the next month unlocks; expiry at the 90-day boundary inline and in cleanup;
+the 10% monthly guardrail boundary. No workflow change is introduced.
+
+Release captures (owner, D-497): the real GoalShareHub at `/share` with the
+released switch on from the local Vite server, only the session and API
+responses fictional; viewport/client/scroll widths equal at every width, the
+terms and the private summary card visible. [populated
+1280](../../design/goal-ui/captures/supply-reward/release-b607/populated-1280.png)
+· [390](../../design/goal-ui/captures/supply-reward/release-b607/populated-390.png)
+· [320](../../design/goal-ui/captures/supply-reward/release-b607/populated-320.png)
+· [zero
+1280](../../design/goal-ui/captures/supply-reward/release-b607/zero-1280.png)
+· [390](../../design/goal-ui/captures/supply-reward/release-b607/zero-390.png)
+· [320](../../design/goal-ui/captures/supply-reward/release-b607/zero-320.png).
+This is not a signed-in production account or a real-device check.
+
+Still unverified after this landing: the deployed web/API SHA, the production
+switch readback and the live check; the 24 h Sentry watch follows the deploy as
+monitoring and keeps nothing open (D-497). The migration row's
+`drizzle/schema.ts`/SELECT-only readiness stage and the owner's real-device
+check stay with their existing rows.
 
 ## 9. December 5 supply-reward build preflight (technical hold, answered by §8)
 
