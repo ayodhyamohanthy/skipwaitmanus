@@ -182,8 +182,10 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
     requestDrawer({ kind: "hero" });
   };
 
-  const pickPublicJob = (job: CompanySeoJob) => {
-    // Public snapshot IDs are opaque, not catalog IDs. Keep the existing composer and exact role URL.
+  const pickPublicJob = (job: CompanySeoJob, post?: PublicOpportunityPost) => {
+    // WALL-job-marker (D-568): a live post for this job routes the ask through that post; otherwise the
+    // public snapshot's opaque id keeps the existing composer and exact role URL.
+    if (post) { requestDrawer({ kind: "post", post }); return; }
     requestDrawer({ kind: "url", url: job.applyUrl });
   };
   const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
@@ -244,7 +246,7 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
         {openingOnly ? null : (
           <>
             {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
-              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={job => requestDrawer({ kind: "job", job })} /> : null}
+              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={(job, post) => post ? requestDrawer({ kind: "post", post }) : requestDrawer({ kind: "job", job })} /> : null}
             {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
             {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
           </>
