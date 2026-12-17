@@ -3359,6 +3359,8 @@ is missing, failing or corrupt; aggregate-only output carries no person, email, 
 pass (500 rows a batch, 20 batches a run) while the existing four-table round-robin and its 20-batch budget stay
 unchanged. Focused proof: 118 tests across `server/reachInvites.test.ts`, `server/reachInviteStore.test.ts`,
 `server/reachRoutes.test.ts` and `server/reachRetention.test.ts`, plus neighbour suites and `pnpm check` on the
-integrated branch. Exact-head CI, a real-MySQL composed run, landing and live release acceptance remain unverified;
-`REACH_TELEMETRY_ENABLED=false` and no switch, UI, price, legal, login, identity, money or provider change. Growth
-loop L1.
+integrated branch. Local real-MySQL 8.0.46 proof in a throwaway isolated database passed (one-off script, not
+committed): record/replay/coverage/week read, savepoint rollback preserving the outer completion, 90-day boundary
+retention, and composed `GET /api/admin/reach` counts with a closed-code 503 when the invite store read fails.
+Exact-head CI, landing and live release acceptance remain unverified; `REACH_TELEMETRY_ENABLED=false` and no switch,
+UI, price, legal, login, identity, money or provider change. Growth loop L1.
