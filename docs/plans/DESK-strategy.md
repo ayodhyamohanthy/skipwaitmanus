@@ -100,4 +100,5 @@ The weekly reach number (D-429), verified referrers and 4-week retention per sid
 
 ## Status
 
-- WARM-first-routing, FIT-packet, REFERRER-desk-pitch and VERIFIED-history: todo, registered by D-553 (Claude Code (cloud session), 2026-12-17).
+- WARM-first-routing: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/warm-first-routing
+- FIT-packet, REFERRER-desk-pitch and VERIFIED-history: todo, registered by D-553 (Claude Code (cloud session), 2026-12-17).
