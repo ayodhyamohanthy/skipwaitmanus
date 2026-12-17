@@ -53,6 +53,8 @@ Principles: reduce effort to the one tap that expresses intent (Fogg behaviour m
 3. The homepage shows the newest real posts only when at least one exists; with none it shows nothing (D-086/D-087).
 4. Acceptance: empty state, filters, prerender and `curl` facts, 1280/390/320 captures.
 
+**D-569 ruling (owns widened):** the row may edit the main navigation entry (`client/src/components/goal/nav.ts`, `nav.test.ts`, `GoalShell.tsx`), the homepage strip (`client/src/pages/GoalLandingV9.tsx`, `client/src/pages/goal/home/**`), prerendering and route facts (`scripts/prerender-public-pages.tsx`, `shared/publicRoutes.ts`, `scripts/prerenderPublicPages.test.ts`, `scripts/seoRouteCoverage.test.ts`) and the minimal public live-drive listing (`shared/referralDrives.ts`, `shared/referralDrives.test.ts`, `server/referralDrivesStore.ts`, `server/referralDrivesRoutes.ts`, `server/referralDrives.test.ts`) under the same visibility predicate and existing `REFERRAL_DRIVES_ENABLED` switch. No new switch and no dependency edge: the row builds ahead while DRIVE-release lands. The homepage strip renders only when real posts exist and nothing at all when none (D-086/D-087), keeps the landing's first paint fetch-free (D-088/D-508; prerendered facts or hydration after first paint) and does not regress the landing performance budget.
+
 ## Drives an employer sends only by email
 
 Owner, Dec 17 2026: "sometimes companies send email to referrers therers a special drive where it is not listed in career pages they can post those on the public drive too".
