@@ -764,6 +764,36 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`moderation_appeal_answers_appeal_fk\` FOREIGN KEY (\`appealId\`) REFERENCES \`moderationAppeals\` (\`id\`) ON DELETE CASCADE,
   CONSTRAINT \`moderation_appeal_answers_reviewer_fk\` FOREIGN KEY (\`answeredByUserId\`) REFERENCES \`users\` (\`id\`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // OUTCOME-storage (0145, D-426): private participant reports; read-only readiness metadata.
+  { table: "referralOutcomeReports", createSql: `CREATE TABLE IF NOT EXISTS referralOutcomeReports (
+  id INT NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  acceptEventId INT NOT NULL,
+  reporterPersonId INT NOT NULL,
+  actorUserId INT NOT NULL,
+  reporterRole ENUM('seeker','referrer') NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  bodyHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  revision INT NOT NULL,
+  value ENUM('referred','interview','offer','hired','no_news') NULL,
+  shareWithPartner TINYINT(1) NOT NULL DEFAULT 0,
+  includeInCompanyCounts TINYINT(1) NOT NULL DEFAULT 0,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY outcome_operation_uq (reporterPersonId, operationId),
+  UNIQUE KEY outcome_revision_uq (requestId, acceptEventId, reporterPersonId, revision),
+  KEY outcome_latest_idx (requestId, acceptEventId, reporterPersonId, id),
+  KEY outcome_accept_idx (acceptEventId),
+  KEY outcome_actor_idx (actorUserId),
+  CONSTRAINT outcome_request_fk FOREIGN KEY (requestId) REFERENCES referralRequests (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_accept_fk FOREIGN KEY (acceptEventId) REFERENCES referralTransitionEvents (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_person_fk FOREIGN KEY (reporterPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_actor_fk FOREIGN KEY (actorUserId) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_revision_ck CHECK (revision > 0) ENFORCED,
+  CONSTRAINT outcome_flags_ck CHECK (shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)) ENFORCED,
+  CONSTRAINT outcome_removal_ck CHECK (value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)) ENFORCED,
+  CONSTRAINT outcome_counts_ck CHECK (includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')) ENFORCED
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` },
 
 
   // AGENT-PAY-migration (0158, D-443/D-475): checkout proposals and paid-referral
@@ -1208,6 +1238,20 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "moderationAppealAnswers", column: "emailStatus", definition: "VARCHAR(16) NOT NULL DEFAULT 'pending'" },
   { table: "moderationAppealAnswers", column: "emailedAt", definition: "TIMESTAMP NULL" },
   { table: "moderationAppealAnswers", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // OUTCOME-storage (0145, D-426): append-only participant reports, exact locked blueprint.
+  { table: "referralOutcomeReports", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "referralOutcomeReports", column: "requestId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "acceptEventId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "reporterPersonId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "actorUserId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "reporterRole", definition: "ENUM('seeker','referrer') NOT NULL" },
+  { table: "referralOutcomeReports", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralOutcomeReports", column: "bodyHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralOutcomeReports", column: "revision", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "value", definition: "ENUM('referred','interview','offer','hired','no_news') NULL" },
+  { table: "referralOutcomeReports", column: "shareWithPartner", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "referralOutcomeReports", column: "includeInCompanyCounts", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "referralOutcomeReports", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   // AGENT-PAY-migration (0158, D-443/D-475): default-off grant payment settings and spend admission storage.
   { table: "seekerAgentGrants", column: "paymentScopes", definition: "JSON NULL" },
   { table: "seekerAgentGrants", column: "allowPaidBalanceSpend", definition: "boolean NOT NULL DEFAULT false" },
@@ -1456,6 +1500,13 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_appeal_unique", columns: "`appealId`" },
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_answered_idx", columns: "`answeredAt`", nonUnique: true },
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_reviewer_idx", columns: "`answeredByUserId`", nonUnique: true },
+  // OUTCOME-storage (0145, D-426).
+  { table: "referralOutcomeReports", name: "PRIMARY", columns: "`id`" },
+  { table: "referralOutcomeReports", name: "outcome_operation_uq", columns: "`reporterPersonId`,`operationId`" },
+  { table: "referralOutcomeReports", name: "outcome_revision_uq", columns: "`requestId`,`acceptEventId`,`reporterPersonId`,`revision`" },
+  { table: "referralOutcomeReports", name: "outcome_latest_idx", columns: "`requestId`,`acceptEventId`,`reporterPersonId`,`id`", nonUnique: true },
+  { table: "referralOutcomeReports", name: "outcome_accept_idx", columns: "`acceptEventId`", nonUnique: true },
+  { table: "referralOutcomeReports", name: "outcome_actor_idx", columns: "`actorUserId`", nonUnique: true },
   // AGENT-PAY-migration (0158, D-443/D-475).
   { table: "agentCheckoutProposals", name: "PRIMARY", columns: "`id`" },
   { table: "agentCheckoutProposals", name: "agent_checkout_proposals_user_grant_key_unique", columns: "`userId`,`grantId`,`idempotencyKey`" },
@@ -1589,6 +1640,11 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "moderationAppeals", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "moderationAppealAnswers", column: "appealId", referencedTable: "moderationAppeals", referencedColumn: "id" },
   { table: "moderationAppealAnswers", column: "answeredByUserId", referencedTable: "users", referencedColumn: "id" },
+  // OUTCOME-storage (0145, D-426): cascading parent deletes match existing account/request deletion.
+  { table: "referralOutcomeReports", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "acceptEventId", referencedTable: "referralTransitionEvents", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "reporterPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "actorUserId", referencedTable: "users", referencedColumn: "id" },
   // AGENT-PAY-migration (0158, D-443/D-475).
   { table: "agentCheckoutProposals", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentCheckoutProposals", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
