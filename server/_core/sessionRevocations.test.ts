@@ -3,6 +3,8 @@ import { drizzle } from "drizzle-orm/mysql-proxy";
 
 const mocks = vi.hoisted(() => ({ getDb: vi.fn<() => Promise<ReturnType<typeof drizzle> | null>>() }));
 vi.mock("../db", () => mocks);
+const push = vi.hoisted(() => ({ revokePushBindingsTx: vi.fn<(input: unknown) => Promise<number>>() }));
+vi.mock("../pushNotificationStore", () => ({ revokePushBindingsTx: push.revokePushBindingsTx }));
 import { isSessionChainRevoked, revokeSessionChain } from "./sessionRevocations";
 
 type Receipt = { sessionChainId: string; userId: number; revokedAt: string; reason: string };
@@ -18,8 +20,12 @@ const providerError = () => new Error("database secret-token person@example.test
 
 // The real Drizzle MySQL builder executes against a SQL transport fixture.
 // Receipts live at that transport boundary, never in the implementation under test.
-const database = drizzle(async (query: string, params: Array<string | number | Date | null>) => {
+const rootDatabase = drizzle(async (query: string, params: Array<string | number | Date | null>) => {
   queries.push({ query, params });
+  if (query.startsWith("select `canonicalPersonId` from `users`")) {
+    const userId = params[0];
+    return { rows: [[userId === 7 ? 70 : 80]] };
+  }
   if (query.startsWith("insert into `sessionRevocations`")) {
     if (failWrite) throw providerError();
     const [sessionChainId, userId, revokedAt, reason] = params;
@@ -36,10 +42,20 @@ const database = drizzle(async (query: string, params: Array<string | number | D
   }
   throw new Error("UNEXPECTED_SQL_FIXTURE_QUERY");
 });
+// mysql-proxy has no transaction(); this fixture supplies one that runs the work
+// on the same real SQL builder so the logout receipt and push revocation share a tx.
+const database = {
+  select: rootDatabase.select.bind(rootDatabase),
+  insert: rootDatabase.insert.bind(rootDatabase),
+  update: rootDatabase.update.bind(rootDatabase),
+  delete: rootDatabase.delete.bind(rootDatabase),
+  transaction: async <T>(work: (tx: typeof rootDatabase) => Promise<T>): Promise<T> => work(rootDatabase),
+} as unknown as ReturnType<typeof drizzle>;
 
 beforeEach(() => {
   rows.clear(); queries.length = 0;
   failRead = false; failWrite = false; loseWriteResponse = false;
+  push.revokePushBindingsTx.mockReset().mockResolvedValue(0);
   mocks.getDb.mockReset(); mocks.getDb.mockResolvedValue(database);
 });
 
@@ -47,11 +63,23 @@ describe("durable session-chain revocations", () => {
   it("writes only the frozen receipt fields through parameterized SQL, then verifies ownership", async () => {
     await revokeSessionChain(input());
     expect(rows.get(CHAIN)).toEqual({ sessionChainId: CHAIN, userId: 7, revokedAt: "2026-12-07 12:00:00.123", reason: "logout" });
-    expect(queries).toHaveLength(2);
-    expect(queries[0]?.query).toContain("on duplicate key update `sessionChainId` = `sessionRevocations`.`sessionChainId`");
-    expect(queries[0]?.params).toEqual([CHAIN, 7, "2026-12-07 12:00:00.123", "logout"]);
-    expect(queries[0]?.query).not.toContain(CHAIN);
-    expect(queries[1]?.params).toEqual([CHAIN, 1]);
+    const receiptQueries = queries.filter(({ query }) => !query.startsWith("select `canonicalPersonId` from `users`"));
+    expect(receiptQueries).toHaveLength(2);
+    expect(receiptQueries[0]?.query).toContain("on duplicate key update `sessionChainId` = `sessionRevocations`.`sessionChainId`");
+    expect(receiptQueries[0]?.params).toEqual([CHAIN, 7, "2026-12-07 12:00:00.123", "logout"]);
+    expect(receiptQueries[0]?.query).not.toContain(CHAIN);
+    expect(receiptQueries[1]?.params).toEqual([CHAIN, 1]);
+    expect(push.revokePushBindingsTx).toHaveBeenCalledWith(expect.anything(), {
+      canonicalPersonId: 70, sessionChainId: CHAIN, recipientUserId: 7, now: AT,
+    });
+  });
+
+  it("cancels this device's push binding before committing the logout receipt, and writes no receipt if cancellation fails", async () => {
+    push.revokePushBindingsTx.mockRejectedValueOnce(new Error("database secret-token person@example.test"));
+    await expect(revokeSessionChain(input())).rejects.toThrow(/^SESSION_REVOCATION_WRITE_FAILED$/);
+    expect(rows.size).toBe(0);
+    expect(queries.some(({ query }) => query.startsWith("insert into `sessionRevocations`"))).toBe(false);
+    expect(push.revokePushBindingsTx).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ sessionChainId: CHAIN, recipientUserId: 7 }));
   });
 
   it("reads the durable table every time instead of caching an absent or present receipt", async () => {
@@ -60,7 +88,7 @@ describe("durable session-chain revocations", () => {
     expect(await isSessionChainRevoked(CHAIN)).toBe(true);
     rows.delete(CHAIN);
     expect(await isSessionChainRevoked(CHAIN)).toBe(false);
-    expect(queries.filter(({ query }) => query.startsWith("select"))).toHaveLength(4);
+    expect(queries.filter(({ query }) => query.includes("`sessionRevocations`")).length).toBe(5);
   });
 
   it("repeats the same owner's write without changing its original timestamp or reason", async () => {

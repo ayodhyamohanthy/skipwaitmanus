@@ -2,9 +2,84 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
-import { registerSitemapRoutes } from "./sitemapRoutes";
+import { companySeoJobSchema, companySeoSourceSchema, type CompanySeoPublication } from "@shared/companySeo";
+import { SITEMAP_STATIC_ROUTES } from "@shared/sitemap";
+import { companySeoPublicationFromSnapshot, registerSitemapRoutes } from "./sitemapRoutes";
 
 const appFor = (deps: Parameters<typeof registerSitemapRoutes>[1]) => { const app = express(); registerSitemapRoutes(app, deps); return app; };
+
+const NOW = Date.parse("2026-12-16T10:00:00.000Z");
+const CHECKED = "2026-12-16T09:00:00.000Z";
+const GENERATED = "2026-12-16T09:30:00.000Z";
+const EXPIRES = "2026-12-16T13:30:00.000Z";
+const LASTMOD = "2026-12-15T09:30:00.000Z";
+
+function readyDocument(identity: Record<string, unknown>, canonicalPath: string) {
+  const domain = identity.domain as string;
+  return {
+    version: 1 as const, state: "ready" as const, identity, canonicalPath,
+    name: identity.kind === "directory" ? "Acme" : "Zeta", officialWebsite: `https://${domain}/`,
+    jobs: [{
+      id: "role-1", sourceKey: "careers", title: "Software Engineer", locations: ["Remote"],
+      level: companySeoJobSchema.shape.level.parse(2), jobFunction: null,
+      publishedAt: LASTMOD, applyUrl: `https://${domain}/careers/role-1`,
+    }],
+    sources: [{
+      key: "careers", provider: companySeoSourceSchema.shape.provider.parse("greenhouse"),
+      boardUrl: `https://${domain}/careers`, checkedAt: CHECKED,
+    }],
+    checkedAt: CHECKED, total: 1, truncated: false,
+    generatedAt: GENERATED, validUntil: EXPIRES, digest: "a".repeat(64),
+    presence: "unknown" as const, indexable: true,
+  };
+}
+
+function publication(identity: Record<string, unknown> = { kind: "directory", slug: "acme", domain: "acme.com" },
+  canonicalPath = "/explore/acme", lastmod: string | null = LASTMOD): CompanySeoPublication {
+  return {
+    version: 1, lastmod,
+    document: readyDocument(identity, canonicalPath),
+  } as CompanySeoPublication;
+}
+
+function snapshot(identity: Record<string, unknown> = { kind: "directory", slug: "acme", domain: "acme.com" },
+  canonicalPath = "/explore/acme", state: "ready" | "empty" = "ready") {
+  const document = readyDocument(identity, canonicalPath);
+  const { presence: _presence, indexable: _indexable, ...payload } = document;
+  return {
+    domain: (identity as { domain: string }).domain, companyId: 1, generation: "1", refreshGeneration: "1",
+    contentLastmod: LASTMOD, payload: { ...payload, state },
+  };
+}
+
+const records = [
+  { slug: "acme", primaryDomain: "acme.com", aliasDomains: ["acme.co"], status: "listed" as const },
+];
+
+describe("company SEO publication conversion from stored snapshots", () => {
+  it("republishes a listed, current, ready snapshot with its content lastmod", () => {
+    const result = companySeoPublicationFromSnapshot(snapshot(), records, NOW);
+    expect(result?.document.state).toBe("ready");
+    expect(result?.document.identity).toEqual({ kind: "directory", slug: "acme", domain: "acme.com" });
+    expect(result?.lastmod).toBe(LASTMOD);
+  });
+
+  it("refuses hidden, re-pointed, expired, empty and stale-origin directory snapshots", () => {
+    expect(companySeoPublicationFromSnapshot(snapshot(), [{ ...records[0], status: "hidden" }], NOW)).toBeNull();
+    expect(companySeoPublicationFromSnapshot(snapshot({ kind: "directory", slug: "acme", domain: "old.com" }, "/explore/acme"), records, NOW)).toBeNull();
+    expect(companySeoPublicationFromSnapshot(snapshot(), records, Date.parse(EXPIRES))).toBeNull();
+    expect(companySeoPublicationFromSnapshot(snapshot(undefined, undefined, "empty"), records, NOW)).toBeNull();
+    expect(companySeoPublicationFromSnapshot(snapshot(), [], NOW)).toBeNull();
+  });
+
+  it("keeps an unclaimed worldwide candidate and vetoes a domain now owned by the directory", () => {
+    const worldwide = snapshot({ kind: "worldwide", domain: "zeta.com" }, "/companies/zeta.com");
+    expect(companySeoPublicationFromSnapshot(worldwide, records, NOW)?.document.identity).toEqual({ kind: "worldwide", domain: "zeta.com" });
+    const claimed = snapshot({ kind: "worldwide", domain: "acme.co" }, "/companies/acme.co");
+    expect(companySeoPublicationFromSnapshot(claimed, records, NOW)).toBeNull();
+    expect(companySeoPublicationFromSnapshot(claimed, [{ ...records[0], status: "hidden" }], NOW)).toBeNull();
+  });
+});
 
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
   it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
@@ -30,6 +105,65 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.status).toBe(200);
     expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=0 (error), source=api-container -->");
     expect(res.text).not.toContain("/jobs?job=");
+    expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("off preserves legacy company URLs and never calls the SEO publication feed", async () => {
+    const listCompanySeoPublications = vi.fn(async () => [publication()]);
+    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }], listCompanySeoPublications });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
+    expect(res.text).toContain("companies=1 (db)");
+    expect(listCompanySeoPublications).not.toHaveBeenCalled();
+  });
+
+  it("on consumes only the typed publication feed, never the raw directory list", async () => {
+    const listCompanySlugs = vi.fn(async () => [{ slug: "legacy-company" }]);
+    const publications = [
+      publication(),
+      publication({ kind: "worldwide", domain: "zeta.com" }, "/companies/zeta.com", null),
+    ];
+    const app = appFor({
+      listCompanySlugs, enabled: true, now: () => NOW,
+      listCompanySeoPublications: async () => publications,
+    });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(listCompanySlugs).not.toHaveBeenCalled();
+    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=2 (seo), source=api-container -->");
+    expect(res.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
+    expect(res.text).toContain("<loc>https://skipwait.me/companies/zeta.com</loc>");
+    expect(res.text).toContain(`<lastmod>${LASTMOD}</lastmod>`);
+    expect(res.text).not.toContain("legacy-company");
+    expect(res.text.match(/<loc>/g)).toHaveLength(SITEMAP_STATIC_ROUTES.length + 2);
+  });
+
+  it("on omits expired or invalid publications and reports the omission", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = appFor({
+      listCompanySlugs: async () => [], enabled: true, now: () => Date.parse(EXPIRES),
+      listCompanySeoPublications: async () => [publication()],
+    });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("companies=0 (seo, omitted=1)");
+    expect(res.text).not.toContain("/explore/acme");
+    expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+
+  it("on keeps static routes and reports a loud degraded error when the store read fails", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = appFor({
+      listCompanySlugs: async () => [], enabled: true, now: () => NOW,
+      listCompanySeoPublications: async () => { throw new Error("store down"); },
+    });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(res.text).toContain("companies=0 (seo-error)");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();

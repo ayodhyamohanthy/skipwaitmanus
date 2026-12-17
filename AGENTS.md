@@ -667,10 +667,32 @@ P0 refund repair authorization (parent, Oct 16): four behavioral regressions rep
 ## Skippy (in-product assistant)
 The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143 and D-201 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-201 (Oct 23):** steps 1, 2, 4 and 5 are on `main` with their flags off, merged with no independent review. The CEO review found an SSRF and five more defects, so no Skippy flag goes on in production until SKIPPY-fix lands with its proof. Skippy work comes only from the picker: SKIPPY-fix, SKIPPY-redteam, SKIPPY-3, SKIPPY-stepup, SKIPPY-6 and SKIPPY-7, from the packets `docs/plans/SKIPPY-fix.md` and `docs/plans/SKIPPY-next.md`.
 
-## Claim-your-company (D-107, draft)
-Free aggregate-only company dashboard, behind COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM (off). No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. QA and delivery verification required before enablement.
+## Claim-your-company (D-107, released)
+Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
 
-Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained; `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM` remain off, and focused verification, required CI and canonical proof remain pending ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
+## Company SEO edge delivery (D-430, SEO-company-edge)
+
+`wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
+to the API Worker; the guard admits them only on `https://skipwait.me`.
+`src/companySeoEdge.ts` reads the strict public document from the container
+binding and rewrites only the current Pages shell metadata and `#root` through
+native HTMLRewriter, preserving CSP/security headers and assets; while
+`COMPANY_SEO_ENABLED=false` (the state on main) it passes traffic to Pages
+unchanged. Both sitemaps use the shared publication predicate only when on
+(`server/sitemapRoutes.ts` reads the store directly with current directory
+visibility; `functions/sitemap.xml.ts` reads
+`/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
+validation). `SEO-company-backend` still owes the lookup/publication routes,
+trusted admission and refresh on main, so activation belongs to
+`SEO-company-pages` only after those land. Local origin smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
+route-to-origin proof remains separate).
+
+## Browser push integration (D-427/D-435)
+
+`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
 
 ## Program registrations (moved)
 

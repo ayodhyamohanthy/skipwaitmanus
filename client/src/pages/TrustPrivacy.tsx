@@ -42,6 +42,7 @@ export default function TrustPrivacy() {
 
     <PolicySection number="03" title="Conversation opens after acceptance">
       <p>Job Seekers and Referrers can message only after the Referrer accepts that specific request. On acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, neither is shown.</p>
+      <p>{"To help keep money out of SkipWait, chat messages (in an accepted referral conversation and direct messages) are checked automatically for a request for payment, for example asking for an amount of money, sharing a UPI or PayPal payment handle or link, or asking for bank details. The check is rule-based, uses no AI, sends nothing to another company, and never blocks a message or applies a penalty. When a message you receive matches, you see “SkipWait referrers never ask for money” with a one-tap Report option; when a message you are writing matches, your browser shows a reminder before you send it. When a sent message matches, we record in our internal activity log that it happened, with the sender's account, the conversation and the message length but not the message text; admin flow health shows only a count."}</p>
     </PolicySection>
 
     <PolicySection number="04" title="Hosted payment checkout">

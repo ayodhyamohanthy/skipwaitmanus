@@ -24,6 +24,7 @@ import { hapticTick } from "@/lib/deviceNative";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { countConfirmedVouch, readConfirmedAcceptance } from "@/lib/vouchAcceptance";
 import { VOUCH_QUESTION, vouchBasisSchema, vouchLabel, type VouchBasis } from "@shared/referralVouch";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide on this referral." };
 
@@ -129,6 +130,7 @@ export function GoalEmailReviewStepUpIsland({ onVerified }: { onVerified: () => 
 }
 
 export default function GoalEmailReviewAction() {
+  useGoalPageTitle("emailReview");
   const [, params] = useRoute("/email-review/:linkToken");
   const [, go] = useLocation();
   const { isSignedIn, isLoaded, getToken } = useAuth();

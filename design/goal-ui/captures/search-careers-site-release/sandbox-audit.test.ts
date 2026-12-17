@@ -79,12 +79,13 @@ function recordedIo(responses: Map<string, GuardedTextResult | Error>) {
   return { base, calls };
 }
 
-test("apex robots redirects use the terminal policy/hash only for the original origin", async () => {
+test("apex robots redirects grant the original and the destination origin whose /robots.txt was fetched, never a third", async () => {
   for (const rules of [allowed, "User-agent: *\nDisallow: /jobs\n"]) {
     const fixture = recordedIo(new Map([
       ["https://public.example/robots.txt", redirectResult("https://www.public.example/robots.txt")],
       ["https://www.public.example/robots.txt", textResult(rules)],
       ["https://public.example/jobs", textResult("public page")],
+      ["https://www.public.example/jobs", textResult("public page")],
     ]));
     const audit = createPermissionAudit(fixture.base); const reader = audit.ioFor("public.example");
     const result = await permittedCareerRead(reader, "https://public.example/jobs", "text");
@@ -94,8 +95,19 @@ test("apex robots redirects use the terminal policy/hash only for the original o
       assert.deepEqual(result, { ok: false, reason: "refused_host" });
       await assert.rejects(reader.text("https://public.example/jobs", "public.example"), /robots_disallowed/);
     }
-    assert.deepEqual(fixture.calls, ["https://public.example/robots.txt", "https://www.public.example/robots.txt", ...(rules === allowed ? ["https://public.example/jobs"] : [])]);
-    await assert.rejects(reader.text("https://www.public.example/jobs", "www.public.example"), /robots_missing/);
+    // www's own /robots.txt was the response fetched: its own pages follow the same rules.
+    const www = await permittedCareerRead(reader, "https://www.public.example/jobs", "text");
+    assert.equal(www.ok, rules === allowed);
+    await assert.rejects(reader.text("https://jobs.public.example/jobs", "jobs.public.example"), /robots_missing/);
+    assert.deepEqual(fixture.calls, [
+      "https://public.example/robots.txt", "https://www.public.example/robots.txt",
+      ...(rules === allowed ? ["https://public.example/jobs"] : []),
+      "https://www.public.example/robots.txt",
+      ...(rules === allowed ? ["https://www.public.example/jobs"] : []),
+    ]);
+    await audit.drain();
+    // Neither apex nor www reads report robots_missing; only the third origin (never fetched) does.
+    assert.deepEqual(audit.errors.filter(error => error.code === "robots_missing").map(error => error.host), ["jobs.public.example"]);
     assert.equal(audit.reads[0].permission, "robots"); assert.equal(audit.reads[1].permission, "robots");
   }
 });
@@ -242,7 +254,7 @@ test("strict result and receipt schemas reject unknown fields and round-trip wit
     completed: true, guardedReadAttempts: 0, policyErrors: [], assertionErrors: [], coverage: observedCoverage([fixture]), results: [fixture] });
   assert.deepEqual(receiptSchema.parse(JSON.parse(JSON.stringify(receipt))), receipt);
   assert.equal(receiptSchema.safeParse({ ...receipt, rawResponse: "not permitted" }).success, false);
-  assert.equal(receiptSchema.safeParse({ ...receipt, productionSwitch: true }).success, false);
+  assert.equal(receiptSchema.safeParse({ ...receipt, productionSwitch: "not-a-boolean" }).success, false);
 });
 
 

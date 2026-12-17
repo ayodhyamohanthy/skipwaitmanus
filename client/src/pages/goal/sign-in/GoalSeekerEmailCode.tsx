@@ -13,6 +13,7 @@ import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { EMAIL_LINK_VERIFY_PATH, PASSWORD_EVERYONE_ENABLED, SEEKER_PASSWORD_SAVE_PATH } from "@shared/emailSignIn";
 import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { canOfferPasswordSave, markFirstSignInDone } from "./passwordOfferPolicy";
 import { postSignInDestination } from "./signInCompletionNavigation";
 
@@ -85,7 +86,9 @@ export function GoalSeekerEmailCode({ returnTo, emailFieldId, passkeysEnabled, o
         const normalized = cleanEmail;
         if (passwordEveryoneEnabled) {
           markFirstSignInDone(normalized, "seeker");
-          if (canOfferPasswordSave(normalized, "seeker", Date.now())) { setSavingEmail(normalized); setBusy(false); return; }
+          // D-495/D-529: the biometric step comes first. Only where it cannot run (no WebAuthn in this browser)
+          // is the password sheet offered here; otherwise the completion step decides passkey first, then the sheet.
+          if (!browserSupportsWebAuthn() && canOfferPasswordSave(normalized, "seeker", Date.now())) { setSavingEmail(normalized); setBusy(false); return; }
         }
         window.location.assign(postSignInDestination({ plane: "seeker", method: "code", returnTo }));
         return;

@@ -15,6 +15,7 @@ import { clearPendingResumeFiles } from "@/lib/pendingResume";
 import { completeTargetRoleUrl, isValidTargetRoleUrl, normalizeTargetRoleUrl, reviewedEmployerFromTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 import { EXTENSION_JOB_URL_ERROR, readExtensionJobUrl } from "@shared/extensionHandoff";
 import { jobLinkPreviewSchema, type JobLinkPreview } from "@/pages/explore/jobLinkPrefill";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /** Dot + text status line: emerald when the employer is known, amber when the link still needs care. */
 function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React.ReactNode }) {
@@ -27,6 +28,7 @@ function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React
 }
 
 export default function GoalStart() {
+  useGoalPageTitle("start");
   const [, go] = useLocation();
   const { isSignedIn, getToken } = useAuth();
   const referralParams = typeof window === "undefined" ? new URLSearchParams() : new URLSearchParams(window.location.search);

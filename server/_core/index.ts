@@ -3,6 +3,8 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { createReasonsCoachService } from "../reasonsCoachProvider";
+import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
@@ -124,6 +126,9 @@ import { WorkOS } from "@workos-inc/node";
 import { registerAccountSessionRoutes } from "../accountSessions";
 import { registerAccountPreferenceRoutes } from "../accountPreferences";
 import { registerBothRolesPromptRoutes } from "../bothRolesPrompt";
+import { registerPushNotificationRoutes } from "../pushNotificationRoutes";
+import { startPushDispatchLoop } from "../pushNotificationDelivery";
+import { registerPayForwardInsiderRoutes } from "../payForwardInsider";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
@@ -212,7 +217,11 @@ async function startServer() {
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey };
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
-  registerReasonsCoachRoutes(app, { resolveIdentity });
+  // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
+  registerReasonsCoachRoutes(app, {
+    resolveIdentity,
+    service: createReasonsCoachService({ database: async () => (await db.getDb()) as unknown as CoachDatabase | null }),
+  });
   registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
   // SEARCH-full-description (D-465 (6)): 404 while JOB_FULL_DESCRIPTION_ENABLED is false; construction reads nothing.
@@ -248,8 +257,11 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
 
   registerAccountPreferenceRoutes(app, { resolveIdentity, getPreferences: db.getAccountPreferences, savePreferences: db.saveAccountPreferences });
+  // PUSH-backend (D-427/D-435): device push routes stay behind WEB_PUSH_ENABLED=false; the off path remains.
+  registerPushNotificationRoutes(app, { resolveIdentity });
   // MOBILE-both-prompt (D-414): a read only; 404 while BOTH_ROLES_PROMPT is off.
   registerBothRolesPromptRoutes(app, { resolveIdentity });
+  registerPayForwardInsiderRoutes(app, { resolveIdentity });
   // WARM-ui (D-475): the person's own verified work domains for /warm-paths; 404 while WARM_PATH_FINDER_ENABLED is off.
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
@@ -546,6 +558,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   server.listen(port, () => {
     console.log(`Server running on http://localhost:${port}/`);
   });
+  // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
+  startPushDispatchLoop();
 }
 
 startServer().catch(console.error);

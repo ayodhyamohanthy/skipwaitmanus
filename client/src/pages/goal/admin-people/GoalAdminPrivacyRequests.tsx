@@ -15,7 +15,7 @@
 // is exactly as before.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ERASURE_COMPLETION_ENABLED, ERASURE_FAILURE_COPY, erasureCompletionResponseSchema, erasureStepViews, parseErasureResolution, type ErasureCompletionResponse, type ErasureLog, type ErasureStepState } from "@shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, ERASURE_FAILURE_COPY, erasureCompletionResponseSchema, erasureStepViews, parseErasureResolution, privacyDeclineRequestSchema, privacyReviewResponseSchema, type ErasureCompletionResponse, type ErasureLog, type ErasureStepState } from "@shared/privacyErasure";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
@@ -26,7 +26,8 @@ import type { GoalStatusValue } from "@/components/goal/GoalStatus";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { cn } from "@/lib/utils";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
-import { adminPeopleKeys, adminPeoplePaths, adminPeoplePost, asSentence, privacyRequestsResponseSchema, privacyReviewOutcome, privacyReviewResultSchema, privacyStatus, requestedOn, requesterLabelOf, rereadOrNull, stamp, type PrivacyRequestRow } from "./adminPeopleData";
+import { adminPeopleKeys, adminPeoplePaths, adminPeoplePost, asSentence, privacyRequestsResponseSchema, privacyReviewOutcome, privacyStatus, requestedOn, requesterLabelOf, rereadOrNull, stamp, type PrivacyRequestRow } from "./adminPeopleData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Act on people requests." } as const;
 const BODY = "Start deletion reviews deliberately. Completion is disabled until a real erasure workflow verifies every resource step and any approved retained-data exception.";
@@ -34,6 +35,9 @@ const BLOCKED = "Completion is blocked until a verified erasure workflow records
 const LOAD_FALLBACK = "We could not load privacy requests";
 const UPDATE_FALLBACK = "We could not update this request";
 const RECOVERED = "The review was started. Its confirmation was lost, so this page re-read the request.";
+const DECLINE_COPY = "Declining closes the request and leaves the account in place. The person can ask again later.";
+const DECLINE_FALLBACK = "We could not decline this request";
+const DECLINE_RECOVERED = "The request was declined. Its confirmation was lost, so this page re-read the request.";
 const ERASE_BODY = "Complete each reviewed deletion in one audited action. Every step is recorded; payment, refund and credit records stay, without the person's name or email.";
 const ERASE_REASON = "Completing runs every step in order and records each one. A step that fails keeps the request in review and can be retried.";
 const ERASE_FALLBACK = "We could not run this erasure";
@@ -81,7 +85,8 @@ function ErasureSteps({ log }: { log: ErasureLog | null }) {
   );
 }
 
-type Failure = { request: PrivacyRequestRow; message: string; outcome: "unchanged" | "unknown" };
+type ReviewAction = "in_review" | "declined";
+type Failure = { request: PrivacyRequestRow; message: string; outcome: "unchanged" | "unknown"; action: ReviewAction };
 
 function RequestQueue({ list, selectedId, loading, error, onRetry, onPick }: { list: PrivacyRequestRow[]; selectedId: number | null; loading: boolean; error: string; onRetry: () => void; onPick: (id: number) => void }) {
   return (
@@ -107,42 +112,53 @@ function RequestQueue({ list, selectedId, loading, error, onRetry, onPick }: { l
 }
 
 export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_COMPLETION_ENABLED }: { completionEnabled?: boolean } = {}) {
+  useGoalPageTitle("adminPrivacyRequests");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const queryClient = useQueryClient();
   const [selectedId, setSelectedId] = useState<number | null>(null);
   const [notes, setNotes] = useState<Record<number, string>>({});
   const [failed, setFailed] = useState<Failure | null>(null);
-  const [recovered, setRecovered] = useState<number | null>(null);
+  const [recovered, setRecovered] = useState<{ id: number; message: string } | null>(null);
   const [checking, setChecking] = useState(false);
   const [confirmed, setConfirmed] = useState<number | null>(null);
   const [eraseFailure, setEraseFailure] = useState<{ requestId: number; message: string } | null>(null);
 
   const readRequests = async () => (await adminRequest(adminPeoplePaths.privacyRequests, privacyRequestsResponseSchema, fetchToken, LOAD_FALLBACK)).requests;
   const requests = useQuery({ queryKey: adminPeopleKeys.privacyRequests, enabled: Boolean(isSignedIn), retry: adminRetry, queryFn: readRequests });
-  // Only the server's row says whether a failed call started the review.
-  const reconcile = async (request: PrivacyRequestRow, message: string) => {
+  // Only the server's row says whether a failed call started the review or declined the request.
+  const reconcile = async (request: PrivacyRequestRow, message: string, action: ReviewAction) => {
     const reread = await rereadOrNull(readRequests);
     if (reread) queryClient.setQueryData<PrivacyRequestRow[]>(adminPeopleKeys.privacyRequests, reread);
-    const outcome = privacyReviewOutcome(request, reread);
-    setRecovered(outcome === "saved" ? request.id : null);
-    setFailed(outcome === "saved" ? null : { request, message, outcome });
+    const outcome = privacyReviewOutcome(request, reread, action === "declined" ? "declined" : "in_review");
+    setRecovered(outcome === "saved" ? { id: request.id, message: action === "declined" ? DECLINE_RECOVERED : RECOVERED } : null);
+    setFailed(outcome === "saved" ? null : { request, message, outcome, action });
   };
   const review = useMutation({
-    // Same call, same body shape as the kit page: the note goes only when the
-    // admin typed one, so a recorded note never re-posts itself unnoticed.
-    mutationFn: async ({ request, resolution }: { request: PrivacyRequestRow; resolution: string | undefined }) =>
-      adminPeoplePost(`/api/admin/privacy-requests/${request.id}/review`, privacyReviewResultSchema, fetchToken, UPDATE_FALLBACK, { status: "in_review", resolution }),
+    // The review start keeps the kit page's exact call and body: the note goes only when the
+    // admin typed one, so a recorded note never re-posts itself unnoticed. A decline carries the
+    // required note validated by the shared contract (D-534).
+    mutationFn: async ({ request, action, resolution }: { request: PrivacyRequestRow; action: ReviewAction; resolution: string | undefined }) => {
+      let body: Record<string, unknown>;
+      if (action === "declined") {
+        const parsed = privacyDeclineRequestSchema.safeParse({ status: "declined", resolution: resolution ?? "" });
+        if (!parsed.success) throw new Error("Add a resolution note before declining this request.");
+        body = parsed.data;
+      } else {
+        body = { status: "in_review", resolution };
+      }
+      return adminPeoplePost(`/api/admin/privacy-requests/${request.id}/review`, privacyReviewResponseSchema, fetchToken, action === "declined" ? DECLINE_FALLBACK : UPDATE_FALLBACK, body);
+    },
     onSuccess: (result, { request }) => {
       queryClient.setQueryData<PrivacyRequestRow[]>(adminPeopleKeys.privacyRequests, rows => (rows ?? []).map(row => row.id === request.id ? { ...row, ...result.request } : row));
       setFailed(null);
       setRecovered(null);
     },
     // The access gate refuses before any write; any other failure is re-read first.
-    onError: async (error, { request }) => {
-      const message = error instanceof Error ? error.message : UPDATE_FALLBACK;
-      if (error instanceof AdminAccessError) { setRecovered(null); setFailed({ request, message, outcome: "unchanged" }); return; }
-      await reconcile(request, message);
+    onError: async (error, { request, action }) => {
+      const message = error instanceof Error ? error.message : action === "declined" ? DECLINE_FALLBACK : UPDATE_FALLBACK;
+      if (error instanceof AdminAccessError) { setRecovered(null); setFailed({ request, message, outcome: "unchanged", action }); return; }
+      await reconcile(request, message, action);
     },
   });
 
@@ -197,6 +213,8 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
   const recorded = parseErasureResolution(selected?.resolution);
   const note = selected ? notes[selected.id] ?? recorded.note : "";
   const typed = selected ? notes[selected.id] : undefined;
+  const declineNote = privacyDeclineRequestSchema.safeParse({ status: "declined", resolution: note });
+  const closed = Boolean(selected && (selected.status === "completed" || selected.status === "declined"));
   // Completion mode: the switch is on and this request is in review or already completed.
   const erasing = Boolean(completionEnabled && selected && (selected.status === "in_review" || selected.status === "completed"));
   const completed = selected?.status === "completed";
@@ -258,30 +276,43 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
                       className="mt-2 block min-h-24 w-full rounded-g-control border border-g-control-edge bg-g-surface p-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
                   </label>
                   <p className="mt-3 text-g-meta text-g-ink-2">{BLOCKED}</p>
+                  <p className="mt-1 text-g-meta text-g-ink-2">{DECLINE_COPY}</p>
                   {failure?.outcome === "unchanged" ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{`This request is unchanged — ${failure.message}`}</p> : null}
                   {failure?.outcome === "unknown" ? (
                     <div role="alert" className="mt-3">
-                      <p className="text-g-meta text-g-ink">{`We could not confirm whether this review started. ${asSentence(failure.message)} Check the request before you start it again.`}</p>
+                      <p className="text-g-meta text-g-ink">{failure.action === "declined"
+                        ? `We could not confirm whether this request was declined. ${asSentence(failure.message)} Check the request before you try again.`
+                        : `We could not confirm whether this review started. ${asSentence(failure.message)} Check the request before you start it again.`}</p>
                       <GoalButton size="sm" variant="outline" className="mt-2" busy={checking} busyLabel="Checking…"
-                        onClick={() => { setChecking(true); void reconcile(failure.request, failure.message).finally(() => setChecking(false)); }}>Check the request again</GoalButton>
+                        onClick={() => { setChecking(true); void reconcile(failure.request, failure.message, failure.action).finally(() => setChecking(false)); }}>Check the request again</GoalButton>
                     </div>
                   ) : null}
-                  {recovered === selected.id ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">{RECOVERED}</p> : null}
+                  {recovered?.id === selected.id ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">{recovered.message}</p> : null}
                 </>
               ) : null}
               {queueEmpty && !selected ? (
                 <GoalButton variant="primary" className="mt-4" busy={requests.isFetching} busyLabel="Reloading…" onClick={() => { void requests.refetch(); }}>Reload the queue</GoalButton>
               ) : (
-              <GoalButton
-                variant="primary"
-                className="mt-4"
-                busy={review.isPending}
-                busyLabel="Starting…"
-                disabledReason={selected ? undefined : "Choose a request first"}
-                onClick={() => { if (selected && !review.isPending) review.mutate({ request: selected, resolution: typed || undefined }); }}
-              >
-                {selected ? "Start review" : "Choose a request"}
-              </GoalButton>
+              <div className="mt-4 flex flex-wrap items-center gap-2">
+                <GoalButton
+                  variant="primary"
+                  busy={review.isPending && review.variables?.action === "in_review"}
+                  busyLabel="Starting…"
+                  disabledReason={!selected ? "Choose a request first" : review.isPending && review.variables?.action !== "in_review" ? "Wait for this request to finish" : undefined}
+                  onClick={() => { if (selected && !review.isPending) review.mutate({ request: selected, action: "in_review", resolution: typed || undefined }); }}
+                >
+                  {selected ? "Start review" : "Choose a request"}
+                </GoalButton>
+                <GoalButton
+                  variant="outline"
+                  busy={review.isPending && review.variables?.action === "declined"}
+                  busyLabel="Declining…"
+                  disabledReason={!selected ? "Choose a request first" : closed ? "This request is already closed" : !declineNote.success ? "Add a resolution note before declining" : review.isPending && review.variables?.action !== "declined" ? "Wait for this request to finish" : undefined}
+                  onClick={() => { if (selected && !closed && declineNote.success && !review.isPending) review.mutate({ request: selected, action: "declined", resolution: declineNote.data.resolution }); }}
+                >
+                  Decline request
+                </GoalButton>
+              </div>
               )}
             </GoalNextStep>
             )}
