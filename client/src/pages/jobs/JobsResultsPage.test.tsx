@@ -73,7 +73,7 @@ describe("catalog jobs goal page", () => {
     expect(within(list).getAllByRole("button")).toHaveLength(2);
     expect(within(list).getByRole("button", { name: /^Details for Platform Engineer/ }).getAttribute("aria-current")).toBe("true");
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
-    // D-561 (#3031): the detail title is the link to the original posting; no separate careers-site link.
+    // D-562 (#3031): the detail title is the link to the original posting; no separate careers-site link.
     const posting = within(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).getByRole("link", { name: "Platform Engineer 1" });
     expect(posting.getAttribute("href")).toBe(resultJob().applyUrl);
     expect(posting.getAttribute("target")).toBe("_blank");

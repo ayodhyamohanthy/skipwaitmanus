@@ -143,7 +143,7 @@ describe("jobs-results viewport layout regressions", () => {
     expect(dock.className).toContain("safe-area-inset-bottom");
     expect(dialog.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     expect(within(scroll).getByRole("heading", { name: longTitle })).toBeTruthy();
-    // D-561 (#3031): the title is the posting link; no separate careers-site link.
+    // D-562 (#3031): the title is the posting link; no separate careers-site link.
     expect(within(dialog).getByRole("link", { name: longTitle }).getAttribute("rel")).toBe("noopener noreferrer");
     expect(within(dialog).queryByRole("link", { name: /careers site/ })).toBeNull();
   });

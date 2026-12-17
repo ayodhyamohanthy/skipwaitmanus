@@ -4,7 +4,7 @@ import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsR
 import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
 
 /**
- * Each result's title opens the original posting (D-561, owner, Dec 17 2026, issue 3031); the in-app detail
+ * Each result's title opens the original posting (D-562, owner, Dec 17 2026, issue 3031); the in-app detail
  * panel, with its summary, full description and the referral step, opens from the row's "Details" button.
  * Selected keeps the goal list row's 2px ink bar and selected surface (GoalListRow, spec §4.5).
  */

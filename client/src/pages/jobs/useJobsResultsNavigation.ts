@@ -18,7 +18,7 @@ function writeUrl(search: string, replace = false) {
 }
 
 export function focusJobResult(id: number) {
-  // The row's Details button (D-561): the title is the posting link, so focus returns to the control that opened the panel.
+  // The row's Details button (D-562): the title is the posting link, so focus returns to the control that opened the panel.
   document.getElementById(`jobs-result-details-${id}`)?.focus({ preventScroll: true });
 }
 
