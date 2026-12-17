@@ -726,7 +726,7 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-561)
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-565)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
@@ -739,7 +739,7 @@ actor's canonical person and invite digests come only from the server; invite co
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. D-561: the viewer (every linked account) is
+email or resume identity appears in a circle response. D-565: the viewer (every linked account) is
 never counted in their own view and never shown a company where they hold a verified work email; no
 company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
 its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
@@ -770,8 +770,9 @@ moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`)
 and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
 `design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
 `GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
-robots.txt, and writes are strict, typed and `operationId`-idempotent. Canonical exact-SHA
-readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow the deploy.
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains merge `1e4dc8ee4`): public counts
+200 `no-store`, signed-out private 401, manual `referral-outcomes` Live QA run 50134516216 passed;
+the 24 h Sentry watch follows as monitoring.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 
