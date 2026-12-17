@@ -302,10 +302,11 @@ function CirclesHub() {
     } finally { setRotatingId(null); }
   };
 
+  const ownsCircle = summaries.some(entry => entry.circle.role === "owner");
   const nextStep = signedIn ? (
-    <GoalNextStep reason={summaries.length > 0
-      ? "Start another circle, or share a circle's invite link below."
-      : "Start a circle for your alumni, cohort, friends or laid-off team, then share its invite link. Or join one with a link below."}>
+    <GoalNextStep reason={summaries.length === 0
+      ? "Start a circle for your alumni, cohort, friends or laid-off team, then share its invite link. Or join one with a link below."
+      : ownsCircle ? "Start another circle, or share a circle's invite link below." : "Start another circle, or see your circles' aggregate coverage below."}>
       <form className="mt-4 grid gap-4" onSubmit={event => { void onCreate(event); }}>
         <GoalField label="Circle name" htmlFor="circle-name">
           <GoalTextInput id="circle-name" value={name} maxLength={80} autoComplete="off" onChange={event => { setName(event.target.value); if (createError) setCreateError(""); }} />
