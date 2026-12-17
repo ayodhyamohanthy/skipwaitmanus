@@ -60,4 +60,4 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
 ## Status
 
 - 16 Dec 2026: registered by CEO review D-521 (Claude Code · 226f) under D-200; docs-only carrier.
-- PERF-explore-lcp: in progress — Claude Opus 5.5 · 6381 — 2026-12-17 — branch agent/queue/perf-explore-lcp.
+- PERF-explore-lcp: in progress — Claude Opus 5.5 · 6381 — 2026-12-17 — branch agent/queue/perf-explore-lcp — Explore.tsx lazy-loads `client/src/pages/explore/ExploreAskDrawer.tsx` (AskDrawer + useAskComposer) on first interaction; explore.html module preloads 39 → 20 (151,182 → 47,546 B), local 390 slow-4G LCP 3.48–3.58 s → 3.26–3.32 s with the same element; 7 Explore/AskDrawer suites pass, routePreload regression red without the change. Unverified: CI, signed-in live `/explore` LCP and the live composer.
