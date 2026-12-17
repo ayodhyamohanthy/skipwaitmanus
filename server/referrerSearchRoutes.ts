@@ -369,14 +369,20 @@ export function registerReferrerSearchRoutes(app: Express, deps: ReferrerSearchR
 
 // Exports for the scheduled job and tests.
 export const REFERRER_SEARCH_JOB_NAME = "referrer-search-weekly-note";
+export const REFERRER_SEARCH_EXPIRY_JOB_NAME = "referrer-search-expiry";
 
-export function createReferrerSearchWeeklyNoteJob(options: ReferrerSearchServiceOptions) {
-  return async (): Promise<{ processed: number; failed: number }> => runReferrerSearchWeeklyNote(options);
+/** Lazy production options for the scheduled jobs (the store connects per transaction; inert while off). */
+export function defaultReferrerSearchJobOptions(): ReferrerSearchServiceOptions {
+  return { store: createDrizzleReferrerSearchStore(getDb), cursorSecret: ENV.cookieSecret, enabled: () => REFERRER_SEARCH_ENABLED };
 }
 
-export function createReferrerSearchExpiryJob(options: ReferrerSearchServiceOptions) {
+export function createReferrerSearchWeeklyNoteJob(options?: ReferrerSearchServiceOptions) {
+  return async (): Promise<{ processed: number; failed: number }> => runReferrerSearchWeeklyNote(options ?? defaultReferrerSearchJobOptions());
+}
+
+export function createReferrerSearchExpiryJob(options?: ReferrerSearchServiceOptions) {
   return async (): Promise<{ processed: number; failed: number }> => {
-    try { return { processed: await expireDueReferrerSearchInterests(options), failed: 0 }; }
+    try { return { processed: await expireDueReferrerSearchInterests(options ?? defaultReferrerSearchJobOptions()), failed: 0 }; }
     catch (error) { captureServerError(error, { area: "referrer_search_expiry" }); return { processed: 0, failed: 1 }; }
   };
 }
