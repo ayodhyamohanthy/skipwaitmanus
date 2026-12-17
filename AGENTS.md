@@ -726,7 +726,7 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-548)
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-549)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
@@ -739,7 +739,7 @@ actor's canonical person and invite digests come only from the server; invite co
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. D-548: the viewer (every linked account) is
+email or resume identity appears in a circle response. D-549: the viewer (every linked account) is
 never counted in their own view and never shown a company where they hold a verified work email; no
 company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
 its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
