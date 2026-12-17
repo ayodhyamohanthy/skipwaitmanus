@@ -57,7 +57,13 @@ throwaway Git fixture:
 
 ## Status
 
-- todo — branch `agent/queue/picker-bug-issue-claim-reread` — synced to D-568. Registered by
-  `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1` under D-200/D-324 after the #3070
-  closed-claim race. No runtime, product, money, login, legal, schema or env change; reverting the
-  change is the rollback.
+- done — 964a0d156 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1 — 2026-12-18 — branch
+  agent/queue/picker-bug-issue-claim-reread, merged with origin/main fd262b9e0; synced to D-568 (D-569
+  read, unaffected). Red first: 3 failing before the fix in scripts/nextTaskBugIssues.test.ts (closed
+  issue claimed, relabelled issue claimed, unreadable re-read claimed); focused file 19 pass;
+  neighbour picker suites 250 pass. Gate: check 0 · token audit OK · migration lint OK · deploy
+  triggers OK · vitest 22710 passed / 59 skipped / 5 failed (3 macOS script-harness failures
+  reproduce on clean main; passwordReset + uploadRoutes pass in isolation) · build 0. Live: none
+  (picker script only, no deployed surface). Left out / follow-ups: none. Registered under
+  D-200/D-324 after the #3070 closed-claim race. No runtime, product, money, login, legal, schema or
+  env change; reverting the change is the rollback.
