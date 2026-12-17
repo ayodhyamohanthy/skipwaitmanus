@@ -187,7 +187,7 @@ describe("D-510 One Tap verification route", () => {
       { credential: "google-jwt", returnTo: "https://evil.example/x" },
       { resolverError: new GoogleOneTapIdentityError("link_required") },
     );
-    expect(new URL(res.body.redirectTo, "http://localhost").searchParams.get("returnTo")).toBe("/");
+    expect(new URL(res.body.redirectTo, "http://localhost").searchParams.get("returnTo")).toBe("/explore");
   });
 
   it("names the closed upstream failure in Sentry when the identity provider is unavailable", async () => {
