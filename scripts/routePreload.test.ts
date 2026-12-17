@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
-import { publicRoute } from "../shared/publicRoutes";
+import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
@@ -238,14 +238,17 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them a public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them an indexable public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
     });
-    for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(publicRoute(route), route).toBeFalsy();
+    // QUALITY-public-agent-read: /sign-in has an entry-side route entry now, but it is never listed
+    // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
+    const indexable = PUBLIC_ROUTES.map(route => route.route);
+    for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(indexable, route).not.toContain(route);
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {

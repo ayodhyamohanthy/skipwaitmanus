@@ -1,0 +1,328 @@
+{
+ "release": {
+  "web": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00",
+  "api": null,
+  "at": "2026-12-17T20:49:00.854Z"
+ },
+ "note": "local slow-4G (150 ms, 200 kbps, 4x CPU) through the sandbox egress proxy; pessimistic",
+ "timings": [
+  {
+   "route": "/",
+   "status": 200,
+   "lcpMs": 2352,
+   "commitMs": 5297
+  },
+  {
+   "route": "/explore",
+   "status": 200,
+   "lcpMs": 1720,
+   "commitMs": 4556
+  },
+  {
+   "route": "/explore/wipro",
+   "status": 200,
+   "lcpMs": 4904,
+   "commitMs": 7429
+  },
+  {
+   "route": "/p/qa-no-such-handle",
+   "status": 200,
+   "lcpMs": 6044,
+   "commitMs": 4984
+  },
+  {
+   "route": "/safety",
+   "status": 200,
+   "lcpMs": 4980,
+   "commitMs": 4982
+  },
+  {
+   "route": "/help",
+   "status": 200,
+   "lcpMs": 4936,
+   "commitMs": 4956
+  },
+  {
+   "route": "/sign-in",
+   "status": 200,
+   "lcpMs": 4344,
+   "commitMs": 4367
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "status": 200,
+   "lcpMs": 4248,
+   "commitMs": 4252
+  },
+  {
+   "route": "/report",
+   "status": 200,
+   "lcpMs": 4864,
+   "commitMs": 4872
+  },
+  {
+   "route": "/for-companies",
+   "status": 200,
+   "lcpMs": 4828,
+   "commitMs": 4841
+  },
+  {
+   "route": "/app-states",
+   "status": 200,
+   "lcpMs": 4476,
+   "commitMs": 4492
+  },
+  {
+   "route": "/emails",
+   "status": 200,
+   "lcpMs": 4532,
+   "commitMs": 4527
+  },
+  {
+   "route": "/developers",
+   "status": 200,
+   "lcpMs": 4464,
+   "commitMs": 4475
+  },
+  {
+   "route": "/forgot-password",
+   "status": 200,
+   "lcpMs": 4240,
+   "commitMs": 4229
+  },
+  {
+   "route": "/reset-password",
+   "status": 200,
+   "lcpMs": 4576,
+   "commitMs": 4598
+  },
+  {
+   "route": "/refer",
+   "status": 200,
+   "lcpMs": 4292,
+   "commitMs": 4305
+  },
+  {
+   "route": "/privacy",
+   "status": 200,
+   "lcpMs": 1688,
+   "commitMs": 4365
+  },
+  {
+   "route": "/terms",
+   "status": 200,
+   "lcpMs": 1508,
+   "commitMs": 4133
+  },
+  {
+   "route": "/refunds",
+   "status": 200,
+   "lcpMs": 1588,
+   "commitMs": 4033
+  },
+  {
+   "route": "/shipping",
+   "status": 200,
+   "lcpMs": 1628,
+   "commitMs": 4265
+  },
+  {
+   "route": "/cancellations",
+   "status": 200,
+   "lcpMs": 4076,
+   "commitMs": 4091
+  },
+  {
+   "route": "/about",
+   "status": 200,
+   "lcpMs": 1516,
+   "commitMs": 4152
+  },
+  {
+   "route": "/contact",
+   "status": 200,
+   "lcpMs": 4596,
+   "commitMs": 4618
+  },
+  {
+   "route": "/pricing",
+   "status": 200,
+   "lcpMs": 1544,
+   "commitMs": 5036
+  },
+  {
+   "route": "/support",
+   "status": 200,
+   "lcpMs": 1548,
+   "commitMs": 4264
+  },
+  {
+   "route": "/status",
+   "status": 200,
+   "lcpMs": 1856,
+   "commitMs": 2184
+  },
+  {
+   "route": "/guidelines",
+   "status": 200,
+   "lcpMs": 4204,
+   "commitMs": 4213
+  },
+  {
+   "route": "/job-referral-platforms",
+   "status": 200,
+   "lcpMs": 1500,
+   "commitMs": 4051
+  },
+  {
+   "route": "/what-is-skipwait",
+   "status": 200,
+   "lcpMs": 1500,
+   "commitMs": 4113
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "status": 200,
+   "lcpMs": 4072,
+   "commitMs": 4082
+  },
+  {
+   "route": "/how-to-apply-for-jobs",
+   "status": 200,
+   "lcpMs": 3924,
+   "commitMs": 3942
+  },
+  {
+   "route": "/job-applying-platforms",
+   "status": 200,
+   "lcpMs": 1540,
+   "commitMs": 4142
+  },
+  {
+   "route": "/for-employees",
+   "status": 200,
+   "lcpMs": 4108,
+   "commitMs": 4124
+  },
+  {
+   "route": "/choosing-a-job-referral-platform",
+   "status": 200,
+   "lcpMs": 1492,
+   "commitMs": 4084
+  },
+  {
+   "route": "/how-employees-refer-candidates",
+   "status": 200,
+   "lcpMs": 1532,
+   "commitMs": 4175
+  },
+  {
+   "route": "/referral-request-message-template",
+   "status": 200,
+   "lcpMs": 1456,
+   "commitMs": 3992
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "status": 200,
+   "lcpMs": 4252,
+   "commitMs": 4250
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "status": 200,
+   "lcpMs": 4380,
+   "commitMs": 4387
+  },
+  {
+   "route": "/linkedin-referral-message-examples",
+   "status": 200,
+   "lcpMs": 1556,
+   "commitMs": 4162
+  },
+  {
+   "route": "/referral-vs-cold-application",
+   "status": 200,
+   "lcpMs": 1576,
+   "commitMs": 4144
+  },
+  {
+   "route": "/job-referral-platform-india",
+   "status": 200,
+   "lcpMs": 1496,
+   "commitMs": 4129
+  },
+  {
+   "route": "/es",
+   "status": 200,
+   "lcpMs": 2316,
+   "commitMs": 5236
+  },
+  {
+   "route": "/pt-br",
+   "status": 200,
+   "lcpMs": 2488,
+   "commitMs": 5152
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "status": 200,
+   "lcpMs": 4028,
+   "commitMs": 4015
+  },
+  {
+   "route": "/hi/job-referral-platform",
+   "status": 200,
+   "lcpMs": 1540,
+   "commitMs": 4293
+  },
+  {
+   "route": "/es/como-pedir-un-referido",
+   "status": 200,
+   "lcpMs": 1592,
+   "commitMs": 4369
+  },
+  {
+   "route": "/es/elegir-plataforma-de-referidos",
+   "status": 200,
+   "lcpMs": 1592,
+   "commitMs": 4166
+  },
+  {
+   "route": "/pt-br/como-pedir-uma-indicacao",
+   "status": 200,
+   "lcpMs": 1472,
+   "commitMs": 4241
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "status": 200,
+   "lcpMs": 4216,
+   "commitMs": 4260
+  },
+  {
+   "route": "/how-it-works",
+   "status": 200,
+   "lcpMs": 1664,
+   "commitMs": 4463
+  },
+  {
+   "route": "/offline",
+   "status": 200,
+   "lcpMs": 4716,
+   "commitMs": 4712
+  },
+  {
+   "route": "/wall",
+   "status": 200,
+   "lcpMs": 4664,
+   "commitMs": 4696
+  },
+  {
+   "route": "/jobs",
+   "status": 200,
+   "lcpMs": 1628,
+   "commitMs": 4439
+  }
+ ]
+}

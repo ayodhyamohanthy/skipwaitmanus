@@ -112,6 +112,7 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     // D-538: the released first-request sheet asks once; this fixture is already verified/not eligible.
     if (url.pathname === "/api/account/both-roles-prompt" && method === "GET") return json(200, { show: false });
     if (url.pathname === "/api/companies") return json(200, { companies: [WIPRO], openCount: 1 });
+    if (url.pathname === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (url.pathname === "/api/companies/wipro") return json(200, { company: WIPRO });
     if (url.pathname === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
     if (url.pathname === "/api/company-referrals/quote") return json(200, { level: 1, cost: 1, totalAvailable: 4, shortfall: 0 });
@@ -125,6 +126,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/work-items") return json(200, { items: [] });
     if (url.pathname === "/api/account/signup-language" && method === "POST") return route.fulfill({ status: 204, body: "" });
     if (url.pathname.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 4 } });
+    // OFFER-early-bird-release (D-474): the released Claim offer check reads the banded offer; off here.
+    if (url.pathname === "/api/chargebee/banded/offer") return json(200, { onSale: false });
     if (url.pathname === "/api/profile/setup") return json(200, SETUP);
     if (url.pathname === "/api/ask-drafts") return json(200, method === "GET" ? { draft: null } : method === "PUT" ? { draft: { updatedAt: "x" } } : { ok: true });
     if (url.pathname === "/api/company-response-time") return json(200, { version: 1, windowDays: 90, state: "insufficient" });
@@ -133,6 +136,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/account/preferences") return json(200, { preferences: { timeZone: "UTC", dateFormat: "mdy", language: "en" } });
     if (url.pathname === "/api/auth/passkey/availability") return json(200, { available: false });
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
+    // CIRCLE-release (D-565): the composer's circle coverage reads the seeker's circles; this seeker is in none.
+    if (url.pathname === "/api/circles" && method === "GET") return json(200, { circles: [] });
     state.unmocked.push(`${method} ${url.pathname}`);
     return json(404, { error: "Fixture route not provided" });
   });

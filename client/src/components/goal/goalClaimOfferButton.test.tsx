@@ -44,9 +44,12 @@ function PaidPlanProbe({
 }
 
 describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
-  it("stays dark behind EARLY_BIRD_OFFER_ENABLED by default", () => {
-    expect(EARLY_BIRD_OFFER_ENABLED).toBe(false);
-    render(<GoalClaimOfferButton />);
+  it("shows on release behind EARLY_BIRD_OFFER_ENABLED and stays hidden when the switch is off", () => {
+    expect(EARLY_BIRD_OFFER_ENABLED).toBe(true);
+    const live = render(<GoalClaimOfferButton />);
+    expect(screen.getByTestId("goal-claim-offer-button")).toBeTruthy();
+    live.unmount();
+    render(<GoalClaimOfferButton enabled={false} />);
     expect(screen.queryByTestId("goal-claim-offer-button")).toBeNull();
   });
 

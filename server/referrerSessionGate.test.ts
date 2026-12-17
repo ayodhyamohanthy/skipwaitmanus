@@ -138,12 +138,12 @@ describe("D-408 work-email passkey sessions", () => {
     expect(getProfile).toHaveBeenCalledWith(7);
   });
 
-  it("refuses while the flag is off without reading passkey eligibility", async () => {
+  it("keeps the released switch on even when the retired test override says false", async () => {
     const { app, getAccountByOpenId, getProfile } = passkeyHarness();
     vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "false");
-    expect((await request(app).get("/api/company-referrals/inbox")).status).toBe(403);
-    expect(getAccountByOpenId).not.toHaveBeenCalled();
-    expect(getProfile).not.toHaveBeenCalled();
+    expect((await request(app).get("/api/company-referrals/inbox")).status).toBe(200);
+    expect(getAccountByOpenId).toHaveBeenCalledWith(alias);
+    expect(getProfile).toHaveBeenCalledWith(7);
   });
 
   it.each([null, new Date(nowMs + 1), new Date(nowMs - 30 * 86_400_000)])("refuses absent, future and expired work-email proof %j", async workEmailVerifiedAt => {

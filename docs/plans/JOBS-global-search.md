@@ -197,7 +197,7 @@ Requirements:
 
 Any pasted link gives an answer:
 
-1. **Exact catalog match** (on the canonical apply URL): that job.
+1. **Exact catalog match** (on the canonical apply URL): that job. An Ashby or Lever job has a posting page (`/<board>/<job>`) and an application form (`/application` on Ashby, `/apply` on Lever); the catalog stores the posting page, so the title opens the full description (issue #3054, D-562), and a pasted link in either form finds the job, including a row still holding the form until its next hourly sync (`jobApplyUrlCounterpart` in `shared/jobLinkHosts.ts`).
 2. **A permitted board's job URL that is not in the catalog**: read that one job and queue its board for jobs-index admission.
 3. **A page on the company's own domain carrying `JobPosting`**: that job.
 4. **A host we may not read** (LinkedIn, Indeed, Naukri, Glassdoor, Workday, SmartRecruiters and others): read nothing from it. Resolve the company only from the link text where it is unambiguous (for example `<company>.wd5.myworkdayjobs.com`), then show that company's page with its careers link and request button.

@@ -1,9 +1,10 @@
 import type { ReactNode } from "react";
 import { Link } from "wouter";
 import { companySeoLookupSchema, type CompanySeoDocument } from "@shared/companySeo";
-import { GoalAppShell, GoalButton, GoalEmptyState, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
+import { GoalAppShell, GoalButton, GoalEmptyState, useOnlineStatus } from "@/components/goal";
 import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";
 import { useCompanySeo, useCompanySeoMetadata } from "@/lib/companySeo";
+import { CompanyPageSkeleton } from "./CompanyPageSkeleton";
 
 export type DirectorySeoDocument = Exclude<CompanySeoDocument, { state: "not_found" }>;
 interface Props {
@@ -39,11 +40,11 @@ function DirectoryDoor({ slug, renderPage }: Props) {
 
 function DirectoryProblem({ notFound = false, pending = false, retry }: { notFound?: boolean; pending?: boolean; retry?: () => void }) {
   const online = useOnlineStatus();
+  if (!notFound && pending && online) return <GoalAppShell active="find" pageTitle="Find a referral"><CompanyPageSkeleton /></GoalAppShell>;
   return <GoalAppShell active="find" pageTitle="Find a referral">
     <div className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6">
       <Link href="/explore" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline">All companies</Link>
       {notFound ? <GoalEmptyState className="px-0" title="This door doesn’t lead anywhere." body="The company may have moved, or the link was mistyped." />
-        : pending && online ? <div role="status" aria-label="Loading company" className="mt-6"><GoalSkeletonRows density="company" count={3} /></div>
         : <div role="alert" className="mt-6">
           <h1 className="text-g-heading text-g-ink">We couldn’t confirm this company’s current jobs.</h1>
           <p className="mt-2 text-g-body text-g-ink-2">{online ? "Try again or search for another company." : "You’re offline. Connect to check current jobs, or return to search."}</p>

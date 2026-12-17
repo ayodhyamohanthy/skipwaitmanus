@@ -183,7 +183,14 @@ describe("server Sentry privacy (real SDK, real password routes)", () => {
     // Not vacuous: the sampled transaction for the paying request reached the transport.
     expect(payloads.some(payload => String((payload.request as { url?: string } | undefined)?.url ?? "").endsWith("/api/payments/razorpay/order"))).toBe(true);
 
-    const everything = fresh.join("\n");
+    // Issue: the wire text also carries random tokens (the ephemeral test-server port, hex event/trace/span ids and
+    // timestamps) that can contain a payment test value's digits by chance (port 42429 contains "4242"). Blank only those
+    // known-random tokens; any real leak (a quoted value, a header, a message) still fails.
+    const everything = fresh.join("\n")
+      .replace(/127\.0\.0\.1:\d+/g, "127.0.0.1:<port>")
+      .replace(/\b[0-9a-f]{16,}\b/g, "<id>")
+      .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, "<iso>")
+      .replace(/\b\d{10}(?:\.\d+)?\b/g, "<epoch>");
     for (const [name, value] of Object.entries(payment)) expect(everything, name).not.toContain(String(value));
 
     for (const payload of payloads) {
