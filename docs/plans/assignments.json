@@ -23938,8 +23938,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
-      "syncedTo": "D-553",
-      "status": "todo",
+      "syncedTo": "D-566",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "priority": "P1",
@@ -23956,7 +23956,7 @@
         "docs/plans/DESK-strategy.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Copy only, inside D-323 positioning and D-153 writing rules: no payout, no employer endorsement, no promise of a yes; legal text untouched; founder outreach script in GROWTH_STRATEGY leads with the desk pitch."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Copy only, inside D-323 positioning and D-153 writing rules: no payout, no employer endorsement, no promise of a yes; legal text untouched; founder outreach script in GROWTH_STRATEGY leads with the desk pitch. Built by DeepSeek V4.1 Flash · b574 (2026-12-18): one shared REFERRAL_DESK_PITCH in shared/referralDesk.ts leads /refer (h1; policy question, five points and sign-in unchanged), /referrer and /referrer/impact h1, referrer home and setup goal line, the DM kit heading and the docs/GROWTH_STRATEGY.md founder outreach hook; pinned by shared/referralDesk.test.ts and surface tests; required CI and live check follow."
     },
     {
       "row": "ROADMAP",
