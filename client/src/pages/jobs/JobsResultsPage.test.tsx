@@ -10,7 +10,7 @@ import JobsResultsPage, { GOAL_PAGE, jobsAlertFilters } from "./JobsResultsPage"
 import { fixtureJobs, jsonResponse, resultJob, resultPage } from "./jobsResults.fixtures";
 
 const { go, openSignIn, auth, alertsFlag } = vi.hoisted(() => ({ go: vi.fn(), openSignIn: vi.fn(), auth: { isSignedIn: false }, alertsFlag: { on: false } }));
-// ALERTS-ui: the digest switch is read live so one file covers the false rollback and the released on value.
+// ALERTS-ui: the digest switch is read live so one file covers off (the shipped value) and on.
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
   get ALERTS_DIGEST_ENABLED() { return alertsFlag.on; },

@@ -53,7 +53,7 @@ MOVED_SURFACES.add("pages/ShareTarget.tsx");
 // MOBILE-install (D-435 (2)): the one-time install sheet, new and goal-native (behind MOBILE_INSTALL_PROMPT).
 MOVED_SURFACES.add("components/install/InstallPrompt.tsx");
 // ALERTS-ui (D-455, D-475): saved job searches on /alerts and the "Alert me" offer on job-title results, new and goal-native,
-// mounted only by the goal /alerts page and the moved Explore and /jobs results; ALERTS_DIGEST_ENABLED is released true (false is the rollback).
+// mounted only by the goal /alerts page and the moved Explore and /jobs results; switch ALERTS_DIGEST_ENABLED off.
 MOVED_SURFACES.add("components/alerts/SavedJobAlerts.tsx");
 MOVED_SURFACES.add("pages/explore/SaveSearchAlertButton.tsx");
 // SEARCH-worldwide-company-jobs (D-423/D-424): a worldwide company's careers-board jobs with filters, new and
