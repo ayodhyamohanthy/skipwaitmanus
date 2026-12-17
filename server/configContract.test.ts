@@ -79,6 +79,42 @@ it("seeker Skippy release opens the assistant to every signed-in account and kee
   expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_USER_IDS");
 });
 
+// D-099-bonus-release (D-099, D-374, D-538): production turns the sourced referral-programme fact on
+// through the reviewed release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for
+// the web). Both readers accept only the exact string "true"; local examples stay blank so a fresh
+// clone is off, and the off path stays covered by the `enabled` seam in referralBonusRoutes.test.ts.
+it("bonus release turns both production switches on and keeps the local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^BONUS_PAGES_ENABLED=$/m);
+  expect(example).toMatch(/^VITE_BONUS_PAGES=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"BONUS_PAGES_ENABLED"\s*:\s*"true"/);
+  const pages = readFileSync(join(ROOT, ".github/workflows/deploy-pages.yml"), "utf8");
+  const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
+  expect(build).toMatch(/^\s+VITE_BONUS_PAGES:\s+"true"$/m);
+  // The server key reaches the container; the web key is a build input only and never a Worker secret.
+  expect(workerPassthroughKeys()).toContain("BONUS_PAGES_ENABLED");
+  expect(workerPassthroughKeys()).not.toContain("VITE_BONUS_PAGES");
+});
+
+// D-374 (owner, Nov 21: "Drop the bonus lead"): switching the fact on adds no public bonus page.
+// /bonuses and /bonuses/:slug stay unknown routes (Pages answers 404), no sitemap names a bonus
+// page, and the only client route is the administrator's /admin/bonuses.
+it("bonus release keeps /bonuses a 404 and out of every sitemap (D-374)", async () => {
+  const { isKnownRoute } = await import("../functions/_middleware");
+  expect(isKnownRoute("/bonuses")).toBe(false);
+  expect(isKnownRoute("/bonuses/example-works")).toBe(false);
+  expect(isKnownRoute("/admin/bonuses")).toBe(true);
+  expect(isKnownRoute("/explore/example-works")).toBe(true);
+  const app = readFileSync(join(ROOT, "client/src/App.tsx"), "utf8");
+  const bonusRoutes = [...app.matchAll(/<Route\s+path="([^"]*bonus[^"]*)"/gi)].map(match => match[1]);
+  expect(bonusRoutes).toEqual(["/admin/bonuses"]);
+  for (const sitemap of ["server/sitemapRoutes.ts", "functions/sitemap.xml.ts"]) {
+    expect(readFileSync(join(ROOT, sitemap), "utf8"), sitemap).not.toMatch(/bonus/i);
+  }
+});
+
 it("demo test billing defaults off and reaches the server through the Worker", () => {
   expect(readFileSync(join(ROOT, ".env.example"), "utf8")).toMatch(/^DEMO_TEST_BILLING_ENABLED=false$/m);
   expect(workerPassthroughKeys()).toContain("DEMO_TEST_BILLING_ENABLED");
