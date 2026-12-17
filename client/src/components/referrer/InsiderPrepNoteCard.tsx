@@ -5,7 +5,7 @@
 // Nothing here is a primary black commit, changes request state or invents promises. Hidden
 // behind INSIDER_PREP_NOTE_ENABLED until its release proof passes.
 import { useState, type FormEvent } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { QueryClient, QueryClientProvider, useQuery } from "@tanstack/react-query";
 import { GoalButton, GoalField, GoalFieldError, GoalTextInput } from "@/components/goal";
 import { readApiJson } from "@/lib/apiResponse";
 import {
@@ -51,7 +51,12 @@ async function fetchPrepNote(requestId: number): Promise<CardState> {
   return { note: parsed.data.note };
 }
 
-export function InsiderPrepNoteCard({ requestId }: { requestId: number }) {
+export function InsiderPrepNoteCard(props: { requestId: number }) {
+  const [client] = useState(() => new QueryClient({ defaultOptions: { queries: { retry: false } } }));
+  return <QueryClientProvider client={client}><InsiderPrepNoteCardBody {...props} /></QueryClientProvider>;
+}
+
+function InsiderPrepNoteCardBody({ requestId }: { requestId: number }) {
   const enabled = INSIDER_PREP_NOTE_ENABLED && Number.isSafeInteger(requestId) && requestId > 0;
   const query = useQuery({ queryKey: ["insider-prep-note", requestId], queryFn: () => fetchPrepNote(requestId), enabled, retry: false, staleTime: 30_000 });
   const [firstScreenFocus, setFirstScreenFocus] = useState("");
