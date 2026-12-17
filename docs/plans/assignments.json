@@ -3796,8 +3796,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-552",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "REFER-endorsement-draft",
       "title": "A drafted endorsement note the referrer edits and copies after accepting",
@@ -3817,7 +3817,7 @@
         "shared/endorsementDraft.test.ts",
         "client/src/components/referrer/ReferralPacket.tsx"
       ],
-      "note": "Packet §2d (2). Template now, AI after OPS-ai-model-on."
+      "note": "Packet §2d (2). Template now, AI after OPS-ai-model-on. Done — Claude Code · ec9f, 17 Dec 2026, PR #3013 (code head 313c767af): shared/endorsementDraft.ts buildEndorsementDraft(packet) deterministic template from the accepted packet (relationship answer D-511, seeker's reasons as their words, job link, name, resume file name), null when malformed or nothing to draft from, ENDORSEMENT_DRAFT_MAX 1200, no fetch or AI call and no invented fact (D-323); ReferralPacket.tsx 'Your endorsement note' textarea prefilled, editable, copyable with live status, manual-copy recovery and journey_endorsement_draft_copied with no content, hidden with the packet off. 4 focused files / 65 tests, goal boundary 79 tests, pnpm check, token/migration/deploy audits, build; full vitest 22,277 passed / 59 skipped with 2 env-only git-hook-dir failures. No new switch, field, read or API."
     },
     {
       "id": "WARM-ui",
