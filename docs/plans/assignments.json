@@ -2653,7 +2653,21 @@
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
         "scripts/prerender-public-pages.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "functions/_middleware.ts",
+        "shared/statusPage.ts",
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/watchdogCore.test.ts",
+        "scripts/statusPage.test.ts",
+        "scripts/statusPageFunction.test.ts",
+        "client/src/pages/status.test.tsx",
+        "wrangler.toml",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Packet B10. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
@@ -4986,7 +5000,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-538",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-device-native-release",
@@ -23042,6 +23056,28 @@
         "server/plansCatalogRoutes.test.ts"
       ],
       "note": "16 Dec: GET /api/plans/catalog answered 503 at 8.3s and 24.6s when Chargebee did not answer on a fresh container with no last-good round. The route now waits at most 5s, serves the last round it resolved, and warms one round at boot."
+    },
+    {
+      "id": "DEPLOY-api-catch-up",
+      "title": "A Deploy API run refused while main CI was cancelled or red ships by itself once a later main CI is green: a catch-up workflow dispatches Deploy API on main only when the live API is behind with API-path changes, never over a rollback or a real deploy failure (D-541)",
+      "row": "D-212",
+      "packet": "docs/plans/DEPLOY-api-catch-up.md",
+      "tier": 2,
+      "lane": "deploy-api-catch-up",
+      "branch": "agent/queue/deploy-api-catch-up",
+      "status": "todo",
+      "syncedTo": "D-541",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api-catch-up.yml",
+        "scripts/deployApiCatchUp.mjs",
+        "scripts/deployApiCatchUp.test.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/DEPLOY-api-catch-up.md",
+        "docs/SYSTEM_MAP.md"
+      ],
+      "note": "CTO ruling D-541 (D-434/D-447), the API twin of DEPLOY-web-catch-up (D-388). On Dec 17 Deploy API runs 49976961846 (6f47cb907) and 49981995052 (9791fb5e9) were refused because a later push cancelled their CI; the newer commits matched no API path, so no deploy followed and D-212 light 4 stayed red, holding every landing, until manual dispatches 49980532997 and 49984359988. Every Deploy API gate unchanged; the dispatch passes no inputs (never reset_reviewer_passwords); never overrides a rollback; deploy-api.yml is not edited. Lands on green required CI (D-370).",
+      "epic": "D-212"
     }
   ]
 }
