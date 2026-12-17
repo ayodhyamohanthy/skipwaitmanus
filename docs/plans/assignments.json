@@ -3878,9 +3878,9 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-553",
-      "status": "architect",
+      "packet": "docs/plans/WARM-sources.md",
+      "syncedTo": "D-554",
+      "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "WARM-sources",
       "title": "Who you already know: college and past-employer matches beside LinkedIn connections, on-device",
@@ -3891,15 +3891,48 @@
         "WARM-ui"
       ],
       "owns": [
-        "docs/plans/FIRSTVISIT-fixes.md",
-        "docs/plans/assignments.json",
-        "docs/DECISIONS.md",
-        "docs/KIT_V4_BUILD_PLAN.md",
-        "AGENTS.md"
+        "shared/warmSources.ts",
+        "shared/warmSources.test.ts",
+        "shared/warmPathFinder.ts",
+        "shared/warmPathFinder.test.ts",
+        "client/src/pages/goal/warm-paths/GoalWarmPaths.tsx",
+        "client/src/pages/goal/warm-paths/warmPathsData.ts",
+        "client/src/pages/goal/warm-paths/warmPaths.test.tsx",
+        "client/src/pages/goal/warm-paths/warmSources.test.tsx",
+        "docs/plans/WARM-sources.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/GOAL_UI_MIGRATION.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "Packet §2d (3). Architect: write the packet first.",
+      "note": "D-554, packet docs/plans/WARM-sources.md. Tier 1: on /warm-paths add optional on-device College list and Past-employer list CSV sources beside LinkedIn Connections.csv, browser memory only, honest source labels, behind WARM_SOURCES_ENABLED = false; red-first parser/merge/privacy/UI tests; release by WARM-sources-release.",
       "priority": "P1",
       "priorityBy": "D-553"
+    },
+    {
+      "id": "WARM-sources-release",
+      "title": "Release on-device college and past-employer warm-path sources: WARM_SOURCES_ENABLED = true after zero-network-leak proof, 1280/390/320 captures and axe clean scan",
+      "row": "ROADMAP",
+      "packet": "docs/plans/WARM-sources.md",
+      "tier": 1,
+      "lane": "warm-sources-release",
+      "branch": "agent/queue/warm-sources-release",
+      "status": "todo",
+      "syncedTo": "D-554",
+      "dependsOn": [
+        "WARM-sources"
+      ],
+      "epic": "FIRSTVISIT-fixes",
+      "owns": [
+        "shared/warmSources.ts",
+        "shared/warmSources.test.ts",
+        "design/goal-ui/captures/warm-sources/**",
+        "AGENTS.md",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/WARM-sources.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/WARM-sources.md. Flips WARM_SOURCES_ENABLED = true after Chromium zero-network-leak proof (each source and combined: 0 contact bytes in request URL/method/headers/body, storage or cookie), 1280/390/320 captures, 0 overflow/console errors/axe WCAG 2.2 AA findings, focused tests and required CI; false is the rollback; the 24 h Sentry watch follows as monitoring only (D-497)."
     },
     {
       "id": "OPS-ai-durable-caps",
