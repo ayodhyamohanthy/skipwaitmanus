@@ -28,7 +28,7 @@ const twoLanguages: LanguageRegistry.LanguageEntry[] = [
   { code: "en", endonym: "English", script: "Latn", dir: "ltr", reviewed: true },
   { code: "hi", endonym: "हिन्दी", script: "Deva", dir: "ltr", reviewed: true },
 ];
-const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) }));
+const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => ({ ok: true, status: 200, json: async () => ({}) }));
 const renderMenu = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } })}><AccountMenu /></QueryClientProvider>);
 const openMenu = async () => {
   fireEvent.pointerDown(screen.getByRole("button", { name: "Account menu" }), { button: 0, ctrlKey: false });
