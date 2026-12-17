@@ -27,7 +27,7 @@ import {
 /** The page's one h1 in the referrer's words. */
 export const GOAL_PAGE = { goalLine: "Share the roles your team is hiring for." } as const;
 
-export const DRIVE_CREATE_API_PATH = "/api/referral-drives";
+export const DRIVE_CREATE_API_PATH = "/api/drives";
 
 const TITLE_LIMIT = 180;
 const SUMMARY_LIMIT = 2000;
