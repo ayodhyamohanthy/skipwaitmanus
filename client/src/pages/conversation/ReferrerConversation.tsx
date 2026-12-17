@@ -29,6 +29,7 @@ import { ReferralPacket } from "@/components/referrer/ReferralPacket";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
@@ -344,6 +345,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             />
           ) : null}
         </div>
+
+        {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>

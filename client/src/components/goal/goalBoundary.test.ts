@@ -98,6 +98,10 @@ MOVED_SURFACES.add("pages/Appeal.tsx");
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
+// goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
+MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
+MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
