@@ -6400,7 +6400,7 @@
       "tier": 2,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2835-gsi-logger-line",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-546",
       "dependsOn": [
         "P0-2835-fedcm-console"
