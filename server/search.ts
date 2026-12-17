@@ -19,7 +19,7 @@ import { buildTitleFulltext } from "./jobTitleFulltext";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchJobLinkSchema, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
-import { canonicalJobApplyUrl, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { parseCareerPage } from "./jobSources/careerPage";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
@@ -696,10 +696,13 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
   return rowsFrom().where(and(...[eligibility, ...(placeFilter ? [placeFilter] : [])])).orderBy(...order).limit(limit);
 }
 
-const APPLY_URL_VARIANTS = 8;
+/** Raw spellings read per link: canonical, without and with a trailing slash, each with and without `www.`. */
+const APPLY_URL_SPELLINGS = 8;
+/** The pasted link and, for an Ashby or Lever job, its posting page or application form (issue #3054). */
+const APPLY_URL_VARIANTS = APPLY_URL_SPELLINGS * 2;
 
 /** Raw apply URL spellings that share one canonical form, so the exact lookup stays an indexed equality read. */
-function applyUrlQueryForms(canonicalUrl: string): string[] {
+function applyUrlSpellings(canonicalUrl: string): string[] {
   const forms = new Set<string>([canonicalUrl]);
   try {
     const url = new URL(canonicalUrl);
@@ -723,6 +726,17 @@ function applyUrlQueryForms(canonicalUrl: string): string[] {
       }
     }
   } catch { /* canonicalUrl is already a parsed URL */ }
+  return Array.from(forms).slice(0, APPLY_URL_SPELLINGS);
+}
+
+/**
+ * Every raw spelling of the pasted link and of its Ashby or Lever counterpart. The catalog stores the posting
+ * page, while a row synced before issue #3054 holds the application form until the next hourly sync, and a
+ * seeker may paste either one.
+ */
+function applyUrlQueryForms(canonicalUrl: string): string[] {
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  const forms = new Set([...applyUrlSpellings(canonicalUrl), ...(counterpart ? applyUrlSpellings(counterpart) : [])]);
   return Array.from(forms).slice(0, APPLY_URL_VARIANTS);
 }
 
@@ -753,7 +767,11 @@ async function findCatalogJobByApplyUrl(canonicalUrl: string): Promise<CatalogJo
     ))
     .orderBy(desc(catalogJobs.publishedAt), desc(catalogJobs.id))
     .limit(APPLY_URL_VARIANTS));
-  return createCatalogRowValidator().validate(rows).find(row => canonicalJobApplyUrl(row.applyUrl) === canonicalUrl);
+  const valid = createCatalogRowValidator().validate(rows);
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  // The row holding the exact pasted link wins; the same job's other page (posting or form) answers otherwise.
+  return valid.find(row => canonicalJobApplyUrl(row.applyUrl) === canonicalUrl)
+    ?? (counterpart ? valid.find(row => canonicalJobApplyUrl(row.applyUrl) === counterpart) : undefined);
 }
 
 /**

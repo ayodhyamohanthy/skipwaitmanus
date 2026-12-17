@@ -17,7 +17,7 @@ const MORE_LINKS = [
   { label: "Support", href: "/support" },
 ] as const;
 
-export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { variant: "rail" | "bar"; feedbackEnabled?: boolean }) {
+export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED, radarHref = null }: { variant: "rail" | "bar"; feedbackEnabled?: boolean; radarHref?: string | null }) {
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -62,6 +62,15 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
             variant === "rail" ? "left-0" : "right-0",
           )}
         >
+          {radarHref ? (
+            <a
+              role="menuitem"
+              href={radarHref}
+              className="flex h-11 items-center border-b border-g-hairline px-4 text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              My radar
+            </a>
+          ) : null}
           {variant === "bar" ? (
             <a
               role="menuitem"
