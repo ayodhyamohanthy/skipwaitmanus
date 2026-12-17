@@ -468,6 +468,42 @@ sha256 of its single-use notice token), `moderationAppeals` (one appeal per deci
 `moderationAppealAnswers` (one answer per appeal, with email delivery state). Additive only; no backfill;
 rollback retains the tables. Production apply, checksum, schema and readiness remain unverified.
 
+**0159 `work_email_recheck`** — AUTH-password-everyone (D-494, D-529), PR #2723, Dec 16 2026.
+`0159_work_email_recheck.sql` adds two nullable `profiles` columns (`workEmailConfirmSentAt`,
+`workEmailBouncedAt`), guarded and definition-refusing. That number is reserved by open PR #2723.
+
+**0160 `request_share_publications`** — SHARE-publication-migration (D-507 §3.1.3), `agent/queue/share-publication-migration`, Dec 16 2026.
+`0160_request_share_publications.sql` adds the one empty `requestSharePublications` table: `linkId`
+(`INT UNSIGNED` PK, FK to `requestShareLinks` `ON DELETE RESTRICT ON UPDATE RESTRICT`), `companyId`
+(`INT NOT NULL`, no FK to `companies`), `publicationDigest` (`CHAR(64)` ascii_bin, length check) and
+`createdAt` (`DATETIME(3)`). Complete read-only preflight refuses any incompatible existing definition
+before DDL; apply-twice and populated replay leave rows unchanged. SHA-256
+`5973c58b345c3df453b838f92afb90d4a772885525081cc78a6512042c2ee1f8`. Real MySQL 8.0.46 proof passes
+(11/11) and the CI migration gate runs 89 applied then 0 applied with only expected schema-drift warnings.
+0134 untouched, sharing off; production apply/checksum and schema/readiness remain unverified.
+
+**0161 `group_email_day_claim`** — GROUP-email-day-claim (D-522), `agent/queue/group-email-day-claim`, Dec 17 2026.
+`0161_group_email_day_claim.sql` adds one empty additive table, `groupPlanEmailDayClaims`, with primary key
+(`recipientKey`, `utcDay`) and an index on `utcDay`: `recipientKey` is `person:<canonicalPersonId>` or
+`email:<sha256 lowercase hex of the trimmed, lowercased address>`, and `utcDay` is the application-computed
+`YYYY-MM-DD` UTC day. It stores no token, body, address or marketing field, has no foreign key and no backfill;
+the nine 0128 tables are unchanged. Real-MySQL 8.0.46 proof in `e2e/group-email-day-claim-migration.e2e.ts`
+passes 5/5 locally (fresh apply, replay, 0128 preservation, exact shape, concurrent same-day race). Production
+apply, checksum, schema and readiness remain unverified.
+
+**0164 `reach_invite_arrivals`** — REACH-invite-migration (D-450 (5), D-532), `agent/queue/reach-invite-migration`, Dec 17 2026.
+`0164_reach_invite_arrivals.sql` adds two empty additive InnoDB/utf8mb4 tables with ASCII binary keys:
+`reachInviteArrivals` (one private canonical-person arrival event, primary key `canonicalPersonId` as the unique
+dedupe key, application-supplied `arrivedAt` DATETIME(3), channel/role/roleEvidence VARCHAR ASCII binary with paired
+CHECK, FK to `canonicalPeople` ON DELETE CASCADE, channel+arrivedAt and arrivedAt+person indexes for weekly counts and
+90-day retention) and `reachInviteChannelCoverage` (`channel` primary key, nullable `coveredFrom` coverage marker, no
+row/NULL means uncovered). No email, IP, query, token, free text, invitation metadata or per-person admin exposure;
+no backfill, emitter, runtime reader or switch; replay is `IF NOT EXISTS`. SHA-256
+`4e22224d9533896d38d8f8e76ff80f5ccf8ad0a3826ca9063050bc351a549a08`. Drizzle models and
+`server/schemaReconcile.ts` readiness match the migration; real-MySQL apply-twice proof in
+`e2e/reach-invite-migration.e2e.ts`. Production apply, checksum, schema/readiness and any runtime sender remain
+unverified.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).

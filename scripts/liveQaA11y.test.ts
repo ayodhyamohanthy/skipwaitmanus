@@ -111,7 +111,7 @@ describe("primary action names", () => {
   // and Playwright's includeHidden reads it into the name anyway (checked in Chromium with Playwright 1.63, #2064).
   type Control = { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean; shownText?: string; fullName?: string };
   function pageFor(controls: Control[]) {
-    const queries: { name?: string; includeHidden?: boolean }[] = [];
+    const queries: { name?: string | RegExp; includeHidden?: boolean }[] = [];
     return {
       queries,
       locator: () => ({
@@ -119,19 +119,20 @@ describe("primary action names", () => {
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
           evaluate: async () => ({ text: controls[index].text, shownText: controls[index].shownText ?? controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name?: string; exact?: boolean; includeHidden?: boolean }) => ({
+          and: (query: { role: string; name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({
             count: async () => {
               queries.push({ name: query.name, includeHidden: query.includeHidden });
               const control = controls[index];
               if (query.role !== control.role || control.hiddenFromTree && query.includeHidden !== true) return 0;
               if (query.name === undefined) return 1;
               const name = query.includeHidden ? control.fullName ?? control.accessibleName : control.accessibleName;
-              return query.exact && query.name === name ? 1 : 0;
+              const matches = query.name instanceof RegExp ? query.name.test(name) : query.name === name;
+              return matches ? 1 : 0;
             },
           }),
         }),
       }),
-      getByRole: (role: string, options: { name?: string; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
+      getByRole: (role: string, options: { name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
     };
   }
 
@@ -161,6 +162,26 @@ describe("primary action names", () => {
 
   it("still reports a mismatched primary behind an open sheet", async () => {
     const problems = await primaryNameProblems(pageFor([{ text: "Find your company", accessibleName: "Search", role: "button", hiddenFromTree: true }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("accepts an icon-only primary whose accessible name is non-empty (D-543 / #2541)", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("accepts an icon-only primary behind an open sheet by its own non-empty name", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button", hiddenFromTree: true }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports an icon-only primary with no accessible name", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "", shownText: "→", accessibleName: "", role: "button" }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("still reports visible words whose aria-label differs", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "Request a referral", shownText: "Request a referral", accessibleName: "Send request", role: "button" }]));
     expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
   });
 

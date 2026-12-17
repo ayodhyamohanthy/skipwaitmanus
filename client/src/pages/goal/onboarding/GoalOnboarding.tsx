@@ -7,12 +7,17 @@ import {
   completionPercent, emptyOnboarding, readiness, toSetupPatch, type LinkKind, type OnboardingState,
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
+import {
+  ResumeAutofillBanner, onboardingAutofillPatch, useResumeAutofillSuggestions,
+} from "@/components/onboarding/ResumeAutofillBanner";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const RESUME_HINT = "PDF, Word, PNG, JPEG, up to 10 MB";
 
 type Sync = "idle" | "loading" | "saving" | "saved" | "failed";
 
 export default function GoalOnboarding() {
+  useGoalPageTitle("onboarding");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [{ state, revision }, setDraft] = useState(() => ({ state: emptyOnboarding(), revision: 0 }));
   const [sync, setSync] = useState<Sync>(isSignedIn ? "loading" : "idle");
@@ -24,6 +29,10 @@ export default function GoalOnboarding() {
   const [uploading, setUploading] = useState(false);
   const [uploadError, setUploadError] = useState("");
   const [focus, setFocus] = useState<number | null>(null);
+  const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
+  const [autofillDismissed, setAutofillDismissed] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
+  const resumeAutofill = useResumeAutofillSuggestions(autofillDismissed ? null : autofillAttachment, getToken);
 
   const getTokenRef = useRef(getToken);
   getTokenRef.current = getToken;
@@ -102,7 +111,13 @@ export default function GoalOnboarding() {
     const invalid = validateResumeFile(file);
     if (invalid) { setUploadError(invalid); return; }
     setUploadError(""); setUploading(true);
-    try { patch({ resume: await uploadResume(file, getToken) }); }
+    try {
+      const doc = await uploadResume(file, getToken);
+      patch({ resume: doc });
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      setAutofillAttachment(/\.pdf$/i.test(doc.fileName) ? { id: doc.id, fileName: doc.fileName } : null);
+    }
     catch (reason) { setUploadError(reason instanceof Error ? reason.message : "We could not upload your resume"); }
     finally { setUploading(false); }
   };
@@ -112,6 +127,10 @@ export default function GoalOnboarding() {
   const firstOpen = items.findIndex(item => !item.done);
   const active = focus ?? firstOpen;
   const ready = firstOpen === -1 && focus === null;
+  const autofillSuggestions = resumeAutofill.state === "ready" ? resumeAutofill.suggestions : null;
+  const autofillPatch = autofillSuggestions ? onboardingAutofillPatch(state, autofillSuggestions) : null;
+  const showAutofill = autofillSuggestions !== null && !autofillDismissed
+    && (autofillApplied || (autofillPatch !== null && Object.keys(autofillPatch).length > 0));
 
   const status = !isSignedIn
     ? <>Not saved yet. Sign in to keep these answers.</>
@@ -143,7 +162,21 @@ export default function GoalOnboarding() {
           <span className="text-g-meta text-g-ink-3">{state.resume && !uploading ? "Uploaded. Tap to replace." : RESUME_HINT}</span>
         </label>
         {uploadError ? <p className="mt-2 text-g-meta text-g-crimson">{uploadError}</p> : null}
-        {state.resume && !uploading ? <button type="button" className="mt-2 text-g-meta text-g-ink underline underline-offset-[3px]" aria-label={`Remove ${state.resume.fileName}`} onClick={() => { patch({ resume: null }); setUploadError(""); }}>Remove</button> : null}
+        {state.resume && !uploading ? <button type="button" className="mt-2 text-g-meta text-g-ink underline underline-offset-[3px]" aria-label={`Remove ${state.resume.fileName}`} onClick={() => { patch({ resume: null }); setUploadError(""); setAutofillAttachment(null); setAutofillDismissed(false); setAutofillApplied(false); }}>Remove</button> : null}
+        {showAutofill && autofillSuggestions ? <ResumeAutofillBanner
+          fileName={autofillAttachment?.fileName}
+          suggestions={autofillSuggestions}
+          applied={autofillApplied}
+          appliedMessage="Added to Roles and Experience level. Edit them any time."
+          onApply={() => {
+            edit(current => {
+              const next = onboardingAutofillPatch(current, autofillSuggestions);
+              return Object.keys(next).length > 0 ? { ...current, ...next } : current;
+            });
+            setAutofillApplied(true);
+          }}
+          onDismiss={() => setAutofillDismissed(true)}
+        /> : null}
       </> : <div className="mt-4"><GoalButton variant="outline" onClick={() => openSignIn()}>Sign in to upload</GoalButton></div>}
       <p className="mt-3 text-g-meta text-g-ink-3">No resume yet? Done skips it. You can add it before your first ask.</p>
     </section>,

@@ -48,3 +48,4 @@ change safely: production serves the container's sitemap, so the fallback is not
 - No change to `robots.txt`, to the company pages, or to the single-job read (`/api/jobs/:id`) that keeps a shared
   link working.
 - No IndexNow ping from this work.
+- SEARCH-job-pages-pages: todo — Claude Code (cloud session) — 2026-12-17 — D-545: step 2 returns on a fresh row at P1 after the owner's Search Console showed 1,079 alternate-canonical pages and no indexable job; `/jobs/1-test` answers 404 live.

@@ -48,6 +48,8 @@ async function reconcile(rows: Fixture) {
   vi.resetModules();
   const calls: string[] = [];
   vi.doMock("./bandedSchemaValidation", () => ({ validateBandedSchema: async () => [] }));
+  // Feedback has its own exhaustive readiness suites; isolate the pre-existing contract from the shipped switch.
+  vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
   vi.doMock("./db", () => ({ getDb: async () => ({ execute: async (query: SQL) => {
     const text = dialect.sqlToQuery(query).sql; calls.push(text);
     const sessionRows = healthySessionRevocationRows(text);

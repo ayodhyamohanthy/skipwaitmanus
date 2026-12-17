@@ -12,6 +12,7 @@ import { usePersistFn } from "@/hooks/usePersistFn";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const LOAD_ERROR = "We could not load your alerts";
 const NETWORK_ERROR = "We could not reach skipwait.me. Check your connection and try again.";
@@ -34,6 +35,7 @@ function AlertRow({ item, busy, onOpen }: { item: NotificationItem; busy: boolea
 }
 
 export default function GoalAlerts() {
+  useGoalPageTitle("alerts");
   const [, go] = useLocation();
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);

@@ -12,9 +12,10 @@ import { dispatchReferralReviewDeliveries } from "./referralReviewDispatch";
 import type { jobs, User } from "../drizzle/schema";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
-import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
+import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
+import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
-import { ERASURE_COMPLETION_ENABLED } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
@@ -51,7 +52,8 @@ import { companyReferralRequestBodySchema } from "../shared/companyReferralReque
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
-import { previewBandedAskCost as defaultBandedAskQuote } from "./db";
+import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary } from "./db";
+import { SUPPLY_REWARD_V2_ENABLED, supplyRewardSummarySchema, type SupplyRewardSummary } from "../shared/supplyReward";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
@@ -188,7 +190,9 @@ export type PrivateReferralRouteDeps = {
   prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string }>>;
   claimReferralReviewDelivery?: (requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string)=>Promise<{id:number}|undefined>;
   completeReferralReviewDelivery?: (id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown"|"suppressed";providerMessageId?:string;error?:string})=>Promise<{recorded:boolean}>;
-  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number }>;
+  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; ask?: ReferrerReviewAskSummary }>;
+  /** FIRSTVISIT-seeker-email-steps (packet §2.4): default reads the one shared switch from the environment. */
+  emailStepsEnabled?: () => boolean;
   consumeReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<void>;
   sendReferrerReviewEmail?: (input: { to: string; companyDomain: string; reviewUrl: string; roleTitle?: string }) => Promise<{ sent: boolean; reason: string }>;
   saveReferrerSlackWebhook?: (userId: number, webhookUrl: string) => Promise<{ connected: boolean }>;
@@ -202,7 +206,7 @@ export type PrivateReferralRouteDeps = {
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
-  updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean }>;
+  updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean; jobSeekerId?: number | null; companyDomain?: string | null; roleTitle?: string | null }>;
   getApprovedReferralProgressStatus?: (userId: number, requestId: number) => Promise<{ status: ReferralStatus; referenceId?: string | null }>;
   listReferralConversation?: (userId: number, requestId: number) => Promise<Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>>;
   sendReferralConversationMessage?: (userId: number, requestId: number, body: string) => Promise<{ id: number }>;
@@ -240,9 +244,9 @@ export type PrivateReferralRouteDeps = {
   /** D-079: provider-truth card-validation re-read on the return path (webhook lag); fail-open, alerts inside. */
   reconcileCardValidation?: (userId: number) => Promise<unknown>;
   listCreditLedger?: (userId: number, role: "job_seeker" | "referrer", limit: number) => Promise<CreditLedgerEntry[]>;
+  /** D-473 §8.4: private aggregate supply-reward summary; 404 while SUPPLY_REWARD_V2_ENABLED is false. */
+  getSupplyRewardSummary?: (userId: number) => Promise<SupplyRewardSummary>;
   getOrCreatePersonalReferralInvite?: (userId: number) => Promise<{ inviteCode: string }>;
-  // D-155: locked until the account's first paid invoice; preferred over getOrCreatePersonalReferralInvite.
-  getPersonalReferralInviteState?: (userId: number) => Promise<{ status: "locked" } | { status: "unlocked"; inviteCode: string }>;
   claimPersonalReferralInvite?: (joinerUserId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<{ rewarded: boolean; tokenCount?: number; reason?: string }>;
   exportUserData?: (userId: number) => Promise<unknown>;
   requestDataExport?: (userId: number) => Promise<{ kind: "created" | "active" | "cooldown"; id: number; retryAfterSeconds?: number }>;
@@ -251,7 +255,7 @@ export type PrivateReferralRouteDeps = {
   listMyPrivacyRequests?: (userId: number) => Promise<unknown[]>;
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
-  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: { status: "in_review"; resolution?: string }) => Promise<unknown>;
+  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
@@ -295,6 +299,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   // switched off they refuse first — before identity, the block check, or any read or write.
   const referredActionsEnabled = deps.referredDeadlineEnabled ?? REFERRED_DEADLINE_ENABLED;
   const refuseReferredAction = (res: ExpressResponse) => res.status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+  const emailStepsOn = deps.emailStepsEnabled ?? defaultEmailStepsEnabled;
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input).catch(() => undefined); };
   // Authorization unavailability (P0-referral-access-availability): a block check
   // that cannot be established never reads as "not blocked". The surface answers
@@ -1152,6 +1157,18 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.json({ summary: slots && typeof summary === "object" ? { ...summary, slots } : summary });
     } catch { res.status(500).json({ error: "We could not load your referral credits" }); }
   });
+  // D-473 §8.4: the seeker's private supply-reward summary (aggregate counts only). While the release
+  // switch is off it answers 404 before identity or any read; every response is strict-schema checked.
+  app.get("/api/supply-rewards/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!SUPPLY_REWARD_V2_ENABLED) return res.status(404).json({ error: "Supply rewards are not available yet" });
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to view your referral rewards" });
+      const summary = await (deps.getSupplyRewardSummary ?? defaultSupplyRewardSummary)(identity.account.id);
+      res.json(supplyRewardSummarySchema.parse(summary));
+    } catch { res.status(500).json({ error: "We could not load your referral rewards" }); }
+  });
   // The caller's own credit ledger rows (kit credits panel): owner only, newest first, never cached.
   app.get("/api/credits/ledger", async (req, res) => {
     try {
@@ -1417,15 +1434,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch { res.status(500).type("html").send("<!doctype html><title>Share card unavailable</title>"); }
   });
   app.get("/api/personal-invites/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create your personal invite link" });
-      // D-155: the link unlocks after the first paid invoice; locked accounts
-      // get no invite row and a 200 with locked: true, never an error.
-      if (deps.getPersonalReferralInviteState) {
-        const state = await deps.getPersonalReferralInviteState(identity.account.id);
-        return res.json({ invite: state.status === "unlocked" ? { inviteCode: state.inviteCode } : null, locked: state.status === "locked" });
-      }
+      // FIRSTVISIT-invite-links (D-561): every signed-in account gets its attributed personal link.
+      // The D-194 paid-invoice issuance lock is gone; claim and reward rules are unchanged.
       if (!deps.getOrCreatePersonalReferralInvite) return res.status(503).json({ error: "Personal invites are not available yet" });
       const invite = await deps.getOrCreatePersonalReferralInvite(identity.account.id);
       res.json({ invite, locked: false });
@@ -1687,7 +1701,25 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason, ...(result.declineMessage !== undefined ? { declineMessage: result.declineMessage } : {}) });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This referral request can no longer be reviewed"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/verify your work email|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
-  app.get("/api/referrer-review-links/:linkToken", async (req,res)=>{try{const identity=await deps.resolveIdentity(req);const linkToken=req.params.linkToken;if(!identity)return res.status(401).json({error:"Sign in with your verified company email to use this private review link"});if(!isOpaqueReviewLinkToken(linkToken))return res.status(400).json({error:"This private review link is invalid"});if(!deps.resolveReferrerReviewEmailLink)return res.status(503).json({error:"Email review is unavailable right now"});const link=await deps.resolveReferrerReviewEmailLink(identity.account.id,linkToken);if(await isRequestBlocked(identity.account.id,link.requestId))return blockedThreadDeny(identity.account.id,link.requestId,res);res.set("Cache-Control","private, no-store");res.json({review:{ready:true,decisions:["approved","role_not_a_fit","cannot_support","timing"]}});}catch(error){if(error instanceof BlockCheckUnavailableError) return referralUnavailable(res);const message=error instanceof Error?error.message:"This private review link is unavailable";res.status(409).json({error:message});}});
+  app.get("/api/referrer-review-links/:linkToken", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      const linkToken = req.params.linkToken;
+      if (!identity) return res.status(401).json({ error: "Sign in with your verified company email to use this private review link" });
+      if (!isOpaqueReviewLinkToken(linkToken)) return res.status(400).json({ error: "This private review link is invalid" });
+      if (!deps.resolveReferrerReviewEmailLink) return res.status(503).json({ error: "Email review is unavailable right now" });
+      const link = await deps.resolveReferrerReviewEmailLink(identity.account.id, linkToken);
+      if (await isRequestBlocked(identity.account.id, link.requestId)) return blockedThreadDeny(identity.account.id, link.requestId, res);
+      // FIRSTVISIT-seeker-email-steps (§2.4): expose only the parsed allow-listed summary and only while on.
+      const ask = emailStepsOn() && link.ask ? referrerReviewAskSummarySchema.safeParse(link.ask) : null;
+      res.set("Cache-Control", "private, no-store");
+      res.json({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}) } });
+    } catch (error) {
+      if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
+      const message = error instanceof Error ? error.message : "This private review link is unavailable";
+      res.status(409).json({ error: message });
+    }
+  });
   app.post("/api/referrer-review-links/:linkToken/decision", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req); const linkToken = req.params.linkToken; const decision = req.body?.decision; const declineReason = req.body?.declineReason;
@@ -1726,7 +1758,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (referenceId === undefined || (referenceId !== null && status !== "intro_made")) return res.status(400).json({ error: REFERENCE_ID_ERROR });
       const result = await deps.updateReferralProgress(actorUserId, { requestId, status, referenceId });
       record({ actorUserId, action: "company_referral.progress_updated", outcome: "success", resourceType: "referral_request", resourceId: requestId, metadata: { status: result.status } });
-      res.json({ progress: result });
+      const { jobSeekerId: referredSeekerId, companyDomain: referredCompanyDomain, roleTitle: referredRoleTitle, ...progress } = result;
+      // FIRSTVISIT-seeker-email-steps (§2.4): one email when a referrer records Referred, with the direct
+      // conversation link (D-060). Switch off, replay, another milestone or the seeker's own update sends nothing.
+      if (emailStepsOn() && result.status === "intro_made" && result.changed === true && referredSeekerId && actorUserId !== referredSeekerId) {
+        try {
+          const origin = publicOutboundOrigin(req);
+          const companyLabel = escapeHtml(referredCompanyDomain ?? "your target company");
+          const roleLine = referredRoleTitle ? `<p>Role: ${escapeHtml(referredRoleTitle)}</p>` : "";
+          const link = `${origin}/conversation/${requestId}`;
+          notifyEmail(referredSeekerId, `You've been referred at ${referredCompanyDomain ?? "your target company"}`, `<p>A verified employee at <strong>${companyLabel}</strong> marked your referral as Referred.</p>${roleLine}<p>Open your private conversation to see the update.</p><p><a href="${escapeHtml(link)}">Open your referral conversation</a></p>`);
+        } catch (error) {
+          captureServerError(error, { area: "referral_referred_email", requestId });
+        }
+      }
+      res.json({ progress });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not record this referral progress";
@@ -2122,6 +2168,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         if (error.code === "not_found") return res.status(404).json({ error: "Privacy request not found" });
         if (error.code === "not_in_review") return res.status(409).json({ error: "Start the review before completing this request" });
         if (error.code === "identity_review") return res.status(409).json({ error: "This account is held for an identity review. Resolve that review before completing the erasure." });
+        if (error.code === "invalid_state") return res.status(409).json({ error: "This request's saved erasure progress is inconsistent. No step was run; inspect it before retrying." });
+        if (error.code === "clock_untrusted") return res.status(409).json({ error: "The server clock is behind this request's saved progress. No step was run; check the clock before retrying." });
+        if (error.code === "key_unavailable") return res.status(503).json({ error: "Erasure recovery is not configured safely. No notice was sent; check the recovery key ring." });
         return res.status(409).json({ error: "This erasure is already running. Reload the request in a moment." });
       }
       captureServerError(error, { route: "POST /api/admin/privacy-requests/:requestId/review", requestId, status: "completed" });
@@ -2136,10 +2185,27 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const status = req.body?.status; const resolution = typeof req.body?.resolution === "string" ? req.body.resolution.slice(0, 500) : undefined;
       // D-436: completion runs only with its switch on; while off, the earlier refusal stays exactly as it was.
       if (status === "completed" && erasureCompletionEnabled) return await completeErasure(res, identity.account.id, requestId);
+      if (status === "declined") {
+        // D-534: an administrator can decline a requested or in-review request with a required note.
+        const parsed = privacyDeclineRequestSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          const noteIssue = parsed.error.issues.some(issue => issue.path[0] === "resolution");
+          return res.status(400).json({ error: noteIssue ? "Add a resolution note before declining this request." : "This request could not be declined as sent." });
+        }
+        let request: unknown;
+        try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, parsed.data); }
+        catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+        if (!request) return res.status(404).json({ error: "Privacy request not found" });
+        record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status: "declined" } });
+        return res.json(privacyReviewResponseSchema.parse({ request }));
+      }
       if (status !== "in_review") return res.status(409).json({ error: "Completion is blocked until a verified erasure workflow records every resource step and retained-data exception. This endpoint can only start review." });
-      const request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); if (!request) return res.status(404).json({ error: "Privacy request not found" });
+      let request: unknown;
+      try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); }
+      catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+      if (!request) return res.status(404).json({ error: "Privacy request not found" });
       record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status } });
-      res.json({ request });
+      res.json(privacyReviewResponseSchema.parse({ request }));
     } catch { res.status(500).json({ error: "We could not update this privacy request" }); }
   });
   app.get("/api/admin/domain-integrity", async (req, res) => {

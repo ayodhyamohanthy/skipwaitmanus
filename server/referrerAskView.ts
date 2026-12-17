@@ -1,8 +1,9 @@
 import { z } from "zod";
 import { jobFunctionFieldSchema, type JobFunction } from "../shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "../shared/referral";
-import { toLockedAskAttachment, toOpenAskAttachment, type ReferrerAskAttachment } from "../shared/referrerAskView";
+import { referrerReviewAskSummarySchema, toLockedAskAttachment, toOpenAskAttachment, type ReferrerAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
 import { vouchBasisSchema, type VouchBasis } from "../shared/referralVouch";
+import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import type { PrivateReferralRouteDeps } from "./privateReferralRoutes";
 
 /*
@@ -94,10 +95,43 @@ export function buildClaimedAskDetailView(row: object): AskViewResult<ClaimedAsk
   return { ok: true, view };
 }
 
+const reviewSummaryRowSchema = z.object({
+  id: z.number().int().positive().optional(),
+  title: z.string().nullish(),
+  companyDomain: z.string().nullish(),
+  candidateMessage: z.string().nullish(),
+  attachments: z.array(z.object({ id: z.number().int().positive().optional(), fileName: z.string().optional(), mimeType: z.string().nullish(), fileSize: z.number().int().nonnegative().nullish() }).passthrough()),
+});
+
+/**
+ * FIRSTVISIT-seeker-email-steps (packet §2.4): the pre-acceptance review page summary. Only the
+ * allow-listed role, company, note and locked file count leave the store; name, file names and ids
+ * are never read into the view (D-019(e)).
+ */
+export function buildReferrerReviewAskSummary(row: object): AskViewResult<ReferrerReviewAskSummary> {
+  const parsed = reviewSummaryRowSchema.safeParse(row);
+  if (!parsed.success) return { ok: false, error: parsed.error };
+  const data = parsed.data;
+  const roleTitle = normalizeReferralRoleTitle(data.title ?? null);
+  const companyDomain = typeof data.companyDomain === "string" && data.companyDomain.trim() ? data.companyDomain.trim() : null;
+  const rawNote = typeof data.candidateMessage === "string" ? data.candidateMessage.trim() : "";
+  const note = rawNote ? rawNote : null;
+  const view = referrerReviewAskSummarySchema.safeParse({ roleTitle, companyDomain, note, lockedFileCount: data.attachments.length });
+  return view.success ? { ok: true, view: view.data } : { ok: false, error: view.error };
+}
+
 /** The store's claim outcome, as the route deps declare it (one definition, no copy to drift). */
 export type ClaimResult = Awaited<ReturnType<PrivateReferralRouteDeps["claimCompanyReferralRequest"]>>;
 
 /** POST /api/company-referrals/:id/claim — the claim outcome without the seeker's account id. */
 export function claimResponseView(result: ClaimResult) {
   return { requestId: result.requestId, claimed: result.claimed, companyDomain: result.companyDomain, revision: result.revision, replayed: result.replayed };
+}
+
+/**
+ * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch starts all three step emails off.
+ * Only the exact value "true" enables the referred email, the DM digest and the review summary.
+ */
+export function emailStepsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
+  return env.FIRSTVISIT_EMAIL_STEPS_ENABLED === "true";
 }

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // MOBILE-device-native (D-435 (3)): the phone's own features, each behind
-// MOBILE_DEVICE_NATIVE (ships false) and each with a working fallback.
+// MOBILE_DEVICE_NATIVE (on since the D-538 release) and each with a working fallback.
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -35,15 +35,15 @@ afterEach(() => {
 });
 
 describe("switch", () => {
-  it("ships off", () => {
-    expect(MOBILE_DEVICE_NATIVE).toBe(false);
-    expect(deviceNativeEnabled()).toBe(false);
-  });
-  it("the test seam turns it on and back", () => {
-    setDeviceNativeForTests(true);
+  it("ships on (MOBILE-device-native-release, D-538)", () => {
+    expect(MOBILE_DEVICE_NATIVE).toBe(true);
     expect(deviceNativeEnabled()).toBe(true);
-    setDeviceNativeForTests(null);
+  });
+  it("the test seam turns it off (rollback path) and back", () => {
+    setDeviceNativeForTests(false);
     expect(deviceNativeEnabled()).toBe(false);
+    setDeviceNativeForTests(null);
+    expect(deviceNativeEnabled()).toBe(true);
   });
 });
 
@@ -155,6 +155,7 @@ describe("phone-only capabilities", () => {
 
 describe("clipboard paste", () => {
   it("is offered only with the switch on and a readable clipboard", () => {
+    setDeviceNativeForTests(false);
     setNav("clipboard", { readText: vi.fn() });
     expect(canPasteFromClipboard()).toBe(false);
     setDeviceNativeForTests(true);
@@ -178,6 +179,7 @@ describe("clipboard paste", () => {
 
 describe("hapticTick", () => {
   it("vibrates 10 ms only with the switch on and only where vibrate exists", () => {
+    setDeviceNativeForTests(false);
     const vibrate = vi.fn().mockReturnValue(true);
     setNav("vibrate", vibrate);
     hapticTick();

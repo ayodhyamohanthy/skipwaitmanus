@@ -1,0 +1,22 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "meanwhile",
+  "release": {
+    "api": "3d3e39e6502beba8bd89e26b64123ca8d8160367",
+    "web": "fd1ce0fbfddec53c469aa37256eb507e13e44479"
+  },
+  "stableRelease": true,
+  "signIn": {
+    "ok": false,
+    "identityVerified": false,
+    "status": null,
+    "attempts": 0
+  },
+  "pair": null,
+  "steps": [],
+  "failureCode": "no_live_eligible_alternative",
+  "certification": "UI proof only. Real eligible data is required; error/offline are explicit fault simulations. The separate 24-hour Sentry watch remains required; this run never authorizes activation on its own.",
+  "failures": [
+    "Incomplete canonical Meanwhile evidence"
+  ]
+}

@@ -1,6 +1,7 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useEffect } from "react";
-import { safeAuthReturnTo } from "@shared/authReturnTo";
+import { toast } from "sonner";
+import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
   classifyDevicePromptSurface,
@@ -17,6 +18,7 @@ export const PASSKEY_PRESENT_KEY = "skipwait_passkey_present_v1";
 type GoogleMoment = {
   isDismissedMoment?: () => boolean;
   isSkippedMoment?: () => boolean;
+  getDismissedReason?: () => string;
 };
 type GoogleAccountsId = {
   initialize: (config: Record<string, unknown>) => void;
@@ -37,22 +39,33 @@ function readActiveIntent(): DevicePromptIntent | null {
   return value === "seeker" || value === "referrer" ? value : null;
 }
 
-/** Mid-request means an open dialog/drawer (the ask composer, a sheet, a confirmation). */
-function requestInProgress(): boolean {
-  if (typeof document === "undefined") return false;
-  return Boolean(document.querySelector('[role="dialog"], [data-request-in-progress="true"], [data-request-composer-open="true"]'));
+/**
+ * Mid-request means an open dialog/drawer (the ask composer, a sheet, a confirmation).
+ * Issue #2890: the cookie notice is a non-blocking role="dialog" shown on every first visit;
+ * it is not a request, so it never silences the sign-in prompt.
+ */
+const REQUEST_IN_PROGRESS_SELECTOR = [
+  '[role="dialog"]:not([aria-label="Cookie notice"]):not([aria-label="Cookie choices"])',
+  '[data-request-in-progress="true"]',
+  '[data-request-composer-open="true"]',
+].join(", ");
+
+export function isRequestInProgress(root: ParentNode | null = typeof document === "undefined" ? null : document): boolean {
+  return Boolean(root?.querySelector(REQUEST_IN_PROGRESS_SELECTOR));
 }
 
-/** Where a signed-in seeker lands: the page they were on, or the sign-in page's validated destination. */
+function requestInProgress(): boolean {
+  return isRequestInProgress();
+}
+
+/**
+ * Where a signed-in seeker lands: the sign-in page's validated destination, or the page they were on.
+ * Every entry uses the one seeker return rule (PR #2383), so root, premium and pricing never receive
+ * the seeker and the default is the job search.
+ */
 export function devicePromptReturnTo(pathname: string, search: string, origin: string): string {
-  if (pathname === "/sign-in") {
-    const requested = new URLSearchParams(search).get("returnTo");
-    const safe = safeAuthReturnTo(requested, origin);
-    if (safe && !safe.startsWith("/sign-in")) return safe;
-    return "/explore";
-  }
-  const current = safeAuthReturnTo(`${pathname}${search}`, origin);
-  return current ?? "/";
+  if (pathname === "/sign-in") return seekerSignInReturnTo(new URLSearchParams(search).get("returnTo"), origin);
+  return seekerSignInReturnTo(`${pathname}${search}`, origin);
 }
 
 async function postJson(path: string, payload: object): Promise<{ ok: boolean; status: number; data: ApiBody }> {
@@ -113,13 +126,18 @@ function rememberPasskeyHint(): void {
   try { localStorage.setItem(PASSKEY_PRESENT_KEY, "1"); } catch { /* storage restricted */ }
 }
 
+// The server says whether it can issue a One Tap nonce (client ID and cookie secret
+// configured). An older server without the field keeps the previous behaviour.
+let serverOneTapReady = true;
+
 async function availabilityEnabled(): Promise<boolean> {
   try {
     const response = await fetch("/api/auth/device-auto-prompt/availability", {
       credentials: "same-origin", cache: "no-store",
     });
     if (!response.ok) return false;
-    const data = (await response.json()) as { enabled?: unknown };
+    const data = (await response.json()) as { enabled?: unknown; oneTap?: unknown };
+    serverOneTapReady = data.oneTap !== false;
     return data.enabled === true;
   } catch { return false; }
 }
@@ -155,14 +173,16 @@ export function hasEligibleEmailField(): boolean {
   });
 }
 
-async function attemptConditionalPasskey(returnTo: string, storage: DevicePromptStorage, now: () => number): Promise<PasskeyOutcome> {
+async function attemptConditionalPasskey(returnTo: string, storage: DevicePromptStorage, now: () => number, plane: "seeker" | "referrer" = "seeker"): Promise<PasskeyOutcome> {
   if (typeof navigator === "undefined" || !navigator.credentials?.get || typeof document === "undefined") return "unavailable";
   const field = Array.from(document.querySelectorAll<HTMLInputElement>("input")).find(input =>
     !input.disabled && !input.readOnly && input.type !== "hidden" && input.getClientRects().length > 0
     && (input.type === "email" || /(?:^|\s)(?:username|email|webauthn)(?:\s|$)/.test((input.getAttribute("autocomplete") ?? "").toLowerCase())));
   if (!field) return "unavailable";
+  // D-408 (2): a referrer surface never calls the seeker passkey routes.
+  const base = plane === "referrer" ? "/api/auth/passkey/referrer" : "/api/auth/passkey";
   try {
-    const options = await postJson("/api/auth/passkey/login/options", {});
+    const options = await postJson(`${base}/login/options`, {});
     if (!options.ok || typeof options.data.challenge !== "string") return "unavailable";
     let credential: Credential | null;
     try {
@@ -185,7 +205,7 @@ async function attemptConditionalPasskey(returnTo: string, storage: DevicePrompt
       return "unavailable";
     }
     if (!credential || credential.type !== "public-key") return "unavailable";
-    const verify = await postJson("/api/auth/passkey/login/verify", {
+    const verify = await postJson(`${base}/login/verify`, {
       ...serializeAssertion(credential as PublicKeyCredential),
       ceremonyId: options.data.ceremonyId,
     });
@@ -203,7 +223,16 @@ type GoogleOneTapOptions = {
   googleClientId?: string;
   now?: () => number;
   navigate?: (url: string) => void;
+  /** Issue #2850: a refused or failed verify is shown, never swallowed. */
+  notify?: (message: string) => void;
 };
+
+export const ONE_TAP_FAILED_FALLBACK = "Google sign-in didn't finish. Try again or use another way to sign in.";
+export const ONE_TAP_NETWORK_FAILED = "We couldn't reach SkipWait to finish Google sign-in. Check your connection and try again.";
+
+function notifyOneTapFailure(message: string, navigate: (url: string) => void): void {
+  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate("/sign-in") } });
+}
 
 async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions = {}): Promise<void> {
   const clientId = (options.googleClientId ?? ((import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID as string | undefined) ?? "")).trim();
@@ -215,6 +244,7 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   if (!accounts) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
   const now = options.now ?? (() => Date.now());
+  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate));
   try {
     accounts.initialize({
       client_id: clientId,
@@ -229,12 +259,17 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
             navigate(typeof result.data.redirectTo === "string" ? result.data.redirectTo : returnTo);
           } else if (result.data.code === "use_work_email_code" && typeof result.data.redirectTo === "string") {
             navigate(result.data.redirectTo);
+          } else {
+            const message = typeof result.data.error === "string" && result.data.error.trim() ? result.data.error.trim() : ONE_TAP_FAILED_FALLBACK;
+            notify(message);
           }
-        }).catch(() => {});
+        }).catch(() => notify(ONE_TAP_NETWORK_FAILED));
       },
     });
     accounts.prompt(notification => {
-      if (notification?.isDismissedMoment?.() || notification?.isSkippedMoment?.()) {
+      // Issue #2890: picking an account is also a dismissed moment (credential_returned); only a real close starts the quiet period.
+      const pickedAccount = notification?.isDismissedMoment?.() && notification.getDismissedReason?.() === "credential_returned";
+      if (!pickedAccount && (notification?.isDismissedMoment?.() || notification?.isSkippedMoment?.())) {
         storage.recordDismissal("user", now());
       }
     });
@@ -258,8 +293,11 @@ export type DeviceAutoPromptRunInput = {
   passkeySupported?: () => boolean;
   runPasskey?: (returnTo: string, storage: DevicePromptStorage, now: () => number) => Promise<PasskeyOutcome>;
   runGoogle?: (returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions) => Promise<void>;
+  /** Whether the server can issue a One Tap nonce; defaults to the last availability answer. */
+  oneTapReady?: () => boolean;
   googleClientId?: string;
   navigate?: (url: string) => void;
+  notify?: (message: string) => void;
 };
 
 /** Pure orchestration: policy, one reservation, then one provider. Returns what it did. */
@@ -280,9 +318,11 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   const returnTo = devicePromptReturnTo(input.pathname, input.search, origin);
   const runPasskey = input.runPasskey ?? ((destination, store, clock) => attemptConditionalPasskey(destination, store, clock));
   if (surface === "referrer") {
-    // D-030/D-408: only a work-email passkey may prompt on referrer surfaces, never Google.
+    // D-030/D-408: only a work-email passkey may prompt on referrer surfaces, never Google,
+    // and it uses the referrer-only passkey routes.
     if (!REFERRER_PASSKEY_SIGNIN_ENABLED) return "attempted";
-    void runPasskey(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
+    const runReferrer = input.runPasskey ?? ((destination, store, clock) => attemptConditionalPasskey(destination, store, clock, "referrer"));
+    void runReferrer(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
     return "attempted";
   }
   const supported = (input.passkeySupported ?? browserSupportsWebAuthn)();
@@ -291,8 +331,10 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
     void runPasskey(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
     return "attempted";
   }
+  // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
+  if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
-    googleClientId: input.googleClientId, now, navigate: input.navigate,
+    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify,
   });
   return "attempted";
 }

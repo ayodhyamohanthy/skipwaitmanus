@@ -1,11 +1,11 @@
 // Goal /sign-in (D-048-p3-signin; packet docs/plans/D-048-auth.md and its
 // November 11 correction). Opens with one goal line, keeps D-033's choice of
 // side, and puts the chosen side's sign-in in the one "Your next step" block.
-// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057): job seekers use
+// FOUNDER-LOCKED login rule (D-030 as amended by D-049/D-057/D-494): job seekers use
 // a personal email with password (or, under D-406, an emailed link + code),
 // a social provider or a saved passkey (GoalSeekerForm);
-// referrers use the work-email code only (GoalReferrerCodeForm), never personal
-// email, social or passkey. Return targets are the kit page's, unchanged.
+// referrers use their work-email account (code first, with D-494 password or released
+// passkey fallbacks; GoalReferrerCodeForm), never personal email or social. Return targets are the kit page's, unchanged.
 import { Check, ShieldCheck, Sparkles } from "lucide-react";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
@@ -22,6 +22,7 @@ import { GoalAuthFrame } from "./GoalAuthFrame";
 import { GoalPostSignInCompletion } from "./GoalPostSignInCompletion";
 import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
 import { seekerSignInReturnTo } from "./seekerReturnTo";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
@@ -79,6 +80,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 }
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
+  useGoalPageTitle("signIn");
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");

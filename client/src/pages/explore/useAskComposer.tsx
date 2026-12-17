@@ -17,6 +17,7 @@ import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, pars
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
+import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
@@ -29,9 +30,13 @@ import { clearDiscoveryHandoff, readDiscoveryHandoff } from "./discoveryHandoff"
 import { clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
 import { defaultPinnedWorkIds, useAskWorkPieces } from "@/lib/askWorkPieces";
 import { discardAskDraftRemote, saveAskDraftRemote, useAskDraft } from "@/lib/askDraftApi";
-import { fastTrackAskFields } from "@/lib/fastTrackHandoff";
+import { fastTrackAskFields, type FastTrackAskFields } from "@/lib/fastTrackHandoff";
 import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
+import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
+import {
+  ResumeAutofillBanner, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
+} from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
@@ -62,6 +67,7 @@ function session(): Storage | null {
 }
 
 const ASK_TOPUP_SELECTION_KEY = "skipwait-ask-topup-selection";
+// FIRSTVISIT-drafts-keep (§2.26): only the uploaded resume reference is stored, never file bytes.
 const askTopUpSelectionSchema = z.strictObject({
   version: z.literal(1),
   userId: z.string().min(1).max(128),
@@ -69,58 +75,24 @@ const askTopUpSelectionSchema = z.strictObject({
   savedAt: z.number().int().nonnegative(),
   pickedWork: z.array(z.number().int().positive()).max(MAX_ASK_WORK_ITEMS).nullable(),
   uploaded: z.strictObject({ id: z.number().int().positive(), fileName: z.string().min(1).max(255) }).nullable(),
-  resumeFile: z.strictObject({
-    fileName: z.string().min(1).max(255),
-    mimeType: z.string().max(128),
-    lastModified: z.number().int().nonnegative(),
-    dataUrl: z.string().min(1).max(15 * 1024 * 1024),
-  }).nullable(),
-}).refine(value => value.pickedWork !== null || value.uploaded !== null || value.resumeFile !== null);
+}).refine(value => value.pickedWork !== null || value.uploaded !== null);
 
-type AskTopUpSelection = z.infer<typeof askTopUpSelectionSchema>;
-type RestoredAskTopUpSelection = { resumeFile: File | null; uploaded: ResumeDoc | null; pickedWork: number[] | null; error?: string };
+type RestoredAskTopUpSelection = { uploaded: ResumeDoc | null; pickedWork: number[] | null; error?: string };
 
-function fileAsDataUrl(file: File): Promise<string> {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => typeof reader.result === "string" ? resolve(reader.result) : reject(new Error("Could not read the selected resume"));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read the selected resume"));
-    reader.readAsDataURL(file);
-  });
-}
-
-function fileFromSnapshot(file: NonNullable<AskTopUpSelection["resumeFile"]>): File {
-  const comma = file.dataUrl.indexOf(",");
-  if (comma < 0 || !/^data:[^,]*;base64$/i.test(file.dataUrl.slice(0, comma))) throw new Error("Invalid resume snapshot");
-  const binary = atob(file.dataUrl.slice(comma + 1));
-  const bytes = new Uint8Array(binary.length);
-  for (let i = 0; i < binary.length; i += 1) bytes[i] = binary.charCodeAt(i);
-  const restored = new File([bytes], file.fileName, { type: file.mimeType, lastModified: file.lastModified });
-  if (validateResumeFile(restored)) throw new Error("Invalid resume snapshot");
-  return restored;
-}
-
-async function saveAskTopUpSelection(
+function saveAskTopUpSelection(
   store: Storage | null,
   userId: string | null,
   companySlug: string | null,
-  resumeFile: File | null,
   uploaded: ResumeDoc | null,
   pickedWork: number[] | null,
-): Promise<boolean> {
-  const hasSelection = resumeFile !== null || uploaded !== null || pickedWork !== null;
+): boolean {
+  const hasSelection = uploaded !== null || pickedWork !== null;
   if (!hasSelection) {
     try { store?.removeItem(ASK_TOPUP_SELECTION_KEY); return true; } catch { return false; }
   }
   if (!store || !userId) return false;
   try {
     store.removeItem(ASK_TOPUP_SELECTION_KEY);
-    const resume = resumeFile ? {
-      fileName: resumeFile.name,
-      mimeType: resumeFile.type,
-      lastModified: resumeFile.lastModified,
-      dataUrl: await fileAsDataUrl(resumeFile),
-    } : null;
     const selection = askTopUpSelectionSchema.parse({
       version: 1,
       userId,
@@ -128,7 +100,6 @@ async function saveAskTopUpSelection(
       savedAt: Date.now(),
       pickedWork,
       uploaded: uploaded ? { id: uploaded.id, fileName: uploaded.fileName } : null,
-      resumeFile: resume,
     });
     store.setItem(ASK_TOPUP_SELECTION_KEY, JSON.stringify(selection));
     return true;
@@ -157,12 +128,12 @@ function readAskTopUpSelection(
   let value: unknown;
   try { value = JSON.parse(raw); } catch {
     clear();
-    return { resumeFile: null, uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
   }
   const parsed = askTopUpSelectionSchema.safeParse(value);
   if (!parsed.success) {
     clear();
-    return { resumeFile: null, uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
+    return { uploaded: null, pickedWork: null, error: "We could not restore your selected resume or work. Your ask details are still here; check your selections before sending." };
   }
   const saved = parsed.data;
   if (saved.userId !== userId || saved.savedAt > now + 60_000 || now - saved.savedAt > ASK_PREFILL_TTL_MS) {
@@ -170,19 +141,8 @@ function readAskTopUpSelection(
     return null;
   }
   if (pathname !== "/ask" && (!companySlug || saved.companySlug !== companySlug)) return null;
-  try {
-    const restoredFile = saved.resumeFile ? fileFromSnapshot(saved.resumeFile) : null;
-    clear();
-    return { resumeFile: restoredFile, uploaded: saved.uploaded, pickedWork: saved.pickedWork };
-  } catch {
-    clear();
-    return {
-      resumeFile: null,
-      uploaded: saved.uploaded,
-      pickedWork: saved.pickedWork,
-      error: "We could not restore your selected resume. Choose it again; your ask details and work choice are still here.",
-    };
-  }
+  clear();
+  return { uploaded: saved.uploaded, pickedWork: saved.pickedWork };
 }
 
 function confirmedDomain(url: string): string | undefined {
@@ -282,6 +242,8 @@ export type AskComposer = {
   reasons: WhyMeReasons;
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** AUTOFILL-ui (D-475 (6)(b)): editable reasons from the uploaded PDF resume; null unless the switch is on and suggestions are usable. */
+  resumeAutofillBanner: ReactNode;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed, so the seeker can ask again without losing their work. */
@@ -361,10 +323,30 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const setup = useSeekerSetup(Boolean(isLoaded && isSignedIn), fetchToken);
   const remoteDraft = useAskDraft(Boolean(isLoaded && isSignedIn), fetchToken);
 
+  const prefillFastTrack = (): FastTrackAskFields => {
+    if (!prefill) return {};
+    if (prefill.fastTrackCode) return { fastTrackCode: prefill.fastTrackCode };
+    if (prefill.fastTrackCompanySlug && prefill.fastTrackAlias) return { fastTrackCompanySlug: prefill.fastTrackCompanySlug, fastTrackAlias: prefill.fastTrackAlias };
+    return {};
+  };
+  const currentFastTrack = (): FastTrackAskFields => {
+    const fromUrl = fastTrackAskFields(typeof window === "undefined" ? "" : window.location.search);
+    return Object.keys(fromUrl).length > 0 ? fromUrl : prefillFastTrack();
+  };
+  const fastTrackPrefillFields = (fields: FastTrackAskFields) => {
+    if ("fastTrackCode" in fields) return { fastTrackCode: fields.fastTrackCode };
+    if ("fastTrackCompanySlug" in fields) return { fastTrackCompanySlug: fields.fastTrackCompanySlug, fastTrackAlias: fields.fastTrackAlias };
+    return {};
+  };
   const [url, setUrl] = useState("");
   const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
-  const [uploaded, setUploaded] = useState<ResumeDoc | null>(null);
+  const [uploaded, setUploaded] = useState<ResumeDoc | null>(() => prefill?.resumeId && prefill.resumeFileName ? { id: prefill.resumeId, fileName: prefill.resumeFileName } : null);
+  const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
+  const [autofillDismissed, setAutofillDismissed] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
+  const autoUploadRef = useRef<Promise<ResumeDoc> | null>(null);
+  const resumeAutofill = useResumeAutofillSuggestions(autofillDismissed ? null : autofillAttachment, fetchToken);
   const [linkTouched, setLinkTouched] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [resumeError, setResumeError] = useState("");
@@ -392,13 +374,16 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
       return;
     }
     if (topUpRestoreAttempted.current) return;
     const restored = readAskTopUpSelection(store, userId, company?.slug ?? null, typeof window === "undefined" ? "" : window.location.pathname);
     if (!restored) return;
     topUpRestoreAttempted.current = true;
-    setResumeFile(restored.resumeFile);
     setUploaded(restored.uploaded);
     if (restored.pickedWork !== null) setPickedWork(restored.pickedWork);
     if (restored.error) {
@@ -624,7 +609,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
-    if (options?.clearResume) { setResumeFile(null); setUploaded(null); }
+    if (options?.clearResume) {
+      setResumeFile(null);
+      setUploaded(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
+    }
   };
 
   const clearAfterClose = () => {
@@ -639,11 +631,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!file) return;
     const invalid = validateResumeFile(file);
     setResumeError(invalid ?? "");
-    if (!invalid) { setResumeFile(file); setUploaded(null); }
+    setAutofillAttachment(null);
+    setAutofillDismissed(false);
+    setAutofillApplied(false);
+    autoUploadRef.current = null;
+    if (!invalid) {
+      setResumeFile(file);
+      setUploaded(null);
+      if (RESUME_AUTOFILL_ENABLED && /\.pdf$/i.test(file.name)) {
+        const pending = uploadResume(file, fetchToken);
+        autoUploadRef.current = pending;
+        void pending.then(doc => {
+          if (autoUploadRef.current !== pending) return;
+          autoUploadRef.current = null;
+          setUploaded(doc);
+          setResumeFile(null);
+          setAutofillAttachment({ id: doc.id, fileName: doc.fileName });
+        }).catch(() => { if (autoUploadRef.current === pending) autoUploadRef.current = null; });
+      }
+    }
   };
 
   const ensureResume = async (): Promise<ResumeDoc> => {
     if (resumeFile) {
+      const pending = autoUploadRef.current;
+      if (pending) {
+        try { const doc = await pending; setUploaded(doc); setResumeFile(null); return doc; }
+        catch { autoUploadRef.current = null; }
+      }
       setSendStage("resume");
       const doc = await uploadResume(resumeFile, fetchToken);
       setUploaded(doc);
@@ -653,6 +668,29 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (resumeDoc) return resumeDoc;
     throw new Error("Add your resume before sending this ask.");
   };
+
+  // Saving a draft or leaving for credits keeps only the uploaded resume reference; a selected file is
+  // uploaded once first so no file bytes ever enter browser storage.
+  const persistResumeReference = async (): Promise<{ ok: boolean; doc: ResumeDoc | null }> => {
+    if (!resumeFile) return { ok: true, doc: resumeDoc };
+    const pending = autoUploadRef.current;
+    try {
+      const doc = pending ? await pending : await uploadResume(resumeFile, fetchToken);
+      autoUploadRef.current = null;
+      setUploaded(doc);
+      setResumeFile(null);
+      return { ok: true, doc };
+    } catch (reason) {
+      autoUploadRef.current = null;
+      setSendError(reason instanceof Error ? reason.message : "We could not save your selected resume. Try again.");
+      return { ok: false, doc: null };
+    }
+  };
+
+  const draftPrefillFields = (resumeDoc: ResumeDoc | null) => ({
+    ...(resumeDoc ? { resumeId: resumeDoc.id, resumeFileName: resumeDoc.fileName } : {}),
+    ...(discoveredCompany ? {} : fastTrackPrefillFields(currentFastTrack())),
+  });
 
   const send = async () => {
     setAttempted(true);
@@ -671,6 +709,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         targetRoleUrl: jobUrl,
         note: composeWhyMe(reasons),
         opportunityId: postSelection?.opportunityId,
+        ...draftPrefillFields(resumeDoc),
       });
       if (discoveredCompany && !saved) {
         const message = "We could not save your referral request before sign-in. Your company, link and reasons are still here. Allow tab storage and try again.";
@@ -690,7 +729,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
         resumeId: doc.id,
         companySlug: company?.slug ?? null,
         discoveredCompany,
-        fastTrack: fastTrackAskFields(window.location.search),
+        fastTrack: currentFastTrack(),
         confirmedCompanyDomain: confirmedDomain(jobUrl),
         opportunityId: postSelection?.opportunityId,
         catalogJobId: jobSelection?.id,
@@ -833,6 +872,19 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!company) return;
     if (!isValidTargetRoleUrl(url.trim())) { setLinkTouched(true); setSendError(TARGET_ROLE_URL_ERROR); return; }
     setDraftState("saving");
+    const savedResume = await persistResumeReference();
+    if (!savedResume.ok) { setDraftState("idle"); return; }
+    if (!saveAskPrefill({
+      companySlug: company.slug,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(savedResume.doc),
+    }, session())) {
+      setDraftState("idle");
+      setSendError("We could not keep your draft on this device. Allow tab storage and try again.");
+      return;
+    }
     try {
       await saveAskDraftRemote({ companySlug: company.slug, targetRoleUrl: jobUrl, note: composeWhyMe(reasons) }, fetchToken);
       setDraftState("saved");
@@ -846,12 +898,20 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     event?.preventDefault();
     setSendError(null);
     const store = session();
-    const selectionsSaved = await saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, resumeFile, uploaded, pickedWork);
+    const savedResume = await persistResumeReference();
+    if (!savedResume.ok) return;
+    const selectionsSaved = saveAskTopUpSelection(store, userId ?? null, company?.slug ?? null, savedResume.doc, pickedWork);
     if (!selectionsSaved) {
       setSendError("We could not save your selected resume or work. Your ask is still here. Try again.");
       return;
     }
-    if (!saveAskPrefill({ companySlug: company?.slug ?? null, targetRoleUrl: jobUrl, note: composeWhyMe(reasons), opportunityId: postSelection?.opportunityId }, store)) {
+    if (!saveAskPrefill({
+      companySlug: company?.slug ?? null,
+      targetRoleUrl: jobUrl,
+      note: composeWhyMe(reasons),
+      opportunityId: postSelection?.opportunityId,
+      ...draftPrefillFields(savedResume.doc),
+    }, store)) {
       clearAskTopUpSelection(store);
       setSendError("We could not save your ask before opening credits. Your ask is still here. Try again.");
       return;
@@ -866,6 +926,27 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     }
     navigate(resolvedTopUpHref);
   };
+
+  const applyResumeAutofill = (): boolean => {
+    if (resumeAutofill.state !== "ready") return false;
+    const next = applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions);
+    if (!next) return false;
+    setReasons(next);
+    setDraftState("idle");
+    return true;
+  };
+  const showResumeAutofill = RESUME_AUTOFILL_ENABLED && resumeAutofill.state === "ready" && !autofillDismissed
+    && (autofillApplied || applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions) !== null);
+  const resumeAutofillBanner = showResumeAutofill && resumeAutofill.state === "ready"
+    ? <ResumeAutofillBanner
+        fileName={autofillAttachment?.fileName}
+        suggestions={resumeAutofill.suggestions}
+        applied={autofillApplied}
+        appliedMessage="Added to your Why me reasons. Edit them any time."
+        onApply={() => { if (applyResumeAutofill()) setAutofillApplied(true); }}
+        onDismiss={() => setAutofillDismissed(true)}
+      />
+    : null;
 
   return {
     signedIn: Boolean(isSignedIn),
@@ -884,6 +965,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("idle");
     },
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
+    resumeAutofillBanner,
     watch: null,
     cost,
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,
@@ -908,8 +990,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     draftState,
     sendError,
     sent,
-    bothRolesPrompt: BOTH_ROLES_PROMPT && isSignedIn && sent && sentRequestId !== null && !bothRolesSettled
-      ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+    // Shared sent-state slot: BothRolesPrompt and OpenToReferralsPrompt stay both mounted.
+    bothRolesPrompt: isSignedIn && sent && sentRequestId !== null
+      ? <>
+          {BOTH_ROLES_PROMPT && !bothRolesSettled
+            ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+            : null}
+          <OpenToReferralsPrompt companySlug={company?.slug ?? null} companyName={company?.name ?? null} source="after_request" fetchToken={fetchToken} />
+        </>
       : null,
     work: {
       pieces: workPieces.pieces,

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { PublicCompany } from "./companies";
 import {
-  WARM_CSV_MAX_BYTES, WARM_CSV_MAX_ROWS, matchWarmConnections,
+  WARM_CSV_MAX_BYTES, WARM_CSV_MAX_ROWS, WARM_PATH_FINDER_ENABLED, matchWarmConnections,
   normalizeWarmCompanyName, parseLinkedInConnectionsInBrowser, warmConnectionSchema,
   type WarmConnection,
 } from "./warmPathFinder";
@@ -17,6 +17,12 @@ const company = (slug: string, name: string, domains = [`${slug}.example`]): Pub
 });
 
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllGlobals(); });
+
+describe("warm path finder release switch", () => {
+  it("ships on (WARM-path-finder, D-475, D-497); false stays the rollback", () => {
+    expect(WARM_PATH_FINDER_ENABLED).toBe(true);
+  });
+});
 
 describe("LinkedIn connections held only in caller memory", () => {
   it("reads a BOM, Notes preamble, CRLF, reordered headers and missing optional columns", () => {

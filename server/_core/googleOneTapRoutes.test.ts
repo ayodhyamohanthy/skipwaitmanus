@@ -62,10 +62,29 @@ describe("D-510 One Tap availability and ceremony routes", () => {
     registerGoogleOneTapRoutes(app, { enabled: () => false });
     const availability = await request(app).get("/api/auth/device-auto-prompt/availability");
     expect(availability.status).toBe(200);
-    expect(availability.body).toEqual({ enabled: false });
+    expect(availability.body).toEqual({ enabled: false, oneTap: false });
     expect(availability.headers["cache-control"]).toBe("private, no-store");
     expect((await request(app).post("/api/auth/one-tap/ceremony").send({})).status).toBe(404);
     expect((await request(app).post("/api/auth/one-tap/verify").send({})).status).toBe(404);
+  });
+
+  it("reports One Tap ready only when the switch is on and a ceremony can be issued", async () => {
+    const { app } = harness();
+    expect((await request(app).get("/api/auth/device-auto-prompt/availability")).body).toEqual({ enabled: true, oneTap: true });
+    const saved = { id: process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID, secret: process.env.WORKOS_COOKIE_PASSWORD };
+    delete process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID;
+    delete process.env.WORKOS_COOKIE_PASSWORD;
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const bare = express();
+      registerGoogleOneTapRoutes(bare, { enabled: () => true });
+      expect((await request(bare).get("/api/auth/device-auto-prompt/availability")).body).toEqual({ enabled: true, oneTap: false });
+      expect(warn).toHaveBeenCalledWith(expect.stringContaining("One Tap stays hidden"));
+    } finally {
+      warn.mockRestore();
+      if (saved.id === undefined) delete process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID; else process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID = saved.id;
+      if (saved.secret === undefined) delete process.env.WORKOS_COOKIE_PASSWORD; else process.env.WORKOS_COOKIE_PASSWORD = saved.secret;
+    }
   });
 
   it("issues a nonce and an HttpOnly browser-bound ceremony cookie", async () => {
@@ -110,8 +129,10 @@ describe("D-510 One Tap verification route", () => {
   });
 
   it("never redirects outside this origin", async () => {
-    expect((await verify({ credential: "google-jwt", returnTo: "https://evil.example/x" })).res.body.redirectTo).toBe("/");
-    expect((await verify({ credential: "google-jwt", returnTo: "//evil.example" })).res.body.redirectTo).toBe("/");
+    expect((await verify({ credential: "google-jwt", returnTo: "https://evil.example/x" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "//evil.example" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "/pricing" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "/" })).res.body.redirectTo).toBe("/explore");
   });
 
   it("refuses a missing cookie or malformed body before consuming", async () => {

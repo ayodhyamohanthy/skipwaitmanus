@@ -61,6 +61,15 @@ export function modelRouterConfigured(): boolean {
   return Boolean(process.env.AI_PROVIDER_BASE_URL && process.env.AI_PROVIDER_API_KEY && process.env.AI_MODEL);
 }
 
+/**
+ * D-485 (3): the lowest reasoning_effort the GPT-5 family takes. The original GPT-5 models take
+ * "minimal"; gpt-5.1 and later (including the deployed gpt-5.4-mini) take "none". Unknown ids use "none".
+ */
+export function lowestReasoningEffort(model: string | undefined): "none" | "minimal" {
+  const id = (model ?? "").trim().toLowerCase();
+  return /^gpt-5($|-)/.test(id) ? "minimal" : "none";
+}
+
 export async function routeChat(input: {
   system: string; user: string; maxTokens?: number; fallback: string;
   canonicalPersonId?: number | null; fallbackFormat?: "json"; tool?: string;
@@ -81,8 +90,9 @@ export async function routeChat(input: {
         body: JSON.stringify({
           model: process.env.AI_MODEL,
           messages: [{ role: "system", content: input.system }, { role: "user", content: input.user }],
-          max_tokens: input.maxTokens ?? 700,
-          temperature: 0.4,
+          // D-485 (3): GPT-5-family request shape — max_completion_tokens, no temperature, lowest reasoning effort.
+          max_completion_tokens: input.maxTokens ?? 700,
+          reasoning_effort: lowestReasoningEffort(process.env.AI_MODEL),
         }),
         signal,
       });

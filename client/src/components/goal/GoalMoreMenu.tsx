@@ -7,6 +7,8 @@ import { useEffect, useRef, useState } from "react";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
 import { cn } from "@/lib/utils";
 import { GoalFeedbackModal } from "./GoalFeedbackModal";
+import { InstallSheet } from "@/components/install/InstallPrompt";
+import { useInstallMenuItem } from "@/components/install/InstallMenuOffer";
 
 const MORE_LINKS = [
   { label: "Help & safety", href: "/help" },
@@ -15,11 +17,11 @@ const MORE_LINKS = [
   { label: "Support", href: "/support" },
 ] as const;
 
-export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { variant: "rail" | "bar"; feedbackEnabled?: boolean }) {
+export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED, radarHref = null }: { variant: "rail" | "bar"; feedbackEnabled?: boolean; radarHref?: string | null }) {
   const [open, setOpen] = useState(false);
   const [feedbackOpen, setFeedbackOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
-
+  const installItem = useInstallMenuItem(variant === "bar");
   useEffect(() => {
     if (!open) return;
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") setOpen(false); };
@@ -60,6 +62,24 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
             variant === "rail" ? "left-0" : "right-0",
           )}
         >
+          {radarHref ? (
+            <a
+              role="menuitem"
+              href={radarHref}
+              className="flex h-11 items-center border-b border-g-hairline px-4 text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              My radar
+            </a>
+          ) : null}
+          {variant === "bar" ? (
+            <a
+              role="menuitem"
+              href="/settings?section=notifications"
+              className="flex h-11 items-center border-b border-g-hairline px-4 text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              Turn on notifications
+            </a>
+          ) : null}
           {MORE_LINKS.map(link => (
             <a
               key={link.href}
@@ -70,6 +90,19 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
               {link.label}
             </a>
           ))}
+          {installItem.available ? (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                setOpen(false);
+                installItem.activate();
+              }}
+              className="flex h-11 w-full items-center border-t border-g-hairline px-4 text-left text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              Add to home screen
+            </button>
+          ) : null}
           {feedbackEnabled ? (
             <button
               type="button"
@@ -86,6 +119,7 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
         </div>
       ) : null}
       {feedbackOpen ? <GoalFeedbackModal open={feedbackOpen} onOpenChange={setFeedbackOpen} /> : null}
+      {installItem.sheetOpen ? <InstallSheet mode="ios" onClose={installItem.closeSheet} /> : null}
     </div>
   );
 }

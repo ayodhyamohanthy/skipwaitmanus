@@ -15,6 +15,9 @@ import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
@@ -134,6 +137,7 @@ export function SeekerConversation(props: Props) {
           <GoalStatus status={view.status} label={view.label} className="text-g-label" />
           {view.stepper ? <GoalMiniStepper stage={view.stepper.stage} terminal={view.stepper.terminal} label={`Stage ${view.stepper.stage + 1} of 4: ${view.label}`} /> : null}
         </div>
+        <AtsProofBadge requestId={request.id} viewer="seeker" reported={["intro_made", "interview", "offer", "closed"].includes(request.status)} />
         {line ? (
           <div className="mt-4">
             <GoalNextStep reason={line}>
@@ -183,6 +187,8 @@ export function SeekerConversation(props: Props) {
 
         <div className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
+          {/* CLARIFY-ui (D-475): the one anonymous question and reply card before a decision, behind the off switch. */}
+          {request.status === "pending" ? <PreAcceptQuestionPanel requestId={request.id} viewer="seeker" className="mb-3" /> : null}
           {request.pitch ? (
             <div data-testid="conversation-ask" className={`py-3 ${props.messages.length > 0 ? "border-b border-g-hairline" : ""}`}>
               <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Request · ${sent}`}</GoalNum> : null}</p>
@@ -219,6 +225,8 @@ export function SeekerConversation(props: Props) {
             </form>
           ) : null}
         </div>
+
+        {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">

@@ -45,6 +45,8 @@ export interface CompanySeoStore {
   readByDomain(domain: string, nowMs: number): Promise<CompanySeoRead>;
   upsertSuccessful(input: { domain: string; generation: string; companyId: number | null; payload: CompanySeoSnapshotInput; nowMs: number }): Promise<"published" | "replay" | "stale" | "conflict">;
   listCurrent(afterDomain: string | null, limit: number, nowMs: number): Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }>;
+  /** One query for a whole current set up to maxRows; null means the caller pages with listCurrent. */
+  listCurrentBatch?(maxRows: number, nowMs: number): Promise<CompanySeoStoredSnapshot[] | null>;
   listRefreshDue(limit: number, nowMs: number): Promise<string[]>;
 }
 export class CompanySeoStoreUnavailableError extends Error {
@@ -82,7 +84,9 @@ function inspect(row: CompanySeoStoreRow, domain: string, nowMs: number): Inspec
     const payload = parseCompanySeoSnapshot(row.payload, generated);
     if (payload.identity.domain !== domain || payload.digest !== row.digest || Date.parse(payload.generatedAt) !== generated
       || Date.parse(payload.checkedAt) !== checked || Date.parse(payload.validUntil) !== expires) return { status: "corrupt" };
-    if (expires > nowMs) parseCompanySeoSnapshot(payload, nowMs);
+    // The historical parse above already proves every clock-independent invariant; for a row
+    // still current (expires > nowMs) the remaining clock checks follow from generated <= nowMs
+    // (updatedAt <= nowMs, generated <= updatedAt) and expires <= checked/source + MAX_AGE.
     return { status: "verified", expired: expires <= nowMs, snapshot: {
       domain, companyId: row.companyId, generation: row.generation, refreshGeneration: row.refreshGeneration,
       payload, contentLastmod: row.contentLastmod === null ? null : row.contentLastmod.toISOString(),
@@ -170,6 +174,22 @@ export function createCompanySeoStore(adapter: CompanySeoRowAdapter): CompanySeo
           if (result.status === "verified" && !result.expired) snapshots.push(result.snapshot);
         }
         return { snapshots, nextCursor: rows.length === limit ? cursor : null };
+      });
+    },
+    async listCurrentBatch(maxRows, nowMs) {
+      if (!timeSchema.safeParse(nowMs).success || !z.number().int().min(1).max(1000).safeParse(maxRows).success) throw new InvalidArguments();
+      return available(async () => {
+        const rows = await adapter.scan(null, maxRows + 1);
+        if (rows.length > maxRows) return null;
+        const snapshots: CompanySeoStoredSnapshot[] = [];
+        let cursor: string | null = null;
+        for (const row of rows) {
+          if (!domainSchema.safeParse(row.domain).success || (cursor !== null && row.domain <= cursor)) throw new CompanySeoStoreUnavailableError();
+          cursor = row.domain;
+          const result = inspect(row, row.domain, nowMs);
+          if (result.status === "verified" && !result.expired) snapshots.push(result.snapshot);
+        }
+        return snapshots;
       });
     },
   };

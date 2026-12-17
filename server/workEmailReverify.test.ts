@@ -6,6 +6,11 @@ import { createWorkEmailReverifySweep, runDay25WorkEmailConfirmations } from "./
 import { isFreshReferrerPasswordAccount, passwordEveryoneOn, passwordSessionCredentialOpenId } from "./_core/referrerPassword";
 import { referrerSessionPasses, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import { SCHEDULED_JOBS } from "./scheduledJobRegistry";
+import { workEmailConfirmMessage } from "./workEmailOtp";
+import { isHardBounceDelivery } from "./emailDelivery";
+import { startPasswordReset } from "./passwordLinks";
+import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
+import { PASSWORD_EVERYONE_ENABLED } from "../shared/emailSignIn";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -30,7 +35,7 @@ describe("work-email-reverify-sweep (dry run)", () => {
   it("is registered and only logs: no rows are listed while the grandfathering window is open", async () => {
     expect(SCHEDULED_JOBS.map(job => job.name)).toContain("work-email-reverify-sweep");
     const listDue = vi.fn(async () => []); const log = vi.fn();
-    const out = await createWorkEmailReverifySweep({ listDue, log })({ nowMs: REVERIFY_EPOCH_MS + 30 * DAY, windowKey: "w" });
+    const out = await createWorkEmailReverifySweep({ listDue, log, runDay25: async () => ({ processed: 0, failed: 0 }) })({ nowMs: REVERIFY_EPOCH_MS + 30 * DAY, windowKey: "w" });
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(expect.stringContaining("grandfathering"), { dueCount: 0 });
@@ -38,24 +43,33 @@ describe("work-email-reverify-sweep (dry run)", () => {
   it("after the window it counts due referrers but changes nothing", async () => {
     const now = REVERIFY_EPOCH_MS + 91 * DAY;
     const listDue = vi.fn(async () => [{ userId: 1 }, { userId: 2 }]); const log = vi.fn();
-    const out = await createWorkEmailReverifySweep({ listDue, log })({ nowMs: now, windowKey: "w" });
+    const out = await createWorkEmailReverifySweep({ listDue, log, runDay25: async () => ({ processed: 0, failed: 0 }) })({ nowMs: now, windowKey: "w" });
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).toHaveBeenCalledWith(reverifyDueCutoff(now), 500);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("dry run"), { dueCount: 2, enforced: false });
   });
+  it("runs the D-494 day-25 confirmations only while the password-everyone switch is on", async () => {
+    const now = REVERIFY_EPOCH_MS + 91 * DAY;
+    const runDay25 = vi.fn(async () => ({ processed: 2, failed: 1 }));
+    const off = await createWorkEmailReverifySweep({ listDue: async () => [], log: () => {}, passwordEveryone: () => false, runDay25 })({ nowMs: now, windowKey: "w" });
+    expect(off).toEqual({ processed: 0, failed: 0 });
+    expect(runDay25).not.toHaveBeenCalled();
+    const on = await createWorkEmailReverifySweep({ listDue: async () => [], log: () => {}, passwordEveryone: () => true, runDay25 })({ nowMs: now, windowKey: "w" });
+    expect(runDay25).toHaveBeenCalledWith(now);
+    expect(on).toEqual({ processed: 2, failed: 1 });
+  });
 });
 
 describe("D-494 password-everyone policy", () => {
-  it("stays off in production unless the test-only exact override is set", () => {
+  it("is on in production and test after AUTH-password-everyone-release; false is the rollback", () => {
+    expect(PASSWORD_EVERYONE_ENABLED).toBe(true);
     vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect(passwordEveryoneOn()).toBe(false);
+    expect(passwordEveryoneOn()).toBe(true);
     vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
-    expect(passwordEveryoneOn()).toBe(false);
+    expect(passwordEveryoneOn()).toBe(true);
     vi.stubEnv("NODE_ENV", "test");
     expect(passwordEveryoneOn()).toBe(true);
-    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "TRUE");
-    expect(passwordEveryoneOn()).toBe(false);
     vi.unstubAllEnvs();
   });
 
@@ -70,6 +84,8 @@ describe("D-494 password-everyone policy", () => {
     expect(isFreshReferrerPasswordAccount(account, { ...profile, accountType: "job_seeker" }, now, marker)).toBe(false);
     expect(isFreshReferrerPasswordAccount(account, { ...profile, workEmailDomain: "other.com" }, now, marker)).toBe(false);
     expect(isFreshReferrerPasswordAccount(account, { ...profile, workEmailVerifiedAt: new Date(now - 30 * 86_400_000) }, now, marker)).toBe(false);
+    // D-494 persisted bounce signal: a hard-bounced/suppressed work email is stale at once, even inside 30 days.
+    expect(isFreshReferrerPasswordAccount(account, { ...profile, workEmailBouncedAt: new Date(now - 500) }, now, marker)).toBe(false);
     const bouncedAccount = { ...account, openId: "workemail_ref@reviewer.skipwait.me" };
     const bouncedProfile = { ...profile, workEmailDomain: "reviewer.skipwait.me" };
     expect(isFreshReferrerPasswordAccount(bouncedAccount, bouncedProfile, now, passwordSessionCredentialOpenId("ref@reviewer.skipwait.me"))).toBe(false);
@@ -101,18 +117,65 @@ describe("D-494 password-everyone policy", () => {
 
   it("the day-25 confirm email is sent at most once per person per day", async () => {
     const now = Date.UTC(2026, 11, 16);
-    const marked = new Set<string>();
-    const sent: string[] = [];
+    const marked = new Set<number>();
+    const sent: Array<{ userId: number; email: string; company?: string }> = [];
     const deps = {
-      listDue: vi.fn(async () => [{ userId: 1, email: "a@acme.com" }, { userId: 2, email: "b@acme.com" }]),
-      hasSentToday: async (email: string) => marked.has(email),
-      markSent: async (email: string) => { marked.add(email); },
-      send: async (email: string) => { sent.push(email); return { sent: true }; },
+      listDue: vi.fn(async () => [{ userId: 1, email: "a@acme.com", company: "Acme" }, { userId: 2, email: "b@acme.com", company: "Beta" }]),
+      hasSentToday: async (candidate: { userId: number }) => marked.has(candidate.userId),
+      markSent: async (candidate: { userId: number }) => { marked.add(candidate.userId); },
+      send: async (candidate: { userId: number; email: string; company?: string }) => { sent.push(candidate); return { sent: true }; },
     };
     expect(await runDay25WorkEmailConfirmations(now, deps)).toEqual({ processed: 2, failed: 0 });
-    expect(sent).toEqual(["a@acme.com", "b@acme.com"]);
+    expect(sent).toEqual([{ userId: 1, email: "a@acme.com", company: "Acme" }, { userId: 2, email: "b@acme.com", company: "Beta" }]);
     expect(await runDay25WorkEmailConfirmations(now, deps)).toEqual({ processed: 0, failed: 0 });
-    expect(sent).toEqual(["a@acme.com", "b@acme.com"]);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("the confirm email carries the D-406 one-click link and code under the Still at <Company> subject", () => {
+    const message = workEmailConfirmMessage("ref@acme.com", "482913", "Acme", { origin: "https://skipwait.me" });
+    expect(message.subject).toBe("Still at Acme? Tap to confirm.");
+    expect(message.text).toContain("Still at Acme?");
+    expect(message.text).toContain("482913");
+    expect(message.text).toContain("https://skipwait.me/sign-in#email-link&e=ref%40acme.com&c=482913&p=r");
+    expect(message.html ?? "").toContain("Confirm you still work at Acme");
+  });
+
+  it("classifies a suppressed address or provider recipient refusal (422) as a hard bounce, never a transient failure", () => {
+    expect(isHardBounceDelivery({ sent: false, reason: "suppressed" })).toBe(true);
+    expect(isHardBounceDelivery({ sent: false, reason: "delivery_failed", providerStatus: 422 })).toBe(true);
+    expect(isHardBounceDelivery({ sent: false, reason: "delivery_failed", providerStatus: 503 })).toBe(false);
+    expect(isHardBounceDelivery({ sent: true, reason: "sent" })).toBe(false);
+  });
+
+  it("D-494 referrer forgot-password emails a reset link only for a work-email password that exists", async () => {
+    const originalBase = process.env.PUBLIC_BASE_URL;
+    process.env.PUBLIC_BASE_URL = "https://skipwait.me";
+    const sent: Array<{ to: string }> = [];
+    const store = createMemoryDurableLimitStore();
+    const client = (users: Array<{ email: string; id: string; emailVerified: boolean }>) => ({
+      listUsers: vi.fn(async () => ({ data: users })),
+      createUser: vi.fn(async ({ email }: { email: string }) => ({ id: "new", email, emailVerified: false })),
+      createPasswordReset: vi.fn(async ({ email }: { email: string }) => ({ passwordResetToken: "Z1uX3RbwcIl5fIGJJJCXXisdI", passwordResetUrl: `https://skipwait.me/reset-password?token=Z1uX3RbwcIl5fIGJJJCXXisdI` })),
+    });
+    const ctx = { emailStanding: async () => "referrer_work_email" as const, store, now: () => Date.UTC(2026, 11, 16), sendEmail: async (input: { to: string }) => { sent.push(input); return { sent: true, reason: "sent" }; } };
+    try {
+      vi.stubEnv("NODE_ENV", "production");
+      vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
+      const existing = client([{ email: "ref@acme.com", id: "user_1", emailVerified: true }]);
+      await startPasswordReset(ctx, existing as never, "ref@acme.com");
+      expect(existing.createPasswordReset).toHaveBeenCalledWith({ email: "ref@acme.com" });
+      expect(existing.createUser).not.toHaveBeenCalled();
+      expect(sent.map(input => input.to)).toEqual(["ref@acme.com"]);
+
+      const noPassword = client([]);
+      await startPasswordReset(ctx, noPassword as never, "ref@acme.com");
+      expect(noPassword.createUser).not.toHaveBeenCalled();
+      expect(noPassword.createPasswordReset).not.toHaveBeenCalled();
+      expect(sent).toHaveLength(1);
+    } finally {
+      if (originalBase === undefined) delete process.env.PUBLIC_BASE_URL; else process.env.PUBLIC_BASE_URL = originalBase;
+      vi.unstubAllEnvs();
+    }
   });
 });
 
@@ -181,5 +244,29 @@ describe("D-494 referrer password routes", () => {
     vi.doUnmock("./db"); vi.doUnmock("./_core/sdk"); vi.doUnmock("./_core/cookies"); vi.doUnmock("./authEvents");
     vi.unstubAllEnvs();
     delete process.env.VITEST_PASSWORD_EVERYONE_ENABLED;
+  });
+});
+
+describe("D-494 every work-email code verify renews the 30-day window", () => {
+  it("saves the verified work email even when the profile already has a verified domain", async () => {
+    vi.resetModules();
+    const saveVerifiedWorkEmail = vi.fn(async () => undefined);
+    const resolveLoginIdentity = vi.fn(async () => ({ id: 7, openId: "workemail_ref@acme.com", name: null, role: "user", suspended: false }));
+    vi.doMock("./db", () => ({ isWorkEmailDomain: () => true, resolveLoginIdentity, saveVerifiedWorkEmail }));
+    vi.doMock("./workEmailOtp", () => ({ workEmailOtpService: { checkCode: vi.fn(async () => ({ status: "ok" })), sendCode: vi.fn(), verifyCode: vi.fn() } }));
+    vi.doMock("./_core/sdk", () => ({ sdk: { createSessionToken: vi.fn(async () => "token_new"), verifySession: vi.fn() }, SESSION_ACCESS_TTL_MS: 1000 }));
+    vi.doMock("./_core/cookies", () => ({ getSessionCookieOptions: () => ({ path: "/", httpOnly: true, sameSite: "lax" as const, secure: true }) }));
+    vi.doMock("./authEvents", () => ({ recordAuthEvent: vi.fn() }));
+    vi.doMock("./referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: vi.fn() }));
+    vi.doMock("./sentry", () => ({ captureServerError: vi.fn() }));
+    const { registerReferrerOtpLoginRoutes } = await import("./_core/otpLogin");
+    const app = express();
+    app.use(express.json());
+    registerReferrerOtpLoginRoutes(app);
+    const res = await request(app).post("/api/auth/otp/verify").send({ email: "ref@acme.com", code: "123456" });
+    expect(res.status).toBe(200);
+    expect(saveVerifiedWorkEmail).toHaveBeenCalledWith(7, "ref@acme.com");
+    vi.doUnmock("./db"); vi.doUnmock("./workEmailOtp"); vi.doUnmock("./_core/sdk"); vi.doUnmock("./_core/cookies");
+    vi.doUnmock("./authEvents"); vi.doUnmock("./referrerStepUp"); vi.doUnmock("./sentry");
   });
 });

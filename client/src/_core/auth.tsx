@@ -7,6 +7,7 @@ import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 import { DeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
+import { detachDevicePushOnSignOut } from "@/lib/webPush";
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -120,6 +121,10 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
       signingOut.current = false;
       throw error;
     }
+    // PUSH-web (D-427/D-435): sign-out/switch-account detaches only this
+    // browser's push bookkeeping and subscription; the server logout already
+    // revoked this session chain's bindings, and other devices stay as they are.
+    await detachDevicePushOnSignOut().catch(() => undefined);
     try { await auth.signOut({ navigate: false }); } catch {}
     setGlobalAccessToken(null);
     try { sessionStorage.removeItem("manus-cookie"); } catch {}
@@ -213,13 +218,19 @@ export function useUser() {
   return { isLoaded: compat.isLoaded, isSignedIn: compat.isSignedIn, user: compat.user };
 }
 
+function isAdoptableSignInChild(type: unknown): boolean {
+  if (type === "button") return true;
+  return (typeof type === "function" || (typeof type === "object" && type !== null))
+    && (type as { __skipwaitSignInTarget?: unknown }).__skipwaitSignInTarget === true;
+}
+
 export function SignInButton({ children, className }: { children?: React.ReactNode; className?: string }) {
   const compat = useCompat("SignInButton");
-  // Many sign-in gates pass their own styled <button> as the child. Rendering
-  // it inside our <button> would nest interactive elements (invalid HTML,
-  // React DOM errors, unreliable clicks), so adopt a button child instead:
+  // Many sign-in gates pass their own styled <button> — or a GoalButton, which renders one —
+  // as the child. Rendering it inside our <button> would nest interactive elements (invalid
+  // HTML, React DOM errors, unreachable axe nested-interactive failures), so adopt it instead:
   // keep its styling/content and add the sign-in action to its own node.
-  if (React.isValidElement(children) && children.type === "button") {
+  if (React.isValidElement(children) && isAdoptableSignInChild(children.type)) {
     const child = children as React.ReactElement<{ onClick?: (event: React.MouseEvent<HTMLButtonElement>) => void; className?: string }>;
     return React.cloneElement(child, {
       className: [child.props.className, className].filter(Boolean).join(" ") || undefined,

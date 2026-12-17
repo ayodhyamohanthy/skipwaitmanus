@@ -42,7 +42,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -68,6 +68,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/contact", load: () => import("../client/src/pages/Contact") },
   { route: "/pricing", load: () => import("../client/src/pages/Pricing") },
   { route: "/support", load: () => import("../client/src/pages/Support") },
+  { route: "/status", load: () => import("../client/src/pages/Status") },
   // REFER-door (D-508 (2), D-511): the referrer's door, before any work email. Its
   // policy question, all three answers' guidance and the five employer-rules points
   // are in this HTML, so people and agents read them without the bundle (D-443).
@@ -262,17 +263,26 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
   const companyTemplate = withoutLandingFontPreloads(template);
   const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
-  const exploreTemplate = manifest
-    ? withPagePreloads(template, pagePreloadFiles(manifest, ROUTE_PAGE_MODULES["/explore"], shellAssetFiles(template)))
-    : template;
-  // Refs #2178: each signed-in route gets its own bare shell (no landing snapshot) that starts its lazy page levels with
-  // the HTML. Built before any write, so a broken graph leaves dist untouched.
-  const signedInShells = Object.entries(SIGNED_IN_ROUTE_MODULES).map(([routePath, modules]) => ({
+  const templateAssets = shellAssetFiles(template);
+  const routeTemplates = new Map<string, string>();
+  if (manifest) {
+    for (const [routePath, pageModule] of Object.entries(ROUTE_PAGE_MODULES)) {
+      routeTemplates.set(routePath, withPagePreloads(template, pagePreloadFiles(manifest, pageModule, templateAssets)));
+    }
+    for (const [routePath, modules] of Object.entries(ROUTE_PAGE_LEVELS)) {
+      // Refs #2880: the /jobs snapshot never renders the landing's SW Instrument Sans headline, so its
+      // two headline-font preloads only compete with the page graph on a slow phone.
+      routeTemplates.set(routePath, withPagePreloads(companyTemplate, routePreloadFiles(manifest, modules, templateAssets)));
+    }
+  }
+  // Refs #2178, #2664: each shell route gets its own bare shell (no landing snapshot) that starts its lazy page levels
+  // with the HTML. Built before any write, so a broken graph leaves dist untouched.
+  const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => ({
     file: outputFileFor(dist, routePath),
-    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, shellAssetFiles(template))) : template,
+    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, templateAssets)) : template,
   }));
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
-  for (const shell of signedInShells) writeFileSync(shell.file, shell.html);
+  for (const shell of routeShells) writeFileSync(shell.file, shell.html);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
@@ -299,7 +309,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = snapshot.route === "/explore" ? exploreTemplate : template;
+    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? template;
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
   }
 
