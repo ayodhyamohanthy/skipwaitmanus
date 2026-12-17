@@ -13,14 +13,17 @@ import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
   referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlerts,
-  userFeedback, userFollows, users, verifiedLoginAliases, workEmailOtpReceipts,
+  userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
+  webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
+import { revokePushBindingsTx } from "./pushNotificationStore";
 import { configuredFeedbackR2Provider } from "./feedbackScreenshotR2";
 import type { ErasureFailureReason, ErasureStepId } from "../shared/privacyErasure";
 import { BOTH_ROLES_PROMPT_DISMISS_ACTION } from "../shared/bothRolesPrompt";
 import { REFERRED_DEADLINE_ENABLED } from "../shared/referral";
 import { isFounderSuperAdmin } from "./_core/adminIdentity";
 import { getDb, lapseAllocationTx, lapseClaimTx, lapseReferredTx, withdrawCompanyReferralRequest } from "./db";
+import { supplyRewardGrants } from "./supplyReward";
 
 /** Everything the steps act on: one canonical person and every account row that belongs to them. */
 export type ErasureSubject = {
@@ -239,9 +242,41 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
     ? or(eq(verifiedLoginAliases.canonicalPersonId, subject.personId), inArray(verifiedLoginAliases.canonicalUserId, ids(subject)))
     : inArray(verifiedLoginAliases.canonicalUserId, ids(subject));
 
+  /** Every canonical person behind this subject's accounts (normally just subject.personId). */
+  async function canonicalPersonIds(tx: any, subject: ErasureSubject): Promise<number[]> {
+    const rows = await tx.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(inArray(users.id, ids(subject)));
+    const discovered = (rows as Array<{ canonicalPersonId?: number | null }>).map(row => row.canonicalPersonId)
+      .filter((id): id is number => typeof id === "number" && Number.isInteger(id) && id > 0);
+    return Array.from(new Set([...(subject.personId ? [subject.personId] : []), ...discovered])).sort((a, b) => a - b);
+  }
+
+  /** Child-first removal of push endpoint material, events, deliveries and quota bookkeeping. */
+  async function deletePushDataTx(tx: any, subject: ErasureSubject, personIds: readonly number[]): Promise<unknown[]> {
+    const owned = ids(subject);
+    const subscriptionFilter = personIds.length
+      ? or(inArray(webPushSubscriptions.canonicalPersonId, [...personIds]), inArray(webPushSubscriptions.recipientUserId, owned))
+      : inArray(webPushSubscriptions.recipientUserId, owned);
+    const eventFilter = personIds.length
+      ? or(inArray(webPushEvents.canonicalPersonId, [...personIds]), inArray(webPushEvents.recipientUserId, owned))
+      : inArray(webPushEvents.recipientUserId, owned);
+    const subscriptions = await tx.select({ id: webPushSubscriptions.id }).from(webPushSubscriptions).where(subscriptionFilter);
+    const events = await tx.select({ id: webPushEvents.id }).from(webPushEvents).where(eventFilter);
+    const results: unknown[] = [];
+    if (subscriptions.length) results.push(await tx.delete(webPushDeliveries).where(inArray(webPushDeliveries.subscriptionId, subscriptions.map((row: { id: string }) => row.id))));
+    if (events.length) results.push(await tx.delete(webPushDeliveries).where(inArray(webPushDeliveries.eventId, events.map((row: { id: string }) => row.id))));
+    results.push(await tx.delete(webPushEvents).where(eventFilter));
+    results.push(await tx.delete(webPushSubscriptions).where(subscriptionFilter));
+    if (personIds.length) results.push(await tx.delete(webPushRecipients).where(inArray(webPushRecipients.canonicalPersonId, [...personIds])));
+    return results;
+  }
+
   return {
     async endAccess(subject, now) {
       await db.transaction(async tx => {
+        // PUSH-integration: fence dispatch and revoke every device binding for the
+        // whole canonical person before suspending any account row.
+        const personIds = await canonicalPersonIds(tx, subject);
+        for (const canonicalPersonId of personIds) await revokePushBindingsTx(tx as never, { canonicalPersonId, now });
         await tx.update(users).set({ suspended: true, sessionsValidAfter: now }).where(inArray(users.id, ids(subject)));
         if (subject.personId) await tx.update(canonicalPeople).set({ suspended: true, sessionsValidAfter: now }).where(eq(canonicalPeople.id, subject.personId));
         await tx.delete(passkeyCredentials).where(inArray(passkeyCredentials.openId, openIds(subject)));
@@ -288,7 +323,12 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
     async removeProfileData(subject) {
       return db.transaction(async tx => {
         const owned = ids(subject); const now = new Date();
+        // PUSH-integration: erase push endpoints, preferences, events and quota
+        // receipts before notifications (which events reference) are deleted.
+        const personIds = await canonicalPersonIds(tx, subject);
+        const pushDeletes = await deletePushDataTx(tx, subject, personIds);
         const results = [
+          ...pushDeletes,
           await tx.delete(profiles).where(inArray(profiles.userId, owned)),
           await tx.delete(accountPreferences).where(inArray(accountPreferences.userId, owned)),
           await tx.delete(operationalActivityLogs).where(and(eq(operationalActivityLogs.action, BOTH_ROLES_PROMPT_DISMISS_ACTION), inArray(operationalActivityLogs.actorUserId, owned))),
@@ -302,6 +342,13 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
+          // D-473: supply reward grants link the inviter and the invited employee; an erased person's
+          // grant rows go on either side. Ledger audit rows stay untouched.
+          await tx.delete(supplyRewardGrants).where(or(
+            inArray(supplyRewardGrants.inviterUserId, owned),
+            inArray(supplyRewardGrants.joinerUserId, owned),
+            ...(personIds.length ? [inArray(supplyRewardGrants.inviterCanonicalPersonId, personIds), inArray(supplyRewardGrants.joinerCanonicalPersonId, personIds)] : []),
+          )),
           // D-472: feedback without a screenshot upload has no provider cleanup; delete it now.
           // Owned feedback with an upload is removed in forgetStoredDocuments after §7 settlement.
           await tx.delete(userFeedback).where(and(
@@ -309,7 +356,7 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
             isNull(userFeedback.screenshotKey),
           )),
         ];
-        return results.reduce((sum, result) => sum + affected(result), 0);
+        return results.reduce<number>((sum, result) => sum + affected(result), 0);
       });
     },
     async listStoredObjects(subject) {
