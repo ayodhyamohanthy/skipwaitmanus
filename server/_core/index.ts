@@ -77,6 +77,7 @@ import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
+import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
@@ -328,6 +329,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
+  // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
+  registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
