@@ -112,6 +112,9 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// RECORD-referrer-home (D-552): the private record sections, new and goal-native, mounted only by the moved
+// GoalReferrerImpact page.
+MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

@@ -249,6 +249,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` off; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` and `pages/goal/referrer-home/GoalReferrerSetup.tsx` (row `REFERRER-why-bonus`, D-055/D-099/D-374; `VITE_BONUS_PAGES` on, rollback off; goal-native): `bonus/referrerBonus.tsx`, the employer's sourced bonus fact on setup and the private Referred/Interview/Hired/Bonus-due tracker on home; no call to action, never a SkipWait payout.
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
+- `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
