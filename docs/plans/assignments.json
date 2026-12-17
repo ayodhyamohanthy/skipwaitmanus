@@ -3238,7 +3238,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-language-switch",
       "title": "The language setting offers only languages that are translated, or is hidden",
