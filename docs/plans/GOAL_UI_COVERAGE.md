@@ -135,6 +135,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/offline` | `pages/Offline` | `D-048-p3-system` | D-048-p3-system: to be added by its lane packet |
 | `/wall` | `pages/OpportunityWall` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
 | `/jobs` | `pages/JobExplorer` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
+| `/jobs/:jobPath` | — | `SEARCH-job-pages-pages` | SEARCH-job-pages-pages: redirect to `/jobs?job=<id>` for the server-rendered role page (D-545); no UI of its own |
 | `/employer` | `pages/EmployerDashboard` | `D-048-p3-employer` | D-048-p3-employer: to be added by its lane packet |
 | `/employer/talent` | `pages/TalentDiscovery` | `D-048-p3-employer-talent` | D-048-p3-employer-talent: to be added by its lane packet |
 | `/employer/billing` | `pages/EmployerBilling` | `D-048-p3-employer-billing` | D-048-p3-employer-billing: to be added by its lane packet |
