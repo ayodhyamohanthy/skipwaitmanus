@@ -3,7 +3,8 @@
 Production builds measured locally with the live-QA slow-phone throttle (`scripts/liveQaNetwork.mjs`):
 390×844, 150 ms latency, 200,000 B/s down, 93,750 B/s up, 4× CPU, cache disabled, service workers
 blocked, Batched/Brotli-5 static assets, read-only API fixtures. Before = baseline `c7f60ca90`;
-after = task branch head `3a88cafe4` merged with current `origin/main` and rebuilt.
+after = task branch head `3a88cafe4` merged with current `origin/main` and rebuilt. Pull request:
+[#3024](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3024).
 
 ## First paint on a simulated slow phone (390×844)
 
