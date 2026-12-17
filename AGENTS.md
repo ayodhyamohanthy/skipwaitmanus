@@ -684,11 +684,28 @@ unchanged. Both sitemaps use the shared publication predicate only when on
 (`server/sitemapRoutes.ts` reads the store directly with current directory
 visibility; `functions/sitemap.xml.ts` reads
 `/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
-validation). `SEO-company-backend` still owes the lookup/publication routes,
-trusted admission and refresh on main, so activation belongs to
-`SEO-company-pages` only after those land. Local origin smoke:
+validation). `SEO-company-backend` adds the lookup/publication routes
+(`server/companySeoRoutes.ts`), trusted admission (`server/companySeoService.ts`,
+`server/companySeoSources.ts`) and the hourly `company-seo-refresh`, all dark
+while the switch is off; activation belongs to `SEO-company-pages`. Local origin smoke:
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
+
+## Request sharing API (D-507, SHARE-api; off)
+
+`server/requestShareRoutes.ts` exposes six routes behind the shared
+`REQUEST_SHARING_ENABLED = false` switch: owner `GET /api/company-referrals/:id/share-link/preview`,
+`POST /api/company-referrals/:id/share-link` (`{operationId, publicationDigest}`),
+`GET /api/company-referrals/:id/share-link`, `POST /api/company-referrals/:id/share-link/revoke`,
+the minimal public landing `GET /api/request-shares/:token` and the
+work-email-code-gated `POST /api/request-shares/:token/resolve`. Every path re-enters the
+SHARE-storage eligibility chain and store (`server/requestShareEligibility.ts`,
+`server/requestShareStore.ts`); the resolve route is pinned in `REFERRER_ACTION_ROUTES`. Public
+and resolve paths carry the 60/min bounded per-IP rail, and token routes always answer
+`private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`.
+Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
+logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
+charging, claim or notification path changes.
 
 ## Browser push integration (D-427/D-435)
 
