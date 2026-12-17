@@ -87,7 +87,7 @@ function harness(options: {
   view?: () => CompanySeoDirectoryView; source?: StoredJobSource | null; jobs?: StoredCatalogJob[]; fresh?: () => NormalizedCatalogJob[] | null;
   discover?: (query: string) => { companies: { name: string; domain: string }[]; degraded: boolean };
   board?: (nowMs: number) => HeldBoard; candidates?: () => Promise<Array<Record<string, unknown>>>; demandPeople?: number | Error;
-  memory?: ReturnType<typeof memoryStore>;
+  memory?: ReturnType<typeof memoryStore>; answerWaitMs?: number;
 } = {}) {
   let clock = T0;
   const memory = options.memory ?? memoryStore();
@@ -110,7 +110,7 @@ function harness(options: {
       return companies.map(entry => ({ slug: entry.slug, name: entry.name, people: options.demandPeople ?? 0 }));
     }, true),
     now: () => clock,
-    answerWaitMs: 2_000,
+    answerWaitMs: options.answerWaitMs ?? 2_000,
   };
   const service = createCompanySeoService(deps);
   return { service, memory, catalog, discover, lookupBoard, deps, setClock: (ms: number) => { clock = ms; }, at: () => clock };
@@ -417,5 +417,34 @@ describe("publication pages", () => {
     const second = await h.service.publications(first.nextCursor);
     expect(second.publications.map(entry => entry.document.state !== "not_found" && entry.document.identity.domain)).toEqual(["firm10.com", "firm11.com"]);
     expect(second.nextCursor).toBeNull();
+  });
+});
+
+describe("page open", () => {
+  it("serves a stored copy at once: no source read within 15 minutes, a background refresh after", async () => {
+    const h = harness();
+    expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    h.setClock(T0 + 14 * MIN);
+    expect(documentOf(await h.service.lookup(dir("cedar-labs")))).toMatchObject({ state: "ready", total: 2 });
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(1);
+    h.setClock(T0 + 20 * MIN);
+    vi.mocked(h.catalog.getSource).mockImplementation(() => new Promise(() => {}));
+    const started = Date.now();
+    const answer = await h.service.lookup(dir("cedar-labs"));
+    expect(Date.now() - started).toBeLessThan(1_000);
+    expect(answer).toMatchObject({ kind: "document", status: 200 });
+    expect(documentOf(answer)).toMatchObject({ state: "ready", total: 2, checkedAt: iso(T0 - 10 * MIN) });
+    await settle();
+    expect(h.catalog.getSource).toHaveBeenCalledTimes(2);
+  });
+
+  it("a missing copy waits only the bounded time, then answers unavailable with no partial list", async () => {
+    const h = harness({ answerWaitMs: 40 });
+    vi.mocked(h.catalog.getSource).mockImplementation(() => new Promise(() => {}));
+    const answer = await h.service.lookup(dir("cedar-labs"));
+    expect(answer).toMatchObject({ kind: "document", status: 503 });
+    expect(documentOf(answer)).toMatchObject({ state: "unavailable", name: "Cedar Labs", indexable: false });
+    expect(h.memory.rows.get("cedar-labs.com")?.payload ?? null).toBeNull();
   });
 });
