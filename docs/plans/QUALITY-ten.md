@@ -85,10 +85,16 @@ Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200, D-443). On live 
 - Turning the zone setting off is a provider-dashboard step and stays the founder's.
 - Acceptance: a plain-HTML test that the address is present on each page, and before/after plain fetches. The legal pages' wording does not change, only how the existing address is delivered. No price, money or login change.
 
-### `A11Y-how-it-works-main` (Tier 3, P2)
-Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). On live web release `ab353dd8`, all 53 public routes render a `<main>` except `/how-it-works`, whose sections sit outside any main landmark. The global skip link (`client/index.html`) targets `#main-content` and otherwise falls back to the first visible `<main>`. With neither present, it is the first Tab stop and does nothing (WCAG 2.4.1).
-- Wrap the page in `<main id="main-content" tabIndex={-1}>`, as `GoalStaticFrame` and `GoalShell` do.
-- Acceptance: a red-first test that the page has exactly one `main` containing its `h1`, plus captures at 1280 and 390. No visible change.
+### `A11Y-public-one-main` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). On live web release `ab353dd8`, 49 of the 53 public routes render exactly one `<main>`. The other four:
+- `/how-it-works` renders none: its sections sit outside any main landmark (`GoalHowItWorks.tsx`). The global skip link (`client/index.html`) targets `#main-content` and otherwise falls back to the first visible `<main>`. With neither present, it is the first Tab stop and does nothing (WCAG 2.4.1).
+- `/help`, `/safety` and `/report` render two: the shell's `<main id="main-content">` (`GoalShell`) wraps each page's own `<main data-goal-page>` (`GoalHelp.tsx`, `GoalSafety.tsx`, `GoalReport.tsx`). Screen readers announce two main landmarks, and the inner one is not top-level (axe best-practice `landmark-no-duplicate-main` and `landmark-main-is-top-level`).
+
+Fix:
+- Wrap `/how-it-works` in `<main id="main-content" tabIndex={-1}>`, as `GoalStaticFrame` and `GoalShell` do.
+- Make the three support pages' inner element a non-landmark container that keeps its data attributes.
+
+Acceptance: red-first tests that each of the four pages has exactly one `main` containing its `h1`, plus captures at 1280 and 390. No visible change.
 
 ### `GUIDES-next-step` (Tier 3, P2)
 Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live web release `ab353dd8`, the 14 English guides and the 6 `/hi`, `/es` and `/pt-br` guides offer only breadcrumbs, language links and related guides in their main content. Two English guides carry a `/refer` callout for referrers, but no guide has a "Your next step" block or a link into `/explore` or a request. A reader of "How to ask for a referral" finishes with nothing pending.
