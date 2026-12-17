@@ -1,4 +1,4 @@
-import { bigint, boolean, char, check, customType, date, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
+import { bigint, boolean, char, check, customType, date, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
@@ -3123,4 +3123,41 @@ export const webPushDeliveries = mysqlTable("webPushDeliveries", {
   check("web_push_deliveries_outcome_ck", sql`(state IN ('pending','submitting','suppressed','expired') AND providerOutcome IS NULL) OR (state = 'leased' AND ((attemptCount = 1 AND providerOutcome IS NULL) OR (attemptCount > 1 AND providerOutcome IS NOT NULL AND providerOutcome = 'retryable_rejection'))) OR (state IN ('accepted','unknown') AND providerOutcome IS NOT NULL AND providerOutcome = state) OR (state = 'rejected' AND providerOutcome IS NOT NULL AND providerOutcome IN ('rejected','endpoint_gone','retryable_rejection'))`),
   check("web_push_deliveries_time_ck", sql`updatedAt >= createdAt AND nextAttemptAt >= createdAt AND (leaseExpiresAt IS NULL OR leaseExpiresAt > createdAt) AND (submissionAt IS NULL OR submissionAt >= createdAt) AND (terminalAt IS NULL OR (terminalAt >= createdAt AND (submissionAt IS NULL OR terminalAt >= submissionAt)))`),
   check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
+]);
+
+// 0146: TRUST-scoring-backend (D-478 v1.1). One private snapshot per canonical
+// person and role, written only by the server aggregation; never a public
+// ranking (D-104) and never an authority over the source request/outcome rows.
+export const trustScoreSnapshots = mysqlTable("trustScoreSnapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  personId: int("personId").notNull(),
+  role: mysqlEnum("role", ["referrer", "seeker"]).notNull(),
+  scoringVersion: int("scoringVersion").notNull(),
+  revision: int("revision").notNull(),
+  confirmedReferrals: int("confirmedReferrals").notNull(),
+  corroboratedInterviews: int("corroboratedInterviews").notNull(),
+  offersOrHires: int("offersOrHires"),
+  acceptedClaims: int("acceptedClaims"),
+  completedClaims: int("completedClaims"),
+  lapsedClaims: int("lapsedClaims"),
+  reviewedTotal: int("reviewedTotal"),
+  repliedWithin3Days: int("repliedWithin3Days"),
+  decidedRequests: int("decidedRequests"),
+  waitingRequests: int("waitingRequests"),
+  pitchReadinessScore: tinyint("pitchReadinessScore"),
+  interviewYieldPct: tinyint("interviewYieldPct"),
+  perInterviewRatio: decimal("perInterviewRatio", { precision: 8, scale: 1 }),
+  completionRatePct: tinyint("completionRatePct"),
+  timelyResponsePct: tinyint("timelyResponsePct"),
+  referralAcceptancePct: tinyint("referralAcceptancePct"),
+  score: tinyint("score"),
+  band: mysqlEnum("band", ["building_record", "needs_check", "establishing", "strong_signal", "standout"]).notNull(),
+  checkLowInterviewYield: boolean("checkLowInterviewYield").default(false).notNull(),
+  checkHighClaimLapse: boolean("checkHighClaimLapse").default(false).notNull(),
+  checkLowTimelyReply: boolean("checkLowTimelyReply").default(false).notNull(),
+  checkWeakPitchReadiness: boolean("checkWeakPitchReadiness").default(false).notNull(),
+  computedAt: datetime("computedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("trust_snapshot_person_role_uq").on(table.personId, table.role),
+  foreignKey({ name: "trust_snapshot_person_fk", columns: [table.personId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
 ]);

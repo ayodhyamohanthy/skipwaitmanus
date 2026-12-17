@@ -57,6 +57,7 @@ import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
+import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -140,6 +141,7 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
+import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
 import { registerReviewerLoginRoutes } from "./reviewerLogin";
@@ -291,9 +293,12 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
+  const continuityRouteDeps = { resolveIdentity };
+  registerReferrerContinuityRoutes(app, continuityRouteDeps);
   registerReviewerLoginRoutes(app);
   // Seeker email + password (D-049) registers with the WorkOS routes; without WorkOS keys it answers 503.
-  if (workosConfigured()) createWorkosAuthRoutesRegistrar()(app);
+  if (workosConfigured()) createWorkosAuthRoutesRegistrar({ continuity: createContinuityGoogleDispatch(continuityRouteDeps) })(app);
   else { registerDevAuthRoutes(app); registerPasswordAuthRoutes(app, { client: null }); }
   registerAskInviteRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // SHARE-api (D-507): owner preview/create/metadata/revoke, minimal public landing and the
@@ -311,6 +316,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-174-job-catalog: the route answers "unavailable" while JOB_CATALOG_ENABLED
   // (shared/jobCatalog.ts) is false, and the sync job does nothing.
   registerJobCatalogRoutesWithDrizzle(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // TRUST-scoring-backend (D-478 v1.1): private score summary and anonymized
+  // pre-accept readiness; both answer 404 while TRUST_SCORING_ENABLED is false.
+  registerTwoSidedScoringRoutes(app, { resolveIdentity });
   // Server-owned company directory: public /api/companies reads and the
   // admin-gated /api/admin/companies writes (server/companyDirectoryRoutes.ts).
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.

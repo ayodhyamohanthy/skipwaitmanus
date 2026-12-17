@@ -26,6 +26,7 @@ import {
 } from "@/components/goal";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -270,11 +271,14 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <p className="font-g-mono text-g-badge uppercase tracking-[0.08em] text-g-ink-3">03 · Strong-fit note</p>
         <legend className="text-g-label text-g-ink">Why me</legend>
         <p className="-mt-1 mb-1 text-pretty text-g-meta text-g-ink-3">Three reasons, up to <GoalNum>{WHY_ME_MAX}</GoalNum> characters each. One specific result beats a list of skills.</p>
+        {composer.resumeAutofillBanner}
         {composer.reasons.map((reason, index) => (
           <GoalReasonInput key={index} index={index} value={reason} max={WHY_ME_MAX} placeholder={PLACEHOLDERS[index]} onChange={value => composer.onReasonChange(index, value)} />
         ))}
         {composer.reasonsError ? <p role="alert" className="text-g-meta text-g-ink">{composer.reasonsError}</p> : null}
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
+        <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
+          companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />

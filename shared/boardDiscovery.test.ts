@@ -23,8 +23,8 @@ const roots = [
 ] as const;
 
 describe("board discovery contracts", () => {
-  it("stays off and admits only the seven permitted providers and two sources", () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released (false is the rollback) and admits only the seven permitted providers and two sources", () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     expect(BOARD_DISCOVERY_PROVIDERS).toEqual(["greenhouse", "lever", "ashby", "workable", "personio", "teamtailor", "recruitee"]);
     expect(BOARD_DISCOVERY_SOURCES).toEqual(["common_crawl", "wikidata"]);
     for (const provider of BOARD_DISCOVERY_PROVIDERS) expect(boardDiscoveryProviderSchema.parse(provider)).toBe(provider);

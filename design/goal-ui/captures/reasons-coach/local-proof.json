@@ -1,0 +1,113 @@
+{
+  "note": "Fictional local fixtures with the switch forced on in a test-only Vite transform; not production data, not live acceptance.",
+  "sourceCommit": "53d753acd197e6fff339f74948650654bc84ec72",
+  "productionFlagFalse": true,
+  "sourceHash": "412e3e6ae093ef5e49105d1096295eb16ebb11945f9e3560800038188b6dd3ac",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "ask-help-390.png",
+      "state": "ask-help",
+      "width": 390,
+      "height": 2057,
+      "horizontalOverflow": 0,
+      "sha256": "f9373100e490d31a63c243d3432bf6e2c619dec93f306228991fecef4e7b174d"
+    },
+    {
+      "name": "ask-off-1280.png",
+      "state": "ask-off",
+      "width": 1280,
+      "height": 1633,
+      "horizontalOverflow": 0,
+      "sha256": "6640814a0f4efa18340844faf734a6ec5807ed54e9c162b19e334bb381c935ba"
+    },
+    {
+      "name": "ask-question-1280.png",
+      "state": "ask-question",
+      "width": 1280,
+      "height": 1777,
+      "horizontalOverflow": 0,
+      "sha256": "e7cc427f21fe846eeccaa9e6e61b1f651b4e273702a5480bb0e958b268c73bc2"
+    },
+    {
+      "name": "ask-question-390.png",
+      "state": "ask-question",
+      "width": 390,
+      "height": 2117,
+      "horizontalOverflow": 0,
+      "sha256": "1705e418f6b96b980588ff194bf7b7bd8ea6aa109a85986ca80446e9fc20175c"
+    },
+    {
+      "name": "drawer-question-1280.png",
+      "state": "drawer-question",
+      "width": 1280,
+      "height": 1152,
+      "horizontalOverflow": 0,
+      "sha256": "87d020322208ae7f4dfef6ddf8d34ad48369eb0c2b93a33f9c18998d5d58b312"
+    },
+    {
+      "name": "drawer-question-390.png",
+      "state": "drawer-question",
+      "width": 390,
+      "height": 1345,
+      "horizontalOverflow": 0,
+      "sha256": "4c754dca2b1b709a016e2d336c7d23ed7df1bb82d9f85700385b9f6f93e36238"
+    }
+  ],
+  "cases": [
+    {
+      "name": "ask-off-1280",
+      "coachRequests": 0,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "ask-question-1280",
+      "coachRequests": 1,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "ask-question-390",
+      "coachRequests": 1,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "ask-help-390",
+      "coachRequests": 1,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "drawer-question-1280",
+      "coachRequests": 1,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    },
+    {
+      "name": "drawer-question-390",
+      "coachRequests": 1,
+      "coachKeyIsUuid": true,
+      "coachBodyExact": true,
+      "writes": 0,
+      "unmocked": [],
+      "pageErrors": []
+    }
+  ]
+}

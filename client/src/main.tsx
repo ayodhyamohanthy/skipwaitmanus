@@ -7,6 +7,7 @@ import { AuthProvider } from "./_core/auth";
 import { DisplayPrefsSync } from "./components/DisplayPrefsSync";
 import { SignedInHintSync } from "./components/SignedInHintSync";
 import { InstallPrompt, MOBILE_INSTALL_PROMPT } from "./components/install/InstallPrompt";
+import { InstallBar } from "./components/install/InstallBar";
 import { InstalledAppBadge } from "./components/PwaStatus";
 import superjson from "superjson";
 import App from "./App";
@@ -152,6 +153,7 @@ const mount=()=>createRoot(document.getElementById("root")!).render(
         <SignedInHintSync />
         <App />
         <InstallPrompt />
+        <InstallBar />
         {MOBILE_INSTALL_PROMPT ? <InstalledAppBadge /> : null}
       </AuthProvider>
     </trpc.Provider>
