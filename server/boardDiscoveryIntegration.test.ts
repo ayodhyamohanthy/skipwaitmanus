@@ -105,8 +105,8 @@ describe("board discovery integration runtime", () => {
     expect(boardDiscoveryProofIntent(board, { status: "failed", reason: "network_error" })).toBeNull();
   });
 
-  it("stays inert while the activation switch is off, constructing no store or transport", async () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released by default and stays inert when the rollback switch is off, constructing no store or transport", async () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     let touched = 0;
     const untouchable = new Proxy({}, { get: () => () => { touched += 1; throw new Error("switched-off discovery read its store"); } });
     const job = createBoardDiscoverySweepJob({
