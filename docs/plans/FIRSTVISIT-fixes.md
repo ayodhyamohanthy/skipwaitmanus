@@ -178,6 +178,10 @@ Link the built seeker assistant from the seeker's main screens and open it to ev
 
 Not a row: recruiting referrers at five companies is outreach, which the owner put after product. The public API shows referrers at 3 of 39 companies.
 
+### 2.30 `REFERRER-why-bonus` (Tier 2; D-055, D-099, D-374, D-153)
+
+Referrer sign-up (`/referrer-setup`) and home (`/referrer-home`) show the employer's own referral-bonus fact when the employer has a fresh, published figure: `{"{Company}"'s own referral programme: {figure} (scope) · source {host} · checked {date}}` plus the shared honesty line (`REFERRAL_BONUS_HONESTY`). The home also shows a private tracker of the referrer's own requests: Referred, Interview and Hired (cumulative counts matching the private impact summary; only a closed request they accepted counts as Hired), and Bonus due (`None yet` before a hire, the employer's own published figure after a hire, otherwise `Ask your employer`). The contract and `summarizeReferrerTracker` live in `shared/referralBonus.ts`; the signed-in, verified-referrer-only route `GET /api/referrer/bonus-tracker` lives in `server/referralBonusRoutes.ts` (`private, no-store`; 401 signed out, 403 unverified, 404 while `BONUS_PAGES_ENABLED` is off); the client components live in `client/src/components/bonus/referrerBonus.tsx`. Never a SkipWait payout (D-055); no call to action rides on the fact (D-374); no other user's data, no public or ranked figure, no new dependency, switch or migration.
+
 ## 3. Owner questions (not rows: frozen decisions)
 
 1. Deadline with automatic return, and no charge when an employee passes: reopens D-147 and D-174/D-411. Rated 7/10.
