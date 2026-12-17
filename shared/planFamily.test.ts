@@ -19,13 +19,13 @@ import {
 } from "./planFamily";
 import { SUPPLY_REWARD_V2_ENABLED } from "./supplyReward";
 
-describe("default-off supply reward spending contract (D-473)", () => {
+describe("supply reward spending contract (D-473, released by D-450)", () => {
   it("reserves rewards after renewable allowances and before paid top-ups", () => {
     expect(SPENDING_ORDER).toEqual(["included", "free", "supply_reward", "purchased"]);
   });
 
-  it("preserves the previous source order when the reward switch is off", () => {
-    expect(SUPPLY_REWARD_V2_ENABLED).toBe(false);
+  it("keeps the rollback source order without supply rewards", () => {
+    expect(SUPPLY_REWARD_V2_ENABLED).toBe(true);
     expect(SPENDING_ORDER.filter(source => source !== "supply_reward")).toEqual(["included", "free", "purchased"]);
   });
 });
