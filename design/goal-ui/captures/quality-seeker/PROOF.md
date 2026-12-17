@@ -4,7 +4,7 @@
 
 ## What was checked
 
-- **Live release:** web `fca32c3ea353c5e04bb9266f6e8f9c76ae320396`, API `d21657ac6b76e042aa8a001dbaf30b6eb682cbdf`.
+- **Live release:** the signed-out live scan ran on web and API `a35d33a3b6b3ba457d515e4ef4f88c66bb10c715` (18 Dec 2026, 01:06 IST); the signed-in navigate run's live release was web `fca32c3ea353c5e04bb9266f6e8f9c76ae320396`, API `d21657ac6b76e042aa8a001dbaf30b6eb682cbdf` (17 Dec 2026).
 - **Signed in, 1280/390, 11 routes:** Live QA navigate, demo seeker, [run 50121679781](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50121679781) (16 seeker routes, 0 fails, 0 findings, web `fca32c3e`). The artifacts' seeker captures for `/plans`, `/billing`, `/alerts`, `/messages`, `/profile`, `/settings`, `/invite`, `/assistants`, `/approve`, `/connect-assistant` and `/agents` are copied here as `live-<route>-<width>.png`. `/landed` is from [LQ-journeys 49872845815](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/49872845815) (`live-landed-1280.png`, `live-landed-390.png`).
 - **Signed out, 1280/390, all 24 routes:** `capture.mjs` loaded each route in a clean signed-out context on `https://skipwait.me` (no sign-in, no form submission, no click) and recorded document status, final path, title, h1, visible interactive controls and any without an accessible name, axe WCAG 2.2 AA (`wcag2a`, `wcag2aa`, `wcag21a`, `wcag21aa`, `wcag22a`, `wcag22aa`) with the same bottom-bar remeasure as `scripts/live-qa-a11y.mjs`, console/page errors, sideways scroll and a full-page capture. Data: `evidence.json` and `evidence.md`. All 48 views answered 200, had 0 unnamed controls, 0 page errors, 0 failed requests and no sideways scroll at 390. The only console lines are the third-party Google Identity (GSI/FedCM/CORS) messages every signed-out page logs.
 - **Plain HTTP:** recorded per route in `evidence.json` (`plain`): `/plans` and `/premium` serve their own title, canonical, h1 and WebPage JSON-LD; the app routes serve the home shell, as expected for signed-in pages (and the open `QUALITY-public-agent-read` defect for `/forgot-password`, `/reset-password` and `/suggest-company`).
@@ -45,16 +45,19 @@
 
 ## Defects found and queued (D-200)
 
-1. **`QA-seeker-signin-gate-a11y`** — `/alerts`, `/profile`, `/work`, `/landed`, `/suggest-company`, `/developer-console` at 1280 and 390: axe `nested-interactive` (serious), selector `.mt-4 > button`. The signed-out gate wraps a `GoalButton` in `SignInButton`, so a `<button>` sits inside `SignInButton`'s `<button>` (see `client/src/pages/goal/alerts/GoalAlerts.tsx:131`, `GoalProfile.tsx:119`, `GoalWork.tsx`, `GoalLanded.tsx`, `GoalSuggestCompany.tsx`, `GoalDeveloperConsole.tsx:298`). The same defect was already fixed on `/messages` (UI-messages-signin-button) with one `GoalButton` calling `useAuth.openSignIn()`.
-2. **`QA-onboarding-a11y`** — `/onboarding` at 1280 and 390: axe `label-content-name-mismatch` (serious) on the five setup-checklist buttons (`aria-label="Edit Search goal"`, `"Add Target roles"`, `"Add Resume"`, `"Add Work links"`, `"Add Location & authorization"` against the visible `<item>` + `Done`/`Add`; `GoalOnboarding.tsx:237`); at 390: axe `target-size` (serious) on `Skip for now` (20 px high, `GoalOnboarding.tsx:230`). The two chip `target-size` findings axe reported at 390 cleared on the same bottom-bar remeasure `scripts/live-qa-a11y.mjs` uses, and are not counted.
-3. **`QA-seeker-routes-live-coverage`** — no live signed-in 1280/390 journey or keyboard/primary-name check exists for `/work`, `/onboarding`, `/share`, `/warm-paths`, `/thread`, `/thread/:requestId`, `/premium`, `/developer-console`, `/start`, `/suggest-company`, `/forgot-password`, `/reset-password`; the Live QA navigate list covers 16 seeker routes and the a11y signed-in list only `/requests` and `/ask`.
+1. **`QA-onboarding-a11y`** — `/onboarding` at 1280 and 390: axe `label-content-name-mismatch` (serious) on the five setup-checklist buttons (`aria-label="Edit Search goal"`, `"Add Target roles"`, `"Add Resume"`, `"Add Work links"`, `"Add Location & authorization"` against the visible `<item>` + `Done`/`Add`; `GoalOnboarding.tsx:237`); at 390: axe `target-size` (serious) on `Skip for now` (20 px high, `GoalOnboarding.tsx:230`). The two chip `target-size` findings axe reported at 390 cleared on the same bottom-bar remeasure `scripts/live-qa-a11y.mjs` uses, and are not counted.
+2. **`QA-seeker-routes-live-coverage`** — no live signed-in 1280/390 journey or keyboard/primary-name check exists for `/work`, `/onboarding`, `/share`, `/warm-paths`, `/thread`, `/thread/:requestId`, `/premium`, `/developer-console`, `/start`, `/suggest-company`, `/forgot-password`, `/reset-password`; the Live QA navigate list covers 16 seeker routes and the a11y signed-in list only `/requests` and `/ask`.
+
+## Fixed on main, pending deploy
+
+The signed-out sign-in gate on `/alerts`, `/profile`, `/work`, `/landed`, `/suggest-company` and `/developer-console` failed axe `nested-interactive` (serious) at 1280 and 390 on live `a35d33a3`: `SignInButton` wrapped a `GoalButton`, so a `<button>` sat inside `SignInButton`'s `<button>` (e.g. `GoalAlerts.tsx:131`). FIRSTVISIT-speed-a11y ([PR #3024](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3024)) makes `SignInButton` adopt a `GoalButton` child (`__skipwaitSignInTarget`), with `goalSignInButton.test.tsx` and its own 94-view axe scan at 0 violations. No row is queued for it; the next live scan should show it clear.
 
 ## What this does not prove
 
 - Signed-in 1280/390 journeys for the 12 routes above, and keyboard/primary-name checks for every route.
 - Any Gauge line for routes whose merged PR recorded none.
 - Rover/manual screen-reader, 320 px, slow-4G and real-device runs.
-- The open truth rows named in the scorecard (`FIRSTVISIT-pricing-consistency`, `FIRSTVISIT-money-truth`, `QUALITY-public-agent-read`, `AGENT-PAY-release`).
+- The two queued rows above (QA-onboarding-a11y, QA-seeker-routes-live-coverage) and the open truth rows named in the scorecard (`FIRSTVISIT-pricing-consistency`, `FIRSTVISIT-money-truth`, `QUALITY-public-agent-read`, `AGENT-PAY-release`).
 
 ## Reproduce
 
