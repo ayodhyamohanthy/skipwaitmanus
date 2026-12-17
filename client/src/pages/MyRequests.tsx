@@ -29,6 +29,7 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
 import { SkippyEntry } from "./explore/SkippyEntry";
@@ -303,6 +304,7 @@ export default function MyRequests() {
     <main data-skipwait-screen="my-requests" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {body}
+      <TrustScoreCard role="seeker" />
     </main>,
   );
 }

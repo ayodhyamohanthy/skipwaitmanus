@@ -18,6 +18,11 @@ import ExploreCompany from "@/pages/ExploreCompany";
 import { useAskComposer as useRealAskComposer, type AskComposer } from "./useAskComposer";
 
 let recoveryComposer: AskComposer | null = null;
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("./useAskComposer", async importOriginal => {
   const actual = await importOriginal<typeof import("./useAskComposer")>();
   return { ...actual, useAskComposer: (...args: Parameters<typeof useRealAskComposer>) => {
