@@ -23,6 +23,25 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
   await page.getByRole("button", { name: "Search", exact: true }).click();
 }
 
+// D-494 on (AUTH-password-everyone-release): a first code sign-in offers the optional passkey step and then
+// the save-password sheet before the destination. Decline each as a person would with Not now, then land.
+async function finishFirstSignIn(page: Page, destination: string): Promise<void> {
+  const target = `${ORIGIN}${destination}`;
+  for (let step = 0; step < 4 && !page.url().startsWith(target); step += 1) {
+    const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
+    await Promise.race([
+      notNow.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
+      page.waitForURL(target, { timeout: 15_000 }).catch(() => undefined),
+    ]);
+    if (page.url().startsWith(target)) return;
+    if (await notNow.isVisible().catch(() => false)) {
+      await notNow.click();
+      await page.waitForTimeout(200);
+    }
+  }
+  await expect(page).toHaveURL(target);
+}
+
 const ORIGIN = "http://127.0.0.1:4312";
 const root = fileURLToPath(new URL("../", import.meta.url));
 const hash = (source: string) => createHash("sha256").update(source).digest("hex");
@@ -183,9 +202,8 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(referrerSignIn, info, "referrer-code", [referrerSignIn.getByLabel("Six-digit code", { exact: true }), verifyCode], true);
       await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await verifyCode.click();
-      await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
-      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
-      referrerSignedIn = true;
+      await finishFirstSignIn(referrerSignIn, "/referrer-setup");
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();      referrerSignedIn = true;
       await capture(referrerSignIn, info, "referrer-signed-in");
       // An unqualified phone entry asks for the role first, with both roles on one screen.
       await page.goto("/sign-in");
@@ -203,7 +221,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await capture(page, info, "seeker-code", [page.getByLabel("Six-digit code", { exact: true }), page.getByRole("button", { name: "Sign in", exact: true })], true);
       await page.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await page.getByRole("button", { name: "Sign in", exact: true }).click();
-      await expect(page).toHaveURL(`${ORIGIN}/explore`);
+      await finishFirstSignIn(page, "/explore");
       const me = await context.request.get("/api/trpc/auth.me?batch=1");
       expect(me.status()).toBe(200);
       z.array(z.object({ result: z.object({ data: z.object({ json: z.object({ id: z.number().int().positive() }) }) }) })).min(1).parse(await me.json());
