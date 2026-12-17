@@ -27,6 +27,7 @@ import {
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -281,6 +282,7 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
         <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
           companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
+        <PitchCardPanel roleTitle={composer.jobSelection?.title} signedIn={composer.signedIn} onReasonChange={composer.onReasonChange} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />
