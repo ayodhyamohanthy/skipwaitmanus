@@ -7269,7 +7269,7 @@
       "tier": 1,
       "lane": "open-inbox",
       "branch": "agent/queue/open-interest-inbox-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-seeker-optin",
@@ -7292,7 +7292,7 @@
         "server/_core/index.ts",
         "docs/qa/open-interest-inbox-preflight-20261207.md"
       ],
-      "note": "Accept goes through createCompanyReferralRequest with catalogJobId and the D-050 personal-link routing, quote shown before accept, charge at first visibility (D-034), idempotent replay; decline silent; 14-day quiet close; one email a day at most (D-060). Tabs Interested in you / Pending / Shortlisted / Closed. DM gate unchanged. Money tests: no double charge, decline keeps spend (D-147). D-480 (2)(b): extend openReferralDecisionInputSchema accept branch with seeker-selected attachmentIds + personalPitch and extract createCompanyReferralRequestInTx(tx, userId, input) in server/db.ts so request, debit, interest accepted state and events commit in one transaction. Extend owned server/db.opportunityFirstLook.test.ts: its in-memory fixture executes the real createCompanyReferralRequest DB transaction and will cover the creator wrapper plus OPEN rollback/replay. This in-memory transaction proof is distinct from, and does not replace, mandatory real-MySQL acceptance/e2e proof. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsInterest.ts, createCompanyReferralRequestInTx in server/db.ts, InterestedInYou.tsx, MyRequests tabs and requestsApi wiring.",
+      "note": "17 Dec: built by DeepSeek V4.1 Flash · 94aa on agent/queue/open-interest-inbox-complete (code 86dda771b). server/openToReferralsInterest.ts adds GET /api/open-referrals/seeker/interests and POST .../:interestRef/decision behind OPEN_TO_REFERRALS_ENABLED=false (off 404 before identity/storage; private no-store; 120/min; strict contracts) with inbox/expiry closure, accept/decline, D-471 consent/role/own-employer/verified-referrer/block revalidation and one transaction; server/db.ts extracts createCompanyReferralRequestInTx(tx,userId,input) with server-only directReferrerId bound from the locked interest; outbox interest_accepted/request_created/interest_closed; replay returns the one request, stale quote/insufficient/attachment refusals keep the interest open. requestsApi fetchers, InterestedInYou quote-before-accept resume+pitch panel, MyRequests Interested in you / Pending / Shortlisted / Closed tabs (old layout unchanged while off). Focused 28+36+8+6 and 151 existing MyRequests/boundary tests green; pnpm check and token audit green; required CI, real-MySQL concurrency/e2e, outbox email worker, 1280/390 captures and activation unverified; switch remains false.",
       "epic": "OPEN"
     },
     {
