@@ -154,6 +154,7 @@ import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -327,6 +328,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
+  registerPitchCardRoutes(app, { resolveIdentity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
   const continuityRouteDeps = { resolveIdentity };
   registerReferrerContinuityRoutes(app, continuityRouteDeps);
