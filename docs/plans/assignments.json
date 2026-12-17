@@ -19534,8 +19534,8 @@
       "tier": 1,
       "lane": "alerts-backend",
       "branch": "agent/queue/alerts-backend",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-543",
       "dependsOn": [
         "ALERTS-contracts",
         "ALERTS-migration",
@@ -19559,7 +19559,7 @@
         "docs/plans/ALERTS-referrer-joins.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §4. At most 1 email per canonical person per UTC day combining new referrer arrivals (own-employer excluded) and new matching catalogJobs; zero emails when nothing is new; switch stays false."
+      "note": "D-475 (3), packet §4. At most 1 email per canonical person per UTC day combining new referrer arrivals (own-employer excluded) and new matching catalogJobs; zero emails when nothing is new; switch stays false. Built on agent/queue/alerts-backend (DeepSeek V4.1 Flash · effe): CRUD + RFC 8058 unsubscribe behind ALERTS_DIGEST_ENABLED=false, hourly seeker-alerts-digest sweep with unique UTC-day receipt, schema/reconcile for 0147, erasure cleanup, 28 focused tests; release row ALERTS-referrer-joins still owns activation."
     },
     {
       "id": "ALERTS-ui",

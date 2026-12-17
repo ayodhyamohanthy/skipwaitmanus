@@ -870,6 +870,54 @@ export const seekerAlerts = mysqlTable("seekerAlerts", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("seeker_alerts_user_domain_unique").on(table.userId, table.companyDomain), index("seeker_alerts_user_idx").on(table.userId), index("seeker_alerts_domain_idx").on(table.companyDomain)]);
 
+// ALERTS-migration (0147, D-455, D-475): saved job searches and the per-person, per-UTC-day
+// digest receipts. Exact migrated binary text types, not collation-based normalization.
+const seekerAlertText = customType<{ data: string; driverData: string; config: { length: 64 | 120 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertChar = customType<{ data: string; driverData: string; config: { length: 10 | 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertWorkMode = customType<{ data: "remote" | "hybrid" | "onsite"; driverData: string }>({
+  dataType: () => "enum('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const seekerAlertDigestStatus = customType<{ data: "leased" | "sent" | "failed"; driverData: string }>({
+  dataType: () => "enum('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+
+export const seekerJobAlerts = mysqlTable("seekerJobAlerts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  userId: int("userId").notNull(),
+  query: seekerAlertText("query", { length: 120 }).notNull(),
+  location: seekerAlertText("location", { length: 120 }),
+  workMode: seekerAlertWorkMode("workMode"),
+  companySlug: seekerAlertText("companySlug", { length: 64 }),
+  paused: boolean("paused").default(false).notNull(),
+  lastMatchedJobId: int("lastMatchedJobId").default(0).notNull(),
+  lastDigestAt: datetime("lastDigestAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("seekerJobAlerts_person_paused_idx").on(table.canonicalPersonId, table.paused),
+  index("seekerJobAlerts_user_idx").on(table.userId),
+  foreignKey({ name: "seekerJobAlerts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "seekerJobAlerts_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
+export const seekerAlertDigestReceipts = mysqlTable("seekerAlertDigestReceipts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  utcDay: seekerAlertChar("utcDay", { length: 10 }).notNull(),
+  itemCount: int("itemCount").notNull(),
+  status: seekerAlertDigestStatus("status").notNull(),
+  leaseOwner: seekerAlertChar("leaseOwner", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("seekerAlertDigestReceipts_person_day_uq").on(table.canonicalPersonId, table.utcDay),
+]);
+
 // One saved ask draft per user (queue task 11). Never sent; /ask continues it.
 export const askDrafts = mysqlTable("askDrafts", {
   id: int("id").autoincrement().primaryKey(),

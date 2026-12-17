@@ -858,6 +858,38 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`agent_referral_spends_units_ck\` CHECK (\`units\` IN (0, 1)),
   CONSTRAINT \`agent_referral_spends_json_ck\` CHECK (JSON_TYPE(\`acceptedCost\`) = 'OBJECT')
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // ALERTS-migration (0147, D-455, D-475): saved job searches and the per-person, per-UTC-day digest receipts.
+  { table: "seekerJobAlerts", createSql: `CREATE TABLE IF NOT EXISTS seekerJobAlerts (
+  id INT NOT NULL AUTO_INCREMENT,
+  canonicalPersonId INT NOT NULL,
+  userId INT NOT NULL,
+  query VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  location VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  workMode ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  companySlug VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  paused BOOLEAN NOT NULL DEFAULT FALSE,
+  lastMatchedJobId INT NOT NULL DEFAULT 0,
+  lastDigestAt DATETIME(3) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  updatedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  KEY seekerJobAlerts_person_paused_idx (canonicalPersonId, paused),
+  KEY seekerJobAlerts_user_idx (userId),
+  CONSTRAINT seekerJobAlerts_person_fk FOREIGN KEY (canonicalPersonId) REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT seekerJobAlerts_user_fk FOREIGN KEY (userId) REFERENCES users (id) ON DELETE CASCADE ON UPDATE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
+  { table: "seekerAlertDigestReceipts", createSql: `CREATE TABLE IF NOT EXISTS seekerAlertDigestReceipts (
+  id INT NOT NULL AUTO_INCREMENT,
+  canonicalPersonId INT NOT NULL,
+  utcDay CHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  itemCount INT NOT NULL,
+  status ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL,
+  leaseOwner CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL,
+  leaseExpiresAt DATETIME(3) NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY seekerAlertDigestReceipts_person_day_uq (canonicalPersonId, utcDay)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -1293,6 +1325,27 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "agentReferralSpends", column: "failureReason", definition: "VARCHAR(255) NULL" },
   { table: "agentReferralSpends", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
   { table: "agentReferralSpends", column: "updatedAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // ALERTS-migration (0147, D-455, D-475): two additive tables with binary UTF-8 text and caller-supplied UTC ms.
+  { table: "seekerJobAlerts", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "seekerJobAlerts", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "seekerJobAlerts", column: "userId", definition: "INT NOT NULL" },
+  { table: "seekerJobAlerts", column: "query", definition: "VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerJobAlerts", column: "location", definition: "VARCHAR(120) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "workMode", definition: "ENUM('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "companySlug", definition: "VARCHAR(64) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerJobAlerts", column: "paused", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "seekerJobAlerts", column: "lastMatchedJobId", definition: "INT NOT NULL DEFAULT 0" },
+  { table: "seekerJobAlerts", column: "lastDigestAt", definition: "DATETIME(3) NULL" },
+  { table: "seekerJobAlerts", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "seekerJobAlerts", column: "updatedAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "seekerAlertDigestReceipts", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "utcDay", definition: "CHAR(10) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "itemCount", definition: "INT NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "status", definition: "ENUM('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NOT NULL" },
+  { table: "seekerAlertDigestReceipts", column: "leaseOwner", definition: "CHAR(36) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin NULL" },
+  { table: "seekerAlertDigestReceipts", column: "leaseExpiresAt", definition: "DATETIME(3) NULL" },
+  { table: "seekerAlertDigestReceipts", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -1519,6 +1572,12 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "agentReferralSpends", name: "agent_referral_spends_grant_idx", columns: "`grantId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_user_idx", columns: "`userId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_approval_idx", columns: "`approvalId`", nonUnique: true },
+  // ALERTS-migration (0147, D-455, D-475).
+  { table: "seekerJobAlerts", name: "PRIMARY", columns: "`id`" },
+  { table: "seekerJobAlerts", name: "seekerJobAlerts_person_paused_idx", columns: "`canonicalPersonId`,`paused`", nonUnique: true },
+  { table: "seekerJobAlerts", name: "seekerJobAlerts_user_idx", columns: "`userId`", nonUnique: true },
+  { table: "seekerAlertDigestReceipts", name: "PRIMARY", columns: "`id`" },
+  { table: "seekerAlertDigestReceipts", name: "seekerAlertDigestReceipts_person_day_uq", columns: "`canonicalPersonId`,`utcDay`" },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1652,6 +1711,9 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "agentReferralSpends", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "approvalId", referencedTable: "assistantApprovals", referencedColumn: "id" },
+  // ALERTS-migration (0147, D-455, D-475): the person owns saved searches; deleting an account removes its rows.
+  { table: "seekerJobAlerts", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "seekerJobAlerts", column: "userId", referencedTable: "users", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.
