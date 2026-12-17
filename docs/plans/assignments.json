@@ -2899,8 +2899,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-554",
+      "status": "owner",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-employer-brands",
       "title": "The employer page stops listing 38 brands as 'Companies on skipwait.me'",
@@ -2917,7 +2917,7 @@
         "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
         "shared/landingContent.ts"
       ],
-      "note": "Packet §2.17. D-323."
+      "note": "Packet §2.17. D-323. Parked at owner by D-554: PR #2934 draft is green except required CI ten-gate (D-528) refusing the client copy change at Gauge 6/8, no evidence link and Agent 0/4 on /for-companies (home-shell fallback; QUALITY-public-agent-read), with no recorded 10/10 evidence. Owner question: may this neutral Company pages note (D-323/D-153 truth/positioning) ship as a D-528 exception now, or does the row wait behind QUALITY-public-agent-read until /for-companies is server-rendered and scored 8/8 and 4/4? Release condition: owner answers; on a yes, PR #2934 records the approved exception evidence and required CI green; on a wait, this row depends on QUALITY-public-agent-read."
     },
     {
       "row": "ROADMAP",
@@ -23743,6 +23743,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-referral-words.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-554",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "COPY-referral-words",
+      "title": "Referral-only words on the live seeker request screens: replace the noun 'ask' and 'My asks' with 'referral request' and 'My referrals' (D-173, D-180, D-153)",
+      "lane": "copy-referral-words",
+      "branch": "agent/queue/copy-referral-words",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/components/ask/PinnedWorkPicker.tsx",
+        "client/src/pages/goal/skippy/GoalSkippy.tsx",
+        "client/src/pages/Skippy.test.tsx",
+        "client/src/components/plans/PlansKitSections.tsx",
+        "client/src/components/plans/coverageBlock.test.tsx",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "docs/plans/COPY-referral-words.md"
+      ],
+      "note": "D-554 (D-173, D-180, D-153). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs and internal identifiers; update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Ask.tsx sent copy stays with FIRSTVISIT-polish (shared file D-309/D-314). Live proof after deploy."
     }
   ]
 }
