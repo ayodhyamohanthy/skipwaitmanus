@@ -23014,12 +23014,13 @@
         "shared/jobPath.test.ts",
         "shared/sitemap.ts",
         "shared/sitemapIndex.test.ts",
-        "functions/jobs/[id].test.ts",
+        "scripts/jobPageFunction.test.ts",
         "functions/_middleware.ts",
         "scripts/seoRouteCoverage.test.ts",
         "src/worker.ts",
         "wrangler.jsonc",
-        "server/cloudflareOriginBoundary.test.ts"
+        "server/cloudflareOriginBoundary.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
       "id": "SEARCH-job-pages-pages",
       "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",

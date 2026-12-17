@@ -84,11 +84,11 @@ describe("company SEO publication conversion from stored snapshots", () => {
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
   it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
     const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}], enabled: false });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/xml");
     // SEARCH-job-pages: /jobs?job=<id> is the app shell with a canonical at /jobs, so it is not a page to index.
-    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=1 (db), source=api-container -->");
+    expect(res.text).toContain("<!-- live: companies=1 (db), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
     expect(res.text).not.toContain("/jobs?job=");
@@ -101,9 +101,9 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
   it("a failing read is loud: error log, stamped note, static routes still served", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const app = appFor({ listCompanySlugs: async () => { throw new Error("db down"); }, enabled: false });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
-    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=0 (error), source=api-container -->");
+    expect(res.text).toContain("<!-- live: companies=0 (error), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
     expect(res.text).not.toContain("/jobs?job=");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
@@ -113,7 +113,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
   it("off preserves legacy company URLs and never calls the SEO publication feed", async () => {
     const listCompanySeoPublications = vi.fn(async () => [publication()]);
     const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }], listCompanySeoPublications, enabled: false });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
     expect(res.text).toContain("companies=1 (db)");
     expect(listCompanySeoPublications).not.toHaveBeenCalled();
@@ -129,10 +129,10 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
       listCompanySlugs, enabled: true, now: () => NOW,
       listCompanySeoPublications: async () => publications,
     });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(listCompanySlugs).not.toHaveBeenCalled();
-    expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=2 (seo), source=api-container -->");
+    expect(res.text).toContain("<!-- live: companies=2 (seo), jobs=separate file (/sitemap-jobs.xml), source=api-container -->");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/companies/zeta.com</loc>");
     expect(res.text).toContain(`<lastmod>${LASTMOD}</lastmod>`);
@@ -146,7 +146,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
       listCompanySlugs: async () => [], enabled: true, now: () => Date.parse(EXPIRES),
       listCompanySeoPublications: async () => [publication()],
     });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.text).toContain("companies=0 (seo, omitted=1)");
     expect(res.text).not.toContain("/explore/acme");
@@ -161,10 +161,68 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
       listCompanySlugs: async () => [], enabled: true, now: () => NOW,
       listCompanySeoPublications: async () => { throw new Error("store down"); },
     });
-    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    const res = await request(app).get("/sitemap-pages.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.text).toContain("companies=0 (seo-error)");
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
+    expect(errorSpy).toHaveBeenCalled();
+    errorSpy.mockRestore();
+  });
+});
+
+describe("sitemap index and job child sitemap (D-545)", () => {
+  it("serves /sitemap.xml as a sitemap index listing page and job child sitemaps", async () => {
+    const app = appFor({ listCompanySlugs: async () => [] });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/xml");
+    expect(res.text).toContain("<sitemapindex xmlns=\"http://www.sitemaps.org/schemas/sitemap/0.9\">");
+    expect(res.text).toContain("<loc>https://skipwait.me/sitemap-pages.xml</loc>");
+    expect(res.text).toContain("<loc>https://skipwait.me/sitemap-jobs.xml</loc>");
+    expect(res.text).toContain("<!-- live: pages=/sitemap-pages.xml, jobs=/sitemap-jobs.xml, source=api-container -->");
+    expect(res.text.match(/<sitemap>/g)).toHaveLength(2);
+    expect(res.text).not.toContain("<url>");
+    expect(res.text).not.toContain("/jobs?job=");
+  });
+
+  it("lists open roles under /jobs/<id>-<slug> with their title facts, lastmod and no query URLs", async () => {
+    const app = appFor({
+      listCompanySlugs: async () => [],
+      listJobsSitemap: async () => ({
+        jobs: [
+          { id: 91, title: "Senior Software Engineer", lastmod: "2026-12-11" },
+          { id: 7, title: "Data <script> & Analyst", lastmod: null },
+          { id: 0, title: "Invalid id" },
+        ],
+        note: "ok",
+      }),
+    });
+    const res = await request(app).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(res.headers["content-type"]).toContain("application/xml");
+    expect(res.text).toContain("<loc>https://skipwait.me/jobs/91-senior-software-engineer</loc>");
+    expect(res.text).toContain("<lastmod>2026-12-11</lastmod>");
+    expect(res.text).toContain("<loc>https://skipwait.me/jobs/7-data-script-analyst</loc>");
+    expect(res.text).toContain("<!-- live: jobs=2 (ok), source=api-container -->");
+    expect(res.text).not.toContain("/jobs?job=");
+    expect(res.text.match(/<url>/g)).toHaveLength(2);
+  });
+
+  it("omits a role without a title and reports a failed job read loudly", async () => {
+    const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    const app = appFor({
+      listCompanySlugs: async () => [],
+      listJobsSitemap: async () => ({ jobs: [{ id: 5, title: "   " }, { id: 6, title: "Analyst" }] }),
+    });
+    const one = await request(app).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    expect(one.text.match(/<url>/g)).toHaveLength(1);
+    expect(one.text).toContain("/jobs/6-analyst");
+    expect(one.text).not.toContain("/jobs/5");
+    const failing = appFor({ listCompanySlugs: async () => [], listJobsSitemap: async () => { throw new Error("db down"); } });
+    const failed = await request(failing).get("/sitemap-jobs.xml").set("Host", "skipwait.me");
+    expect(failed.status).toBe(200);
+    expect(failed.text).toContain("<!-- live: jobs=0 (error), source=api-container -->");
+    expect(failed.text).not.toContain("/jobs/");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
   });
