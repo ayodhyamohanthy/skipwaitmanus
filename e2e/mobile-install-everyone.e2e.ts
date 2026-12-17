@@ -126,9 +126,10 @@ async function checkBarLayout(page: Page, bar: Locator) {
 }
 
 /**
- * The bar is fixed and steps aside while a primary commit sits under it (D-488). At 320x568 the search
- * suggestions push "Find your company" into the bar's place at the top of /explore, so there the bar is
- * correctly hidden while it shows where the person actually is, scrolled to the results. capture() always
+ * The bar is fixed and steps aside while a primary commit sits under it (D-488). At 320x568 the place field
+ * (and, after a search, the open suggestions) push "Find your company" into the bar's place at the top of
+ * /explore, so there the bar is correctly hidden while it shows where the person actually is, scrolled to
+ * the results or returned to their earlier position (issue #2823). capture() always
  * photographs the top of the page, so check the controls at the person's own scroll position (its
  * firstScreen mode), keep a second picture of that position, and return there before the next tap.
  */
