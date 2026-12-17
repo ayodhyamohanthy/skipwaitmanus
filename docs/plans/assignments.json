@@ -23737,7 +23737,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/STICKY-homes.md",
-      "syncedTo": "D-553",
+      "syncedTo": "D-557",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24043,13 +24043,13 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
+      "syncedTo": "D-558",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
-      "priority": "P2",
-      "priorityBy": "D-556",
+      "priority": "P1",
+      "priorityBy": "D-558",
       "id": "REFERRAL-proof-link",
       "title": "Referral proof link: an employer-checkable proof that an external referral is real (verified employee, timestamp, role), only with referrer and seeker consent (D-556)",
       "lane": "referral-proof-link",
@@ -24087,6 +24087,58 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Design packet only, no code; pricing and agreements stay with the owner (D-219 (7), D-434 (3))."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-557",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-557",
+      "id": "GIVING-card",
+      "title": "Giving card: the referrer's opt-in public giving record (referred, interviews, hired; verified or reported), on their link, LinkedIn and beside their name for seekers, never ranked (D-557)",
+      "lane": "giving-card",
+      "branch": "agent/queue/giving-card",
+      "owns": [
+        "shared/givingCard.ts",
+        "shared/givingCard.test.ts",
+        "server/givingCardRoutes.ts",
+        "server/givingCardRoutes.test.ts",
+        "client/src/components/giving-card/",
+        "server/_core/index.ts",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from RECORD-referrer-home and outcomes, each labelled verified (ATS receipt or both-side reports) or reported; never sorted, ranked or badged by rate (D-176); non-opted-in referrers never shown; no payout (D-055). Privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-558",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "OUTCOME-tracking"
+      ],
+      "priority": "P1",
+      "priorityBy": "D-558",
+      "id": "OUTCOME-capture",
+      "title": "Outcome capture: timed, consented one-tap 'any news?' prompts to seeker and referrer after Referred, so the outcome graph fills (D-558)",
+      "lane": "outcome-capture",
+      "branch": "agent/queue/outcome-capture",
+      "owns": [
+        "server/outcomeCapture.ts",
+        "server/outcomeCapture.test.ts",
+        "shared/outcomeCapture.ts",
+        "client/src/components/outcome-capture/",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547)."
     }
   ]
 }
