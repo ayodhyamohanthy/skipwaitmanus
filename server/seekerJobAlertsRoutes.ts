@@ -214,15 +214,6 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
 
   async function handleUnsubscribe(req: Request, res: Response, method: "GET" | "POST"): Promise<Response> {
     tokenHeaders(res);
-    const limit = limiter.check(ipOf(req));
-    if (!limit.allowed) {
-      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
-      if (method === "GET") {
-        return res.status(429).type("html").send(unsubscribePage("Too many requests", "Too many requests.",
-          "Wait a moment, then try this unsubscribe link again."));
-      }
-      return res.status(429).json({ error: "Too many requests. Try again in a moment." });
-    }
     const rawToken = req.query.token;
     const token = typeof rawToken === "string" ? rawToken : "";
     const now = nowOf();
@@ -265,8 +256,25 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
     return res.status(200).json({ unsubscribed: true });
   }
 
-  app.get(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => handleUnsubscribe(req, res, "GET"));
-  app.post(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => handleUnsubscribe(req, res, "POST"));
+  app.get(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => {
+    tokenHeaders(res);
+    const limit = limiter.check(ipOf(req));
+    if (!limit.allowed) {
+      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
+      return res.status(429).type("html").send(unsubscribePage("Too many requests", "Too many requests.",
+        "Wait a moment, then try this unsubscribe link again."));
+    }
+    return handleUnsubscribe(req, res, "GET");
+  });
+  app.post(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => {
+    tokenHeaders(res);
+    const limit = limiter.check(ipOf(req));
+    if (!limit.allowed) {
+      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
+      return res.status(429).json({ error: "Too many requests. Try again in a moment." });
+    }
+    return handleUnsubscribe(req, res, "POST");
+  });
 }
 
 /** Whether a path belongs to the saved job alert route family (kept beside the parser for tests). */
