@@ -16,21 +16,11 @@ const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
 vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 
-// D-450 release: this D-055 file keeps the legacy one-credit coverage path as
-// the instant rollback (SUPPLY_REWARD_V2_ENABLED = false); the released v2
-// path is covered in server/supplyReward.test.ts and e2e/supply-reward.e2e.ts.
-const switches = vi.hoisted(() => ({ supplyRewardV2: false }));
-vi.mock("../shared/supplyReward", async importOriginal => {
-  const actual = await importOriginal<typeof import("../shared/supplyReward")>();
-  return { ...actual, get SUPPLY_REWARD_V2_ENABLED() { return switches.supplyRewardV2; } };
-});
-
 /** A new acme.com employee who verifies a work email from a seeker's coverage invite. */
 const JOINER = 12;
 const INVITE_CODE = "cov-acme-1";
 
 beforeEach(() => {
-  switches.supplyRewardV2 = false;
   vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
   mocks.createPool.mockResolvedValue({});
   mocks.drizzle.mockReturnValue(store.db);
