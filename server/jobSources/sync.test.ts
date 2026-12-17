@@ -677,3 +677,23 @@ describe("provider text longer than its catalog column (P0-catalog-field-clamp)"
     expect(out).toMatchObject({ processed: 2, failed: 0, itemFailures: 1 });
   });
 });
+
+describe("JOBS-search-scale: upsert carries structured fields and the dedupe key (section 4.4)", () => {
+  const readerJob: NormalizedCatalogJob = {
+    externalId: "31", title: "Software Engineer", rawLocation: "Bengaluru", locations: ["Bengaluru, India"], workMode: "onsite",
+    department: "Engineering", applyUrl: "https://careers.example.test/jobs/31", snippet: "Build things.", publishedAt: null,
+    employmentType: "full_time", salaryMin: 100, salaryMax: 200, salaryCurrency: "USD", salaryPeriod: "year",
+  };
+  it("computes the dedupe key from company, normalized title, first location and canonical apply host/path", () => {
+    const row = toUpsert(verified, readerJob);
+    expect(row.dedupeKey).toMatch(/^[a-f0-9]{64}$/);
+    expect(row).toMatchObject({ employmentType: "full_time", salaryMin: 100, salaryMax: 200, salaryCurrency: "USD", salaryPeriod: "year" });
+    expect(toUpsert(verified, { ...readerJob, title: "  SOFTWARE engineer ", applyUrl: "https://www.careers.example.test/jobs/31/?utm=1" }).dedupeKey).toBe(row.dedupeKey);
+    expect(toUpsert({ ...verified, companyId: 4 }, readerJob).dedupeKey).not.toBe(row.dedupeKey);
+    expect(toUpsert(verified, { ...readerJob, locations: ["Mumbai", "Bengaluru, India"], rawLocation: "Mumbai" }).dedupeKey).not.toBe(row.dedupeKey);
+  });
+  it("stores null for every field the reader did not state", () => {
+    const row = toUpsert(verified, { ...readerJob, employmentType: undefined, salaryMin: undefined, salaryMax: undefined, salaryCurrency: undefined, salaryPeriod: undefined });
+    expect(row).toMatchObject({ employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null });
+  });
+});
