@@ -4251,8 +4251,8 @@
       "tier": 1,
       "lane": "agent-pay-backend",
       "branch": "agent/queue/agent-pay-backend",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [
         "AGENT-PAY-contracts",
         "AGENT-PAY-migration"
@@ -4266,9 +4266,15 @@
         "server/seekerAgentRoutes.ts",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/agentSendApproval.ts",
+        "server/db.ts",
+        "shared/assistant.ts",
+        "server/assistantApprovalCost.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke."
+      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke. Built and tested locally: locked grant-budget admission, settings endpoint, checkout-intent proposals, deferred first-visibility recheck, approval-path enforcement; PR #2727; switch off until AGENT-PAY-release."
     },
     {
       "id": "AGENT-PAY-ui",
@@ -5090,7 +5096,7 @@
       "tier": 1,
       "lane": "push-integration",
       "branch": "agent/queue/push-integration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-backend",
@@ -7262,7 +7268,7 @@
       "tier": 1,
       "lane": "share-storage",
       "branch": "agent/queue/share-storage-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration",
@@ -7553,7 +7559,7 @@
       "tier": 1,
       "lane": "reasons-coach-provider-route",
       "branch": "agent/queue/reasons-coach-provider-route",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "REASONS-coach-contracts",
@@ -20133,7 +20139,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-528",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "PROCESS-ten-gate",
@@ -20803,6 +20809,8 @@
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
         "design/goal-ui/captures/referrer-dm-kit/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",

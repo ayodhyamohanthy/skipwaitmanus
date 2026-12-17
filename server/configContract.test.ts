@@ -381,3 +381,28 @@ describe("browser push config contract", () => {
     }
   });
 });
+
+// REASONS-coach-provider-route (packet §4.3): coach-only private keys stay blank by default and
+// reach the API container; no coach provider config is a VITE_* key or a free-funding boolean.
+describe("reasons coach provider config contract", () => {
+  const keys = [
+    "REASONS_COACH_PROVIDER_URL", "REASONS_COACH_PROVIDER_API_KEY", "REASONS_COACH_MODEL",
+    "REASONS_COACH_FUNDING_POOL_ID", "REASONS_COACH_HMAC_KEY",
+  ];
+  it("declares each coach-only key blank in .env.example and no free-funding boolean", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+    expect(example).not.toMatch(/^REASONS_COACH_ENABLED=/m);
+    expect(example).not.toMatch(/^(VITE_)?REASONS_COACH_[A-Z_]*FREE[A-Z_]*=/m);
+  });
+  it("forwards every coach key to the API container only", () => {
+    const forwarded = workerPassthroughKeys();
+    for (const key of keys) {
+      expect(forwarded).toContain(key);
+      expect(key.startsWith("VITE_")).toBe(false);
+      for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+        expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+      }
+    }
+  });
+});

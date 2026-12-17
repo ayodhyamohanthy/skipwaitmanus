@@ -7,8 +7,8 @@ import {
 } from "./referrerDmKit";
 
 describe("referrerDmKit contracts (D-476)", () => {
-  it("keeps REFERRER_DM_KIT_ENABLED false until release", () => {
-    expect(REFERRER_DM_KIT_ENABLED).toBe(false);
+  it("ships REFERRER_DM_KIT_ENABLED on after DM-KIT-release (D-538); rollback is false", () => {
+    expect(REFERRER_DM_KIT_ENABLED).toBe(true);
   });
 
   it("builds 3 D-055/D-180 compliant snippets bound to the verified referral URL", () => {
