@@ -198,9 +198,11 @@ describe("catalog jobs goal page", () => {
 
 describe("ALERTS-ui: save this search as an alert", () => {
   it("keeps title, location and work mode, and names the filters an alert does not keep", () => {
-    expect(jobsAlertFilters({ q: "Backend Engineer", location: "Bengaluru", workMode: "remote", level: 2, function: "Design", posted: "day" }))
+    expect(jobsAlertFilters({ q: "Backend Engineer", location: "Bengaluru", workMode: "remote", level: 2, function: "Design", posted: "day", industry: undefined }))
       .toEqual({ query: "Backend Engineer", location: "Bengaluru", workMode: "remote", omitted: ["level", "function", "date posted"] });
-    expect(jobsAlertFilters({ q: "", location: undefined })).toEqual({ query: "", location: null, workMode: null, omitted: [] });
+    expect(jobsAlertFilters({ q: "", location: undefined, industry: undefined })).toEqual({ query: "", location: null, workMode: null, omitted: [] });
+    expect(jobsAlertFilters({ q: "", location: undefined, industry: "Technology", employmentType: "full_time", postedSalary: "posted", referrer: "verified", company: ["stripe"], sort: "relevant" }))
+      .toEqual({ query: "", location: null, workMode: null, omitted: ["company", "employment type", "industry", "posted salary", "verified referrer", "sort"] });
   });
 
   it("offers nothing and asks for no alert data while the digest switch is off", async () => {

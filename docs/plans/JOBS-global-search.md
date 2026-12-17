@@ -186,6 +186,13 @@ Requirements:
 - Keyboard and screen-reader complete.
 - Captures at 1280 and 390.
 
+**Execution (2026-12-17, DeepSeek V4.1 Flash · 6de6).** Built and tested in full:
+- **Contract and URL.** `shared/jobsResults.ts` adds `employmentType` (only stated types: `full_time`, `part_time`, `contract`, `temporary`, `internship`; unstated or unknown never matches), `postedSalary=posted` (only jobs whose posting states an amount), `referrer=verified` (only jobs at companies with the existing present referrer-presence verdict), `industry` (exact directory industry) and the disjunctive `employmentTypes`, `postedSalary`, `referrer` and `industries` facets. Each job now carries its stated `employmentType` and `postedSalary` (`min`, `max`, `currency`, `period`), never estimated or converted. Company and sort remain in `JOBS-filters-company-sort`.
+- **Store.** `server/jobExplorerStore.ts` filters, counts and projects these from `catalogJobs.employmentType`/`salaryMin`/`salaryMax`/`salaryCurrency`/`salaryPeriod`, `companies.industry` and `computePresentCompanyIds` read in the same repeatable-read snapshot (`presentCompanyIdsAll`); a referrer-filtered page reuses the cached presence set so total and page agree, and the 60 s facet cache key includes the new filters.
+- **Jobs page.** `client/src/pages/jobs/` adds Employment type and Industry selects and Posted salary and Has a verified referrer checkboxes with their disjunctive counts, keeps every filter in the URL, shows "Posted salary: …" (labelled, only where the posting states it) and the stated employment type on the list and detail, and `jobsAlertFilters` names the new filters an alert cannot keep.
+- **Public MCP.** `server/publicMcp.ts` `search_referrals` accepts the same filter arguments as `/api/jobs/results` and runs the same validated catalog query; its response adds `total` and each filtered job's `employmentType` and `postedSalary`.
+- **Unverified here:** production deploy, live (deployed) captures and live MCP reads (required CI and release proof are separate). Local 1280/390/320 captures and axe checks are in `design/goal-ui/captures/jobs-filters-more/`; the real-MySQL `e2e/jobs-results.e2e.ts` journey passed locally on MySQL 8.0.46.
+
 ### 4.6 `JOBS-url-any` (Tier 2; depends on `FIRSTVISIT-job-link-company`)
 
 Any pasted link gives an answer:
