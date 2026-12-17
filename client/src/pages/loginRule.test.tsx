@@ -114,7 +114,9 @@ describe("login rule: referrer", () => {
     render(<SignIn />);
     fireEvent.change(screen.getByLabelText("Company email"), { target: { value: "asha@wipro.com" } });
     fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
-    expect(fetchMock.mock.calls[0]?.[0]).toBe("/api/auth/otp/send");
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls).toContain("/api/auth/otp/send");
+    expect(urls.some(url => url.includes("workos"))).toBe(false);
     expect(assign).not.toHaveBeenCalled();
   });
 
@@ -184,14 +186,17 @@ describe("login rule: referrer", () => {
   // D-408 (2) (owner's explicit say-so on the founder-locked login rule): a referrer
   // passkey signs into the work-email account only, is enrolled only in a work-email-code
   // session, and its sign-in/management use referrer-only routes, never the seeker ones.
-  it("D-408: referrer passkeys stay work-email-only and on referrer routes, with the switch off until release", () => {
-    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(false);
+  it("D-408: referrer passkeys are released, work-email-only and availability-gated on referrer routes", async () => {
+    expect(REFERRER_PASSKEY_SIGNIN_ENABLED).toBe(true);
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    vi.stubGlobal("fetch", fetchMock);
     window.history.replaceState({}, "", "/sign-in?intent=referrer");
     render(<SignIn />);
     // Referrer surfaces never show a personal email, social login or password option; a passkey
     // control may appear only when the switch and availability are on.
     expect(screen.queryByRole("button", { name: /Continue with (Google|Microsoft|GitHub|LinkedIn|Slack)/ })).toBeNull();
     expect(document.querySelector("input[type=password]")).toBeNull();
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     const referrerPasskey = readFileSync("client/src/pages/goal/sign-in/ReferrerPasskeySignIn.tsx", "utf8");
     for (const route of ["/api/auth/passkey/referrer/login/options", "/api/auth/passkey/referrer/login/verify", "/api/auth/passkey/referrer/register/options", "/api/auth/passkey/referrer/register/verify"]) {
