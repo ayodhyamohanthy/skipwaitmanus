@@ -20690,8 +20690,8 @@
       "tier": 2,
       "lane": "autofill-ui",
       "branch": "agent/queue/autofill-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "AUTOFILL-contracts-backend"
       ],
@@ -20705,7 +20705,7 @@
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(b). Labelled clearly as editable suggestions from your uploaded resume (IKEA effect + endowed progress); 0px overflow at 320/390/1280."
+      "note": "D-475 (6)(b). Labelled clearly as editable suggestions from your uploaded resume (IKEA effect + endowed progress); 0px overflow at 320/390/1280. Done 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): ResumeAutofillBanner built and mounted after a PDF upload on /onboarding and /ask behind RESUME_AUTOFILL_ENABLED (off); banner tests 11/11, 0px overflow at 320/390/1280, check/token audit/build pass; exact-head CI/landing pending."
     },
     {
       "id": "AUTOFILL-release",
