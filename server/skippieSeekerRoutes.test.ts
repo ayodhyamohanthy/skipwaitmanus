@@ -155,7 +155,9 @@ describe("skippieSeekerAllowed", () => {
     expect(skippieSeekerAllowed(42, { SKIPPIE_SEEKER_USER_IDS: "all" } as NodeJS.ProcessEnv)).toBe(true);
     expect(skippieSeekerAllowed(0, { SKIPPIE_SEEKER_USER_IDS: "all" } as NodeJS.ProcessEnv)).toBe(false);
     expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "ALL" } as NodeJS.ProcessEnv)).toBe(false);
-    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "all,7" } as NodeJS.ProcessEnv)).toBe(false);
+    // "all,7" is not the exact allow-all value: it stays an id list, so only account 7 is allowed.
+    expect(skippieSeekerAllowed(8, { SKIPPIE_SEEKER_USER_IDS: "all,7" } as NodeJS.ProcessEnv)).toBe(false);
+    expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: "all,7" } as NodeJS.ProcessEnv)).toBe(true);
     expect(skippieSeekerAllowed(7, { SKIPPIE_SEEKER_USER_IDS: " 7, 12 " } as NodeJS.ProcessEnv)).toBe(true);
     expect(skippieSeekerAllowed(8, { SKIPPIE_SEEKER_USER_IDS: " 7, 12 " } as NodeJS.ProcessEnv)).toBe(false);
     expect(skippieSeekerAllowed(7, {} as NodeJS.ProcessEnv)).toBe(false);
