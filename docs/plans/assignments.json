@@ -22841,6 +22841,25 @@
       "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses."
     },
     {
+      "id": "QA-banded-handshake-host",
+      "title": "Banded live checkout handshake accepts the public checkout host billing.skipwait.me (D-512) instead of the stale raw Chargebee host assertion",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-banded-handshake-host.md",
+      "tier": 2,
+      "lane": "qa-banded-handshake-host",
+      "branch": "agent/queue/qa-banded-handshake-host",
+      "status": "todo",
+      "syncedTo": "D-568",
+      "dependsOn": [],
+      "owns": [
+        "scripts/bandedTestCardQa.ts",
+        "scripts/bandedTestCardQa.test.ts",
+        "docs/plans/QA-banded-handshake-host.md"
+      ],
+      "note": "Registered 18 Dec 2026 by OFFER-early-bird-release live verification (D-200). Live handshake run 50172950096 on release bb4cc39f6 clicked Claim Mid to Senior and opened billing.skipwait.me (the D-512 public Chargebee checkout host, server/chargebeeCheckoutHost.ts), then failed with \"Buy opened billing.skipwait.me, not a Chargebee hosted page\" because scripts/bandedTestCardQa.ts:663-664 still requires /\\\\.chargebee\\\\.com$/. The checkout was initiated and no payment was made. Accept chargebeePublicHost() (default billing.skipwait.me, override CHARGEBEE_PUBLIC_CHECKOUT_HOST) or a raw *.chargebee.com fallback, reject any other host naming the expected host, and cover billing.skipwait.me, raw chargebee and a foreign host in scripts/bandedTestCardQa.test.ts. Acceptance: focused tests green, exact-head required CI, and a dispatched handshake run on main succeeds on the live site without paying (paid:false). No runtime, provider, price, login or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "EXPLORE-clean-slugs",
       "packet": "docs/plans/EXPLORE-clean-slugs.md",
       "status": "todo",
@@ -24391,7 +24410,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24412,7 +24431,7 @@
         "docs/plans/WALL-common.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547)."
+      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547). Dec 18 (ZCode DeepSeek V4.1 Flash · fe0d): live posts are matched to a job by its posting link (shared/wallJobMarker sameJobApplyUrl, incl. Ashby/Lever form; closed/expired never mark). Public batch read GET /api/wall/job-markers?url=... (server/wallJobMarker, max 40, public max-age=30) feeds the plain sentence 'A verified employee refers for this role' on the company page (existing company opportunities read, offline gated), universal search and /jobs. Ask for a referral on a marked job opens the post card's own /ask?post=<id>&job=<link> (company page opens the drawer post selection) so the request carries opportunityId (D-220 first look / D-517 poster alone with rules) and the cost is unchanged. Text only, no badge/rank/sort change. 21 shared/server + component tests pass (companySeo/JobsResultsStates updated for the added public read), check + build pass, captures 1280/390 in design/goal-ui/captures/wall-job-marker/. Outside-owns edits (D-370 notice): server/_core/index.ts mount, client/src/lib/wallJobMarkers.ts hook, ExploreCompany.tsx pickPost wiring, JobsResultsPage.tsx marked request link, five existing tests. Live deploy acceptance unverified."
     },
     {
       "row": "ROADMAP",
