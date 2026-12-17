@@ -91,7 +91,7 @@ Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). On live web rel
 - Acceptance: a red-first test that the page has exactly one `main` containing its `h1`, plus captures at 1280 and 390. No visible change.
 
 ### `GUIDES-next-step` (Tier 3, P2)
-Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live web release `ab353dd8`, the 13 English guides and the 6 `/hi`, `/es` and `/pt-br` guides offer only breadcrumbs, language links and related guides in their main content. Two English guides carry a `/refer` callout for referrers, but no guide has a "Your next step" block or a link into `/explore` or a request. A reader of "How to ask for a referral" finishes with nothing pending.
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live web release `ab353dd8`, the 14 English guides and the 6 `/hi`, `/es` and `/pt-br` guides offer only breadcrumbs, language links and related guides in their main content. Two English guides carry a `/refer` callout for referrers, but no guide has a "Your next step" block or a link into `/explore` or a request. A reader of "How to ask for a referral" finishes with nothing pending.
 - Add one next-step block per guide, in the guide's language, opening the reader's real next action: their company on `/explore`, or the existing `/refer` door on referrer guides. It must appear in the app and in the plain-HTML prerender, with no invented counts or urgency.
 - Shares files with `GUIDES-inline-page-links`; the second lander merges main and keeps both (D-314).
 - Acceptance: a test that every guide has exactly one next-step block with a real `href`, prerender output with it, and captures at 1280 and 390. No price, money, login or legal-text change.
