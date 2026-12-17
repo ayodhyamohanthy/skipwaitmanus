@@ -101,3 +101,7 @@ price, privacy, identity, sign-in or money change. Gauge/Agent: n/a (CI only).
 
 No one sees a new screen: the outcome is that fixes already built and reviewed reach users instead of sitting behind a
 red release that cannot verify itself.
+
+## Status
+
+- REL-release-verify-settle: in progress — ZCode DeepSeek V4.1 Flash · fe0d — 2026-12-17 — branch agent/queue/rel-release-verify-settle
