@@ -21071,7 +21071,7 @@
       "lane": "pitch-contracts",
       "branch": "agent/queue/pitch-contracts",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-554",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -21080,7 +21080,9 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(a). Replaces LinkedIn begging with a 3-slot factual composer (shipped work, measurable scope, why this team), deterministic 3/3 readiness meter and non-intrusive tone suggestions."
+      "note": "D-476 (2)(a). Replaces LinkedIn begging with a 3-slot factual composer (shipped work, measurable scope, why this team), deterministic 3/3 readiness meter and non-intrusive tone suggestions.",
+      "priority": "P1",
+      "priorityBy": "D-554"
     },
     {
       "id": "PITCH-ui",
@@ -21091,7 +21093,7 @@
       "lane": "pitch-ui",
       "branch": "agent/queue/pitch-ui",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-554",
       "dependsOn": [
         "PITCH-contracts"
       ],
@@ -21107,7 +21109,9 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-476 (2)(a). Goal UI primitives only, preserves single black primary commit, never overwrites user text without an explicit tap."
+      "note": "D-476 (2)(a). Goal UI primitives only, preserves single black primary commit, never overwrites user text without an explicit tap.",
+      "priority": "P1",
+      "priorityBy": "D-554"
     },
     {
       "id": "PITCH-release",
@@ -21118,7 +21122,7 @@
       "lane": "pitch-release",
       "branch": "agent/queue/pitch-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-554",
       "dependsOn": [
         "PITCH-contracts",
         "PITCH-ui"
@@ -21134,7 +21138,9 @@
         "client/src/components/ask/PitchBuilder.tsx",
         "client/src/components/ask/pitchBuilder.test.tsx"
       ],
-      "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "priority": "P1",
+      "priorityBy": "D-554"
     },
     {
       "id": "DM-KIT-contracts-ui",
@@ -23901,6 +23907,181 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-553 (3b). Deliver a design packet docs/plans/ATS-employer-submit.md: which ATS APIs accept a referral with the referring employee attributed (Greenhouse, Lever, Ashby, Workable), from current official docs; the employer-consent and credential model; what the referrer and seeker see; privacy and failure paths; and the build rows it splits into. No code, no outreach and no spending; employer agreements stay with the owner (D-434 (3))."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "PITCH-contracts"
+      ],
+      "priority": "P1",
+      "priorityBy": "D-554",
+      "id": "PITCH-card",
+      "title": "Referral-ready pitch card per target role: skills, current company, target roles, location, notice period and the 3-part factual brief, the thing a referrer forwards (D-554)",
+      "lane": "pitch-card",
+      "branch": "agent/queue/pitch-card",
+      "owns": [
+        "shared/pitchCard.ts",
+        "shared/pitchCard.test.ts",
+        "server/pitchCardRoutes.ts",
+        "server/pitchCardRoutes.test.ts",
+        "client/src/components/pitch-card/",
+        "server/_core/index.ts",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Builds on PITCH-contracts; seeker owns and edits it; prefills the request; never invents facts (D-086); agent read/write under grant (D-443); 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-554",
+      "id": "REFER-portal-kit",
+      "title": "Portal kit: copy-ready fields for the employer's own referral form, with the honest 'how do you know them' answer, then tracked on SkipWait (D-554)",
+      "lane": "refer-portal-kit",
+      "branch": "agent/queue/refer-portal-kit",
+      "owns": [
+        "shared/portalKit.ts",
+        "shared/portalKit.test.ts",
+        "client/src/components/referrer-review/PortalKit.tsx",
+        "client/src/components/referrer-review/portalKit.test.tsx",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Rides the internal programme (D-553); vouch wording from REFER-honest-vouch; nothing submitted for the referrer; tracked via Referred and the ATS receipt proof; 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [
+        "OUTCOME-tracking"
+      ],
+      "priority": "P1",
+      "priorityBy": "D-554",
+      "id": "OUTCOME-referrer-notify",
+      "title": "Impact notification: the referrer hears privately when their referral got an interview, offer or hire, only with the seeker's consent (D-554)",
+      "lane": "outcome-referrer-notify",
+      "branch": "agent/queue/outcome-referrer-notify",
+      "owns": [
+        "server/outcomeReferrerNotify.ts",
+        "server/outcomeReferrerNotify.test.ts",
+        "shared/outcomeReferrerNotify.ts",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Once per event, consent-gated, existing email/push consent and caps (D-060); no data beyond the event; idempotent and reconciled."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P2",
+      "priorityBy": "D-554",
+      "id": "REFER-handoff",
+      "title": "Hand-off: a referrer passes a request to a verified colleague at the same company who knows the team better, with a one-line note (D-554)",
+      "lane": "refer-handoff",
+      "branch": "agent/queue/refer-handoff",
+      "owns": [
+        "shared/referHandoff.ts",
+        "shared/referHandoff.test.ts",
+        "server/referHandoffRoutes.ts",
+        "server/referHandoffRoutes.test.ts",
+        "client/src/components/referrer-review/Handoff.tsx",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P2",
+      "priorityBy": "D-554",
+      "id": "COMPANY-reply-signal",
+      "title": "Company reply signal: 'Insiders here usually reply within N days', banded, dated, at 3 or more decisions, never naming or ranking a referrer (D-554)",
+      "lane": "company-reply-signal",
+      "branch": "agent/queue/company-reply-signal",
+      "owns": [
+        "shared/companyReplySignal.ts",
+        "shared/companyReplySignal.test.ts",
+        "server/companyReplySignal.ts",
+        "server/companyReplySignal.test.ts",
+        "client/src/pages/explore/CompanyReplySignal.tsx",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Replaces per-referrer stats (D-176, D-454); D-086 floor; sourced and dated; agent-readable (D-443)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "priority": "P2",
+      "priorityBy": "D-554",
+      "id": "REFERRAL-proof-link",
+      "title": "Referral proof link: an employer-checkable proof that an external referral is real (verified employee, timestamp, role), only with referrer and seeker consent (D-554)",
+      "lane": "referral-proof-link",
+      "branch": "agent/queue/referral-proof-link",
+      "owns": [
+        "shared/referralProof.ts",
+        "shared/referralProof.test.ts",
+        "server/referralProofRoutes.ts",
+        "server/referralProofRoutes.test.ts",
+        "client/src/pages/goal/referral-proof/",
+        "server/_core/index.ts",
+        "client/src/App.tsx",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/FEATURE-map-gaps.md",
+      "syncedTo": "D-554",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P3",
+      "priorityBy": "D-554",
+      "id": "EMPLOYER-program-design",
+      "title": "Design: employer referral-programme management (eligible roles, bonus rules, approvals, analytics, employer-run leaderboards for its own staff) (D-554)",
+      "lane": "employer-program-design",
+      "branch": "agent/queue/employer-program-design",
+      "owns": [
+        "docs/plans/EMPLOYER-program.md",
+        "docs/plans/FEATURE-map-gaps.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Design packet only, no code; pricing and agreements stay with the owner (D-219 (7), D-434 (3))."
     }
   ]
 }
