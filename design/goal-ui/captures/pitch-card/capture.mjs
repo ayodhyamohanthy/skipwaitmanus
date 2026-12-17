@@ -78,6 +78,7 @@ async function mockRoutes(context, state) {
     if (url.pathname === "/api/auth/passkey/availability") return json(200, { available: false });
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
     if (url.pathname === "/api/pitch-card") return json(200, PREFILL);
+    if (url.pathname === "/api/trust/score-summary") return json(200, { enabled: true, referrer: null, seeker: null });
     state.unmocked.push(`${method} ${url.pathname}`);
     return json(404, { error: "Fixture route not provided" });
   });
@@ -105,28 +106,28 @@ try {
       assert.ok(await card.isVisible(), `${label}: pitch card is visible`);
       await card.getByRole("button", { name: "Open pitch card", exact: true }).click();
       // Real profile facts prefill the empty fields; the current request's role fills the target role.
-      await card.getByLabel("Skills").waitFor();
+      await card.getByLabel("Skills", { exact: true }).waitFor();
       await assert.doesNotReject(async () => {
         await card.locator("input").evaluateAll((inputs, expected) => {
           const values = inputs.map(input => input.value);
           if (!values.includes(expected)) throw new Error(`prefill not applied: ${values.join(" | ")}`);
         }, "TypeScript, Go, distributed systems");
       }, `${label}: prefill applied`);
-      assert.equal(await card.getByLabel("Target role").inputValue(), "");
-      await card.getByLabel("Target role").fill("Senior Backend Engineer");
-      assert.equal(await card.getByLabel("Current company").inputValue(), "Northwind Labs");
-      assert.equal(await card.getByLabel("Target roles").inputValue(), "Senior Backend Engineer, Staff Engineer");
-      assert.equal(await card.getByLabel("Location").inputValue(), "Bengaluru");
-      await card.getByLabel("Notice period (days)").fill("30");
-      await card.getByLabel("Relevant shipped work").fill(SLOTS.shippedWork);
-      await card.getByLabel("Measurable scope or scale").fill(SLOTS.measurableImpact);
-      await card.getByLabel("Why this exact team or role").fill(SLOTS.whyThisTeam);
+      assert.equal(await card.getByLabel("Target role", { exact: true }).inputValue(), "");
+      await card.getByLabel("Target role", { exact: true }).fill("Senior Backend Engineer");
+      assert.equal(await card.getByLabel("Current company", { exact: true }).inputValue(), "Northwind Labs");
+      assert.equal(await card.getByLabel("Target roles", { exact: true }).inputValue(), "Senior Backend Engineer, Staff Engineer");
+      assert.equal(await card.getByLabel("Location", { exact: true }).inputValue(), "Bengaluru");
+      await card.getByLabel("Notice period (days)", { exact: true }).fill("30");
+      await card.getByLabel("Relevant shipped work", { exact: true }).fill(SLOTS.shippedWork);
+      await card.getByLabel("Measurable scope or scale", { exact: true }).fill(SLOTS.measurableImpact);
+      await card.getByLabel("Why this exact team or role", { exact: true }).fill(SLOTS.whyThisTeam);
       await card.getByRole("button", { name: "Save card", exact: true }).click();
       await card.getByText("Pitch card saved on this device.").waitFor();
       const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("skipwait:pitch-cards:v1") ?? "null"));
       assert.equal(stored?.cards?.[0]?.targetRole, "Senior Backend Engineer");
       assert.equal(stored?.cards?.[0]?.noticePeriodDays, 30);
-      const preview = await card.getByLabel("Card text to forward").inputValue();
+      const preview = await card.getByLabel("Card text to forward", { exact: true }).inputValue();
       assert.ok(preview.includes("Referral card: Senior Backend Engineer"));
       assert.ok(preview.includes("Notice period: 30 days"));
       assert.ok(preview.includes("Brief: I have built and shipped Built the billing reconciliation service"));
