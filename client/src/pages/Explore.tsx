@@ -11,7 +11,7 @@
 // are unchanged; every number comes from GET /api/companies,
 // /api/credits/summary and the live send response; D-176: availability never
 // appears in the directory - it only routes the sent ask.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
@@ -39,9 +39,10 @@ import { trackClarityEvent } from "@/lib/clarity";
 import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
-import { AskDrawer } from "./explore/AskDrawer";
+// BUG #2661: AskDrawer + useAskComposer load on the first company open, not in /explore's first-paint graph.
+import type { ExploreAskComposerApi } from "./explore/ExploreAskDrawer";
 import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/findModel";
-import { useAskComposer } from "./explore/useAskComposer";
+const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
 import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
@@ -72,15 +73,13 @@ export default function Explore() {
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
   const [drawerOpen, setDrawerOpen] = useState(() => Boolean(new URLSearchParams(search).get("company")));
   const closeTimer = useRef<number | null>(null);
-  // The company the form was written for. Reopening the same company keeps the
-  // draft; picking another one starts empty instead of carrying its link and reasons.
-  const formCompany = useRef<string | null>(selectedSlug);
+  const askComposerApi = useRef<ExploreAskComposerApi | null>(null);
+  const [initialAskUrl, setInitialAskUrl] = useState<{ slug: string; url: string } | null>(null);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
-  const composer = useAskComposer(company);
   const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
   const summary = directorySummary(shown);
   // D-394: the one box answers a company name, a company website, a job link
@@ -132,10 +131,6 @@ export default function Explore() {
     // not again in the nested openJobLink/findCompany callbacks.
     if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
-    if (formCompany.current !== slug) {
-      formCompany.current = slug;
-      composer.resetForm();
-    }
     setSelectedSlug(slug);
     setDrawerOpen(true);
     navigate(`/explore?company=${encodeURIComponent(slug)}`, { replace: true });
@@ -149,7 +144,6 @@ export default function Explore() {
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null;
       setSelectedSlug(null);
-      composer.clearAfterClose();
     }, 200);
   };
   const closeDrawer = (open: boolean) => {
@@ -159,7 +153,7 @@ export default function Explore() {
 
   const another = () => {
     dismissDrawer(() => {
-      composer.resetForm({ clearResume: true });
+      askComposerApi.current?.resetForm({ clearResume: true });
       navigate("/explore", { replace: true });
     });
   };
@@ -197,8 +191,8 @@ export default function Explore() {
         : "Widen the name to see matches."
     : undefined;
   const openJobLink = (slug: string, url: string) => {
+    setInitialAskUrl({ slug, url });
     selectCompany(slug);
-    composer.onUrlChange(url);
   };
   const findCompany = () => {
     if (!query.trim()) return;
@@ -274,49 +268,17 @@ export default function Explore() {
       active="find"
       pageTitle="Find a referral"
       drawer={company ? (
-        <AskDrawer
-          open={drawerOpen}
-          onOpenChange={closeDrawer}
-          company={company}
-          postRules={composer.postRules}
-          postRuleAnswers={composer.postRuleAnswers}
-          onPostRuleChange={composer.onPostRuleChange}
-          context={composer.sent ? null : composer.context}
-          signedIn={composer.signedIn}
-          url={composer.url}
-          onUrlChange={composer.onUrlChange}
-          onUrlBlur={composer.onUrlBlur}
-          hint={composer.hint}
-          resume={composer.resumeView}
-          onPickResume={composer.pickResume}
-          resumeError={composer.resumeError}
-          reasons={composer.reasons}
-          onReasonChange={composer.onReasonChange}
-          reasonsError={composer.reasonsError}
-          work={composer.work}
-          watch={composer.watch}
-          cost={composer.cost}
-          costRetry={composer.costRetry}
-          topUp={composer.topUp}
-          onTopUp={composer.onTopUp}
-          sendLabel={composer.sendLabel}
-          sendBusyLabel={composer.sendBusyLabel}
-          sending={composer.sending}
-          sendBlocked={composer.sendBlocked}
-          sendGuidance={composer.sendGuidance}
-          sendAttempted={composer.sendAttempted}
-          onBlockedSend={composer.blockedSend}
-          sendProblemField={composer.sendProblemField}
-          linkBlocked={composer.linkBlocked}
-          creditRecovery={composer.creditRecovery}
-          onSend={composer.send}
-          onSaveDraft={composer.onSaveDraft}
-          draftState={composer.draftState}
-          error={composer.sendError}
-          sent={composer.sent}
-          bothRolesPrompt={composer.bothRolesPrompt}
-          onAnother={another}
-        />
+        <Suspense fallback={null}>
+          <ExploreAskDrawer
+            company={company}
+            open={drawerOpen}
+            onOpenChange={closeDrawer}
+            initialUrl={initialAskUrl}
+            onInitialUrlApplied={() => setInitialAskUrl(null)}
+            onAnother={another}
+            apiRef={askComposerApi}
+          />
+        </Suspense>
       ) : undefined}
     >
       <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">

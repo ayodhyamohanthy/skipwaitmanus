@@ -185,7 +185,7 @@ describe("Find a referral directory", () => {
     const fetchMock = stubDirectory();
     renderWithQuery(<Explore />);
     expect(await screen.findByText("Get referred.")).toBeTruthy();
-    expect(screen.getByTestId("goal-directory-summary").textContent).toMatch(/^5 companies$/);
+    expect((await screen.findByTestId("goal-directory-summary")).textContent).toMatch(/^5 companies$/);
     const list = screen.getByRole("list", { name: "Companies" });
     // Each row is named by its visible text, company first (#1948): the name line holds the company alone.
     expect(within(list).getAllByRole("link").map(row => row.querySelector("[class*=\"grid-area:name\"]")?.textContent)).toEqual(rowNames);
