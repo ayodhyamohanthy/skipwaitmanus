@@ -743,7 +743,7 @@ email or resume identity appears in a circle response. D-548: the viewer (every 
 never counted in their own view and never shown a company where they hold a verified work email; no
 company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
 its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
-linked account of the viewer. The share panel sends the full `https://skipwait.me/circles/join/<code>`
+linked account of the viewer; a person under identity review (`reviewReason`) acts and counts nowhere. The share panel sends the full `https://skipwait.me/circles/join/<code>`
 address. Real-MySQL proof: `e2e/referral-circles.e2e.ts`. The 0165 `referralCircles` and
 `referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
 person's memberships and any circle they own. No money, priority, payout or automatic message.

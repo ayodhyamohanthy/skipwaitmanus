@@ -126,7 +126,9 @@ function membershipView(
   });
 }
 
-export type CirclePersonRow = { id: number; suspended: boolean };
+/** A person under identity review (reviewReason set) is frozen like a suspended one: it acts and counts nowhere. */
+export type CirclePersonRow = { id: number; suspended: boolean; reviewReason?: string | null };
+const personFrozen = (row: CirclePersonRow | undefined): boolean => Boolean(row && (row.suspended || (row.reviewReason ?? null) !== null));
 export type CircleUserRow = { id: number; canonicalPersonId: number | null; suspended: boolean };
 export type CircleProfileRow = { userId: number; workEmailDomain: string | null; workEmailVerifiedAt: Date | null };
 export type CircleDirectoryRecord = { companyId: number; slug: string; name: string; status: string; domains: readonly string[] };
@@ -171,7 +173,7 @@ export function buildCircleMemberEntries(input: {
     const aliases = usersByPerson.get(personId) ?? [];
     if (aliases.length === 0) continue;
     const userSuspended = aliases.some(alias => alias.suspended);
-    const personSuspended = (peopleById.get(personId)?.suspended ?? false) || userSuspended;
+    const personSuspended = personFrozen(peopleById.get(personId)) || userSuspended;
     members.push({
       userId: aliases[0]!.id,
       canonicalPersonId: personId,
@@ -281,7 +283,7 @@ export function buildCircleOpenRequestEntries(input: {
     if (seen.has(key)) continue;
     seen.add(key);
     const personId = user.canonicalPersonId;
-    const personSuspended = (peopleById.get(personId)?.suspended ?? false)
+    const personSuspended = personFrozen(peopleById.get(personId))
       || (usersByPerson.get(personId) ?? []).some(alias => alias.suspended);
     result.push({
       companyDomain,
@@ -301,9 +303,9 @@ async function activePersonId(tx: ReadDb, userId: number): Promise<number | unde
   const [account] = await tx.select({ canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
     .from(users).where(eq(users.id, userId)).limit(2);
   if (!account || account.suspended || account.canonicalPersonId === null || !Number.isInteger(account.canonicalPersonId) || account.canonicalPersonId <= 0) return undefined;
-  const [person] = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended })
+  const [person] = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
     .from(canonicalPeople).where(eq(canonicalPeople.id, account.canonicalPersonId)).limit(2);
-  if (!person || person.suspended) return undefined;
+  if (!person || personFrozen(person)) return undefined;
   const blocked = await tx.select({ id: users.id }).from(users)
     .where(and(eq(users.canonicalPersonId, person.id), eq(users.suspended, true))).limit(1);
   return blocked.length ? undefined : person.id;
@@ -323,7 +325,7 @@ async function circleCompaniesCoverage(
     .limit(REFERRAL_CIRCLE_MAX_MEMBERS + 1);
   const memberPersonIds = idList(memberships.map(row => row.canonicalPersonId));
   if (memberPersonIds.length === 0) return [];
-  const people = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended })
+  const people = await tx.select({ id: canonicalPeople.id, suspended: canonicalPeople.suspended, reviewReason: canonicalPeople.reviewReason })
     .from(canonicalPeople).where(inArray(canonicalPeople.id, memberPersonIds)).limit(REFERRAL_CIRCLE_MAX_MEMBERS + 1);
   const memberUsers = await tx.select({ id: users.id, canonicalPersonId: users.canonicalPersonId, suspended: users.suspended })
     .from(users).where(inArray(users.canonicalPersonId, memberPersonIds)).limit(2000);

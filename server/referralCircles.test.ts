@@ -185,6 +185,21 @@ describe("referral circle store pure rules", () => {
     expect(entries.find(entry => entry.canonicalPersonId === 5)).toMatchObject({ verifiedWorkEmails: [] });
   });
 
+  it("leaves a person under identity review out of members and requests, like a suspended person", () => {
+    const people = [{ id: 3, suspended: false, reviewReason: "ambiguous_duplicate" }, { id: 4, suspended: false, reviewReason: null }];
+    const users = [{ id: 10, canonicalPersonId: 3, suspended: false }, { id: 11, canonicalPersonId: 4, suspended: false }];
+    const profiles = [{ userId: 10, workEmailDomain: "acme.com", workEmailVerifiedAt: NOW }];
+    const members = buildCircleMemberEntries({ memberPersonIds: [3, 4], people, users, profiles });
+    expect(members.find(entry => entry.canonicalPersonId === 3)).toMatchObject({ personSuspended: true });
+    expect(members.find(entry => entry.canonicalPersonId === 4)).toMatchObject({ personSuspended: false });
+    const requests = buildCircleOpenRequestEntries({
+      memberPersonIds: [3, 4], people, users, profiles,
+      requests: [{ companyDomain: "beta.io", seekerUserId: 10 }, { companyDomain: "beta.io", seekerUserId: 11 }],
+    });
+    expect(requests.find(entry => entry.seekerCanonicalPersonId === 3)).toMatchObject({ seekerPersonSuspended: true });
+    expect(requests.find(entry => entry.seekerCanonicalPersonId === 4)).toMatchObject({ seekerPersonSuspended: false });
+  });
+
   it("maps a work-email subdomain to its company, never to a separate entry, and never surfaces a hidden company's subdomain", () => {
     const entries = buildCircleCompanyEntries({
       domains: ["eu.contoso-labs.test", "eu.hidden.io", "mail.quiet.test", "quiet.test"],
