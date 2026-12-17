@@ -41,6 +41,8 @@ Captures: [390 drawer open](../../design/goal-ui/captures/perf-explore-lcp/explo
   composer chunk out (red without the Explore change).
 - `client/src/pages/explore.test.tsx` and `client/src/pages/explore/universalSearch.test.tsx` await the lazy
   drawer's answer and Job link field; all 13 Explore-rendering and graph suites pass (335 tests).
+- `e2e/reasons-coach.e2e.ts` passes (5/5) with its test-only proof server reading the page's initial
+  URL for the `coach-proof=on` flag, because the drawer's chunk now loads after the app's own navigation.
 
 ## Unverified
 
