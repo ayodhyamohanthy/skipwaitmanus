@@ -20814,8 +20814,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-tokenised-10-evidence",
@@ -24818,6 +24818,69 @@
         "docs/plans/QA-automated-testers.md"
       ],
       "note": "Packet docs/plans/PICKER-bug-issue-claim-reread.md. D-324/D-409 zero dead ends: on 18 Dec 2026 22:07Z a picker run claimed issue #3070 for agent/bug/3070-... 49 s after the passing live QA run 50168613750 closed it, so the claim could be neither worked, reported nor opened as a PR (closed issue: no dispatch; queue gate refuses it). Re-read GET /issues/<n> before claiming a bug issue; when it is no longer open and eligible, re-pick inside the six-claim loop and push nothing. No product, runtime, money, login, legal, schema or env change."
+    },
+    {
+      "id": "PERF-tokenised-entry",
+      "title": "Measure fresh private links on slow 4G and fix only confirmed LCP or first usable control delays",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "perf-tokenised-entry",
+      "branch": "agent/queue/perf-tokenised-entry",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/index.html",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/perf-tokenised-entry/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data."
+    },
+    {
+      "id": "APPEAL-offline-message",
+      "title": "Appeal: replace raw connection errors with honest submission status and retry guidance without losing the draft",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 3,
+      "lane": "appeal-offline-message",
+      "branch": "agent/queue/appeal-offline-message",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/Appeal.tsx",
+        "client/src/pages/Appeal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/appeal-offline-message/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §APPEAL-offline-message. The offline banner is present but the form says 'Failed to fetch'. Explain how to reconnect and retry without claiming an uncertain submission failed. Keep the draft, one submission, terminal states and genuine errors. Red-first component tests and 1280/390 recovery captures; no sign-in, privacy, money or API change."
+    },
+    {
+      "id": "INVITE-entry-clarity",
+      "title": "Request invite: tell offline readers to reconnect and show identical location and work mode only once",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 3,
+      "lane": "invite-entry-clarity",
+      "branch": "agent/queue/invite-entry-clarity",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/AskInviteLink.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/invite-entry-clarity/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §INVITE-entry-clarity. On /r the offline banner is present but the inline message says 'Try again in a moment.' Give reconnect-specific guidance without treating permanent states as retryable. Show 'Remote' instead of 'Remote · Remote' and preserve distinct location and work mode. Red-first component tests and 1280/390 captures; no sign-in, privacy, money or API change."
     }
   ]
 }
