@@ -37,8 +37,8 @@ const lookup = (domain: string) => companySeoLookupSchema.parse({ version: 1, ki
 afterEach(() => vi.useRealTimers());
 
 describe("company SEO identity boundary", () => {
-  it("starts dark and normalizes source identity rather than work-email eligibility", () => {
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+  it("is released and normalizes source identity rather than work-email eligibility", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(true);
     expect(normalizeCompanySeoDomain("  CEDAR-LABS.COM  ")).toBe("cedar-labs.com");
     expect(normalizeCompanySeoDomain("Bücher.com")).toBe("xn--bcher-kva.com");
     expect(normalizeCompanySeoDomain("microsoft.com")).toBe("microsoft.com");

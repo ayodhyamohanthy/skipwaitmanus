@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
 const manifest: ViteManifest = {
@@ -170,16 +170,17 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
   });
 });
 
-describe("SIGNED_IN_ROUTE_MODULES", () => {
+describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels and /referrer-home, none of them a public route", () => {
-    expect(SIGNED_IN_ROUTE_MODULES).toEqual({
+  it("names /inbox with both of its lazy levels, /referrer-home and /sign-in, none of them a public route", () => {
+    expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
+      "/sign-in": ["src/pages/SignIn.tsx"],
     });
-    for (const route of Object.keys(SIGNED_IN_ROUTE_MODULES)) expect(publicRoute(route), route).toBeFalsy();
+    for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(publicRoute(route), route).toBeFalsy();
   });
 
   it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
@@ -188,6 +189,8 @@ describe("SIGNED_IN_ROUTE_MODULES", () => {
     expect(read("src/pages/UnifiedInbox.tsx")).toMatch(/const GoalInbox = lazy\(\(\) => import\("\.\/goal\/inbox\/GoalInbox"\)\)/);
     expect(app).toMatch(/const ReferrerHome = lazy\(\(\) => import\("\.\/pages\/ReferrerHome"\)\)/);
     expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
+    expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
+    expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
   });
 });
 

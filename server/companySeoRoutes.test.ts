@@ -45,8 +45,8 @@ function appWith(service: ReturnType<typeof fakeService>, enabled = true) {
 }
 
 describe("company SEO routes", () => {
-  it("ships dark: the switch is off on main", () => {
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+  it("released: the switch is on", () => {
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
 
   it("off: every route is 404 before the service, directory or store is even built", async () => {

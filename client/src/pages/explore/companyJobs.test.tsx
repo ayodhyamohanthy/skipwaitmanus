@@ -14,6 +14,11 @@ import type { CompanyJobsProps } from "./CompanyJobs";
 
 const state = vi.hoisted(() => ({ flag: {} as { enabled?: boolean }, selectPost: vi.fn(), event: vi.fn() }));
 const meanwhile = vi.hoisted(() => ({ enabled: false }));
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@shared/similarCompanies", async importOriginal => ({
   ...await importOriginal<typeof SimilarCompaniesContract>(),
   get MEANWHILE_ENABLED() { return meanwhile.enabled; },
