@@ -158,7 +158,9 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   } }));
   await page.getByLabel("Search companies", { exact: true }).fill(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
-  await expect(find).not.toHaveAttribute("aria-disabled", "true");
+  // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
+  // wait out those bounded calls instead of treating the button as broken at the default 15 s.
+  await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
   const drawer = page.getByTestId("goal-drawer");
