@@ -3,7 +3,7 @@ import { Response } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
-import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
+import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -184,17 +184,21 @@ describe("catalog publication ordering", () => {
 });
 
 describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
-  const job = (id: number, title = `Role ${id}`): CatalogJobUpsert => ({
+  const job = (id: number, title = `Role ${id}`, change: Partial<CatalogJobUpsert> = {}): CatalogJobUpsert => ({
     companyId: 3, sourceId: 7, externalId: String(id), title, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
     department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
     snippet: "Build things.", publishedAt: "2026-12-01T09:30:00.000Z",
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey: null,
+    ...change,
   });
   const stored = (id: number, change: Partial<StoredCatalogJob> = {}): StoredCatalogJob => {
     const from = job(id);
     return {
       id: 1000 + id, externalId: from.externalId, title: from.title, rawLocation: from.rawLocation, locations: JSON.stringify(from.locations),
       workMode: from.workMode, department: from.department, jobFunction: from.jobFunction, level: from.level, applyUrl: from.applyUrl,
-      snippet: from.snippet, publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null, ...change,
+      snippet: from.snippet, publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null,
+      employmentType: from.employmentType, salaryMin: from.salaryMin, salaryMax: from.salaryMax,
+      salaryCurrency: from.salaryCurrency, salaryPeriod: from.salaryPeriod, dedupeKey: from.dedupeKey, ...change,
     };
   };
 
@@ -301,5 +305,70 @@ describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503
     expect(outcome).toEqual({ applied: true, closed: 0, count: 2 });
     expect(fixture.rows(catalogJobs).map(row => row.title)).toEqual(["Last copy", "Role 2"]);
     expect(fixture.rows(companyJobSources)[0].lastCount).toBe(2);
+  });
+});
+
+describe("one job shows once and the company's own board wins (JOBS-search-scale, section 4.4)", () => {
+  const incoming = (externalId: string, dedupeKey: string | null, change: Partial<CatalogJobUpsert> = {}): CatalogJobUpsert => ({
+    companyId: 3, sourceId: 7, externalId, title: `Role ${externalId}`, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
+    department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${externalId}`,
+    snippet: "Build things.", publishedAt: "2026-12-01T09:30:00.000Z",
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null, dedupeKey, ...change,
+  });
+  const other = { id: 501, sourceId: 9, ownBoard: false, dedupeKey: "k1" };
+
+  it("keeps one copy per dedupeKey within a board (newest published, then lowest external id) and passes keyless jobs through", () => {
+    const plan = planCatalogDedupe({
+      ourSource: { sourceId: 7, ownBoard: false }, otherOpen: [],
+      incoming: [
+        incoming("a", "k1", { publishedAt: "2026-12-01T09:30:00.000Z" }),
+        incoming("b", "k1", { publishedAt: "2026-12-02T09:30:00.000Z" }),
+        incoming("c", "k1", { publishedAt: null }),
+        incoming("d", null), incoming("e", null),
+      ],
+    });
+    expect(plan.effectiveJobs.map(job => job.externalId).sort()).toEqual(["b", "d", "e"]);
+    expect(plan.closeOtherIds).toEqual([]);
+    expect(planCatalogDedupe({ ourSource: { sourceId: 7, ownBoard: false }, otherOpen: [], incoming: [incoming("x", "k2"), incoming("y", "k2")] }).effectiveJobs.map(job => job.externalId)).toEqual(["x"]);
+  });
+
+  it("keeps the company's own board over another source and closes the other source's open duplicate", () => {
+    const ours = planCatalogDedupe({ ourSource: { sourceId: 7, ownBoard: true }, incoming: [incoming("a", "k1")], otherOpen: [other] });
+    expect(ours.effectiveJobs.map(job => job.externalId)).toEqual(["a"]);
+    expect(ours.closeOtherIds).toEqual([501]);
+    const theirs = planCatalogDedupe({ ourSource: { sourceId: 7, ownBoard: false }, incoming: [incoming("a", "k1")], otherOpen: [{ ...other, ownBoard: true }] });
+    expect(theirs.effectiveJobs).toEqual([]);
+    expect(theirs.closeOtherIds).toEqual([]);
+  });
+
+  it("breaks a tie between two non-own sources by the lower source id", () => {
+    const winner = planCatalogDedupe({ ourSource: { sourceId: 5, ownBoard: false }, incoming: [incoming("a", "k1")], otherOpen: [{ id: 600, sourceId: 6, ownBoard: false, dedupeKey: "k1" }] });
+    expect(winner.effectiveJobs.map(job => job.externalId)).toEqual(["a"]);
+    expect(winner.closeOtherIds).toEqual([600]);
+    const loser = planCatalogDedupe({ ourSource: { sourceId: 5, ownBoard: false }, incoming: [incoming("a", "k1")], otherOpen: [{ id: 400, sourceId: 4, ownBoard: false, dedupeKey: "k1" }] });
+    expect(loser.effectiveJobs).toEqual([]);
+    expect(loser.closeOtherIds).toEqual([]);
+  });
+
+  it("a publication closes another source's open duplicate row for the same dedupe key and stores its own", async () => {
+    const otherSource = { ...source, id: 9, boardToken: "fictional-other", evidenceUrl: "https://other.example.test" };
+    const duplicate = {
+      id: 7001, companyId: 3, sourceId: 9, externalId: "other-1", title: "Role a", rawLocation: "Pune", locations: '["Pune"]',
+      workMode: "onsite", department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: "https://other.example.test/jobs/a",
+      snippet: "Build things.", publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null, dedupeKey: "k1",
+      employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+      lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE,
+    };
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE }, { ...otherSource, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, [duplicate]],
+    ]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const outcome = await store.applyFetch(source, { notModified: false, jobs: [incoming("a", "k1")], etag: '"next"' }, NOW);
+    expect(outcome).toEqual({ applied: true, closed: 0, count: 1 });
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.find(row => row.id === 7001)?.closedAt).toEqual(NOW);
+    expect(rows.find(row => row.sourceId === 7)).toMatchObject({ externalId: "a", dedupeKey: "k1", closedAt: null });
   });
 });
