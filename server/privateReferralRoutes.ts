@@ -1438,7 +1438,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create your personal invite link" });
-      // FIRSTVISIT-invite-links (D-554): every signed-in account gets its attributed personal link.
+      // FIRSTVISIT-invite-links (D-557): every signed-in account gets its attributed personal link.
       // The D-194 paid-invoice issuance lock is gone; claim and reward rules are unchanged.
       if (!deps.getOrCreatePersonalReferralInvite) return res.status(503).json({ error: "Personal invites are not available yet" });
       const invite = await deps.getOrCreatePersonalReferralInvite(identity.account.id);

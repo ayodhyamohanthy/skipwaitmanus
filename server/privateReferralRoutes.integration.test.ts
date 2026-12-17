@@ -563,7 +563,7 @@ describe("/api/company-referrals/inbox hasEverReviewed (sample empty states)", (
   });
 });
 
-describe("personal invite link route (FIRSTVISIT-invite-links, D-554)", () => {
+describe("personal invite link route (FIRSTVISIT-invite-links, D-557)", () => {
   function setup(extra: Record<string, unknown> = {}) {
     const app = express();
     app.use(express.json());
