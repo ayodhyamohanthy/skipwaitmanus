@@ -41,6 +41,7 @@ const askInviteSource = readFileSync(new URL("./askInviteRoutes.ts", import.meta
 const requestShareSource = readFileSync(new URL("./requestShareRoutes.ts", import.meta.url), "utf8");
 const outcomeSource = readFileSync(new URL("./referralOutcomeRoutes.ts", import.meta.url), "utf8");
 const recordSource = readFileSync(new URL("./referrerRecordRoutes.ts", import.meta.url), "utf8");
+const fitPacketSource = readFileSync(new URL("./fitPacket.ts", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 
 describe("referrer action route list (§4.4 pin)", () => {
@@ -50,6 +51,7 @@ describe("referrer action route list (§4.4 pin)", () => {
     expect(unlistedReferrerRoutes(requestShareSource)).toEqual([]);
     expect(unlistedReferrerRoutes(outcomeSource)).toEqual([]);
     expect(unlistedReferrerRoutes(recordSource)).toEqual([]);
+    expect(unlistedReferrerRoutes(fitPacketSource)).toEqual([]);
   });
 
   it("keeps the outcome routes off the blanket referrer gate: proof is actor-specific so seekers keep their path", () => {
@@ -68,7 +70,7 @@ describe("referrer action route list (§4.4 pin)", () => {
   });
 
   it("names each listed route exactly as the router registers it, and every allowlist entry has a reason", () => {
-    const registered = new Set([...routesOf(privateSource), ...routesOf(profileSource), ...routesOf(askInviteSource), ...routesOf(requestShareSource), ...routesOf(recordSource)].map(route => `${route.method} ${route.path}`));
+    const registered = new Set([...routesOf(privateSource), ...routesOf(profileSource), ...routesOf(askInviteSource), ...routesOf(requestShareSource), ...routesOf(recordSource), ...routesOf(fitPacketSource)].map(route => `${route.method} ${route.path}`));
     for (const route of [...REFERRER_ACTION_ROUTES, ...REFERRER_GATE_ALLOWLIST]) expect(registered.has(`${route.method} ${route.path}`), `${route.method} ${route.path}`).toBe(true);
     for (const entry of REFERRER_GATE_ALLOWLIST) expect(entry.reason.length).toBeGreaterThan(10);
     expect(REFERRER_ACTION_ROUTES.map(route => `${route.method} ${route.path}`)).toEqual(expect.arrayContaining([
@@ -97,6 +99,7 @@ describe("referrer action route list (§4.4 pin)", () => {
       "get /api/referrer-impact/me",
       "get /api/referrer/impact-summary",
       "get /api/referrer/record",
+      "get /api/company-referrals/:requestId/fit-packet",
       "get /api/referrer/home-bundle",
       "post /api/request-shares/:token/resolve",
     ]));

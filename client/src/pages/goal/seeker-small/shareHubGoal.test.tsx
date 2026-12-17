@@ -102,28 +102,36 @@ describe("goal share hub", () => {
     expect(html).not.toContain("Your link is ready.");
   });
 
-  it("a locked account (invite null) never hears the link is ready and sees the unlock policy", async () => {
-    // D-155: a locked account gets 200 { invite: null, locked: true }, never an error.
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ invite: null, locked: true }) }) as Response));
+  it("gives a free account a ready attributed link with no paid-invoice lock", async () => {
+    vi.stubGlobal("fetch", stubInvite("r7-abcdef12"));
     const paints: string[] = [];
     render(<Painted paints={paints} />);
-    await waitFor(() => expect(document.body.textContent ?? "").not.toContain("Creating your link…"));
+    expect(await screen.findByText(/invite=r7-abcdef12/)).toBeTruthy();
+    expect(document.body.textContent ?? "").toContain("Your link is ready.");
+    expect(document.body.textContent ?? "").not.toMatch(/first paid invoice|unavailable/i);
     expect(claimsReadyWithoutLink(paints)).toEqual([]);
-    expect(document.body.textContent ?? "").not.toContain("Your link is ready.");
-    expect(document.body.textContent ?? "").not.toMatch(/invite=/);
-    expect(screen.getByText("Referrals unlock after your first paid invoice. Once you've made a payment, come back here to get your referral link.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy link" }).getAttribute("aria-disabled")).not.toBe("true");
+    expect(screen.getByLabelText("Friend email")).toBeTruthy();
     // Referral and policy wording stay exactly as they are.
     expect(screen.getByText(/When a friend joins with it, you each get 1 extra referral request\./)).toBeTruthy();
     expect(screen.getByText(/Yours unlocks when your next private referral request goes out; theirs unlocks when their first one goes out\./)).toBeTruthy();
     expect(screen.getByText("Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.")).toBeTruthy();
   });
 
+  it("turns a legacy locked payload (old API during rollout) into a retryable error, never a dead end", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ invite: null, locked: true }) }) as Response));
+    const paints: string[] = [];
+    render(<Painted paints={paints} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(claimsReadyWithoutLink(paints)).toEqual([]);
+    expect(document.body.textContent ?? "").not.toMatch(/first paid invoice|Your personal link is unavailable/);
+  });
+
   it("signing in on the same mount never paints ready before the link exists", async () => {
     authState.isSignedIn = false;
     let resolveInvite: (response: Response) => void = () => undefined;
-    const pending = new Promise<Response>(resolve => { resolveInvite = resolve; });
-    vi.stubGlobal("fetch", vi.fn(() => pending));
+    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { resolveInvite = resolve; })));
     const paints: string[] = [];
     const view = render(<Painted paints={paints} />);
     expect(screen.getByRole("button", { name: "Sign in to continue" })).toBeTruthy();
@@ -157,28 +165,6 @@ describe("goal share hub", () => {
     expect(await screen.findByRole("heading", { name: "Help a friend find their next role." })).toBeTruthy();
     expect(await screen.findByText(/Your link is ready/)).toBeTruthy();
   });
-
-  it("gives a verified referrer the referrer invite instead of the paid-invoice lock", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/company-referrals/access"
-      ? { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" }) } as Response
-      : { ok: true, status: 200, json: async () => ({ invite: null, locked: true }) } as Response));
-    render(<ShareHub />);
-    expect(await screen.findByRole("heading", { name: "Invite someone inside." })).toBeTruthy();
-    expect(screen.queryByText(/first paid invoice/i)).toBeNull();
-    expect(screen.getByText(/\/verify$/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Email invite" })).toBeTruthy();
-  });
-
-  it("keeps the unlocked personal verify link for a verified referrer who has one", async () => {
-    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/company-referrals/access"
-      ? { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" }) } as Response
-      : { ok: true, status: 200, json: async () => ({ invite: { inviteCode: "REF-9" }, locked: false }) } as Response));
-    render(<ShareHub />);
-    expect(await screen.findByRole("heading", { name: "Invite someone inside." })).toBeTruthy();
-    expect(screen.getByText(/\/verify\?invite=REF-9/)).toBeTruthy();
-    expect(screen.queryByText(/first paid invoice/i)).toBeNull();
-  });
 });
 
 const emptyRewards = { verifiedReferrersBroughtIn: 0, pendingFirstDecisionCount: 0, peopleHelpedByThem: 0, activeRewardRequestsRemaining: 0, nextExpiresAt: null, monthlyCompaniesUnlocked: 0, monthlyCompaniesCap: 3 };
@@ -207,7 +193,7 @@ describe("private supply rewards", () => {
     await screen.findByText(/Your link is ready/);
     expect(screen.getByText(/you each get 1 extra referral request/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "People you brought in" })).toBeNull();
-    expect(fetcher.mock.calls.map(([path]) => path)).not.toContain("/api/supply-rewards/me");
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual(["/api/personal-invites/me"]);
   });
 
   it("requires sign-in before exposing terms or reading private totals", () => {

@@ -356,24 +356,15 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   };
 }
 
-// D-155: the personal code unlocks after a first paid invoice; until then the server answers 200 with
-// `{ invite: null, locked: true }`, which is an answer, not an outage (a referrer can never pay, D-055).
-const inviteSchema = z.union([
-  z.object({ invite: z.object({ inviteCode: z.string().min(1) }) }),
-  z.object({ invite: z.null(), locked: z.literal(true) }),
-]);
+// FIRSTVISIT-invite-links (D-561): every signed-in account, seeker or referrer, gets its own
+// attributed invite code. A legacy `{ invite: null, locked: true }` answer is a refusal, never
+// a cue to fall back to the unattributed /verify link.
+const inviteSchema = z.object({ invite: z.object({ inviteCode: z.string().min(1) }) });
 
-export type PersonalInviteState = { inviteCode: string | null; locked: boolean };
-
-/** The invite state: the code when unlocked, or locked (D-155). A referrer is locked here too and uses the plain /verify invitation instead (D-055). */
-export async function fetchPersonalInviteState(getToken: TokenSource): Promise<PersonalInviteState> {
+/** The caller's attributed personal invite code. */
+export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string> {
   const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
-  return body.invite ? { inviteCode: body.invite.inviteCode, locked: false } : { inviteCode: null, locked: true };
-}
-
-/** The caller's personal invite code, or null while it is locked (D-155). */
-export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string | null> {
-  return (await fetchPersonalInviteState(getToken)).inviteCode;
+  return body.invite.inviteCode;
 }
 
 const suggestionSchema = z.object({

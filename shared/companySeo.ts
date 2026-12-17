@@ -262,16 +262,20 @@ export function createCompanySeoPublicationPageSchema(clock: () => number = () =
 export const companySeoPublicationPageSchema = createCompanySeoPublicationPageSchema();
 export type CompanySeoPublicationPage = z.infer<typeof companySeoPublicationPageSchema>;
 
+/** Canonical URL for one identity; pure path, no document re-validation. */
+export function companySeoCanonicalUrl(identity: CompanySeoIdentity): string {
+  return `${ORIGIN}${pathOf(companySeoIdentitySchema.parse(identity))}`;
+}
+
 export function companySeoMetadata(document: CompanySeoDocument, nowMs: number = Date.now()) {
   if (document.state === "not_found") return {
     title: "Company not found", h1: "Company not found", description: "Search for a company to browse jobs and request a private referral.",
     canonicalUrl: null, robots: "noindex,follow" as const,
   };
-  const identity = companySeoIdentitySchema.parse(document.identity);
   return {
     title: `How to get a referral at ${document.name}`, h1: `How to get a referral at ${document.name}`,
     description: `Browse jobs at ${document.name} and request a private referral. Verified employees decide whether to refer.`,
-    canonicalUrl: `${ORIGIN}${pathOf(identity)}`, robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
+    canonicalUrl: companySeoCanonicalUrl(document.identity), robots: isCompanySeoIndexable(document, nowMs) ? "index,follow" as const : "noindex,follow" as const,
   };
 }
 /** Separate visible copy, never smuggled into metadata or a persisted snapshot. */
