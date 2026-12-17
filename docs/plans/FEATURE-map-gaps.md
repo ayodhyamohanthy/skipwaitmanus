@@ -80,4 +80,5 @@ It depends on `OUTCOME-tracking`.
 
 - OUTCOME-capture: todo, registered by D-558 (Claude Code (cloud session), 2026-12-17).
 - GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
-- PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
+- PITCH-card: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 2ba1 — 2026-12-18 — branch agent/queue/pitch-card
+- REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
