@@ -299,6 +299,27 @@ describe("MOBILE_INSTALL_BAR", () => {
     expect(localStorage.getItem(DISMISSED_KEY)).not.toBeNull();
   });
 
+  it("Escape closes the bar from the moment it is in the page, before React's later effects run", async () => {
+    // A keyboard user (or a test) can press Escape as soon as the bar is visible; the
+    // listener must already be there, not attached by an effect that runs a task later.
+    let pressed = false;
+    const observer = new MutationObserver(() => {
+      if (pressed || !bar()) return;
+      pressed = true;
+      fireEvent.keyDown(document, { key: "Escape" });
+    });
+    observer.observe(document.body, { childList: true, subtree: true });
+    try {
+      beginSecondVisit();
+      installEvent();
+      await waitFor(() => expect(pressed).toBe(true));
+      await waitFor(() => expect(bar()).toBeNull());
+      expect(localStorage.getItem(DISMISSED_KEY)).not.toBeNull();
+    } finally {
+      observer.disconnect();
+    }
+  });
+
   it("keeps the after-success sheet away while the bar was dismissed in the last 30 days", () => {
     localStorage.setItem(DISMISSED_KEY, String(Date.now()));
     render(<InstallPrompt />);
