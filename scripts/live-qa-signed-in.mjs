@@ -8,11 +8,12 @@
 // It never submits a form, visits /admin or touches money.
 // Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
 // Exit 1 when a secret is missing (on every trigger, D-387), a sign-in fails, a document answers 5xx, a page throws or
-// does not load, or Saved alerts/the account-menu check fails; 0 otherwise. Other 4xx requests remain findings.
+// does not load, Saved alerts/the account-menu check fails, or the ready release changed during the run (inconclusive,
+// BUG-2973); 0 otherwise. Other 4xx requests remain findings.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
-import { readGitCommitMeta } from "./releaseSmokeCore.mjs";
+import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 
 /** The only origin the passwords are ever sent to. Deliberately not configurable. */
 export const ORIGIN = "https://skipwait.me";
@@ -106,8 +107,14 @@ export function judgeRoute(r) {
   return { fails, findings };
 }
 
+/** True only when both snapshots are complete ready SHAs and differ: a deploy crossed the run (BUG-2973). */
+export function releaseChanged(before, after) {
+  return isSha(before?.api) && isSha(before?.web) && isSha(after?.api) && isSha(after?.web)
+    && (before.api !== after.api || before.web !== after.web);
+}
+
 export function exitCodeOf(summary) {
-  return summary.roles.some(role => !role.signIn?.ok || role.routes.some(r => r.fails.length)) ? 1 : 0;
+  return summary.inconclusive || summary.roles.some(role => !role.signIn?.ok || role.routes.some(r => r.fails.length)) ? 1 : 0;
 }
 
 /** Replaces every occurrence of each non-empty secret with [redacted]: applied to everything the run prints or writes. */
@@ -131,8 +138,9 @@ const requestOf = res => {
 const messageOf = error => (error instanceof Error ? error.message : String(error)).split("\n")[0].slice(0, MAX_LINE);
 
 export function markdownOf(summary) {
-  const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, "",
-    "| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|"];
+  const rows = ["## Live QA (signed in)", "", `Origin ${summary.origin} · API \`${short(summary.release.api)}\` · web \`${short(summary.release.web)}\``, ""];
+  if (summary.inconclusive) rows.push("**INCONCLUSIVE** — the ready release changed during the run; no bug is filed or closed from this run.", "");
+  rows.push("| Role | Route | Width | Status | Title | Result |", "|---|---|---|---|---|---|");
   for (const role of summary.roles) {
     if (!role.signIn?.ok) { rows.push(`| ${role.role} | sign-in | | ${role.signIn?.status ?? ""} | | FAILED: ${cell(role.signIn?.message)} |`); continue; }
     for (const r of role.routes) {
@@ -258,6 +266,12 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
     }
   } finally {
     await browser.close();
+  }
+  const releaseAfter = await releaseOf(fetchText);
+  summary.releaseAfter = releaseAfter;
+  if (releaseChanged(summary.release, releaseAfter)) {
+    summary.inconclusive = true;
+    say(`release changed during the run: API ${short(summary.release.api)} → ${short(releaseAfter.api)}, web ${short(summary.release.web)} → ${short(releaseAfter.web)}; results are unverified`);
   }
   await write(path.join(outDir, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   await appendSummary(redact(markdownOf(summary)));

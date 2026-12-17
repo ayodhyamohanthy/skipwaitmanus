@@ -23,8 +23,9 @@ type ScreenshotOptions = { path: string; fullPage: boolean; animations?: "disabl
 type ReadResponse = { status: () => number; ok: () => boolean; url: () => string; request: () => { method: () => string } };
 
 /** A fake Playwright: records every call so the tests can prove what was (and was not) requested. */
-function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false } = {}) {
+function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Record<string, number>, pages = {} as Record<string, PageScript>, echoPasswordInError = false, releases = [{ api: API_SHA, web: WEB_SHA }] as { api: string | null; web: string | null }[] } = {}) {
   const calls: string[] = [];
+  let releaseIndex = -1;
   const files = new Map<string, string>();
   const lines: string[] = [];
   const summaries: string[] = [];
@@ -142,8 +143,11 @@ function harness({ signIn = { seeker: 200, referrer: 200, employer: 200 } as Rec
     launch,
     fetchText: async (url: string) => {
       calls.push(`FETCH ${url}`);
-      if (url === `${ORIGIN}/api/health/ready`) return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: API_SHA });
-      if (url === `${ORIGIN}/`) return `<html><head><meta name="git-commit" content="${WEB_SHA}"></head></html>`;
+      if (url === `${ORIGIN}/api/health/ready`) {
+        releaseIndex = Math.min(releaseIndex + 1, releases.length - 1);
+        return JSON.stringify({ ok: true, state: "ready", service: "skipwait-api", commitSha: releases[releaseIndex].api });
+      }
+      if (url === `${ORIGIN}/`) return `<html><head><meta name="git-commit" content="${releases[Math.max(releaseIndex, 0)].web ?? ""}"></head></html>`;
       throw new Error(`unexpected fetch ${url}`);
     },
     mkdir: async () => {},
@@ -602,6 +606,30 @@ describe("runLiveQa", () => {
     expect(code).toBe(1);
     expect(everything(h)).toContain("[redacted]");
     expect(everything(h)).not.toContain(EMPLOYER_PW);
+  });
+
+  it("marks a run whose ready release changed mid-run inconclusive and files no route bug (BUG-2973)", async () => {
+    const h = harness({
+      releases: [{ api: API_SHA, web: WEB_SHA }, { api: API_SHA, web: "c".repeat(40) }],
+      pages: { "referrer/referrer-home@1280": { accountMenuButtonVisible: false } },
+    });
+    const { code, summary } = await run(h, { roles: ["referrer"], passwords: { referrer: REFERRER_PW } });
+    expect(code).toBe(1);
+    expect(summary.release).toEqual({ api: API_SHA, web: WEB_SHA });
+    expect(summary.releaseAfter).toEqual({ api: API_SHA, web: "c".repeat(40) });
+    expect(summary.inconclusive).toBe(true);
+    expect(h.summaries.join("")).toContain("INCONCLUSIVE");
+    expect(h.lines.join("\n")).toMatch(/release changed during the run/);
+    expect(bugsFromSummary(summary)).toEqual([]);
+  });
+
+  it("keeps a stable run's release snapshot and still files its route failures", async () => {
+    const h = harness({ pages: { "referrer/referrer-home@1280": { accountMenuButtonVisible: false } } });
+    const { code, summary } = await run(h, { roles: ["referrer"], passwords: { referrer: REFERRER_PW } });
+    expect(code).toBe(1);
+    expect(summary.releaseAfter).toEqual({ api: API_SHA, web: WEB_SHA });
+    expect(summary.inconclusive).toBeUndefined();
+    expect(bugsFromSummary(summary).map((bug: { key: string }) => bug.key)).toEqual(["referrer:/referrer-home"]);
   });
 
   it("renders a Markdown table with the release line", () => {

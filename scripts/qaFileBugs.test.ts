@@ -75,6 +75,20 @@ describe("planIssueActions", () => {
     }
   });
 
+  it("files no route bug and closes nothing when the ready release changed during the run (BUG-2973)", () => {
+    const changed = { ...failing, releaseAfter: { api: "a".repeat(40), web: "c".repeat(40) } };
+    expect(bugsFromSummary(changed)).toEqual([]);
+    expect(planIssueActions({ summary: changed, openIssues: [open(keyOf("seeker", "/explore"), 7)], runUrl: RUN })).toEqual([]);
+  });
+
+  it("still files a sign-in failure when the ready release changed during the run", () => {
+    const changed = {
+      ...summary([{ role: "referrer", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] }]),
+      releaseAfter: { api: "a".repeat(40), web: "c".repeat(40) },
+    };
+    expect(bugsFromSummary(changed).map(b => b.key)).toEqual([keyOf("referrer", "sign-in")]);
+  });
+
   it("never touches issues without its key marker", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [{ number: 9, title: "human bug", body: "no marker" }], runUrl: RUN })).toEqual([]);
