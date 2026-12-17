@@ -65,6 +65,7 @@ import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerAtsReferralProofRoutes } from "../atsReferralProof";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
@@ -276,6 +277,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
+  registerAtsReferralProofRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });

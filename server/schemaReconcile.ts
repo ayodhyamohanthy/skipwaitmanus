@@ -860,6 +860,22 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`agent_referral_spends_units_ck\` CHECK (\`units\` IN (0, 1)),
   CONSTRAINT \`agent_referral_spends_json_ck\` CHECK (JSON_TYPE(\`acceptedCost\`) = 'OBJECT')
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // ATS-CONFIRM-backend-ui (0162, D-179/D-475): one verified proof per accepted referral request, globally
+  // unique Message-ID replay digest, no raw message or parsed identity.
+  { table: "atsReferralProofs", createSql: `CREATE TABLE IF NOT EXISTS \`atsReferralProofs\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`referralRequestId\` INT NOT NULL,
+  \`verified\` BOOLEAN NOT NULL DEFAULT true,
+  \`provider\` ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL,
+  \`headerTimestamp\` DATETIME(3) NOT NULL,
+  \`messageIdDigest\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  \`createdAt\` DATETIME(3) NOT NULL,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`ats_referral_proofs_request_unique\` (\`referralRequestId\`),
+  UNIQUE KEY \`ats_referral_proofs_digest_unique\` (\`messageIdDigest\`),
+  CONSTRAINT \`ats_referral_proofs_request_fk\` FOREIGN KEY (\`referralRequestId\`) REFERENCES \`referralRequests\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`ats_referral_proofs_digest_ck\` CHECK (CHAR_LENGTH(\`messageIdDigest\`) = 64)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
@@ -1295,6 +1311,14 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "agentReferralSpends", column: "failureReason", definition: "VARCHAR(255) NULL" },
   { table: "agentReferralSpends", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
   { table: "agentReferralSpends", column: "updatedAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // ATS-CONFIRM-backend-ui (0162, D-179/D-475).
+  { table: "atsReferralProofs", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "atsReferralProofs", column: "referralRequestId", definition: "INT NOT NULL" },
+  { table: "atsReferralProofs", column: "verified", definition: "BOOLEAN NOT NULL DEFAULT true" },
+  { table: "atsReferralProofs", column: "provider", definition: "ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL" },
+  { table: "atsReferralProofs", column: "headerTimestamp", definition: "DATETIME(3) NOT NULL" },
+  { table: "atsReferralProofs", column: "messageIdDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "atsReferralProofs", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
@@ -1521,6 +1545,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "agentReferralSpends", name: "agent_referral_spends_grant_idx", columns: "`grantId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_user_idx", columns: "`userId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_approval_idx", columns: "`approvalId`", nonUnique: true },
+  // ATS-CONFIRM-backend-ui (0162, D-179/D-475).
+  { table: "atsReferralProofs", name: "PRIMARY", columns: "`id`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_request_unique", columns: "`referralRequestId`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_digest_unique", columns: "`messageIdDigest`" },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1654,6 +1682,8 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "agentReferralSpends", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "approvalId", referencedTable: "assistantApprovals", referencedColumn: "id" },
+  // ATS-CONFIRM-backend-ui (0162, D-179/D-475).
+  { table: "atsReferralProofs", column: "referralRequestId", referencedTable: "referralRequests", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.
