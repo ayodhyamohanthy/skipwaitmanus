@@ -20840,6 +20840,7 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
         "server/inviteUnfurlRoutes.test.ts",
         "scripts/inviteUnfurlEdge.test.ts",
         "docs/SYSTEM_MAP.md",
