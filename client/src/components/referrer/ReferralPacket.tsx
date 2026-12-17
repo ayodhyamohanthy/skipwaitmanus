@@ -58,7 +58,7 @@ export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }
           <p id={draftHelpId} className="mt-1 text-g-meta text-g-ink-2">Drafted from their reasons and résumé. Edit it to sound like you, then copy it into your company’s referral form.</p>
           <textarea id={draftId} aria-describedby={draftHelpId} value={draft} rows={7} maxLength={ENDORSEMENT_DRAFT_MAX} onChange={event => setDraft(event.target.value)} className="mt-2 min-h-32 w-full resize-y rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-pretty text-g-body text-g-ink focus:border-g-ink focus:shadow-g-focus focus:outline-none" />
           <div className="mt-2">
-            <GoalButton variant="outline" size="sm" leadingIcon={Copy} aria-label="Copy endorsement note" onClick={() => { void copyDraft(); }}>Copy note</GoalButton>
+            <GoalButton variant="outline" size="sm" leadingIcon={Copy} aria-label="Copy endorsement note" onClick={() => { void copyDraft(); }}>Copy endorsement note</GoalButton>
           </div>
         </div>
       ) : null}

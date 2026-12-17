@@ -1,9 +1,15 @@
 # Referral outcomes QA record (OUTCOME-qa, D-426)
 
-Status: released — `ZCode · 58db` — 2026-12-17 — `OUTCOME-tracking` flipped
-`REFERRAL_OUTCOMES_ENABLED = true` in `shared/referralOutcomes.ts`; setting it `false` is the one-line
-rollback (every route answers 404 and the client renders nothing). Child QA and release proof are
-recorded below. Packet: [OUTCOME-tracking](../plans/OUTCOME-tracking.md) §5/§7/§8.
+Status: done/live — `ZCode · 58db` — 2026-12-17 — `OUTCOME-tracking` flipped
+`REFERRAL_OUTCOMES_ENABLED = true` in `shared/referralOutcomes.ts` (PR #2987 merged as
+`1e4dc8ee4`; setting it `false` is the one-line rollback: every route answers 404 and the client
+renders nothing). Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains the merge):
+public counts 200 `no-store` empty below floor, signed-out private 401, manual Live QA
+[run 50134516216](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50134516216)
+success; evidence in
+[`design/goal-ui/captures/referral-outcomes/live-verify-20261217/`](../../design/goal-ui/captures/referral-outcomes/live-verify-20261217/README.md).
+Child QA and release proof are recorded below. Packet:
+[OUTCOME-tracking](../plans/OUTCOME-tracking.md) §5/§7/§8.
 
 ## Human and 10/10 precheck
 
@@ -107,9 +113,14 @@ available to an automated browser through the same rendered controls.
   horizontal overflow, 0 scoped axe WCAG 2 A/AA/2.2 AA findings, 0 unexpected API calls and 0
   console/page errors; `PROOF.md` lists the scenarios and the pre-existing page-wide job-link
   finding outside the outcome region.
-- **Not run here.** Canonical exact-SHA API/web readback, manual `referral-outcomes` Live QA
-  dispatch, a production report journey and the 24-hour Sentry watch follow the protected merge and
-  deploy (D-497); they are monitoring and verification of the flip, not a date hold.
+- **Live verification.** Canonical readback and manual `referral-outcomes` Live QA passed on
+  API/web `a35d33a3` (contains merge `1e4dc8ee4`): public `GET /api/companies/stripe/outcomes` 200
+  `no-store` `{"counts":[],"asOf":"2026-12-17"}`, signed-out private 401 `private, no-store`,
+  `llms.txt` documented; Live QA run `50134516216` success (`featureState: "on"`, stable release,
+  demo sign-ins verified, `failures: []`). Evidence:
+  [`live-verify-20261217`](../../design/goal-ui/captures/referral-outcomes/live-verify-20261217/README.md).
+  A production report journey and the 24-hour Sentry watch follow as monitoring (D-497), not a date
+  hold; credentials exist only in Actions, so production report submission is not claimed here.
 
 ## How to run
 
@@ -144,10 +155,12 @@ and never fire when the switch is off. No baseline or conversion claim is invent
 
 ## Post-deploy checks (D-497; monitoring follows the flip)
 
-- Exact required CI on the release commit and protected merge-commit landing; any live-release
-  incident hold clears before landing (D-212/D-520).
-- Verify canonical `GET /api/companies/:slug/outcomes` answers 200 `no-store` and
-  `GET /api/company-referrals/:id/outcomes` answers 401 signed out on the exact deployed API/web
-  SHAs; dispatch manual Live QA mode `referral-outcomes` and keep its artifacts.
-- Keep the 24-hour Sentry watch as monitoring. Rollback is `REFERRAL_OUTCOMES_ENABLED = false`
-  (routes 404, client renders nothing, reports and existing flows retained).
+- Done: exact required CI on `59ca205bc` green and protected merge-commit landing `1e4dc8ee4`
+  (PR #2987).
+- Done on API/web `a35d33a3`: `GET /api/companies/stripe/outcomes` 200 `no-store` shape-valid with
+  no sub-floor buckets; signed-out `GET /api/company-referrals/1/outcomes` 401 `private, no-store`;
+  manual Live QA mode `referral-outcomes` run `50134516216` success with artifact
+  `live-qa-referral-outcomes-a35d33a3b6b3ba457d515e4ef4f88c66bb10c715`.
+- Follow-up monitoring: keep the 24-hour Sentry watch as monitoring. Rollback is
+  `REFERRAL_OUTCOMES_ENABLED = false` (routes 404, client renders nothing, reports and existing
+  flows retained).
