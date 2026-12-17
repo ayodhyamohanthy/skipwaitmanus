@@ -131,6 +131,7 @@ import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
+import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
 import { registerReviewerLoginRoutes } from "./reviewerLogin";
@@ -270,9 +271,12 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
+  const continuityRouteDeps = { resolveIdentity };
+  registerReferrerContinuityRoutes(app, continuityRouteDeps);
   registerReviewerLoginRoutes(app);
   // Seeker email + password (D-049) registers with the WorkOS routes; without WorkOS keys it answers 503.
-  if (workosConfigured()) createWorkosAuthRoutesRegistrar()(app);
+  if (workosConfigured()) createWorkosAuthRoutesRegistrar({ continuity: createContinuityGoogleDispatch(continuityRouteDeps) })(app);
   else { registerDevAuthRoutes(app); registerPasswordAuthRoutes(app, { client: null }); }
   registerAskInviteRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerStorageProxy(app);
