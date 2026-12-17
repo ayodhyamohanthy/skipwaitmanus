@@ -6483,7 +6483,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-escape",
       "branch": "agent/queue/fix-main-20ab0012",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-551",
       "dependsOn": [],
       "owns": [
@@ -6491,7 +6491,7 @@
         "client/src/components/install/installBar.test.tsx",
         "docs/plans/FIX-red-main-install-bar-escape.md"
       ],
-      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass.",
+      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass. Done via PR #3050 (issue #3049, merge 5185fbe48): the same useLayoutEffect Escape-listener fix and an equivalent red-first MutationObserver test landed on main; PR #2984 closed superseded (D-567).",
       "epic": "ROADMAP"
     },
     {
@@ -24250,6 +24250,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-verify-moving-main.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-568",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "REL-verify-moving-main",
+      "title": "Release verification under a busy deploy queue: verify the live release when web and API match their expected deploy heads, and treat a mid-smoke switch as inconclusive instead of skipping every run (D-568)",
+      "lane": "rel-verify-moving-main",
+      "branch": "agent/queue/rel-verify-moving-main",
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "scripts/release-smoke.mjs",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-verify-moving-main.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-568 (follow-up to D-551/D-240). All 32 Release verify runs 18:26-21:05 UTC on 17 Dec planned action=superseded while serialized Deploy API/Web runs stayed active; 12 main commits had no release/verified; incident #3011 held light 7 and runtime landings until a CEO-review manual smoke verified live web 5185fbe4/API ff9953a5 (18/18 PASS). Allow verification when live web equals expectedWebSha and live API equals expectedApiSha even while newer deploy runs are queued; after the smoke re-read both live SHAs and treat a switch as inconclusive (no status, no incident). Keep D-240 never-fail-on-moving-site, D-551 catch-up, existing failure path, deploy-workflow behaviour, timeouts, secrets and production writes."
     }
   ]
 }
