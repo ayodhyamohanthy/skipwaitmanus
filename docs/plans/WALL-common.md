@@ -78,3 +78,7 @@ Prices, charge point and decline outcome (D-219, D-034, D-147); timers (D-038); 
 - Open posts and requests made through posts, counted per week.
 - Reviewed at 100 open posts.
 - If posts stay thin after `WALL-refer-from-careers` is live for 14 days, the next lever is the post-verify prompt copy, not more surfaces.
+
+## Status
+
+- WALL-job-marker: done — 7cd62cc20 — ZCode DeepSeek V4.1 Flash · fe0d, 2026-12-18 — a job with a live post shows "A verified employee refers for this role" (plain text, no badge/rank/sort change) when the post's posting link matches it by `sameJobApplyUrl`, fed by the public batch read `GET /api/wall/job-markers` (`server/wallJobMarker.ts`) on the company page, universal search and `/jobs`; "Ask for a referral" on a marked job opens the post card's `/ask?post=<id>&job=<link>` (company page selects the post in the drawer) so the request carries the post (D-220 first look, D-517 poster alone with rules) and the unchanged cost line. Evidence: 21 shared/server tests, component tests, `pnpm check` + `pnpm build`, 1280/390 captures in `design/goal-ui/captures/wall-job-marker/`. Live deploy acceptance unverified.
