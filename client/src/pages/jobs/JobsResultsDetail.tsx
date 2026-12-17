@@ -4,8 +4,8 @@ import { GoalButton, GoalDetailPane, GoalNextStep } from "@/components/goal";
 import type { JobsResultsJob } from "@shared/jobsResults";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 import { JobDescription } from "./JobDescription";
-import { JobsResultsDate, JobsResultsPresence } from "./JobsResultsFacts";
-import { WORK_MODE_LABELS } from "./JobsResultsFilters";
+import { JobsResultsDate, JobsResultsPresence, JobsResultsSalary } from "./JobsResultsFacts";
+import { EMPLOYMENT_TYPE_LABELS, WORK_MODE_LABELS } from "./JobsResultsFilters";
 import { focusJobResult } from "./useJobsResultsNavigation";
 
 type Props = { job: JobsResultsJob; desktop: boolean; notice: string; onRequest(): void; onClose(): void };
@@ -17,11 +17,11 @@ function Detail({ job }: Pick<Props, "job">) {
       meta={[
         <a href={`/explore/${job.companySlug}`} className="inline-flex min-h-11 items-center text-g-ink underline underline-offset-[3px]">{job.companyName}</a>,
         // Same 44 px centred box as the company link, so the facts line up beside it.
-        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], levelLabel, job.jobFunction]
+        ...[job.locations.length ? job.locations.join(" · ") : "Location not specified", WORK_MODE_LABELS[job.workMode], job.employmentType ? EMPLOYMENT_TYPE_LABELS[job.employmentType] : undefined, levelLabel, job.jobFunction]
           .filter((fact): fact is string => Boolean(fact))
           .map(fact => <span className="inline-flex min-h-11 items-center">{fact}</span>),
       ]}>
-      <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></div>
+      <div className="flex flex-col items-start gap-2 text-g-meta text-g-ink-2"><JobsResultsDate date={job.publishedAt} /><JobsResultsSalary salary={job.postedSalary} /><JobsResultsPresence presence={job.referrerPresence} companyName={job.companyName} /></div>
       <section className="mt-6">
         <h3 className="text-g-label text-g-ink">Summary</h3>
         <p className="mt-2 whitespace-pre-wrap text-g-body text-g-ink-2 [overflow-wrap:anywhere]">{job.snippet || "The careers site has the full job description."}</p>

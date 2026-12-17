@@ -82,18 +82,26 @@ function companyPageContext(pathname: string): Parameters<typeof onRequest>[0] {
 }
 
 describe("the worldwide company door launches only with its feature", () => {
-  it("keeps an unlaunched worldwide door a real noindex 404", async () => {
-    expect(isKnownRoute("/companies/acme.com")).toBe(false);
-    const response = await onRequest(companyPageContext("/companies/acme.com"));
-    expect(response.status).toBe(404);
-    expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+  it("keeps the rollback worldwide door a real noindex 404", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: false }));
+    try {
+      const off = await import("../functions/_middleware");
+      expect(off.isKnownRoute("/companies/acme.com")).toBe(false);
+      const response = await off.onRequest(companyPageContext("/companies/acme.com"));
+      expect(response.status).toBe(404);
+      expect(response.headers.get("X-Robots-Tag")).toBe("noindex, follow");
+    } finally {
+      vi.doUnmock("../shared/companySeo");
+      vi.resetModules();
+    }
   });
 
   it("accepts only valid worldwide domains when enabled, preserving ordinary routes", async () => {
     vi.resetModules();
     vi.doMock("../shared/companySeo", () => ({ ...companySeoContract, COMPANY_SEO_ENABLED: true }));
     try {
-      // Deliberately reload this boundary: its production feature constant is false.
+      // Reload the boundary with the released worldwide door switch on.
       const enabled = await import("../functions/_middleware");
       for (const pathname of ["/companies/acme.com", "/companies/acme.com/"]) {
         expect(enabled.isKnownRoute(pathname)).toBe(true);

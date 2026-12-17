@@ -1,0 +1,403 @@
+{
+  "kind": "synthetic-source-ui-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-17T10:05:15.224Z",
+  "sourceCommit": "87450502f82c7dc398d8cdb50b265c6000db31e0",
+  "component": "client/src/components/requests/AtsProofBadge.tsx",
+  "switchState": "ATS_RECEIPT_PROOF_ENABLED=true (source constant at this commit)",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "productFlagChanged": false,
+    "liveProviders": false,
+    "dkimVerificationClaimed": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "reported-seeker",
+      "states": [
+        {
+          "state": "reported-seeker",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "confirmed-seeker",
+      "states": [
+        {
+          "state": "confirmed-seeker",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "reported-referrer",
+      "states": [
+        {
+          "state": "reported-referrer",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "load-error",
+      "states": [
+        {
+          "state": "load-error",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "state": "offline",
+      "states": [
+        {
+          "state": "offline",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "reported-seeker",
+      "states": [
+        {
+          "state": "reported-seeker",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "confirmed-seeker",
+      "states": [
+        {
+          "state": "confirmed-seeker",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "reported-referrer",
+      "states": [
+        {
+          "state": "reported-referrer",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "load-error",
+      "states": [
+        {
+          "state": "load-error",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "state": "offline",
+      "states": [
+        {
+          "state": "offline",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 700
+      },
+      "state": "reported-seeker",
+      "states": [
+        {
+          "state": "reported-seeker",
+          "overflow": {
+            "viewport": 320,
+            "document": 320,
+            "body": 320
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 700
+      },
+      "state": "confirmed-seeker",
+      "states": [
+        {
+          "state": "confirmed-seeker",
+          "overflow": {
+            "viewport": 320,
+            "document": 320,
+            "body": 320
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 700
+      },
+      "state": "reported-referrer",
+      "states": [
+        {
+          "state": "reported-referrer",
+          "overflow": {
+            "viewport": 320,
+            "document": 320,
+            "body": 320
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 700
+      },
+      "state": "load-error",
+      "states": [
+        {
+          "state": "load-error",
+          "overflow": {
+            "viewport": 320,
+            "document": 320,
+            "body": 320
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 700
+      },
+      "state": "offline",
+      "states": [
+        {
+          "state": "offline",
+          "overflow": {
+            "viewport": 320,
+            "document": 320,
+            "body": 320
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "unexpected": []
+      },
+      "pageErrors": [],
+      "failedRequests": [],
+      "status": "passed"
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/ats-confirm/reported-seeker-1280.png",
+    "design/goal-ui/captures/ats-confirm/confirmed-seeker-1280.png",
+    "design/goal-ui/captures/ats-confirm/reported-referrer-1280.png",
+    "design/goal-ui/captures/ats-confirm/load-error-1280.png",
+    "design/goal-ui/captures/ats-confirm/offline-1280.png",
+    "design/goal-ui/captures/ats-confirm/reported-seeker-390.png",
+    "design/goal-ui/captures/ats-confirm/confirmed-seeker-390.png",
+    "design/goal-ui/captures/ats-confirm/reported-referrer-390.png",
+    "design/goal-ui/captures/ats-confirm/load-error-390.png",
+    "design/goal-ui/captures/ats-confirm/offline-390.png",
+    "design/goal-ui/captures/ats-confirm/reported-seeker-320.png",
+    "design/goal-ui/captures/ats-confirm/confirmed-seeker-320.png",
+    "design/goal-ui/captures/ats-confirm/reported-referrer-320.png",
+    "design/goal-ui/captures/ats-confirm/load-error-320.png",
+    "design/goal-ui/captures/ats-confirm/offline-320.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Real DKIM .eml verification (covered by server/atsReferralProof.test.ts fixtures)",
+    "Screen-reader or axe audit",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-17T10:05:26.029Z"
+}
