@@ -24722,7 +24722,7 @@
       "tier": 2,
       "lane": "picker-bug-issue-claim-reread",
       "branch": "agent/queue/picker-bug-issue-claim-reread",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-568",
       "dependsOn": [],
       "epic": "ROADMAP",
