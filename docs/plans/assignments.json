@@ -4062,8 +4062,8 @@
       "tier": 1,
       "lane": "outcome-api",
       "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "OUTCOME-storage"
       ],
@@ -4289,11 +4289,11 @@
       "packet": "docs/plans/ROADMAP-versions.md",
       "tier": 1,
       "lane": "agent-release",
-      "branch": "agent/queue/agent-release",
+      "branch": "agent/queue/agent-release-live",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-544",
       "dependsOn": [],
-      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live. D-544 (Dec 17): PR #2311 (7cba07fe8) merged only docs/plans/ROADMAP-versions.md, so the row is not released; picker landed count is reset by moving to absent fresh carrier agent/queue/agent-release-live. Remaining D-444 work: D-178.release section 8 sandbox proof, reviewed switch config (SKIPPIE_AGENT_ENABLED, SKIPPIE_AGENT_AUTOSEND_ENABLED, SKIPPIE_AGENT_USER_IDS=all), live verification and llms.txt update.",
       "epic": "ROADMAP"
     },
     {
@@ -4404,8 +4404,8 @@
       "tier": 1,
       "lane": "agent-pay-release",
       "branch": "agent/queue/agent-pay-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "owner",
+      "syncedTo": "D-544",
       "dependsOn": [
         "AGENT-PAY-backend",
         "AGENT-PAY-ui",
@@ -4423,7 +4423,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -5268,7 +5268,9 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
       "epic": "PUSH-notifications"
@@ -20823,8 +20825,8 @@
       "tier": 1,
       "lane": "ats-confirm-backend-ui",
       "branch": "agent/queue/ats-confirm-backend-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-541",
       "dependsOn": [
         "ATS-CONFIRM-contracts"
       ],
@@ -20849,7 +20851,7 @@
         "docs/plans/assignments.json",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
+      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17): 0162 migration + model/readiness, in-memory DKIM/Ed25519 verifier with strict five-provider templates, GET/POST /api/company-referrals/:requestId/ats-proof, AtsProofBadge on accepted conversations and erasure cleanup, all dark behind ATS_RECEIPT_PROOF_ENABLED=false; focused 8 files pass; exact-head CI, migration MySQL e2e and release activation/watch remain unverified."
     },
     {
       "id": "ATS-CONFIRM-release",
@@ -23312,6 +23314,25 @@
         "docs/plans/QA-a11y-icon-primary.md"
       ],
       "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+    },
+    {
+      "row": "TECH-mobile-fill-race",
+      "packet": "docs/plans/TECH-mobile-fill-race.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-mobile-fill-race",
+      "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
+      "tier": 1,
+      "lane": "tech-mobile-fill-race",
+      "branch": "agent/instinct/mobile-fill-race",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-mobile-fill-race.md",
+        "docs/plans/assignments.json",
+        "e2e/mobile-app-shell-release.e2e.ts"
+      ],
+      "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
     }
   ]
 }

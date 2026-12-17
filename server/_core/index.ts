@@ -61,11 +61,13 @@ import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
+import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerAtsReferralProofRoutes } from "../atsReferralProof";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
@@ -241,6 +243,8 @@ async function startServer() {
   // SHARE-api (D-507): sharing off answers 404 before body parsers, session renewal or identity work,
   // and token routes always carry the no-referrer/no-robots headers from this first boundary.
   app.use(requestShareFeatureGateMiddleware);
+  // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralOutcomeFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -279,6 +283,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
+  registerAtsReferralProofRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
@@ -308,6 +314,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
+  // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
+  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.

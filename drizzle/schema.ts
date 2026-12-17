@@ -3160,6 +3160,26 @@ export const webPushDeliveries = mysqlTable("webPushDeliveries", {
   check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
 ]);
 
+// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5, 0163): verified ATS referral-receipt proof bound to one
+// request. Durable fields are the contract's boolean verdict, provider, signed header timestamp and the
+// global SHA-256 replay digest only; no raw email or parsed identity. Dark behind ATS_RECEIPT_PROOF_ENABLED.
+const atsProofAsciiChar = customType<{ data: string; driverData: string; config: { length: 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const atsReferralProofs = mysqlTable("atsReferralProofs", {
+  id: int("id").autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
+  verified: boolean("verified").default(true).notNull(),
+  provider: mysqlEnum("provider", ["greenhouse", "lever", "ashby", "workday", "smartrecruiters"]).notNull(),
+  headerTimestamp: datetime("headerTimestamp", { fsp: 3 }).notNull(),
+  messageIdDigest: atsProofAsciiChar("messageIdDigest", { length: 64 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("ats_referral_proofs_request_unique").on(table.referralRequestId),
+  uniqueIndex("ats_referral_proofs_digest_unique").on(table.messageIdDigest),
+  check("ats_referral_proofs_digest_ck", sql`CHAR_LENGTH(messageIdDigest) = 64`),
+]);
+
 // 0146: TRUST-scoring-backend (D-478 v1.1). One private snapshot per canonical
 // person and role, written only by the server aggregation; never a public
 // ranking (D-104) and never an authority over the source request/outcome rows.
