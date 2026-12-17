@@ -20382,7 +20382,7 @@
       "tier": 2,
       "lane": "match-best-bets-release",
       "branch": "agent/queue/match-best-bets-release-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-539",
       "dependsOn": [
         "MATCH-best-bets",
@@ -20397,7 +20397,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips BEST_BETS_ENABLED = true after MATCH-best-bets and SEARCH-jobs-index-release land; captures 1280/390/320 and watches Sentry 24 h. Rollback: BEST_BETS_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-539 (Dec 17 2026): runtime absent on main and every branch (PR #2276 merged docs only), MATCH-best-bets returned to queue on agent/queue/match-best-bets-complete; this row stays todo on fresh carrier agent/queue/match-best-bets-release-complete; no BEST_BETS_ENABLED constant exists, so no flip, captures, zero-profile check or Sentry watch can run until the build lands."
+      "note": "D-456/D-475/D-497/D-539. Released by MATCH-best-bets-release (DeepSeek V4.1 Flash · c0ae, Dec 18 2026, branch agent/queue/match-best-bets-release-complete): BEST_BETS_ENABLED = true in shared/bestBets.ts (rollback: false). Local proof: design/goal-ui/captures/match-best-bets/ renders the real GET /api/best-bets route + getBestBets ranking over an in-memory store with fictional fixtures at 1280/390/320 for enabled bets and zero-profile prompt (zero overflow, zero serious axe findings, local-proof.json hashes + source commit); shared switch spec red-first then flip; 8 focused suites / 113 tests, pnpm check, token audit, migration lint, deploy-trigger check and build pass. Canonical signed-in on-state check follows the release deploy; 24 h Sentry watch follows the flip as monitoring (D-497)."
     },
     {
       "row": "ROADMAP",
