@@ -21037,7 +21037,7 @@
       "tier": 1,
       "lane": "circle-migration",
       "branch": "agent/queue/circle-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts"
