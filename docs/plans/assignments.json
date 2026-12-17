@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-10",
+  "updated": "2026-12-17",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -949,7 +949,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
@@ -2653,7 +2653,21 @@
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
         "scripts/prerender-public-pages.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "functions/_middleware.ts",
+        "shared/statusPage.ts",
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/watchdogCore.test.ts",
+        "scripts/statusPage.test.ts",
+        "scripts/statusPageFunction.test.ts",
+        "client/src/pages/status.test.tsx",
+        "wrangler.toml",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Packet B10. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
@@ -4986,7 +5000,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
       "syncedTo": "D-538",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "id": "MOBILE-device-native-release",
@@ -5032,17 +5046,23 @@
       "tier": 2,
       "lane": "mobile-install-everyone",
       "branch": "agent/queue/mobile-install-everyone",
-      "status": "todo",
-      "syncedTo": "D-488",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "MOBILE-install-release"
       ],
       "owns": [
         "client/src/components/install/",
         "client/src/main.tsx",
-        "docs/plans/MOBILE-app-experience.md"
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "design/goal-ui/captures/mobile-install-everyone/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR; ships true in its PR after 320/390 captures and phone journeys (Android prompt and iOS steps). Menu item: add the exact menu file to owns before editing it. Review install and landing-to-search numbers after 14 days (D-457).",
+      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR (ships true in this PR after 320/390 captures and phone journeys; rollback false). Events: install_bar_shown, install_bar_add_tapped, install_bar_installed, install_bar_closed. Review install and landing-to-search numbers after 14 days (D-457).",
       "epic": "MOBILE-app-experience"
     },
     {
@@ -6213,12 +6233,14 @@
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
         "docs/plans/DECISION-REVIEW.md",
-        "client/src/components/goal/goalBoundary.test.ts",
+        "server/similarCompanies.test.ts",
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
         "docs/PRD.md",
         "docs/SYSTEM_MAP.md",
-        "server/similarCompanies.test.ts",
-        "e2e/company-jobs.e2e.ts"
+        "e2e/company-jobs.e2e.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -19044,8 +19066,8 @@
       "tier": 1,
       "lane": "d057-continuity-routes",
       "branch": "agent/queue/d057-continuity-routes-runtime-20261208",
-      "status": "todo",
-      "syncedTo": "D-480",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -19067,7 +19089,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet steps 2 and 8 remain unfinished after partial merged PR #2128 (ae36e80d9b8c083ec6b3d8b2135b162808ce5d27): only public work-code contract/service correction and its tests landed, not referrerContinuityRoutes.ts, referrerContinuityAuth.ts, referrerContinuitySource.ts or mounted runtime. D-373 (6) fresh carrier restores the same row, order, lane, ownership and dependencies. Build the authenticated private no-store route group, server-selected source/session and transaction-local authority, durable admission and real service/recovery wiring; flags remain off. No no-op hand-back, guessed session digest or independent session ledger. Existing shared employment-confirm code schema and receipt-only private commit boundary remain authoritative."
+      "note": "Cutover steps 2 and 8 implemented on agent/queue/d057-continuity-routes-runtime-20261208 (source 2d4713aaa, merged main e2de328ba): private no-store /api/account/referrer-continuity group, server-selected source/session with transaction-local freshness and chain-revocation checks, durable per-person/address/IP admission, closed refusal mapping, owner-bound recovery/cancel and WorkOS callback linking dispatch; both creation switches remain off and .employment-access.handback still supplies the transaction-local hand-back until that row lands. Route/contract tests and pnpm check pass; full gate/required CI, real-MySQL contention and live/provider/browser acceptance unverified."
     },
     {
       "id": "D-057-referrer-continuity.google-callback",
@@ -19715,7 +19737,7 @@
       "tier": 1,
       "lane": "trust-scoring-backend",
       "branch": "agent/queue/trust-scoring-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-migration"
@@ -20492,8 +20514,8 @@
       "tier": 1,
       "lane": "clarify-migration",
       "branch": "agent/queue/clarify-migration",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "CLARIFY-contracts"
       ],
@@ -20783,7 +20805,8 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
     },
@@ -23039,6 +23062,49 @@
         "server/plansCatalogRoutes.test.ts"
       ],
       "note": "16 Dec: GET /api/plans/catalog answered 503 at 8.3s and 24.6s when Chargebee did not answer on a fresh container with no last-good round. The route now waits at most 5s, serves the last round it resolved, and warms one round at boot."
+    },
+    {
+      "id": "DEPLOY-api-catch-up",
+      "title": "A Deploy API run refused while main CI was cancelled or red ships by itself once a later main CI is green: a catch-up workflow dispatches Deploy API on main only when the live API is behind with API-path changes, never over a rollback or a real deploy failure (D-541)",
+      "row": "D-212",
+      "packet": "docs/plans/DEPLOY-api-catch-up.md",
+      "tier": 2,
+      "lane": "deploy-api-catch-up",
+      "branch": "agent/queue/deploy-api-catch-up",
+      "status": "todo",
+      "syncedTo": "D-541",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/deploy-api-catch-up.yml",
+        "scripts/deployApiCatchUp.mjs",
+        "scripts/deployApiCatchUp.test.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/DEPLOY-api-catch-up.md",
+        "docs/SYSTEM_MAP.md"
+      ],
+      "note": "CTO ruling D-541 (D-434/D-447), the API twin of DEPLOY-web-catch-up (D-388). On Dec 17 Deploy API runs 49976961846 (6f47cb907) and 49981995052 (9791fb5e9) were refused because a later push cancelled their CI; the newer commits matched no API path, so no deploy followed and D-212 light 4 stayed red, holding every landing, until manual dispatches 49980532997 and 49984359988. Every Deploy API gate unchanged; the dispatch passes no inputs (never reset_reviewer_passwords); never overrides a rollback; deploy-api.yml is not edited. Lands on green required CI (D-370).",
+      "epic": "D-212"
+    },
+    {
+      "row": "TECH-sentry-ip-scrub",
+      "packet": "docs/plans/TECH-sentry-ip-scrub.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-sentry-ip-scrub",
+      "title": "Sentry never receives the caller's IP on a sampled transaction",
+      "tier": 1,
+      "lane": "tech-sentry-ip-scrub",
+      "branch": "agent/instinct/sentry-ip-scrub",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-sentry-ip-scrub.md",
+        "docs/plans/assignments.json",
+        "shared/telemetryScrub.ts",
+        "server/telemetryScrub.test.ts",
+        "server/sentryPrivacy.test.ts"
+      ],
+      "note": "17 Dec: the OpenTelemetry http instrumentation on @sentry/node 10.75 puts the caller's address in http.client_ip on every sampled transaction; the shared scrubber had no address rule, so the visitor IP shipped on 10% of traffic. Address attributes are now dropped, proven by a real-SDK test that fails without the change."
     }
   ]
 }
