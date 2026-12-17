@@ -328,6 +328,7 @@ Claude Code · db76 took over the quiet carrier through the picker and wrote
 
 ## Status
 
+OUTCOME-qa: in progress — ZCode DeepSeek V4.1 Flash · 849c — 2026-12-17 — branch agent/queue/outcome-qa
 - OUTCOME-ui: done — ZCode · 7a9f — 2026-12-17 — code head `02a343aa9`: `client/src/components/outcomes/OutcomePanel.tsx` mounted in both moved conversations for accepted requests, `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`, goal audit/coverage/SYSTEM_MAP entries; 167 focused tests across 9 suites (17 panel, 4 conversation consumer, 9 company line, 137 boundary/coverage/existing conversation controls), `pnpm check`, token/migration/deploy audits and `pnpm build` pass; `REFERRAL_OUTCOMES_ENABLED` stays false; required CI, 1280/390 captures and real-MySQL/sandbox acceptance remain unverified with OUTCOME-qa/OUTCOME-release.
 - OUTCOME-contracts: make-green — GPT-6.1 Sol · d8a4, December 7, 2026 — takeover `6371183f7`, [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); main `b0ed2ff157` integrated with all contract source/tests and both branches' receipts preserved; checked through D-478, replacement-head CI and migration/API/UI/release acceptance remain unverified, switch off.
 
