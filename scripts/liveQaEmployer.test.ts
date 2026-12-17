@@ -11,7 +11,7 @@ import { runEmployerQa } from "./live-qa-employer.mjs";
 import {
   CANONICAL_ORIGIN, EMPLOYER_EMAIL, EMPLOYER_UNLOCK_COST, EmployerQaConfigError, REVIEWER_DOMAIN, REFERRER_EMAIL,
   SUMMARY_PATH, VIEWPORTS, VIEWPORT_LABELS, allowedEmployerBrowserRequest, billingDisplay, closeResponseSchema,
-  companyForDomain, companyOpportunitiesResponseSchema, completenessProblems, dashboardDisplay, directoryResponseSchema,
+  companyDetailResponseSchema, companyForDomain, companySlugFromDomain, companyOpportunitiesResponseSchema, completenessProblems, dashboardDisplay, directoryResponseSchema,
   employerAccountResponseSchema, employerConfig, employerOpportunitiesResponseSchema, hasNoStoreCache, identityProblem,
   introPlan, introResponseSchema, isPaymentMutationPath, isQaOpeningTitle, myOpportunitiesResponseSchema,
   opportunityCreateResponseSchema, opportunityStats, publicOpportunitiesResponseSchema, qaOpeningLocation,
@@ -562,5 +562,25 @@ describe("employer runner failure boundaries", () => {
     expect(h.contexts[0]?.request.post).toHaveBeenCalledWith(`${ORIGIN}/api/auth/reviewer/sign-in`, expect.objectContaining({ data: { email: EMPLOYER_EMAIL, password: EMPLOYER_SECRET }, maxRedirects: 0 }));
     expect(h.browser.close).toHaveBeenCalledTimes(1);
     assertSanitized();
+  });
+});
+
+
+describe("D-536 opening-company slug for the demo referrer domain", () => {
+  it("derives reviewer from reviewer.skipwait.me with the shared slug rule", () => {
+    expect(companySlugFromDomain("reviewer.skipwait.me")).toBe("reviewer");
+    expect(companySlugFromDomain("www.Acme-Corp.com")).toBe("acme-corp");
+    expect(companySlugFromDomain("single")).toBe("single");
+  });
+
+  it("accepts the factual minimal company detail payload for an unlisted domain", () => {
+    const parsed = companyDetailResponseSchema.safeParse({
+      company: {
+        slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS", industry: "", location: "",
+        functions: [], blurb: "", domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+      },
+    });
+    expect(parsed.success).toBe(true);
+    expect(companyDetailResponseSchema.safeParse({ company: { slug: "reviewer", name: "" } }).success).toBe(false);
   });
 });
