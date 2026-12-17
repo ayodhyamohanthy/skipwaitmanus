@@ -11,10 +11,11 @@ vi.mock("./cookies", () => ({ getSessionCookieOptions: () => ({ httpOnly: true, 
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 
 describe("work-email code login claim", () => {
-  it("signs the session with amr work_email_otp", async () => {
+  it("signs the session for the canonical account with the work-email alias as its credential and amr work_email_otp", async () => {
+    mocks.resolveLoginIdentity.mockResolvedValueOnce({ id: 7, openId: "user_personal", name: "E", role: "user", suspended: false });
     const app = express(); app.use(express.json()); registerReferrerOtpLoginRoutes(app);
     const response = await request(app).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
     expect(response.status).toBe(200);
-    expect(mocks.createSessionToken).toHaveBeenCalledWith("workemail_employee@acme.com", expect.objectContaining({ amr: "work_email_otp" }));
+    expect(mocks.createSessionToken).toHaveBeenCalledWith("user_personal", { name: "E", amr: "work_email_otp", credentialOpenId: "workemail_employee@acme.com" });
   });
 });
