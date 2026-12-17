@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  referralShareCards, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -358,6 +358,20 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
               .where(and(inArray(referralDrives.canonicalPersonId, personIds), eq(referralDrives.state, "active"))),
             await tx.delete(referralDriveCoHosts).where(inArray(referralDriveCoHosts.canonicalPersonId, personIds)),
           ] : []),
+          // CIRCLE-backend (D-476): the person's circle memberships go with their profile data.
+          // Circles they own are removed with every membership, so no invite outlives the owner.
+          ...(personIds.length > 0 ? await (async () => {
+            const results = [await tx.delete(referralCircleMembers).where(inArray(referralCircleMembers.canonicalPersonId, personIds))];
+            const ownedCircles = await tx.select({ id: referralCircles.id }).from(referralCircles)
+              .where(inArray(referralCircles.ownerCanonicalPersonId, personIds));
+            const circleIds = (ownedCircles as Array<{ id: number }>).map(row => row.id)
+              .filter(id => Number.isInteger(id) && id > 0);
+            if (circleIds.length > 0) {
+              results.push(await tx.delete(referralCircleMembers).where(inArray(referralCircleMembers.circleId, circleIds)));
+              results.push(await tx.delete(referralCircles).where(inArray(referralCircles.id, circleIds)));
+            }
+            return results;
+          })() : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.
