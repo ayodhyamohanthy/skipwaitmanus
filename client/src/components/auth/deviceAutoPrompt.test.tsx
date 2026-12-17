@@ -66,6 +66,14 @@ describe("D-510 device prompt orchestration", () => {
     expect(storage.read(NOW)).toEqual({ status: "ready", visitUsed: false, dismissedAt: null });
   });
 
+  it("never asks for a One Tap nonce when the server says it cannot issue one", async () => {
+    const { storage } = fixture();
+    const runGoogle = vi.fn(async () => {});
+    const result = await maybeRunDeviceAutoPrompt({ ...base, storage, enabled: async () => true, oneTapReady: () => false, runGoogle });
+    expect(result).toBe("skipped");
+    expect(runGoogle).not.toHaveBeenCalled();
+  });
+
   it("shows the saved-account prompt once per visit and again on a new visit", async () => {
     const { storage, localStorage } = fixture();
     const runGoogle = vi.fn(async () => {});
