@@ -78,6 +78,9 @@
     "COMPANY_CLAIM_ENABLED": "true",
     "BONUS_PAGES_ENABLED": "true",
     "VITE_GOOGLE_ONE_TAP_CLIENT_ID": "5631685241-pcdph6cvnbdgft7bkn8rti3fo67cruld.apps.googleusercontent.com",
+    "SKIPPIE_AGENT_ENABLED": "true",
+    "SKIPPIE_AGENT_USER_IDS": "all",
+    "SKIPPIE_AGENT_AUTOSEND_ENABLED": "true",
     "SKIPPIE_SEEKER_ENABLED": "true",
     "SKIPPIE_SEEKER_USER_IDS": "all"
   },
