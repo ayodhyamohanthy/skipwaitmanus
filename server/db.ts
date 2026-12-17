@@ -432,10 +432,18 @@ async function writeLoginAliasTx(tx: ContinuityTx, input: LoginIdentityInput, ac
     evidence: input.emailVerified ? JSON.stringify({ emailHash: createHash("sha256").update(email).digest("hex") }) : null });
 }
 
+/**
+ * Issue #2935: MySQL ROUNDS a JS time's milliseconds into a TIMESTAMP(0) column (12:00:00.700 is stored as 12:00:01).
+ * A new account's or person's session epoch must never be later than the sign-in creating it, or the session that
+ * same request signs (iat 12:00:00) is refused by verifySession and the person lands signed out. Revocations keep
+ * their own `now`, where rounding up only widens the cutoff.
+ */
+const newSessionEpoch = (now: Date) => new Date(Math.floor(now.getTime() / 1000) * 1000);
+
 async function newLoginAccountTx(tx: ContinuityTx, input: LoginIdentityInput, email: string, personId: number, now: Date): Promise<LoginAccount> {
   const role = resolveSyncedUserRole({ openId: input.openId, email, loginMethod: input.loginMethod, emailVerified: input.emailVerified });
   const inserted = await tx.insert(users).values({ openId: input.openId, canonicalPersonId: personId, name: input.name, email,
-    loginMethod: input.loginMethod, role, suspended: false, sessionsValidAfter: now, lastSignedIn: now });
+    loginMethod: input.loginMethod, role, suspended: false, sessionsValidAfter: newSessionEpoch(now), lastSignedIn: now });
   const account = (await tx.select().from(users).where(eq(users.id, Number(inserted[0].insertId))).limit(1))[0];
   if (!account) throw new Error("Canonical account allocation failed");
   return account;
@@ -446,7 +454,7 @@ async function resolveUnverifiedLoginTx(tx: ContinuityTx, input: LoginIdentityIn
   // Only an exact legacy provider id can survive unverified email. Email never discovers another account.
   const legacy = (await tx.select().from(users).where(eq(users.openId, input.openId)).limit(1))[0];
   if (legacy?.canonicalPersonId != null) return identityReview();
-  const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: null, suspended: false, reviewReason: null, sessionsValidAfter: now });
+  const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: null, suspended: false, reviewReason: null, sessionsValidAfter: newSessionEpoch(now) });
   const personId = Number(inserted[0].insertId);
   let account = legacy;
   if (account) {
@@ -483,7 +491,7 @@ async function resolveVerifiedLoginTx(tx: ContinuityTx, input: LoginIdentityInpu
     account = legacy[0];
   }
   if (personId === undefined) {
-    const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: email, suspended: false, reviewReason: null, sessionsValidAfter: now });
+    const inserted = await tx.insert(canonicalPeople).values({ normalizedVerifiedEmail: email, suspended: false, reviewReason: null, sessionsValidAfter: newSessionEpoch(now) });
     personId = Number(inserted[0].insertId);
   }
   if (!account) account = await newLoginAccountTx(tx, input, email, personId, now);
