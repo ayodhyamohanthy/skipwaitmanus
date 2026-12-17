@@ -252,6 +252,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
       limit: (limit: number) => { max = limit; return query; },
       for: async () => run(),
       then: <A, B = never>(resolve: (rows: Selected[]) => A | PromiseLike<A>, reject?: (error: Error) => B | PromiseLike<B>) => Promise.resolve().then(run).then(resolve, reject),
+      catch: <A = never>(reject?: (error: Error) => A | PromiseLike<A>) => Promise.resolve().then(run).then(undefined, reject),
     };
     return query;
   }

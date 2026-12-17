@@ -127,7 +127,7 @@ describe("VAPID authorization", () => {
     expect(auth.audience).toBe("https://fcm.googleapis.com");
     expect(decodeProtectedHeader(auth.token)).toMatchObject({ alg: "ES256", typ: "JWT" });
     const publicJwk = { kty: "EC", crv: "P-256", x: keys.jwk.x, y: keys.jwk.y };
-    const verified = await jwtVerify(auth.token, await importJWK(publicJwk, "ES256"), { audience: "https://fcm.googleapis.com" });
+    const verified = await jwtVerify(auth.token, await importJWK(publicJwk, "ES256"), { audience: "https://fcm.googleapis.com", currentDate: new Date(nowMs) });
     expect(verified.payload.sub).toBe(PUSH_VAPID_CONTACT);
     expect(verified.payload.iat).toBe(Math.floor(nowMs / 1000));
     expect((verified.payload.exp ?? 0) - (verified.payload.iat ?? 0)).toBeLessThanOrEqual(12 * 60 * 60);
