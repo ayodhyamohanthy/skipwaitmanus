@@ -7136,6 +7136,7 @@
         "shared/scheduledJobs.ts",
         "server/scheduledJobsContract.test.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
@@ -20502,7 +20503,7 @@
       "tier": 1,
       "lane": "clarify-ui",
       "branch": "agent/queue/clarify-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "CLARIFY-contracts"
@@ -20516,7 +20517,8 @@
         "client/src/pages/conversation/SeekerConversation.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "D-475 (6)(a). Goal tokens only, preserves single black primary commit per screen, 44px phone targets, 0px overflow at 320/390/1280."
     },
