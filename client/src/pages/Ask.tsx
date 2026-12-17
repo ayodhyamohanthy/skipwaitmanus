@@ -26,6 +26,7 @@ import {
 } from "@/components/goal";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -275,6 +276,8 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         ))}
         {composer.reasonsError ? <p role="alert" className="text-g-meta text-g-ink">{composer.reasonsError}</p> : null}
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
+        <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
+          companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />
