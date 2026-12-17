@@ -153,6 +153,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
+| `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel behind `OPEN_TO_REFERRALS_ENABLED = false` (D-425, D-531); captures and acceptance owed by `OPEN-release` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
 
 ## 3. Shared components (used by two or more pages) and their owners
@@ -173,6 +174,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `requests/BothRolesSheet.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state) | `MOBILE-both-prompt` (D-414) | New and goal-native, behind `BOTH_ROLES_PROMPT` (off); the work-email code only through the in-portal routes (D-057), never the referrer code login |
 | `requests/CompanyResponseTime.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (after the cost line), `/requests` (under a pending request) | `SEEKER-wait-ui` (D-438) | New and goal-native, behind `COMPANY_RESPONSE_TIME_ENABLED` (off): one quiet paragraph of answer-time context, never a control the send depends on |
 | `requests/PreAcceptQuestionPanel.tsx` | `/queue` and both sides of `/conversation` | `CLARIFY-ui` (D-475) | New and goal-native, behind `PRE_ACCEPT_QUESTION_ENABLED` (off): one anonymous question before acceptance and one reply; goal tokens only, no primary button |
+| `requests/AtsProofBadge.tsx` | both sides of `/conversation` | `ATS-CONFIRM-backend-ui` (D-179, D-475) | New and goal-native, behind `ATS_RECEIPT_PROOF_ENABLED` (off): truthful reported/confirmed ATS receipt provenance after actual reported submission, and the seeker's optional in-memory `.eml` upload; goal tokens only, no primary button |
 | `pages/explore/SaveSearchAlertButton.tsx` | `/explore` (job-title search results, including none yet) and `/jobs` (under the match count) | `ALERTS-ui` (D-475) | New and goal-native, behind `ALERTS_DIGEST_ENABLED` (off): names the exact saved search and any filter an alert does not keep; idempotent create through the pinned `/api/seeker-job-alerts` envelope |
 | `admin/UnlistedDemandView.tsx` | `/admin`, the companies view | `D-086.admit` (D-086) | Read-only admission queue of unlisted domains; no create, list or prefill control, and nothing is listed automatically (D-101) |
 | `OneTapShareActions.tsx` | `/wall`, `/referrer` | `D-048-p3-referrer` | `D-048-p3-discovery` adopts it after |
