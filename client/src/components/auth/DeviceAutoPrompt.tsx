@@ -18,6 +18,7 @@ export const PASSKEY_PRESENT_KEY = "skipwait_passkey_present_v1";
 type GoogleMoment = {
   isDismissedMoment?: () => boolean;
   isSkippedMoment?: () => boolean;
+  getDismissedReason?: () => string;
 };
 type GoogleAccountsId = {
   initialize: (config: Record<string, unknown>) => void;
@@ -38,10 +39,23 @@ function readActiveIntent(): DevicePromptIntent | null {
   return value === "seeker" || value === "referrer" ? value : null;
 }
 
-/** Mid-request means an open dialog/drawer (the ask composer, a sheet, a confirmation). */
+/**
+ * Mid-request means an open dialog/drawer (the ask composer, a sheet, a confirmation).
+ * Issue #2890: the cookie notice is a non-blocking role="dialog" shown on every first visit;
+ * it is not a request, so it never silences the sign-in prompt.
+ */
+const REQUEST_IN_PROGRESS_SELECTOR = [
+  '[role="dialog"]:not([aria-label="Cookie notice"]):not([aria-label="Cookie choices"])',
+  '[data-request-in-progress="true"]',
+  '[data-request-composer-open="true"]',
+].join(", ");
+
+export function isRequestInProgress(root: ParentNode | null = typeof document === "undefined" ? null : document): boolean {
+  return Boolean(root?.querySelector(REQUEST_IN_PROGRESS_SELECTOR));
+}
+
 function requestInProgress(): boolean {
-  if (typeof document === "undefined") return false;
-  return Boolean(document.querySelector('[role="dialog"], [data-request-in-progress="true"], [data-request-composer-open="true"]'));
+  return isRequestInProgress();
 }
 
 /** Where a signed-in seeker lands: the page they were on, or the sign-in page's validated destination. */
@@ -255,7 +269,9 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
       },
     });
     accounts.prompt(notification => {
-      if (notification?.isDismissedMoment?.() || notification?.isSkippedMoment?.()) {
+      // Issue #2890: picking an account is also a dismissed moment (credential_returned); only a real close starts the quiet period.
+      const pickedAccount = notification?.isDismissedMoment?.() && notification.getDismissedReason?.() === "credential_returned";
+      if (!pickedAccount && (notification?.isDismissedMoment?.() || notification?.isSkippedMoment?.())) {
         storage.recordDismissal("user", now());
       }
     });

@@ -6393,6 +6393,28 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "P0-2835-gsi-logger-line",
+      "title": "Incident #2835 follow-up: the release smoke reads Google’s own [GSI_LOGGER] log of the same FedCM no-account rejection as a page error",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-gsi-logger-line.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-gsi-logger-line",
+      "status": "todo",
+      "syncedTo": "D-546",
+      "dependsOn": [
+        "P0-2835-fedcm-console"
+      ],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/P0-2835-gsi-logger-line.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-gsi-logger-line.md (checked through D-546). release-verify runs 50065407086 (#2892) and 50070592871 (#2896) also fail /share and /components on \"[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.\", Google’s library logging the same no-account rejection that P0-2835-fedcm-console (#2913) allows. Verification-only: allow that exact line only on a page that also logged the exact Provider line, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
@@ -22477,8 +22499,8 @@
       "tier": 2,
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
-      "status": "todo",
-      "syncedTo": "D-542",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "EXTENSION-handoff",
         "EXTENSION-mv3-package"
@@ -22490,7 +22512,7 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+      "note": "D-475 (3) retained QA & store-kit carrier. Done (Claude Sonnet 4.5 · b607, Dec 17): built package (ZIP SHA-256 672c7d897e1a09d3f806de0f6a00682af963dccfd47764be4df62d5db8c2fde5) loaded unpacked in Chromium on a real Greenhouse job posting; popup job/fallback captures, live /start?jobUrl=...&src=ext receiver resolving Anthropic · 3P Revenue Accounting & Reporting, store listing and one-step founder upload checklist in packet §4. A real toolbar-click activeTab grant, Firefox target and store review remain unverified; upload/fee stays with EXTENSION-store-publish at owner.",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -23342,7 +23364,7 @@
       "tier": 2,
       "lane": "perf-requests-usable",
       "branch": "agent/queue/perf-requests-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
@@ -23469,6 +23491,26 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/PROCESS-scorecard-d370.md",
+      "syncedTo": "D-546",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "PROCESS-scorecard-d370",
+      "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
+      "tier": 3,
+      "lane": "process-scorecard-d370",
+      "branch": "agent/queue/process-scorecard-d370",
+      "dependsOn": [],
+      "owns": [
+        "scripts/scorecard.mjs",
+        "scripts/scorecard.test.ts",
+        "docs/plans/PROCESS-scorecard-d370.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
     }
   ]
 }

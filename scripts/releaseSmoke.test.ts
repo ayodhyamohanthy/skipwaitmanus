@@ -119,6 +119,27 @@ describe("browser pass", () => {
     expect(evaluatePage({ route: "/", consoleErrors: ["Failed to load resource: the server responded with a status of 500 ()"] }).ok).toBe(false);
   });
 
+  // #2835: Chrome prints this itself when FedCM finds no Google account to offer
+  // a signed-out visitor; the smoke must not read the browser's "none" line as a defect.
+  it("passes the browser's own FedCM line for a visitor with no Google account", () => {
+    expect(evaluatePage({ route: "/plans", consoleErrors: ["Provider's accounts list is empty."] }).ok).toBe(true);
+  });
+
+  it("still fails a FedCM or console line that only resembles it", () => {
+    for (const line of [
+      "Warning: Provider's accounts list is empty.",
+      "Provider's accounts list is empty. Retrying",
+      "Provider's accounts list is empty",
+      "Provider's accounts list is empty. ",
+      "Provider's accounts list is empty.\n",
+      "FedCM get() rejects with NetworkError: A network error occurred.",
+      "FedCM get() rejects with AbortError: The request was aborted.",
+    ]) {
+      expect(evaluatePage({ route: "/plans", consoleErrors: [line] }).ok).toBe(false);
+    }
+    expect(evaluatePage({ route: "/plans", consoleErrors: ["Provider's accounts list is empty.", "TypeError: x is undefined"] }).ok).toBe(false);
+  });
+
   it("fails on a 5xx response on a public page, naming only the path", () => {
     const check = evaluatePage({ route: "/plans", responses: [{ status: 502, url: "https://skipwait.me/api/plans/catalog?token=secret" }] });
     expect(check.ok).toBe(false);
