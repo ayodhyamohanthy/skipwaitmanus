@@ -8,6 +8,7 @@
 // A search-pick domain or a seeker's suggestion carries no trusted name, so only a board whose own website
 // or job links sit on the official domain may prove it, and the directory takes the board's own name.
 import { and, count, eq, gte, inArray, lt } from "drizzle-orm";
+import type { MySql2Database } from "drizzle-orm/mysql2";
 import { companies, companyDomains, companyJobSources, operationalActivityLogs } from "../drizzle/schema";
 import {
   JOBS_INDEX_CANDIDATE_DEADLINE_MS,
@@ -26,8 +27,12 @@ import {
 } from "../shared/jobsIndex";
 import { isDuplicateKeyError } from "./dbErrors";
 import { admittedCompanyRecord, insertAdmittedCompany } from "./discoveredCompanyAdd";
-import { boardBelongsTo, boardTargets, registrableDomain } from "./discoveredCompanyJobs";
-import { guardedBoardIo, probeBoard, type BoardEvidence, type BoardIo } from "./discoveredJobBoards";
+import { boardBelongsTo, boardTargets, boardTokens, registrableDomain } from "./discoveredCompanyJobs";
+import { guardedBoardIo, type BoardEvidence, type BoardIo } from "./discoveredJobBoards";
+import { careerTargets } from "./jobSources/careerBoards";
+import { discoveryBoardTargetSchema, readDiscoveryBoard, type DiscoveryBoardTarget } from "./boardDiscoveryProviders";
+import { BOARD_DISCOVERY_ENABLED } from "../shared/boardDiscovery";
+import { pacedCareerIo } from "./jobSources/careerRead";
 import { getDb } from "./db";
 
 /** How a board proved it is the company's: its website or job links on the official domain, or its name under the domain label. */
@@ -52,22 +57,53 @@ export function boardProof(evidence: BoardEvidence, token: string, candidate: Jo
 }
 
 /**
- * The production lookup: boards in the D-424 order (slug, then Greenhouse, Ashby, Lever, Lever EU), one
- * request at a time, stopping at the first proven board. A board that failed, or a deadline hit before an
- * answer, makes the result "degraded" (tried again later), never "none".
+ * Existing three-provider order first. The four permitted readers and both Personio regions follow only
+ * while board discovery is on (D-504): the live sweep keeps the Greenhouse, Ashby and Lever proof.
  */
-export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number } = {}): JobsIndexLookup {
+function indexBoardTargets(candidate: JobsIndexCandidate, discoveryProviders: boolean): DiscoveryBoardTarget[] {
+  const existing = boardTargets(candidate).flatMap(target => {
+    const host = target.provider === "greenhouse" ? "job-boards.greenhouse.io" : target.provider === "ashby" ? "jobs.ashbyhq.com"
+      : target.region === "eu" ? "jobs.eu.lever.co" : "jobs.lever.co";
+    const parsed = discoveryBoardTargetSchema.safeParse({ provider: target.provider, token: target.token, boardUrl: `https://${host}/${target.token}` });
+    return parsed.success ? [parsed.data] : [];
+  });
+  if (!discoveryProviders) return existing;
+  const additional = boardTokens(candidate).slice(0, 1).flatMap(token => careerTargets(token).flatMap(target => {
+    const parsed = discoveryBoardTargetSchema.safeParse(target);
+    if (!parsed.success) return [];
+    return parsed.data.provider === "personio" ? [parsed.data, { ...parsed.data, boardUrl: `https://${token}.jobs.personio.com` }] : [parsed.data];
+  }));
+  return [...existing, ...additional];
+}
+
+/**
+ * A candidate's own canonical target can be supplied by discovery; no archive URL is fetched directly.
+ * `discoveryProviders` defaults to BOARD_DISCOVERY_ENABLED (D-504); an explicit target is always read.
+ */
+export function createBoardProof(deps: { io?: BoardIo; deadlineMs?: number; target?: DiscoveryBoardTarget; discoveryProviders?: boolean } = {}): JobsIndexLookup {
   const io = deps.io ?? guardedBoardIo;
+  const discoveryProviders = deps.discoveryProviders ?? BOARD_DISCOVERY_ENABLED;
+  // The index sweep supplies robots/backoff-aware I/O; retain it beneath the career reader's one-second pace.
+  const careerIo = io.careerIo ?? pacedCareerIo(io);
   return async (candidate, { nameTrusted }) => {
+    const exact = deps.target === undefined ? null : discoveryBoardTargetSchema.safeParse(deps.target);
+    if (exact && !exact.success) return { state: "degraded", source: null };
+    const targets = exact?.success ? [exact.data] : indexBoardTargets(candidate, discoveryProviders);
     let timedOut = false;
     let unsure = false;
+    const boundedIo = (transport: BoardIo): BoardIo => ({
+      json: (url, host) => timedOut ? Promise.resolve({ ok: false, reason: "network_error" }) : transport.json(url, host),
+      text: (url, host) => timedOut ? Promise.resolve({ ok: false, reason: "network_error" }) : transport.text(url, host),
+      leverPace: () => timedOut ? Promise.resolve() : transport.leverPace(),
+    });
+    const activeIo: BoardIo = { ...boundedIo(io), careerIo: boundedIo(careerIo) };
     const read = async (): Promise<JobsIndexLookupResult> => {
-      for (const target of boardTargets(candidate)) {
+      for (const target of targets) {
         if (timedOut) break;
-        const probe = await probeBoard(io, target);
+        const probe = await readDiscoveryBoard(target, { io: activeIo });
+        if (timedOut) break;
         if (probe.status === "failed") { unsure = true; continue; }
         if (probe.status !== "found") continue;
-        // Only the three public boards this index registers; never another reader (D-452 (5)).
         const provider = jobsIndexProviderSchema.safeParse(probe.provider);
         if (!provider.success) continue;
         const proof = boardProof(probe.evidence, target.token, candidate);
@@ -122,17 +158,44 @@ export function createJobsIndex(deps: { store: JobsIndexStore; lookup: JobsIndex
   };
 }
 
-type Db = NonNullable<Awaited<ReturnType<typeof getDb>>>;
+/** The drizzle surface the store uses, as server/reachStore.ts types it, so a real pool (the MySQL proof) fits as well as getDb. */
+type Db = MySql2Database<Record<string, unknown>>;
 type Reader = Pick<Db, "select">;
 type Writer = Pick<Db, "select" | "insert">;
 
-/** Verified sources the index added on the UTC day of `nowMs` (durable, so the cap holds across runs and retries). */
-export async function countIndexAdditions(reader: Reader, nowMs: number): Promise<number> {
+/**
+ * Verified sources the index added on the UTC day of `nowMs` (durable, so the cap holds across runs and retries).
+ * `lock` is for the admission transaction: a plain COUNT is a snapshot read, so two admissions could both see the
+ * last free place and both spend it (reproduced on MySQL 8 in e2e/jobs-index.e2e.ts). The locking read goes through
+ * the action index, so it locks only the index's own audit rows and the gap after them: a second admission waits
+ * for the first to commit and then counts it. Other audit actions are never locked.
+ */
+export async function countIndexAdditions(reader: Reader, nowMs: number, options: { lock?: boolean } = {}): Promise<number> {
   const { start, end } = utcDayBounds(nowMs);
-  const [row] = await reader.select({ added: count() }).from(operationalActivityLogs).where(and(
+  const where = and(
     eq(operationalActivityLogs.action, JOBS_INDEX_SOURCE_ADDED_ACTION), eq(operationalActivityLogs.outcome, "success"),
-    gte(operationalActivityLogs.createdAt, start), lt(operationalActivityLogs.createdAt, end)));
+    gte(operationalActivityLogs.createdAt, start), lt(operationalActivityLogs.createdAt, end));
+  const [row] = options.lock
+    ? await reader.select({ added: count() }).from(operationalActivityLogs, { forceIndex: ACTION_INDEX }).where(where).for("update")
+    : await reader.select({ added: count() }).from(operationalActivityLogs).where(where);
   return Number(row?.added ?? 0);
+}
+/** drizzle/schema.ts operationalActivityLogs: index("operational_activity_action_idx").on(table.action). */
+const ACTION_INDEX = "operational_activity_action_idx";
+
+/**
+ * InnoDB chose this transaction as a deadlock victim (1213) or a lock wait timed out (1205); drizzle then rolls the
+ * whole transaction back, so running it again is safe. Before any admission exists that day both locking reads can
+ * hold the same gap, and one of the two is refused this way; its retry counts the winner.
+ */
+function isRolledBackLockError(error: unknown): boolean {
+  let current: unknown = error;
+  for (let level = 0; level < 5 && current !== null && typeof current === "object"; level += 1) {
+    const typed = current as { errno?: unknown; cause?: unknown };
+    if (typed.errno === 1213 || typed.errno === 1205) return true;
+    current = typed.cause;
+  }
+  return false;
 }
 
 async function domainsOf(reader: Reader, companyId: number): Promise<string[]> {
@@ -146,7 +209,7 @@ export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistratio
   const [registered] = await tx.select({ companyId: companyJobSources.companyId }).from(companyJobSources)
     .where(and(eq(companyJobSources.provider, source.provider), eq(companyJobSources.boardToken, source.boardToken))).limit(1);
   if (registered) return (await domainsOf(tx, registered.companyId)).includes(company.domain) ? "already_indexed" : "conflict";
-  if ((await countIndexAdditions(tx, now.getTime())) >= dailyLimit) return "daily_cap";
+  if ((await countIndexAdditions(tx, now.getTime(), { lock: true })) >= dailyLimit) return "daily_cap";
 
   let companyId: number;
   const [owned] = await tx.select({ companyId: companyDomains.companyId }).from(companyDomains).where(eq(companyDomains.domain, company.domain)).limit(1);
@@ -177,7 +240,8 @@ export async function admitIndexedSource(tx: Writer, input: JobsIndexRegistratio
 
 /**
  * MySQL store. A concurrent admission of the same board or domain loses on a unique key and rolls back whole;
- * one retry then reads the committed winner, so a replay adds nothing and never leaves half a company.
+ * one retry then reads the committed winner, so a replay adds nothing and never leaves half a company. A deadlock
+ * or lock timeout on the cap's locking read rolls back whole too and is retried the same way.
  */
 export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null>; dailyLimit?: number } = {}): JobsIndexStore {
   const resolveDb = deps.db ?? getDb;
@@ -194,7 +258,7 @@ export function createDrizzleJobsIndexStore(deps: { db?: () => Promise<Db | null
           const limit = Math.min(input.dailyLimit ?? dailyLimit, JOBS_INDEX_CAP_CEILING);
           return await db.transaction(tx => admitIndexedSource(tx, input, now, limit));
         } catch (error) {
-          if (!isDuplicateKeyError(error) || attempt >= 1) throw error;
+          if (!(isDuplicateKeyError(error) || isRolledBackLockError(error)) || attempt >= 2) throw error;
         }
       }
     },

@@ -9,8 +9,10 @@ import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
 import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
+import { useKeepLandingPosition } from "./useKeepLandingPosition";
 
 export default function GoalMobileLanding() {
+  useKeepLandingPosition();
   return (
     <div className="sw-landing min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-mobile-landing">
       <LandingHeader />

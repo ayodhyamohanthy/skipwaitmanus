@@ -26,7 +26,7 @@ import * as db from "../db";
 import * as store from "./passkeyStore";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS } from "./sdk";
-import { resolveTrustedClientIp } from "./trustedClientIp";
+import { requestIp } from "./passwordLimits";
 import { isServerSentryActive } from "../sentry";
 import { recordAuthEvent, reduceUserAgent, type AuthReason } from "../authEvents";
 
@@ -143,8 +143,9 @@ export function registerPasskeyLoginRoutes(app: Express, opts: { resolveIdentity
     void recordAuthEvent(req, { action, outcome, method: "passkey", plane: "seeker", ...extra });
 
   const rateLimitGuard = (req: Request, res: Response, next: () => void) => {
-    const clientIp = resolveTrustedClientIp(req);
-    if (!checkPasskeyRateLimit(`${req.path}|${clientIp}`)) {
+    // The visitor's own address (P0-email-code-server, D-491 (2)); an unreadable one gets no shared bucket.
+    const clientIp = requestIp(req);
+    if (clientIp !== "unknown" && !checkPasskeyRateLimit(`${req.path}|${clientIp}`)) {
       if (req.path === "/api/auth/passkey/login/verify") passkeyEvent(req, "auth.passkey_sign_in", "denied", { reason: "rate_limited" });
       res.status(429).json({ error: "Too many requests from this network. Wait a minute and try again." });
       return;

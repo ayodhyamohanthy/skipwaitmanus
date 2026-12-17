@@ -3,11 +3,15 @@
 import { useEffect } from "react";
 import { useAuth } from "@/_core/auth";
 import { writeSignedInHint } from "@/lib/signedInHint";
+import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 
 export function SignedInHintSync() {
   const { isLoaded, isSignedIn } = useAuth();
   useEffect(() => {
-    if (isLoaded) writeSignedInHint(isSignedIn);
+    if (!isLoaded) return;
+    writeSignedInHint(isSignedIn);
+    // D-493: a loaded signed-out state covers sign-out paths that do not go through auth.tsx.
+    if (!isSignedIn) resetSignedInWelcome();
   }, [isLoaded, isSignedIn]);
   return null;
 }

@@ -22,12 +22,14 @@ const CONTAINER_ENV_KEYS = [
   "EMPLOYER_SPONSORSHIP_ENABLED",
   "FREE_CREDITS_REQUIRE_CARD_VALIDATION",
   "PROMO_GRANTS_ENABLED", "ASK_LEVEL_COST", "PLAN_FAMILY_V2", "BANDED_SALES_ENABLED", "DEMO_TEST_BILLING_ENABLED", "TRUST_CLOUDFLARE_CONNECTING_IP",
-  "VITE_APP_ID", "VITE_APP_TITLE", "WORKOS_API_KEY", "WORKOS_CLIENT_ID",
+  "VITE_APP_ID", "VITE_APP_TITLE", "VITE_GOOGLE_ONE_TAP_CLIENT_ID", "WORKOS_API_KEY", "WORKOS_CLIENT_ID",
   "WORKOS_COOKIE_PASSWORD", "WORKOS_POST_SIGNIN_PATH", "WORKOS_REDIRECT_URI",
   "WORKOS_WEBHOOK_SECRET",
-  "ZEPTOMAIL_API_KEY", "ZEPTOMAIL_FROM_EMAIL", "ZEPTOMAIL_FROM_NAME",
+  "ZEPTOMAIL_API_KEY", "ZEPTOMAIL_FROM_EMAIL", "ZEPTOMAIL_FROM_NAME", "TESTMAIL_NAMESPACE",
   "SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED", "REVIEWER_LOGIN_ENABLED", "PASSKEY_SIGNIN_ENABLED", "PASSKEY_RP_ID", "PASSKEY_ORIGIN", "SKIPPIE_ADMIN_ENABLED", "SKIPPIE_SEEKER_ENABLED", "SKIPPIE_SEEKER_USER_IDS", "SKIPPIE_PURCHASE_ENABLED", "SENTRY_READ_TOKEN", "REVIEWER_ALLOW_ADMIN", "REVIEWER_SEEKER_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_EMPLOYER_PASSWORD_HASH", "REVIEWER_ADMIN_PASSWORD_HASH",
   "WORK_EMAIL_HMAC_KEY",
+  "REASONS_COACH_PROVIDER_URL", "REASONS_COACH_PROVIDER_API_KEY", "REASONS_COACH_MODEL", "REASONS_COACH_FUNDING_POOL_ID", "REASONS_COACH_HMAC_KEY",
+  "PUSH_VAPID_PUBLIC_KEY", "PUSH_VAPID_PRIVATE_KEY", "PUSH_ENDPOINT_ENCRYPTION_KEY",
 ] as const;
 
 /**
@@ -57,6 +59,19 @@ export class SkipwaitApi extends Container {
 import { fetchContainerReplayingIdempotent, fetchContainerWithStoppedRecovery } from "./containerRecovery";
 import { buildJobsTickRequest, isInternalApiPath, withoutJobsTickHeader } from "../shared/jobsTick";
 import { withEdgeClientIp } from "../shared/clientIp";
+import { handleCompanySeoEdge, isCompanySeoEdgePath } from "./companySeoEdge";
+
+/**
+ * Hosts this Worker answers on. skipwait.tech is the product's public site, so
+ * it reaches the same API; www variants are included because both zones serve
+ * the app on the bare and www hostnames.
+ */
+const PUBLIC_API_HOSTS = new Set([
+  "skipwait.me",
+  "www.skipwait.me",
+  "skipwait.tech",
+  "www.skipwait.tech",
+]);
 
 type WorkerEnv = Record<string, unknown> & { SkipwaitApi: DurableObjectNamespace; API_RELEASE?: string };
 
@@ -74,8 +89,21 @@ export default {
     // forwarded host headers: callers can supply them, while request.url is set
     // by Cloudflare from the matched route.
     const url = new URL(request.url);
-    if (url.protocol !== "https:" || url.hostname !== "skipwait.me" || !(url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml")) {
+    const companySeoPath = isCompanySeoEdgePath(url.pathname);
+    const allowedHost = companySeoPath ? url.hostname === "skipwait.me" : PUBLIC_API_HOSTS.has(url.hostname);
+    const allowedPath = companySeoPath || url.pathname.startsWith("/api/") || url.pathname === "/sitemap.xml";
+    if (url.protocol !== "https:" || !allowedHost || !allowedPath) {
       return new Response("Not Found", { status: 404, headers: { "cache-control": "no-store" } });
+    }
+    // SEO-company-edge (D-430): company doors render at the edge while the feature
+    // is on; while off the handler passes directory traffic to Pages unchanged.
+    // route.fetch() is the container binding; fetch() reaches the configured Pages origin.
+    if (companySeoPath) {
+      const container = getContainer(env.SkipwaitApi, `skipwaitmanus-api-${releaseOf(env)}`);
+      return handleCompanySeoEdge(request, {
+        containerFetch: next => container.fetch(next),
+        originFetch: next => fetch(next),
+      });
     }
     // Internal routes (the scheduled-jobs tick) are reachable only from
     // scheduled() below, never through the public route.

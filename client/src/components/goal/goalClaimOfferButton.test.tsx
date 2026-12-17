@@ -1,8 +1,9 @@
 // @vitest-environment jsdom
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { CLAIM_OFFER_HREF, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
+import { PLAN_FAMILY } from "@shared/planFamily";
 import { GoalClaimOfferButton, LandingClaimOfferPill, useClaimOfferPaidPlanBlocked } from "./GoalClaimOfferButton";
 
 vi.mock("wouter", () => ({
@@ -113,7 +114,7 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
       })
       .mockResolvedValueOnce({
         ok: true,
-        json: async () => ({ onSale: false }),
+        json: async () => ({ onSale: true, memberPlan: null, plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: 5 })) }),
       });
 
     rerender(<PaidPlanProbe enabled={true} isLoaded={true} isSignedIn={true} />);
@@ -143,5 +144,26 @@ describe("GoalClaimOfferButton (OFFER-claim-button-shell)", () => {
     render(<PaidPlanProbe enabled={true} isLoaded={true} isSignedIn={true} />);
     await waitFor(() => expect(fetchSpy).toHaveBeenCalledTimes(2));
     expect(screen.getByTestId("blocked").textContent).toBe("true");
+  });
+
+  it.each([
+    { label: "failed offer read", response: () => new Response("unavailable", { status: 503 }), visible: false },
+    { label: "invalid JSON", response: () => new Response("<html>unavailable</html>"), visible: false },
+    { label: "incomplete membership proof", response: () => Response.json({ onSale: true }), visible: false },
+    { label: "sales off", response: () => Response.json({ onSale: false }), visible: false },
+    { label: "active banded membership", response: () => Response.json({ onSale: true, memberPlan: "mid_to_senior", plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: 5 })) }), visible: false },
+    { label: "verified nonmember", response: () => Response.json({ onSale: true, memberPlan: null, plans: PLAN_FAMILY.map(plan => ({ planId: plan.id, byApplication: plan.byApplication === true, foundingPlacesLeft: 5 })) }), visible: true },
+  ])("offers Claim offer only with complete nonmember proof: $label", async ({ response, visible }) => {
+    const fetchSpy = vi.fn(async (url: RequestInfo | URL) => String(url).startsWith("/api/credits/summary")
+      ? Response.json({ summary: { plan: "free", subscriptionStatus: null } })
+      : response());
+    vi.stubGlobal("fetch", fetchSpy);
+    function OfferProbe() {
+      const blocked = useClaimOfferPaidPlanBlocked({ enabled: true, isLoaded: true, isSignedIn: true, getToken: stableGetToken, onReferrerSurface: false, currentPath: "/explore" });
+      return <GoalClaimOfferButton enabled hasActivePaidPlan={blocked} />;
+    }
+    await act(async () => { render(<OfferProbe />); });
+    expect(fetchSpy).toHaveBeenCalledTimes(2);
+    expect(screen.queryByRole("link", { name: /Claim offer/ }) !== null).toBe(visible);
   });
 });

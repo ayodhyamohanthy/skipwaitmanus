@@ -3,6 +3,7 @@ import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
+import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
 import { registerCompanyDirectoryRoutes, type CompanyDirectoryRouteDeps } from "./companyDirectoryRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -261,6 +262,85 @@ describe("admin company routes", () => {
   });
 });
 
+describe("admin unmatched-domain review", () => {
+  const domain = { domain: "staff.wipro.com", verifiedReferrers: 2, firstVerifiedAt: "2026-10-01T00:00:00.000Z", suggestedCompany: { id: 2, name: "Wipro", primaryDomain: "wipro.com", matchedDomain: "wipro.com" } };
+  const report = { domains: [domain], secondaryDomainReferrers: 3 };
+
+  it("denies anonymous and non-admin readers before either aggregate read", async () => {
+    const loadUnmatchedWorkDomainReport = vi.fn(async () => report);
+    const listUnmatchedWorkDomains = vi.fn(async () => [domain]);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport, listUnmatchedWorkDomains });
+    expect((await request(app).get("/api/admin/companies/unmatched-domains")).status).toBe(401);
+    expect((await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "member")).status).toBe(403);
+    expect(loadUnmatchedWorkDomainReport).not.toHaveBeenCalled();
+    expect(listUnmatchedWorkDomains).not.toHaveBeenCalled();
+  });
+
+  it("keeps the existing flag dark before any report read", async () => {
+    const loadUnmatchedWorkDomainReport = vi.fn(async () => report);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => false, loadUnmatchedWorkDomainReport });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(404);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(loadUnmatchedWorkDomainReport).not.toHaveBeenCalled();
+  });
+
+  it("returns the validated hint and separate secondary-domain scope estimate, privately", async () => {
+    const updateCompany = vi.fn(async () => adminWipro);
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => report, updateCompany });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("private, no-store");
+    expect(response.body).toEqual(report);
+    expect(updateCompany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { domains: [{ ...domain, domain: "invalid domain" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, verifiedReferrers: -1 }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, firstVerifiedAt: "not a date" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, suggestedCompany: { id: 0, name: "Wipro", primaryDomain: "wipro.com", matchedDomain: "wipro.com" } }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, domain: "other.example" }], secondaryDomainReferrers: 3 },
+    { domains: [{ ...domain, workEmail: "private@staff.wipro.com" }], secondaryDomainReferrers: 3 },
+    { domains: [], secondaryDomainReferrers: -1 },
+    { domains: [], secondaryDomainReferrers: 1.2 },
+  ])("fails closed on an invalid report (%j)", async invalid => {
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => invalid });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(500);
+    expect(response.headers["cache-control"]).toContain("no-store");
+    expect(response.body).toEqual({ error: "We could not load unmatched domains" });
+  });
+
+  it("keeps directory failure visible instead of returning a false zero count", async () => {
+    const { app } = appWith({ unmatchedDomainsEnabled: () => true, loadUnmatchedWorkDomainReport: async () => { throw new CompanyDirectoryUnavailableError(); } });
+    const response = await request(app).get("/api/admin/companies/unmatched-domains").set("x-test-user", "admin");
+    expect(response.status).toBe(503);
+    expect(response.body.error).toMatch(/unavailable/);
+  });
+
+  it("attaches only after explicit strict PATCH, preserving retry and conflict semantics", async () => {
+    const updateCompany = vi.fn(async (_id: number, patch: { addDomains?: string[] }) => {
+      if (patch.addDomains?.some(domain => domain === "taken.wipro.com")) throw new CompanyConflictError("taken.wipro.com already belongs to a company");
+      return { ...adminWipro, domains: ["wipro.com", "staff.wipro.com"] };
+    });
+    const { app, activity } = appWith({ updateCompany });
+    for (let attempt = 0; attempt < 2; attempt += 1) {
+      expect((await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send({ addDomains: ["staff.wipro.com"] })).status).toBe(200);
+    }
+    expect(updateCompany).toHaveBeenNthCalledWith(1, 2, { addDomains: ["staff.wipro.com"] });
+    expect(updateCompany).toHaveBeenNthCalledWith(2, 2, { addDomains: ["staff.wipro.com"] });
+    for (const invalid of [{ addDomains: ["https://staff.wipro.com"] }, { addDomains: ["staff.wipro.com"], suggestedCompany: domain.suggestedCompany }]) {
+      expect((await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send(invalid)).status).toBe(400);
+    }
+    expect(updateCompany).toHaveBeenCalledTimes(2);
+    const conflict = await request(app).patch("/api/admin/companies/2").set("x-test-user", "admin").send({ addDomains: ["taken.wipro.com"] });
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.error).toMatch(/already belongs/);
+    expect(activity.filter(entry => entry === "admin.company_updated:success")).toHaveLength(2);
+  });
+});
+
 describe("GET /api/admin/companies/discovered", () => {
   it("switch-off rollback hides the route and never reads the admission list", async () => {
     const listDiscoveredCompanies = vi.fn(async () => [adminWipro]);
@@ -318,5 +398,104 @@ describe("GET /api/admin/companies/discovered", () => {
     expect(response.status).toBe(503);
     expect(response.headers["cache-control"]).toContain("no-store");
     expect(response.body.error).toMatch(/unavailable/);
+  });
+});
+
+describe("GET /api/companies/search company-name typos (SEARCH-company-typos, D-498)", () => {
+  const list = async () => ({ companies: [wipro, { ...wipro, slug: "tcs", name: "TCS", domains: ["tcs.com"] }], openCount: 2 });
+  it("corrects a clear typo, searching the world under the corrected name, and stays exact with exact=1", async () => {
+    const discoverCompanies = vi.fn(async () => ({ companies: [], degraded: false }));
+    const { app } = appWith({ listCompanyDirectory: list, discoverCompanies });
+    const corrected = await request(app).get("/api/companies/search?q=wiprp");
+    expect(corrected.status).toBe(200);
+    expect(corrected.body.correctedQuery).toBe(wipro.name);
+    expect(corrected.body.companies.map((c: { slug: string }) => c.slug)).toEqual([wipro.slug]);
+    expect(discoverCompanies).toHaveBeenLastCalledWith(wipro.name, expect.any(String));
+    const exact = await request(app).get("/api/companies/search?q=wiprp&exact=1");
+    expect(exact.status).toBe(200);
+    expect(exact.body.correctedQuery).toBeUndefined();
+    expect(exact.body.companies).toEqual([]);
+    expect(discoverCompanies).toHaveBeenLastCalledWith("wiprp", expect.any(String));
+    expect((await request(app).get("/api/companies/search?q=wiprp&exact=yes")).status).toBe(400);
+  });
+  it("adds nothing to an answer that matched", async () => {
+    const { app } = appWith({ listCompanyDirectory: list, discoverCompanies: async () => ({ companies: [], degraded: false }) });
+    const r = await request(app).get("/api/companies/search?q=wipro");
+    expect(Object.keys(r.body).sort()).toEqual(["companies", "discovered", "discoveryState"]);
+  });
+});
+
+describe("EXPLORE-clean-slugs retired company addresses", () => {
+  const retired = "wipro-com-0123456789abcdef";
+
+  it("answers the current slug for a retired address and 404s a current one", async () => {
+    const { app } = appWith({ retiredSlugTarget: async slug => (slug === retired ? "wipro" : undefined) });
+    await request(app).get(`/api/companies/${retired}/alias`).expect(200).expect({ slug: "wipro" });
+    await request(app).get("/api/companies/wipro/alias").expect(404);
+  });
+
+  it("serves the renamed company from the old address so an old link still reads as a page", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async slug => (slug === "wipro" ? wipro : undefined),
+      retiredSlugTarget: async () => "wipro",
+    });
+    const response = await request(app).get(`/api/companies/${retired}`).expect(200);
+    expect(response.body.company.slug).toBe("wipro");
+  });
+});
+
+
+describe("GET /api/companies/:slug/opportunities rules (D-517)", () => {
+  const post = {
+    id: 12, companyDomain: "wipro.com", kind: "hiring_now", roleTitle: "Backend Engineer",
+    targetRoleUrl: "https://careers.wipro.com/jobs/12", location: null, compensation: null,
+    walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-15T10:00:00.000Z",
+    expiresAt: "2027-01-14T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+  const rules = [{ kind: "check" as const, text: "Meet every must-have in the job post" }];
+  const version = computeOpportunityRulesVersion(rules);
+
+  it("returns validated rules and version, never the raw askRules columns", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: version }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRulesVersion");
+  });
+
+  it("fails closed when a stored rules version does not match its rules", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: "0000000000000000" }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(500);
+  });
+
+  it("reads a post's stored rules by id for the public company JSON", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async ids => (ids.includes(12) ? { 12: { rules, rulesVersion: version } } : {}),
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+  });
+
+  it("keeps the openings list when the rules read fails", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async () => { throw new Error("rules read failed"); },
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toEqual(post);
   });
 });

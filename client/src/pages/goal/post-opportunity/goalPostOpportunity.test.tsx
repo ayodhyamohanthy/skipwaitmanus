@@ -7,6 +7,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import PostOpportunity from "../../PostOpportunity";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { OPPORTUNITY_RULE_TEXT_MESSAGES } from "@shared/opportunityAskRules";
 
 const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
 const getToken = vi.fn().mockResolvedValue("test-token");
@@ -217,5 +218,168 @@ describe("Goal /post-opportunity wizard", () => {
     fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
     expect(await screen.findByText(/STEP 2 OF 3/)).toBeTruthy();
     expect(screen.getByLabelText("Starts at")).toBeTruthy();
+  });
+});
+
+describe("RULES-referrer-posts: rules on a posted role", () => {
+  const postBody = (fetchMock: { mock: { calls: unknown[][] } }) => {
+    const call = fetchMock.mock.calls.find(entry => entry[0] === "/api/opportunities");
+    return JSON.parse(String((call?.[1] as RequestInit | undefined)?.body));
+  };
+
+  it("adds two suggested rules and one typed ask rule, then sends them with the post", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [], rulesVersion: null });
+      if (url === "/api/opportunities" && init?.method === "POST") return ok({ opportunity: { companyDomain: "acme.com", roleTitle: "Designer" } });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    fireEvent.click(screen.getByRole("button", { name: /Meet every must-have in the job post/ }));
+    fireEvent.click(screen.getByRole("button", { name: /Resume in English, 2 pages max/ }));
+    fireEvent.click(screen.getByRole("button", { name: "Add a rule" }));
+    fireEvent.change(screen.getByLabelText("Rule 3 type"), { target: { value: "ask" } });
+    fireEvent.change(screen.getByLabelText("Rule 3 text"), { target: { value: "Which team in the job post are you aiming for?" } });
+    fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities" && (call[1] as RequestInit | undefined)?.method === "POST")).toBeTruthy());
+    expect(postBody(fetchMock).rules).toEqual([
+      { kind: "check", text: "Meet every must-have in the job post" },
+      { kind: "check", text: "Resume in English, 2 pages max" },
+      { kind: "ask", text: "Which team in the job post are you aiming for?" },
+    ]);
+  });
+
+  it.each([
+    ["phone", "Call me on 98765 43210", "phone"],
+    ["fee", "A small fee for my time", "payment"],
+    ["age filter", "Age under 30 only please", "protected_trait"],
+  ] as const)("refuses a rule with %s on its field before publishing anything", async (_label, text, problem) => {
+    const fetchMock = vi.fn(async (url: string) => (url === ACCESS_PATH ? ok(verified) : url === "/api/opportunities/last-rules" ? ok({ rules: [], rulesVersion: null }) : ok({})));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    fireEvent.click(screen.getByRole("button", { name: "Add a rule" }));
+    fireEvent.change(screen.getByLabelText("Rule 1 text"), { target: { value: text } });
+    expect(await screen.findByText(OPPORTUNITY_RULE_TEXT_MESSAGES[problem])).toBeTruthy();
+    fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
+    await new Promise(resolve => setTimeout(resolve, 20));
+    expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities")).toBe(false);
+  });
+
+  it("reuses the poster's last rules in one tap", async () => {
+    const lastRule = { kind: "check", text: "Resume in English, 2 pages max" };
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [lastRule], rulesVersion: "9f21c4aa77b31e05" });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    fireEvent.click(await screen.findByRole("button", { name: "Reuse my last rules" }));
+    expect((screen.getByLabelText("Rule 1 text") as HTMLInputElement).value).toBe(lastRule.text);
+  });
+
+  it("keeps the suggested-rule chips from going past five rules", async () => {
+    const fetchMock = vi.fn(async (url: string) => (url === ACCESS_PATH ? ok(verified) : ok({ rules: [] })));
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    for (const text of ["Meet every must-have in the job post", "Tell me in one line why this role", "Resume in English, 2 pages max", "Don't message me anywhere else", "One role per person"]) {
+      fireEvent.click(screen.getByRole("button", { name: new RegExp(text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")) }));
+    }
+    expect(screen.getByText(/5 of 5 rules/)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Add a rule" }) as HTMLButtonElement).hasAttribute("disabled")).toBe(true);
+  });
+
+  it("puts a server rule refusal on that rule's field", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
+      if (url === "/api/opportunities" && init?.method === "POST") return fail(400, { error: OPPORTUNITY_RULE_TEXT_MESSAGES.payment, ruleIndex: 0 });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    fireEvent.change(await screen.findByLabelText("Role or job title"), { target: { value: "Designer" } });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    await screen.findByText("Add useful details.");
+    fireEvent.click(screen.getByRole("button", { name: "One role per person" }));
+    fireEvent.change(screen.getByLabelText("Public job link"), { target: { value: "https://careers.acme.com/jobs/1" } });
+    fireEvent.click(screen.getByRole("button", { name: /Publish privately/ }));
+    expect((await screen.findAllByText(OPPORTUNITY_RULE_TEXT_MESSAGES.payment)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Rule 1 text").getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("RULES-referrer-posts: edit rules from My openings", () => {
+  const ownerPost = (over: Record<string, unknown> = {}) => ({
+    id: 91, companyDomain: "acme.com", kind: "hiring_now", roleTitle: "Product Designer",
+    targetRoleUrl: "https://careers.acme.com/jobs/design", location: "Bengaluru", compensation: null,
+    walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-01T00:00:00.000Z", expiresAt: "2026-12-31T00:00:00.000Z",
+    poster: { kind: "anonymous" }, isActive: true, expired: false, renewable: false, ...over,
+  });
+
+  it("opens the stored rules for editing and saves the changed list", async () => {
+    const stored = { kind: "check", text: "Meet every must-have in the job post" };
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [], rulesVersion: null });
+      if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [stored], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return ok({ rules: [{ kind: "check", text: "Meet every must-have in the job post please" }], rulesVersion: "0a1b2c3d4e5f6071" });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
+    expect(await screen.findByText("Product Designer")).toBeTruthy();
+    expect(screen.getByText("1 rule before someone asks")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Edit rules for Product Designer" }));
+    const input = screen.getByLabelText("Rule 1 text") as HTMLInputElement;
+    expect(input.value).toBe(stored.text);
+    fireEvent.change(input, { target: { value: "Meet every must-have in the job post please" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
+    await waitFor(() => expect(fetchMock.mock.calls.some(call => call[0] === "/api/opportunities/91/rules")).toBeTruthy());
+    const put = fetchMock.mock.calls.find(call => call[0] === "/api/opportunities/91/rules");
+    expect((put?.[1] as RequestInit | undefined)?.method).toBe("PUT");
+    expect(JSON.parse(String((put?.[1] as RequestInit | undefined)?.body))).toEqual({ rules: [{ kind: "check", text: "Meet every must-have in the job post please" }] });
+  });
+
+  it("shows the shared reason on the field and saves nothing while a rule is invalid", async () => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
+      if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [{ kind: "check", text: "Meet every must-have in the job post" }], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return fail(400, { error: OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait, ruleIndex: 0 });
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
+    await screen.findByText("Product Designer");
+    fireEvent.click(screen.getByRole("button", { name: "Edit rules for Product Designer" }));
+    // A locally invalid rule disables saving with the shared message on the field.
+    fireEvent.change(screen.getByLabelText("Rule 1 text"), { target: { value: "abc" } });
+    expect(await screen.findByText(OPPORTUNITY_RULE_TEXT_MESSAGES.too_short)).toBeTruthy();
+    expect((screen.getByRole("button", { name: "Save rules" }) as HTMLButtonElement).disabled).toBe(true);
+    // A locally valid rule the server refuses is shown on that field.
+    fireEvent.change(screen.getByLabelText("Rule 1 text"), { target: { value: "Meet every must-have in the job post please" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
+    expect((await screen.findAllByText(OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait)).length).toBeGreaterThan(0);
+    expect(screen.getByLabelText("Rule 1 text").getAttribute("aria-invalid")).toBe("true");
   });
 });

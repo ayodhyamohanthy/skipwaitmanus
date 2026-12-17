@@ -19,6 +19,9 @@ const task = (id: string, extra: Record<string, unknown> = {}) => ({
   tier: 2, lane: id, branch: `agent/queue/${id.toLowerCase()}`, status: "todo", dependsOn: [] as string[], ...extra,
 });
 const packetTask = task("P", { status: "architect", packet: null });
+// D-509: a row waiting for its packet is P3, so a ready build (P2) is handed before any work on the packet. Where a
+// test is about the packet's own landing, the build beside it is already done.
+const packetOnly = [packetTask, task("B", { status: "done" })];
 const writer = "Kimi · s3";
 // `work: true`: the loader saw at least one commit on the lock that changes files (the packet itself).
 const lock = (extra: Partial<Branch> = {}): Branch => ({
@@ -36,16 +39,19 @@ const pick = (opts: Opts = {}) => pickNextTask({
 
 describe("a packet pull request on its architect lock branch (D-190)", () => {
   it("with green CI is handed out as a landing to another session, on the lock branch", () => {
-    const got = pick({ branches: [[LOCK, lock()]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: "Qwen · s1" });
-    expect(got).toMatchObject({ kind: "land", task: { id: "P" }, work: LOCK, pr: PR, lock: LOCK, packet: true, from: writer });
+    const opts = { branches: [[LOCK, lock()]] as [string, Branch][], prs: [[LOCK, PR]] as [string, string][], ci: [[LOCK, "green"]] as [string, string][], claimant: "Qwen · s1" };
+    // D-509: with the ready build B beside it, B comes first.
+    expect(pick(opts)).toMatchObject({ kind: "build", task: { id: "B" }, priority: { level: "P2" } });
+    const got = pick({ ...opts, tasks: packetOnly });
+    expect(got).toMatchObject({ kind: "land", task: { id: "P" }, work: LOCK, pr: PR, lock: LOCK, packet: true, from: writer, priority: { level: "P3" } });
   });
 
   it("is never handed to its writer, nor to a session that took the packet over", () => {
-    expect(pick({ branches: [[LOCK, lock()]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: writer })).not.toMatchObject({ kind: "land" });
+    expect(pick({ tasks: packetOnly, branches: [[LOCK, lock()]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: writer })).not.toMatchObject({ kind: "land" });
     const takenOver = lock({ markers: [{ verb: "Claim", id: "P", who: writer }, { verb: "Takeover", id: "P", who: "Mistral · t2" }] });
-    expect(pick({ branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: writer })).not.toMatchObject({ kind: "land" });
-    expect(pick({ branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: "Mistral · t2" })).not.toMatchObject({ kind: "land" });
-    expect(pick({ branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: "Qwen · s1" })).toMatchObject({ kind: "land", task: { id: "P" } });
+    expect(pick({ tasks: packetOnly, branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: writer })).not.toMatchObject({ kind: "land" });
+    expect(pick({ tasks: packetOnly, branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: "Mistral · t2" })).not.toMatchObject({ kind: "land" });
+    expect(pick({ tasks: packetOnly, branches: [[LOCK, takenOver]], prs: [[LOCK, PR]], ci: [[LOCK, "green"]], claimant: "Qwen · s1" })).toMatchObject({ kind: "land", task: { id: "P" } });
   });
 
   it("with red or running CI is not handed out as a landing", () => {
@@ -73,8 +79,11 @@ describe("a packet pull request on its architect lock branch (D-190)", () => {
   it("its lander continues the landing, and nobody else is handed it meanwhile", () => {
     const landing = lock({ tipMs: NOW - 0.5 * HOUR, markers: [{ verb: "Claim", id: "P", who: writer }, { verb: "Land claim", id: "P", who: "Qwen · s1" }] });
     const opts = { branches: [[LOCK, landing]] as [string, Branch][], prs: [[LOCK, PR]] as [string, string][], ci: [[LOCK, "green"]] as [string, string][] };
-    expect(pick({ ...opts, claimant: "Qwen · s1" })).toMatchObject({ kind: "continue", of: "land", task: { id: "P" }, work: LOCK, lock: LOCK, packet: true });
+    expect(pick({ ...opts, tasks: packetOnly, claimant: "Qwen · s1" })).toMatchObject({ kind: "continue", of: "land", task: { id: "P" }, work: LOCK, lock: LOCK, packet: true });
+    // D-509: with the ready build B beside it the lander is handed B first, and told it still holds the landing.
+    expect(pick({ ...opts, claimant: "Qwen · s1" })).toMatchObject({ kind: "build", task: { id: "B" }, holds: { id: "P", branch: LOCK } });
     expect(pick({ ...opts, claimant: "GPT · g1" })).toMatchObject({ kind: "build", task: { id: "B" } });
+    expect(pick({ ...opts, tasks: packetOnly, claimant: "GPT · g1" })).not.toMatchObject({ kind: "land" });
   });
 
   it("after its merge the row reads landed and its dependents may start", () => {

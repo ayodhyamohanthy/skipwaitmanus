@@ -57,7 +57,8 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     expect(page.jobs).toHaveLength(50);
     expect(page.nextOffset).toBe(50);
     expect(page.facets.workModes).toEqual({ remote: 55 });
-    expect(page.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+    // One option per place, counted as choosing it filters: every one of these jobs is remote (FIRSTVISIT-location-facets).
+    expect(page.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
     expect(page.jobs.every(job => job.referrerPresence === "none")).toBe(true);
     const last = await request.get(`/api/jobs/results?q=${q}&offset=50`);
     expect(last.status()).toBe(200);
@@ -74,7 +75,7 @@ test("real catalog results paginate and keep one read-only snapshot across concu
       expect(result.jobs.every(job => job.locations.includes("Bengaluru"))).toBe(true);
       expect(result.facets.workModes).toEqual({ remote: 28 });
       // The location facet removes only its own filter, across the complete catalog.
-      expect(result.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+      expect(result.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
     }
     const remote = await request.get("/api/jobs/results", { params: { q, location: "Remote" } });
     expect(jobsResultsResponseSchema.parse(await remote.json()).total).toBe(55);
@@ -82,7 +83,7 @@ test("real catalog results paginate and keep one read-only snapshot across concu
     const missing = jobsResultsResponseSchema.parse(await absent.json());
     expect(missing.total).toBe(0);
     expect(missing.jobs).toEqual([]);
-    expect(missing.facets.locations).toEqual({ Bengaluru: 28, Remote: 28, London: 27 });
+    expect(missing.facets.locations).toEqual({ "Bengaluru, Karnataka, India": 28, Remote: 55, London: 27 });
 
     let firstRead = true;
     const snapshot = createJobExplorerStore({ database: async () => ({

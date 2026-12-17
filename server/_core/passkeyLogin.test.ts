@@ -569,3 +569,25 @@ describe("deploy migration 0115 matches the schema it ships", () => {
     expect(sql).toContain("`counter` bigint NOT NULL DEFAULT 0");
   });
 });
+
+// P0-email-code-server (D-491 (2)): the per-network passkey limit counts the visitor's own address (the Worker's
+// CF-Connecting-IP), never the container's, so one busy visitor cannot use up everyone else's tries.
+describe("passkey limits per real visitor (P0-email-code-server)", () => {
+  beforeEach(() => {
+    Object.values(mocks).forEach(m => m.mockReset());
+    resetPasskeyRateLimits();
+    process.env.PASSKEY_SIGNIN_ENABLED = "true";
+    mocks.generateAuthenticationOptions.mockResolvedValue({ challenge: "login-challenge" });
+    mocks.savePasskeyChallenge.mockResolvedValue(101);
+  });
+  afterEach(() => { delete process.env.PASSKEY_SIGNIN_ENABLED; });
+  const proxied = () => { const a = express(); a.set("trust proxy", true); a.use(express.json()); registerPasskeyLoginRoutes(a, { resolveIdentity: async () => null as never }); return a; };
+
+  it("a visitor who used up their minute does not block the next visitor behind the same container", async () => {
+    const server = proxied();
+    const options = (ip: string) => request(server).post("/api/auth/passkey/login/options").set("X-Forwarded-For", ip).send({});
+    for (let call = 0; call < 60; call += 1) expect((await options("198.51.100.1")).status).toBe(200);
+    expect((await options("198.51.100.1")).status).toBe(429);
+    expect((await options("198.51.100.2")).status).toBe(200);
+  });
+});

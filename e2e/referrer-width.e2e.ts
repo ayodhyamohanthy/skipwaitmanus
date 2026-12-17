@@ -63,6 +63,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
         const replies = procedures.map(() => ({ result: { data: { json: null } } }));
         return json(url.searchParams.get("batch") === "1" ? replies : replies[0]);
       }
+      if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });

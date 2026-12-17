@@ -76,6 +76,34 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllEnvs(); });
 
+// FIRSTVISIT-hired-ending (docs/plans/FIRSTVISIT-fixes.md §2.22). Live, Dec 9 2026: after the seeker marked Hired the
+// referrer's private record fell back to "Introductions 0 · People helped 0", because the counts read only the
+// statuses before "closed". A request this referrer accepted themselves still counts once it closes as Hired.
+describe("a hire stays in the referrer's private record", () => {
+  const acceptedBy = (actorUserId: number, referralRequestId: number, id: number) => ({ id, referralRequestId, operationKey: `one-click:${actorUserId}:approved`, actorUserId, action: "approve", fromStatus: "pending", resultingStatus: "approved", resultingRevision: 2, createdAt: new Date(T0 + DAY) });
+
+  it("keeps counting a request the referrer accepted after it closes as Hired", async () => {
+    tables.requests.push({ id: 104, status: "closed", referrerId: 9 });
+    tables.events.push(acceptedBy(9, 104, 6));
+    const summary = await getPrivateReferrerImpactSummary(9);
+    expect(summary).toMatchObject({ reviewed: 4, approved: 3, introductions: 2, interviews: 2, offers: 1 });
+    expect(summary.repliedWithin3DaysPct).toBe(50);
+  });
+
+  it("does not count a closed request the referrer never accepted themselves", async () => {
+    tables.requests.push({ id: 105, status: "closed", referrerId: 9 });
+    const summary = await getPrivateReferrerImpactSummary(9);
+    expect(summary).toMatchObject({ reviewed: 4, approved: 2, introductions: 1, interviews: 1, offers: 0 });
+  });
+
+  it("does not count a closed request on the strength of a colleague's acceptance", async () => {
+    tables.requests.push({ id: 106, status: "closed", referrerId: 9 });
+    tables.events.push(acceptedBy(4, 106, 7));
+    const summary = await getPrivateReferrerImpactSummary(9);
+    expect(summary).toMatchObject({ reviewed: 4, approved: 2, introductions: 1, interviews: 1, offers: 0 });
+  });
+});
+
 describe("referrer impact reply latency", () => {
   it("counts decisions within 3 days of the referrer's own claim", async () => {
     const summary = await getPrivateReferrerImpactSummary(9);

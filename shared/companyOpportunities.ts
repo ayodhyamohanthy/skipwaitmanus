@@ -8,6 +8,7 @@
 // appears as anonymous or as the first name they chose to show. When a seeker
 // asks from a post, the poster alone sees that ask for the first 48 hours.
 import { z } from "zod";
+import { opportunityAskRulesSchema, opportunityRulesVersionSchema } from "./opportunityAskRules";
 
 export const OPPORTUNITY_KINDS = ["hiring_now", "walk_in"] as const;
 export const opportunityKindSchema = z.enum(OPPORTUNITY_KINDS);
@@ -67,6 +68,9 @@ export const publicOpportunityPostSchema = z.object({
   postedAt: z.iso.datetime(),
   expiresAt: z.iso.datetime(),
   poster: opportunityPosterSchema,
+  // RULES (D-517): an older post has no rules; absent keeps today's D-022 flow.
+  rules: opportunityAskRulesSchema.nullable().optional(),
+  rulesVersion: opportunityRulesVersionSchema.nullable().optional(),
 });
 export type PublicOpportunityPost = z.infer<typeof publicOpportunityPostSchema>;
 

@@ -46,6 +46,8 @@ const RULES: Rule[] = [
   rule("/fast", 1, true),
   rule("/refer", 2, true),
   rule("/r", 1, true),
+  // AUDIT-appeal-path (D-490 B9): the single-use notice token is a credential; scrub it everywhere.
+  rule("/appeal", 1, true),
 ];
 
 /** A path (or path with query/hash) with every token segment replaced by `:token`, query and hash dropped. */

@@ -264,8 +264,72 @@ never inferred by the projections. No dependency, route, SQL execution,
 configuration activation or release change.
 
 
+## OUTCOME-migration reconciliation — December 8, 2026
+
+D-432–D-480 leave this child's migration shape and scope unchanged; D-478
+scoring remains in the separate `TRUST-scoring-*` chain. Advance only
+`OUTCOME-migration.syncedTo` from D-431 to D-480; the parent and other child
+stamps stay unchanged. Preserve the locked §5 DDL: 13 columns, 6 indexes
+(including the primary key), 4 foreign keys and 4 enforced CHECKs, with no
+DDL expansion.
+
+Contracts merged in [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238)
+at `00c8584a8c8d9cb2d3d2b6684090a07fd0387d56`. The
+[0143 reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7524918780)
+allocates `drizzle/deploy/0143_referral_outcomes.sql` against main `2241271122`
+(deploy ends at 0140), after 0141 in [PR #2357](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2357)
+and 0142 in [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
+This is a source reservation only: SQL authoring/hash, real-MySQL validation
+and production application/checksum proof remain unverified; the switch stays off.
+
+## OUTCOME-migration build — December 10, 2026
+
+Claude Code · db76 took over the quiet carrier through the picker and wrote
+[`drizzle/deploy/0145_referral_outcomes.sql`](../../drizzle/deploy/0145_referral_outcomes.sql)
+(sha256 `5f3f22fa96cb17fa0edcb5f814f7d52344ab7a73aeb9ed12f26b48509d915dce`) and
+[`e2e/referral-outcomes-migration.e2e.ts`](../../e2e/referral-outcomes-migration.e2e.ts).
+
+- **Number.** 0145 follows the published OUTCOME reconciliation
+  ([comment 7542493450](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7542493450)),
+  which released OUTCOME's earlier, unimplemented 0143 claim. PUSH keeps 0143,
+  ALERTS 0144; on December 10 the only SQL at 0143 or above on any origin
+  branch was RSEARCH's open `0143_referrer_candidate_search.sql`. Main ends at 0142.
+- **DDL.** The §5 blueprint unchanged in shape: 13 columns, 6 indexes, 4
+  `ON DELETE CASCADE` foreign keys (update rule `NO ACTION`), 4 enforced
+  CHECKs. Two representation-only differences: `CREATE TABLE IF NOT EXISTS`
+  (the deploy lint requires it), and an explicit `_utf8mb4` introducer on the
+  two literals in `outcome_counts_ck`, because MySQL stores a literal with the
+  client's charset, so a latin1 client would otherwise store `_latin1'seeker'`
+  and a byte-exact guard would refuse a later utf8mb4 replay.
+- **Guard.** Before any DDL the file compares an existing table byte for byte
+  (engine, collation, options, every column's type/nullability/default/extra/
+  charset/collation/precision, every index, foreign key and rule, constraint
+  and canonical CHECK text, no trigger or partition) and requires key checks
+  on. Any difference refuses through a read-only JSON error (errno 3141); it
+  never ALTERs.
+- **Proof (MySQL 8.0.46).** 22 isolated scenarios pass: exact metadata on a
+  fresh schema with parents untouched; byte-identical replay, including twice
+  over stored reports in another session time zone; consent defaults false and
+  no default for time, operation, hash, revision or actor; each CHECK refuses
+  its cases and accepts valid rows; both unique keys; unknown parents refused
+  and each parent's deletion removing only its own reports; refusal with
+  nothing changed for 13 drifted tables, a partial install and disabled key
+  checks. Three CLI passes under latin1 and under utf8mb4 clients exit 0. The
+  e2e prepare runner applies 73 deploy migrations including 0145 on the real
+  base schema, records this sha256, and applies 0 on its second run.
+- **For OUTCOME-storage.** MySQL gives a `NOT NULL` ENUM its first member when
+  an insert omits it, so an omitted `reporterRole` stores `seeker`; the test
+  pins this. Storage must always bind `reporterRole` from the verified actor.
+- **Decisions.** D-481–D-503 name no OUTCOME child; D-497 names only the
+  parent release. `syncedTo` moves to D-503 with scope unchanged.
+- **Remaining.** Production application and checksum readback happen in the
+  Deploy API `migrate-db` job after merge. Storage, API, UI, QA and release
+  stay with their rows, and `REFERRAL_OUTCOMES_ENABLED` stays false.
+
 ## Status
 
 - OUTCOME-contracts: make-green — GPT-6.1 Sol · d8a4, December 7, 2026 — takeover `6371183f7`, [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); main `b0ed2ff157` integrated with all contract source/tests and both branches' receipts preserved; checked through D-478, replacement-head CI and migration/API/UI/release acceptance remain unverified, switch off.
+
+- OUTCOME-migration: done — `a497682cd`, Claude Code · db76 (picker takeover), December 10, 2026 — `0145_referral_outcomes.sql` and its 22-scenario MySQL proof (see the build section above); production application/checksum follows the Deploy API `migrate-db` job after merge; switch off.
 
 - OUTCOME-tracking: packet authored — Cline GPT-6 · ef30, December 1, 2026 — [PR #1892](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1892), source `d034d9ea6`; registry 562 rows/555 unrelated objects preserved, six-child chain/file/link checks, 94 referral/privacy/session tests, 56 brief-contract tests, `pnpm check` and diff whitespace pass; initial CI's brief-size failure fixed at 10,217 bytes with limit unchanged; merge-commit auto-merge enabled, replacement required CI pending; runtime/migration/activation unimplemented and unverified.

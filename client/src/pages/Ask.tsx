@@ -27,6 +27,7 @@ import {
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
+import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { readAskPrefill } from "@/lib/askPrefill";
 import { useAskDraft } from "@/lib/askDraftApi";
@@ -37,9 +38,11 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL } from "@shared/moneyCopy";
 import { completeTargetRoleUrl, jobLinkFitsCompany, isValidTargetRoleUrl } from "@shared/referralUrl";
 import { WHY_ME_MAX } from "@shared/whyMe";
 import { domainBelongsToCompany, isSafePreview, jobLinkPrefillEnabled } from "./explore/jobLinkPrefill";
+import { SentInviteOffer } from "./explore/SentInviteOffer";
 import { AskCostRetryButton } from "./explore/AskDrawer";
 import { JobLinkFromPosting } from "./explore/JobLinkFromPosting";
 import { ReasonsCoach } from "./explore/ReasonsCoach";
+import { PostRulesGate } from "@/components/opportunities/PostRulesGate";
 import { useAskComposer, type AskComposer } from "./explore/useAskComposer";
 
 const PLACEHOLDERS = [
@@ -119,6 +122,7 @@ export default function Ask() {
             <GoalStatus className="mt-4" status="waiting" label="Waiting" stepper={{ stage: 0 }} />
             <p className="mt-4 text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
             {sent.slots ? <p className="mt-2 text-g-meta text-g-ink-3">{sent.slots}</p> : null}
+            <SentInviteOffer sent={sent} />
             <div className="mt-6 flex flex-wrap items-center gap-2 max-gdesk:grid">
               <GoalButton asChild variant="ghost" touch="large"><Link href="/explore">Ask another company</Link></GoalButton>
               <GoalButton asChild variant="primary" touch="large"><Link href="/requests">See my asks</Link></GoalButton>
@@ -140,6 +144,15 @@ export default function Ask() {
 
             <div className="mt-8 grid gap-6">
               <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              {composer.postRules.length > 0 ? (
+                <PostRulesGate
+                  rules={composer.postRules}
+                  answers={composer.postRuleAnswers}
+                  onChange={composer.onPostRuleChange}
+                  onRequest={() => composer.send()}
+                  showRequest={false}
+                />
+              ) : null}
             </div>
 
             <div className="mt-8">
@@ -148,6 +161,8 @@ export default function Ask() {
                 {composer.resumeView ? <p className="text-g-meta text-g-ink-2">Attached resume: {composer.resumeView.name}</p> : null}
                 <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{composer.cost.line}</p>
                 <AskCostRetryButton retry={composer.costRetry} className="mt-1" />
+                {/* D-438 (switch off): optional answer-time context after the cost; a discovered company gets the neutral line with no read. */}
+                <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={companyName ?? null} className="mt-2" />
                 {composer.sendGuidance ? <p data-testid="ask-send-guidance" role="status" className="mt-3 text-pretty text-g-meta text-g-ink">{composer.sendGuidance}</p> : null}
                 {composer.creditRecovery ? <Link href="/plans" className="mt-2 inline-flex min-h-11 items-center text-g-meta text-g-ink underline underline-offset-4">View referral options</Link> : null}
                 {composer.sendError ? <div role="alert" className="mt-2 text-pretty text-g-meta text-g-ink">{composer.sendError}</div> : null}

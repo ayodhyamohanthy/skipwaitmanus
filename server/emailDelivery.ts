@@ -1,3 +1,5 @@
+import { sandboxEmailEnvelope, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
+
 export type TransactionalEmailInput = { to: string; subject: string; html?: string; text: string };
 
 /**
@@ -5,7 +7,20 @@ export type TransactionalEmailInput = { to: string; subject: string; html?: stri
  * (REL-review-email-retry), so a retry can record why a send failed. It is
  * absent on success, when not configured, and on a network error or timeout.
  */
-export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "suppressed"; providerStatus?: number };
+export type TransactionalEmailResult = { sent: boolean; reason: "sent" | "not_configured" | "delivery_failed" | "suppressed"; providerStatus?: number; requestId?: string };
+
+/**
+ * The provider's id for an accepted email (ZeptoMail `request_id`, Resend `id`), so a sign-in code's send line can
+ * name it (P0-email-code-server, D-491 (6)). Only a plain token is kept; an unreadable body never fails the send.
+ */
+async function providerRequestId(response: Response, field: "request_id" | "id"): Promise<string | undefined> {
+  try {
+    const body: unknown = JSON.parse(await response.text());
+    const value = body && typeof body === "object" ? (body as Record<string, unknown>)[field] : undefined;
+    return typeof value === "string" && /^[A-Za-z0-9._:-]{1,128}$/.test(value) ? value : undefined;
+  } catch { return undefined; }
+}
+const sentWith = (requestId: string | undefined): TransactionalEmailResult => requestId ? { sent: true, reason: "sent", requestId } : { sent: true, reason: "sent" };
 
 /**
  * Addresses that can never receive mail: the reviewer/demo accounts on reviewer.skipwait.me
@@ -26,7 +41,15 @@ export function isUndeliverableRecipient(address: string): boolean {
   return UNDELIVERABLE_DOMAINS.includes(domain) || UNDELIVERABLE_SUFFIXES.some(suffix => domain.endsWith(suffix));
 }
 
-export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch };
+/**
+ * D-494 background work-email check: a provider refusal of the recipient (422) or a suppressed address is the
+ * strongest signal that the person may have left, so it counts as stale at once. Transient failures do not.
+ */
+export function isHardBounceDelivery(result: Pick<TransactionalEmailResult, "sent" | "reason" | "providerStatus">): boolean {
+  return !result.sent && (result.reason === "suppressed" || (result.reason === "delivery_failed" && result.providerStatus === 422));
+}
+
+export type EmailDeliveryDependencies = { fetchImpl?: typeof fetch; sandboxTransport?: SandboxEmailTransportConfig };
 
 const EMAIL_TIMEOUT_MS = 10_000;
 
@@ -54,7 +77,7 @@ export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = 
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!response.ok) return { sent: false, reason: "delivery_failed", providerStatus: response.status };
-      return { sent: true, reason: "sent" };
+      return sentWith(await providerRequestId(response, "request_id"));
     } catch { return { sent: false, reason: "delivery_failed" }; }
   };
 }
@@ -77,7 +100,7 @@ export function createResendSender(dependencies: EmailDeliveryDependencies = {})
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!response.ok) return { sent: false, reason: "delivery_failed", providerStatus: response.status };
-      return { sent: true, reason: "sent" };
+      return sentWith(await providerRequestId(response, "id"));
     } catch { return { sent: false, reason: "delivery_failed" }; }
   };
 }
@@ -91,10 +114,15 @@ export function createTransactionalEmailSender(dependencies: EmailDeliveryDepend
   const zepto = createZeptoMailSender(dependencies);
   const resend = createResendSender(dependencies);
   return async (input: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
-    if (isUndeliverableRecipient(input.to)) return { sent: false, reason: "suppressed" };
-    const primary = await zepto(input);
+    // QA-sandbox-email-transport (D-516): only the provider envelope recipient changes for the two fixed
+    // sandbox accounts while the switch and valid protected namespace admit them. Message content, links
+    // and the canonical recipient stay the reviewer identity; everyone else keeps today's send or suppression.
+    const envelope = sandboxEmailEnvelope(input.to, dependencies.sandboxTransport);
+    if (!envelope && isUndeliverableRecipient(input.to)) return { sent: false, reason: "suppressed" };
+    const delivered = envelope ? { ...input, to: envelope.to } : input;
+    const primary = await zepto(delivered);
     if (primary.sent) return primary;
-    if (primary.reason === "not_configured") return resend(input);
+    if (primary.reason === "not_configured") return resend(delivered);
     return primary;
   };
 }

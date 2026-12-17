@@ -19,6 +19,14 @@ import { money } from "@/components/plans/format";
 import { PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
 import { ASK_COST_SENTENCE, CREDIT_RULE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { firstPackClaim } from "@shared/planCatalog";
+import { EARLY_BIRD_OFFER_COPY } from "@shared/earlyBirdOffer";
+import type * as EarlyBirdOfferContract from "@shared/earlyBirdOffer";
+
+const offerSwitch = vi.hoisted(() => ({ enabled: false }));
+vi.mock("@shared/earlyBirdOffer", async importOriginal => ({
+  ...(await importOriginal<typeof EarlyBirdOfferContract>()),
+  get EARLY_BIRD_OFFER_ENABLED() { return offerSwitch.enabled; },
+}));
 
 vi.mock("wouter", () => ({
   Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
@@ -31,6 +39,7 @@ const GOAL_LINE = "Know what a referral request costs.";
 const fetchSpy = vi.fn(() => { throw new Error("/pricing must not fetch"); });
 
 beforeEach(() => {
+  offerSwitch.enabled = false;
   fetchSpy.mockClear();
   vi.stubGlobal("fetch", fetchSpy);
 });
@@ -78,16 +87,17 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     expect(text).not.toContain(firstPackClaim("USD") ?? "unreachable");
   });
 
-  it("keeps the kit page's free line, money sentence, pause, provider and employer facts", () => {
+  it("keeps current free, provider and employer facts without inferring live sales status", () => {
     render(<Pricing />);
     const text = pageText();
     expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
     expect(text).toContain(REFERRER_MONEY_SENTENCE);
     expect(text).toContain("Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.");
     expect(text).toMatch(/Extra referrals are priced per referrer level with volume discounts/);
-    expect(text).toMatch(/Checkout is not switched on yet/);
+    expect(text).not.toMatch(/Checkout is not switched on yet/);
     expect(text).toMatch(/paused/);
-    for (const provider of ["Razorpay", "PayPal", "Chargebee"]) expect(text).toContain(provider);
+    for (const provider of ["Razorpay", "Chargebee"]) expect(text).toContain(provider);
+    expect(text).not.toContain("PayPal");
     expect(screen.getByRole("link", { name: "Shipping & delivery" }).getAttribute("href")).toBe("/shipping");
     expect(screen.getByRole("link", { name: "Hire on skipwait.me" }).getAttribute("href")).toBe("/employer");
   });
@@ -179,9 +189,13 @@ describe("goal /pricing money boundary (packet §7)", () => {
     expect(source).not.toMatch(/goalSurfaceOn|components\/kit|PolicyPageShell|PolicySection/);
   });
 
-  it("highlights BETA Early bird pricing framing and featured Mid to Senior border cleanly without fetches", () => {
+  it.each([false, true])("keeps the offer switch (%s) in static HTML without changing prices or fetching", enabled => {
+    offerSwitch.enabled = enabled;
     render(<Pricing />);
-    expect(screen.getByText(/BETA · Early bird pricing/)).toBeTruthy();
+    expect(screen.queryByText(EARLY_BIRD_OFFER_COPY.heading) !== null).toBe(enabled);
+    expect(pageText()).not.toMatch(/most popular/i);
+    expect(renderToStaticMarkup(<Pricing />).includes(EARLY_BIRD_OFFER_COPY.heading)).toBe(enabled);
+    expect(fetchSpy).not.toHaveBeenCalled();
     const midCard = screen.getByRole("heading", { name: "Mid to Senior" }).closest("article");
     expect(midCard?.className).toContain("border-2 border-g-ink");
   });

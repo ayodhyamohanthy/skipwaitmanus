@@ -10,6 +10,17 @@
   "workers_dev": false,
   "routes": [
     { "pattern": "skipwait.me/api/*", "zone_name": "skipwait.me" },
+    // SEO-company-edge (D-430): bounded company door families. The Worker passes
+    // them to Pages unchanged while COMPANY_SEO_ENABLED is false; when on it
+    // reads the strict document from the container binding and rewrites the
+    // current Pages HTML shell in place. /explore (the index) is not matched.
+    { "pattern": "skipwait.me/explore/*", "zone_name": "skipwait.me" },
+    { "pattern": "skipwait.me/companies/*", "zone_name": "skipwait.me" },
+    // skipwait.tech is the product's public site (2026-12-16); it reaches the same
+    // API and sitemap through its own zone.
+    { "pattern": "skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "www.skipwait.tech/api/*", "zone_name": "skipwait.tech" },
+    { "pattern": "skipwait.tech/sitemap.xml", "zone_name": "skipwait.tech" },
     // The sitemap is served by the container (direct DB reads); Pages keeps its function as the fallback shape.
     { "pattern": "skipwait.me/sitemap.xml", "zone_name": "skipwait.me" }
   ],
@@ -56,13 +67,15 @@
     "ZEPTOMAIL_FROM_EMAIL": "noreply@skipwait.me",
     "ERROR_ALERT_FROM_EMAIL": "noreply@skipwait.me",
     "VITE_APP_ID": "skipwait",
-    "AI_MODEL": "",
+    "AI_MODEL": "gpt-5.4-mini",
     "BILLING_ENV": "live",
     "CHARGEBEE_LIVE_ENABLED": "true",
     "CHARGEBEE_LIVE_DOMAIN": "skipwait.me",
     "CHARGEBEE_LIVE_SITE": "skipwait",
     "BANDED_SALES_ENABLED": "true",
-    "BYOR_LINK_ENABLED": "true"
+    "BYOR_LINK_ENABLED": "true",
+    "SHARE_IMPACT_CARD_ENABLED": "true",
+    "COMPANY_CLAIM_ENABLED": "true"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }

@@ -348,6 +348,40 @@ describe("deploy workflow notices", () => {
     expect(text).toContain("'incident'");
   });
 
+  // #2509 was opened as "Deploy failed: Deploy API (Cloudflare Containers)", then retitled to name the bug; the
+  // exact-title match never closed it after the fix deployed, so light 7 held every landing (D-212).
+  it.each([
+    ["deploy-api.yml", "Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"],
+    ["deploy-pages.yml", "Deploy Web (Cloudflare Pages)", "Deploy API (Cloudflare Containers)"],
+  ])("%s finds its incident by title or by its body marker after a retitle", (file, workflow, other) => {
+    const text = workflowText(file);
+    const lines = text.split("\n");
+    const title = lines.find(l => l.includes("const title = `Deploy failed: "));
+    const start = lines.findIndex(l => l.includes("const marker = `— workflow: "));
+    const end = lines.findIndex((l, i) => i > start && l.includes("const existing = open.find(ours);"));
+    expect(title).toBeDefined();
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const source = [title, ...lines.slice(start, end)].join("\n").split("${{ github.workflow }}").join(workflow);
+    const ours = new Function(`${source}\nreturn ours;`)() as (issue: { title: string; body?: string | null; pull_request?: object }) => boolean;
+    const sha = "a".repeat(40);
+    const failed = `Deploy failure — workflow: ${workflow}, commit: ${sha}, run: https://github.com/o/r/actions/runs/1`;
+    expect(ours({ title: `Deploy failed: ${workflow}`, body: "anything" })).toBe(true);
+    expect(ours({ title: "P0: API readiness fails during session-revocation schema validation", body: failed })).toBe(true);
+    expect(ours({ title: "P0: renamed", body: `${failed}\n\nAPI did not converge` })).toBe(true);
+    expect(ours({ title: "P0: renamed", body: failed.replace(workflow, other) })).toBe(false);
+    expect(ours({ title: "Release not verified: abc", body: "Deploy is fine — workflow mentioned later" })).toBe(false);
+    expect(ours({ title: "P0: someone quoted it", body: `See:\n${failed}` })).toBe(false);
+    expect(ours({ title: "P0: no body", body: null })).toBe(false);
+    expect(ours({ title: `Deploy failed: ${workflow}`, body: failed, pull_request: {} })).toBe(false);
+  });
+
+  it("deploy-pages.yml opens its did-not-converge issue with the notify marker first", () => {
+    expect(workflowText("deploy-pages.yml")).toContain(
+      "--body \"$(printf 'Deploy failure — workflow: %s, commit: %s, run: %s/%s/actions/runs/%s\\n\\n%s' \"$WORKFLOW\" \"$GITHUB_SHA\"",
+    );
+  });
+
   it("deploy-api.yml keeps the D-238 shape: id: deploy, both verify steps runtime-only, marker unchanged", () => {
     const text = workflowText("deploy-api.yml");
     expect(text).toMatch(/- name: Deploy container image \+ worker\n\s+id: deploy\n\s+if: steps\.changes\.outputs\.classification == 'runtime'\n/);

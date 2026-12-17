@@ -25,6 +25,7 @@ const SENSITIVE_PREFIXES = [
   "/fast/",
   "/refer/",
   "/r/",
+  "/api/invite-unfurl?",
   "/api/ask-invites/",
   "/api/referrer-fast-track/",
   "/api/referral-share-cards/",

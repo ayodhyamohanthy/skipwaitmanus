@@ -24,7 +24,7 @@ import { askCosts, bandedCheckoutIntents, bandedFoundingCounters, bandedFounding
 import { PLAN_FAMILY } from "../shared/planFamily";
 import { ASK_TTL_MS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, referredDueAtMs, referredExtensionOperationKey } from "../shared/referral";
 import { getDb, getFullCreditLedgerAudit, recordOperationalActivity } from "./db";
-import { currentChargebeeSite } from "./chargebeeApi";
+import { currentChargebeeSite, type ChargebeeSite } from "./chargebeeApi";
 import { listRecentPayments, type ProviderPayment } from "./chargebeeAccountApi";
 import { PAID_EVIDENCE_ACTION } from "./paymentRefundEvents";
 import { ABANDONED_CHECKOUT_REASON } from "./abandonedCheckouts";
@@ -54,10 +54,11 @@ const MONEY_CHECK_RECIPIENT = "ayodhya@skipwait.me";
 
 /**
  * D-100.provider-recon: compare Chargebee's recent payments with our receipts once a day.
- * Starts off; the release row flips it after this row's review. While false the job never
- * calls Chargebee and every payload is byte-identical to before this row.
+ * On since PROVIDER-recon-release closed the H1 gaps (same site as banded checkout,
+ * banded plan and extra-referral invoices, counted unknown kinds); rollback is this
+ * constant back to false.
  */
-export const PROVIDER_RECON_ENABLED = false;
+export const PROVIDER_RECON_ENABLED = true;
 /** The receipt page this check reads; a full page is reported as truncated, never as complete. */
 export const RECEIPT_RECON_BATCH = 500;
 /** Chargebee payment-transaction statuses that mean money moved. */
@@ -66,7 +67,7 @@ const MONEY_MOVED_PAYMENT_STATUSES = new Set(["success"]);
 const MONEY_RECORDED_RECEIPT_STATUSES = new Set(["paid", "refunded", "partially_refunded"]);
 export type ProviderReceiptRow = { providerInvoiceId: string; amount: number; currency: string; status: string; paidAt: Date | null };
 /** One payment transaction: the invoices it paid, with the amount applied to each (F2). */
-export type ProviderPaymentForRecon = { id: string; amount: number; currency: string; status: string; date: Date; applications: readonly { invoiceId: string; amount: number }[] };
+export type ProviderPaymentForRecon = { id: string; amount: number; currency: string; status: string; date: Date; subscriptionId?: string; applications: readonly { invoiceId: string; amount: number }[] };
 /** F3: provider payments are compared between 48h and 1h ago; receipts are read over a wider 72h. */
 export const PROVIDER_RECON_LOOKBACK_MS = 48 * 60 * 60 * 1000;
 export const PROVIDER_RECON_EDGE_MS = 60 * 60 * 1000;
@@ -78,7 +79,16 @@ export const RECEIPT_REVERSE_EDGE_MS = 2 * 60 * 60 * 1000;
 type ProviderReceiptRead = {
   receipts: ProviderReceiptRow[];
   packInvoiceIds: string[];
+  /** Banded checkout invoices (extra referrals and plan invoices) read for the configured site. */
+  bandedInvoiceIds?: string[];
   unusableInvoiceIds: string[];
+  /** Fulfilled banded checkout intents stamped with another site than the one this check reads. */
+  siteMismatches?: { id: number; kind: "plan" | "referral"; site: "test" | "live"; checkoutIntentId: string }[];
+  /** Fulfilled banded plan intents with no successful provider payment for the subscription. */
+  bandedPlanWithoutPayment?: { checkoutIntentId: string; subscriptionId: string; amount: number; currency: string; fulfilledAt: Date }[];
+  bandedPlanRows?: number;
+  bandedReferralRows?: number;
+  unverifiableBanded?: number;
   unverifiablePacks: number;
   employerRows: number;
   giftRows: number;
@@ -124,11 +134,13 @@ export type DailyMoneyCheckDeps = {
   /** D-212: Chargebee webhook deliveries refused for a bad or missing secret since `since` (optional so older callers stay valid). */
   countWebhookUnauthorizedSince?: (since: Date) => Promise<number>;
   /** D-100.provider-recon: Chargebee's payment transactions in [since, until], read only (optional so older callers stay valid). */
-  listProviderPaymentsSince?: (since: Date, until: Date) => Promise<ProviderPayment[]>;
+  listProviderPaymentsSince?: (since: Date, until: Date, site?: ChargebeeSite) => Promise<ProviderPayment[]>;
+  /** The Chargebee site the banded checkout charges (process BILLING_ENV); read once per run. */
+  providerSite?: () => ChargebeeSite;
   /** Legacy injectable receipt source; older callers retain their comparison contract. */
   listReceiptsPaidSince?: (since: Date) => Promise<ProviderReceiptRow[]>;
-  /** Persisted pack receipts plus explicit coverage gaps; the default source (H1). */
-  readProviderReceiptsSince?: (since: Date, providerPayments: readonly ProviderPaymentForRecon[]) => Promise<ProviderReceiptRead>;
+  /** Persisted pack and banded receipts plus explicit coverage gaps; the default source (H1). */
+  readProviderReceiptsSince?: (since: Date, providerPayments: readonly ProviderPaymentForRecon[], site?: "test" | "live") => Promise<ProviderReceiptRead>;
   sendEmail: (input: { subject: string; text: string }) => Promise<boolean>;
   recordActivity: typeof recordOperationalActivity;
   /** BANDED-grants: compare per-level balances, lot grants, debits/reversals/revocations, founding counts and intents. */
@@ -467,16 +479,21 @@ function parsePackPaidEvidence(metadata: string | null) {
 
 /**
  * H1: billingInvoices has no writer. Read the pack rows and evidence the actual
- * fulfillment/recovery paths persist. creditedAt proves an ordinary pack's amount
- * was checked; a held/mismatched pack needs its own paid-evidence amount instead.
- * None of these records has a billing-site stamp; coverage states that limit.
- * Each read has an overflow sentinel: never compare a partial receipt set.
+ * fulfillment/recovery paths persist, plus the banded plan and extra-referral
+ * checkout intents, which carry the billing site their checkout charged. A
+ * credited pack's amount was checked; a held/mismatched pack needs its own
+ * paid-evidence amount instead; extra referrals use their intent's paid total;
+ * plans match the provider transaction's subscription id against the intent's
+ * expected price. Pack rows have no site stamp; banded rows on another site are
+ * findings. Each read has an overflow sentinel: never compare a partial set.
  */
-async function listReceiptsPaidSince(since: Date, providerPayments: readonly ProviderPaymentForRecon[]): Promise<ProviderReceiptRead> {
+async function listReceiptsPaidSince(since: Date, providerPayments: readonly ProviderPaymentForRecon[], site?: "test" | "live"): Promise<ProviderReceiptRead> {
   const db = await getDb(); if (!db) throw new JobRunStoreUnavailableError();
+  const configuredSite = site ?? currentChargebeeSite().environment;
   const invoiceIds = Array.from(new Set(providerPayments.filter(row => row.status === "success").flatMap(row => row.applications.map(link => link.invoiceId))));
-  const assertComplete = (size: number) => {
-    if (size > RECEIPT_RECON_BATCH) throw new Error(`provider_recon_truncated: pack receipt/evidence read exceeds ${RECEIPT_RECON_BATCH} rows; the comparison is incomplete`);
+  const subscriptionIds = Array.from(new Set(providerPayments.filter(row => row.status === "success" && row.subscriptionId).map(row => row.subscriptionId!)));
+  const assertComplete = (size: number, what = "pack receipt/evidence") => {
+    if (size > RECEIPT_RECON_BATCH) throw new Error(`provider_recon_truncated: ${what} read exceeds ${RECEIPT_RECON_BATCH} rows; the comparison is incomplete`);
   };
   assertComplete(invoiceIds.length);
   const recentEvidence = await db.select({ resourceId: operationalActivityLogs.resourceId }).from(operationalActivityLogs)
@@ -529,32 +546,91 @@ async function listReceiptsPaidSince(since: Date, providerPayments: readonly Pro
     if (previous && (previous.amount !== receipt.amount || previous.currency !== receipt.currency)) throw new Error("provider_recon_ambiguous: pack records disagree about a paid invoice; the comparison is incomplete");
     if (!previous || (previous.paidAt && paidAt < previous.paidAt)) receipts.set(invoiceId, receipt);
   }
+
+  // H1: banded plan and extra-referral checkout intents carry the billing site
+  // their checkout charged. Rows stamped with another site are a finding, never
+  // silently compared across sites; rows on the configured site are receipts.
+  const bandedReferralConditions = [eq(bandedCheckoutIntents.kind, "referral"), eq(bandedCheckoutIntents.status, "fulfilled")];
+  const referralWindow = [gte(bandedCheckoutIntents.fulfilledAt, since)];
+  if (invoiceIds.length) referralWindow.push(inArray(bandedCheckoutIntents.invoiceId, invoiceIds));
+  bandedReferralConditions.push(or(...referralWindow)!);
+  const bandedReferrals = await db.select().from(bandedCheckoutIntents).where(and(...bandedReferralConditions)).orderBy(asc(bandedCheckoutIntents.id)).limit(RECEIPT_RECON_BATCH + 1);
+  assertComplete(bandedReferrals.length, "banded extra-referral receipt");
+  const bandedPlanConditions = [eq(bandedCheckoutIntents.kind, "plan"), eq(bandedCheckoutIntents.status, "fulfilled")];
+  const planWindow = [gte(bandedCheckoutIntents.fulfilledAt, since)];
+  if (subscriptionIds.length) planWindow.push(inArray(bandedCheckoutIntents.subscriptionId, subscriptionIds));
+  bandedPlanConditions.push(or(...planWindow)!);
+  const bandedPlans = await db.select().from(bandedCheckoutIntents).where(and(...bandedPlanConditions)).orderBy(asc(bandedCheckoutIntents.id)).limit(RECEIPT_RECON_BATCH + 1);
+  assertComplete(bandedPlans.length, "banded plan receipt");
+
+  const bandedInvoiceIds = new Set<string>();
+  const siteMismatches: NonNullable<ProviderReceiptRead["siteMismatches"]> = [];
+  const bandedPlanWithoutPayment: NonNullable<ProviderReceiptRead["bandedPlanWithoutPayment"]> = [];
+  let bandedPlanRows = 0;
+  let bandedReferralRows = 0;
+  let unverifiableBanded = 0;
+  const addBandedReceipt = (receipt: ProviderReceiptRow) => {
+    const previous = receipts.get(receipt.providerInvoiceId);
+    if (previous && (previous.amount !== receipt.amount || previous.currency !== receipt.currency)) throw new Error("provider_recon_ambiguous: pack and banded records disagree about a paid invoice; the comparison is incomplete");
+    if (!previous || (previous.paidAt && receipt.paidAt && receipt.paidAt < previous.paidAt)) receipts.set(receipt.providerInvoiceId, receipt);
+  };
+  for (const row of bandedReferrals) {
+    bandedReferralRows += 1;
+    if (row.site !== configuredSite) { siteMismatches.push({ id: row.id, kind: row.kind, site: row.site, checkoutIntentId: row.checkoutIntentId }); continue; }
+    if (!row.invoiceId || !row.fulfilledAt) {
+      unverifiableBanded += 1;
+      if (row.invoiceId) unusableInvoiceIds.add(row.invoiceId);
+      continue;
+    }
+    bandedInvoiceIds.add(row.invoiceId);
+    addBandedReceipt({ providerInvoiceId: row.invoiceId, amount: row.expectedTotal, currency: row.currency, status: "paid", paidAt: row.fulfilledAt });
+  }
+  for (const row of bandedPlans) {
+    bandedPlanRows += 1;
+    if (row.site !== configuredSite) { siteMismatches.push({ id: row.id, kind: row.kind, site: row.site, checkoutIntentId: row.checkoutIntentId }); continue; }
+    if (!row.subscriptionId || !row.fulfilledAt) { unverifiableBanded += 1; continue; }
+    // A plan invoice has no invoice receipt row: the provider transaction names
+    // its subscription, and the checkout intent names the expected plan price.
+    const matched = providerPayments.filter(payment => payment.status === "success" && payment.subscriptionId === row.subscriptionId);
+    if (matched.length === 0) {
+      bandedPlanWithoutPayment.push({ checkoutIntentId: row.checkoutIntentId, subscriptionId: row.subscriptionId, amount: row.expectedTotal, currency: row.currency, fulfilledAt: row.fulfilledAt });
+      continue;
+    }
+    for (const payment of matched) for (const link of payment.applications) {
+      bandedInvoiceIds.add(link.invoiceId);
+      addBandedReceipt({ providerInvoiceId: link.invoiceId, amount: row.expectedTotal, currency: row.currency, status: "paid", paidAt: payment.date });
+    }
+  }
+  assertComplete(receipts.size, "combined receipt");
+
   const [employers, gifts, subscriptions] = await Promise.all([
     db.select({ total: count() }).from(employerPaymentFulfillments).where(gte(employerPaymentFulfillments.creditedAt, since)),
     db.select({ total: count() }).from(giftSubscriptionFulfillments).where(or(gte(giftSubscriptionFulfillments.updatedAt, since), gte(giftSubscriptionFulfillments.creditedAt, since))),
     db.select({ total: count() }).from(subscriptionEvents).where(and(eq(subscriptionEvents.provider, "chargebee_paid"), eq(subscriptionEvents.eventType, "paid_evidence"), gte(subscriptionEvents.createdAt, since))),
   ]);
-  return { receipts: Array.from(receipts.values()).filter(row => !unusableInvoiceIds.has(row.providerInvoiceId)), packInvoiceIds: Array.from(packInvoiceIds), unusableInvoiceIds: Array.from(unusableInvoiceIds), unverifiablePacks, employerRows: Number(employers[0]?.total ?? 0), giftRows: Number(gifts[0]?.total ?? 0), subscriptionPaidEvents: Number(subscriptions[0]?.total ?? 0) };
+  return { receipts: Array.from(receipts.values()).filter(row => !unusableInvoiceIds.has(row.providerInvoiceId)), packInvoiceIds: Array.from(packInvoiceIds), bandedInvoiceIds: Array.from(bandedInvoiceIds), unusableInvoiceIds: Array.from(unusableInvoiceIds), siteMismatches, bandedPlanWithoutPayment, bandedPlanRows, bandedReferralRows, unverifiableBanded, unverifiablePacks, employerRows: Number(employers[0]?.total ?? 0), giftRows: Number(gifts[0]?.total ?? 0), subscriptionPaidEvents: Number(subscriptions[0]?.total ?? 0) };
 }
 
 /** Unknown product kinds cannot be inferred from transaction invoice ids. Count
  * and skip them; never turn unsupported coverage into a missing-payment alarm. */
 function scopedProviderPayments(payments: ProviderPaymentForRecon[], read: ProviderReceiptRead, nowMs: number) {
-  const known = new Set(read.packInvoiceIds);
+  const known = new Set([...read.packInvoiceIds, ...(read.bandedInvoiceIds ?? [])]);
   const unusable = new Set(read.unusableInvoiceIds);
-  const skippedInvoices = new Set<string>();
+  const unknownInvoices = new Set<string>();
+  const unusableInvoices = new Set<string>();
   let skippedPayments = 0;
   const included = payments.flatMap(payment => {
     if (payment.status !== "success" || payment.date.getTime() < nowMs - PROVIDER_RECON_LOOKBACK_MS || payment.date.getTime() > nowMs - PROVIDER_RECON_EDGE_MS) return [];
     const applications = payment.applications.filter(link => {
       if (known.has(link.invoiceId) && !unusable.has(link.invoiceId)) return true;
-      skippedInvoices.add(link.invoiceId);
+      if (unusable.has(link.invoiceId)) unusableInvoices.add(link.invoiceId);
+      else unknownInvoices.add(link.invoiceId);
       return false;
     });
     if (applications.length !== payment.applications.length) skippedPayments += 1;
     return payment.applications.length === 0 || applications.length > 0 ? [{ ...payment, applications }] : [];
   });
-  return { payments: included, skippedPayments, skippedInvoices: skippedInvoices.size };
+  return { payments: included, skippedPayments, skippedInvoices: unknownInvoices.size + unusableInvoices.size, unknownInvoices: unknownInvoices.size, unusableInvoices: unusableInvoices.size };
 }
 
 /**
@@ -801,7 +877,8 @@ const defaultMoneyCheckDeps: DailyMoneyCheckDeps = {
   listReferredPastDeadline,
   countWebhookUnauthorizedSince,
   listBandedFindings: listBandedMoneyCheckFindings,
-  listProviderPaymentsSince: (since: Date, until: Date) => listRecentPayments(currentChargebeeSite(), { since, until }),
+  providerSite: currentChargebeeSite,
+  listProviderPaymentsSince: (since: Date, until: Date, site?: ChargebeeSite) => listRecentPayments(site ?? currentChargebeeSite(), { since, until }),
   readProviderReceiptsSince: listReceiptsPaidSince,
   sendEmail: sendMoneyCheckEmail,
   recordActivity: recordOperationalActivity,
@@ -922,11 +999,24 @@ export function createDailyMoneyCheck(deps: DailyMoneyCheckDeps = defaultMoneyCh
       const providerUntil = new Date(nowMs - PROVIDER_RECON_EDGE_MS);
       const receiptSince = new Date(nowMs - RECEIPT_RECON_LOOKBACK_MS);
       try {
-        const providerPayments = await deps.listProviderPaymentsSince(providerSince, providerUntil);
+        const providerSite = deps.providerSite ? deps.providerSite() : undefined;
+        const providerPayments = await deps.listProviderPaymentsSince(providerSince, providerUntil, providerSite);
         if (deps.readProviderReceiptsSince) {
-          const read = await deps.readProviderReceiptsSince(receiptSince, providerPayments);
+          const read = await deps.readProviderReceiptsSince(receiptSince, providerPayments, providerSite?.environment);
           const scoped = scopedProviderPayments(providerPayments, read, nowMs);
-          findings.push(`provider_recon_coverage: comparing Chargebee packs only; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) with unknown kind or unusable pack evidence; ${read.unverifiablePacks} pack row(s) lack usable paid evidence. Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Pack records have no billing-site stamp; site isolation is unverified`);
+          const siteLabel = providerSite ? `reading Chargebee ${providerSite.environment} site ${providerSite.site}; ` : "";
+          const siteMismatchCount = (read.siteMismatches ?? []).length;
+          findings.push(`provider_recon_coverage: ${siteLabel}comparing Chargebee legacy packs, banded plans and extra-referral invoices; skipped ${scoped.skippedPayments} provider payment(s) covering ${scoped.skippedInvoices} invoice(s) (${scoped.unknownInvoices} unknown-kind invoice(s), ${scoped.unusableInvoices} unusable evidence invoice(s)); ${read.unverifiablePacks} pack row(s) lack usable paid evidence; ${read.bandedPlanRows ?? 0} banded plan row(s) and ${read.bandedReferralRows ?? 0} extra-referral row(s) read; ${read.unverifiableBanded ?? 0} banded row(s) lack usable paid evidence; ${siteMismatchCount} site mismatch(es). Outside invoice-level coverage in the receipt window: ${read.employerRows} employer credited row(s), ${read.giftRows} gift row(s) updated, ${read.subscriptionPaidEvents} subscription paid event(s). Banded records carry the checkout site. Pack records have no billing-site stamp; site isolation is unverified`);
+          for (const mismatch of read.siteMismatches ?? []) {
+            findings.push(`provider_recon_site_mismatch: banded ${mismatch.kind} checkout intent #${mismatch.id} (${mismatch.checkoutIntentId}) is stamped ${mismatch.site}, but this check reads the ${providerSite?.environment ?? "configured"} site${providerSite ? ` ${providerSite.site}` : ""}; it was not compared`);
+          }
+          const reverseReceiptStart = nowMs - RECEIPT_REVERSE_LOOKBACK_MS;
+          const reverseReceiptEnd = nowMs - RECEIPT_REVERSE_EDGE_MS;
+          for (const plan of read.bandedPlanWithoutPayment ?? []) {
+            const at = plan.fulfilledAt.getTime();
+            if (at < reverseReceiptStart || at > reverseReceiptEnd) continue;
+            findings.push(`receipt_without_provider_payment: banded plan subscription ${plan.subscriptionId} (${plan.amount} ${plan.currency}) is recorded as fulfilled, but Chargebee lists no successful payment for it in the window`);
+          }
           findings.push(...compareProviderPayments({ providerPayments: scoped.payments, receipts: read.receipts, limit: FINDINGS_PREVIEW_LIMIT, nowMs }));
         } else if (deps.listReceiptsPaidSince) {
           const receipts = await deps.listReceiptsPaidSince(receiptSince);

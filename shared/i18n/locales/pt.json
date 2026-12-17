@@ -1130,5 +1130,14 @@
   "loading": "Carregando agregados da empresa…",
   "open": "Aberta a solicitações",
   "closed": "Não aberta a solicitações no momento"
+ },
+ "answerTime": {
+  "shown": "Nos últimos {windowDays} dias, a mediana da primeira resposta em {company} foi de {duration} depois que uma solicitação chegou a funcionários verificados. Uma resposta pode ser um aceite ou uma recusa; isto não é um prazo.",
+  "insufficient": "Ainda não há dados suficientes de tempo de resposta para esta empresa. Uma solicitação pode aguardar até que um funcionário verificado possa analisá-la.",
+  "unavailable": "As informações de tempo de resposta estão indisponíveis. Os dados da sua solicitação continuam aqui.",
+  "startsAfterDelivery": "A estimativa de tempo de resposta começa somente depois que uma solicitação chega a funcionários verificados.",
+  "loading": "Verificando as informações de tempo de resposta…",
+  "retry": "Tentar de novo",
+  "retrying": "Tentando de novo…"
  }
 }

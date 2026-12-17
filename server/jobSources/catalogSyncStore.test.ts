@@ -3,7 +3,7 @@ import { Response } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
-import { createDrizzleCatalogSyncStore, syncOneSource, type CatalogSourceRow } from "./sync";
+import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
 
 const database = vi.hoisted(() => ({ getDb: vi.fn() }));
 vi.mock("../db", () => ({ getDb: database.getDb }));
@@ -138,7 +138,8 @@ describe("catalog publication ordering", () => {
     expect(events).toEqual(["lock"]);
     events.length = 0;
     await syncOneSource(source, store, NOW, async () => { expect(inTransaction).toBe(false); return fullResponse(); });
-    expect(events).toEqual(["lock", "insert", "insert", "update", "update"]);
+    // One statement carries both jobs, one closes the job the board dropped, one updates the source (JOBS-catalog-sync-scale).
+    expect(events).toEqual(["lock", "insert", "update", "update"]);
   });
 
   it.each(["304", "failure", "full"] as const)("a delayed %s cannot overwrite a competing full publication", async response => {
@@ -179,5 +180,126 @@ describe("catalog publication ordering", () => {
     await syncOneSource(expected, store, NOW, async () => fullResponse('"next"', [3, 4]));
     expect(fixture.rows(catalogJobs).filter(job => !job.closedAt).map(job => job.externalId)).toEqual(["3", "4"]);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: '"next"', lastCount: 2, lastFetchedAt: NOW });
+  });
+});
+
+describe("a publication writes only what changed (JOBS-catalog-sync-scale, D-503 (5))", () => {
+  const job = (id: number, title = `Role ${id}`): CatalogJobUpsert => ({
+    companyId: 3, sourceId: 7, externalId: String(id), title, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite",
+    department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+    snippet: "Build things.", publishedAt: "2026-12-01T09:30:00.000Z",
+  });
+  const stored = (id: number, change: Partial<StoredCatalogJob> = {}): StoredCatalogJob => {
+    const from = job(id);
+    return {
+      id: 1000 + id, externalId: from.externalId, title: from.title, rawLocation: from.rawLocation, locations: JSON.stringify(from.locations),
+      workMode: from.workMode, department: from.department, jobFunction: from.jobFunction, level: from.level, applyUrl: from.applyUrl,
+      snippet: from.snippet, publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null, ...change,
+    };
+  };
+
+  it("leaves a job the board returns exactly as stored, and writes an edited, new or reopened one", () => {
+    const plan = planCatalogPublication(
+      [stored(1), stored(2), stored(3, { closedAt: new Date("2026-11-30T00:00:00Z") }), stored(4)],
+      [job(1), job(2, "Role 2, renamed"), job(3), job(5)],
+    );
+    expect(plan.write.map(row => row.externalId)).toEqual(["2", "3", "5"]);
+    expect(plan.closeIds).toEqual([1004]);
+    expect(plan.unchanged).toBe(1);
+  });
+
+  it.each<[string, Partial<StoredCatalogJob>]>([
+    ["title", { title: "Other" }], ["raw location", { rawLocation: null }], ["locations", { locations: '["Mumbai"]' }],
+    ["work mode", { workMode: "remote" }], ["department", { department: null }], ["job function", { jobFunction: "Sales" }],
+    ["level", { level: 6 }], ["apply link", { applyUrl: "https://careers.example.test/jobs/other" }], ["summary", { snippet: "Other." }],
+    ["posted date", { publishedAt: new Date("2026-12-02T09:30:00.000Z") }], ["missing posted date", { publishedAt: null }],
+  ])("writes a job whose stored %s differs", (_name, change) => {
+    expect(planCatalogPublication([stored(1, change)], [job(1)]).write).toHaveLength(1);
+  });
+
+  it("reads a posted date inside the same stored second as unchanged, and a board's repeated id as its last copy", () => {
+    expect(planCatalogPublication([stored(1, { publishedAt: new Date("2026-12-01T09:30:00.000Z") })], [{ ...job(1), publishedAt: "2026-12-01T09:30:00.400Z" }]).write).toEqual([]);
+    expect(planCatalogPublication([stored(1, { publishedAt: null })], [{ ...job(1), publishedAt: null }]).write).toEqual([]);
+    const plan = planCatalogPublication([], [job(1, "First copy"), job(1, "Last copy")]);
+    expect(plan.write.map(row => row.title)).toEqual(["Last copy"]);
+  });
+
+  it("never closes a row that is already closed, and closes nothing when the board returns every open job", () => {
+    const closedAt = new Date("2026-11-30T00:00:00Z");
+    expect(planCatalogPublication([stored(1, { closedAt }), stored(2)], [job(2)]).closeIds).toEqual([]);
+    expect(planCatalogPublication([stored(1), stored(2)], []).closeIds).toEqual([1001, 1002]);
+  });
+
+  /** The production store over the in-memory database, counting the statements a publication sends. */
+  async function publish(jobs: CatalogJobUpsert[], seed: ReturnType<typeof stored>[] = [], options: { writeChunk?: number } = {}) {
+    const fixture = createInMemoryDrizzle([
+      [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE }]],
+      [catalogJobs, seed.map(row => ({ ...row, companyId: 3, sourceId: 7, lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE }))],
+    ]);
+    const statements = { insert: 0, insertedRows: 0, update: 0 };
+    const transaction = <T>(run: (tx: Omit<typeof fixture.db, "transaction">) => Promise<T>) => fixture.db.transaction(tx => run({
+      ...tx,
+      insert: table => {
+        const builder = tx.insert(table);
+        return { values: (input: Parameters<typeof builder.values>[0]) => { statements.insert += 1; statements.insertedRows += Array.isArray(input) ? input.length : 1; return builder.values(input); } };
+      },
+      update: table => { statements.update += 1; return tx.update(table); },
+    }));
+    database.getDb.mockResolvedValue({ ...fixture.db, transaction });
+    const store = await createDrizzleCatalogSyncStore(options);
+    const outcome = await store.applyFetch(source, { notModified: false, jobs, etag: '"next"' }, NOW);
+    return { fixture, statements, outcome, store };
+  }
+
+  it("a board of 1,000 jobs with 10 edits, 5 new and 5 gone writes 15 rows in one statement and closes 5 in one", async () => {
+    const seed = Array.from({ length: 1000 }, (_, index) => stored(index + 1));
+    const board = [
+      ...Array.from({ length: 995 }, (_, index) => (index < 10 ? job(index + 1, `Role ${index + 1}, edited`) : job(index + 1))),
+      ...Array.from({ length: 5 }, (_, index) => job(2000 + index)),
+    ];
+    const { fixture, statements, outcome } = await publish(board, seed);
+    expect(outcome).toEqual({ applied: true, closed: 5, count: 1000 });
+    // One insert for the 15 written jobs; one update closes the 5 dropped jobs and one updates the source.
+    expect(statements).toEqual({ insert: 1, insertedRows: 15, update: 2 });
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.filter(row => row.closedAt === null)).toHaveLength(1000);
+    expect(rows.filter(row => row.closedAt !== null).map(row => row.externalId)).toEqual(["996", "997", "998", "999", "1000"]);
+    expect(rows.find(row => row.externalId === "1")).toMatchObject({ id: 1001, title: "Role 1, edited", updatedAt: NOW, lastSeenAt: NOW, firstSeenAt: BEFORE, createdAt: BEFORE });
+    // An unchanged job is not written at all.
+    expect(rows.find(row => row.externalId === "500")).toMatchObject({ title: "Role 500", updatedAt: BEFORE, lastSeenAt: BEFORE });
+    expect(rows.find(row => row.externalId === "2000")).toMatchObject({ title: "Role 2000", firstSeenAt: NOW, closedAt: null });
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1000, lastFetchedAt: NOW, etag: '"next"' });
+  });
+
+  it("a replayed publication writes no job: only the source row is updated", async () => {
+    const seed = Array.from({ length: 50 }, (_, index) => stored(index + 1));
+    const { fixture, statements, outcome } = await publish(seed.map((_, index) => job(index + 1)), seed);
+    expect(outcome).toEqual({ applied: true, closed: 0, count: 50 });
+    expect(statements).toEqual({ insert: 0, insertedRows: 0, update: 1 });
+    expect(fixture.rows(catalogJobs).every(row => (row.updatedAt as Date).getTime() === BEFORE.getTime())).toBe(true);
+  });
+
+  it("a reopened job is written with its close cleared and keeps its row id", async () => {
+    const { fixture, statements } = await publish([job(1)], [stored(1, { closedAt: BEFORE })]);
+    expect(statements).toEqual({ insert: 1, insertedRows: 1, update: 1 });
+    expect(fixture.rows(catalogJobs)).toHaveLength(1);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ id: 1001, closedAt: null, lastSeenAt: NOW });
+  });
+
+  it("splits a large change into bounded statements", async () => {
+    const first = await publish(Array.from({ length: 2 * JOB_CATALOG_WRITE_CHUNK + 50 }, (_, index) => job(index + 1)));
+    expect(first.statements).toEqual({ insert: 3, insertedRows: 2 * JOB_CATALOG_WRITE_CHUNK + 50, update: 1 });
+    const second = await publish([], Array.from({ length: 2 * JOB_CATALOG_CLOSE_CHUNK + 1 }, (_, index) => stored(index + 1)));
+    expect(second.outcome).toEqual({ applied: true, closed: 2 * JOB_CATALOG_CLOSE_CHUNK + 1, count: 0 });
+    // Three closing statements and the source row.
+    expect(second.statements).toEqual({ insert: 0, insertedRows: 0, update: 4 });
+    expect(second.fixture.rows(catalogJobs).every(row => row.closedAt !== null)).toBe(true);
+  });
+
+  it("counts a board's repeated id once, so the stored count equals the open rows", async () => {
+    const { fixture, outcome } = await publish([job(1, "First copy"), job(1, "Last copy"), job(2)]);
+    expect(outcome).toEqual({ applied: true, closed: 0, count: 2 });
+    expect(fixture.rows(catalogJobs).map(row => row.title)).toEqual(["Last copy", "Role 2"]);
+    expect(fixture.rows(companyJobSources)[0].lastCount).toBe(2);
   });
 });

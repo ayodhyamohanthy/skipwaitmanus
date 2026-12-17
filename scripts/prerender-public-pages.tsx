@@ -42,6 +42,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, routePreloadFiles, shellAssetFiles, SIGNED_IN_ROUTE_MODULES, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -67,6 +68,11 @@ export const PUBLIC_PAGES: PublicPage[] = [
   { route: "/contact", load: () => import("../client/src/pages/Contact") },
   { route: "/pricing", load: () => import("../client/src/pages/Pricing") },
   { route: "/support", load: () => import("../client/src/pages/Support") },
+  { route: "/status", load: () => import("../client/src/pages/Status") },
+  // REFER-door (D-508 (2), D-511): the referrer's door, before any work email. Its
+  // policy question, all three answers' guidance and the five employer-rules points
+  // are in this HTML, so people and agents read them without the bundle (D-443).
+  { route: "/refer", load: () => import("../client/src/pages/ReferDoor") },
   // MOBILE-landing-choice (D-414 rule 5): prerendered only while MOBILE_LANDING_V2 is on.
   ...(MOBILE_LANDING_V2 ? [{ route: "/how-it-works", load: () => import("../client/src/pages/goal/how-it-works/GoalHowItWorks") }] : []),
   // One component behind every guide; it reads its own path from the router.
@@ -79,12 +85,13 @@ export const PUBLIC_PAGES: PublicPage[] = [
 ];
 
 /**
- * The landing snapshot's inline mirror: copies a query typed (and focus) into the snapshot's form, and the
- * scroll position, into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
+ * The landing snapshot's inline mirror: copies what was typed into the snapshot's bar (and its focus), the tab
+ * picked there (LANDING-link-first: "link" or "search") and the scroll position into globals the mounted
+ * GoalLandingV9 reads. A fixed string with nothing interpolated, kept
  * out of the hero markup template so no escaped copy is ever built into the same literal as script code
  * (CodeQL js/bad-code-sanitization, PR #2047); the generated HTML is unchanged.
  */
-export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] input[name="q"]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
+export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] [data-sw-bar-input]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var t=document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
 
 /**
  * The landing page as plain HTML for crawlers that never run JavaScript. Every
@@ -96,8 +103,8 @@ export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.qu
  * blocked bundle the reveal failsafe paints this markup, and an unstyled text
  * wall swapping into the styled page is the D-048-fix-landing-load-flash bug.
  * The compiled goal stylesheet loads in the shell's <head>, so these classes
- * resolve before the bundle runs. The hero form is a real GET form, so the
- * company search also works with JavaScript disabled.
+ * resolve before the bundle runs. The hero bar is a real GET form to the
+ * request form (/ask?jobUrl=), so a pasted job link also works with JavaScript disabled.
  */
 export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
   // I18N-es-pt-landing: the locale twin renders through the same shared components under the
@@ -115,7 +122,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const footerCols = content.footerCols.map(col =>
     `<nav aria-label="${escapeHtml(col.title)}"><h3 class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(col.title)}</h3><ul class="mt-4 space-y-2.5">${col.links.map(([href, label]) => `<li><a href="${href}" class="text-g-small opacity-70 hover:opacity-100">${escapeHtml(label)}</a></li>`).join("")}</ul></nav>`
   ).join("");
-  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(content.footerBlurb)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(content.global.featuredOnLabel)}</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="https://statics.startupbase.io/site/badges/launched-on-sb.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" src="https://startupfa.me/badge?t=classic&amp;theme=default" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>${escapeHtml(content.global.madeWithCare)}</span></div></div></footer>`;
+  const footer = `<footer class="bg-g-ink text-g-ink-inverse"><div class="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16"><div><img src="/brand/lockup-dark.svg" alt="SkipWait.me" class="h-[22px] w-auto" /><p class="mt-4 max-w-[260px] text-g-small leading-[1.6] opacity-70">${escapeHtml(content.footerBlurb)}</p></div>${footerCols}</div><div class="border-t border-g-ink-3/30" data-testid="footer-featured-on"><div class="mx-auto flex max-w-[1120px] flex-wrap items-center gap-x-6 gap-y-4 px-5 py-6 gdesk:px-8"><span class="font-g-mono text-[11px] uppercase tracking-[0.14em] opacity-60">${escapeHtml(content.global.featuredOnLabel)}</span><a href="https://startupbase.io/products/skipwait-me?utm_source=startupbase&amp;utm_medium=badge&amp;utm_campaign=launch-badge-light" target="_blank" rel="noopener noreferrer"><img src="/brand/featured/startupbase-launched.svg" alt="Launched on StartupBase" height="55" style="height:55px;width:auto" /></a><a href="https://startupfa.me/s/skipwaitme?utm_source=skipwait.me" target="_blank" rel="noreferrer noopener"><img alt="SkipWait.me - Featured on Startup Fame" width="171" height="54" src="/brand/featured/startupfame-featured.svg" /></a></div></div><div class="border-t border-g-ink-3/30"><div class="mx-auto flex max-w-[1120px] items-center justify-between px-5 py-5 text-[13px] opacity-60 gdesk:px-8"><span>skipwait.me</span><span>${escapeHtml(content.global.madeWithCare)}</span></div></div></footer>`;
   // Crawler-only link graph: routes the goal landing does not render visually
   // (the explore directory, the company pages, the guides, the employer pitch,
   // the policy index). Screen-reader-only so the first paint matches the live
@@ -140,7 +147,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
     .replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>")
     .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "");
-  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] input[name="q"]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
+  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});var t=document.querySelectorAll('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}})();</script>`;
   const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
   return assembled;
 }
@@ -249,10 +256,24 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
   // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
   // graph starts downloading with the HTML; the landing and other pages keep the original template.
-  // Manifest-free fixtures retain their plain-shell contract; an existing malformed manifest fails loudly.
-  const manifestFile = path.join(dist, ".vite/manifest.json");
-  const preloads = existsSync(manifestFile) ? companyPagePreloads(JSON.parse(readFileSync(manifestFile, "utf8")), template) : "";
-  writeFileSync(path.join(dist, "app-shell.html"), template.replace("</head>", () => `${preloads}</head>`));
+  // Refs #2087, #2326: Explore gets its own static graph in explore.html only. Validate both graphs before
+  // writing any output; manifest-free fixtures retain their plain-shell contract.
+  const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
+  const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
+  // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
+  const companyTemplate = withoutLandingFontPreloads(template);
+  const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
+  const exploreTemplate = manifest
+    ? withPagePreloads(template, pagePreloadFiles(manifest, ROUTE_PAGE_MODULES["/explore"], shellAssetFiles(template)))
+    : template;
+  // Refs #2178: each signed-in route gets its own bare shell (no landing snapshot) that starts its lazy page levels with
+  // the HTML. Built before any write, so a broken graph leaves dist untouched.
+  const signedInShells = Object.entries(SIGNED_IN_ROUTE_MODULES).map(([routePath, modules]) => ({
+    file: outputFileFor(dist, routePath),
+    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, shellAssetFiles(template))) : template,
+  }));
+  writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
+  for (const shell of signedInShells) writeFileSync(shell.file, shell.html);
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.
@@ -279,7 +300,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    write(snapshot.route, renderPublicPage(template, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
+    const snapshotTemplate = snapshot.route === "/explore" ? exploreTemplate : template;
+    write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));

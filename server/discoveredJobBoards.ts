@@ -10,6 +10,7 @@ import { parseGreenhouseJobs, type NormalizedCatalogJob } from "./jobSources/gre
 import { parseAshbyJobs } from "./jobSources/ashby";
 import { parseLeverJobs, waitLeverCrawlDelay } from "./jobSources/lever";
 import { careerIo } from "./jobSources/careerRead";
+import { isSourceAdmitted } from "./jobSources/sourceAdmission";
 
 export const BOARD_PAGE_MAX_BYTES = 4 * 1024 * 1024;
 
@@ -33,7 +34,7 @@ export const guardedBoardIo: BoardIo = {
 /** What the board says about itself: its company name, its website, and the hosts its job links use. */
 export type BoardEvidence = { name?: string; website?: string; jobHosts: string[] };
 export type BoardProbe =
-  | { status: "found"; provider: DiscoveredJobProvider; boardUrl: string; jobs: NormalizedCatalogJob[]; evidence: BoardEvidence }
+  | { status: "found"; provider: DiscoveredJobProvider; boardUrl: string; jobs: NormalizedCatalogJob[]; evidence: BoardEvidence; officialLink?: boolean }
   | { status: "absent" }
   | { status: "failed"; reason: string };
 export type BoardTarget = { provider: DiscoveredJobProvider; token: string; region?: "eu" };
@@ -128,6 +129,8 @@ async function probeLever(io: BoardIo, token: string, region?: "eu"): Promise<Bo
 /** Read one board. A missing board is "absent"; any other failure is "failed" (never read as absent). */
 export async function probeBoard(io: BoardIo, target: BoardTarget): Promise<BoardProbe> {
   if (!BOARD_TOKEN.test(target.token)) return { status: "failed", reason: "invalid_input" };
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(target.provider)) return { status: "failed", reason: "invalid_input" };
   try {
     if (target.provider === "greenhouse") return await probeGreenhouse(io, target.token);
     if (target.provider === "ashby") return await probeAshby(io, target.token);

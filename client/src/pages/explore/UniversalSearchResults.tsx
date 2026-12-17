@@ -10,6 +10,8 @@ import type { SearchJobHit, SearchJobLink } from "@shared/search";
 import { GoalButton } from "@/components/goal";
 import type { UniversalSearchState } from "./universalSearch";
 import { referrerPresenceLabel } from "@shared/referrerPresenceCopy";
+import { ALERTS_DIGEST_ENABLED } from "@shared/seekerJobAlerts";
+import { SaveSearchAlertButton } from "./SaveSearchAlertButton";
 
 const TEXT_LINK = "text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink";
 
@@ -95,18 +97,23 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   if (state.status !== "ready") return null;
   const { jobLink, jobs } = state;
   const location = state.location ?? "";
-  // No result of its own: the box's existing no-match line already says what to
-  // try next (paste the job link, request the company), so this section stays
-  // silent instead of repeating it.
-  if (!jobLink && jobs.length === 0) return null;
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
+  // ALERTS-ui: a job-title search can become a saved alert, whether or not anything matches yet (hidden while the
+  // digest switch is off). A company or a job link is not a title search, so it never offers one.
+  const alert = ALERTS_DIGEST_ENABLED && state.kind === "job-title" && !jobLink && !named && state.query.trim().length >= 2
+    ? <SaveSearchAlertButton filters={{ query: state.query, location: location || null }} /> : null;
+  // No result of its own: the box's existing no-match line already says what to
+  // try next (paste the job link, request the company), so this section stays
+  // silent instead of repeating it, apart from the alert offer.
+  if (!jobLink && jobs.length === 0) return alert ? <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">{alert}</section> : null;
   const own = named?.slug ? jobs.filter(job => job.companySlug === named.slug) : [];
   const others = named ? jobs.filter(job => !own.includes(job)) : [];
   return (
     <section aria-label="Search results" data-testid="universal-search-results" className="mt-6">
       {jobLink ? <JobLinkCard link={jobLink} onOpen={onOpenJobLink} /> : null}
+      {alert}
       {named ? (
         <>
           {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={location} onOpenJobLink={onOpenJobLink} /> : null}
