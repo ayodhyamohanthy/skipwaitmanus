@@ -16,7 +16,8 @@ import {
   deletePushSubscription, enqueuePushNotificationTx, registerPushSubscription,
   type PushActor, type PushDb,
 } from "../server/pushNotificationStore";
-import { readPushConfig, type PushReadyConfig } from "../server/pushNotificationEndpoint";
+import { importJWK } from "jose";
+import type { PushReadyConfig } from "../server/pushNotificationEndpoint";
 import { registerPushNotificationRoutes } from "../server/pushNotificationRoutes";
 
 const SOURCE = readFileSync(new URL("../client/public/sw.js", import.meta.url), "utf8");
@@ -48,17 +49,19 @@ function testKeys() {
   return {
     publicKey: Buffer.concat([Buffer.from([4]), Buffer.from(jwk.x ?? "", "base64url"), Buffer.from(jwk.y ?? "", "base64url")]).toString("base64url"),
     privateKey: jwk.d ?? "",
+    x: jwk.x ?? "",
+    y: jwk.y ?? "",
   };
 }
 
+/** Synthetic ready configuration for the composed proof; fixed test-only key identifiers. */
 async function readyConfig(): Promise<PushReadyConfig> {
   const keys = testKeys();
-  const config = await readPushConfig({
-    PUSH_VAPID_PUBLIC_KEY: keys.publicKey, PUSH_VAPID_PRIVATE_KEY: keys.privateKey,
-    PUSH_ENDPOINT_ENCRYPTION_KEY: randomBytes(32).toString("hex"),
-  }, true);
-  if (config.state !== "ready") throw new Error("test push configuration not ready");
-  return config;
+  const signingKey = await importJWK({ kty: "EC", crv: "P-256", x: keys.x, y: keys.y, d: keys.privateKey, ext: true }, "ES256");
+  return {
+    state: "ready", publicKey: keys.publicKey, vapidKeyId: "b".repeat(64), signingKey,
+    encryptionKey: randomBytes(32), encryptionKeyFingerprint: "f".repeat(64),
+  };
 }
 
 async function withDatabase(run: (db: Connection, pushDb: PushDb) => Promise<void>) {
