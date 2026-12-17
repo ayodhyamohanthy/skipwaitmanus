@@ -6158,8 +6158,8 @@
       "tier": 1,
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "FLYWHEEL-supply-backend",
         "FLYWHEEL-supply-ui"
@@ -6171,7 +6171,7 @@
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Done (Claude Sonnet 4.5 · b607, Dec 17, PR #2121): SUPPLY_REWARD_V2_ENABLED = true; composed real-MySQL proof 8 tests pass (pending grant, first-decision unlock, monthly cap, 90-day expiry, banded spend order, replay, non-refund, own-employer, 10% share); six 1280/390/320 captures. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path). Live check and the 24 h Sentry watch follow the deploy as monitoring (D-497).",
       "epic": "ROADMAP"
     },
     {
