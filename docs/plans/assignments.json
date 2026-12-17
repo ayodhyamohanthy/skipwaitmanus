@@ -3263,8 +3263,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-553",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-speed-a11y",
       "title": "First paint under 2.5 s on slow phones, no sideways scroll at 680 px, a skip link and zero axe failures",
@@ -3292,7 +3292,7 @@
         "scripts/routePreload.test.ts",
         "docs/qa/firstvisit-speed-a11y.md"
       ],
-      "note": "Packet §2.28."
+      "note": "Packet §2.28. Local slow-phone first paint 1.1–1.9 s on every measured route; no horizontal overflow at 641–1280 px on plans or the open company drawer; global keyboard skip link; zero axe violations across 94 page views at 390/1280. Evidence docs/qa/firstvisit-speed-a11y.md."
     },
     {
       "id": "QA-final-privacy",
