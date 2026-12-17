@@ -8,6 +8,7 @@ import ReferrerHome from "./ReferrerHome";
 import ReferrerSetup from "./ReferrerSetup";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { hasReferrerPreferences, referrerPreferencesSchema } from "@/components/referrer-home/referrerData";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
@@ -89,6 +90,11 @@ describe("Goal /referrer-home retirement", () => {
 });
 
 describe("Goal /referrer-home", () => {
+  it("leads referrer home and setup with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    expect(HOME_GOAL.goalLine).toBe(REFERRAL_DESK_PITCH);
+    expect(SETUP_GOAL.goalLine).toBe(REFERRAL_DESK_PITCH);
+  });
+
   it("recognizes only parsed saved areas as completed preferences", () => {
     expect(hasReferrerPreferences(null)).toBe(false);
     expect(hasReferrerPreferences(undefined)).toBe(false);
@@ -183,14 +189,14 @@ describe("Goal /referrer-home", () => {
     expect(screen.getByRole("link", { name: "Open company sign-in" }).getAttribute("href")).toBe("https://skipwait.me/referrer?company=wipro.com");
   });
 
-  it("keeps requests behind work-email sign-in via the referrer OTP href", () => {
+  it("keeps requests behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     const link = screen.getByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-home");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 
   it("gates unverified employees on work-email verification", async () => {
@@ -392,14 +398,14 @@ describe("Goal /referrer-setup", () => {
     assertGoalPage(container, SETUP_GOAL);
   });
 
-  it("keeps setup behind work-email sign-in via the referrer OTP href", async () => {
+  it("keeps setup behind work-email sign-in via the referrer OTP href; only the public passkey availability probe runs", async () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerSetup />);
     const link = await screen.findByRole("link", { name: "Sign in with work email" });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-setup");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 
   it("gates setup behind verification without inventing state", async () => {

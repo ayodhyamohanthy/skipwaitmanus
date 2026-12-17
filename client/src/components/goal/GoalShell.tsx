@@ -48,6 +48,7 @@ export type GoalShellProps = {
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
   warmPathsHref?: string | null;
+  radarHref?: string | null;
   agentsHref?: string | null;
   children: ReactNode;
 };
@@ -171,6 +172,7 @@ export function GoalShell({
   phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
+  radarHref = null,
   agentsHref = null,
   children,
 }: GoalShellProps) {
@@ -178,9 +180,10 @@ export function GoalShell({
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
+  const isRadarRoute = resolvedPath.startsWith("/radar");
   const isWarmRoute = resolvedPath.startsWith("/warm-paths");
   const isAgentsRoute = resolvedPath.startsWith("/agents");
-  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isWarmRoute && !isAgentsRoute;
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
   const visibleCredits = !onReferrerSurface ? credits : null;
@@ -193,6 +196,7 @@ export function GoalShell({
   );
   const AskIcon = GOAL_SIDEBAR_EXTRAS.ask.icon;
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+  const RadarIcon = GOAL_SIDEBAR_EXTRAS.radar.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
   // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
@@ -259,6 +263,12 @@ export function GoalShell({
             <GOAL_NAV.inbox.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.inbox.railLabel}</span>
           </a>
+          {radarHref ? (
+            <a href={radarHref} aria-current={isRadarRoute ? "page" : undefined} className={sidebarLinkClass(isRadarRoute)}>
+              <RadarIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.radar.label}</span>
+            </a>
+          ) : null}
           {warmPathsHref ? (
             <a href={warmPathsHref} aria-current={isWarmRoute ? "page" : undefined} className={sidebarLinkClass(isWarmRoute)}>
               <WarmIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -275,7 +285,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" />
+          <GoalMoreMenu variant="rail" radarHref={radarHref} />
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -340,7 +350,7 @@ export function GoalShell({
               {item.railLabel}
             </a>
           ))}
-          <GoalMoreMenu variant="bar" />
+          <GoalMoreMenu variant="bar" radarHref={radarHref} />
         </nav>
       ) : null}
     </div>

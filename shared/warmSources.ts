@@ -6,7 +6,7 @@ import type { PublicCompany } from "./companies";
 import type { WarmCompanyMatch, WarmConnection } from "./warmPathFinder";
 
 /** D-566: off until WARM-sources-release proves the zero-network-leak journey; false is the rollback. */
-export const WARM_SOURCES_ENABLED = false;
+export const WARM_SOURCES_ENABLED = true;
 
 export const WARM_SOURCE_IDS = ["linkedin", "college", "past_employer"] as const;
 export type WarmSourceId = (typeof WARM_SOURCE_IDS)[number];
