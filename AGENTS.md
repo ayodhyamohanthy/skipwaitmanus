@@ -684,9 +684,10 @@ unchanged. Both sitemaps use the shared publication predicate only when on
 (`server/sitemapRoutes.ts` reads the store directly with current directory
 visibility; `functions/sitemap.xml.ts` reads
 `/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
-validation). `SEO-company-backend` still owes the lookup/publication routes,
-trusted admission and refresh on main, so activation belongs to
-`SEO-company-pages` only after those land. Local origin smoke:
+validation). `SEO-company-backend` adds the lookup/publication routes
+(`server/companySeoRoutes.ts`), trusted admission (`server/companySeoService.ts`,
+`server/companySeoSources.ts`) and the hourly `company-seo-refresh`, all dark
+while the switch is off; activation belongs to `SEO-company-pages`. Local origin smoke:
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
