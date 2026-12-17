@@ -92,7 +92,7 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
             const countdown = askCountdown(item, nowMs);
             const files = item.attachmentCount ?? 0;
             const companyName = company?.name ?? item.companyDomain;
-            const fit = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+            const requestComplete = item.askStrength === "strong";
             return (
               <li key={item.id} className="min-w-0">
                 <Link href={`/queue?request=${item.id}`} className="flex min-h-14 items-center gap-3 rounded-g-tile border border-g-hairline p-4 transition-colors hover:border-g-control-edge">
@@ -102,7 +102,8 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
                     <span data-testid="goal-referrer-row-meta" className="block truncate text-g-meta text-g-ink-3">
                       <span data-testid="goal-referrer-row-ref">Ref-<GoalNum>{1000 + item.id}</GoalNum></span>{" · "}
                       {displayJobFunction(item.jobFunction) ?? companyName}
-                      {fit ? ` · referral fit: ${fit}` : ""}
+                      {requestComplete ? " · Request complete" : ""}
+                      {item.differentField === true ? " · Different field" : ""}
                       {files > 0 ? <> · <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</> : null}
                     </span>
                   </span>
