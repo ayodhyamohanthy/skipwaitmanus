@@ -64,6 +64,7 @@ Virality is distribution; a moat is what a copycat can't take. Features are copy
 **What a smart critic says:** none of these turns until a few companies have referrers. Facebook didn't go viral on day one; it went dense at one campus first. Our first move stays founder seeding at 5 companies, and the loops above keep the wheel turning once seeded.
 
 ## 6. Status
+- FLYWHEEL-supply-backend: done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b — 2026-12-17 — [PR #2780](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2780); pending-grant/unlock/spend/summary/erasure hooks built dark behind `SUPPLY_REWARD_V2_ENABLED`; focused 6 files / 119 tests and typecheck pass; required CI, live activation, the migration row's schema/reconcile stage and the 24 h watch remain unverified (§8.15).
 - FLYWHEEL-supply-ui: done — Claude Code · db76 (make-green takeover) — 2026-12-10 — [PR #2370](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2370). Merged current main as `4963c2fda` (two-parent). Conflicts: `GoalShareHub.tsx` keeps both main's warm-path link and the supply summary; this packet and `DECISION-REVIEW.md` keep both sides of their logs. Typecheck clean; 5 focused files, 157 tests pass (share hub, supply-reward contracts, goal boundary). The earlier red e2e was the 0137 prerequisite, fixed on main (BUG-2366). `SUPPLY_REWARD_V2_ENABLED` stays false; `FLYWHEEL-supply-reward` turns it on. Landing waits while D-212 light 6 is red.
 - FLYWHEEL-colleague-invite-release: in progress — GPT-6.1 Sol · e063 — 2026-12-07 — [task carrier](https://github.com/ayodhyamohanthy/skipwaitmanus/tree/agent/queue/flywheel-colleague-invite-release); 136 focused tests pass; CI/enabled proof/24 h watch pending.
 - FLYWHEEL-colleague-invite: in progress — GPT-6.1 Sol · cc84 — 2026-12-05 — [PR #2124](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2124), `b4aef582c`; local proof passes; first CI found only the missing component-catalogue line, now repaired; final CI/production release unverified.
@@ -729,4 +730,65 @@ pass. These checks verify the retained UI, not the unresolved E2E prerequisite.
 No fresh browser, canonical acceptance, backend attribution or activation is
 claimed. `SUPPLY_REWARD_V2_ENABLED` remains false; the row remains `todo` and
 normal protected landing still needs the actual prerequisite and green CI.
+
+### 8.15 Backend execution record (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, December 17, 2026)
+
+Read receipt: starting main `5bde3bd56`; BRIEF, AGENTS, BUILD_CONTINUITY, this
+packet §§8.1–8.14, and decisions through D-538 checked. D-473/D-457/D-414/D-055
+govern; no newer entry changes §8.2–8.4. Prior carrier `9c9ecd707` held only
+claim/takeover/merge history (no task-file delta); took over on detached
+worktree as assigned.
+
+Built dark behind `SUPPLY_REWARD_V2_ENABLED=false` (no switch, price, legal or
+owner change):
+
+1. `server/supplyReward.ts`: 17-column `supplyRewardGrants` Drizzle model (same
+   columns and named keys as 0141), canonical-person resolution for legacy
+   accounts without merging, pending-grant creation at active coverage
+   invitations (self/sandbox/own-employer/D-414 directory-alias guard and
+   duplicate inviter-company/joiner refusals mark the invitation ineligible;
+   notice states the first-decision unlock), first-decision unlock (approve /
+   review / pass only, never claim or sandbox; lock order transition event ->
+   joiner pending grant -> inviter canonical person; 3 units, 3-company UTC
+   month cap, 90-day expiry, `invite_reward_granted` audit row with
+   `idempotencyKey = supply-unlock:<id>`, zero change for the deciding referrer),
+   active-grant read (oldest expiry first), expiry cleanup, strict seven-key
+   summary reader, and `readMonthlySupplyRewardShare` (strictly over 10%).
+2. `server/bandedSpend.ts`: allocator spends `included -> free -> supply_reward ->
+   purchased` across any band; supply debit locks and optimistically decrements
+   the grant, writes `banded:supply_reward:<band>` with `creditGrantId=grant.id`;
+   `refundBandedDebitTx` returns `{handled:true, restored:0}` and never changes
+   units or wallet buckets. §8.7 reconciliation: `tokenTransactions.sourceCycleKey`
+   is `varchar(16)`, so `supplyRewardLedgerCycleKey` keeps canonical `supply:<id>`
+   when it fits and a deterministic 16-char digest for ten-digit signed-INT ids;
+   replay/refund reconstruct canonical `supply:<id>` from `creditGrantId`.
+3. `server/db.ts`: both enrollment paths call the v2 helper only while the switch
+   is on (legacy 1-credit path unchanged as rollback); `transitionReferralRequestTx`
+   calls unlock after the first non-replay transition event for approve/review/pass;
+   `getSupplyRewardSummary` wraps the canonical aggregate.
+4. `server/privateReferralRoutes.ts`: `GET /api/supply-rewards/me` returns 404
+   with `private, no-store` before identity or any read while off; 401 signed-out;
+   strict-schema summary only when on. Not added to the activity-log middleware so
+   the off-switch answer never resolves identity.
+5. `server/privacyErasureSteps.ts`: `removeProfileData` deletes grant rows on
+   either side (inviter/joiner user or canonical person); ledger rows untouched.
+
+Storage boundary note: because the migration child still owes the
+`drizzle/schema.ts` model and `server/schemaReconcile.ts` readiness stage, the
+table model lives in `server/supplyReward.ts` (same 17 columns and named keys
+as `0141_supply_reward_grants.sql`) inside this row's owns; that stage remains
+pending on the migration row. The v2 pending enrollment result is
+`{rewarded:false, reason:"pending_first_decision"}` so the existing referrer
+`GoalReferrer` one-credit copy never displays for a pending grant.
+
+Proof: `pnpm exec tsc --noEmit --incremental false` clean; focused
+`LANG=en_US.UTF-8 pnpm vitest run server/supplyReward.test.ts
+server/bandedSpend.test.ts server/privacyErasureSteps.test.ts
+server/db.referrerAcceptReward.test.ts shared/supplyReward.test.ts
+server/supplyRewardMigration.test.ts --maxWorkers=1` passes 6 files / 119 tests
+(22/11/26/4/52/4) in 2.80 s. `design-token-audit`, migration lint and deploy
+trigger checks pass. `SUPPLY_REWARD_V2_ENABLED` remains false. Still unverified:
+required exact-head CI, production 0141 applied/model-readiness stage,
+composed real-MySQL concurrency/replay/non-refund proof, canonical 1280/390/320
+activation and the 24 h Sentry watch (`FLYWHEEL-supply-reward`).
 
