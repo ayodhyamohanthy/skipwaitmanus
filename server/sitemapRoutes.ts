@@ -18,6 +18,7 @@ import { getDb } from "./db";
 
 const SEO_SCAN_PAGE_SIZE = 100;
 const SEO_SCAN_MAX_PAGES = 100;
+const SEO_SCAN_BATCH_SIZE = 500;
 
 export type SitemapRouteDeps = {
   listCompanySlugs: () => Promise<Array<{ slug?: string }>>;
@@ -112,16 +113,25 @@ async function loadDirectoryRecords(): Promise<CompanySeoDirectoryRecord[]> {
 
 async function listStorePublications(nowMs: number): Promise<readonly CompanySeoPublication[]> {
   const store = createMysqlCompanySeoStore(getDb);
-  // Read the directory and the first store page together, then overlap each next page's
-  // read with the previous page's identity checks (SEO_SCAN_PAGE_SIZE stays the store's cap).
-  const [records, firstPage] = await Promise.all([
-    loadDirectoryRecords(),
-    store.listCurrent(null, SEO_SCAN_PAGE_SIZE, nowMs),
-  ]);
+  // One query for the whole current set when it fits the batch cap, alongside the directory read;
+  // larger directories or feeds without the batch method fall back to cursor pages overlapped
+  // with the previous page's identity checks (SEO_SCAN_PAGE_SIZE stays the store's cap).
+  const batchSupported = typeof store.listCurrentBatch === "function";
+  const batchRead = batchSupported ? store.listCurrentBatch?.(SEO_SCAN_BATCH_SIZE, nowMs) ?? Promise.resolve(null) : Promise.resolve(null);
+  const firstPageRead = batchSupported ? null : store.listCurrent(null, SEO_SCAN_PAGE_SIZE, nowMs);
+  const [records, batchSnapshots] = await Promise.all([loadDirectoryRecords(), batchRead]);
   const resolve = createCompanySeoResolver(records);
   const publications: CompanySeoPublication[] = [];
+  if (batchSnapshots !== null) {
+    for (const snapshot of batchSnapshots) {
+      const publication = verifiedPublicationFromSnapshot(snapshot, resolve, nowMs);
+      if (publication !== null) publications.push(publication);
+    }
+    return publications;
+  }
   let cursor: string | null = null;
-  let result: { snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null } = firstPage;
+  let result: { snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null } =
+    await (firstPageRead ?? store.listCurrent(null, SEO_SCAN_PAGE_SIZE, nowMs));
   for (let page = 0; page < SEO_SCAN_MAX_PAGES; page += 1) {
     if (result.nextCursor !== null && result.nextCursor === cursor) throw new Error("Company SEO cursor did not advance");
     const nextCursor: string | null = result.nextCursor;

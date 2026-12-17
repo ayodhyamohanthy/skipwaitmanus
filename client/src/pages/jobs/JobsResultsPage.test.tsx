@@ -71,12 +71,14 @@ describe("catalog jobs goal page", () => {
     assertGoalPage(container, GOAL_PAGE);
     const list = screen.getByRole("list", { name: "Job results" });
     expect(within(list).getAllByRole("button")).toHaveLength(2);
-    expect(within(list).getByRole("button", { name: /^Platform Engineer/ }).getAttribute("aria-current")).toBe("true");
+    expect(within(list).getByRole("button", { name: /^Details for Platform Engineer/ }).getAttribute("aria-current")).toBe("true");
     expect(screen.queryByRole("button", { name: /save/i })).toBeNull();
-    const apply = screen.getByRole("link", { name: "Apply on the careers site" });
-    expect(apply.getAttribute("href")).toBe(resultJob().applyUrl);
-    expect(apply.getAttribute("target")).toBe("_blank");
-    expect(apply.getAttribute("rel")).toBe("noopener noreferrer");
+    // D-562 (#3031): the detail title is the link to the original posting; no separate careers-site link.
+    const posting = within(screen.getByRole("heading", { name: "Platform Engineer 1", level: 2 })).getByRole("link", { name: "Platform Engineer 1" });
+    expect(posting.getAttribute("href")).toBe(resultJob().applyUrl);
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
     // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
     expect(fetchMock.mock.calls.every(([url]) => /^\/api\/jobs\/(results\?|\d+\/description$)/.test(String(url)))).toBe(true);
@@ -152,7 +154,7 @@ describe("catalog jobs goal page", () => {
     desktop = false;
     const user = userEvent.setup();
     respond(); mount();
-    const row = await screen.findByRole("button", { name: /^Platform Engineer 1/ });
+    const row = await screen.findByRole("button", { name: /^Details for Platform Engineer 1/ });
     expect(screen.queryByRole("dialog")).toBeNull();
     row.focus(); await user.keyboard("{Enter}");
     const dialog = await screen.findByRole("dialog", { name: "Platform Engineer 1" });
@@ -185,7 +187,7 @@ describe("catalog jobs goal page", () => {
   it("restores filters and selection on Back/Forward without re-fetching a different search or losing cached pages", async () => {
     respond(); mount();
     await screen.findByRole("heading", { name: "Summary" });
-    fireEvent.click(screen.getByRole("button", { name: /^プロダクト開発/ }));
+    fireEvent.click(screen.getByRole("button", { name: /^Details for プロダクト開発/ }));
     fireEvent.change(screen.getByRole("combobox", { name: /^Work mode/ }), { target: { value: "hybrid" } });
     await waitFor(() => expect(new URLSearchParams(window.location.search).get("workMode")).toBe("hybrid"));
     window.history.back();
