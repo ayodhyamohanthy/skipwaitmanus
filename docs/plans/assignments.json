@@ -5439,7 +5439,7 @@
       "tier": 2,
       "lane": "push-qa",
       "branch": "agent/queue/push-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-integration",
@@ -5451,6 +5451,9 @@
         "scripts/live-qa-push.mjs",
         "scripts/liveQaPush.test.ts",
         ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "scripts/liveQaInbox.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "design/goal-ui/captures/push/**",
         "docs/qa/push-notifications.md",
         "docs/plans/PUSH-notifications.md",

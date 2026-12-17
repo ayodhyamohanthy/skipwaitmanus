@@ -105,10 +105,10 @@ describe.each(["referrer", "seeker"])("live QA %s journey mode", audience => {
 
 describe("live QA Meanwhile mode", () => {
   const start = LIVE_QA.indexOf("\n  meanwhile:\n");
-  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
+  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # PUSH-qa", start));
 
   it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
-    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile\]/);
+    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
     expect(LIVE_QA).toContain("inputs.mode != 'meanwhile'");
     expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'meanwhile'");
     expect(job).toContain("ref: ${{ github.ref }}");
@@ -124,6 +124,35 @@ describe("live QA Meanwhile mode", () => {
     expect(job).not.toMatch(/REVIEWER_(REFERRER|EMPLOYER)_PASSWORD/);
     expect(job).toContain("always() && hashFiles('live-qa/meanwhile/summary.json') != ''");
     expect(job).toContain("path: live-qa/meanwhile/");
+    expect(job).toContain("pnpm install --frozen-lockfile");
+    expect(job).toContain("pnpm exec playwright install --with-deps chromium");
+  });
+});
+
+describe("live QA push mode", () => {
+  const start = LIVE_QA.indexOf("\n  push-qa:\n");
+  const job = LIVE_QA.slice(start, LIVE_QA.indexOf("\n  # QA-slow-network", start));
+
+  it("is isolated from scheduled navigation and requires an explicit manual dispatch", () => {
+    expect(LIVE_QA).toMatch(/options: \[navigate[^\]\n]*, meanwhile, push\]/);
+    expect(LIVE_QA).toContain("inputs.mode != 'push'");
+    expect(job).toContain("if: github.event_name == 'workflow_dispatch' && inputs.mode == 'push'");
+    expect(job).toContain("ref: ${{ github.ref }}");
+    expect(job).toMatch(/permissions:\n      contents: read\n    timeout-minutes:/);
+    expect(job).not.toMatch(/issues: write|qa-file-bugs|GH_TOKEN|schedule|workflow_run/);
+  });
+
+  it("masks both demo passwords, runs the push mode and always retains sanitized attempted-run evidence", () => {
+    const command = "pnpm exec tsx scripts/live-qa-push.mjs";
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$SEEKER")).toBeLessThan(job.indexOf(command));
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeGreaterThan(0);
+    expect(job.indexOf("::add-mask::$REFERRER")).toBeLessThan(job.indexOf(command));
+    expect(job).toContain("REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}");
+    expect(job).toContain("REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}");
+    expect(job).not.toMatch(/REVIEWER_EMPLOYER_PASSWORD/);
+    expect(job).toContain("always() && hashFiles('live-qa/push/summary.json') != ''");
+    expect(job).toContain("path: live-qa/push/");
     expect(job).toContain("pnpm install --frozen-lockfile");
     expect(job).toContain("pnpm exec playwright install --with-deps chromium");
   });
