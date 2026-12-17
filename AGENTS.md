@@ -709,7 +709,7 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
-## Saved job search alerts API (D-455, ALERTS-backend; off)
+## Saved job search alerts API (D-455, ALERTS-referrer-joins; released)
 
 `server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
 `/api/seeker-job-alerts` CRUD envelope (`GET`, `POST`, `PATCH /:id`, `DELETE /:id`) and the
@@ -718,10 +718,11 @@ HMAC token signed with `JWT_SECRET`). `server/seekerJobAlertsSweep.ts` is the ho
 `seeker-alerts-digest` job: at most one combined email per canonical person per UTC day
 (unique `seekerAlertDigestReceipts(canonicalPersonId, utcDay)` receipt, own-employer domains
 excluded across all aliases, up to 10 open verified-catalog jobs matching saved searches,
-uncertain-send leases never resent the same day). Every route answers 404 and the sweep does
-nothing while `ALERTS_DIGEST_ENABLED` is false; erasure removes both alert tables and their
-idempotency records; `server/emailDelivery.ts` accepts optional provider headers
-(`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
+uncertain-send leases never resent the same day). Released by `ALERTS-referrer-joins`
+(`ALERTS_DIGEST_ENABLED = true` in `shared/seekerJobAlerts.ts`); false is the one-line rollback
+under which every route answers 404 and the sweep does nothing. Erasure removes both alert
+tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
+headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
@@ -748,7 +749,7 @@ switch stays false.
 
 ## ATS receipt proof (D-179/D-475)
 
-`ATS_RECEIPT_PROOF_ENABLED=false` (shared/atsReferralProof.ts) keeps the candidate-uploaded receipt path dark until `ATS-CONFIRM-release`. `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
+`ATS_RECEIPT_PROOF_ENABLED=true` (shared/atsReferralProof.ts) has released the candidate-uploaded receipt path (`ATS-CONFIRM-release`, Dec 17 2026; `false` is the one-line rollback that makes the routes answer 404 and hides the badge). `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
 
 ## Program registrations (moved)
 

@@ -41,6 +41,14 @@ describe("route tables agree with the screens the app renders", () => {
       expect(appRoutes, `${pattern} is served by the middleware but not routed in App.tsx`).toContain(pattern);
     }
   });
+
+  it("serves the token request-share landing without listing it for indexing", () => {
+    expect(appRoutes).toContain("/request-share/:token");
+    expect(KNOWN_ROUTE_PATTERNS).toContain("/request-share/:token");
+    expect(isKnownRoute(`/request-share/${"A".repeat(43)}`)).toBe(true);
+    expect(JSON.stringify(PUBLIC_ROUTES)).not.toContain("request-share");
+    expect(JSON.stringify(STATIC_ROUTES)).not.toContain("request-share");
+  });
 });
 
 describe("isKnownRoute answers the way the status rule needs", () => {

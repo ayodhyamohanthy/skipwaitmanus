@@ -82,7 +82,7 @@ export function PitchBuilder({ reasons, onReasonChange, companyName, roleTitle, 
     <section aria-label="Pitch builder" data-testid="pitch-builder" className="grid gap-3 border-t border-g-hairline pt-4">
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <div className="grid gap-1.5">
-          <p role="status" aria-live="polite" className="text-g-label text-g-ink">
+          <p aria-live="polite" className="text-g-label text-g-ink">
             Peer-level readiness: <GoalNum>{readiness.score}</GoalNum>/<GoalNum>{readiness.maxScore}</GoalNum> strong signals
           </p>
           <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-g-meta text-g-ink-3">
