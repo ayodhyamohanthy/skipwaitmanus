@@ -843,6 +843,41 @@ export const reachCollectionDays = mysqlTable("reachCollectionDays", {
   startedAt: datetime("startedAt", { fsp: 3 }).notNull(),
 }, table => [primaryKey({ name: "reach_collection_days_pk", columns: [table.dayUtc] })]);
 
+// REACH-invite-migration (0164, D-532): private weekly invitation-arrival telemetry. One arrival per
+// canonical person (the primary key is the dedupe key; the first arrival wins), plus one optional
+// coverage marker per channel. Channel/role/evidence are ASCII binary so case variants cannot split a
+// count. No email, IP, query, token, free text or invitation reference column exists.
+const reachInviteChannelKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const reachInviteRoleKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin",
+});
+export const reachInviteArrivals = mysqlTable("reachInviteArrivals", {
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  channel: reachInviteChannelKey("channel").notNull(),
+  role: reachInviteRoleKey("role").notNull(),
+  roleEvidence: reachInviteChannelKey("roleEvidence").notNull(),
+  arrivedAt: datetime("arrivedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_invite_arrivals_pk", columns: [table.canonicalPersonId] }),
+  index("reach_invite_arrivals_channel_arrived_idx").on(table.channel, table.arrivedAt),
+  index("reach_invite_arrivals_arrived_person_idx").on(table.arrivedAt, table.canonicalPersonId),
+  foreignKey({ name: "reach_invite_arrivals_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] })
+    .onDelete("cascade").onUpdate("restrict"),
+  check("reach_invite_arrivals_person_ck", sql`canonicalPersonId > 0`),
+  check("reach_invite_arrivals_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+  check("reach_invite_arrivals_identity_ck", sql`(channel = 'company_coverage_invite' AND role = 'referrer' AND roleEvidence = 'verified_work_email')
+    OR (channel = 'personal_referral_invite' AND role = 'seeker' AND roleEvidence = 'verified_primary_email')`),
+]);
+export const reachInviteChannelCoverage = mysqlTable("reachInviteChannelCoverage", {
+  channel: reachInviteChannelKey("channel").notNull(),
+  coveredFrom: datetime("coveredFrom", { fsp: 3 }),
+}, table => [
+  primaryKey({ name: "reach_invite_channel_coverage_pk", columns: [table.channel] }),
+  check("reach_invite_channel_coverage_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+]);
+
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and
 // the row is the idempotent run record. The app writes every timestamp from
