@@ -3535,7 +3535,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery",
       "branch": "agent/queue/privacy-erasure-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [
         "PRIVACY-erasure-recovery-migration"
