@@ -1677,7 +1677,7 @@
       "tier": 2,
       "lane": "jobs-filters-more",
       "branch": "agent/queue/jobs-filters-more",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "JOBS-search-scale",
