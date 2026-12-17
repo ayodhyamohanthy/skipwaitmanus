@@ -23119,6 +23119,53 @@
       ],
       "note": "CTO ruling D-541 (D-434/D-447), the API twin of DEPLOY-web-catch-up (D-388). On Dec 17 Deploy API runs 49976961846 (6f47cb907) and 49981995052 (9791fb5e9) were refused because a later push cancelled their CI; the newer commits matched no API path, so no deploy followed and D-212 light 4 stayed red, holding every landing, until manual dispatches 49980532997 and 49984359988. Every Deploy API gate unchanged; the dispatch passes no inputs (never reset_reviewer_passwords); never overrides a rollback; deploy-api.yml is not edited. Lands on green required CI (D-370).",
       "epic": "D-212"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-speed-dec17.md",
+      "syncedTo": "D-542",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-542",
+      "id": "PICKER-no-catchup-update",
+      "title": "Stop the picker restarting green pull requests' CI just because they are behind main, now that the up-to-date rule is off",
+      "lane": "picker-no-catchup-update",
+      "branch": "agent/queue/picker-no-catchup-update",
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/autoLand.test.ts",
+        "AGENTS.md",
+        "docs/plans/CI-speed-dec17.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. autoLand updates every behind pull request on every claim from every session; with D-542 (1) that only restarts CI. Never update for behind alone; keep auto-merge, the dirty-conflict report and every other qualification. Red-first test in scripts/autoLand.test.ts."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-speed-dec17.md",
+      "syncedTo": "D-542",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-542",
+      "id": "CI-docs-light",
+      "title": "Docs- and queue-only pull requests run typecheck and the script tests instead of the full suite, behind a fail-closed allow-list",
+      "lane": "ci-docs-light",
+      "branch": "agent/queue/ci-docs-light",
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/CI-speed-dec17.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. Keep every classifyCiChange guarantee (pinned merge-base diff, two agreeing reads, default-branch base) and add an allow-list: any file outside docs/**, *.md and docs/plans/assignments.json runs the full suite; anything unreadable runs the full suite. Red-first tests for each case."
     }
   ]
 }
