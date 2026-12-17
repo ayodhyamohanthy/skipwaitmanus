@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { AlertTriangle, ArrowRight, CreditCard, RefreshCw, SearchX, Signal, WifiOff, Download, Share, X, Bell } from "lucide-react";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See how skipwait.me behaves when things go wrong." } as const;
 
@@ -9,6 +10,7 @@ const APP_STATES = ["Install (Android)", "Install (iPhone)", "Push permission", 
 type AppState = (typeof APP_STATES)[number];
 
 export default function GoalAppStates() {
+  useGoalPageTitle("appStates");
   const [view, setView] = useState<{ state: AppState; run: number }>({ state: "Install (Android)", run: 0 });
   const show = (state: AppState) => setView(current => ({ state, run: current.run + 1 }));
   return (

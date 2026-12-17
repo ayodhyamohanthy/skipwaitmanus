@@ -16,12 +16,14 @@ import type { ReviewQueuePayment, ReviewSubmitResult } from "./GoalPaymentReview
 import { AdminMoneyGoalFrame, AdminMoneyHeading } from "./AdminMoneyGoalFrame";
 import { MONEY_GOAL_LINE } from "./adminMoneyCopy";
 import GoalPaymentReviewRow from "./GoalPaymentReviewRow";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: MONEY_GOAL_LINE } as const;
 
 type ReviewPayment = { id: number; provider: string; providerHostedPageId: string | null; checkoutIntentId: string | null; userId: number; role: "job_seeker" | "referrer"; tokenCount: number; amount: number; currency: string; reconciliationReason: string | null; createdAt: string | Date; userEmail: string | null; status?: "credited" | "refunded" | "requires_review" };
 
 export default function GoalAdminPayments() {
+  useGoalPageTitle("adminPayments");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [payments, setPayments] = useState<ReviewQueuePayment[]>([]);
   const [recent, setRecent] = useState<ReviewPayment[]>([]);

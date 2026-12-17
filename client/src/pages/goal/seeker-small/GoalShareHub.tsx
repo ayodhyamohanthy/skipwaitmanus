@@ -10,6 +10,7 @@ import { captureClientError } from "@/lib/sentry";
 import { trackClarityEvent } from "@/lib/clarity";
 import { SUPPLY_REWARD_V2_ENABLED, SUPPLY_REWARD_RULES, supplyRewardSummarySchema } from "@shared/supplyReward";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const SUPPLY_SUMMARY_FAILED = "We could not load your referral rewards. Try again.";
 const supplyNumberFormat = new Intl.NumberFormat();
@@ -71,6 +72,7 @@ function SupplyRewardSummary({ userId }: { userId: string }) {
 function open(url: string) { window.open(url, "_blank", "noopener,noreferrer"); }
 
 export default function GoalShareHub() {
+  useGoalPageTitle("shareHub");
   const { isSignedIn, userId } = useAuth();
   const [inviteCode, setInviteCode] = useState("");
   const [email, setEmail] = useState("");
