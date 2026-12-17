@@ -1259,6 +1259,42 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
 
+// OUTCOME-storage (0145, D-426): append-only private participant reports. Exact
+// migration schema; no runtime DDL. ASCII binary identifiers, app UTC time,
+// consent defaults false and checks mirror the locked DDL blueprint.
+const referralOutcomeAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
+  id: int("id").autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  acceptEventId: int("acceptEventId").notNull(),
+  reporterPersonId: int("reporterPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  reporterRole: mysqlEnum("reporterRole", ["seeker", "referrer"]).notNull(),
+  operationId: referralOutcomeAsciiChar("operationId", { length: 36 }).notNull(),
+  bodyHash: referralOutcomeAsciiChar("bodyHash", { length: 64 }).notNull(),
+  revision: int("revision").notNull(),
+  value: mysqlEnum("value", ["referred", "interview", "offer", "hired", "no_news"]),
+  shareWithPartner: boolean("shareWithPartner").default(false).notNull(),
+  includeInCompanyCounts: boolean("includeInCompanyCounts").default(false).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("outcome_operation_uq").on(table.reporterPersonId, table.operationId),
+  uniqueIndex("outcome_revision_uq").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.revision),
+  index("outcome_latest_idx").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.id),
+  index("outcome_accept_idx").on(table.acceptEventId),
+  index("outcome_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "outcome_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_accept_fk", columns: [table.acceptEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_person_fk", columns: [table.reporterPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("cascade"),
+  check("outcome_revision_ck", sql`revision > 0`),
+  check("outcome_flags_ck", sql`shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)`),
+  check("outcome_removal_ck", sql`value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)`),
+  check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
+]);
+
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
