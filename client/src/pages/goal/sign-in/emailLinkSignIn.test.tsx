@@ -232,6 +232,8 @@ describe("D-406 seeker email sign-in", () => {
     expect(screen.getByTestId("seeker-email-code").textContent).toContain("asha@gmail.com");
     fireEvent.change(codeInput, { target: { value: "48 29 13" } });
     fireEvent.click(screen.getByRole("button", { name: "Sign in" }));
+    // D-494 on: the first sign-in offers the browser-saved password sheet; Not now continues to the destination.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/explore"));
     expect(calls).toEqual([
       { url: "/api/auth/workos/email-code/send", body: { email: "asha@gmail.com" } },
@@ -246,7 +248,7 @@ describe("D-406 seeker email sign-in", () => {
     fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText("Password")).toBeTruthy();
-    fireEvent.click(screen.getByRole("button", { name: "Email me a sign-in link instead" }));
+    fireEvent.click(screen.getByRole("button", { name: "Email me a code instead" }));
     expect(screen.getByRole("button", { name: "Email me a sign-in link" })).toBeTruthy();
   });
 
