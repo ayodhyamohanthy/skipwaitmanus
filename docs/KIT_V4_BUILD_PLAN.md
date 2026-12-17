@@ -491,6 +491,19 @@ the nine 0128 tables are unchanged. Real-MySQL 8.0.46 proof in `e2e/group-email-
 passes 5/5 locally (fresh apply, replay, 0128 preservation, exact shape, concurrent same-day race). Production
 apply, checksum, schema and readiness remain unverified.
 
+**0164 `reach_invite_arrivals`** — REACH-invite-migration (D-450 (5), D-532), `agent/queue/reach-invite-migration`, Dec 17 2026.
+`0164_reach_invite_arrivals.sql` adds two empty additive InnoDB/utf8mb4 tables with ASCII binary keys:
+`reachInviteArrivals` (one private canonical-person arrival event, primary key `canonicalPersonId` as the unique
+dedupe key, application-supplied `arrivedAt` DATETIME(3), channel/role/roleEvidence VARCHAR ASCII binary with paired
+CHECK, FK to `canonicalPeople` ON DELETE CASCADE, channel+arrivedAt and arrivedAt+person indexes for weekly counts and
+90-day retention) and `reachInviteChannelCoverage` (`channel` primary key, nullable `coveredFrom` coverage marker, no
+row/NULL means uncovered). No email, IP, query, token, free text, invitation metadata or per-person admin exposure;
+no backfill, emitter, runtime reader or switch; replay is `IF NOT EXISTS`. SHA-256
+`4e22224d9533896d38d8f8e76ff80f5ccf8ad0a3826ca9063050bc351a549a08`. Drizzle models and
+`server/schemaReconcile.ts` readiness match the migration; real-MySQL apply-twice proof in
+`e2e/reach-invite-migration.e2e.ts`. Production apply, checksum, schema/readiness and any runtime sender remain
+unverified.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
