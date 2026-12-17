@@ -1,7 +1,7 @@
 /**
  * Seeker Skippy routes (step 2, D-136..D-142). Off unless SKIPPIE_SEEKER_ENABLED=true
  * and even then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or the exact
- * value "all" for every signed-in account (D-444 convention, D-539). Daily caps are
+ * value "all" for every signed-in account (D-444 convention, D-540). Daily caps are
  * enforced server-side (D-138). Every turn is audited.
  */
 import type { Express, Request, Response } from "express";
@@ -104,7 +104,7 @@ export function registerSkippieSeekerRoutes(app: Express, deps: SkippieSeekerRou
     return identity;
   }
 
-  // SKIPPY-surface (D-539): signed-in screens ask whether this account can use Skippy before showing a
+  // SKIPPY-surface (D-540): signed-in screens ask whether this account can use Skippy before showing a
   // link (D-153 zero dead links). Never returns session, resumes or any private data.
   app.get("/api/skippie/access", async (req, res) => {
     res.set("Cache-Control", "private, no-store");
@@ -222,7 +222,7 @@ export function skippieSeekerAllowedIds(env: NodeJS.ProcessEnv = process.env): R
   return parseSkippieAllowedIds(env.SKIPPIE_SEEKER_USER_IDS);
 }
 
-/** D-444 convention (D-539): the switch plus the allow-list; the exact value "all" opens it to every signed-in account. */
+/** D-444 convention (D-540): the switch plus the allow-list; the exact value "all" opens it to every signed-in account. */
 export function skippieSeekerAllowed(userId: number, env: NodeJS.ProcessEnv = process.env): boolean {
   if (!Number.isInteger(userId) || userId <= 0) return false;
   if (parseSkippieAllowAll(env.SKIPPIE_SEEKER_USER_IDS)) return true;

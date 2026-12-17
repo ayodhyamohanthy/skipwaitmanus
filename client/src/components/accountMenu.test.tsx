@@ -16,7 +16,7 @@ vi.mock("@/_core/auth", () => ({
 
 // The server's verified-referrer verdict (GET /api/company-referrals/access) decides the referrer links.
 const ACCESS_PATH = "/api/company-referrals/access";
-// SKIPPY-surface (D-539): the seeker assistant entry shows only when the server reports access.
+// SKIPPY-surface (D-540): the seeker assistant entry shows only when the server reports access.
 const SKIPPY_ACCESS_PATH = "/api/skippie/access";
 const VERIFIED = { status: 200, body: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" } };
 const UNVERIFIED = { status: 200, body: { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } };

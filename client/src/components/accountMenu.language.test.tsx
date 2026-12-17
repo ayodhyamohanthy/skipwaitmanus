@@ -17,7 +17,7 @@ vi.mock("@/_core/auth", () => ({
 vi.mock("wouter", () => ({ useLocation: () => ["/requests", fixture.go] }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
-// SKIPPY-surface (D-539): the separate assistant availability read is not part of this language test.
+// SKIPPY-surface (D-540): the separate assistant availability read is not part of this language test.
 vi.mock("@/lib/skippyAccess", () => ({ useSkippyAvailable: () => false }));
 
 import { AccountMenu } from "./AccountMenu";

@@ -128,7 +128,7 @@ describe("skippieSeekerAllowedIds", () => {
   });
 });
 
-describe("seeker Skippy routes: access availability (SKIPPY-surface, D-539)", () => {
+describe("seeker Skippy routes: access availability (SKIPPY-surface, D-540)", () => {
   it("reports availability for the signed-in account with private, no-store caching", async () => {
     const { app } = setup({ allowed: "all", userId: 9911 });
     const res = await request(app).get("/api/skippie/access");

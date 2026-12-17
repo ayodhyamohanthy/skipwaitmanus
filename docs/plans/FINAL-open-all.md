@@ -27,7 +27,7 @@ QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-
 
 | Feature | Code state | Switch | Row that finishes it |
 |---|---|---|---|
-| Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-539); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |
+| Skippy (seeker assistant) | built and live | `SKIPPIE_SEEKER_ENABLED=true`, `SKIPPIE_SEEKER_USER_IDS=all` (released, D-540); `AI_MODEL=gpt-5.4-mini` | `SKIPPY-surface` |
 | Agent access (seeker agents, MCP) | built (D-178 portal, D-048-p3-agents, AGENT-PUBLIC-mcp done) | `SKIPPIE_AGENT_ENABLED` unset | `AGENT-release`, then `AGENT-PAY-contracts` … `AGENT-PAY-release` |
 | Employer tools (talent, intro, billing view, sponsorship) | built and live | on | `QA-final-employer` (never tested end to end) |
 | Publishing an opening (`/post-opportunity`) | built and live (D-048-p3-post, R4) | on | `QA-final-employer` |

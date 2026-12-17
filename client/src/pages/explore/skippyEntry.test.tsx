@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// SKIPPY-surface (D-539): the seeker screens link Skippy only when the server says the signed-in
+// SKIPPY-surface (D-540): the seeker screens link Skippy only when the server says the signed-in
 // account can use it (D-153 zero dead links); a failed check, 404 or signed-out visitor sees nothing.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
@@ -31,7 +31,7 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("SkippyEntry (SKIPPY-surface, D-539)", () => {
+describe("SkippyEntry (SKIPPY-surface, D-540)", () => {
   it("shows one real /skippy link when the server says the signed-in account has assistant access", async () => {
     renderEntry();
     const link = await screen.findByRole("link", { name: "Get help from Skippy" });

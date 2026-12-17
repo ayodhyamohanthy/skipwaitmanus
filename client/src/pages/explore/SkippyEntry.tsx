@@ -1,4 +1,4 @@
-// SKIPPY-surface (D-539): the seeker's entry into Skippy from a main screen. It renders
+// SKIPPY-surface (D-540): the seeker's entry into Skippy from a main screen. It renders
 // only when the signed-in server says the account can use Skippy (D-153 zero dead links),
 // and its sentence says what Skippy does and what it never does (D-153, D-323).
 import { Link } from "wouter";

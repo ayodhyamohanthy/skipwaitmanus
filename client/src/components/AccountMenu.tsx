@@ -89,7 +89,7 @@ function ReferrerMenuItems() {
 }
 
 /**
- * SKIPPY-surface (D-539): the seeker assistant entry, shown only when the server says this account
+ * SKIPPY-surface (D-540): the seeker assistant entry, shown only when the server says this account
  * can use Skippy (D-153 zero dead links). Rendered inside the open menu only, so the check runs
  * when the menu opens (cached per account), not on every page that shows the menu.
  */

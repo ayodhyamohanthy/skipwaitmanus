@@ -1,4 +1,4 @@
-// SKIPPY-surface (D-539): one availability read for every seeker-screen Skippy entry.
+// SKIPPY-surface (D-540): one availability read for every seeker-screen Skippy entry.
 // The server answers GET /api/skippie/access from the switch and allow-list; anything other
 // than a clean { available: true } fails closed so a screen never shows a dead link (D-153).
 import { useQuery } from "@tanstack/react-query";

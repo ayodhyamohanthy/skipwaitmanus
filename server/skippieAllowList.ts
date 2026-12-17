@@ -4,7 +4,7 @@ export function parseSkippieAllowedIds(value: string | undefined): ReadonlySet<n
 }
 
 /**
- * D-444 convention (D-539 for seeker Skippy): the exact value "all" opens an allow-list to every
+ * D-444 convention (D-540 for seeker Skippy): the exact value "all" opens an allow-list to every
  * account. Strict like the switch: any other value is an id list, and blank allows nobody.
  */
 export const SKIPPIE_ALLOW_ALL = "all";

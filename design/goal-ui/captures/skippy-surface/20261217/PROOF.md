@@ -1,6 +1,6 @@
 # SKIPPY-surface sandbox proof (2026-12-17)
 
-Session: `ZCode · b980`. Branch: `agent/queue/skippy-surface`. Packet: `docs/plans/FIRSTVISIT-fixes.md` §2.29 (D-539).
+Session: `ZCode · b980`. Branch: `agent/queue/skippy-surface`. Packet: `docs/plans/FIRSTVISIT-fixes.md` §2.29 (D-540).
 
 Switches: `SKIPPIE_SEEKER_ENABLED="true"` and `SKIPPIE_SEEKER_USER_IDS="all"` in `wrangler.jsonc` vars; `.env.example` keeps both blank; setting the switch false or removing it is the rollback. Pinned red-first in `server/configContract.test.ts` (failed before the flip, passed after).
 

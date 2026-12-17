@@ -63,7 +63,7 @@ it("company claim release turns both production switches on and keeps the local 
   expect(workerPassthroughKeys()).not.toContain("VITE_COMPANY_CLAIM");
 });
 
-// SKIPPY-surface (D-539, D-481): production opens the seeker assistant to every signed-in account through
+// SKIPPY-surface (D-540, D-481): production opens the seeker assistant to every signed-in account through
 // the reviewed release-time path, wrangler.jsonc `vars` (the switch plus the exact "all" allow-all value,
 // D-444 convention). .env.example stays blank so a fresh clone is off; setting the switch back is the rollback.
 it("seeker Skippy release opens the assistant to every signed-in account and keeps local defaults off", () => {
