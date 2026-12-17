@@ -812,8 +812,20 @@ Focused proof: 7 files / 138 tests pass (`shared/supplyReward.test.ts`,
 `shared/planFamily.test.ts`, `server/supplyRewardMigration.test.ts`,
 `server/supplyReward.test.ts`, `server/bandedSpend.test.ts`,
 `client/src/pages/goal/seeker-small/shareHubGoal.test.tsx`,
-`client/src/pages/shareHub.test.tsx`); `pnpm exec tsc --noEmit --incremental
-false` exits 0.
+`client/src/pages/shareHub.test.tsx`); the D-055 legacy coverage test
+(`server/db.referrerAcceptReward.test.ts`, outside this row's owns where the
+Claude takeover holds full edit rights, D-359) keeps its 1-credit rollback
+assertions through the switch seam (`SUPPLY_REWARD_V2_ENABLED = false`; 4
+tests pass). `pnpm exec tsc --noEmit --incremental false` exits 0; `pnpm build`
+passes; token audit OK (604 files / 256 approved tokens); migration lint and
+deploy-trigger checks pass. Full local `LANG=en_US.UTF-8 pnpm vitest run
+--maxWorkers=2`: 21,408 tests passed, 59 skipped, 6 failed across 1,331 passed
+files. Three are this Mac's `/var` vs `/private/var` and temp-hook baseline
+(`scripts/branchHygiene.test.ts`, `scripts/syncClone.test.ts`,
+`scripts/syncTidy.test.ts`); three (`server/plansCatalogRoutes.test.ts`,
+`server/scheduledJobsRoutes.test.ts`,
+`server/documentChecks/uploadRoutes.test.ts`) passed again in isolation (4
+files / 62 tests) after the run. Exact-head required CI remains the authority.
 
 Composed real-MySQL proof: `e2e/supply-reward.e2e.ts` (new) builds a throwaway
 database from the migrated local CI database's table structures and calls the
