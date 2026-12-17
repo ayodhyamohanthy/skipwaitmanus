@@ -7497,7 +7497,7 @@
       "tier": 1,
       "lane": "share-ui",
       "branch": "agent/queue/share-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-api"
