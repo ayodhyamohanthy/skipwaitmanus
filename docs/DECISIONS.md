@@ -3317,3 +3317,18 @@ permission, money, identity, sign-in, legal or spending change. Loops L1/L6.
 `FEEDBACK-api` takeover `GPT-6.1 Sol · e063` ([`6067a0af8`](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/6067a0af8)) checked D-472–D-478 and the December 7 rulings against main `636ccfc982`, integrated as `4aea88672`. The validated step adds only `server/feedbackSession.ts` and strict shared bootstrap/upload/admin result contracts: a signed random seven-day nonce and request-specific digest without account/email/IP input. `LANG=en_US.UTF-8 pnpm vitest run server/feedbackSession.test.ts shared/feedback.test.ts --maxWorkers=1` passed 2 files / 130 tests (47 session + 83 shared); `git diff --check` passed. The [packet](plans/FEEDBACK-give-feedback.md#7-feedback-api-execution-receipt-2026-12-07) records red-first evidence and the separate production 0140 receipt. `GIVE_FEEDBACK_ENABLED=false`; no route is mounted by this step. Routes, private R2, admin/consent/erasure integration, composed journeys and live acceptance remain UNVERIFIED. This executes D-472; no new owner decision or activation.
 
 The following unmounted persistence checkpoint adds consent-aware submission, canonical-person caps, one-use upload consumption and immutable historical triage receipts. Focused real-MySQL runs passed 45 submission and 42 status tests, including seven database cases in each; the packet retains failing-test and rollback/concurrency evidence. Route authorization, private R2, erasure/client composition and release proof remain separate. No product, identity method, money, schema, legal text or activation changes.
+
+## December 17 invitation-arrival contract execution (D-450 (5), D-532)
+
+`REACH-invite-contracts` (DeepSeek V4.1 Flash · 6b25) locks the D-532 weekly invitation-arrival contracts that the
+`REACH-dashboard` release row must show: `shared/reachInvites.ts` defines the canonical-person arrival event
+(authoritative app-supplied arrival time, invitation channel, role and role evidence, deduplicated at the canonical
+person), per-channel coverage with a stated start, and the strict weekly report with its `ok`/`partial`/`unavailable`
+states where an uncovered channel's count is null and unavailable is never a zero. `shared/reach.ts` adds the
+optional `invitationArrivals` block bound to the report's exact week, and `server/reachRoutes.ts` wires the honest
+unavailable placeholder with both channels uncovered into `buildReachReport`; no invitation evidence exists yet, so
+the report says unavailable with its stated coverage instead of zero. Red-first contract tests reject extra
+identity, query, hash and IP fields, unsafe counts, wrong week boundaries, missing, duplicate or reordered channels
+and any zero-for-incomplete coverage; valid shapes and the unavailable placeholder round-trip. Contracts and
+placeholder only: no emitter, storage, migration, switch, UI or legal-text change; `REACH_TELEMETRY_ENABLED` stays
+false and the downstream migration/backend/UI rows remain unchanged. Growth loop L1.
