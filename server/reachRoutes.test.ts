@@ -384,6 +384,14 @@ describe("GET /api/admin/reach", () => {
     expect(report.dailySignedInSearchers).toEqual([
       { dayUtc: "2026-11-30", count: 2 }, { dayUtc: "2026-12-01", count: null }, { dayUtc: "2026-12-02", count: null }, { dayUtc: "2026-12-03", count: 0 },
     ]);
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "unavailable",
+      channels: [
+        { channel: "company_coverage_invite", covered: false, coveredFrom: null },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
     expect(report.topCompaniesWithoutReferrers.map(company => [company.companyKey, company.resolvedSearches])).toEqual([["directory:globex", 3], ["discovered:umbrella.com", 1]]);
     expect(JSON.stringify(report)).not.toMatch(/searcherHash|hashKeyEpoch|[a-f0-9]{64}/);
   });
@@ -412,6 +420,12 @@ describe("GET /api/admin/reach", () => {
     const report = reachReportSchema.parse((await request(h.app).get("/api/admin/reach").set("x-test-user", "admin")).body);
     expect(report).toMatchObject({ resolvedSearches: 0, reach: null, reachLowerBound: null, reachUpperBound: null, collectionStartedAt: null, outreachState: "ok", topCompaniesWithoutReferrers: [] });
     expect(report.dailySignedInSearchers.every(day => day.count === null)).toBe(true);
+    // Incomplete invitation attribution is unavailable with stated coverage, never an invented zero.
+    expect(report.invitationArrivals).toMatchObject({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-03T10:15:30.000Z", state: "unavailable",
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
+    expect(report.invitationArrivals?.channels.every(channel => !channel.covered && channel.coveredFrom === null)).toBe(true);
     expect(h.directoryReads).not.toHaveBeenCalled();
   });
 
@@ -446,6 +460,19 @@ describe("GET /api/admin/reach", () => {
 });
 
 describe("buildReachReport", () => {
+  it("places the unavailable invitation-arrival placeholder on the exact reported week, even with no collection", () => {
+    const now = new Date("2026-12-10T12:00:00.000Z");
+    const report = buildReachReport({ now, weekStart: "2026-11-30", outreach: { state: "ok", companies: [] }, rows: rows() });
+    expect(report.invitationArrivals).toEqual({
+      weekStart: "2026-11-30", weekEndExclusive: "2026-12-07T00:00:00.000Z", state: "unavailable",
+      channels: [
+        { channel: "company_coverage_invite", covered: false, coveredFrom: null },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    });
+    expect(reachReportSchema.safeParse(report).success).toBe(true);
+  });
   it("never counts distinct searchers on a day older than the eight-day witness window", () => {
     const now = new Date("2026-12-10T12:00:00.000Z");
     const report = buildReachReport({ now, weekStart: "2026-11-30", outreach: { state: "ok", companies: [] }, rows: rows() });
