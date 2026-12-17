@@ -112,6 +112,14 @@ const AUDITED: AuditEntry[] = [
   // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
   // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
   { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
+  // GIVING-card (D-557): the opt-in public giving card, owner settings, public fetch and LinkedIn
+  // line; goal primitives and goal tokens only, no kit/ui imports; mounted by the moved link,
+  // profile, conversation and referrer-impact pages.
+  { file: "components/giving-card/index.ts", kind: "behavior-only", reason: "GIVING-card barrel exports only, no JSX or className" },
+  { file: "components/giving-card/GivingCard.tsx", kind: "goal-styled", reason: "GIVING-card public card: goal tokens only, every count labelled verified or reported, never ranked" },
+  { file: "components/giving-card/GivingCardPublic.tsx", kind: "goal-styled", reason: "GIVING-card read-only public fetch and beside-name wrapper: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/giving-card/GivingCardSettings.tsx", kind: "goal-styled", reason: "GIVING-card owner opt-in controls and preview: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/giving-card/GivingCardShareLine.tsx", kind: "goal-styled", reason: "GIVING-card LinkedIn share line and copy action: GoalButton and goal tokens only, no kit/ui imports" },
 ];
 
 type Read = (file: string) => string | null;

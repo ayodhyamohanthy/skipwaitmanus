@@ -118,6 +118,12 @@ MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
 // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
 // mounted only by the claimed review card.
 MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// GIVING-card (D-557): the opt-in public giving card, owner settings and share line, new and
+// goal-native (Goal primitives and goal tokens only), mounted by the moved link, profile,
+// conversation and referrer-impact pages.
+MOVED_SURFACES.add("components/giving-card/GivingCardPublic.tsx");
+MOVED_SURFACES.add("components/giving-card/GivingCardSettings.tsx");
+MOVED_SURFACES.add("components/giving-card/GivingCardShareLine.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

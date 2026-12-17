@@ -1,4 +1,5 @@
 // GIVING-card (D-557): the opt-in public giving card routes, privacy and cross-user tests.
+import { readFileSync } from "node:fs";
 import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -11,6 +12,7 @@ import {
   composeGivingCardFacts, referredRequestsForGivingCard, registerGivingCardRoutes,
   type GivingCardOutcomeRow, type GivingCardRouteDeps, type GivingCardRequestRow,
 } from "./givingCardRoutes";
+import { DESIRED_COLUMNS } from "./schemaReconcile";
 
 const NOW = new Date("2026-12-18T10:00:00.000Z");
 const CARD: GivingCard = {
@@ -78,6 +80,17 @@ describe("giving card composition (D-557)", () => {
     });
     const card = buildGivingCard(facts, NOW);
     expect(card.counts.referred).toEqual({ total: 1, verified: 1, reported: 0 });
+  });
+});
+
+describe("giving card schema (0167, D-557)", () => {
+  it("adds four guarded accountPreferences columns mirrored in schemaReconcile", () => {
+    const sql = readFileSync(new URL("../drizzle/deploy/0167_add_giving_card_preferences.sql", import.meta.url), "utf8");
+    for (const column of ["givingCardEnabled", "givingCardShowOnLink", "givingCardShowOnLinkedIn", "givingCardShowBesideName"]) {
+      expect(sql).toContain(`ADD COLUMN \`${column}\``);
+      expect(DESIRED_COLUMNS).toContainEqual(expect.objectContaining({ table: "accountPreferences", column }));
+    }
+    expect(sql).toContain("information_schema.COLUMNS");
   });
 });
 
