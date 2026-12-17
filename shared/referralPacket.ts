@@ -3,8 +3,8 @@ import { isPostApprovalReferralStatus, referralStatuses } from "./referral";
 import { readStoredVouchBasis, VOUCH_QUESTION, vouchFormAnswer } from "./referralVouch";
 import { referralContactSchema } from "./referrerAskView";
 
-/** REFER-packet (D-456): a source switch, kept off until its release acceptance. */
-export const REFERRAL_PACKET_ENABLED = false;
+/** REFER-packet (D-456): released by REFER-packet-release (D-497); false is the one-line rollback. */
+export const REFERRAL_PACKET_ENABLED = true;
 
 const sourceSchema = z.object({
   id: z.number().int().positive(),

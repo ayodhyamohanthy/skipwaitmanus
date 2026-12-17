@@ -30,12 +30,14 @@ import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import { AskContactFields, type AskContactState } from "@/components/ask/AskContactFields";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
 import { JobLinkFromPosting } from "./JobLinkFromPosting";
 import { ReasonsCoach } from "./ReasonsCoach";
 import { SentInviteOffer } from "./SentInviteOffer";
+import { WarmFirstSection } from "@/components/warm-first/WarmFirstSection";
 
 export type AskResume = { name: string } | null;
 export type AskSentView = {
@@ -234,6 +236,9 @@ export function AskDrawer(props: AskDrawerProps) {
             {!props.signedIn ? <p className="text-pretty text-g-meta text-g-ink">You’ll sign in before it’s sent. We keep your link and reasons.</p> : null}
           </div>
 
+          {/* WARM-first-routing (D-553): people you already know at this company come before strangers. */}
+          {company ? <WarmFirstSection company={{ slug: company.slug, name: company.name, domains: company.domains }} variant="composer" roleTitle={props.jobSelection?.title ?? null} /> : null}
+
           {/* RULES-ask (D-517): a post's rules are the first step of the request, before any field or spend. */}
           {props.postRules && props.postRules.length > 0 ? (
             <PostRulesGate
@@ -366,6 +371,7 @@ export function AskDrawer(props: AskDrawerProps) {
             <ReasonsCoach reasons={props.reasons} signedIn={props.signedIn} companyName={props.company?.name} />
             <PitchBuilder reasons={props.reasons} onReasonChange={props.onReasonChange}
               companyName={props.company?.name} roleTitle={props.jobSelection?.title} />
+            <PitchCardPanel roleTitle={props.jobSelection?.title} signedIn={props.signedIn} onReasonChange={props.onReasonChange} />
           </fieldset>
 
           {props.contact ? <AskContactFields contact={props.contact} /> : null}

@@ -41,6 +41,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/start` | `pages/Onboarding` | `D-048-p3-start` | D-048-p3-start: todo |
 | `/request` | — | none: redirect to /ask | — |
 | `/requests` | `pages/MyRequests` | `D-048-p3-live-review-requests` | D-048-p3-live-review-requests: done |
+| `/radar` | `pages/goal/radar/GoalRadar` | `RADAR-seeker-home` | RADAR-seeker-home: goal-native from the start (D-552; `assertGoalPage` in `radar.test.tsx`); loading, signed-out, empty, error, offline and ready states |
 | `/verify` | `pages/Verify` | `D-048-p3-verify` | D-048-p3-verify: to be added by its lane packet |
 | `/ask` | `pages/Ask` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
 | `/explore` | `pages/Explore` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
@@ -84,7 +85,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/messages` | `pages/Messages` | `D-048-p3-messages` | D-048-p3-messages: to be added by its lane packet |
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
-| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) |
+| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) | WARM-sources (D-553, D-566): two more optional on-device CSV sources (college and past-employer lists) behind `WARM_SOURCES_ENABLED = false`, merged by company with honest source labels; `warmSources.test.tsx`.
 | `/circles` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: goal-native from the start, behind `REFERRAL_CIRCLES_ENABLED = false` (rollback: keep false); `assertGoalPage` in `circlesGoal.test.tsx` |
 | `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
 | `/drive/:driveSlug` | `pages/goal/drives/GoalReferralDrive` | `DRIVE-ui` | DRIVE-ui: goal-native from the start, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
@@ -181,6 +182,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `requests/BothRolesSheet.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state) | `MOBILE-both-prompt` (D-414) | New and goal-native, behind `BOTH_ROLES_PROMPT` (off); the work-email code only through the in-portal routes (D-057), never the referrer code login |
 | `requests/CompanyResponseTime.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (after the cost line), `/requests` (under a pending request) | `SEEKER-wait-ui` (D-438) | New and goal-native, behind `COMPANY_RESPONSE_TIME_ENABLED` (off): one quiet paragraph of answer-time context, never a control the send depends on |
 | `requests/OpenToReferralsPrompt.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state), `/settings` (Privacy) | `OPEN-seeker-optin` (D-425, D-471) | New and goal-native, behind `OPEN_TO_REFERRALS_ENABLED` (off): chooses companies and roles, previews the ceiling card, then explicit unticked consent; revocable at once |
+| `requests/InterestedInYou.tsx` | `/requests` (Interested in you tab) | `OPEN-interest-inbox` (D-425, D-480) | New, behind `OPEN_TO_REFERRALS_ENABLED` (off): lists open interests, shows the real quote before accept, requires the seeker's own unattached resume and note; goal tokens only |
 | `requests/PreAcceptQuestionPanel.tsx` | `/queue` and both sides of `/conversation` | `CLARIFY-ui` (D-475) | New and goal-native, behind `PRE_ACCEPT_QUESTION_ENABLED` (off): one anonymous question before acceptance and one reply; goal tokens only, no primary button |
 | `outcomes/OutcomePanel.tsx` | both sides of `/conversation` | `OUTCOME-ui` (D-426) | New and goal-native, behind `REFERRAL_OUTCOMES_ENABLED` (off): independent private reports with unchecked sharing, seeker-only public-count consent and one GoalSheet; goal tokens and Goal primitives only, no primary black commit |
 | `requests/AtsProofBadge.tsx` | both sides of `/conversation` | `ATS-CONFIRM-backend-ui` (D-179, D-475) | New and goal-native, behind `ATS_RECEIPT_PROOF_ENABLED` (off): truthful reported/confirmed ATS receipt provenance after actual reported submission, and the seeker's optional in-memory `.eml` upload; goal tokens only, no primary button |
@@ -202,6 +204,8 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 | `opportunities/PostRulesGate.tsx` | `/wall` and the company door composer (RULES-ask, D-517) | `RULES-ask` | Goal-native from the start: ticks per `check` rule, fields per `ask` rule, cost line on the same step, Request disabled until every rule is answered, Report rules link; goal tokens only, no kit/ui |
 | `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (on since `AUTOFILL-release`, D-497; rollback: false): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
+
+| `home/BestBets.tsx` | `/explore` (seeker home) and `/jobs` (under the results) | `MATCH-best-bets` / `MATCH-best-bets-release` (D-456, D-475, D-497, D-539) | New and goal-native, on since `MATCH-best-bets-release` (`BEST_BETS_ENABLED=true`; false is the rollback): up to ten open jobs ranked by fit then current referrer visibility; "Ask for a referral" to `/ask?jobUrl=`; loading, error/retry, zero-profile prompt, empty and offline-with-cache states; never implies a referral is likely |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
@@ -240,7 +244,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/PublicProfile.tsx`: `profile/PublicWorkGrid.tsx`
 - `pages/ReferralConversation.tsx`: `thread/ShareWinCard.tsx`, `thread/ThreadMain.tsx`
 - `pages/ReferDoor.tsx` (owner `REFER-door`, D-508 (2), D-511; goal-readable, fetch-free): `refer/PolicyCheck.tsx`, `refer/RequestArt.tsx`, `refer/MeritArt.tsx`, `refer/ReferDoorBand.tsx`
-- `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, built behind `REFERRAL_PACKET_ENABLED` off): `referrer/ReferralPacket.tsx`, beside Mark as referred; default-off and not enabled
+- `pages/conversation/ReferrerConversation.tsx` (row `REFER-packet`, released by `REFER-packet-release`: `REFERRAL_PACKET_ENABLED` true, false is the rollback): `referrer/ReferralPacket.tsx`, beside Mark as referred
 - `pages/ReferralRequest.tsx`: `SeekerCreditsCard.tsx`
 - `pages/Referrer.tsx`: `referrer/CapacitySettingsPanel.tsx`, `referrer/ClaimedReview.tsx`, `referrer/CoverageInviteBanner.tsx`, `referrer/ReferrerOverview.tsx`, `referrer/ReferrerSignInDialog.tsx`
 - `pages/ReferrerHome.tsx`: `referrer-home/HomeAside.tsx`, `referrer-home/ReferrerSampleRows.tsx`, `referrer-home/ShareImpactCard.tsx`, `referrer-home/WaitingAsks.tsx`
@@ -250,6 +254,10 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` off; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
+- `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
+- `pages/explore/CompanyJobs.tsx` and `pages/explore/AskDrawer.tsx` (row `WARM-first-routing`, D-553; goal-native warm-first block mounted above the verified-insider request): `warm-first/WarmFirstSection.tsx`, `warm-first/WarmConnectionsCheck.tsx`, `warm-first/CircleCoverage.tsx`, `warm-first/WarmMessageDraft.tsx`, `warm-first/WarmButton.tsx`
+- `components/referrer/ClaimedReview.tsx` (row `FIT-packet`, D-553; goal-native review facts): `referrer-review/FitPacket.tsx`
+- `pages/Ask.tsx` and `pages/explore/AskDrawer.tsx` (row `PITCH-card`, D-556; goal-native device-local pitch card beside the Why me reasons): `pitch-card/PitchCardPanel.tsx`, `pitch-card/PitchCardFields.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`

@@ -19,7 +19,6 @@ import {
   GoalEmptyState,
   GoalNextStep,
   GoalNum,
-  GoalSkeletonRows,
 } from "@/components/goal";
 import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
 import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
@@ -40,6 +39,7 @@ import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
+import { CompanyPageSkeleton } from "./explore/CompanyPageSkeleton";
 import { lazyWithReload as lazy } from "@/lib/lazyWithReload";
 import { useAuth } from "@/_core/auth";
 import { BONUS_PAGES } from "@/lib/flags";
@@ -105,17 +105,7 @@ function LegacyCompanyDoor() {
   }
   return (
     <GoalAppShell active="find" pageTitle="Find a referral">
-      <div data-skipwait-screen="explore-company-loading" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6" aria-busy="true">
-        <BackLink />
-        <div className="mt-8 flex items-center gap-3">
-          <span aria-hidden="true" className="size-12 animate-pulse rounded-g-tile bg-g-surface-hover motion-reduce:animate-none" />
-          <div className="grid gap-2">
-            <span aria-hidden="true" className="block h-3 w-40 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-            <span aria-hidden="true" className="block h-6 w-56 animate-pulse rounded bg-g-surface-hover motion-reduce:animate-none" />
-          </div>
-        </div>
-        <GoalSkeletonRows density="company" count={3} className="mt-8 px-0" />
-      </div>
+      <CompanyPageSkeleton />
     </GoalAppShell>
   );
 }
@@ -209,7 +199,8 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
               {company.initials}
             </span>
             <div className="min-w-0">
-              {company.functions.length > 0 ? <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p> : null}
+              {/* The row is always present at the meta line height so the title and page below do not move when directory details arrive. */}
+              <p data-testid="company-functions" className="min-h-5 truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
               <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
@@ -339,11 +330,12 @@ function CompanyOpenings({ slug, companyName, onAsk }: { slug: string; companyNa
   // live in the title/location text today - no invented seniority field).
   const needle = filter.trim().toLowerCase();
   const shown = needle ? posts.filter(post => post.roleTitle.toLowerCase().includes(needle) || (post.location ?? "").toLowerCase().includes(needle)) : posts;
-  if (!openings.isPending && !openings.isError && posts.length === 0) return null;
+  // No placeholder section while this optional read is pending: an empty answer must not
+  // collapse a reserved block and push the jobs section up (FIRSTVISIT-company-cls).
+  if (!openings.data && !openings.isError) return null;
+  if (!openings.isError && posts.length === 0) return null;
   let body: ReactNode;
-  if (openings.isPending) {
-    body = <GoalSkeletonRows density="company" count={2} className="mt-3 px-0" />;
-  } else if (openings.isError) {
+  if (openings.isError) {
     body = (
       <div role="alert" className="mt-3">
         <p className="text-g-label text-g-ink">We couldn’t load open roles.</p>
