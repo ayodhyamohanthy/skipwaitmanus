@@ -24,6 +24,16 @@ platform and raise bugs ... instead of users signing and never coming back".
   rejects `Fixes`/`Closes`/`Resolves` links in the PR body or commits and refuses an unreadable, closed or mismatched
   issue. A merge leaves the issue open and awaiting later matching QA; only that QA may close it or re-dispatch the
   same issue after a matching post-fix failure.
+- **Superseded carriers and fresh rounds (D-548, PICKER-superseded-bug-pr).** A pull request closed as superseded
+  (or whose body, closing note or row report records `Superseded ...`, e.g. `Superseded: PR #2877 ...`) is closed for
+  good: auto-land never selects it and never enables auto-merge on it, a closed-and-reopened pull request is never
+  auto-merged, and the picker never reopens or pushes to the old branch. A bug-issue fix counts as landed through
+  another branch's merged PR only when that PR names the issue or the issue's own superseded note names it; an open
+  superseded PR is never shown as the row's carrier, and the board prints the PR's real state (`open`, `closed`,
+  `closed/reopened`), never the session's report text. When the QA filer's newest comment is `Still failing in ...`
+  and its release descends from that merged fix on the side the fix changed, the issue is re-offered only on the fresh
+  round branch `agent/bug/<n>-r<k>-<slug>` (k = earlier landed `-r` rounds plus one). Pre-fix, unreadable or
+  ambiguous evidence keeps the issue done and awaiting QA.
 - `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
   issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
   assignment registry.

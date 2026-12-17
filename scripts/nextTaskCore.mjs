@@ -172,9 +172,10 @@ const issueSlug = title => String(title ?? "issue")
   .normalize("NFKD").replace(/[^\x00-\x7F]/g, "")
   .toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "issue";
 
-export function bugIssueBranch(issue) {
+export function bugIssueBranch(issue, { round = null } = {}) {
   if (!Number.isSafeInteger(issue?.number) || issue.number < 1) throw new TypeError("bug issue number is required");
-  return `agent/bug/${issue.number}-${issueSlug(issue.title)}`;
+  if (round !== null && round !== undefined && (!Number.isSafeInteger(round) || round < 1)) throw new TypeError("bug issue round must be a positive integer");
+  return `agent/bug/${issue.number}${round === null || round === undefined ? "" : `-r${round}`}-${issueSlug(issue.title)}`;
 }
 
 /** Static CI consumers can recognize a claimed issue branch before fetching the live issue body. */
@@ -199,7 +200,7 @@ export function bugIssueTaskFromBranch(branch) {
 }
 
 /** Convert a fetched issue into the normal task shape consumed by buildView and claim(). */
-export function bugIssueTask(issue) {
+export function bugIssueTask(issue, { round = null } = {}) {
   const eligibility = eligibleBugIssue(issue);
   if (!eligibility) return null;
   return {
@@ -209,7 +210,8 @@ export function bugIssueTask(issue) {
     packet: BUG_ISSUE_PACKET,
     tier: 2,
     lane: `${BUG_ISSUE_LANE}-${issue.number}`,
-    branch: bugIssueBranch(issue),
+    branch: bugIssueBranch(issue, { round }),
+    ...(round === null || round === undefined ? {} : { round }),
     status: "todo",
     dependsOn: [],
     note: `GitHub issue #${issue.number}: ${eligibility.kind}`,
@@ -244,6 +246,59 @@ export function bugIssueTasks(issues) {
 }
 
 const isBugIssueTask = task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber);
+
+/** True when `body` names issue `n` as a reference (`Refs #n`, `Fixes #n`, a bare `#n`). */
+function issueMentionedIn(body, issueNumber) {
+  return typeof body === "string" && new RegExp(`(^|[^0-9A-Za-z_])#${issueNumber}(?![0-9])`).test(body);
+}
+
+/**
+ * D-548 (PICKER-superseded-bug-pr): a merged fix for a bug issue. The issue's own branch's merged pull request
+ * counts; a merged pull request from another branch counts only when it names the issue or the row's own superseded
+ * note names it (`Superseded: PR #2877 ...`). An open superseded pull request is never evidence and never the carrier.
+ */
+export function bugIssueFixEvidence({ issueNumber, branch = null, mergedPulls = [], supersededBy = null }) {
+  if (!Number.isSafeInteger(issueNumber) || issueNumber < 1) return null;
+  const merged = (Array.isArray(mergedPulls) ? mergedPulls : [])
+    .filter(p => p && Number.isSafeInteger(p.number) && /^[0-9a-f]{40}$/.test(String(p.mergeSha ?? "")))
+    .map(p => ({ number: p.number, headRef: typeof p.headRef === "string" ? p.headRef : "", mergeSha: p.mergeSha, body: typeof p.body === "string" ? p.body : "" }));
+  const hit = (branch && merged.find(p => p.headRef === branch))
+    ?? merged.find(p => p.headRef !== branch && issueMentionedIn(p.body, issueNumber))
+    ?? (Number.isSafeInteger(supersededBy) ? merged.find(p => p.number === supersededBy) : null);
+  return hit ? { state: "merged", number: hit.number, mergeSha: hit.mergeSha } : null;
+}
+
+/** The newest QA filer comment on an issue when it is a "Still failing" report; its exact release SHAs or null. */
+export function qaStillFailingRelease(comments = []) {
+  if (!Array.isArray(comments)) return null;
+  const qa = comments
+    .filter(c => c && (c.user?.login === "github-actions[bot]" || c.user === "github-actions[bot]"))
+    .map(c => ({ at: Date.parse(c.created_at ?? c.createdAt ?? ""), body: typeof c.body === "string" ? c.body : "" }))
+    .filter(c => Number.isFinite(c.at))
+    .sort((a, b) => b.at - a.at);
+  const newest = qa[0];
+  if (!newest || !/^Still failing in\s+\S+/m.test(newest.body)) return null;
+  const match = /Release: API `([0-9a-f]{7,40})` · web `([0-9a-f]{7,40})`/.exec(newest.body);
+  return match ? { api: match[1], web: match[2] } : null;
+}
+
+/**
+ * D-548/D-512: true only when the newest QA comment proves a failure on a release that contains the merged fix. Each
+ * side the fix changed (client/shared -> web; server/functions/shared -> API) must have a release SHA that descends
+ * from the merge commit (`descends(releaseSha)` is that git ancestry check). Pre-fix, unreadable or ambiguous
+ * evidence is false, so the issue stays done and awaiting QA.
+ */
+export function postFixFailureProven({ comments = [], changedPaths = [], mergeSha, descends }) {
+  if (!/^[0-9a-f]{40}$/.test(String(mergeSha ?? "")) || typeof descends !== "function") return false;
+  const release = qaStillFailingRelease(comments);
+  if (!release) return false;
+  const paths = Array.isArray(changedPaths) ? changedPaths.filter(p => typeof p === "string") : [];
+  const web = paths.some(p => p.startsWith("client/") || p.startsWith("shared/"));
+  const api = paths.some(p => p.startsWith("server/") || p.startsWith("functions/") || p.startsWith("shared/"));
+  if (!web && !api) return false;
+  const side = sha => typeof sha === "string" && /^[0-9a-f]{7,40}$/.test(sha) && descends(sha) === true;
+  return (!web || side(release.web)) && (!api || side(release.api));
+}
 
 export const slugOf = branch => branch.split("/").pop();
 export const reviewLockOf = task => `agent/review/${slugOf(task.branch)}`;
@@ -1090,7 +1145,9 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const packet = task.status === "architect" && Boolean(arch) && (arch.work === true || packetMerged);
     const work = packet ? archName : workBranchOf(task, branches);
     const info = work ? branches.get(work) : null;
-    const pr = work ? openPrs.get(work) ?? null : null;
+    const workFactsAll = (work ? prFacts?.get?.(work) : null) ?? prFacts?.get?.(task.branch) ?? null;
+    // D-548: an open superseded pull request is never shown as the row's carrier.
+    const pr = work && workFactsAll?.superseded !== true ? openPrs.get(work) ?? null : null;
     const packetFinding = packet && pr ? latestFindings(lock, id) : null;
     const ci = pr ? ciOnTip(prCi.get(work) ?? { state: "unknown" }, info?.tipSha) : { state: "unknown" };
     // A squash merge leaves the branch unmerged in git; GitHub's merged pull request says it landed.
@@ -1101,7 +1158,11 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     // branch is gone (S1) or was recreated with only this row's empty picker markers (S2). Unknown is never landed.
     const continuity = landedEvidence?.get?.(task.branch)?.state === "merged"
       && (!info || (work === task.branch && info.markerOnly === true && info.markers.every(m => m.id === id)));
-    const landed = landedBefore || continuity;
+    // D-548: a bug issue's merged fix (its own branch, or a merged PR naming it / named by its superseded note)
+    // lands the row so it awaits QA instead of being handed out again on the old branch.
+    const bugFacts = isBugIssueTask(task) ? prFacts?.get?.(task.branch) ?? null : null;
+    const bugFixLanded = bugFacts?.fix?.state === "merged" && /^[0-9a-f]{40}$/.test(String(bugFacts.fix.mergeSha ?? ""));
+    const landed = landedBefore || continuity || bugFixLanded;
     const owner = holderOf(info, id);
     const unblockers = unblockersOf(arch, id, landedUnblocks);
     let said = standingReport(byTask.get(id) ?? [], owner, unblockers);
@@ -1112,12 +1173,12 @@ function buildView({ tasks, branches, openPrs, prCi, mergedHeads, reports, lande
     const blockWaitingForEvidence = said?.status === "blocked" && Boolean(said.evidence)
       && !blockHasNewEvidence(said, blockEvidenceFor({ task, tasks, branches, openPrs, register, mergedHeads, landedEvidence }), now);
     // PICKER-path-tier-review: the loader's facts count only for the tip they were read on.
-    const facts = pr ? prFacts?.get?.(work) ?? null : null;
+    const facts = workFactsAll;
     const factsOnTip = Boolean(facts && info?.tipSha && facts.tipSha === info.tipSha);
     const gateClear = factsOnTip && facts.gateClear === true;
     return {
       task, at, work, info, lockName, lock, archName, arch: arch && !arch.merged ? arch : null,
-      slug: slugOf(task.branch), owner, pr, ci: ci.state, said, blockWaitingForEvidence, unblockers,
+      slug: slugOf(task.branch), owner, pr, prState: workFactsAll?.superseded === true ? null : workFactsAll?.prState ?? null, ci: ci.state, said, blockWaitingForEvidence, unblockers,
       ciSha: ci.sha ?? null, ciRunId: ci.runId ?? null, tipSha: info?.tipSha ?? null,
       builders: everyone(stageMarkers(info, id), ["Claim", "Takeover"]),
       reviewers: everyone(lockMarkers, ["Review claim"]), fixers: everyone(lockMarkers, ["Fix claim", "Fixed"]),
@@ -1912,6 +1973,7 @@ export function statusBoard({ tasks, branches, openPrs, prCi = new Map(), prFact
       // D-412 (4): a claim quiet past the lease (the picker's own `quiet`, D-085: 2 hours) is free; the board says so.
       ...(holder && quiet && state !== "done" ? { free: true } : {}),
       quietHours: activeAt === null || state === "done" ? null : Math.floor((now - activeAt) / HOUR),
+      ...(v.prState ? { prState: v.prState } : {}),
       pr, review, report: state === "done" ? null : standingReport(byTask.get(task.id) ?? [], v.owner, v.unblockers),
       // Who holds the current review stage (reviewer, fixer or lander) or the unblock: a restarted session reads its name here.
       stage: review ? v.stageHolder : v.open && v.unblocker ? v.unblocker : null,
