@@ -2970,8 +2970,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-seeker-email-steps",
       "title": "Email at every step: 'You've been referred', a daily message digest from the unread DM outbox, and a request summary on the referrer review page (switch off)",
@@ -3005,13 +3005,13 @@
         "client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx",
         "docs/qa/firstvisit-seeker-email-steps.md"
       ],
-      "note": "Packet §2.4. D-060, D-019(e)."
+      "note": "Packet §2.4. D-060, D-019(e). Built behind default-off FIRSTVISIT_EMAIL_STEPS_ENABLED: Referred seeker email, dm-notification-digest job, allow-listed review pre-acceptance summary. Evidence: docs/qa/firstvisit-seeker-email-steps.md; PR #2956. Live inbox captures/release remain separate QA-test-inbox phase (D-516)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-preference-routing",
       "title": "Notify referrers whose saved areas and levels match first, falling back to everyone; waiting hand-off prefers a match (switch off)",
@@ -23518,6 +23518,32 @@
         "docs/plans/assignments.json"
       ],
       "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
+    },
+    {
+      "id": "PICKER-superseded-bug-pr",
+      "title": "Picker: a superseded duplicate bug-fix pull request never reopens or lands; a closed PR is not auto-merged and a post-fix QA failure uses a fresh round branch",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PICKER-superseded-bug-pr.md",
+      "tier": 2,
+      "lane": "picker-superseded-bug-pr",
+      "branch": "agent/queue/picker-superseded-bug-pr",
+      "status": "todo",
+      "syncedTo": "D-548",
+      "dependsOn": [],
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/autoLand.test.ts",
+        "scripts/next-task.mjs",
+        "scripts/nextTaskCore.mjs",
+        "scripts/nextTaskBugIssues.test.ts",
+        "scripts/nextTask.test.ts",
+        "docs/plans/QA-automated-testers.md",
+        "docs/plans/PICKER-superseded-bug-pr.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Packet docs/plans/PICKER-superseded-bug-pr.md. PR #2887 (BUG-2661) was closed as superseded by merged PR #2877 (13:49:51Z, web c3254be37), then reopened 15:46:48Z with auto-merge enabled 15:46:50Z; auto-land on --claim (scripts/autoLand.mjs) never reads a closed/reopened/superseded PR, and the board repeats the session's 'closed' note. Skip and close superseded PRs; never reopen; fresh agent/bug/<n>-r<k>-<slug> for a post-fix failure (D-512). Named by D-548.",
+      "epic": "ROADMAP"
     }
   ]
 }
