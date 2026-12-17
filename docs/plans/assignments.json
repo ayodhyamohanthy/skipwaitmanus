@@ -20597,7 +20597,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-558",
+      "syncedTo": "D-560",
       "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -23696,7 +23696,7 @@
       "lane": "perf-referrer-routes-lcp",
       "branch": "agent/queue/perf-referrer-routes-lcp",
       "status": "todo",
-      "syncedTo": "D-558",
+      "syncedTo": "D-560",
       "dependsOn": [],
       "owns": [
         "scripts/routePreload.ts",
