@@ -59,7 +59,25 @@ Owns:
 - `client/src/components/giving-card/**`
 - `server/_core/index.ts` (mount only)
 
+## The outcome graph is the moat (D-558)
+
+Verification plus the outcome graph (verified referrer, referral, interview, offer, hire) is the business; the marketplace is its surface. Outcomes stay private and consented, and a link in the chain is marked verified only with proof (work email, ATS receipt, or reports from both sides).
+
+### OUTCOME-capture (Tier 2, P1)
+
+After "Referred", the seeker and the referrer each get a timed, consented, one-tap "any news?" prompt (for example at 14, 30 and 60 days). It follows the D-060 caps and existing preferences, stops at the first outcome, and is idempotent and reconciled.
+
+Owns:
+- `server/outcomeCapture.ts` and its test
+- `shared/outcomeCapture.ts`
+- `client/src/components/outcome-capture/**`
+
+It depends on `OUTCOME-tracking`.
+
+`REFERRAL-proof-link` moves from P2 to P1.
+
 ## Status
 
+- OUTCOME-capture: todo, registered by D-558 (Claude Code (cloud session), 2026-12-17).
 - GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
 - PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
