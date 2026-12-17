@@ -99,12 +99,12 @@ function Waiting({ view, nowMs }: { view: ReferrerHomeView; nowMs: number }) {
                   <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-g-control border border-g-hairline text-g-meta text-g-ink">{company?.mark ?? (item.companyDomain.charAt(0) || "?").toUpperCase()}</span>
                   <span className="min-w-0 flex-1">
                     <RequestTitle item={item} />
-                    <span data-testid="goal-referrer-row-meta" className="block truncate text-g-meta text-g-ink-3">
+                    <span data-testid="goal-referrer-row-meta" className="block text-pretty text-g-meta text-g-ink-3">
                       <span data-testid="goal-referrer-row-ref">Ref-<GoalNum>{1000 + item.id}</GoalNum></span>{" · "}
                       {displayJobFunction(item.jobFunction) ?? companyName}
-                      {requestComplete ? " · Request complete" : ""}
-                      {item.differentField === true ? " · Different field" : ""}
-                      {files > 0 ? <> · <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</> : null}
+                      {requestComplete ? <>{" "}<span className="whitespace-nowrap">· Request complete</span></> : null}
+                      {item.differentField === true ? <>{" "}<span className="whitespace-nowrap">· Different field</span></> : null}
+                      {files > 0 ? <>{" "}<span className="whitespace-nowrap">· <GoalNum>{files}</GoalNum> attached {files === 1 ? "file" : "files"}</span></> : null}
                     </span>
                   </span>
                   {countdown ? <Countdown label={countdown.label} urgent={countdown.urgent} /> : null}
