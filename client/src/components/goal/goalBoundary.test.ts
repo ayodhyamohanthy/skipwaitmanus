@@ -98,6 +98,10 @@ MOVED_SURFACES.add("pages/Appeal.tsx");
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
+// behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
+MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
+MOVED_SURFACES.add("pages/RequestShare.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
