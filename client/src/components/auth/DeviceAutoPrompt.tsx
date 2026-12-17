@@ -1,7 +1,7 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { safeAuthReturnTo } from "@shared/authReturnTo";
+import { seekerSignInReturnTo } from "@/pages/goal/sign-in/seekerReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
   classifyDevicePromptSurface,
@@ -58,16 +58,14 @@ function requestInProgress(): boolean {
   return isRequestInProgress();
 }
 
-/** Where a signed-in seeker lands: the page they were on, or the sign-in page's validated destination. */
+/**
+ * Where a signed-in seeker lands: the sign-in page's validated destination, or the page they were on.
+ * Every entry uses the one seeker return rule (PR #2383), so root, premium and pricing never receive
+ * the seeker and the default is the job search.
+ */
 export function devicePromptReturnTo(pathname: string, search: string, origin: string): string {
-  if (pathname === "/sign-in") {
-    const requested = new URLSearchParams(search).get("returnTo");
-    const safe = safeAuthReturnTo(requested, origin);
-    if (safe && !safe.startsWith("/sign-in")) return safe;
-    return "/explore";
-  }
-  const current = safeAuthReturnTo(`${pathname}${search}`, origin);
-  return current ?? "/";
+  if (pathname === "/sign-in") return seekerSignInReturnTo(new URLSearchParams(search).get("returnTo"), origin);
+  return seekerSignInReturnTo(`${pathname}${search}`, origin);
 }
 
 async function postJson(path: string, payload: object): Promise<{ ok: boolean; status: number; data: ApiBody }> {
