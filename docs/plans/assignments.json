@@ -949,7 +949,7 @@
       "tier": 1,
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
@@ -19058,8 +19058,8 @@
       "tier": 1,
       "lane": "d057-continuity-routes",
       "branch": "agent/queue/d057-continuity-routes-runtime-20261208",
-      "status": "todo",
-      "syncedTo": "D-480",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -19081,7 +19081,7 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet steps 2 and 8 remain unfinished after partial merged PR #2128 (ae36e80d9b8c083ec6b3d8b2135b162808ce5d27): only public work-code contract/service correction and its tests landed, not referrerContinuityRoutes.ts, referrerContinuityAuth.ts, referrerContinuitySource.ts or mounted runtime. D-373 (6) fresh carrier restores the same row, order, lane, ownership and dependencies. Build the authenticated private no-store route group, server-selected source/session and transaction-local authority, durable admission and real service/recovery wiring; flags remain off. No no-op hand-back, guessed session digest or independent session ledger. Existing shared employment-confirm code schema and receipt-only private commit boundary remain authoritative."
+      "note": "Cutover steps 2 and 8 implemented on agent/queue/d057-continuity-routes-runtime-20261208 (source 2d4713aaa, merged main e2de328ba): private no-store /api/account/referrer-continuity group, server-selected source/session with transaction-local freshness and chain-revocation checks, durable per-person/address/IP admission, closed refusal mapping, owner-bound recovery/cancel and WorkOS callback linking dispatch; both creation switches remain off and .employment-access.handback still supplies the transaction-local hand-back until that row lands. Route/contract tests and pnpm check pass; full gate/required CI, real-MySQL contention and live/provider/browser acceptance unverified."
     },
     {
       "id": "D-057-referrer-continuity.google-callback",

@@ -539,9 +539,16 @@ export type GoogleOneTapRouteOptions = {
  */
 export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRouteOptions = {}) {
   const enabled = options.enabled ?? (() => DEVICE_AUTO_PROMPT_ENABLED);
+  // One Tap needs the public client ID and the cookie secret; without them the ceremony
+  // cannot be issued, so availability says so and the page never asks (no 503 per visit).
+  const oneTapConfigured = () => Boolean(options.ceremony)
+    || Boolean((process.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID ?? "").trim() && process.env.WORKOS_COOKIE_PASSWORD);
+  if (enabled() && !oneTapConfigured()) {
+    console.warn("[One Tap] DEVICE_AUTO_PROMPT_ENABLED is on but VITE_GOOGLE_ONE_TAP_CLIENT_ID or WORKOS_COOKIE_PASSWORD is missing; One Tap stays hidden.");
+  }
   app.get("/api/auth/device-auto-prompt/availability", (_req, res) => {
     res.setHeader("Cache-Control", "private, no-store");
-    res.json({ enabled: enabled() });
+    res.json({ enabled: enabled(), oneTap: enabled() && oneTapConfigured() });
   });
   const disabled = (_req: Request, res: import("express").Response) => res.status(404).json({ error: "Not found" });
   if (!enabled()) {

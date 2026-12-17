@@ -1,7 +1,7 @@
 import { safeAuthReturnTo } from "./authReturnTo";
 
-/** D-510: activation belongs to the separate release; no environment override. */
-export const DEVICE_AUTO_PROMPT_ENABLED = false;
+/** D-510: released by AUTH-device-auto-prompt-release under D-538; no environment override. Rollback: set false. */
+export const DEVICE_AUTO_PROMPT_ENABLED = true;
 export const DEVICE_AUTO_PROMPT_QUIET_MS = 14 * 86_400_000;
 
 export type DevicePromptIntent = "seeker" | "referrer";
