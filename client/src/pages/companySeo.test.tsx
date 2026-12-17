@@ -21,7 +21,10 @@ vi.mock("@/components/goal", async importOriginal => ({
 }));
 vi.mock("@/components/demand/CompanyDemandLine", () => ({ CompanyDemandLine: () => null }));
 vi.mock("@/lib/companyResponseSignal", () => ({ useCompanyResponseSignal: () => ({ data: undefined }) }));
-vi.mock("@/lib/companyOpportunities", () => ({ useCompanyOpportunities: () => ({ data: [] }) }));
+vi.mock("@/lib/companyOpportunities", async importOriginal => ({
+  ...await importOriginal<typeof import("@/lib/companyOpportunities")>(),
+  useCompanyOpportunities: () => ({ data: [] }),
+}));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 vi.mock("./explore/useAskComposer", () => ({ useAskComposer: () => {
   const [url, setUrl] = useState("");
