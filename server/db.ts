@@ -4525,6 +4525,137 @@ export async function lapseReferredTx(tx: LedgerTx, requestId: number, nowMs: nu
   return { lapsed: true, reason: "lapsed_referred" };
 }
 
+/**
+ * D-433: the one plain seeker notice when an employment change hands a request back.
+ * Says the request is back with other verified employees at that company, with no
+ * charge change and no promise of a referral.
+ */
+export function employmentHandBackSeekerNotice(companyDomain: string): { title: string; body: string } {
+  return {
+    title: `Update on your referral request — ${companyDomain}`,
+    body: `The verified employee who had your request at ${companyDomain} can no longer take it on. It's back with other verified employees at ${companyDomain}. Nothing about what you were charged has changed.`,
+  };
+}
+
+export type EmploymentHandBackPendingInput = {
+  requestId: number; referrerId: number; companyDomain: string; operationKey: string;
+  kind: "claim" | "allocation" | "first_look"; now: Date;
+};
+export type EmploymentHandBackAcceptedInput = { requestId: number; referrerId: number; companyDomain: string; operationKey: string; now: Date };
+
+async function persistEmploymentHandBackSeekerNoticeTx(
+  tx: LedgerTx,
+  input: { requestId: number; jobSeekerId: number; companyDomain: string; operationKey: string; revision: number },
+): Promise<void> {
+  const eventKey = `employment-handback:${input.operationKey}`.slice(0, 120);
+  const notice = await tx.insert(notifications).values({
+    userId: input.jobSeekerId, category: "status", kind: "ask_update", refId: input.requestId,
+    ...employmentHandBackSeekerNotice(input.companyDomain), eventKey,
+  }).onDuplicateKeyUpdate({ set: { eventKey } });
+  await enqueueSeekerNotificationPushTx(tx, {
+    notification: notice, recipientUserId: input.jobSeekerId, requestId: input.requestId,
+    revision: input.revision, kind: "seeker_reopened",
+  });
+}
+
+/**
+ * D-433 old-company hand-back of a pending allocation/claim/first look: the same
+ * effects as the D-038 lapse transition (pass exclusion row, saves cleared,
+ * review links consumed, slot released, colleagues notified by keyed notice)
+ * under action/reason `employment_change`, with no grace clock and no new debit
+ * or refund. The request keeps its visibility and credit; the leaver is excluded.
+ */
+export async function handBackPendingRequestTx(tx: LedgerTx, input: EmploymentHandBackPendingInput): Promise<boolean> {
+  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId,
+    firstLookReferrerId: referralRequests.firstLookReferrerId, jobSeekerId: referralRequests.jobSeekerId,
+    waitingForCoverage: referralRequests.waitingForCoverage, askRulesVersion: referralRequests.askRulesVersion,
+    companyDomain: jobs.company }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id))
+    .where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
+  if (!current || current.status !== "pending") return false;
+  const assigned = current.referrerId === input.referrerId;
+  const firstLook = current.referrerId === null && current.firstLookReferrerId === input.referrerId;
+  if (input.kind === "first_look" ? !firstLook : !assigned) return false;
+  if (current.waitingForCoverage) throw new ContinuityRefusalError("active_referrals_require_policy");
+  if (input.kind === "claim") {
+    if (!await referralWasClaimedTx(tx, input.requestId)) throw new ContinuityRefusalError("active_referrals_require_policy");
+  } else if (input.kind === "allocation") {
+    const slot = (await tx.select({ id: referralAvailabilitySlots.id }).from(referralAvailabilitySlots)
+      .where(and(eq(referralAvailabilitySlots.referralRequestId, input.requestId), eq(referralAvailabilitySlots.referrerId, input.referrerId),
+        eq(referralAvailabilitySlots.status, "allocated"))).limit(1).for("update"))[0];
+    if (!slot) throw new ContinuityRefusalError("active_referrals_require_policy");
+  }
+  const transition = await transitionReferralRequestTx(tx, {
+    requestId: input.requestId, actorUserId: input.referrerId, action: "employment_change", operationKey: input.operationKey,
+    toStatus: "pending", allowedFrom: ["pending"], now: input.now,
+    authorize: row => {
+      if (assigned && row.referrerId !== input.referrerId) throw new Error("Referral Request not found");
+      if (!assigned && (row.referrerId !== null || row.firstLookReferrerId !== input.referrerId)) throw new Error("Referral Request not found");
+    },
+    patch: { referrerId: null, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null },
+    beforeCommit: async tx => {
+      await tx.insert(referralRequestPasses).values({ referralRequestId: input.requestId, referrerId: input.referrerId, reason: "timing", reasonCode: "employment_change" })
+        .onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "employment_change" } });
+      await tx.delete(referralRequestSaves).where(and(eq(referralRequestSaves.referralRequestId, input.requestId), eq(referralRequestSaves.referrerId, input.referrerId)));
+      await tx.update(referrerReviewEmailLinks).set({ consumedAt: input.now }).where(and(eq(referrerReviewEmailLinks.referralRequestId, input.requestId), eq(referrerReviewEmailLinks.referrerId, input.referrerId), isNull(referrerReviewEmailLinks.consumedAt)));
+      await tx.update(referralAvailabilitySlots).set({ status: "released", releasedAt: input.now, activeRequestKey: null }).where(and(eq(referralAvailabilitySlots.referralRequestId, input.requestId), eq(referralAvailabilitySlots.referrerId, input.referrerId), eq(referralAvailabilitySlots.status, "allocated")));
+    },
+  });
+  if (transition.replayed) return false;
+  if (POOL_NUDGES_ENABLED && !hasAskRulesVersion(current.askRulesVersion)) {
+    await notifyColleaguesOfReleasedRequest(tx, { requestId: input.requestId, companyDomain: current.companyDomain,
+      seekerUserId: current.jobSeekerId, releasingReferrerId: input.referrerId, revision: transition.revision });
+  }
+  await persistEmploymentHandBackSeekerNoticeTx(tx, { requestId: input.requestId, jobSeekerId: current.jobSeekerId,
+    companyDomain: current.companyDomain, operationKey: input.operationKey, revision: transition.revision });
+  return true;
+}
+
+/**
+ * D-433 old-company hand-back of an accepted-not-Referred ask: reopens it to
+ * colleagues exactly as the D-038 referred lapse does (grant revocation is done
+ * by the hand-back transaction, no ledger row moves, the credit stays with the
+ * reopened ask), under action/reason `employment_change`, immediately.
+ */
+export async function handBackAcceptedRequestTx(tx: LedgerTx, input: EmploymentHandBackAcceptedInput): Promise<boolean> {
+  const current = (await tx.select({ id: referralRequests.id, status: referralRequests.status, referrerId: referralRequests.referrerId,
+    jobSeekerId: referralRequests.jobSeekerId, waitingForCoverage: referralRequests.waitingForCoverage,
+    askRulesVersion: referralRequests.askRulesVersion, companyDomain: jobs.company }).from(referralRequests)
+    .innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(eq(referralRequests.id, input.requestId)).limit(1).for("update"))[0];
+  if (!current || current.status !== "approved" || current.referrerId !== input.referrerId) return false;
+  if (current.waitingForCoverage) throw new ContinuityRefusalError("active_referrals_require_policy");
+  const transition = await transitionReferralRequestTx(tx, {
+    requestId: input.requestId, actorUserId: input.referrerId, action: "employment_change", operationKey: input.operationKey,
+    toStatus: "pending", allowedFrom: ["approved"], now: input.now,
+    authorize: row => { if (row.referrerId !== input.referrerId) throw new Error("Referral Request not found"); },
+    patch: { referrerId: null, referrerMessage: null, firstLookReferrerId: null, firstLookUntil: null },
+    beforeCommit: async tx => {
+      await tx.insert(referralRequestPasses).values({ referralRequestId: input.requestId, referrerId: input.referrerId, reason: "timing", reasonCode: "employment_change" })
+        .onDuplicateKeyUpdate({ set: { reason: "timing", reasonCode: "employment_change" } });
+      await tx.delete(referralRequestSaves).where(and(eq(referralRequestSaves.referralRequestId, input.requestId), eq(referralRequestSaves.referrerId, input.referrerId)));
+      await tx.update(referrerReviewEmailLinks).set({ consumedAt: input.now }).where(and(eq(referrerReviewEmailLinks.referralRequestId, input.requestId), eq(referrerReviewEmailLinks.referrerId, input.referrerId), isNull(referrerReviewEmailLinks.consumedAt)));
+      await tx.update(referralAvailabilitySlots).set({ status: "released", releasedAt: input.now, activeRequestKey: null }).where(and(eq(referralAvailabilitySlots.referralRequestId, input.requestId), eq(referralAvailabilitySlots.referrerId, input.referrerId), eq(referralAvailabilitySlots.status, "allocated")));
+    },
+  });
+  if (transition.replayed) return false;
+  if (POOL_NUDGES_ENABLED && !hasAskRulesVersion(current.askRulesVersion)) {
+    await notifyColleaguesOfReleasedRequest(tx, { requestId: input.requestId, companyDomain: current.companyDomain,
+      seekerUserId: current.jobSeekerId, releasingReferrerId: input.referrerId, revision: transition.revision });
+  }
+  await persistEmploymentHandBackSeekerNoticeTx(tx, { requestId: input.requestId, jobSeekerId: current.jobSeekerId,
+    companyDomain: current.companyDomain, operationKey: input.operationKey, revision: transition.revision });
+  return true;
+}
+
+/** D-433: an accepted-and-Referred (or Hired) old-company request stays in the
+ * leaver's private record; clearing the live assignee ends old-company request
+ * and thread access without rewriting the recorded status or history events. */
+export async function handBackRetainedReferredRequestTx(tx: LedgerTx, input: { requestId: number; referrerId: number }): Promise<boolean> {
+  const updated = await tx.update(referralRequests).set({ referrerId: null, firstLookReferrerId: null, firstLookUntil: null })
+    .where(and(eq(referralRequests.id, input.requestId), eq(referralRequests.referrerId, input.referrerId),
+      inArray(referralRequests.status, ["intro_made", "interview", "offer", "closed"])));
+  return Number((updated as unknown as Array<{ affectedRows?: number }>)[0]?.affectedRows ?? 0) === 1;
+}
+
 /** D-038-B: the accepting referrer steps back with no fault. Same reopen as a
  * missed deadline, but the exclusion code is `stepped_back` and the seeker's
  * notice is kinder. Returns { lapsed: true } only when it actually stepped back. */
@@ -4838,6 +4969,8 @@ type ReferralTransitionInput = {
   eventReferenceId?: string | null;
   /** REFER-honest-vouch: the acceptance's answer, stored on its event; a replay with a different one is refused. */
   vouchBasis?: VouchBasis;
+  /** App clock for this transition; omitted paths keep the existing new Date() timestamp. */
+  now?: Date;
 };
 
 /** Frees the allocated availability slot(s) an ask holds: one referrer's when given, otherwise every slot on the ask. */
@@ -4872,7 +5005,7 @@ async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInp
   // D-019(e): the referrer's own acceptance opens their document access, in this transaction (a replay returned above,
   // so once per acceptance). Every accept path lands here: one-click (/queue, thread, email link, D-022 first look) and review.
   // The event's time is the app clock, like the grant's: document access compares the acceptance time with app time (invariant 5).
-  const now = new Date();
+  const now = input.now ?? new Date();
   const acceptedBy: number | null = input.toStatus === "approved" ? (input.patch?.referrerId !== undefined ? input.patch.referrerId : current.referrerId) : null;
   if (acceptedBy !== null && acceptedBy === input.actorUserId) {
     const grant = await openAcceptanceDocumentGrantTx(tx, { requestId: input.requestId, referrerId: acceptedBy, revision: nextRevision, now });

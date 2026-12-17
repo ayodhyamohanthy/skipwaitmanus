@@ -6974,8 +6974,8 @@
       "tier": 1,
       "lane": "open-referrer",
       "branch": "agent/queue/open-referrer-cards-complete",
-      "status": "todo",
-      "syncedTo": "D-531",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6994,9 +6994,13 @@
         "client/src/components/referrer-home/openCandidates.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/open-referrals-referrer.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount. Make-green 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): CodeQL missing-rate-limiting fixed with express-rate-limit middleware on the three referrer routes (red-first route test; 60/min per route, 429 + Retry-After), merged main; exact-head CI/CodeQL green; switch stays off until OPEN-release.",
       "epic": "OPEN"
     },
     {
@@ -19197,7 +19201,7 @@
       "tier": 1,
       "lane": "d057-continuity-employment-handback",
       "branch": "agent/queue/d057-continuity-employment-handback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
@@ -19207,6 +19211,7 @@
         "server/referrerEmploymentHandBack.ts",
         "server/referrerEmploymentHandBack.test.ts",
         "server/db.ts",
+        "shared/passReasons.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
