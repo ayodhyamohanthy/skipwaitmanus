@@ -10,6 +10,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { test as base, expect, type BrowserContext, type Page, type Request } from "playwright/test";
 import { pdfFixture } from "../server/fixtures/documents/pdf";
+import { BOTH_ROLES_COPY, BOTH_ROLES_PROMPT_DISMISS_PATH } from "../shared/bothRolesPrompt";
 
 export { expect };
 
@@ -150,6 +151,26 @@ export async function sendAsk(page: Page): Promise<{ body: Record<string, unknow
 export function expectCreated(status: number) {
   expect(status, "the ask was created").toBeGreaterThanOrEqual(200);
   expect(status, "the ask was created").toBeLessThan(300);
+}
+
+/**
+ * Dismisses the first-request "Where do you work now?" sheet when this release
+ * offers it (BOTH_ROLES_PROMPT on), so unrelated journeys can continue past its
+ * modal layer. Returns false when the sheet does not appear.
+ */
+export async function dismissBothRolesPromptIfShown(page: Page): Promise<boolean> {
+  const sheet = page.getByTestId("both-roles-sheet");
+  try {
+    await sheet.waitFor({ state: "visible", timeout: 5_000 });
+  } catch {
+    return false;
+  }
+  const dismissed = page.waitForResponse(response => response.request().method() === "POST"
+    && new URL(response.url()).pathname === BOTH_ROLES_PROMPT_DISMISS_PATH);
+  await sheet.getByRole("button", { name: BOTH_ROLES_COPY.notNow, exact: true }).click();
+  expect((await dismissed).status(), "dismissing the both-roles sheet").toBe(200);
+  await expect(sheet).toHaveCount(0);
+  return true;
 }
 
 /** A signed-in seeker sends one ask to acme.example from /ask. */

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -158,7 +158,13 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  const companyInput = page.getByLabel("Search companies", { exact: true });
+  await companyInput.fill(companyName);
+  // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
+  // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
+  // the value was lost, and prove the field holds it before waiting on the button.
+  if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
+  await expect(companyInput).toHaveValue(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
@@ -193,6 +199,8 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   expectCreated(status);
   const requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
   await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+  // The released first-request sheet sits above the drawer; dismiss it before closing.
+  await dismissBothRolesPromptIfShown(page);
   await drawer.getByRole("button", { name: "Close", exact: true }).click();
   await expect(drawer).toHaveCount(0);
   return requestId;

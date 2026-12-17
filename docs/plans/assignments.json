@@ -1677,7 +1677,7 @@
       "tier": 2,
       "lane": "jobs-filters-more",
       "branch": "agent/queue/jobs-filters-more",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "JOBS-search-scale",
@@ -4062,8 +4062,8 @@
       "tier": 1,
       "lane": "outcome-api",
       "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "OUTCOME-storage"
       ],
@@ -4089,8 +4089,8 @@
       "tier": 1,
       "lane": "outcome-ui",
       "branch": "agent/queue/outcome-ui",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-543",
       "dependsOn": [
         "OUTCOME-api"
       ],
@@ -4106,9 +4106,13 @@
         "client/src/pages/explore/companyOutcomes.test.tsx",
         "design/goal-ui/captures/referral-outcomes/",
         "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false. ZCode · 7a9f (Dec 17): owns expanded (D-200 queue edit) for the goal boundary/coverage registries, SYSTEM_MAP and the new components/outcomes audit entries; packets/decisions D-539..D-543 checked with no scope change. ZCode · 7a9f (Dec 17): OutcomePanel in both conversations + CompanyOutcomesLine on ExploreCompany mounted behind REFERRAL_OUTCOMES_ENABLED=false with 30 new component/consumer tests; goal audit/coverage/SYSTEM_MAP wired; required CI, 1280/390 captures and live/QA acceptance remain with OUTCOME-qa/release.",
       "epic": "ROADMAP"
     },
     {
@@ -4289,11 +4293,11 @@
       "packet": "docs/plans/ROADMAP-versions.md",
       "tier": 1,
       "lane": "agent-release",
-      "branch": "agent/queue/agent-release",
+      "branch": "agent/queue/agent-release-live",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-544",
       "dependsOn": [],
-      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live. D-544 (Dec 17): PR #2311 (7cba07fe8) merged only docs/plans/ROADMAP-versions.md, so the row is not released; picker landed count is reset by moving to absent fresh carrier agent/queue/agent-release-live. Remaining D-444 work: D-178.release section 8 sandbox proof, reviewed switch config (SKIPPIE_AGENT_ENABLED, SKIPPIE_AGENT_AUTOSEND_ENABLED, SKIPPIE_AGENT_USER_IDS=all), live verification and llms.txt update.",
       "epic": "ROADMAP"
     },
     {
@@ -4404,8 +4408,8 @@
       "tier": 1,
       "lane": "agent-pay-release",
       "branch": "agent/queue/agent-pay-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "owner",
+      "syncedTo": "D-544",
       "dependsOn": [
         "AGENT-PAY-backend",
         "AGENT-PAY-ui",
@@ -4423,7 +4427,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -5242,7 +5246,7 @@
       "tier": 1,
       "lane": "push-web",
       "branch": "agent/queue/push-web",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-489",
       "dependsOn": [
         "PUSH-backend",
@@ -5268,7 +5272,9 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
       "epic": "PUSH-notifications"
@@ -5876,7 +5882,7 @@
       "tier": 1,
       "lane": "reach-invite-migration",
       "branch": "agent/queue/reach-invite-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-contracts"
@@ -7071,7 +7077,7 @@
       "tier": 2,
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "OPEN-schema"
@@ -7098,9 +7104,10 @@
         "server/cspReport.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/SYSTEM_MAP.md",
-        "client/src/pages/goal/admin/openReferralsPanelCopy.ts"
+        "client/src/pages/goal/admin/openReferralsPanelCopy.ts",
+        "functions/_middleware.ts"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open. ZCode · 7a9f (Dec 17): Drizzle reader, admin route and /admin/open-referrals panel built with focused tests; OPEN_TO_REFERRALS_ENABLED stays false; required CI, signed-in captures and real-MySQL proof remain with the PR/release acceptance.",
       "epic": "OPEN"
     },
     {
@@ -7307,8 +7314,8 @@
       "tier": 2,
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
-      "status": "todo",
-      "syncedTo": "D-537",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
@@ -7757,8 +7764,8 @@
       "tier": 1,
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "owner",
+      "syncedTo": "D-544",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration",
@@ -7779,7 +7786,7 @@
         "AGENTS.md",
         "design/goal-ui/captures/reasons-coach-release/"
       ],
-      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Parked at owner 2026-12-17 (DeepSeek V4.1 Flash · 1f72): all five children are done and 0138 is applied in production, but REASONS_COACH_ENABLED stays false and the packet's owner gates are unrecorded: dated official sole-provider funding/data terms with pinned rate/token liability and an account-wide zero-cash hard stop (D-264), the five coach-only keys and funded pool in private config, and the scoped switch word. Release condition: the owner confirms those terms and the switch authority; then the row returns to todo for the funded-provider sandbox/real-click proof, D-430 journeys, 1280/390 captures, the flip and live verification.",
       "epic": "ROADMAP"
     },
     {
@@ -19637,8 +19644,8 @@
       "tier": 1,
       "lane": "alerts-backend",
       "branch": "agent/queue/alerts-backend",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-544",
       "dependsOn": [
         "ALERTS-contracts",
         "ALERTS-migration",
@@ -19662,7 +19669,7 @@
         "docs/plans/ALERTS-referrer-joins.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §4. At most 1 email per canonical person per UTC day combining new referrer arrivals (own-employer excluded) and new matching catalogJobs; zero emails when nothing is new; switch stays false."
+      "note": "D-475 (3), packet §4. At most 1 email per canonical person per UTC day combining new referrer arrivals (own-employer excluded) and new matching catalogJobs; zero emails when nothing is new; switch stays false. Built on agent/queue/alerts-backend (DeepSeek V4.1 Flash · effe): CRUD + RFC 8058 unsubscribe behind ALERTS_DIGEST_ENABLED=false, hourly seeker-alerts-digest sweep with unique UTC-day receipt, schema/reconcile for 0147, erasure cleanup, 28 focused tests; release row ALERTS-referrer-joins still owns activation."
     },
     {
       "id": "ALERTS-ui",
@@ -20822,8 +20829,8 @@
       "tier": 1,
       "lane": "ats-confirm-backend-ui",
       "branch": "agent/queue/ats-confirm-backend-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-541",
       "dependsOn": [
         "ATS-CONFIRM-contracts"
       ],
@@ -20848,7 +20855,7 @@
         "docs/plans/assignments.json",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
+      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17): 0162 migration + model/readiness, in-memory DKIM/Ed25519 verifier with strict five-provider templates, GET/POST /api/company-referrals/:requestId/ats-proof, AtsProofBadge on accepted conversations and erasure cleanup, all dark behind ATS_RECEIPT_PROOF_ENABLED=false; focused 8 files pass; exact-head CI, migration MySQL e2e and release activation/watch remain unverified."
     },
     {
       "id": "ATS-CONFIRM-release",
@@ -20858,8 +20865,8 @@
       "tier": 1,
       "lane": "ats-confirm-release",
       "branch": "agent/queue/ats-confirm-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-544",
       "dependsOn": [
         "ATS-CONFIRM-backend-ui"
       ],
@@ -20873,7 +20880,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (DeepSeek V4.1 Flash · 1f72): ATS_RECEIPT_PROOF_ENABLED = true with false rollback; signed/forged DKIM fixture suite and 197 focused tests pass; 0163 migration e2e landed in PR #2803; synthetic AtsProofBadge captures at 1280/390/320 in design/goal-ui/captures/ats-confirm/ (manifest passed, 0 overflow, 0 unexpected requests); canonical live check and 24 h Sentry monitoring follow the deploy."
     },
     {
       "id": "PITCH-contracts",
@@ -22935,6 +22942,34 @@
       "note": "SEARCH-sitemap-catalog-jobs listed 24,366 /jobs?job=<id> URLs; each is the app shell with a canonical at /jobs, so Google reads them as alternates and one is already Discovered - not indexed. Step 1 removes them (server-only, so no Pages deploy and no IndexNow ping). Step 2 gives roles real paths with server-rendered content and a separate sitemap file."
     },
     {
+      "row": "SEARCH-job-pages",
+      "packet": "docs/plans/SEARCH-job-pages.md",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-job-pages.md",
+        "docs/plans/assignments.json",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/_core/index.ts",
+        "functions/sitemap.xml.ts",
+        "server/sitemapCoverage.test.ts",
+        "client/src/App.tsx",
+        "functions/jobs/[id].ts",
+        "shared/jobPath.ts"
+      ],
+      "id": "SEARCH-job-pages-pages",
+      "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "priority": "P1",
+      "priorityBy": "D-545",
+      "branch": "agent/queue/search-job-pages-pages",
+      "lane": "search-job-pages-pages",
+      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet."
+    },
+    {
       "row": "JOBS-single-job-outage-triage",
       "packet": "docs/plans/JOBS-single-job-outage-triage.md",
       "syncedTo": "D-513",
@@ -23311,6 +23346,44 @@
         "docs/plans/QA-a11y-icon-primary.md"
       ],
       "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+    },
+    {
+      "row": "TECH-mobile-fill-race",
+      "packet": "docs/plans/TECH-mobile-fill-race.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-mobile-fill-race",
+      "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
+      "tier": 1,
+      "lane": "tech-mobile-fill-race",
+      "branch": "agent/instinct/mobile-fill-race",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-mobile-fill-race.md",
+        "docs/plans/assignments.json",
+        "e2e/mobile-app-shell-release.e2e.ts"
+      ],
+      "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
+    },
+    {
+      "row": "TECH-one-tap-provider-code",
+      "packet": "docs/plans/TECH-one-tap-provider-code.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-one-tap-provider-code",
+      "title": "A one-tap 503 says which upstream failure it was, not just provider_error",
+      "tier": 1,
+      "lane": "tech-one-tap-provider-code",
+      "branch": "agent/instinct/one-tap-provider-code",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-one-tap-provider-code.md",
+        "docs/plans/assignments.json",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged."
     }
   ]
 }
