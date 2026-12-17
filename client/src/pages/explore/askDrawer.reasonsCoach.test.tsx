@@ -34,7 +34,19 @@ vi.mock("@/components/requests/askInviteApi", async importOriginal => ({
 const REASONS: WhyMeReasons = ["I improved the workflow.", "I know the product.", "I work with designers."];
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 const response = (questions: ReasonsCoachResponse["questions"], status = 200) => new Response(JSON.stringify({ questions }), { status });
+// The coach's own requests. The composer's other sections may read their own endpoints (WARM-first-routing's
+// circle coverage reads /api/circles while Referral Circles is on); those are answered "not found" here and
+// any request outside COMPOSER_READS fails the test, so the drawer gains no unexpected network call.
+const COACH_PATH = "/api/ask/reasons-coach";
+const COMPOSER_READS = new Set(["/api/circles"]);
 const fetchMock = vi.fn<typeof fetch>();
+const otherRequests: string[] = [];
+const routedFetch: typeof fetch = (input, init) => {
+  const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+  if (url === COACH_PATH) return fetchMock(input, init);
+  otherRequests.push(url);
+  return Promise.resolve(new Response(null, { status: 404 }));
+};
 
 function wipro(): PublicCompany {
   const seed = LAUNCH_COMPANY_SEED.find(item => item.slug === "wipro");
@@ -81,8 +93,12 @@ function Harness({ signedIn = true, sendBlocked, onSend = vi.fn() }: { signedIn?
 
 const renderDrawer = (props: { signedIn?: boolean; sendBlocked?: string; onSend?: (reasons: WhyMeReasons) => void } = {}) => render(<Harness {...props} />);
 
-beforeEach(() => { feature.enabled = false; fetchMock.mockReset(); vi.stubGlobal("fetch", fetchMock); });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+beforeEach(() => { feature.enabled = false; fetchMock.mockReset(); otherRequests.length = 0; vi.stubGlobal("fetch", routedFetch); });
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  expect(otherRequests.filter(url => !COMPOSER_READS.has(url)), "unexpected composer requests").toEqual([]);
+});
 
 describe("AskDrawer reasons coaching (D-094)", () => {
   it("mounts no coach control with the switch off or signed out and keeps the drawer's Send unchanged", () => {
