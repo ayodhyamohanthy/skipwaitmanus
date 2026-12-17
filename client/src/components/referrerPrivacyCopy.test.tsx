@@ -64,6 +64,8 @@ import { cleanup, render, screen } from "@testing-library/react";
 import { ReferrerOtpSignIn } from "./ReferrerOtpSignIn";
 import { WorkEmailSignIn } from "./WorkEmailSignIn";
 import { GoalOtpSignIn } from "@/pages/goal/referrer/GoalOtpSignIn";
+import { GoalReferrerCodeForm } from "@/pages/goal/sign-in/GoalReferrerCodeForm";
+import { PRE_ACCEPT_QUESTION_ENABLED } from "@shared/preAcceptQuestion";
 
 const fetchMock = vi.fn();
 
@@ -395,7 +397,14 @@ function expectConditionalFileAccess(container: HTMLElement): void {
 function expectPreservedPromises(container: HTMLElement): void {
   const text = copyText(container);
   expect(text, "the pre-choice copy must still offer declining").toMatch(/\bdecline\b/i);
-  expect(text, "the pre-choice copy must still offer asking for context").toMatch(/\bcontext\b/i);
+  if (PRE_ACCEPT_QUESTION_ENABLED) {
+    expect(text, "the pre-choice copy must offer asking for context while pre-accept questions are on").toMatch(/\bcontext\b/i);
+  } else {
+    expect(
+      text,
+      "the pre-choice copy must not promise asking for context while PRE_ACCEPT_QUESTION_ENABLED is off",
+    ).not.toMatch(/\bcontext\b/i);
+  }
   expect(
     text,
     "the pre-choice copy must still promise that nothing is sent from the seeker's account",
@@ -662,7 +671,7 @@ describe("ReferrerOtpSignIn pre-choice privacy copy", () => {
     expectConditionalFileAccess(container);
   });
 
-  it("keeps the work-email control, the decline/context/no-send promises and sends nothing", () => {
+  it("keeps the work-email control, the decline/no-send promises and sends nothing", () => {
     const container = renderPreChoice(<ReferrerOtpSignIn />);
     const emailControl = container.querySelector("#otp-referrer-email");
     expect(emailControl, "the company-email control must keep its stable id").not.toBeNull();
@@ -693,7 +702,7 @@ describe("WorkEmailSignIn (noncompact) pre-choice privacy copy", () => {
     expectConditionalFileAccess(container);
   });
 
-  it("keeps the work-email control, the decline/context/no-send promises and sends nothing", () => {
+  it("keeps the work-email control, the decline/no-send promises and sends nothing", () => {
     const container = renderPreChoice(<WorkEmailSignIn />);
     const emailControl = screen.getByLabelText("Company email for secure employee sign in");
     expect((emailControl as HTMLInputElement).type).toBe("email");
@@ -722,7 +731,7 @@ describe("GoalOtpSignIn pre-choice privacy copy", () => {
     expectConditionalFileAccess(container);
   });
 
-  it("keeps the work-email control, the decline/context/no-send promises and sends nothing", () => {
+  it("keeps the work-email control, the decline/no-send promises and sends nothing", () => {
     const container = renderPreChoice(<GoalOtpSignIn />);
     const emailControl = container.querySelector("#goal-otp-referrer-email");
     expect(emailControl, "the goal company-email control must keep its stable id").not.toBeNull();
@@ -740,5 +749,35 @@ describe("GoalOtpSignIn pre-choice privacy copy", () => {
     expect(disclosure?.textContent).toContain("not employment or employer endorsement");
     expect(disclosure?.textContent).toContain("name and resume stay hidden until you accept");
     expect(disclosure?.textContent).toContain("Nothing is sent from your account.");
+  });
+});
+
+/* ------------------------------------------------------------------ *
+ * Path 4: goal sign-in desktop GoalReferrerCodeForm (the live paragraph)
+ * ------------------------------------------------------------------ */
+
+describe("GoalReferrerCodeForm (desktop) pre-choice privacy copy", () => {
+  it("does not promise the resume before the referrer chooses", () => {
+    const container = renderPreChoice(<GoalReferrerCodeForm />);
+    expectNoPreChoiceResumePromise(container);
+  });
+
+  it("states that the name and resume stay hidden until acceptance", () => {
+    const container = renderPreChoice(<GoalReferrerCodeForm />);
+    expectHiddenUntilAcceptanceBoundary(container);
+  });
+
+  it("makes post-acceptance file access conditional on active access", () => {
+    const container = renderPreChoice(<GoalReferrerCodeForm />);
+    expectConditionalFileAccess(container);
+  });
+
+  it("keeps the work-email control, the decline/no-send promises and sends nothing", () => {
+    const container = renderPreChoice(<GoalReferrerCodeForm />);
+    const emailControl = container.querySelector("#goal-otp-referrer-email");
+    expect(emailControl, "the goal company-email control must keep its stable id").not.toBeNull();
+    expect(emailControl?.getAttribute("type")).toBe("email");
+    expectPreservedPromises(container);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
