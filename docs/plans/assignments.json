@@ -20598,7 +20598,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-558",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-referrer-10-evidence",
