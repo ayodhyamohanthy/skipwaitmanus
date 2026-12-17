@@ -275,6 +275,41 @@ const boardDiscoverySchema = [boardDiscoveryCandidates, boardDiscoveryMonths, bo
 
 // Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): declaration metadata only; the deploy SQL owns the DDL.
+  { table: "trustScoreSnapshots", createSql: `CREATE TABLE IF NOT EXISTS trustScoreSnapshots (
+  id INT NOT NULL AUTO_INCREMENT,
+  personId INT NOT NULL,
+  role ENUM('referrer','seeker') NOT NULL,
+  scoringVersion INT NOT NULL,
+  revision INT NOT NULL,
+  confirmedReferrals INT NOT NULL,
+  corroboratedInterviews INT NOT NULL,
+  offersOrHires INT NULL,
+  acceptedClaims INT NULL,
+  completedClaims INT NULL,
+  lapsedClaims INT NULL,
+  reviewedTotal INT NULL,
+  repliedWithin3Days INT NULL,
+  decidedRequests INT NULL,
+  waitingRequests INT NULL,
+  pitchReadinessScore TINYINT NULL,
+  interviewYieldPct TINYINT NULL,
+  perInterviewRatio DECIMAL(8,1) NULL,
+  completionRatePct TINYINT NULL,
+  timelyResponsePct TINYINT NULL,
+  referralAcceptancePct TINYINT NULL,
+  score TINYINT NULL,
+  band ENUM('building_record','needs_check','establishing','strong_signal','standout') NOT NULL,
+  checkLowInterviewYield TINYINT(1) NOT NULL DEFAULT 0,
+  checkHighClaimLapse TINYINT(1) NOT NULL DEFAULT 0,
+  checkLowTimelyReply TINYINT(1) NOT NULL DEFAULT 0,
+  checkWeakPitchReadiness TINYINT(1) NOT NULL DEFAULT 0,
+  computedAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY trust_snapshot_person_role_uq (personId, role),
+  CONSTRAINT trust_snapshot_person_fk FOREIGN KEY (personId)
+    REFERENCES canonicalPeople (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` },
   // SHARE-storage (0134, 0160): declaration metadata only; runtime never executes these CREATEs.
   { table: "requestShareQuotas", createSql: `CREATE TABLE IF NOT EXISTS requestShareQuotas (
   canonicalPersonId INT NOT NULL,
@@ -860,9 +895,54 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`agent_referral_spends_units_ck\` CHECK (\`units\` IN (0, 1)),
   CONSTRAINT \`agent_referral_spends_json_ck\` CHECK (JSON_TYPE(\`acceptedCost\`) = 'OBJECT')
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475): one verified proof per accepted referral request, globally
+  // unique Message-ID replay digest, no raw message or parsed identity.
+  { table: "atsReferralProofs", createSql: `CREATE TABLE IF NOT EXISTS \`atsReferralProofs\` (
+  \`id\` INT NOT NULL AUTO_INCREMENT,
+  \`referralRequestId\` INT NOT NULL,
+  \`verified\` BOOLEAN NOT NULL DEFAULT true,
+  \`provider\` ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL,
+  \`headerTimestamp\` DATETIME(3) NOT NULL,
+  \`messageIdDigest\` CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  \`createdAt\` DATETIME(3) NOT NULL,
+  PRIMARY KEY (\`id\`),
+  UNIQUE KEY \`ats_referral_proofs_request_unique\` (\`referralRequestId\`),
+  UNIQUE KEY \`ats_referral_proofs_digest_unique\` (\`messageIdDigest\`),
+  CONSTRAINT \`ats_referral_proofs_request_fk\` FOREIGN KEY (\`referralRequestId\`) REFERENCES \`referralRequests\` (\`id\`) ON DELETE CASCADE,
+  CONSTRAINT \`ats_referral_proofs_digest_ck\` CHECK (CHAR_LENGTH(\`messageIdDigest\`) = 64)
+) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): private snapshot inputs and results, nullable fail-closed ratios.
+  { table: "trustScoreSnapshots", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "trustScoreSnapshots", column: "personId", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "role", definition: "ENUM('referrer','seeker') NOT NULL" },
+  { table: "trustScoreSnapshots", column: "scoringVersion", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "revision", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "confirmedReferrals", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "corroboratedInterviews", definition: "INT NOT NULL" },
+  { table: "trustScoreSnapshots", column: "offersOrHires", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "acceptedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "completedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "lapsedClaims", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "reviewedTotal", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "repliedWithin3Days", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "decidedRequests", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "waitingRequests", definition: "INT NULL" },
+  { table: "trustScoreSnapshots", column: "pitchReadinessScore", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "interviewYieldPct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "perInterviewRatio", definition: "DECIMAL(8,1) NULL" },
+  { table: "trustScoreSnapshots", column: "completionRatePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "timelyResponsePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "referralAcceptancePct", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "score", definition: "TINYINT NULL" },
+  { table: "trustScoreSnapshots", column: "band", definition: "ENUM('building_record','needs_check','establishing','strong_signal','standout') NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkLowInterviewYield", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkHighClaimLapse", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkLowTimelyReply", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "checkWeakPitchReadiness", definition: "TINYINT(1) NOT NULL" },
+  { table: "trustScoreSnapshots", column: "computedAt", definition: "DATETIME(3) NOT NULL" },
   // SHARE-storage (0134, 0160): signed existing parents, binary ASCII keys, explicit UTC milliseconds.
   { table: "requestShareQuotas", column: "canonicalPersonId", definition: "INT NOT NULL" },
   { table: "requestShareQuotas", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
@@ -1295,11 +1375,22 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "agentReferralSpends", column: "failureReason", definition: "VARCHAR(255) NULL" },
   { table: "agentReferralSpends", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
   { table: "agentReferralSpends", column: "updatedAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "atsReferralProofs", column: "referralRequestId", definition: "INT NOT NULL" },
+  { table: "atsReferralProofs", column: "verified", definition: "BOOLEAN NOT NULL DEFAULT true" },
+  { table: "atsReferralProofs", column: "provider", definition: "ENUM('greenhouse','lever','ashby','workday','smartrecruiters') NOT NULL" },
+  { table: "atsReferralProofs", column: "headerTimestamp", definition: "DATETIME(3) NOT NULL" },
+  { table: "atsReferralProofs", column: "messageIdDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "atsReferralProofs", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
 ];
 
 // Required index metadata for OTP and replay contracts; validation never writes.
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean; type?: "BTREE" | "FULLTEXT" }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): one snapshot per person and role.
+  { table: "trustScoreSnapshots", name: "PRIMARY", columns: "`id`" },
+  { table: "trustScoreSnapshots", name: "trust_snapshot_person_role_uq", columns: "`personId`,`role`" },
   // SHARE-storage (0134, 0160): independent hash/active/replay keys and rolling-generation scan.
   { table: "requestShareQuotas", name: "PRIMARY", columns: "`canonicalPersonId`" },
   { table: "requestShareLinks", name: "PRIMARY", columns: "`id`" },
@@ -1521,6 +1612,10 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "agentReferralSpends", name: "agent_referral_spends_grant_idx", columns: "`grantId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_user_idx", columns: "`userId`,`createdAt`", nonUnique: true },
   { table: "agentReferralSpends", name: "agent_referral_spends_approval_idx", columns: "`approvalId`", nonUnique: true },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", name: "PRIMARY", columns: "`id`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_request_unique", columns: "`referralRequestId`" },
+  { table: "atsReferralProofs", name: "ats_referral_proofs_digest_unique", columns: "`messageIdDigest`" },
 ];
 
 // Foreign keys the running code relies on. Unlike tables and columns, a FK is
@@ -1535,6 +1630,8 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  // TRUST-scoring-backend (0146, D-478 v1.1): erasing a canonical person cascades their private snapshots.
+  { table: "trustScoreSnapshots", column: "personId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   // SHARE-storage (0134, 0160): RESTRICT preserves canonical ownership and operation receipts.
   { table: "requestShareQuotas", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
   { table: "requestShareLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
@@ -1654,6 +1751,8 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "agentReferralSpends", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
   { table: "agentReferralSpends", column: "approvalId", referencedTable: "assistantApprovals", referencedColumn: "id" },
+  // ATS-CONFIRM-backend-ui (0163, D-179/D-475).
+  { table: "atsReferralProofs", column: "referralRequestId", referencedTable: "referralRequests", referencedColumn: "id" },
 ];
 
 // The admin trigger chooses when SELECT-only schema validation runs.

@@ -49,6 +49,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname) && url.pathname !== "/api/auth/passkey/login/options") {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -156,9 +158,33 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  const companyInput = page.getByLabel("Search companies", { exact: true });
+  await companyInput.fill(companyName);
+  // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
+  // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
+  // the value was lost, and prove the field holds it before waiting on the button.
+  if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
+  await expect(companyInput).toHaveValue(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
-  await expect(find).not.toHaveAttribute("aria-disabled", "true");
+  // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
+  // wait out those bounded calls instead of treating the button as broken at the default 15 s.
+  try {
+    await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const describedBy = button?.getAttribute("aria-describedby") ?? "";
+      const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+      return {
+        reason, inputValue: input?.value ?? null,
+        statuses: Array.from(document.querySelectorAll('[role="status"], [role="alert"]')).map(element => (element.textContent ?? "").trim()).filter(Boolean),
+        path: `${location.pathname}${location.search}`,
+      };
+    });
+    console.error("FIND_BUTTON_DISABLED", JSON.stringify(diagnostic));
+    throw error;
+  }
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
   const drawer = page.getByTestId("goal-drawer");
