@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
+import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
 import { plainTextSnippet } from "./plainText";
 
 export const careerLinkSchema = z.string().max(2_000).url().refine(value => {
@@ -14,16 +14,24 @@ export const careerDate = (value?: string | null): string | null => {
 export function careerJob(input: {
   id: string; title: string; url: string; location?: string | null; locations?: string[];
   mode?: string | null; department?: string | null; description?: string | null; date?: string | null;
+  employmentType?: string | null;
+  salary?: { min?: number | null; max?: number | null; currency?: string | null; period?: string | null };
 }): NormalizedCatalogJob {
   const parsed = parseGreenhouseLocation(input.location);
   const mode = input.mode?.toLowerCase() ?? "";
   const workMode = mode.includes("hybrid") ? "hybrid" : mode.includes("remote") ? "remote"
     : /on.?site/.test(mode) ? "onsite" : parsed.workMode;
+  const salary = catalogSalaryFields(input.salary ?? {});
+  const employmentType = catalogEmploymentTypeFromSource(input.employmentType);
+  const hasSalary = salary.salaryMin !== null || salary.salaryMax !== null;
   return {
     externalId: input.id, title: plainTextSnippet(input.title, 300), applyUrl: careerLinkSchema.parse(input.url),
     rawLocation: input.location ?? null, locations: Array.from(new Set(input.locations ?? parsed.locations)),
     workMode, department: input.department ? plainTextSnippet(input.department, 200) : null,
     snippet: plainTextSnippet(input.description), publishedAt: careerDate(input.date),
+    // JOBS-search-scale: only a structured field the reader actually has reaches these columns; otherwise omitted.
+    ...(employmentType ? { employmentType } : {}),
+    ...(hasSalary ? salary : {}),
   };
 }
 const optionalText = z.string().nullable().optional();

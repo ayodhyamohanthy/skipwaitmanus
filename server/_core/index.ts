@@ -65,6 +65,7 @@ import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
@@ -83,6 +84,7 @@ import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
+import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
 import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
@@ -274,6 +276,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
+  registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
@@ -580,6 +584,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
   startPushDispatchLoop();
+  // PRIVACY-erasure-recovery: bounded expiry-purge/recovery tick at least once a minute, even while completion is off.
+  if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) startPrivacyErasureRecoveryLoop();
 }
 
 startServer().catch(console.error);

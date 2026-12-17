@@ -1634,20 +1634,37 @@
       "tier": 2,
       "lane": "jobs-search-scale",
       "branch": "agent/queue/jobs-search-scale",
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "JOBS-search-scale-migration",
         "P0-title-search"
       ],
       "owns": [
-        "server/search.ts",
-        "server/jobExplorerStore.ts",
-        "server/jobSources/sync.ts",
-        "server/jobSources/catalogSyncStore.ts",
-        "shared/jobDedupe.ts",
+        "docs/plans/JOBS-global-search.md",
         "scripts/load-catalog-search.mjs",
-        "docs/plans/JOBS-global-search.md"
+        "server/careersSiteJsonLd.test.ts",
+        "server/careersSiteJsonLd.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/careerJson.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/lever.test.ts",
+        "server/jobSources/lever.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobTitleFulltext.test.ts",
+        "server/jobTitleFulltext.ts",
+        "server/search.test.ts",
+        "server/search.ts",
+        "shared/jobDedupe.test.ts",
+        "shared/jobDedupe.ts"
       ],
       "note": "Packet §4.4 (D-501). Synthetic 1M rows locally only. Targets: /api/jobs/results with facets p95<=400 ms, /api/search p95<=300 ms. Any Azure tier upgrade is the owner's spend (D-428). Shares server/search.ts with P0 rows (D-314).",
       "epic": "JOBS-global-search"
@@ -3392,7 +3409,7 @@
       "tier": 2,
       "lane": "employer-opening-company-page",
       "branch": "agent/queue/employer-opening-company-page",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
@@ -3535,7 +3552,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery",
       "branch": "agent/queue/privacy-erasure-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [
         "PRIVACY-erasure-recovery-migration"
@@ -6068,8 +6085,8 @@
       "tier": 1,
       "lane": "flywheel-supply-backend",
       "branch": "agent/queue/flywheel-supply-backend",
-      "status": "todo",
-      "syncedTo": "D-473",
+      "status": "done",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-supply-contracts",
         "FLYWHEEL-supply-migration"
@@ -6087,7 +6104,7 @@
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper."
+      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17, PR #2780): built dark behind SUPPLY_REWARD_V2_ENABLED; focused 6 files/119 tests and typecheck pass; required CI, migration schema/reconcile stage and activation remain unverified."
     },
     {
       "id": "FLYWHEEL-supply-ui",
@@ -6959,8 +6976,8 @@
       "tier": 1,
       "lane": "open-referrer",
       "branch": "agent/queue/open-referrer-cards-complete",
-      "status": "todo",
-      "syncedTo": "D-531",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6979,9 +6996,13 @@
         "client/src/components/referrer-home/openCandidates.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/open-referrals-referrer.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount. Make-green 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): CodeQL missing-rate-limiting fixed with express-rate-limit middleware on the three referrer routes (red-first route test; 60/min per route, 429 + Retry-After), merged main; exact-head CI/CodeQL green; switch stays off until OPEN-release.",
       "epic": "OPEN"
     },
     {
@@ -19182,7 +19203,7 @@
       "tier": 1,
       "lane": "d057-continuity-employment-handback",
       "branch": "agent/queue/d057-continuity-employment-handback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
@@ -19192,6 +19213,7 @@
         "server/referrerEmploymentHandBack.ts",
         "server/referrerEmploymentHandBack.test.ts",
         "server/db.ts",
+        "shared/passReasons.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
