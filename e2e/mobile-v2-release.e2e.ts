@@ -184,7 +184,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await referrerSignIn.getByLabel("Six-digit code", { exact: true }).fill("123456");
       await verifyCode.click();
       await expect(referrerSignIn).toHaveURL(`${ORIGIN}/referrer-setup`);
-      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      await expect(referrerSignIn.getByRole("heading", { level: 1, name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       referrerSignedIn = true;
       await capture(referrerSignIn, info, "referrer-signed-in");
       // An unqualified phone entry asks for the role first, with both roles on one screen.
@@ -242,7 +242,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect(verdict.codeRequired).not.toBe(true);
       await referrerPage.goto("/");
       await expect(referrerPage).toHaveURL(/\/referrer-home$/);
-      await expect(referrerPage.getByRole("heading", { name: "Help people get referred at your company.", exact: true })).toBeVisible();
+      await expect(referrerPage.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
       await capture(referrerPage, info, "referrer-home");
       const inbox = await referrerPage.context().request.get("/api/company-referrals/inbox");
       expect(inbox.status()).toBe(200);
