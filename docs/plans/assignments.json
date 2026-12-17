@@ -19729,6 +19729,7 @@
         "shared/seekerJobAlerts.test.ts",
         "server/seekerJobAlerts.test.ts",
         "server/_core/index.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
         "e2e/seeker-job-alerts-release.e2e.ts",
         "design/goal-ui/captures/alerts-digest/**",
         "docs/qa/alerts-digest.md",

@@ -30,7 +30,10 @@ host or address is contacted.
    tests), and the six affected client suites pass 122/122. The shared pin now expects the released value (`true`) and
    the server suite keeps the explicit-false rollback path (`enabled: () => false`) plus a default-seam test that
    would fail on the old `false` value. The client suites keep their mock seam and cover both the rollback
-   (`flags.on = false`) and the released on value.
+   (`flags.on = false`) and the released on value. The released switch also mounts the alert offer in
+   `UniversalSearchResults`, so `client/src/pages/explore/universalSearch.test.tsx` wraps those result renders in a
+   query provider, answers the saved-search read with an empty list and asserts the released job-title alert offer
+   (29/29).
 2. **Composed MySQL release e2e** — `e2e/seeker-job-alerts-release.e2e.ts` (1 passed, 14.6 s) on guarded local
    MySQL 8.0.46 (`127.0.0.1:3306`), isolated schema `skipwait_alerts_cb6f` prepared with
    `node scripts/e2e-server.mjs prepare` from base `01a4d956b2cb9e9132dec3761f1b7a45b12292be` (94 deploy migrations
