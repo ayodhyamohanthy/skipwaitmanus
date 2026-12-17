@@ -469,3 +469,16 @@ describe("reasons coach provider config contract", () => {
     }
   });
 });
+
+// FIRSTVISIT-seeker-email-steps (packet §2.4): the one email-steps switch starts off in the local example and
+// production manifest; it is forwarded to the API container so its release row can flip one reviewed value.
+describe("first-visit email steps switch stays off by default and reaches the container", () => {
+  it("declares the switch false locally and in production and forwards it to the container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^FIRSTVISIT_EMAIL_STEPS_ENABLED=false$/m);
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).toMatch(/"FIRSTVISIT_EMAIL_STEPS_ENABLED"\s*:\s*"false"/);
+    expect(workerPassthroughKeys()).toContain("FIRSTVISIT_EMAIL_STEPS_ENABLED");
+  });
+});
