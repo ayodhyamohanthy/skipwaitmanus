@@ -59,6 +59,29 @@ component suites; enabled-state pixels remain an open release check while the sw
   `server/referralBlockAvailability.test.ts`, `server/referrerSessionGate.test.ts`, both
   conversation goal suites, login-rule suites and the D-038/banded ledger suites.
 
+## Honest scores for the affected surfaces (release)
+
+Gauge: intent 2 · win 2 · trust 2 · return 2 = 8/8. Intent: accepted conversations show
+`Outcome updates` only for the request's own participants and company pages show returned counts
+only at or above both floors. Win: one sheet records, corrects or removes a private update, and
+the composed MySQL proof shows the counts changing only after eligible seeker consent. Trust:
+private by default, partner sharing opt-in, seeker-only company consent, self-reported
+qualification, no per-person or sub-threshold data, and a one-line off rollback that leaves every
+other flow working. Return: the truthful record after a real referral supports the next ask (L3,
+D-426). Evidence: [captures and proof](../../design/goal-ui/captures/referral-outcomes/PROOF.md),
+[composed MySQL e2e](../../e2e/referral-outcomes.e2e.ts), and the tests named below.
+
+Agent: read 2 · act 2 = 4/4. Read: `GET /api/companies/<slug>/outcomes` is a public, read-only,
+`no-store` JSON read with a strict shared schema, a 60/minute limit, typed 404/429/503 answers and
+thresholded self-reported buckets; it is documented in `client/public/llms.txt` and allowed by
+`client/public/robots.txt` ([llmsTxt.test.ts](../../scripts/llmsTxt.test.ts),
+[shared/referralOutcomes.ts](../../shared/referralOutcomes.ts)). Per the packet's privacy rule the
+raw counts are deliberately not cached into SSR/SEO/JSON-LD, so the documented JSON read is the
+plain-HTTP path. Act: the enabled capture run finds and opens the outcome controls by role and
+accessible name at 1280/390/320, and the signed-in write envelope is strict Zod with a
+caller-supplied `operationId` for idempotent retry and typed error codes; every mutation is also
+available to an automated browser through the same rendered controls.
+
 ## Release proof on the release commit (OUTCOME-tracking)
 
 - **Switch and rollback seams.** `REFERRAL_OUTCOMES_ENABLED = true` in `shared/referralOutcomes.ts`;
