@@ -7314,8 +7314,8 @@
       "tier": 2,
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
-      "status": "todo",
-      "syncedTo": "D-537",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
