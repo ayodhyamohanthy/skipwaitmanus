@@ -23036,6 +23036,99 @@
         "server/plansCatalogRoutes.test.ts"
       ],
       "note": "16 Dec: GET /api/plans/catalog answered 503 at 8.3s and 24.6s when Chargebee did not answer on a fresh container with no last-good round. The route now waits at most 5s, serves the last round it resolved, and warms one round at boot."
+    },
+    {
+      "id": "PERF-signin-lcp",
+      "title": "`/sign-in` at 390 slow 4G: bring first paint and LCP under the 4000 ms budget without changing sign-in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-signin-lcp.md",
+      "tier": 2,
+      "lane": "perf-signin-lcp",
+      "branch": "agent/queue/perf-signin-lcp",
+      "status": "todo",
+      "syncedTo": "D-542",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/SignIn.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "docs/plans/PERF-signin-lcp.md",
+        "docs/qa/perf-signin-lcp.md",
+        "design/goal-ui/captures/perf-signin-lcp/**"
+      ],
+      "note": "D-542. Refs #2664 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-public /sign-in at 390 reports LCP 4004 ms > 4000 ms (17 Dec run 49988414559), after 4168/4236 ms; a live 390 slow-4G probe measured LCP 4832 ms with the SignIn chunk starting at 4047 ms; /sign-in serves the landing index.html with no route shell or preload. Reproduce with local slow-4G A/B before changing first paint; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "PERF-requests-usable",
+      "title": "`/requests` at 390 slow 4G: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable",
+      "branch": "agent/queue/perf-requests-usable",
+      "status": "todo",
+      "syncedTo": "D-542",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-542. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "PERF-inbox-usable",
+      "title": "`/inbox` at 390 slow 4G: primary action usable under 5000 ms after the preload fix (#2739)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-inbox-usable.md",
+      "tier": 2,
+      "lane": "perf-inbox-usable",
+      "branch": "agent/queue/perf-inbox-usable",
+      "status": "todo",
+      "syncedTo": "D-542",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/UnifiedInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInboxChunkLoading.tsx",
+        "client/src/pages/goal/inbox/chunkLoading.test.tsx",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/PERF-inbox-usable.md",
+        "docs/qa/perf-inbox-usable.md",
+        "design/goal-ui/captures/perf-inbox-usable/**"
+      ],
+      "note": "D-542. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "QA-a11y-icon-primary",
+      "title": "Live QA a11y: an icon-only primary with a non-empty accessible name is not a mismatch (phone landing #2541 false positive)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-a11y-icon-primary.md",
+      "tier": 2,
+      "lane": "qa-a11y-icon-primary",
+      "branch": "agent/queue/qa-a11y-icon-primary",
+      "status": "todo",
+      "syncedTo": "D-542",
+      "dependsOn": [],
+      "owns": [
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "docs/plans/QA-a11y-icon-primary.md"
+      ],
+      "note": "D-542. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
     }
   ]
 }
