@@ -210,9 +210,10 @@ describe("referral circle store pure rules", () => {
     });
     expect(entries).toEqual(expect.arrayContaining([{ slug: "contoso", name: "Contoso", domains: ["contoso-labs.test"] }]));
     expect(entries.some(entry => entry.slug === "eu" || entry.domains.some(domain => domain.startsWith("eu.")))).toBe(false);
-    expect(entries.some(entry => entry.domains.some(domain => domain.endsWith("hidden.io")))).toBe(false);
+    const underDomain = (domain: string, root: string) => domain === root || domain.endsWith(`.${root}`);
+    expect(entries.some(entry => entry.domains.some(domain => underDomain(domain, "hidden.io")))).toBe(false);
     // An unlisted employer's subdomain folds into its own root, so it is one entry.
-    expect(entries.filter(entry => entry.domains.some(domain => domain.endsWith("quiet.test")))).toEqual([{ slug: "quiet", name: "quiet.test", domains: ["mail.quiet.test", "quiet.test"] }]);
+    expect(entries.filter(entry => entry.domains.some(domain => underDomain(domain, "quiet.test")))).toEqual([{ slug: "quiet", name: "quiet.test", domains: ["mail.quiet.test", "quiet.test"] }]);
   });
 
   it("looks a work-email domain up together with its parent domains, so a subdomain finds its directory company", () => {
