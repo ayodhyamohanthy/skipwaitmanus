@@ -239,6 +239,28 @@ describe("invitation completion records one authoritative arrival", () => {
     expect(recorder.calls).toEqual([]);
   });
 
+  it("records from the v2 pending outcome of the work-email OTP enrollment too", async () => {
+    switches.supplyRewardV2 = true;
+    await activeCoverageInvite();
+    await store.db.insert(workEmailOtpReceipts).values({
+      id: 5, receiptHash: createHash("sha256").update("receipt-14").digest("hex"), email: "joiner@acme.com",
+      userId: JOINER, purpose: "work_email_enrollment", expiresAt: new Date(Date.now() + 10 * 60_000), usedAt: null,
+    });
+    const result = await completeWorkEmailOtpEnrollment({ receipt: "receipt-14", email: "joiner@acme.com", userId: JOINER, inviteCode: "cov-acme-1" });
+    expect(result).toEqual({ workEmailDomain: "acme.com", reward: { rewarded: false, reason: "pending_first_decision" }, replayed: false });
+    expect(recorder.calls).toEqual([{ joinerUserId: JOINER, channel: "company_coverage_invite", now: expect.any(Date) }]);
+    recorder.calls = [];
+    switches.pendingOutcome = { outcome: "unavailable" };
+    await store.db.insert(companyCoverageInvitations).values({ id: 7, inviteCode: "cov-acme-2", inviterUserId: INVITER, companyDomain: "acme.com", status: "active" });
+    await store.db.insert(workEmailOtpReceipts).values({
+      id: 6, receiptHash: createHash("sha256").update("receipt-15").digest("hex"), email: "joiner@acme.com",
+      userId: JOINER, purpose: "work_email_enrollment", expiresAt: new Date(Date.now() + 10 * 60_000), usedAt: null,
+    });
+    const unavailable = await completeWorkEmailOtpEnrollment({ receipt: "receipt-15", email: "joiner@acme.com", userId: JOINER, inviteCode: "cov-acme-2" });
+    expect(unavailable).toEqual({ workEmailDomain: "acme.com", reward: { rewarded: false, reason: "unavailable" }, replayed: false });
+    expect(recorder.calls).toEqual([]);
+  });
+
   it("records no arrival for an unmatched work-email domain or a missing invite code", async () => {
     await store.db.insert(companyCoverageInvitations).values({ id: 6, inviteCode: "cov-other-1", inviterUserId: INVITER, companyDomain: "other.com", status: "active" });
     expect(await fulfillCompanyCoverageInvitation(JOINER, { inviteCode: "cov-other-1", workEmailDomain: "acme.com" })).toEqual({ rewarded: false, reason: "ineligible" });
