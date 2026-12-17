@@ -1,4 +1,4 @@
-import { bigint, boolean, char, check, customType, date, datetime, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
+import { bigint, boolean, char, check, customType, date, datetime, decimal, index, int, json, mysqlEnum, mysqlTable, primaryKey, smallint, text, timestamp, tinyint, uniqueIndex, varchar, foreignKey, ForeignKeyBuilder } from "drizzle-orm/mysql-core";
 import { sql } from "drizzle-orm";
 import type { AnyMySqlColumn } from "drizzle-orm/mysql-core";
 import type { ContinuityProofReceipt, ContinuityResult } from "../shared/referrerContinuity";
@@ -8,6 +8,7 @@ import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../share
 import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
 import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "../shared/opportunityAskRules";
+import type { ErasureRecoveryReceipt } from "../shared/privacyErasureRecovery";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -842,6 +843,41 @@ export const reachCollectionDays = mysqlTable("reachCollectionDays", {
   startedAt: datetime("startedAt", { fsp: 3 }).notNull(),
 }, table => [primaryKey({ name: "reach_collection_days_pk", columns: [table.dayUtc] })]);
 
+// REACH-invite-migration (0164, D-532): private weekly invitation-arrival telemetry. One arrival per
+// canonical person (the primary key is the dedupe key; the first arrival wins), plus one optional
+// coverage marker per channel. Channel/role/evidence are ASCII binary so case variants cannot split a
+// count. No email, IP, query, token, free text or invitation reference column exists.
+const reachInviteChannelKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const reachInviteRoleKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin",
+});
+export const reachInviteArrivals = mysqlTable("reachInviteArrivals", {
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  channel: reachInviteChannelKey("channel").notNull(),
+  role: reachInviteRoleKey("role").notNull(),
+  roleEvidence: reachInviteChannelKey("roleEvidence").notNull(),
+  arrivedAt: datetime("arrivedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_invite_arrivals_pk", columns: [table.canonicalPersonId] }),
+  index("reach_invite_arrivals_channel_arrived_idx").on(table.channel, table.arrivedAt),
+  index("reach_invite_arrivals_arrived_person_idx").on(table.arrivedAt, table.canonicalPersonId),
+  foreignKey({ name: "reach_invite_arrivals_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] })
+    .onDelete("cascade").onUpdate("restrict"),
+  check("reach_invite_arrivals_person_ck", sql`canonicalPersonId > 0`),
+  check("reach_invite_arrivals_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+  check("reach_invite_arrivals_identity_ck", sql`(channel = 'company_coverage_invite' AND role = 'referrer' AND roleEvidence = 'verified_work_email')
+    OR (channel = 'personal_referral_invite' AND role = 'seeker' AND roleEvidence = 'verified_primary_email')`),
+]);
+export const reachInviteChannelCoverage = mysqlTable("reachInviteChannelCoverage", {
+  channel: reachInviteChannelKey("channel").notNull(),
+  coveredFrom: datetime("coveredFrom", { fsp: 3 }),
+}, table => [
+  primaryKey({ name: "reach_invite_channel_coverage_pk", columns: [table.channel] }),
+  check("reach_invite_channel_coverage_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+]);
+
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and
 // the row is the idempotent run record. The app writes every timestamp from
@@ -869,6 +905,54 @@ export const seekerAlerts = mysqlTable("seekerAlerts", {
   notifiedAt: timestamp("notifiedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("seeker_alerts_user_domain_unique").on(table.userId, table.companyDomain), index("seeker_alerts_user_idx").on(table.userId), index("seeker_alerts_domain_idx").on(table.companyDomain)]);
+
+// ALERTS-migration (0147, D-455, D-475): saved job searches and the per-person, per-UTC-day
+// digest receipts. Exact migrated binary text types, not collation-based normalization.
+const seekerAlertText = customType<{ data: string; driverData: string; config: { length: 64 | 120 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertChar = customType<{ data: string; driverData: string; config: { length: 10 | 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertWorkMode = customType<{ data: "remote" | "hybrid" | "onsite"; driverData: string }>({
+  dataType: () => "enum('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const seekerAlertDigestStatus = customType<{ data: "leased" | "sent" | "failed"; driverData: string }>({
+  dataType: () => "enum('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+
+export const seekerJobAlerts = mysqlTable("seekerJobAlerts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  userId: int("userId").notNull(),
+  query: seekerAlertText("query", { length: 120 }).notNull(),
+  location: seekerAlertText("location", { length: 120 }),
+  workMode: seekerAlertWorkMode("workMode"),
+  companySlug: seekerAlertText("companySlug", { length: 64 }),
+  paused: boolean("paused").default(false).notNull(),
+  lastMatchedJobId: int("lastMatchedJobId").default(0).notNull(),
+  lastDigestAt: datetime("lastDigestAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("seekerJobAlerts_person_paused_idx").on(table.canonicalPersonId, table.paused),
+  index("seekerJobAlerts_user_idx").on(table.userId),
+  foreignKey({ name: "seekerJobAlerts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "seekerJobAlerts_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
+export const seekerAlertDigestReceipts = mysqlTable("seekerAlertDigestReceipts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  utcDay: seekerAlertChar("utcDay", { length: 10 }).notNull(),
+  itemCount: int("itemCount").notNull(),
+  status: seekerAlertDigestStatus("status").notNull(),
+  leaseOwner: seekerAlertChar("leaseOwner", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("seekerAlertDigestReceipts_person_day_uq").on(table.canonicalPersonId, table.utcDay),
+]);
 
 // One saved ask draft per user (queue task 11). Never sent; /ask continues it.
 export const askDrafts = mysqlTable("askDrafts", {
@@ -1258,6 +1342,114 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
+
+// OUTCOME-storage (0145, D-426): append-only private participant reports. Exact
+// migration schema; no runtime DDL. ASCII binary identifiers, app UTC time,
+// consent defaults false and checks mirror the locked DDL blueprint.
+const referralOutcomeAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
+  id: int("id").autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  acceptEventId: int("acceptEventId").notNull(),
+  reporterPersonId: int("reporterPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  reporterRole: mysqlEnum("reporterRole", ["seeker", "referrer"]).notNull(),
+  operationId: referralOutcomeAsciiChar("operationId", { length: 36 }).notNull(),
+  bodyHash: referralOutcomeAsciiChar("bodyHash", { length: 64 }).notNull(),
+  revision: int("revision").notNull(),
+  value: mysqlEnum("value", ["referred", "interview", "offer", "hired", "no_news"]),
+  shareWithPartner: boolean("shareWithPartner").default(false).notNull(),
+  includeInCompanyCounts: boolean("includeInCompanyCounts").default(false).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("outcome_operation_uq").on(table.reporterPersonId, table.operationId),
+  uniqueIndex("outcome_revision_uq").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.revision),
+  index("outcome_latest_idx").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.id),
+  index("outcome_accept_idx").on(table.acceptEventId),
+  index("outcome_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "outcome_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_accept_fk", columns: [table.acceptEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_person_fk", columns: [table.reporterPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("cascade"),
+  check("outcome_revision_ck", sql`revision > 0`),
+  check("outcome_flags_ck", sql`shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)`),
+  check("outcome_removal_ck", sql`value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)`),
+  check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
+]);
+
+// DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
+// migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
+// summary, app UTC time and RESTRICT identity links. No money/bonus columns.
+const referralDriveAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 64 | 255 | 2048 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 180 | 2000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralDriveState = customType<{ data: "active" | "closed" | "expired"; driverData: string }>({
+  dataType: () => "enum('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const referralDriveProvenance = customType<{ data: "career_portal_confirmed" | "employee_shared"; driverData: string }>({
+  dataType: () => "enum('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralDrives = mysqlTable("referralDrives", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  slug: referralDriveAsciiVarchar("slug", { length: 64 }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: referralDriveAsciiChar("operationId", { length: 36 }).notNull(),
+  companyDomain: referralDriveAsciiVarchar("companyDomain", { length: 255 }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  teamSummary: referralDriveUtf8Varchar("teamSummary", { length: 2000 }).notNull(),
+  state: referralDriveState("state").notNull(),
+  publishAttestation: tinyint("publishAttestation", { unsigned: true }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  publishedAt: datetime("publishedAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  closedAt: datetime("closedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("referralDrives_slug_uq").on(table.slug),
+  uniqueIndex("referralDrives_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("referralDrives_domain_state_idx").on(table.companyDomain, table.state, table.expiresAt, table.id),
+  index("referralDrives_person_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  foreignKey({ name: "referralDrives_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDrives_person_ck", sql`canonicalPersonId > 0`),
+  check("referralDrives_attestation_ck", sql`publishAttestation = 1`),
+  check("referralDrives_ttl_ck", sql`publishedAt >= createdAt AND expiresAt = DATE_ADD(publishedAt, INTERVAL 30 DAY)`),
+  check("referralDrives_state_ck", sql`(state = 'active' AND closedAt IS NULL) OR (state IN ('closed', 'expired') AND (closedAt IS NULL OR closedAt >= publishedAt))`),
+]);
+
+export const referralDriveRoles = mysqlTable("referralDriveRoles", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  position: tinyint("position", { unsigned: true }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  provenance: referralDriveProvenance("provenance").notNull(),
+  roleUrl: referralDriveAsciiVarchar("roleUrl", { length: 2048 }),
+}, table => [
+  uniqueIndex("referralDriveRoles_drive_pos_uq").on(table.driveId, table.position),
+  foreignKey({ name: "referralDriveRoles_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveRoles_pos_ck", sql`position >= 1 AND position <= 10`),
+  check("referralDriveRoles_url_ck", sql`(provenance = 'career_portal_confirmed' AND roleUrl IS NOT NULL AND roleUrl LIKE 'https://%') OR (provenance = 'employee_shared' AND (roleUrl IS NULL OR roleUrl LIKE 'https://%'))`),
+]);
+
+export const referralDriveCoHosts = mysqlTable("referralDriveCoHosts", {
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  verifiedDomain: referralDriveAsciiVarchar("verifiedDomain", { length: 255 }).notNull(),
+  joinedAt: datetime("joinedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.driveId, table.canonicalPersonId] }),
+  index("referralDriveCoHosts_person_idx").on(table.canonicalPersonId, table.joinedAt, table.driveId),
+  foreignKey({ name: "referralDriveCoHosts_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralDriveCoHosts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveCoHosts_person_ck", sql`canonicalPersonId > 0`),
+]);
 
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),
@@ -1880,6 +2072,73 @@ export const privacyRequests = mysqlTable("privacyRequests", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("privacy_request_active_key_unique").on(table.activeKey), index("privacy_request_user_kind_status_idx").on(table.userId, table.kind, table.status), index("privacy_request_status_created_idx").on(table.status, table.createdAt), index("privacy_request_user_idx").on(table.userId, table.createdAt)]);
+
+// PRIVACY-erasure-recovery (0142): one empty additive storage row per reviewed erasure request. The strict
+// v2 receipt is validated on every read and before every write; these columns mirror the immutable migration.
+const erasureAsciiVarchar = (name: string, length: number) => customType<{ data: string; driverData: string }>({
+  dataType: () => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+})(name);
+const erasureNoticeState = customType<{ data: ErasureRecoveryReceipt["notice"]["state"]; driverData: string }>({
+  dataType: () => "enum('pending','sending','sent','uncertain','failed','not_needed') CHARACTER SET ascii COLLATE ascii_bin",
+})("noticeState");
+const erasureLegacyNotice = customType<{ data: ErasureRecoveryReceipt["legacyNotice"]; driverData: string }>({
+  dataType: () => "enum('none','uncertain') CHARACTER SET ascii COLLATE ascii_bin",
+})("legacyNotice");
+const erasureRecipientState = customType<{ data: ErasureRecoveryReceipt["recipient"]["state"]; driverData: string }>({
+  dataType: () => "enum('unresolved','unavailable','verified_absent','encrypted','purged') CHARACTER SET ascii COLLATE ascii_bin",
+})("recipientState");
+const erasureRecipientAlgorithm = customType<{ data: "A256GCM"; driverData: string }>({
+  dataType: () => "enum('A256GCM') CHARACTER SET ascii COLLATE ascii_bin",
+})("recipientAlgorithm");
+
+export const privacyErasureRecovery = mysqlTable("privacyErasureRecovery", {
+  requestId: int("requestId").primaryKey(),
+  v: tinyint("v", { unsigned: true }).notNull(),
+  subjectUserId: int("subjectUserId").notNull(),
+  subjectPersonId: int("subjectPersonId"),
+  accountIdsJson: json("accountIdsJson").$type<ErasureRecoveryReceipt["subject"]["accountIds"]>().notNull(),
+  revision: bigint("revision", { mode: "number", unsigned: true }).notNull(),
+  fence: bigint("fence", { mode: "number", unsigned: true }).notNull(),
+  leaseToken: erasureAsciiVarchar("leaseToken", 37),
+  leaseClaimedAt: datetime("leaseClaimedAt", { mode: "string", fsp: 3 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { mode: "string", fsp: 3 }),
+  deletionStepsJson: json("deletionStepsJson").$type<ErasureRecoveryReceipt["deletion"]["steps"]>().notNull(),
+  deletionConfirmedAt: datetime("deletionConfirmedAt", { mode: "string", fsp: 3 }),
+  deletionReason: mysqlEnum("deletionReason", ["waiting_on_referrer", "unreleasable_hold", "storage_unconfirmed", "storage_unsupported", "provider_unavailable", "provider_failed", "step_error"]),
+  noticeKey: erasureAsciiVarchar("noticeKey", 37).notNull(),
+  messageDigest: erasureAsciiVarchar("messageDigest", 65).notNull(),
+  legacyNotice: erasureLegacyNotice.notNull(),
+  noticeState: erasureNoticeState.notNull(),
+  noticeAttempts: tinyint("noticeAttempts", { unsigned: true }).notNull(),
+  noticeProvider: mysqlEnum("noticeProvider", ["zeptomail", "resend"]),
+  noticeAttemptedAt: datetime("noticeAttemptedAt", { mode: "string", fsp: 3 }),
+  noticeRetryAt: datetime("noticeRetryAt", { mode: "string", fsp: 3 }),
+  noticeAcceptedAt: datetime("noticeAcceptedAt", { mode: "string", fsp: 3 }),
+  noticeEvidenceDigest: erasureAsciiVarchar("noticeEvidenceDigest", 65),
+  recipientState: erasureRecipientState.notNull(),
+  recipientCheckedAt: datetime("recipientCheckedAt", { mode: "string", fsp: 3 }),
+  recipientCapturedAt: datetime("recipientCapturedAt", { mode: "string", fsp: 3 }),
+  recipientExpiresAt: datetime("recipientExpiresAt", { mode: "string", fsp: 3 }),
+  recipientPurgedAt: datetime("recipientPurgedAt", { mode: "string", fsp: 3 }),
+  recipientAlgorithm: erasureRecipientAlgorithm,
+  recipientKeyId: erasureAsciiVarchar("recipientKeyId", 65),
+  recipientIv: erasureAsciiVarchar("recipientIv", 25),
+  recipientTag: erasureAsciiVarchar("recipientTag", 33),
+  recipientCiphertext: erasureAsciiVarchar("recipientCiphertext", 2561),
+  createdAt: datetime("createdAt", { mode: "string", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "string", fsp: 3 }).notNull(),
+  completedAt: datetime("completedAt", { mode: "string", fsp: 3 }),
+}, table => [
+  uniqueIndex("erasure_recovery_notice_unique").on(table.noticeKey),
+  index("erasure_recovery_due_idx").on(table.noticeState, table.noticeRetryAt, table.requestId),
+  index("erasure_recovery_lease_idx").on(table.leaseExpiresAt, table.requestId),
+  index("erasure_recovery_purge_idx").on(table.recipientState, table.recipientExpiresAt, table.requestId),
+  index("erasure_recovery_user_idx").on(table.subjectUserId),
+  index("erasure_recovery_person_idx").on(table.subjectPersonId),
+  foreignKey({ name: "erasure_recovery_request_fk", columns: [table.requestId], foreignColumns: [privacyRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "erasure_recovery_user_fk", columns: [table.subjectUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "erasure_recovery_person_fk", columns: [table.subjectPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
@@ -3019,4 +3278,61 @@ export const webPushDeliveries = mysqlTable("webPushDeliveries", {
   check("web_push_deliveries_outcome_ck", sql`(state IN ('pending','submitting','suppressed','expired') AND providerOutcome IS NULL) OR (state = 'leased' AND ((attemptCount = 1 AND providerOutcome IS NULL) OR (attemptCount > 1 AND providerOutcome IS NOT NULL AND providerOutcome = 'retryable_rejection'))) OR (state IN ('accepted','unknown') AND providerOutcome IS NOT NULL AND providerOutcome = state) OR (state = 'rejected' AND providerOutcome IS NOT NULL AND providerOutcome IN ('rejected','endpoint_gone','retryable_rejection'))`),
   check("web_push_deliveries_time_ck", sql`updatedAt >= createdAt AND nextAttemptAt >= createdAt AND (leaseExpiresAt IS NULL OR leaseExpiresAt > createdAt) AND (submissionAt IS NULL OR submissionAt >= createdAt) AND (terminalAt IS NULL OR (terminalAt >= createdAt AND (submissionAt IS NULL OR terminalAt >= submissionAt)))`),
   check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
+]);
+
+// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5, 0163): verified ATS referral-receipt proof bound to one
+// request. Durable fields are the contract's boolean verdict, provider, signed header timestamp and the
+// global SHA-256 replay digest only; no raw email or parsed identity. Dark behind ATS_RECEIPT_PROOF_ENABLED.
+const atsProofAsciiChar = customType<{ data: string; driverData: string; config: { length: 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const atsReferralProofs = mysqlTable("atsReferralProofs", {
+  id: int("id").autoincrement().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),
+  verified: boolean("verified").default(true).notNull(),
+  provider: mysqlEnum("provider", ["greenhouse", "lever", "ashby", "workday", "smartrecruiters"]).notNull(),
+  headerTimestamp: datetime("headerTimestamp", { fsp: 3 }).notNull(),
+  messageIdDigest: atsProofAsciiChar("messageIdDigest", { length: 64 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("ats_referral_proofs_request_unique").on(table.referralRequestId),
+  uniqueIndex("ats_referral_proofs_digest_unique").on(table.messageIdDigest),
+  check("ats_referral_proofs_digest_ck", sql`CHAR_LENGTH(messageIdDigest) = 64`),
+]);
+
+// 0146: TRUST-scoring-backend (D-478 v1.1). One private snapshot per canonical
+// person and role, written only by the server aggregation; never a public
+// ranking (D-104) and never an authority over the source request/outcome rows.
+export const trustScoreSnapshots = mysqlTable("trustScoreSnapshots", {
+  id: int("id").autoincrement().primaryKey(),
+  personId: int("personId").notNull(),
+  role: mysqlEnum("role", ["referrer", "seeker"]).notNull(),
+  scoringVersion: int("scoringVersion").notNull(),
+  revision: int("revision").notNull(),
+  confirmedReferrals: int("confirmedReferrals").notNull(),
+  corroboratedInterviews: int("corroboratedInterviews").notNull(),
+  offersOrHires: int("offersOrHires"),
+  acceptedClaims: int("acceptedClaims"),
+  completedClaims: int("completedClaims"),
+  lapsedClaims: int("lapsedClaims"),
+  reviewedTotal: int("reviewedTotal"),
+  repliedWithin3Days: int("repliedWithin3Days"),
+  decidedRequests: int("decidedRequests"),
+  waitingRequests: int("waitingRequests"),
+  pitchReadinessScore: tinyint("pitchReadinessScore"),
+  interviewYieldPct: tinyint("interviewYieldPct"),
+  perInterviewRatio: decimal("perInterviewRatio", { precision: 8, scale: 1 }),
+  completionRatePct: tinyint("completionRatePct"),
+  timelyResponsePct: tinyint("timelyResponsePct"),
+  referralAcceptancePct: tinyint("referralAcceptancePct"),
+  score: tinyint("score"),
+  band: mysqlEnum("band", ["building_record", "needs_check", "establishing", "strong_signal", "standout"]).notNull(),
+  checkLowInterviewYield: boolean("checkLowInterviewYield").default(false).notNull(),
+  checkHighClaimLapse: boolean("checkHighClaimLapse").default(false).notNull(),
+  checkLowTimelyReply: boolean("checkLowTimelyReply").default(false).notNull(),
+  checkWeakPitchReadiness: boolean("checkWeakPitchReadiness").default(false).notNull(),
+  computedAt: datetime("computedAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("trust_snapshot_person_role_uq").on(table.personId, table.role),
+  foreignKey({ name: "trust_snapshot_person_fk", columns: [table.personId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
 ]);

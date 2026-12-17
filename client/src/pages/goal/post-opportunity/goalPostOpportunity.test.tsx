@@ -14,7 +14,7 @@ const getToken = vi.fn().mockResolvedValue("test-token");
 vi.mock("@/_core/auth", () => ({ useAuth: () => ({ isLoaded: authState.isLoaded, isSignedIn: authState.isSignedIn, userId: "12", getToken }), useUser: () => ({ user: null }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
 vi.mock("wouter", () => ({
-  Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a>,
+  Link: ({ href, children, ...rest }: { href: string; children: React.ReactNode }) => <a href={href} {...rest}>{children}</a>,
   useLocation: () => ["/post-opportunity", go],
 }));
 
@@ -338,6 +338,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
       if (url === ACCESS_PATH) return ok(verified);
       if (url === "/api/opportunities/last-rules") return ok({ rules: [], rulesVersion: null });
       if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [stored], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/companies") return ok({ companies: [] });
       if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return ok({ rules: [{ kind: "check", text: "Meet every must-have in the job post please" }], rulesVersion: "0a1b2c3d4e5f6071" });
       return ok({});
     });
@@ -363,6 +364,7 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
       if (url === ACCESS_PATH) return ok(verified);
       if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
       if (url === "/api/opportunities/mine") return ok({ opportunities: [ownerPost({ rules: [{ kind: "check", text: "Meet every must-have in the job post" }], rulesVersion: "9f21c4aa77b31e05" })] });
+      if (url === "/api/companies") return ok({ companies: [] });
       if (url === "/api/opportunities/91/rules" && init?.method === "PUT") return fail(400, { error: OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait, ruleIndex: 0 });
       return ok({});
     });
@@ -381,5 +383,55 @@ describe("RULES-referrer-posts: edit rules from My openings", () => {
     fireEvent.click(screen.getByRole("button", { name: "Save rules" }));
     expect((await screen.findAllByText(OPPORTUNITY_RULE_TEXT_MESSAGES.protected_trait)).length).toBeGreaterThan(0);
     expect(screen.getByLabelText("Rule 1 text").getAttribute("aria-invalid")).toBe("true");
+  });
+});
+
+describe("D-536 My openings links to the real company page", () => {
+  const ownerPost = (over: Record<string, unknown> = {}) => ({
+    id: 91, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "Product Designer",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-01T00:00:00.000Z", expiresAt: "2026-12-31T00:00:00.000Z",
+    poster: { kind: "anonymous" }, isActive: true, expired: false, renewable: false, ...over,
+  });
+  const listed = (over: Record<string, unknown> = {}) => ({
+    slug: "reviewer", name: "Reviewer Corp", initials: "RC", industry: "Software", location: "Remote",
+    functions: ["Engineering"], blurb: "Builds things.", domains: ["reviewer.com"], referrerPresence: "none", ...over,
+  });
+
+  const openMyOpenings = async (directory: unknown, post = ownerPost()) => {
+    const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === ACCESS_PATH) return ok(verified);
+      if (url === "/api/opportunities/last-rules") return ok({ rules: [] });
+      if (url === "/api/opportunities/mine") return ok({ opportunities: [post] });
+      if (url === "/api/companies") return ok(directory);
+      return ok({});
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPost();
+    await screen.findByLabelText("Role or job title");
+    fireEvent.click(screen.getByRole("button", { name: "Your openings" }));
+    expect(await screen.findByText("Product Designer")).toBeTruthy();
+    return fetchMock;
+  };
+
+  it("links a live unlisted-domain role to its company page slug and stops promising a page first", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "wipro", name: "Wipro", domains: ["wipro.com"] })] });
+    const link = await screen.findByRole("link", { name: "View company page for Product Designer" });
+    expect(link.getAttribute("href")).toBe("/explore/reviewer");
+    expect(screen.getByText(/Each role stays live for 30 days\./)).toBeTruthy();
+    expect(screen.queryByText(/on your company’s page/)).toBeNull();
+  });
+
+  it("refuses to link a listed-slug collision instead of sending the poster to another company", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "reviewer", name: "Reviewer Corp", domains: ["reviewer.com"] })] });
+    await waitFor(() => expect(screen.getByText(/Another company uses this page address/)).toBeTruthy());
+    expect(screen.queryByRole("link", { name: "View company page for Product Designer" })).toBeNull();
+  });
+
+  it("links a listed domain to the listed company's real page", async () => {
+    await openMyOpenings({ companies: [listed({ slug: "go-acme", name: "Acme", domains: ["acme.com"] })] }, ownerPost({ companyDomain: "acme.com" }));
+    const link = await screen.findByRole("link", { name: "View company page for Product Designer" });
+    expect(link.getAttribute("href")).toBe("/explore/go-acme");
   });
 });

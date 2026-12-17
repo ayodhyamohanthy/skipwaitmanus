@@ -22,7 +22,8 @@ import {
   GoalSkeletonRows,
 } from "@/components/goal";
 import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
-import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
+import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
+import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
 import { useCompanyResponseSignal } from "@/lib/companyResponseSignal";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
@@ -37,6 +38,7 @@ import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
@@ -161,6 +163,9 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
     setDrawerOpen(true);
   };
   const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
+  // D-536: an opening-only page (unlisted verified domain) shows only factual values and
+  // live openings; directory sections that would claim company facts stay off.
+  const openingOnly = !seoDocument && isOpeningOnlyCompany(company);
 
   return (
     <GoalAppShell
@@ -224,11 +229,11 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
               {company.initials}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
+              {company.functions.length > 0 ? <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p> : null}
               <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
-          <CompanyBonusLine company={company} signedIn={composer.signedIn} />
+          {openingOnly ? null : <CompanyBonusLine company={company} signedIn={composer.signedIn} />}
         </header>
 
         <div className="mt-6">
@@ -237,12 +242,13 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        {seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
+        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
+        {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
-        <Responsiveness slug={company.slug} />
+        {openingOnly ? null : <Responsiveness slug={company.slug} />}
         <CompanyOpenings
           slug={company.slug}
           companyName={company.name}
@@ -256,10 +262,14 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
             setDrawerOpen(true);
           }}
         />
-        {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
-          : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
-        {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
-        {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
+        {openingOnly ? null : (
+          <>
+            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
+              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+            {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
+            {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
+          </>
+        )}
         <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref(`/explore/${company.slug}`) : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">

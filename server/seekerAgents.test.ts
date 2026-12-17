@@ -53,13 +53,13 @@ const companies: PublicCompany[] = [
   { slug: "tcs", name: "TCS", initials: "TC", industry: "IT", location: "Mumbai", functions: ["engineering"], blurb: "b", domains: ["tcs.com"], openToReferrals: false },
 ] as never;
 
-function makeApp(opts: { userId?: number; enabled?: boolean; now?: () => number; allowed?: ReadonlySet<number> } = {}) {
+function makeApp(opts: { userId?: number; enabled?: boolean; now?: () => number; allowed?: ReadonlySet<number> | "all" } = {}) {
   const { store, grants, drafts, events, sendRequests } = fakeStore();
   const app = express(); app.use(express.json());
   registerSeekerAgentRoutes(app, {
     enabled: () => opts.enabled ?? true,
     autoSendEnabled: () => opts.enabled ?? true,
-    allowedUserIds: () => opts.allowed ?? new Set([7, 8]),
+    allowedUser: userId => opts.allowed === "all" || (opts.allowed ?? new Set([7, 8])).has(userId),
     resolveIdentity: async () => (opts.userId ? { account: { id: opts.userId } } : undefined),
     store,
     listCompanies: async () => companies,
@@ -175,6 +175,14 @@ describe("seeker agents (Skippy step 5)", () => {
     const { app } = makeApp({ userId: 7, allowed: new Set() });
     expect((await request(app).get("/api/seeker/agents")).status).toBe(404);
     expect((await request(app).post("/api/seeker/agents").send({ name: "hidden" })).status).toBe(404);
+  });
+
+  it("D-444: the exact allow-all predicate opens seeker routes and agent keys to any positive account", async () => {
+    const { app } = makeApp({ userId: 7, allowed: "all" });
+    expect((await request(app).get("/api/seeker/agents/access")).body).toEqual({ available: true });
+    const key = await grantKey(app);
+    expect((await request(app).get("/api/agent/v1/me").set("Authorization", `Bearer ${key}`)).status).toBe(200);
+    expect((await request(app).get("/api/seeker/agents")).status).toBe(200);
   });
 
   it("shows the key exactly once, never in the list view", async () => {

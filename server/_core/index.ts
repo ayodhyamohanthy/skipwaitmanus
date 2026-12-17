@@ -57,12 +57,21 @@ import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
+import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
+import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
+import { requestShareActivityRow } from "../requestSharing";
+import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerAtsReferralProofRoutes } from "../atsReferralProof";
+import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
+import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -71,18 +80,20 @@ import { warmJobPlaceResolver } from "../jobPlaces";
 import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
+import { defaultReachInviteStore } from "../reachInviteStore";
 import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
+import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
+import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
-import { registerSkippieSeekerRoutes, skippieSeekerAllowedIds } from "../skippieSeekerRoutes";
-import { parseSkippieAllowedIds } from "../skippieAllowList";
+import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
 import { createSkippieSeekerDeps } from "../skippieSeekerDeps";
 import { createSkippieCardStore } from "../skippieMoneyCards";
 import { createSkippieAdminDeps } from "../skippieAdminDeps";
@@ -96,7 +107,7 @@ import { createOAuthAgentGrant, createSeekerAgentSourceDeps, createSeekerAgentSt
 import { registerOAuthRoutes } from "../oauthRoutes";
 import { consumeAuthCode, getOAuthClient, issueAuthCode, registerOAuthClient } from "../oauthStore";
 import { registerMcpRoutes } from "../mcpRoutes";
-import { agentPortalEnabled } from "../agentPortalAccess";
+import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
@@ -111,6 +122,7 @@ import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
+import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
 import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
@@ -132,7 +144,9 @@ import { registerPayForwardInsiderRoutes } from "../payForwardInsider";
 import { registerWarmPathDomainsRoute } from "../warmPathDomains";
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
+import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
+import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
 import { registerReviewerLoginRoutes } from "./reviewerLogin";
@@ -214,7 +228,7 @@ async function startServer() {
     : async (req: express.Request) => {
     const identity = await resolveDevIdentity(req);
     if (!identity) return undefined;
-    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey };
+    return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey, sessionOpenId: identity.sessionOpenId };
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
   // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
@@ -228,8 +242,18 @@ async function startServer() {
   registerJobDescriptionRoutesWithDrizzle(app);
   // BYOR off must answer before body parsers and session renewal can reach any user/database state.
   app.use(askInviteFeatureGateMiddleware);
+  // SHARE-api (D-507): sharing off answers 404 before body parsers, session renewal or identity work,
+  // and token routes always carry the no-referrer/no-robots headers from this first boundary.
+  app.use(requestShareFeatureGateMiddleware);
+  // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralOutcomeFeatureGateMiddleware);
+  // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralDrivesFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
+  // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
+  // and the unsubscribe token route carries the no-referrer/no-robots headers from this first boundary.
+  app.use(seekerJobAlertsFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -266,6 +290,11 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // ATS-CONFIRM-backend-ui (D-179/D-475): private receipt status/upload; 404 before identity while the switch is off.
+  registerAtsReferralProofRoutes(app, { resolveIdentity });
+  // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
+  registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
+  registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
   // WorkOS AuthKit takes precedence over the dev fallback when configured.
@@ -274,13 +303,31 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerOtpLoginRoutes(app);
   registerGoogleOneTapRoutes(app);
   registerPasskeyLoginRoutes(app, { resolveIdentity });
+  // D-408 (2): work-email-bound referrer passkeys, behind their own off switch.
+  registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
+  const continuityRouteDeps = { resolveIdentity };
+  registerReferrerContinuityRoutes(app, continuityRouteDeps);
   registerReviewerLoginRoutes(app);
   // Seeker email + password (D-049) registers with the WorkOS routes; without WorkOS keys it answers 503.
-  if (workosConfigured()) createWorkosAuthRoutesRegistrar()(app);
+  if (workosConfigured()) createWorkosAuthRoutesRegistrar({ continuity: createContinuityGoogleDispatch(continuityRouteDeps) })(app);
   else { registerDevAuthRoutes(app); registerPasswordAuthRoutes(app, { client: null }); }
   registerAskInviteRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // SHARE-api (D-507): owner preview/create/metadata/revoke, minimal public landing and the
+  // work-email-code-gated continuation; behind REQUEST_SHARING_ENABLED=false until release.
+  registerRequestShareRoutes(app, {
+    resolveIdentity,
+    recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
+  });
+  // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
+  // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
+  registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
+  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  registerReferralOutcomeRoutes(app, { resolveIdentity });
+  registerReferralDrivesRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -290,6 +337,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-174-job-catalog: the route answers "unavailable" while JOB_CATALOG_ENABLED
   // (shared/jobCatalog.ts) is false, and the sync job does nothing.
   registerJobCatalogRoutesWithDrizzle(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // TRUST-scoring-backend (D-478 v1.1): private score summary and anonymized
+  // pre-accept readiness; both answer 404 while TRUST_SCORING_ENABLED is false.
+  registerTwoSidedScoringRoutes(app, { resolveIdentity });
   // Server-owned company directory: public /api/companies reads and the
   // admin-gated /api/admin/companies writes (server/companyDirectoryRoutes.ts).
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
@@ -303,7 +353,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   const universalSearch = createUniversalSearch(db.resolveEmployerDomainFromTargetUrl);
   registerSearchRoutes(app, { search: universalSearch, reachWitness });
   // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
-  registerReachRoutes(app, { resolveIdentity });
+  // REACH-invite-backend (D-450 (5)): the private invitation-arrival store feeds the two weekly counts into that report.
+  registerReachRoutes(app, { resolveIdentity, inviteStore: defaultReachInviteStore });
   // JOBS-coverage-report: administrator-only aggregate stored-catalog snapshot, independent of reach collection.
   registerJobsCoverageRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.
@@ -314,6 +365,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
+  // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
+  registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
@@ -354,7 +407,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
-  // and then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test seeker).
+  // and then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or "all" for every
+  // signed-in account (D-444 convention, D-540).
   // SKIPPY-3: one money-card store per process, shared by the chat turns and the approve route,
   // and the same banded checkout wiring the Chargebee routes use.
   const skippieMoneyCards = createSkippieCardStore();
@@ -363,7 +417,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
     enabled: () => process.env.SKIPPIE_SEEKER_ENABLED === "true",
-    allowedUserIds: () => skippieSeekerAllowedIds(),
+    allowed: userId => skippieSeekerAllowed(userId),
     moneyCards: skippieMoneyCards,
     bandedCheckout: () => bandedCheckout.checkout,
     purchaseEnabled: () => process.env.SKIPPIE_PURCHASE_ENABLED === "true",
@@ -396,7 +450,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSeekerAgentRoutes(app, {
     enabled: () => process.env.SKIPPIE_AGENT_ENABLED === "true",
     autoSendEnabled: () => process.env.SKIPPIE_AGENT_AUTOSEND_ENABLED === "true",
-    allowedUserIds: () => parseSkippieAllowedIds(process.env.SKIPPIE_AGENT_USER_IDS),
+    allowedUser: userId => agentPortalAllowed(userId),
     resolveIdentity,
     store: createSeekerAgentStore(),
     ...createSeekerAgentSourceDeps(),
@@ -458,6 +512,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
   // D-093.metrics: admin-only language funnel (aggregate only; 404 while capture is off).
   registerLanguageFunnelRoutes(app, { resolveIdentity });
+  // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.
+  registerOpenReferralMetricsRoutes(app, { resolveIdentity, record: db.recordOperationalActivity });
   registerChargebeeRoutes(app, {
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
@@ -560,6 +616,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
   startPushDispatchLoop();
+  // PRIVACY-erasure-recovery: bounded expiry-purge/recovery tick at least once a minute, even while completion is off.
+  if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) startPrivacyErasureRecoveryLoop();
 }
 
 startServer().catch(console.error);

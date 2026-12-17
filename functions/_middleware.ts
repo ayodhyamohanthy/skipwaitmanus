@@ -104,6 +104,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/settings",
   "/share",
   "/share-card/:token",
+  "/request-share/:token",
   "/share-target",
   "/shipping",
   "/sign-in",
@@ -139,6 +140,7 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/skippie",
   "/admin/feedback",
   "/admin/money-check",
+  "/admin/open-referrals",
   "/admin/token-recovery",
   "/admin/users",
   "/admin/users/:id/support",
@@ -207,7 +209,7 @@ const CSP_POLICY = [
  * bar; send no Referer at all from it, so the requests made before the app runs never carry the token.
  */
 export function referrerPolicyFor(pathname: string): string {
-  return pathname === "/reset-password" || pathname === "/reset-password/" ? "no-referrer" : "strict-origin-when-cross-origin";
+  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
 /**
@@ -279,6 +281,7 @@ export const onRequest: PagesFunction = async context => {
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
   if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
+  if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.
