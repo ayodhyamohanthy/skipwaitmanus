@@ -26,6 +26,7 @@ import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
 import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPacket";
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
+import { InsiderPrepNoteCard } from "@/components/referrer/InsiderPrepNoteCard";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
@@ -347,6 +348,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
         </div>
 
         {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+        {accepted ? <InsiderPrepNoteCard key={`prep-${request.id}`} requestId={request.id} /> : null}
 
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
