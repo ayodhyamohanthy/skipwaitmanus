@@ -207,7 +207,8 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   const firstRead = async (source: CatalogSourceRow): Promise<CatalogBoardRead> => ({
     expected: { ...source },
     result: { ok: true, notModified: false, bytes: 1, etag: `"v1-${source.id}"`, jobs: Array.from({ length: 20 }, (_, index) => {
-      const { companyId: _companyId, sourceId: _sourceId, jobFunction: _jobFunction, level: _level, ...normalized } = job(source.id, index + 1);
+      // JOBS-search-scale: each board publishes its own apply links, so the 6,000 jobs have distinct dedupe keys.
+      const { companyId: _companyId, sourceId: _sourceId, jobFunction: _jobFunction, level: _level, ...normalized } = { ...job(source.id, index + 1), applyUrl: `https://careers.example.test/jobs/${source.id}/${index + 1}` };
       return normalized;
     }) },
   });
@@ -223,7 +224,7 @@ test("one run keeps 300 boards fresh inside its budget: three providers side by 
   const secondRead = async (source: CatalogSourceRow): Promise<CatalogBoardRead> => {
     if (source.id % 10 !== 0) return { expected: { ...source }, result: { ok: true, notModified: true, bytes: 0, etag: source.etag ?? '"v1"' } };
     const jobs = Array.from({ length: 19 }, (_, index) => {
-      const { companyId: _companyId, sourceId: _sourceId, jobFunction: _jobFunction, level: _level, ...normalized } = job(source.id, index + 1, index === 0 ? "Role 1, edited" : undefined);
+      const { companyId: _companyId, sourceId: _sourceId, jobFunction: _jobFunction, level: _level, ...normalized } = { ...job(source.id, index + 1, index === 0 ? "Role 1, edited" : undefined), applyUrl: `https://careers.example.test/jobs/${source.id}/${index + 1}` };
       return normalized;
     });
     return { expected: { ...source }, result: { ok: true, notModified: false, bytes: 1, etag: `"v2-${source.id}"`, jobs } };
