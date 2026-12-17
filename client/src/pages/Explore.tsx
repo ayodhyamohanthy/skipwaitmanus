@@ -105,7 +105,7 @@ export default function Explore() {
   }, [location, preferredLocation]);
   // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
   const [exactFor, setExactFor] = useState<string | null>(null);
-  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor }, locationSource === "network");
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;

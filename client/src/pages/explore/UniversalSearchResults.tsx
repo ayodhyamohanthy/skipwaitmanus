@@ -97,6 +97,9 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
   if (state.status !== "ready") return null;
   const { jobLink, jobs } = state;
   const location = state.location ?? "";
+  // D-514/D-441 (BUG-2671): a place typed in the one box may have won over the connection's country default;
+  // the lists name the place the answer ranked, while an alert keeps the saved place it was offered with.
+  const rankedLocation = state.rankedLocation ?? location;
   // A search that names a company shows its own jobs first; another company's job that only mentions the name is
   // labelled, never listed as the named company's (D-360 (3)).
   const named = namedCompany(state);
@@ -116,10 +119,10 @@ export function UniversalSearchResults({ state, onOpenJobLink }: UniversalSearch
       {alert}
       {named ? (
         <>
-          {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={location} onOpenJobLink={onOpenJobLink} /> : null}
+          {own.length > 0 ? <LocatedJobs jobs={own} label={`Jobs at ${named.name}`} location={rankedLocation} onOpenJobLink={onOpenJobLink} /> : null}
           {others.length > 0 ? <JobList jobs={others} label={`Other jobs that mention “${state.query.trim()}”`} heading onOpenJobLink={onOpenJobLink} /> : null}
         </>
-      ) : jobs.length > 0 ? (location ? <LocatedJobs jobs={jobs} label="Matching jobs" location={location} onOpenJobLink={onOpenJobLink} /> : <JobList jobs={jobs} label="Jobs" heading={false} onOpenJobLink={onOpenJobLink} />) : null}
+      ) : jobs.length > 0 ? (rankedLocation ? <LocatedJobs jobs={jobs} label="Matching jobs" location={rankedLocation} onOpenJobLink={onOpenJobLink} /> : <JobList jobs={jobs} label="Jobs" heading={false} onOpenJobLink={onOpenJobLink} />) : null}
     </section>
   );
 }

@@ -25,11 +25,17 @@ const acceptedByRoute = (q: string) => searchQuerySchema.safeParse({ q }).succes
  */
 export type UniversalSearchTypos = "off" | "correct" | "exact";
 
-/** One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema. */
-export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal): Promise<SearchResponse> {
+/**
+ * One `q`, trimmed, and the seeker's location when set (D-441); the response is parsed with the route's own strict schema.
+ * `locationDefault` (D-514/D-441, BUG-2671) marks `location` as only the connection's country default, so a place
+ * typed in `q` still splits from the phrase and wins.
+ */
+export async function fetchUniversalSearch(query: string, location: string = "", typos: UniversalSearchTypos = "off", signal?: AbortSignal, locationDefault = false): Promise<SearchResponse> {
   const q = query.trim();
   const loc = location.trim();
-  const params: Record<string, string> = loc ? { q, loc, locationDetails: "1" } : { q };
+  const params: Record<string, string> = loc
+    ? { q, loc, locationDetails: "1", ...(locationDefault ? { locDefault: "1" } : {}) }
+    : { q };
   if (typos !== "off") params.typos = "1";
   if (typos === "exact") params.exact = "1";
   return searchRequest("/api/search", new URLSearchParams(params), searchResponseSchema, { invalidError: () => new UniversalSearchInvalidError(), signal });
@@ -54,6 +60,9 @@ export interface UniversalSearchState {
   query: string;
   /** D-441: the location the answer ranked first ("" for none). */
   location?: string;
+  /** D-514/D-441 (BUG-2671): the place the answer actually ranked first when it differs from `location`,
+   * because a place typed in the one box won over the connection's country default. */
+  rankedLocation?: string;
   /** What the server decided the input is; null until an answer arrives. */
   kind: SearchResponse["kind"] | null;
   /** Directory companies (the typeahead's suggestions), presence included. */
@@ -85,16 +94,22 @@ export interface UniversalSearchState {
 /**
  * Debounced 250 ms, at least one non-space character; a failed request is the error state, never a fake empty answer.
  * `typos` (D-498): `exactQuery` is the query the seeker chose to search exactly; only that query skips correction.
+ * `locationDefault` (D-514/D-441, BUG-2671): `preferredLocation` is only the connection's country default.
  */
-export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = "", typos?: { exactQuery: string | null }): UniversalSearchState {
+export function useUniversalSearch(input: string, enabled: boolean, preferredLocation: string = "", typos?: { exactQuery: string | null }, locationDefault = false): UniversalSearchState {
   const typed = input.trim();
   const query = useDebounced(typed, UNIVERSAL_SEARCH_DEBOUNCE_MS);
   const location = preferredLocation.trim();
+  const defaulted = locationDefault && location.length > 0;
   const mode: UniversalSearchTypos = !typos ? "off" : typos.exactQuery !== null && typos.exactQuery.trim() === query ? "exact" : "correct";
   const result = useQuery({
-    // The key gains the mode only when a caller asks for typo help, so every other caller's cache is unchanged.
-    queryKey: (mode === "off" ? ["universal-search", query, location] : ["universal-search", query, location, mode]) as readonly string[],
-    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal),
+    // The key gains the mode and the default marker only when a caller asks for them, so every other cache is unchanged.
+    queryKey: [
+      "universal-search", query, location,
+      ...(mode === "off" ? [] : [mode]),
+      ...(defaulted ? ["default"] : []),
+    ] as readonly string[],
+    queryFn: ({ signal }) => fetchUniversalSearch(query, location, mode, signal, defaulted),
     enabled: enabled && query.length >= 1 && acceptedByRoute(query),
     staleTime: 60_000,
     retry: false,
@@ -116,7 +131,7 @@ export function useUniversalSearch(input: string, enabled: boolean, preferredLoc
   // A degraded discovery or unavailable catalog says nothing about whether the query matches.
   const noMatch = data.companies.length === 0 && data.discovered.length === 0 && data.jobs.length === 0 && data.jobLink === null && data.discoveryState !== "degraded" && data.catalogState === "ok";
   return {
-    status: "ready", query, location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
+    status: "ready", query, location, rankedLocation: data.locationResult?.location, kind: data.kind, suggestions: data.companies, discovered: data.discovered,
     discoveryState: data.discoveryState, jobLink: data.jobLink, jobs: data.jobs, catalogState: data.catalogState,
     correctedQuery: data.correctedQuery ?? null, didYouMean: data.suggestions ?? [], noMatch, retry,
   };

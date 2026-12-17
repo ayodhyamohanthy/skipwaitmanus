@@ -26,6 +26,11 @@ export const searchQuerySchema = z.strictObject({
   q: z.string().trim().min(1).max(SEARCH_QUERY_MAX), loc: preferredLocationSchema.optional(),
   /** Opt-in representation: older strict clients must not receive new job fields. */
   locationDetails: z.literal("1").optional(),
+  /**
+   * D-514/D-441 (BUG-2671): `loc` is only the connection's country default, never a place the seeker chose,
+   * so a place typed in `q` still splits from the phrase and wins (an explicit location keeps precedence).
+   */
+  locDefault: z.literal("1").optional(),
   /** SEARCH-company-typos (D-498), opt-in for the same reason: forgive a company-name typo (correctedQuery, suggestions). */
   typos: z.literal("1").optional(),
   /** "Search instead for …": the typed words exactly, no correction. */
