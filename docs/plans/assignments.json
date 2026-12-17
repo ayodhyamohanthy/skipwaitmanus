@@ -24228,7 +24228,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-558",
+      "syncedTo": "D-566",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24247,9 +24247,10 @@
         "shared/outcomeCapture.ts",
         "client/src/components/outcome-capture/",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547)."
+      "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547). D-200 owns widening (Dec 18): docs/plans/GOAL_UI_COVERAGE.md added because D-167 §6.3 requires a catalogue line for every new component under client/src/components/ in the same pull request."
     }
   ]
 }
