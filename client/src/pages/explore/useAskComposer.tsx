@@ -17,6 +17,7 @@ import { askErrorMessage, confirmedDomainFor, parsePlanLimit, parseSentAsk, pars
 import { OWN_EMPLOYER_ACTION, ownEmployerMessage, parseOwnEmployerRefusal } from "@shared/ownEmployer";
 import { BOTH_ROLES_PROMPT } from "@shared/bothRolesPrompt";
 import { BothRolesPrompt } from "@/components/requests/BothRolesSheet";
+import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { useOnlineStatus } from "@/components/goal";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
@@ -975,8 +976,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     draftState,
     sendError,
     sent,
-    bothRolesPrompt: BOTH_ROLES_PROMPT && isSignedIn && sent && sentRequestId !== null && !bothRolesSettled
-      ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+    // Shared sent-state slot: BothRolesPrompt and OpenToReferralsPrompt stay both mounted.
+    bothRolesPrompt: isSignedIn && sent && sentRequestId !== null
+      ? <>
+          {BOTH_ROLES_PROMPT && !bothRolesSettled
+            ? <BothRolesPrompt key={sentRequestId} requestId={sentRequestId} fetchToken={fetchToken} onSettled={() => setBothRolesSettled(true)} />
+            : null}
+          <OpenToReferralsPrompt companySlug={company?.slug ?? null} companyName={company?.name ?? null} source="after_request" fetchToken={fetchToken} />
+        </>
       : null,
     work: {
       pieces: workPieces.pieces,

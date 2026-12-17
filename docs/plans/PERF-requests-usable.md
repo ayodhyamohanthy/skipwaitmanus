@@ -60,3 +60,11 @@ first-paint waterfall `PERF-signed-in-route-preload` fixed for `/inbox` and `/re
 
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.
+- PERF-requests-usable: done — de807b2b0c4ccf3c2bdf1b999f8a1668602829be
+- 17 Dec 2026: `/requests` now gets a bare shell with the MyRequests graph preloaded
+  (`ROUTE_SHELL_MODULES` in `scripts/routePreload.ts`); red-first tests in
+  `scripts/routePreload.test.ts` and `scripts/prerenderOutput.test.ts` pass. Local slow-4G A/B (390,
+  four pairs, Brotli-5): LCP 4110 → 3565 ms mean, commit usable 3897 → 3357 ms mean, shell 4/4
+  GREEN, content parity at 390 and 1280; `docs/qa/perf-requests-usable.md`, harness and raw results
+  in `design/goal-ui/captures/perf-requests-usable/`. Required CI, deploy and live QA closure
+  (#2665, D-409) remain unverified.

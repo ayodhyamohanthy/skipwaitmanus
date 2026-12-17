@@ -5,7 +5,7 @@ import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "./devicePromptStorage";
 import {
   GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_FAILED_FALLBACK, ONE_TAP_LOAD_FAILED, ONE_TAP_NETWORK_FAILED,
-  devicePromptReturnTo, maybeRunDeviceAutoPrompt, requestInProgress,
+  devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, requestInProgress,
 } from "./DeviceAutoPrompt";
 
 const NOW = Date.UTC(2026, 11, 15, 10, 0, 0);
@@ -72,6 +72,18 @@ describe("D-510 prompt suppression source", () => {
     request.setAttribute("role", "dialog");
     document.body.appendChild(request);
     expect(requestInProgress()).toBe(true);
+  });
+
+  it("treats the first-visit cookie notice as no request, but any other dialog or open composer as one (issue #2890)", () => {
+    const root = document.createElement("div");
+    root.innerHTML = '<div role="dialog" aria-label="Cookie notice">Cookies, honestly.</div><div role="dialog" aria-label="Cookie choices"></div>';
+    expect(isRequestInProgress(root)).toBe(false);
+    root.insertAdjacentHTML("beforeend", '<div role="dialog" aria-label="Request a referral"></div>');
+    expect(isRequestInProgress(root)).toBe(true);
+    const composer = document.createElement("div");
+    composer.innerHTML = '<section data-request-composer-open="true"></section>';
+    expect(isRequestInProgress(composer)).toBe(true);
+    expect(isRequestInProgress(null)).toBe(false);
   });
 
   it("marks every cookie notice dialog as consent, never as a request dialog", () => {
@@ -309,6 +321,23 @@ describe("D-510 device prompt orchestration", () => {
   it("shows a plain message when the One Tap verify request cannot reach SkipWait", async () => {
     const { notify } = await oneTapVerifyWith(async () => { throw new TypeError("Failed to fetch"); });
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED));
+  });
+
+  // Issue #2890: picking an account is a "dismissed" moment with reason credential_returned; it must not start the quiet period.
+  it("never starts the quiet period when the person picks an account", async () => {
+    const { storage, localStorage } = fixture();
+    const initialize = vi.fn();
+    let listener: ((moment: { isDismissedMoment?: () => boolean; isSkippedMoment?: () => boolean; getDismissedReason?: () => string }) => void) | undefined;
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt: (given?: typeof listener) => { listener = given; } } } };
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) }) as Response));
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate: vi.fn(), oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "credential_returned" });
+    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
+    listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "cancel_called" });
+    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
   });
 
   it("records a Google One Tap dismissal only on an explicit user close", async () => {

@@ -216,12 +216,14 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
       await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
       const fileName = `${marker}-resume.pdf`;
+      // AUTOFILL-release (D-475): choosing a PDF starts its upload immediately, so watch for the
+      // upload completion before choosing the file (it can finish before Send).
+      const upload = page.waitForResponse(result => result.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(result.url()).pathname));
       await drawer.locator('input[type="file"]').setInputFiles({ name: fileName, mimeType: "application/pdf", buffer: resumePdfBuffer() });
       const quote = await context.request.get("/api/company-referrals/quote", { params: { url: jobLink } });
       expect(quote.status()).toBe(200);
       z.object({ cost: z.number().nonnegative(), shortfall: z.literal(0) }).parse(await quote.json());
       await capture(page, info, "composer-company", [drawer.getByRole("button", { name: "Send referral request", exact: true })]);
-      const upload = page.waitForResponse(result => result.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(result.url()).pathname));
       const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
       const { status } = await sendAsk(page);
       expectCreated(status);
