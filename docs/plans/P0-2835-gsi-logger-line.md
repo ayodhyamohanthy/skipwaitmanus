@@ -58,3 +58,7 @@ window.
 - Focused tests: `scripts/releaseSmoke.test.ts` red then green; required CI green on the pull request.
 - Live: the first `release-verify` after the landing deploy passes all ten pages, and the open "Release not verified"
   incidents (#2835, #2892, #2896) close; link that run in the pull request and the report.
+
+## Status
+
+- P0-2835-gsi-logger-line: in progress — Claude Code · db76 — 2026-12-17 — branch agent/queue/p0-2835-gsi-logger-line
