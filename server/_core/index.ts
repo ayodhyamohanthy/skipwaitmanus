@@ -84,9 +84,10 @@ import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
+import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
-import { registerSkippieSeekerRoutes, skippieSeekerAllowedIds } from "../skippieSeekerRoutes";
+import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
 import { parseSkippieAllowedIds } from "../skippieAllowList";
 import { createSkippieSeekerDeps } from "../skippieSeekerDeps";
 import { createSkippieCardStore } from "../skippieMoneyCards";
@@ -376,7 +377,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
-  // and then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test seeker).
+  // and then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or "all" for every
+  // signed-in account (D-444 convention, D-540).
   // SKIPPY-3: one money-card store per process, shared by the chat turns and the approve route,
   // and the same banded checkout wiring the Chargebee routes use.
   const skippieMoneyCards = createSkippieCardStore();
@@ -385,7 +387,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
     enabled: () => process.env.SKIPPIE_SEEKER_ENABLED === "true",
-    allowedUserIds: () => skippieSeekerAllowedIds(),
+    allowed: userId => skippieSeekerAllowed(userId),
     moneyCards: skippieMoneyCards,
     bandedCheckout: () => bandedCheckout.checkout,
     purchaseEnabled: () => process.env.SKIPPIE_PURCHASE_ENABLED === "true",
@@ -582,6 +584,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
   startPushDispatchLoop();
+  // PRIVACY-erasure-recovery: bounded expiry-purge/recovery tick at least once a minute, even while completion is off.
+  if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) startPrivacyErasureRecoveryLoop();
 }
 
 startServer().catch(console.error);
