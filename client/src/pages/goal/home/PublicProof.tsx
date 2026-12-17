@@ -137,7 +137,9 @@ export function PublicProof() {
                 ) : (
                   <p className={bodyClass}>{PUBLIC_PROOF_COPY.insufficient.consentedStories}</p>
                 )}
-                <p className={bodyClass}>{PUBLIC_PROOF_COPY.outcomesQualification}</p>
+                {state.report.blocks.consentedStories.state === "shown" ? (
+                  <p className={bodyClass}>{PUBLIC_PROOF_COPY.outcomesQualification}</p>
+                ) : null}
                 <p className={sourceClass}>{PUBLIC_PROOF_COPY.sourceLine(state.report.blocks.consentedStories.source, state.report.blocks.consentedStories.asOf)}</p>
               </Card>
             </div>
