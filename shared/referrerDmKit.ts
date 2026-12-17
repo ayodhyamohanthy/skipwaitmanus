@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { encodeQrMatrix, type QrMatrix } from "./qrCode";
 
-/** D-476: contracts + UI switch starts off until DM-KIT-release captures and verifies it. */
-export const REFERRER_DM_KIT_ENABLED = false;
+/** D-476: contracts + UI switch. On by DM-KIT-release (D-538, owner: turn on what is built); rollback is false. */
+export const REFERRER_DM_KIT_ENABLED = true;
 
 export const dmKitInputSchema = z.strictObject({
   companyName: z.string().trim().min(1).max(120),

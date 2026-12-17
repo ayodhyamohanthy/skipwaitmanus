@@ -273,6 +273,58 @@ const boardDiscoverySchema = [boardDiscoveryCandidates, boardDiscoveryMonths, bo
 
 // Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // SHARE-storage (0134, 0160): declaration metadata only; runtime never executes these CREATEs.
+  { table: "requestShareQuotas", createSql: `CREATE TABLE IF NOT EXISTS requestShareQuotas (
+  canonicalPersonId INT NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (canonicalPersonId),
+  CONSTRAINT requestShareQuotas_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareQuotas_person_ck CHECK (canonicalPersonId > 0)
+) ENGINE=InnoDB` },
+  { table: "requestShareLinks", createSql: `CREATE TABLE IF NOT EXISTS requestShareLinks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  tokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  activeRequestKey VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  state ENUM('active','revoked','expired') NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  revokedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY requestShareLinks_tokenHash_uq (tokenHash),
+  UNIQUE KEY requestShareLinks_activeRequest_uq (activeRequestKey),
+  UNIQUE KEY requestShareLinks_operation_uq (canonicalPersonId, operationId),
+  KEY requestShareLinks_person_created_idx (canonicalPersonId, createdAt, id),
+  KEY requestShareLinks_request_idx (requestId, id),
+  KEY requestShareLinks_expiry_idx (state, expiresAt, id),
+  CONSTRAINT requestShareLinks_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_ids_ck CHECK (requestId > 0 AND canonicalPersonId > 0),
+  CONSTRAINT requestShareLinks_expiry_ck CHECK (expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)),
+  CONSTRAINT requestShareLinks_lifecycle_ck CHECK (
+    (state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)
+  )
+) ENGINE=InnoDB` },
+  { table: "requestSharePublications", createSql: `CREATE TABLE IF NOT EXISTS requestSharePublications (
+  linkId INT UNSIGNED NOT NULL,
+  companyId INT NOT NULL,
+  publicationDigest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (linkId),
+  CONSTRAINT requestSharePublications_link_fk FOREIGN KEY (linkId)
+    REFERENCES requestShareLinks (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestSharePublications_ids_ck CHECK (companyId > 0),
+  CONSTRAINT requestSharePublications_digest_ck CHECK (CHAR_LENGTH(publicationDigest) = 64)
+) ENGINE=InnoDB` },
   ...GROUP_PLAN_TABLES,
   ...boardDiscoverySchema.map(table => ({ table: table.table, createSql: table.createSql })),
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
@@ -779,6 +831,23 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // SHARE-storage (0134, 0160): signed existing parents, binary ASCII keys, explicit UTC milliseconds.
+  { table: "requestShareQuotas", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "requestShareQuotas", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "requestShareLinks", column: "requestId", definition: "INT NOT NULL" },
+  { table: "requestShareLinks", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "requestShareLinks", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestShareLinks", column: "tokenHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestShareLinks", column: "activeRequestKey", definition: "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "requestShareLinks", column: "state", definition: "ENUM('active','revoked','expired') NOT NULL" },
+  { table: "requestShareLinks", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "revokedAt", definition: "DATETIME(3) NULL" },
+  { table: "requestSharePublications", column: "linkId", definition: "INT UNSIGNED NOT NULL" },
+  { table: "requestSharePublications", column: "companyId", definition: "INT NOT NULL" },
+  { table: "requestSharePublications", column: "publicationDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestSharePublications", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   ...GROUP_PLAN_COLUMNS,
   ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
@@ -1185,6 +1254,16 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // Required index metadata for OTP and replay contracts; validation never writes.
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean; type?: "BTREE" | "FULLTEXT" }> = [
+  // SHARE-storage (0134, 0160): independent hash/active/replay keys and rolling-generation scan.
+  { table: "requestShareQuotas", name: "PRIMARY", columns: "`canonicalPersonId`" },
+  { table: "requestShareLinks", name: "PRIMARY", columns: "`id`" },
+  { table: "requestShareLinks", name: "requestShareLinks_tokenHash_uq", columns: "`tokenHash`" },
+  { table: "requestShareLinks", name: "requestShareLinks_activeRequest_uq", columns: "`activeRequestKey`" },
+  { table: "requestShareLinks", name: "requestShareLinks_operation_uq", columns: "`canonicalPersonId`,`operationId`" },
+  { table: "requestShareLinks", name: "requestShareLinks_person_created_idx", columns: "`canonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "requestShareLinks", name: "requestShareLinks_request_idx", columns: "`requestId`,`id`", nonUnique: true },
+  { table: "requestShareLinks", name: "requestShareLinks_expiry_idx", columns: "`state`,`expiresAt`,`id`", nonUnique: true },
+  { table: "requestSharePublications", name: "PRIMARY", columns: "`linkId`" },
   ...GROUP_PLAN_INDEXES,
   ...boardDiscoverySchema.flatMap(table => table.indexes),
   // JOBS-search-scale-migration (0155): the title FULLTEXT index keeps its explicit type; the dedupe lookup is ordinary.
@@ -1403,6 +1482,11 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  // SHARE-storage (0134, 0160): RESTRICT preserves canonical ownership and operation receipts.
+  { table: "requestShareQuotas", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "requestShareLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "requestShareLinks", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "requestSharePublications", column: "linkId", referencedTable: "requestShareLinks", referencedColumn: "id" },
   ...GROUP_PLAN_FOREIGN_KEYS,
   ...boardDiscoverySchema.flatMap(table => table.foreignKeys),
   // OPEN-schema (0131): signed existing parent keys, no cascades.
