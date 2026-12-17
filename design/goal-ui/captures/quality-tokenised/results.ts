@@ -20,7 +20,7 @@ const row = z.strictObject({
   })),
   action: z.strictObject({
     tabs, destination: z.enum(["private-start", "work-email", "submitted", "invited-start"]),
-    offline: z.strictObject({ message: z.enum(["connection", "generic", "technical"]), retryTabs: tabs, status: z.literal([200, 201]) }),
+    offline: z.strictObject({ message: z.enum(["connection", "generic", "technical"]), file: z.string().optional(), retryTabs: tabs, status: z.literal([200, 201]) }),
     fieldTabs: tabs.optional(), verifiedTabs: tabs.optional(), expressTabs: tabs.optional(), fallbackTabs: tabs.optional(),
     storedAppeals: z.literal(1).optional(), emptyRejected: z.literal(true).optional(), draftKept: z.literal(true).optional(),
   }),
@@ -36,9 +36,16 @@ function validate(runs: Run[]) {
     const data = row.parse(JSON.parse(manifest.body.toString()));
     assert(remaining.delete(title) && title === `${data.route} ${data.width}`);
     assert.deepEqual(data.screens.map(screen => screen.state), states[data.route]);
-    for (const { state, file, profile } of data.screens) {
+    const files = data.screens.map(({ state, file, profile }) => {
       assert.equal(file, `${data.route}-${state}-${data.width}.png`);
       assert.equal(profile, state === "fresh" && data.width === 390 ? "slow-4g" : "loopback");
+      return file;
+    });
+    // Offline screenshots document the retry state, not a second timed navigation or axe scan.
+    const offline = data.route === "r" || data.route === "appeal" ? `${data.route}-offline-${data.width}.png` : undefined;
+    assert.equal(data.action.offline.file, offline);
+    if (offline) files.push(offline);
+    for (const file of files) {
       const png = attachments.find(a => a.name === file && a.contentType === "image/png")?.body;
       assert(png && !images.has(file) && png.toString("hex", 0, 8) === "89504e470d0a1a0a");
       assert.equal(png.readUInt32BE(16), data.width);

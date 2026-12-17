@@ -118,7 +118,7 @@ for (const width of [1280, 390]) test.describe(`recipient at ${width}`, () => {
     await page.keyboard.insertText(statement);
     await page.context().setOffline(true);
     await enter(page, submit);
-    const message = await offlineMessage(page);
+    const offline = await offlineMessage(page, path);
     await expect(field).toHaveValue(statement);
     expect(await submissions()).toBe(0);
     await page.context().setOffline(false);
@@ -138,7 +138,7 @@ for (const width of [1280, 390]) test.describe(`recipient at ${width}`, () => {
       heading(page, "The appeal window has closed"), read(expired.token, "expired"));
     await expect(submit).toHaveCount(0);
     await report("appeal", width, [fresh, submitted, closed], {
-      tabs, fieldTabs, storedAppeals, emptyRejected: true, draftKept: true, destination: "submitted", offline: { message, retryTabs, status: answer.status() },
+      tabs, fieldTabs, storedAppeals, emptyRejected: true, draftKept: true, destination: "submitted", offline: { ...offline, retryTabs, status: answer.status() },
     });
   });
 

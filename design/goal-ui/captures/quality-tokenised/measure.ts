@@ -3,7 +3,7 @@ import type { Locator, Page, Response } from "playwright/test";
 import { expect, test } from "../../../../e2e/fixtures";
 import { primaryNameProblems, WCAG_TAGS } from "../../../../scripts/liveQaA11y.mjs";
 import { throttleSlow4G } from "../../../../scripts/liveQaNetwork.mjs";
-import { origin, pitch } from "./sandbox";
+import { origin, pitch, statement } from "./sandbox";
 
 type Route = "fast" | "refer" | "r" | "appeal" | "share-card";
 type State = "fresh" | "verified" | "submitted" | "expired" | "paused" | "revoked" | "express";
@@ -34,6 +34,18 @@ export function matches(page: Page, pathname: string, params: URLSearchParams) {
     && [...params].every(([key, value]) => current.searchParams.get(key) === value);
 }
 
+async function capture(page: Page, path: string, file: string, allowPitch = false) {
+  const text = (await page.locator("body").innerText()).replaceAll("support@skipwait.me", "");
+  const token = path.split("/").at(-1);
+  // innerText omits form values, including the retained draft after an offline submission.
+  const safeFields = await page.locator("input:visible, textarea:visible").evaluateAll((fields, draft) => fields.every(field =>
+    (field instanceof HTMLInputElement || field instanceof HTMLTextAreaElement) && (!field.value || field.value === draft)), statement);
+  expect(safeFields && Boolean(token && !text.includes(token)) && (allowPitch || !text.includes(pitch))
+    && !/@|https?:\/\/|\bref-[a-f0-9]{10}|\br\d+-[a-f0-9]{8}|E2E Seeker|\/api\/documents\//i.test(text), "public-safe pixels").toBe(true);
+  const body = await page.screenshot({ path: test.info().outputPath(file), fullPage: true, animations: "disabled" });
+  await test.info().attach(file, { contentType: "image/png", body });
+}
+
 // Inspect the real response in memory. Never report request URLs, markup, bodies, identities or axe nodes.
 export async function screen(page: Page, path: string, route: Route, state: State, ready: Locator, read?: Read) {
   const width = page.viewportSize()?.width;
@@ -61,13 +73,8 @@ export async function screen(page: Page, path: string, route: Route, state: Stat
   });
   const nameFailures = (await primaryNameProblems(page)).length;
   const { passes, incomplete, violations } = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze();
-  const text = (await page.locator("body").innerText()).replaceAll("support@skipwait.me", "");
-  const token = path.split("/").at(-1);
-  expect(Boolean(token && !text.includes(token)) && (state === "verified" || !text.includes(pitch))
-    && !/@|https?:\/\/|\bref-[a-f0-9]{10}|\br\d+-[a-f0-9]{8}|E2E Seeker|\/api\/documents\//i.test(text), "public-safe pixels").toBe(true);
   const file = `${route}-${state}-${width}.png`;
-  const body = await page.screenshot({ path: test.info().outputPath(file), fullPage: true, animations: "disabled" });
-  await test.info().attach(file, { contentType: "image/png", body });
+  await capture(page, path, file, state === "verified");
   const result = {
     state, file, profile: slow ? "slow-4g" : "loopback", namedContentMs,
     status: response?.status() ?? documentResponse?.status(), noStore: /no-store/.test((response ?? documentResponse)?.headers()["cache-control"] ?? ""),
@@ -80,14 +87,20 @@ export async function screen(page: Page, path: string, route: Route, state: Stat
   return result;
 }
 
-export async function offlineMessage(page: Page) {
+export async function offlineMessage(page: Page, path: string) {
   const alert = page.getByRole("main").getByRole("alert");
   await expect(alert).toBeVisible();
   expect(await page.evaluate(() => navigator.onLine)).toBe(false);
   const copy = await alert.innerText();
-  if (/offline|reconnect|connection/i.test(copy)) return "connection";
-  if (/failed to fetch|networkerror/i.test(copy)) return "technical";
-  return "generic";
+  const message = /offline|reconnect|connection/i.test(copy) ? "connection"
+    : /failed to fetch|networkerror/i.test(copy) ? "technical" : "generic";
+  const route = path.split("/")[1];
+  if (route !== "r" && route !== "appeal") return { message };
+  expect(matches(page, path, new URLSearchParams())).toBe(true);
+  await expect(page.getByRole("button", { name: route === "r" ? "Try again" : "Send my appeal", exact: true })).toBeVisible();
+  const file = `${route}-offline-${page.viewportSize()?.width}.png`;
+  await capture(page, path, file);
+  return { message, file };
 }
 
 // Disconnect at the real read, after the shell loads. Retry must reach the original API, not a substitute response.
@@ -97,7 +110,7 @@ export async function retryRead(page: Page, path: string, api: string, ready: Lo
     await route.abort("internetdisconnected");
   }, { times: 1 });
   await page.goto(path, { waitUntil: "domcontentloaded" });
-  const message = await offlineMessage(page);
+  const offline = await offlineMessage(page, path);
   await page.context().setOffline(false);
   const [response, retryTabs] = await Promise.all([
     page.waitForResponse(r => new URL(r.url()).pathname === api),
@@ -105,7 +118,7 @@ export async function retryRead(page: Page, path: string, api: string, ready: Lo
   ]);
   expect(response.status()).toBe(200);
   await expect(ready).toBeVisible();
-  return { message, retryTabs, status: response.status() };
+  return { ...offline, retryTabs, status: response.status() };
 }
 
 type Screen = Awaited<ReturnType<typeof screen>>;
