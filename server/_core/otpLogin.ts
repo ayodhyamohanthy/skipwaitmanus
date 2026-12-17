@@ -35,24 +35,36 @@ function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
 
+type WorkEmailAlias = Pick<typeof verifiedLoginAliases.$inferSelect,
+  "openId" | "canonicalPersonId" | "canonicalUserId" | "retiredAt" | "retiredEmploymentVersion" | "retirementReason">;
+
 /**
- * The exact work-email alias credential behind the canonical account.
- * Employment-attached aliases use an opaque 64-character openId; legacy
- * aliases use `workemail_<address>`. Read it after the resolver has attached
- * (or found) the alias, falling back to the legacy credential key when the
- * lookup is unavailable (e.g. a unit double without a database).
+ * The stored work-email alias for this address: employment-attached aliases
+ * use an opaque 64-character openId; legacy aliases use `workemail_<address>`.
+ * Returns undefined when the lookup is unavailable (e.g. a unit double without
+ * a database) or no alias exists yet.
  */
-async function workEmailAliasCredential(email: string, fallback: string): Promise<string> {
+async function readWorkEmailAlias(email: string): Promise<WorkEmailAlias | undefined> {
   try {
     const read = (db as { getDb?: () => Promise<Awaited<ReturnType<typeof db.getDb>>> }).getDb;
-    if (typeof read !== "function") return fallback;
+    if (typeof read !== "function") return undefined;
     const handle = await read();
-    if (!handle) return fallback;
-    const alias = (await handle.select({ openId: verifiedLoginAliases.openId }).from(verifiedLoginAliases)
-      .where(and(eq(verifiedLoginAliases.provider, "work_email_otp"), eq(verifiedLoginAliases.subject, email))).limit(1))[0];
-    return alias?.openId ?? fallback;
-  } catch { return fallback; }
+    if (!handle) return undefined;
+    return (await handle.select({
+      openId: verifiedLoginAliases.openId,
+      canonicalPersonId: verifiedLoginAliases.canonicalPersonId,
+      canonicalUserId: verifiedLoginAliases.canonicalUserId,
+      retiredAt: verifiedLoginAliases.retiredAt,
+      retiredEmploymentVersion: verifiedLoginAliases.retiredEmploymentVersion,
+      retirementReason: verifiedLoginAliases.retirementReason,
+    }).from(verifiedLoginAliases)
+      .where(and(eq(verifiedLoginAliases.provider, "work_email_otp"), eq(verifiedLoginAliases.subject, email)))
+      .limit(1))[0] as WorkEmailAlias | undefined;
+  } catch { return undefined; }
 }
+
+const liveWorkEmailAlias = (alias: WorkEmailAlias) =>
+  alias.retiredAt == null && alias.retiredEmploymentVersion == null && alias.retirementReason == null;
 
 /** ADMIN-activity-log (D-393): the referrer's work-email code, sent and verified, success or not. */
 function otpEvent(req: Request, action: "auth.work_email_code_sent" | "auth.work_email_code_verified", outcome: "success" | "failure" | "denied", email: string, extra: { reason?: AuthReason; userId?: number } = {}) {
@@ -77,6 +89,8 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
     limit: 60,
     standardHeaders: "draft-7",
     legacyHeaders: false,
+    // The API sets trust proxy=true intentionally; the Worker writes one sanitized X-Forwarded-For (server/_core/index.ts).
+    validate: { trustProxy: false },
     handler: (_req, res) => {
       res.set("Retry-After", "60");
       res.status(429).json({ error: "Too many tries. Wait a minute and try again." });
@@ -126,6 +140,13 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." });
       }
       const credentialInput = `workemail_${email}`;
+      // An ended (retired) or inconsistent work alias never re-enrolls the old company or restores former access,
+      // whatever the continuity switches say. Answer neutrally before any resolver, profile or session work.
+      const existingAlias = await readWorkEmailAlias(email);
+      if (existingAlias && !liveWorkEmailAlias(existingAlias)) {
+        otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "retired" });
+        return res.status(403).json({ error: "We could not complete sign-in." });
+      }
       // No display name from the address: its local part plus the company rebuilds the work
       // email, and a referrer stays anonymous until they accept. Existing names are untouched.
       const account = await db.resolveLoginIdentity({ provider: "work_email_otp", subject: email, openId: credentialInput, email, emailVerified: true, name: null, loginMethod: "otp_work_email" });
@@ -136,10 +157,18 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended", userId: account.id });
         return res.status(403).json({ error: "We could not complete sign-in." });
       }
+      // A stored alias naming a different canonical owner is ambiguous ownership, never permission to re-issue it.
+      if (existingAlias && (existingAlias.canonicalUserId !== account.id
+        || (account.canonicalPersonId != null && existingAlias.canonicalPersonId !== account.canonicalPersonId))) {
+        otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "account_review" });
+        return res.status(403).json({ error: "We could not complete sign-in." });
+      }
       // D-494/D-529: every successful work-email code (including the day-25 one-click confirm link) renews the
       // 30-day window and clears a bounce marker. Fail-soft: profile repair never blocks sign-in.
       try { await db.saveVerifiedWorkEmail(account.id, email); } catch { /* profile repair never blocks sign-in */ }
-      const credentialOpenId = await workEmailAliasCredential(email, credentialInput);
+      // The resolver may have just attached the alias; the session is minted for the canonical account with
+      // the exact work-email alias credential.
+      const credentialOpenId = existingAlias?.openId ?? (await readWorkEmailAlias(email))?.openId ?? credentialInput;
       const token = await sdk.createSessionToken(account.openId, { name: account.name ?? email, amr: "work_email_otp", credentialOpenId });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       otpEvent(req, "auth.work_email_code_verified", "success", email, { userId: account.id });

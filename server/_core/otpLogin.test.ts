@@ -61,13 +61,39 @@ describe("referrer OTP login completion", () => {
   });
   it("carries the exact opaque work-email alias openId as the session credential", async () => {
     const opaque = "a".repeat(64);
-    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{ openId: opaque }] }) }) }) });
-    mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workos_user_personal", name: "Employee", role: "user", suspended: false });
+    const liveAlias = { openId: opaque, canonicalPersonId: 3, canonicalUserId: 7, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null };
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [liveAlias] }) }) }) });
+    mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, canonicalPersonId: 3, openId: "workos_user_personal", name: "Employee", role: "user", suspended: false });
     const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
     expect(response.status).toBe(200);
     expect(mocks.createSessionToken).toHaveBeenCalledExactlyOnceWith("workos_user_personal", {
       name: "Employee", amr: "work_email_otp", credentialOpenId: opaque,
     });
+  });
+  it.each([
+    ["retired", { retiredAt: new Date("2026-12-10T00:00:00.000Z"), retiredEmploymentVersion: 1, retirementReason: "moved" }],
+    ["incompletely retired", { retiredAt: null, retiredEmploymentVersion: 1, retirementReason: null }],
+  ])("refuses an %s work alias neutrally before resolver, profile or session work", async (_label, retirement) => {
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{
+      openId: "a".repeat(64), canonicalPersonId: 3, canonicalUserId: 7, ...retirement,
+    }] }) }) }) });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.resolveLoginIdentity).not.toHaveBeenCalled();
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(mocks.recordAuthEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      action: "auth.work_email_code_verified", outcome: "denied", reason: "retired",
+    }));
+  });
+  it("refuses an alias owned by a different canonical account without issuing a mismatched credential", async () => {
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{
+      openId: "a".repeat(64), canonicalPersonId: 3, canonicalUserId: 99, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null,
+    }] }) }) }) });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
   });
   it("refuses a retired work credential neutrally without mutating the account or issuing a session", async () => {
     mocks.resolveLoginIdentity.mockRejectedValue(new Error("ACCOUNT_NOT_ACTIVE"));
