@@ -74,7 +74,7 @@ function foundProbe(boardUrl: string, website: string, jobs: number): BoardProbe
 
 test("queue -> claim -> proof -> existing admission writes one company, source and audit row; replay adds nothing", async () => {
   await withDiscoverySchema(async ({ pool, db }) => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     const database = async () => db;
     const store = createBoardDiscoveryStore({ database, clock: () => NOON, enabled: () => true });
     const enqueued = await store.enqueueBatch({ source: "common_crawl", now: NOON.toISOString(), candidates: [board("acorn", "https://acorn.jobs.personio.de")] });
