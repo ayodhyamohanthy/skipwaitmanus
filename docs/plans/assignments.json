@@ -2101,9 +2101,9 @@
       "packet": "docs/plans/AUTH-password-everyone.md",
       "tier": 1,
       "lane": "auth-password-everyone-release",
-      "branch": "agent/queue/auth-password-everyone-release",
+      "branch": "agent/queue/auth-password-everyone-release-complete",
       "status": "todo",
-      "syncedTo": "D-529",
+      "syncedTo": "D-555",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2116,7 +2116,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -2172,9 +2172,9 @@
       "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
       "tier": 1,
       "lane": "auth-device-referrer-release",
-      "branch": "agent/queue/device-signin-referrer-passkeys-release",
+      "branch": "agent/queue/device-signin-referrer-passkeys-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "DEVICE-SIGNIN-referrer-passkeys",
         "QA-device-cloud"
@@ -2188,7 +2188,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2636 merged from its branch without the flip; REFERRER_PASSKEY_SIGNIN_ENABLED is still false on main. Fresh carrier: flip REFERRER_PASSKEY_SIGNIN_ENABLED = true after the work-email-OTP-only enrollment, 30-day freshness and loginRule pins proof; rollback false."
     },
     {
       "id": "AUDIT-referrer-code-help",
@@ -3064,8 +3064,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-553",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-fit-honest",
       "title": "'Referral fit: Strong' says only what it measures, plus a deterministic different-field warning",
@@ -3084,7 +3084,9 @@
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "client/src/pages/MyCompanyInbox.tsx"
       ],
-      "note": "Packet §2.7. A backend résumé on a sales job showed 'Strong'."
+      "note": "Packet §2.7. A backend résumé on a sales job showed 'Strong'.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "row": "ROADMAP",
@@ -3745,9 +3747,9 @@
       "packet": "docs/plans/TOP-features.md",
       "tier": 2,
       "lane": "refer-packet-release",
-      "branch": "agent/queue/refer-packet-release",
+      "branch": "agent/queue/refer-packet-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "REFER-packet"
       ],
@@ -3760,7 +3762,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2160 merged from its branch without the flip; REFERRAL_PACKET_ENABLED is still false on main. Fresh carrier: flip REFERRAL_PACKET_ENABLED = true after the zero-fields-before-acceptance/lapse/block proof, captures and rollback proof; rollback false."
     },
     {
       "row": "ROADMAP",
@@ -3796,8 +3798,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-552",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "REFER-endorsement-draft",
       "title": "A drafted endorsement note the referrer edits and copies after accepting",
@@ -3817,7 +3819,7 @@
         "shared/endorsementDraft.test.ts",
         "client/src/components/referrer/ReferralPacket.tsx"
       ],
-      "note": "Packet §2d (2). Template now, AI after OPS-ai-model-on."
+      "note": "Packet §2d (2). Template now, AI after OPS-ai-model-on. Done — Claude Code · ec9f, 17 Dec 2026, PR #3013 (code head 313c767af): shared/endorsementDraft.ts buildEndorsementDraft(packet) deterministic template from the accepted packet (relationship answer D-511, seeker's reasons as their words, job link, name, resume file name), null when malformed or nothing to draft from, ENDORSEMENT_DRAFT_MAX 1200, no fetch or AI call and no invented fact (D-323); ReferralPacket.tsx 'Your endorsement note' textarea prefilled, editable, copyable with live status, manual-copy recovery and journey_endorsement_draft_copied with no content, hidden with the packet off. 4 focused files / 65 tests, goal boundary 79 tests, pnpm check, token/migration/deploy audits, build; full vitest 22,277 passed / 59 skipped with 2 env-only git-hook-dir failures. No new switch, field, read or API."
     },
     {
       "id": "WARM-ui",
@@ -3877,7 +3879,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
+      "syncedTo": "D-553",
       "status": "architect",
       "epic": "FIRSTVISIT-fixes",
       "id": "WARM-sources",
@@ -3895,7 +3897,9 @@
         "docs/KIT_V4_BUILD_PLAN.md",
         "AGENTS.md"
       ],
-      "note": "Packet §2d (3). Architect: write the packet first."
+      "note": "Packet §2d (3). Architect: write the packet first.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "OPS-ai-durable-caps",
@@ -4005,7 +4009,7 @@
       "lane": "outcome-contracts",
       "branch": "agent/queue/outcome-contracts",
       "status": "todo",
-      "syncedTo": "D-478",
+      "syncedTo": "D-553",
       "dependsOn": [],
       "owns": [
         "shared/referralOutcomes.ts",
@@ -4015,7 +4019,9 @@
         "docs/plans/assignments.json"
       ],
       "note": "Strict independent report/replay/privacy contracts and exact additive DDL blueprint before migration. No lifecycle, money, identity or activation change.",
-      "epic": "ROADMAP"
+      "epic": "ROADMAP",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "OUTCOME-migration",
@@ -4164,7 +4170,7 @@
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-553",
       "dependsOn": [
         "OUTCOME-qa"
       ],
@@ -4179,10 +4185,22 @@
         "AGENTS.md",
         "docs/BUGFREE_GATE.md",
         "docs/qa/referral-outcomes.md",
-        "design/goal-ui/captures/referral-outcomes/"
+        "design/goal-ui/captures/referral-outcomes/",
+        "server/referralOutcomeRoutes.ts",
+        "server/referralOutcomeRoutes.test.ts",
+        "server/referralOutcomeContracts.test.ts",
+        "server/_core/index.ts",
+        ".env.example",
+        "client/src/pages/explore.test.tsx",
+        "client/src/pages/conversation/ReferrerConversation.packet.test.tsx",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "e2e/company-jobs.e2e.ts"
       ],
-      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
-      "epic": "ROADMAP"
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release prep 2026-12-17 (ZCode · 58db): REFERRAL_OUTCOMES_ENABLED = true with false rollback; focused outcome suites 169/169, composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings), pnpm check/build; exact required CI, protected landing, canonical live readback and 24 h watch follow.",
+      "epic": "ROADMAP",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "row": "ROADMAP",
@@ -4749,9 +4767,9 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-early-bird-release",
-      "branch": "agent/queue/offer-early-bird-release",
+      "branch": "agent/queue/offer-early-bird-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "OFFER-claim-button-shell",
         "OFFER-early-bird-pricing-ui"
@@ -4774,7 +4792,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2361 merged from its branch without the flip; EARLY_BIRD_OFFER_ENABLED is still false on main. Fresh carrier: flip EARLY_BIRD_OFFER_ENABLED = true after the packet §4 journey, captures and rollback proof; rollback false."
     },
     {
       "id": "OPS-ai-model-build",
@@ -19212,7 +19230,7 @@
       "lane": "d057-continuity-resolver",
       "branch": "agent/queue/d057-continuity-resolver",
       "status": "todo",
-      "syncedTo": "D-480",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment"
@@ -19230,7 +19248,9 @@
         "docs/plans/DECISION-REVIEW.md",
         "docs/SYSTEM_MAP.md"
       ],
-      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177."
+      "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.routes",
@@ -19274,7 +19294,7 @@
       "lane": "d057-continuity-google-callback",
       "branch": "agent/queue/d057-continuity-google-callback",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.routes"
       ],
@@ -19287,7 +19307,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 3: purpose-discriminated branch on the registered URI; purpose confusion, another source or missing proof refuses; ordinary login and admin callbacks unchanged; the password fragment goes to personal/password/confirm, never the reset finalizer."
+      "note": "Packet step 3: purpose-discriminated branch on the registered URI; purpose confusion, another source or missing proof refuses; ordinary login and admin callbacks unchanged; the password fragment goes to personal/password/confirm, never the reset finalizer.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.otp-canonical",
@@ -19324,7 +19346,7 @@
       "lane": "d057-continuity-employment-access",
       "branch": "agent/queue/d057-continuity-employment-access",
       "status": "todo",
-      "syncedTo": "D-511",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance"
       ],
@@ -19336,7 +19358,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Dec 10 split of employment-access (D-223, D-373 (6)): PR #2127's existing work. Under the owner lock, read the person's current employment and refuse stale_employment unless it is verified at the exact company domain (and version when given). Unwired: no caller changes, both creation switches stay off. Landing it leaves the parent row todo on its fresh carrier."
+      "note": "Dec 10 split of employment-access (D-223, D-373 (6)): PR #2127's existing work. Under the owner lock, read the person's current employment and refuse stale_employment unless it is verified at the exact company domain (and version when given). Unwired: no caller changes, both creation switches stay off. Landing it leaves the parent row todo on its fresh carrier.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.employment-access.sessions",
@@ -19347,7 +19371,7 @@
       "lane": "d057-continuity-employment-sessions",
       "branch": "agent/queue/d057-continuity-employment-sessions",
       "status": "todo",
-      "syncedTo": "D-511",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
       ],
@@ -19362,7 +19386,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 6, session half: the session gate and D-245 step-up compare the selected session's employment version with the current one through the guard; uses the actual D-408 passkey code, never a second one; D-245 stays separate from the standalone code login. Red-first: gap/retired OTP/passkey/step-up refusal (packet acceptance)."
+      "note": "Packet step 6, session half: the session gate and D-245 step-up compare the selected session's employment version with the current one through the guard; uses the actual D-408 passkey code, never a second one; D-245 stays separate from the standalone code login. Red-first: gap/retired OTP/passkey/step-up refusal (packet acceptance).",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.employment-access.callers",
@@ -19373,7 +19399,7 @@
       "lane": "d057-continuity-employment-callers",
       "branch": "agent/queue/d057-continuity-employment-callers",
       "status": "todo",
-      "syncedTo": "D-511",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
       ],
@@ -19387,7 +19413,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 6 and employment handoff: assertCurrentEmploymentTx precedes request locks in claim/allocation/accept/grant/dispatch; no new referrer notification, email/Slack link, queue allocation or share-card access derives from ended employment. server/db.ts: the lock order of those transitions only (shared file, D-309/D-314). Preserve delivery, privacy and recovery logic; no money rule changes."
+      "note": "Packet step 6 and employment handoff: assertCurrentEmploymentTx precedes request locks in claim/allocation/accept/grant/dispatch; no new referrer notification, email/Slack link, queue allocation or share-card access derives from ended employment. server/db.ts: the lock order of those transitions only (shared file, D-309/D-314). Preserve delivery, privacy and recovery logic; no money rule changes.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.employment-access.handback",
@@ -19422,7 +19450,7 @@
       "lane": "d057-continuity-employment-access",
       "branch": "agent/queue/d057-continuity-employment-access-compose",
       "status": "todo",
-      "syncedTo": "D-511",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance",
         "D-057-referrer-continuity.employment-access.guard",
@@ -19449,7 +19477,9 @@
         "AGENTS.md",
         "server/referrerEmploymentAccess.test.ts"
       ],
-      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed)."
+      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed).",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.enrollment-cutover",
@@ -19460,7 +19490,7 @@
       "lane": "d057-continuity-enrollment-cutover",
       "branch": "agent/queue/d057-continuity-enrollment-cutover",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.resolver",
         "D-057-referrer-continuity.employment-access"
@@ -19472,7 +19502,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet step 4: while the employment switch is off, creation behaves as today; after activation the old endpoint cannot sidestep old-work refusal, retirement, idempotency or source binding. Rechecking the same employer stays the existing operation."
+      "note": "Packet step 4: while the employment switch is off, creation behaves as today; after activation the old endpoint cannot sidestep old-work refusal, retirement, idempotency or source binding. Rechecking the same employer stays the existing operation.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.revocation",
@@ -19510,7 +19542,7 @@
       "lane": "d057-continuity-integration",
       "branch": "agent/queue/d057-continuity-compose",
       "status": "todo",
-      "syncedTo": "D-468",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.linking",
         "D-057-referrer-continuity.employment",
@@ -19569,7 +19601,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. Split Dec 4 2026 (D-223): after eight takeovers with two commits, cutover steps 1-8 are file-owned child rows and this row is the composed acceptance on a fresh branch (the old branch landed the session-provenance slice)."
+      "note": "Parent section 4, integration packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change. Split Dec 4 2026 (D-223): after eight takeovers with two commits, cutover steps 1-8 are file-owned child rows and this row is the composed acceptance on a fresh branch (the old branch landed the session-provenance slice).",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.ui",
@@ -19580,7 +19614,7 @@
       "lane": "d057-continuity-ui",
       "branch": "agent/queue/d057-continuity-ui",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
       ],
@@ -19608,7 +19642,9 @@
         "docs/plans/D-057-referrer-continuity-ui.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.find",
@@ -19619,7 +19655,7 @@
       "lane": "d057-continuity-find",
       "branch": "agent/queue/d057-continuity-find",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.ui"
       ],
@@ -19636,7 +19672,9 @@
         "docs/plans/D-057-referrer-continuity-find.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, find packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, find packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.qa",
@@ -19647,7 +19685,7 @@
       "lane": "d057-continuity-qa",
       "branch": "agent/queue/d057-continuity-qa",
       "status": "todo",
-      "syncedTo": "D-433",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.find"
       ],
@@ -19659,7 +19697,9 @@
         "docs/plans/D-057-referrer-continuity-qa.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, qa packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, qa packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.release",
@@ -19670,7 +19710,7 @@
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
       "status": "todo",
-      "syncedTo": "D-424",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
@@ -19687,7 +19727,9 @@
         "docs/plans/D-057-referrer-continuity-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change."
+      "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "D-057-referrer-continuity.employment-release",
@@ -19698,7 +19740,7 @@
       "lane": "d057-continuity-employment-release",
       "branch": "agent/queue/d057-continuity-employment-release",
       "status": "todo",
-      "syncedTo": "D-433",
+      "syncedTo": "D-553",
       "dependsOn": [
         "D-057-referrer-continuity.release"
       ],
@@ -19718,7 +19760,9 @@
         "docs/plans/D-057-referrer-continuity-employment-release.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then."
+      "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then.",
+      "priority": "P1",
+      "priorityBy": "D-553"
     },
     {
       "id": "ALERTS-contracts",
@@ -23687,7 +23731,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/STICKY-homes.md",
-      "syncedTo": "D-552",
+      "syncedTo": "D-553",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -23709,7 +23753,7 @@
         "docs/plans/STICKY-homes.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-552, packet docs/plans/STICKY-homes.md (RECORD). No new schema: compose accepted/Referred requests (D-038), outcome rows when that switch is on, sourced bonus facts (D-099; payable date only when the fact states a payout period) and banded waiting demand (D-086 floor of 3). SkipWait never pays referrers (D-055). Private, step-up where the impact page asks, agent read under grant (D-443), empty/error/offline states, 1280/390 captures and live check (D-547)."
+      "note": "D-552, packet docs/plans/STICKY-homes.md (RECORD). No new schema: compose accepted/Referred requests (D-038), outcome rows when that switch is on, sourced bonus facts (D-099; payable date only when the fact states a payout period) and banded waiting demand (D-086 floor of 3). SkipWait never pays referrers (D-055). Private, step-up where the impact page asks, agent read under grant (D-443), empty/error/offline states, 1280/390 captures and live check (D-547). D-553 (3b): include the referrer's private hire rate (e.g. '3 of your 5 referrals were hired') from their own consented outcome reports, shown only to them, once OUTCOME-tracking is on."
     },
     {
       "row": "ROADMAP",
@@ -23737,6 +23781,130 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/DESK-strategy.md",
+      "syncedTo": "D-553",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-553",
+      "id": "WARM-first-routing",
+      "tier": 2,
+      "title": "Warm-first routing: on a company page and in the request composer, show people who already know the seeker before strangers (D-553)",
+      "lane": "warm-first-routing",
+      "branch": "agent/queue/warm-first-routing",
+      "owns": [
+        "client/src/pages/explore/WarmFirst.tsx",
+        "client/src/components/warm-first/",
+        "shared/warmFirst.ts",
+        "shared/warmFirst.test.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "docs/plans/DESK-strategy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Warm Path Finder matches stay on device (D-475), circle members when Circles is on, a drafted editable direct message; verified-insider request stays the next option. Real matches only; empty/error/offline states; 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/DESK-strategy.md",
+      "syncedTo": "D-553",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-553",
+      "id": "FIT-packet",
+      "tier": 2,
+      "title": "Fit packet: the referrer's review card shows verified versus claimed facts and an honest role match, for a 30-second decision (D-553)",
+      "lane": "fit-packet",
+      "branch": "agent/queue/fit-packet",
+      "owns": [
+        "client/src/components/referrer-review/",
+        "shared/fitPacket.ts",
+        "shared/fitPacket.test.ts",
+        "server/fitPacket.ts",
+        "server/fitPacket.test.ts",
+        "docs/plans/DESK-strategy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Deterministic role match that says only what it measures (with FIRSTVISIT-fit-honest); verified vs claimed; honest vouch (REFER-honest-vouch) unchanged; no invented score, no ranking (D-006, D-040, D-176). Add the review page mount path to owns in the same change if needed. 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/DESK-strategy.md",
+      "syncedTo": "D-553",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-553",
+      "id": "REFERRER-desk-pitch",
+      "tier": 3,
+      "title": "Referrer desk pitch: lead /refer, referrer home and the DM kit with 'Send them your SkipWait link' (D-553)",
+      "lane": "referrer-desk-pitch",
+      "branch": "agent/queue/referrer-desk-pitch",
+      "owns": [
+        "client/src/pages/goal/referrer/",
+        "client/src/components/referrer-home/",
+        "docs/GROWTH_STRATEGY.md",
+        "docs/plans/DESK-strategy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Copy only, inside D-323 positioning and D-153 writing rules: no payout, no employer endorsement, no promise of a yes; legal text untouched; founder outreach script in GROWTH_STRATEGY leads with the desk pitch."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/DESK-strategy.md",
+      "syncedTo": "D-553",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [
+        "D-057-referrer-continuity.integration"
+      ],
+      "priority": "P1",
+      "priorityBy": "D-553",
+      "id": "VERIFIED-history",
+      "tier": 1,
+      "title": "Verified work history: each employer the person proved by work-email code, private by default, shareable only by a revocable, expiring link they choose (D-553)",
+      "lane": "verified-history",
+      "branch": "agent/queue/verified-history",
+      "owns": [
+        "shared/verifiedHistory.ts",
+        "shared/verifiedHistory.test.ts",
+        "server/verifiedHistoryRoutes.ts",
+        "server/verifiedHistoryRoutes.test.ts",
+        "client/src/pages/goal/verified-history/",
+        "server/_core/index.ts",
+        "client/src/App.tsx",
+        "docs/plans/DESK-strategy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Contract, privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/DESK-strategy.md",
+      "syncedTo": "D-553",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P2",
+      "priorityBy": "D-553",
+      "id": "ATS-employer-submit",
+      "title": "Design and spike: a SkipWait referral lands in the employer's own applicant-tracking system as that employer's referral, with the employer's credentials and consent (D-179, D-553)",
+      "lane": "ats-employer-submit",
+      "branch": "agent/queue/ats-employer-submit",
+      "owns": [
+        "docs/plans/ATS-employer-submit.md",
+        "docs/plans/DESK-strategy.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-553 (3b). Deliver a design packet docs/plans/ATS-employer-submit.md: which ATS APIs accept a referral with the referring employee attributed (Greenhouse, Lever, Ashby, Workable), from current official docs; the employer-consent and credential model; what the referrer and seeker see; privacy and failure paths; and the build rows it splits into. No code, no outreach and no spending; employer agreements stay with the owner (D-434 (3))."
     }
   ]
 }

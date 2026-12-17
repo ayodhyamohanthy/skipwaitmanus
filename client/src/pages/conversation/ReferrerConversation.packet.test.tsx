@@ -15,6 +15,11 @@ vi.mock("@/components/goal", async () => ({
 }));
 const careers = vi.fn();
 vi.mock("@/pages/explore/CareersPageLink", () => ({ CareersPageLink: () => { careers(); return null; } }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({ isLoaded: true, isSignedIn: false, userId: null, getToken: async () => null, openSignIn: vi.fn() }),
+  useUser: () => ({ user: null }),
+  SignInButton: ({ children }: { children?: React.ReactNode }) => <>{children}</>,
+}));
 vi.mock("wouter", () => ({ Link: ({ href, children }: { href: string; children: React.ReactNode }) => <a href={href}>{children}</a> }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: vi.fn() }));
 
