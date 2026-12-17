@@ -5641,7 +5641,7 @@
       "tier": 1,
       "lane": "reach-invite-contracts",
       "branch": "agent/queue/reach-invite-contracts",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [],
       "owns": [
