@@ -83,6 +83,7 @@
     "SKIPPIE_AGENT_AUTOSEND_ENABLED": "true",
     "SKIPPIE_SEEKER_ENABLED": "true",
     "SKIPPIE_SEEKER_USER_IDS": "all",
+    "REVERIFY_ENFORCE": "false",
     "REVIEWER_ALLOW_ADMIN": "true"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
