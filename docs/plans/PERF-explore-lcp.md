@@ -60,3 +60,4 @@ a local slow-4G A/B capture before changing code: the cause of the 4192 ms is no
 ## Status
 
 - 16 Dec 2026: registered by CEO review D-521 (Claude Code · 226f) under D-200; docs-only carrier.
+- PERF-explore-lcp: in progress — Claude Opus 5.5 · 6381 — 2026-12-17 — branch agent/queue/perf-explore-lcp.
