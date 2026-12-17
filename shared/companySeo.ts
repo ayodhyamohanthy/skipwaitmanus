@@ -6,7 +6,7 @@ import { publicDemandSchema, demandLine } from "./companyDemand";
 import { jobCatalogProviderSchema, jobLevelSchema } from "./jobCatalog";
 import { jobFunctionSchema } from "./jobFunctions";
 
-export const COMPANY_SEO_ENABLED = false;
+export const COMPANY_SEO_ENABLED = true;
 export const COMPANY_SEO_MAX_BYTES = 256 * 1024;
 export const COMPANY_SEO_PUBLICATION_LIMIT = 10;
 export const COMPANY_SEO_PUBLICATION_PAGE_MAX_BYTES = COMPANY_SEO_MAX_BYTES * 10 + 4096;

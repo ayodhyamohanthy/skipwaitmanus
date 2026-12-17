@@ -62,3 +62,5 @@ with the page's static Vite graph preloaded.
 
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.
+- PERF-signin-lcp: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 186c — 2026-12-17 — branch agent/queue/perf-signin-lcp
+- 17 Dec 2026: `/sign-in` now gets a bare shell with the SignIn graph preloaded (`ROUTE_SHELL_MODULES` in `scripts/routePreload.ts`, `prerender-public-pages.tsx`); red-first tests in `scripts/routePreload.test.ts` and `scripts/prerenderOutput.test.ts` pass, login-rule pins 82 pass, `pnpm check` and `pnpm build` pass. Local slow-4G A/B (390, four pairs, Brotli-5): LCP 3492 → 2957 ms mean (−535 ms); `docs/qa/perf-signin-lcp.md`, harness and raw results in `design/goal-ui/captures/perf-signin-lcp/`. Required CI, deploy, live QA closure (#2664, D-409) and a 1280/390 live journey remain unverified.

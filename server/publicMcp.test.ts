@@ -54,6 +54,81 @@ describe("search_referrals company-name typos (SEARCH-company-typos, D-498)", ()
   });
 });
 
+describe("search_referrals job filters (JOBS-filters-more, D-501)", () => {
+  const explorerPage = {
+    jobs: [{
+      id: 9, companySlug: "openai", companyName: "OpenAI", title: "Staff Engineer", locations: ["Remote"], workMode: "remote",
+      department: null, jobFunction: null, level: 8, applyUrl: "https://jobs.ashbyhq.com/openai/9", snippet: "",
+      publishedAt: "2026-12-01T00:00:00.000Z", referrerPresence: "present",
+      employmentType: "full_time", postedSalary: { min: 150000, max: 200000, currency: "USD", period: "year" },
+    }],
+    total: 42, nextOffset: null,
+    facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} },
+  };
+
+  it("accepts the same filters as /jobs, runs the same catalog query and returns honest filtered jobs", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app, deps } = appWith({ searchJobs });
+    const { result, text } = await call(app, "search_referrals", {
+      query: "engineer", location: "Bengaluru", company: ["openai"], employmentType: "full_time",
+      postedSalary: "posted", referrer: "verified", industry: "AI research", sort: "relevant",
+    });
+    expect(result.isError).toBeUndefined();
+    expect(deps.search).toHaveBeenCalledWith("engineer", expect.any(String), "Bengaluru", false, true);
+    expect(searchJobs).toHaveBeenCalledExactlyOnceWith({
+      q: "engineer", location: "Bengaluru", company: ["openai"], employmentType: "full_time",
+      postedSalary: "posted", referrer: "verified", industry: "AI research", sort: "relevant", offset: 0,
+    });
+    const body = JSON.parse(text);
+    expect(body.total).toBe(42);
+    expect(body.jobs).toEqual([{
+      title: "Staff Engineer", company: "OpenAI", locations: ["Remote"],
+      applyOnCareersSite: "https://jobs.ashbyhq.com/openai/9", insiders: "Referrers here",
+      requestPage: "https://skipwait.me/explore/openai", posted: "2026-12-01T00:00:00.000Z",
+      employmentType: "full_time", postedSalary: { min: 150000, max: 200000, currency: "USD", period: "year" },
+    }]);
+    expect(body.companies[0].slug).toBe("openai");
+    expect(text).not.toMatch(/"id"|"level"|"initials"|"domains"/);
+    const tool = PUBLIC_MCP_TOOLS.find(item => item.name === "search_referrals");
+    const properties = (tool?.inputSchema as { properties?: Record<string, unknown> }).properties ?? {};
+    for (const filter of ["company", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"]) {
+      expect(properties[filter]).toBeDefined();
+    }
+  });
+
+  it("does not run the catalog query when no filter is sent", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app } = appWith({ searchJobs });
+    const body = JSON.parse((await call(app, "search_referrals", { query: "openai" })).text);
+    expect(searchJobs).not.toHaveBeenCalled();
+    expect(body.total).toBeUndefined();
+    expect(body.jobs[0].title).toBe("Engineer");
+  });
+
+  it("refuses invalid filter arguments without reading any data source", async () => {
+    const searchJobs = vi.fn(async () => explorerPage);
+    const { app, deps } = appWith({ searchJobs });
+    for (const args of [
+      { query: "engineer", employmentType: "unknown" }, { query: "engineer", employmentType: "freelance" },
+      { query: "engineer", postedSalary: "yes" }, { query: "engineer", referrer: "present" },
+      { query: "engineer", company: ["BAD_SLUG"] }, { query: "engineer", industry: "x".repeat(81) },
+      { query: "engineer", sort: "oldest" }, { query: "engineer", level: 11 },
+    ]) {
+      expect((await call(app, "search_referrals", args)).result.isError).toBe(true);
+    }
+    expect(deps.search).not.toHaveBeenCalled();
+    expect(searchJobs).not.toHaveBeenCalled();
+  });
+
+  it("turns an unavailable catalog read into a plain tool error", async () => {
+    const { app } = appWith({ searchJobs: vi.fn(async () => { throw new Error("db password=secret"); }) });
+    const { result, text } = await call(app, "search_referrals", { query: "engineer", referrer: "verified" });
+    expect(result.isError).toBe(true);
+    expect(text).toBe("Job listings are unavailable right now. Try again in a moment.");
+    expect(text).not.toContain("secret");
+  });
+});
+
 describe("public MCP protocol", () => {
   it("initializes without any token and lists exactly three read-only tools", async () => {
     const { app } = appWith();
