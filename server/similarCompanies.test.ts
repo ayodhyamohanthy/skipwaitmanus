@@ -262,10 +262,40 @@ describe("GET /api/companies/:slug/similar", () => {
       expect(source).not.toHaveBeenCalled();
     });
 
-    await withRoute(undefined, async get => {
+  });
+
+  it("follows the shipped switch by default (D-538: on), answering an honest empty list when nothing qualifies", async () => {
+    const records = [companyRecord(1, targetSlug), companyRecord(2, "uncovered")];
+    const { store } = memoryStore([catalogJob(2, 20)]);
+    // No `enabled` option: the route reads MEANWHILE_ENABLED. Rollback is `enabled: false` above.
+    await withRoute({ source: async () => sourceFor(records), store, now: () => NOW }, async get => {
       const response = await get(`/api/companies/${targetSlug}/similar`);
-      expect(response.status).toBe(404);
+      expect(response.status).toBe(200);
       expect(response.headers.get("cache-control")).toBe("no-store");
+      expect(await response.json()).toEqual({ companies: [] });
+    });
+  });
+
+  it("never invents a company, job or count: every suggestion is a covered directory company with its own stored jobs", async () => {
+    const records = [
+      companyRecord(1, targetSlug),
+      companyRecord(2, "covered"),
+      companyRecord(3, "uncovered"),
+      companyRecord(4, "covered-no-jobs"),
+    ];
+    const referrers = [profile("covered", 2), profile("covered-no-jobs", 4)];
+    const { store } = memoryStore([catalogJob(2, 21), catalogJob(3, 31)]);
+    await withRoute(enabledOptions(sourceFor(records, referrers), store), async get => {
+      const response = await get(`/api/companies/${targetSlug}/similar`);
+      expect(response.status).toBe(200);
+      const body = await response.json();
+      expect(body).toEqual({ companies: [{
+        slug: "covered",
+        name: "Company 2",
+        jobs: [{ id: 21, title: "Senior Product Designer", locations: ["Remote"], applyUrl: "https://careers.example/jobs/21" }],
+        syncedAt: new Date(NOW).toISOString(),
+      }] });
+      expect(JSON.stringify(body)).not.toMatch(/count|referrer|employee|email|userId/i);
     });
   });
 
