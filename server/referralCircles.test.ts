@@ -128,8 +128,8 @@ describe("referral circles exact 0165 schema and readiness metadata", () => {
     ]);
   });
 
-  it("keeps the switch false and does not import environment reads in the route module", () => {
-    expect(REFERRAL_CIRCLES_ENABLED).toBe(false);
+  it("reads the released shared switch (CIRCLE-release) and no environment in the route module", () => {
+    expect(REFERRAL_CIRCLES_ENABLED).toBe(true);
     const routesSource = readFileSync(new URL("./referralCirclesRoutes.ts", import.meta.url), "utf8");
     expect(routesSource).not.toMatch(/process\.env|import\.meta\.env/);
     expect(typeof createReferralCircleStore).toBe("function");

@@ -37,8 +37,8 @@ const inviteCode = "a".repeat(43);
 const idempotencyKey = "a110e840-e29b-41d4-a716-446655440000";
 
 describe("referral circle contracts", () => {
-  it("keeps the feature dark and fixes the supported kinds and size", () => {
-    expect(REFERRAL_CIRCLES_ENABLED).toBe(false);
+  it("is released (CIRCLE-release; rollback is false) and fixes the supported kinds and size", () => {
+    expect(REFERRAL_CIRCLES_ENABLED).toBe(true);
     expect(REFERRAL_CIRCLE_KINDS).toEqual(["friends", "alumni", "cohort", "community", "layoff_pod"]);
     expect(REFERRAL_CIRCLE_MAX_MEMBERS).toBe(500);
     expect(REFERRAL_CIRCLE_AGGREGATE_MIN_PEOPLE).toBe(3);
