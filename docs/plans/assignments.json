@@ -23391,7 +23391,7 @@
       "tier": 2,
       "lane": "qa-a11y-icon-primary",
       "branch": "agent/queue/qa-a11y-icon-primary",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
