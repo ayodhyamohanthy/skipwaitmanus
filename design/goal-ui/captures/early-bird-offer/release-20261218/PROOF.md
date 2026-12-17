@@ -35,9 +35,10 @@ Screenshots: `visitor/landing-{1280,390,320}.png`, `visitor/explore-{1280,390,32
 ## Automated checks on this head
 
 - `shared/earlyBirdOffer.test.ts` (true value, example/source match), `goalClaimOfferButton.test.tsx`, `PlansV2.test.tsx`, `PlansV2Connected.test.tsx`, `pricingGoal.test.tsx`, `bandedSales.test.tsx`, `policyPages.test.tsx`, `scripts/bandedTestCardQa.test.ts`: **8 files, 187 tests pass**.
+- `server/db.creditLedger.test.ts` + `server/paymentWalletConcurrency.test.ts`: **26 tests pass** (includes the red-first concurrent first-wallet test: before the fix both parallel `ensureTokenWallet` calls raced on `token_balances_user_role_unique` and one threw `ER_DUP_ENTRY`; now the loser reads the winner's row).
 - `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs`, `node scripts/queueJsonCanonical.mjs --check`: pass.
 - `pnpm build`: pass.
-- Local `e2e` (`banded-checkout.e2e.ts` + `plans.e2e.ts`): 7 passed; the one local failure is the isolated legacy-bundle build (`[vite:css] [postcss] ... load hook returned null` on `client/src/index.css`), a local Vite/toolchain error in a bundle this change does not touch; CI's e2e job is the confirming run.
+- Local `e2e`: `mobile-app-shell-release.e2e.ts` **7/7 pass** and `reasons-coach.e2e.ts` **5/5 pass** after the wallet race fix and the fixture's `{ onSale: false }` answer for the released offer read; `banded-checkout.e2e.ts` + `plans.e2e.ts`: 7 passed, 1 local isolated legacy-bundle Vite build error unrelated to this change (CI e2e is the confirming run). The first CI run failed exactly here: `mobile-app-shell-release` hit `500 GET /api/credits/summary?role=job_seeker` on a brand-new dev seeker's first page (two parallel summary readers), and `reasons-coach` counted `GET /api/chargebee/banded/offer` as unmocked; both are fixed on this head.
 
 ## Follows after landing (not claimed here)
 
