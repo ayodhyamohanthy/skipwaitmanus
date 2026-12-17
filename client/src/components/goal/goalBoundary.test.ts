@@ -31,6 +31,9 @@ MOVED_SURFACES.add("pages/explore/JobLinkFromPosting.tsx");
 // D-099 slice A (D-374): the report form is new and goal-native, rendered only by the moved ExploreCompany fact line.
 MOVED_SURFACES.add("components/bonus/ReportBonusFigure.tsx");
 MOVED_SURFACES.add("pages/explore/CompanyBonusLine.tsx");
+// REFERRER-why-bonus (D-055, D-099, D-374): the employer bonus fact and private referrer tracker, new and
+// goal-native, mounted only by the moved goal /referrer-setup and /referrer-home while VITE_BONUS_PAGES is on.
+MOVED_SURFACES.add("components/bonus/referrerBonus.tsx");
 // D-394 (SEARCH-universal): the one-box results (a resolved posting and careers-site jobs), new and goal-native,
 // rendered only by the already-moved Explore page.
 MOVED_SURFACES.add("pages/explore/UniversalSearchResults.tsx");
