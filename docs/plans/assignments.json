@@ -19710,7 +19710,7 @@
       "tier": 1,
       "lane": "trust-scoring-backend",
       "branch": "agent/queue/trust-scoring-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-migration"
