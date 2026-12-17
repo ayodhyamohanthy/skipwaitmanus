@@ -73,4 +73,4 @@ A home that does not move its side's return rate gets rethought.
 ## Status
 
 - RECORD-referrer-home: todo, registered by D-552 (Claude Code (cloud session), 2026-12-17).
-- RADAR-seeker-home: todo, registered by D-552 (Claude Code (cloud session), 2026-12-17).
+- RADAR-seeker-home: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · b32f — 2026-12-17 — branch agent/queue/radar-seeker-home
