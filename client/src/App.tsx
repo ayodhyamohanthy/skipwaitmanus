@@ -16,6 +16,7 @@ import Home from "./pages/Home";
 import { LandingContentProvider } from "@/lib/landingLocale";
 import { landingContentFor } from "@shared/landingLocales";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
@@ -69,6 +70,8 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
+// CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
+const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
 const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
 const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
@@ -259,6 +262,12 @@ function Router() {
           <Route path="/share" component={ShareHub} />
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles/join/:code">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
           </Route>
           <Route path="/drive/:driveSlug">
             {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}
