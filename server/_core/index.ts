@@ -318,7 +318,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
-  // behind ALERTS_DIGEST_ENABLED=false until ALERTS-referrer-joins releases it.
+  // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
