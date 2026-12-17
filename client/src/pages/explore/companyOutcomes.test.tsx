@@ -12,6 +12,12 @@ import type { PublicCompany } from "@shared/companies";
 import type * as GoalComponents from "@/components/goal";
 
 const state = vi.hoisted(() => ({ enabled: true }));
+// The outcome line belongs to the company page both doors render. These cases drive the pre-SEO directory
+// door, which stays the rollback when COMPANY_SEO_ENABLED is false, as the SEO release did for its siblings.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@shared/referralOutcomes", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/referralOutcomes")>();
   return { ...actual, get REFERRAL_OUTCOMES_ENABLED() { return state.enabled; } };
