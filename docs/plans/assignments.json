@@ -21179,8 +21179,8 @@
       "tier": 2,
       "lane": "prep-contracts-backend",
       "branch": "agent/queue/prep-contracts-backend",
-      "status": "todo",
-      "syncedTo": "D-476",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -21189,6 +21189,9 @@
         "server/insiderPrepNote.ts",
         "server/insiderPrepNote.test.ts",
         "server/_core/index.ts",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
         "AGENTS.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
