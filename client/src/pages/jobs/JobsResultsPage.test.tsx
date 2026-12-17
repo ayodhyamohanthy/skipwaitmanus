@@ -81,7 +81,7 @@ describe("catalog jobs goal page", () => {
     expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByRole("link", { name: "Synthetic Co" }).getAttribute("href")).toBe("/explore/synthetic");
     // Only public reads: the results and, since SEARCH-full-description-release, the selected job's description.
-    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/jobs\/(results\?|\d+\/description$)/.test(String(url)))).toBe(true);
+    expect(fetchMock.mock.calls.every(([url]) => /^\/api\/(?:jobs\/(results\?|\d+\/description$)|wall\/job-markers\?)/.test(String(url)))).toBe(true);
     expect(screen.getByRole("heading", { name: "Summary" })).toBeTruthy();
     expect(screen.getAllByText(/Request now · goes to .+ employees as they join/).length).toBeGreaterThan(0);
     expect(container.textContent).not.toMatch(/\d+ referrers|guaranteed referral|free referral/i);
@@ -126,6 +126,23 @@ describe("catalog jobs goal page", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
     expect(readReferralDraft()).toMatchObject({ name: "Fixture seeker", targetUrl: resultJob().applyUrl });
     expect(go).toHaveBeenCalledWith("/start");
+  });
+
+  it("WALL-job-marker (D-568): a job with a live post shows the sentence and its request opens the post link", async () => {
+    const page = resultPage();
+    const marked = page.jobs[0];
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
+      if (url.startsWith("/api/jobs/results?")) return jsonResponse(page);
+      if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [{ url: marked.applyUrl, opportunityId: 77 }] });
+      return jsonResponse({ error: "not found" }, 404);
+    }));
+    mount();
+    const list = await screen.findByRole("list", { name: "Job results" });
+    await waitFor(() => expect(within(list).getAllByTestId("wall-job-marker")).toHaveLength(1));
+    expect(within(list).getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role");
+    fireEvent.click(await screen.findByRole("button", { name: "Request a referral" }));
+    expect(go).toHaveBeenCalledWith(`/ask?post=77&job=${encodeURIComponent(marked.applyUrl)}`);
   });
 
   it("shows device-storage failures rather than navigating to an unprepared request", async () => {

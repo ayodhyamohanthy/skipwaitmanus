@@ -5,7 +5,7 @@ import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
 import { ROUTE_SHELL_MODULES } from "./routePreload";
-import { breadcrumbsFor, PUBLIC_ROUTES } from "../shared/publicRoutes";
+import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
@@ -109,7 +109,9 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
       ...readdirSync(dist).filter(name => name.endsWith(".html") && !isShellFile(name)),
       ...["hi", "es", "pt-br"].flatMap(dir => (existsSync(path.join(dist, dir)) ? readdirSync(path.join(dist, dir)).map(name => `${dir}/${name}`) : [])),
     ].sort();
-    expect(written).toEqual(PUBLIC_ROUTES.map(route => fileFor(route.route)).sort());
+    // QUALITY-public-agent-read: the six private entry pages also get their own HTML; /sign-in.html
+    // is the one of them that is already a shell file (its bare shell is replaced by its entry page).
+    expect(written).toEqual([...PUBLIC_ROUTES, ...ENTRY_ROUTES].map(route => fileFor(route.route)).filter(file => !isShellFile(file)).sort());
   });
 
   it("writes hreflang pairs and html lang for the Hindi guides and their English twins", () => {
@@ -134,10 +136,20 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
     expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html"]);
-    for (const file of ROUTE_SHELL_FILES) {
+    for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
+    }
+    for (const file of ROUTE_SHELL_FILES) {
       expect(PUBLIC_ROUTES.map(route => fileFor(route.route)), file).not.toContain(file);
     }
+    // QUALITY-public-agent-read: /sign-in.html replaces its bare shell with its own entry page,
+    // noindex and with no landing snapshot, while /sign-in is still not an indexable public route.
+    const signIn = readFileSync(path.join(dist, "sign-in.html"), "utf8");
+    expect(signIn).not.toContain('data-skipwait-snapshot="landing"');
+    expect(signIn).toContain('data-skipwait-snapshot="sign-in"');
+    expect(signIn).toContain("<title>Sign in — skipwait.me</title>");
+    expect(signIn).toContain('<meta name="robots" content="noindex, follow" />');
+    expect(signIn).toContain('<link rel="canonical" href="https://skipwait.me/sign-in" />');
   });
 
   it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {

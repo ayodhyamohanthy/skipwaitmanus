@@ -5,10 +5,10 @@ import { REFERRAL_LEVELS, referralLevelForJobLevel, type JobLevelNumber, type Re
 import { LEVELS } from "./seekerSetup";
 
 // MATCH-best-bets (D-456, D-475, D-539): deterministic "Your best bets" from the
-// saved seeker profile. Dark build: BEST_BETS_ENABLED stays false as the shared
-// source constant until MATCH-best-bets-release flips it after its own proof.
+// saved seeker profile. Released by MATCH-best-bets-release (D-497): the shared
+// source constant is on; setting it false is the one-line rollback.
 // No paid AI call (D-031) and no invented referral likelihood (D-153).
-export const BEST_BETS_ENABLED = false;
+export const BEST_BETS_ENABLED = true;
 export const BEST_BETS_PATH = "/api/best-bets";
 /** At most ten open jobs, ranked by fit, then by a verified employee who can see requests now. */
 export const BEST_BETS_LIMIT = 10;
