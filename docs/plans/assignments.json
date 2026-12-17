@@ -21089,7 +21089,7 @@
       "tier": 1,
       "lane": "circle-ui",
       "branch": "agent/queue/circle-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "CIRCLE-contracts"
