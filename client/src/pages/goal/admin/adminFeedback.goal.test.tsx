@@ -87,8 +87,8 @@ afterEach(() => {
 });
 
 describe("goal /admin/feedback (FEEDBACK-admin-ui)", () => {
-  it("keeps the switch false and shows the turned-off state with no request", () => {
-    expect(GIVE_FEEDBACK_ENABLED).toBe(false);
+  it("ships the switch true and still shows the turned-off state with no request when disabled", () => {
+    expect(GIVE_FEEDBACK_ENABLED).toBe(true);
     const { fetchMock } = stubFetch();
     renderPage({ feedbackEnabled: false });
     expect(screen.getByRole("heading", { level: 1, name: "Turn feedback into fixes." })).toBeTruthy();

@@ -1,6 +1,7 @@
 // D-494: the returning referrer's password-first form. The username is always the work email; the same
 // WorkOS-authenticated work-email account is opened and "Email me a code instead" stays one tap away.
 import { useState } from "react";
+import { Link } from "wouter";
 import { REFERRER_PASSWORD_SIGN_IN_PATH } from "@shared/emailSignIn";
 import { passwordAuthErrorSchema, passwordStepSchema } from "@shared/passwordAuth";
 import { GoalButton, GoalField, GoalTextInput } from "@/components/goal";
@@ -53,6 +54,11 @@ export function ReferrerPasswordForm({ initialEmail = "", onSignedIn, onUseCode 
           <GoalTextInput id="goal-referrer-password" name="password" type="password" autoComplete="current-password" value={password}
             onChange={event => { setPassword(event.target.value); setError(""); }} />
         </GoalField>
+        <div className="mt-1">
+          <Link href="/forgot-password" className="text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">
+            Forgot password?
+          </Link>
+        </div>
       </div>
       {error ? <p role="alert" className="mt-3 rounded-[10px] border border-g-crimson/40 p-3 text-g-small text-g-crimson">{error}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-3">

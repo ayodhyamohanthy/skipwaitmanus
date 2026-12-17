@@ -75,12 +75,14 @@ async function load(rows:object[],foreignKeys:object[],session=validSessionMetad
  const calls:string[]=[];
  vi.resetModules();
  vi.doMock("./db",()=>({getDb:async()=>({execute:async(q:unknown)=>{const text=sqlText(q);calls.push(text);return [sessionRows(text,session)??definitionRows(text)??(text.includes("KEY_COLUMN_USAGE")?foreignKeys:rows),[]]}})}));
+ // Feedback has its own exhaustive readiness suites; these fixtures isolate the pre-existing contract.
+ vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
  return {module:await import("./schemaReconcile"),calls};
 }
 function validRows(){return [
  ...DESIRED_COLUMNS.map(x=>({TABLE_NAME:x.table,COLUMN_NAME:x.column,INDEX_NAME:null,NON_UNIQUE:null})),
  ...DESIRED_TABLES.map(x=>({TABLE_NAME:x.table,COLUMN_NAME:"id",INDEX_NAME:null,NON_UNIQUE:null})),
- ...DESIRED_INDEXES.map(x=>({TABLE_NAME:x.table,COLUMN_NAME:null,INDEX_NAME:x.name,NON_UNIQUE:x.nonUnique?1:0})),
+ ...DESIRED_INDEXES.map(x=>({TABLE_NAME:x.table,COLUMN_NAME:null,INDEX_NAME:x.name,NON_UNIQUE:x.nonUnique?1:0,INDEX_TYPE:x.type??"BTREE",SUB_PART:null,IS_VISIBLE:"YES"})),
 ]}
 // Derived from the contract rather than restating production's history, so a new
 // entry cannot pass this suite by accident: schemaDeployGuard proves repo SQL
@@ -323,6 +325,69 @@ describe("read-only schema validation",()=>{
  it.each(["referralRoleTitle", "isPrivateReferral"])("requires migrated jobs.%s before readiness without writing DDL",async(column)=>{const rows=validRows().filter(row=>!(row.TABLE_NAME==="jobs"&&row.COLUMN_NAME===column));const{module,calls}=await load(rows,validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:`column:jobs.${column}`,ok:false,errorCode:"SCHEMA_MISMATCH"});expect(calls.every(text=>text.trimStart().startsWith("SELECT"))).toBe(true)});
  it("reports a missing or nonunique index without DDL",async()=>{const rows=validRows().filter((x:any)=>x.INDEX_NAME!=="referral_attachments_upload_session_unique");const{module,calls}=await load(rows,validFks);await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:"index:referralAttachments.referral_attachments_upload_session_unique",ok:false,errorCode:"SCHEMA_MISMATCH"});expectSelectOnly(calls)});
  it("requires every declared foreign key without mutating them",async()=>{const missing=DESIRED_FOREIGN_KEYS[DESIRED_FOREIGN_KEYS.length-1];const{module,calls}=await load(validRows(),validFks.slice(0,-1));await module.reconcileSchema();expect(module.isSchemaReconciled()).toBe(false);expect(module.getLastReconcileResults()).toContainEqual({statement:`fk:${missing?.table}.${missing?.column}`,ok:false,errorCode:"SCHEMA_MISMATCH"});expect(calls).toHaveLength(11)});
+});
+describe("JOBS-search-scale-migration 0155 read-only mirror", () => {
+  const columns = [
+    ["employmentType", "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL"],
+    ["salaryMin", "INT NULL"], ["salaryMax", "INT NULL"],
+    ["salaryCurrency", "CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NULL"],
+    ["salaryPeriod", "ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin NULL"],
+    ["dedupeKey", "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL"],
+  ] as const;
+  it("declares the six nullable columns, the FULLTEXT index type and the ordinary dedupe index", () => {
+    for (const [column, definition] of columns) expect(DESIRED_COLUMNS).toContainEqual({ table: "catalogJobs", column, definition });
+    const createSql = DESIRED_TABLES.find(item => item.table === "catalogJobs")?.createSql ?? "";
+    for (const [column] of columns) expect(createSql).toContain(`\`${column}\``);
+    expect(createSql).toContain("FULLTEXT INDEX `catalog_jobs_title_fulltext`(`title`)");
+    expect(createSql).not.toMatch(/(?<!FULLTEXT )INDEX `catalog_jobs_title_fulltext`/);
+    expect(createSql).toContain("INDEX `catalog_jobs_dedupe_idx`(`dedupeKey`)");
+    expect(DESIRED_INDEXES).toContainEqual({ table: "catalogJobs", name: "catalog_jobs_title_fulltext", columns: "`title`", nonUnique: true, type: "FULLTEXT" });
+    expect(DESIRED_INDEXES).toContainEqual({ table: "catalogJobs", name: "catalog_jobs_dedupe_idx", columns: "`dedupeKey`", nonUnique: true });
+    expect(schema.CATALOG_JOB_TITLE_FULLTEXT_INDEX).toEqual({ table: "catalogJobs", name: "catalog_jobs_title_fulltext", type: "FULLTEXT", columns: ["title"], nonUnique: true, visible: true });
+  });
+  it("mirrors the migrated Drizzle columns without a BTREE surrogate for the FULLTEXT index", () => {
+    const config = getTableConfig(schema.catalogJobs);
+    const column = (name: string) => config.columns.find(item => item.name === name);
+    for (const [name, definition] of columns) {
+      const actual = column(name);
+      expect(actual, `Drizzle catalogJobs.${name}`).toBeDefined();
+      expect(actual?.getSQLType().toLowerCase()).toBe(definition.replace(/ (?:NULL|NOT NULL)$/, "").toLowerCase());
+      expect(actual?.notNull).toBe(false);
+      expect(actual?.hasDefault).toBe(false);
+    }
+    expect(config.columns.find(item => item.name === "salaryMin")?.getSQLType()).toBe("int");
+    expect(config.columns.find(item => item.name === "salaryMax")?.getSQLType()).toBe("int");
+    const names = config.indexes.map(index => index.config.name);
+    expect(names).toContain("catalog_jobs_dedupe_idx");
+    expect(names).not.toContain("catalog_jobs_title_fulltext");
+  });
+  it.each(columns.map(([name]) => name))("refuses a missing catalogJobs.%s using SELECT only", async name => {
+    const { module, calls } = await load(validRows().filter(row => !(row.TABLE_NAME === "catalogJobs" && row.COLUMN_NAME === name)), validFks);
+    await module.reconcileSchema();
+    expect(module.isSchemaReconciled()).toBe(false);
+    expect(module.getLastReconcileResults()).toContainEqual({ statement: `column:catalogJobs.${name}`, ok: false, errorCode: "SCHEMA_MISMATCH" });
+    expectSelectOnly(calls);
+  });
+  it.each(["catalog_jobs_title_fulltext", "catalog_jobs_dedupe_idx"])("refuses a missing %s index using SELECT only", async name => {
+    const { module, calls } = await load(validRows().filter(row => !(row.TABLE_NAME === "catalogJobs" && row.INDEX_NAME === name)), validFks);
+    await module.reconcileSchema();
+    expect(module.isSchemaReconciled()).toBe(false);
+    expect(module.getLastReconcileResults()).toContainEqual({ statement: `index:catalogJobs.${name}`, ok: false, errorCode: "SCHEMA_MISMATCH" });
+    expectSelectOnly(calls);
+  });
+  it.each([
+    ["a BTREE index under the FULLTEXT name", { INDEX_TYPE: "BTREE" }],
+    ["a prefixed FULLTEXT index", { SUB_PART: 10 }],
+    ["a hidden FULLTEXT index", { IS_VISIBLE: "NO" }],
+    ["a unique dedupe index", { NON_UNIQUE: 0 }, "catalog_jobs_dedupe_idx"],
+  ] as const)("refuses %s using SELECT only", async (_label, change, name = "catalog_jobs_title_fulltext") => {
+    const rows = validRows().map(row => row.TABLE_NAME === "catalogJobs" && row.INDEX_NAME === name ? { ...row, ...change } : row);
+    const { module, calls } = await load(rows, validFks);
+    await module.reconcileSchema();
+    expect(module.isSchemaReconciled()).toBe(false);
+    expect(module.getLastReconcileResults()).toContainEqual({ statement: `index:catalogJobs.${name}`, ok: false, errorCode: "SCHEMA_MISMATCH" });
+    expectSelectOnly(calls);
+  });
 });
 describe("schema recovery diagnostics",()=>{
  it("logs described cause, classification, and attempt/backoff context without leaking secrets",async()=>{

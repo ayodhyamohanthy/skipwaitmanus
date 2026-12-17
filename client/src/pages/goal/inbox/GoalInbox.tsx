@@ -31,6 +31,7 @@ import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { ThreadRow, splitByOwner } from "./inboxRows";
 import { useStartedInboxVerdict } from "./useStartedInboxVerdict";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Keep your referrals moving." };
 const SUBTITLE = "Every referrer is work-email verified. Names stay private until they accept.";
@@ -84,6 +85,7 @@ function NextStepBlock({ plan, onReset }: { plan: NextStep; onReset(): void }) {
 }
 
 export default function GoalInbox() {
+  useGoalPageTitle("inbox");
   const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const { user } = useUser();
   const fetchToken = usePersistFn(getToken);

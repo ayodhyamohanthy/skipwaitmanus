@@ -12,6 +12,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
 
@@ -43,6 +44,7 @@ function Frame({ screen, children }: { screen: string; children: React.ReactNode
 }
 
 export default function GoalReferrerImpact() {
+  useGoalPageTitle("referrerImpact");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const [summary, setSummary] = useState<ReferrerImpactSummary | null>(null);
   const [loading, setLoading] = useState(false);

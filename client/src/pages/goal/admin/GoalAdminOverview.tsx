@@ -15,6 +15,7 @@ import { GoalJobsCoverage } from "../admin-ops/GoalJobsCoverage";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { AdminSupportSignals } from "./AdminSupportSignals";
 import { adminTabFor, plural } from "./adminGoalCopy";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See what needs a decision." } as const;
 const BODY = "Reports, referrer enrollments and company suggestions that are still open, oldest first.";
@@ -34,6 +35,7 @@ function CountLine({ label, count, detail }: { label: string; count: number; det
 }
 
 export default function GoalAdminOverview() {
+  useGoalPageTitle("adminOverview");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const health = useQuery({ queryKey: adminKeys.flowHealth, enabled: Boolean(isSignedIn), retry: adminRetry, queryFn: async () => (await adminRequest("/api/admin/flow-health", flowHealthSchema, fetchToken, "We could not load operations")).health });

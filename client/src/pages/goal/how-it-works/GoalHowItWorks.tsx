@@ -8,8 +8,10 @@ import { GoalButton, GoalNextStep } from "@/components/goal";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { HOW_IT_WORKS } from "@shared/landingContent";
 import { LandingFooter, LandingProofSections } from "./LandingProofSections";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export default function GoalHowItWorks() {
+  useGoalPageTitle("howItWorks");
   return (
     <div className="g-scope min-h-screen bg-white font-g-sans text-g-ink" data-testid="goal-how-it-works">
       <header className="border-b border-g-hairline">

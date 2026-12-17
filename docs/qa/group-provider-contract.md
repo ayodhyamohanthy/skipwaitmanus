@@ -198,6 +198,52 @@ PR #1631 remains draft; the primary read `autoMergeRequest: null`.
 Actual full provider mapping, TEST payment, claim-start term, recurring consent and
 release acceptance remain unverified. Provider mapping remains unchanged.
 
+### December 16 read-only recovery readers (D-522)
+
+Composed candidate with main integrated 2026-12-16 (carriers `agent/queue/group-provider-complete` then
+`agent/queue/group-provider-lifecycle-complete`). Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupCheckoutPage(credentials, binding, now?)` recovers a stored hosted-page binding after a lost
+  redirect or response using documented `GET /hosted_pages/{id}`. It validates the response page id, type
+  `checkout_one_time`, documented state, same-site HTTPS URL and `pass_thru_content === checkoutIntentId`
+  before returning anything; a different or missing intent refuses `binding_mismatch`. `canResume` is true
+  only for `created`/`requested` pages with a same-origin URL before `expires_at`. A `succeeded` page reads
+  its invoice from `GET /invoices/{id}`; page state alone is never payment proof.
+- `retrieveGroupInvoice(credentials, invoiceId, lineItemsOffset?)` projects status, currency, total, amount
+  paid/due, paid time, customer/subscription references, resource version and every invoice line item (id,
+  item-price/entity id and type, quantity, amount, unit amount, discount, tax, pricing model, dates,
+  subscription id). It requests `line_items_limit=300` and exposes `line_items_next_offset` as
+  `lineItemsNextOffset`; when that is non-null the caller must fetch the next page before treating items as
+  complete. `paid` is a status+amount fact only; the caller must still match the stored intent, buyer, exact
+  items/quantities and amount before changing an allocation.
+- `retrieveGroupSubscription(credentials, subscriptionId)` projects status, currency, current term, next
+  billing time and each item (id, type, quantity, amount, item term), requiring exactly one plan item.
+  Funding invoice facts and claim-time subscription/term facts stay separate; no paid-term validator is
+  weakened and no funding DTO or storage is added.
+
+Sources checked 2026-12-16: [retrieve a hosted page](https://apidocs.chargebee.com/docs/api/hosted_pages/retrieve-a-hosted-page.md),
+[hosted page object](https://apidocs.chargebee.com/docs/api/hosted_pages/hosted-page-object.md),
+[retrieve an invoice](https://apidocs.chargebee.com/docs/api/invoices/retrieve-an-invoice.md),
+[invoice object](https://apidocs.chargebee.com/docs/api/invoices/invoice-object.md),
+[retrieve a subscription](https://apidocs.chargebee.com/docs/api/subscriptions/retrieve-a-subscription.md),
+[subscription object](https://apidocs.chargebee.com/docs/api/subscriptions/subscription-object.md),
+[list hosted pages](https://apidocs.chargebee.com/docs/api/hosted_pages/list-hosted-pages.md). The list
+endpoint documents only `limit`/`offset`, no `pass_thru_content` filter, so recovery uses the stored page id;
+a lost binding beyond the 30-minute idempotency replay still needs the checkout owner's review path.
+`retrieve an invoice` documents `line_items_limit` (max 300) and `line_items_offset`; `line_items_next_offset`
+is an Enterprise-scale Invoicing/private-beta attribute, so the reader exposes a partial page rather than
+claiming complete items.
+
+Unchanged: the pre-HTTP `plan`/`recurring` refusal, one-time page creation, events, switches, schema, shared
+contracts and every price or term. No provider call, payment, customer, price or setting was touched.
+
+Fresh verification on the composed candidate, 2026-12-16:
+
+- `LANG=en_US.UTF-8 pnpm exec vitest run server/groupPlanProvider.test.ts server/groupPlanProviderEvents.test.ts server/bandedCheckoutProvider.test.ts shared/groupPlan.test.ts shared/groupPlanStates.test.ts --maxWorkers=2`: 5 files, 393 tests passed, 0 failed (provider file 140, including 54 new reader/line-item cases written red first — 11 failed before the line-item implementation).
+- `NODE_OPTIONS=--max-old-space-size=8192 pnpm check`: exit 0.
+- Design-token audit, migration lint and deploy-trigger guard: exit 0. `pnpm build`: exit 0.
+- Required CI, plan-order provider mapping, TEST payment/consent and release acceptance remain unverified; the row stays `todo` on fresh carrier `agent/queue/group-provider-mapping-complete`.
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.

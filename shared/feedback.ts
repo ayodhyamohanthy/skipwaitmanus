@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** D-472: contracts only; FEEDBACK-release owns activation after composed proof. */
-export const GIVE_FEEDBACK_ENABLED = false;
+/** D-472/D-497: on since FEEDBACK-release; false is the rollback. The modal triggers, routes and admin inbox follow it. */
+export const GIVE_FEEDBACK_ENABLED = true;
 export const FEEDBACK_TYPES = ["bug_report", "feature_request", "auth_and_billing", "referral_or_company_issue", "general_feedback"] as const;
 export const feedbackTypeSchema = z.enum(FEEDBACK_TYPES);
 export type FeedbackType = z.infer<typeof feedbackTypeSchema>;

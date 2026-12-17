@@ -14,6 +14,7 @@ import { GoalStatus } from "@/components/goal/GoalStatus";
 import { openApprovalStatuses, type AdminApprovalQueueStatus } from "@/lib/adminApproval";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { ACCESS_MESSAGE, adminSignInHref, approvalKey, approvalStatus, approvalTitle, decisionFailureCopy, decisionFailureDetail, decisionFailureOf, holdsDecision, isResolved, KIND_LABEL, loadApprovalQueue, oldestOpen, postApprovalDecision, QUEUE_LOAD_FALLBACK, recordHref, referralCreditFact, rowContext, statusAfter, tokenCountLine, type ApprovalDecision, type ApprovalItem, type ApprovalKind, type DecisionFailure } from "./approvalsData";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Decide this approval." } as const;
 const BODY = "Seeker requests under review, referrer enrollments awaiting a first action, employer access applications and credit-pack payments needing reconciliation — one queue, one status vocabulary, one audit trail.";
@@ -94,6 +95,7 @@ function QueueRow({ item, working, reloading, error, onDecide, onReload }: { ite
 }
 
 export default function GoalAdminApprovalQueue() {
+  useGoalPageTitle("adminApprovalQueue");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [items, setItems] = useState<ApprovalItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
