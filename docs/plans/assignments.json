@@ -23544,6 +23544,37 @@
       ],
       "note": "Packet docs/plans/PICKER-superseded-bug-pr.md. PR #2887 (BUG-2661) was closed as superseded by merged PR #2877 (13:49:51Z, web c3254be37), then reopened 15:46:48Z with auto-merge enabled 15:46:50Z; auto-land on --claim (scripts/autoLand.mjs) never reads a closed/reopened/superseded PR, and the board repeats the session's 'closed' note. Skip and close superseded PRs; never reopen; fresh agent/bug/<n>-r<k>-<slug> for a post-fix failure (D-512). Named by D-548.",
       "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-referrer-home-lcp",
+      "title": "`/referrer-home` at 390 slow 4G: bring LCP under the 4000 ms budget without changing what a referrer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-referrer-home-lcp.md",
+      "tier": 2,
+      "lane": "perf-referrer-home-lcp",
+      "branch": "agent/queue/perf-referrer-home-lcp",
+      "status": "todo",
+      "syncedTo": "D-549",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/index.html",
+        "client/src/pages/ReferrerHome.tsx",
+        "client/src/pages/referrerHome.test.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "client/src/pages/referrerHomeThankYous.test.tsx",
+        "client/src/pages/referrerHomeCapacityTruth.test.tsx",
+        "client/src/pages/goal/referrer-home/**",
+        "client/src/components/referrer-home/**",
+        "docs/plans/PERF-referrer-home-lcp.md",
+        "docs/qa/perf-referrer-home-lcp.md",
+        "design/goal-ui/captures/perf-referrer-home-lcp/**"
+      ],
+      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change.",
+      "epic": "ROADMAP"
     }
   ]
 }
