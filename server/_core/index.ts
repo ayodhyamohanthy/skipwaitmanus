@@ -61,6 +61,7 @@ import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
+import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -119,6 +120,7 @@ import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
+import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
 import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
@@ -241,6 +243,8 @@ async function startServer() {
   // SHARE-api (D-507): sharing off answers 404 before body parsers, session renewal or identity work,
   // and token routes always carry the no-referrer/no-robots headers from this first boundary.
   app.use(requestShareFeatureGateMiddleware);
+  // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralOutcomeFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -310,6 +314,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
+  // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
+  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -493,6 +500,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
   // D-093.metrics: admin-only language funnel (aggregate only; 404 while capture is off).
   registerLanguageFunnelRoutes(app, { resolveIdentity });
+  // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.
+  registerOpenReferralMetricsRoutes(app, { resolveIdentity, record: db.recordOperationalActivity });
   registerChargebeeRoutes(app, {
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,

@@ -153,6 +153,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
+| `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel behind `OPEN_TO_REFERRALS_ENABLED = false` (D-425, D-531); captures and acceptance owed by `OPEN-release` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
 
 ## 3. Shared components (used by two or more pages) and their owners
@@ -190,6 +191,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
 | `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 | `opportunities/PostRulesGate.tsx` | `/wall` and the company door composer (RULES-ask, D-517) | `RULES-ask` | Goal-native from the start: ticks per `check` rule, fields per `ask` rule, cost line on the same step, Request disabled until every rule is answered, Report rules link; goal tokens only, no kit/ui |
+| `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (off until `AUTOFILL-release`): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
@@ -233,7 +235,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/ReferrerHome.tsx`: `referrer-home/HomeAside.tsx`, `referrer-home/ReferrerSampleRows.tsx`, `referrer-home/ShareImpactCard.tsx`, `referrer-home/WaitingAsks.tsx`
 - `pages/ReferrerHome.tsx` (child build `D-089.ui`, switch `REQUEST_INBOX_LINK_ENABLED` off; placement D-414 (2); goal-native and already moved, release `D-089-request-inbox`): `referrer-home/GoalReferralLinkPanel.tsx`
 - `pages/ReferrerHome.tsx` (row `FLYWHEEL-colleague-invite`, Goal-native; `COLLEAGUE_INVITE_ENABLED` off; company-only count and user-copied sign-in link, no reward): `referrer-home/ColleagueInviteCard.tsx`
-- `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` off; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
+- `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` on since D-538, PR #2755; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` off; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`

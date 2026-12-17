@@ -113,7 +113,7 @@ import { resolveListedCompanyDomainFamily } from "./companyDomainRouting";
 import { DEFAULT_REFERRAL_CAPACITY, isOpenReferrer, isVerifiedEmployeeOfCompany, referralCapacityRemaining } from "./referrerAvailability";
 // D-393 (a): the demo accounts test any company and any referral in a sandbox. One definition lives in
 // shared/sandboxRequests.ts; this file only asks it.
-import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL, isSandboxReferrer, isSandboxSeeker, sandboxReachableReferrers } from "../shared/sandboxRequests";
+import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL, isSandboxAccount, isSandboxReferrer, isSandboxSeeker, sandboxReachableReferrers } from "../shared/sandboxRequests";
 import { COVERAGE_ATTEMPTS_PER_SLOT, COVERAGE_TARGET_SCAN_LIMIT, COVERAGE_WITHDRAWN_NOTICE, askDeliveryKey, coverageDeliveredEventKey, coverageDeliveredNotice, coverageHeldEventKey, coverageHeldNotice, coverageReferrerEventKey, coverageReferrerNotice, coverageWaitExpiredNotice, isAwaitingCoverageActionAllowed, referrerEmploymentAllowsDomains, type CoverageDeliveryOutcome, type CoverageHandoffSummary, type ReferrerEmploymentEligibility } from "./coverageDelivery";
 import { askInviteActiveRequestKey } from "../shared/askInvites";
 // Re-exported for every existing caller (tests and companyDirectory.ts import
@@ -245,6 +245,61 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
+/**
+ * mysql2 defaults the connection handshake to 10s, a number nobody here chose. Five seconds is long enough for a
+ * cold container's TLS handshake to Azure MySQL and short enough that one retry still fits inside a request.
+ */
+export const DB_CONNECT_TIMEOUT_MS = 5_000;
+
+/** Codes a fresh connection attempt can fail with. These are the only errors worth a second attempt. */
+const CONNECT_ERROR_CODES = new Set(["ETIMEDOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN"]);
+
+export function isConnectError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && CONNECT_ERROR_CODES.has(code);
+}
+
+/** One retry, only for a connection attempt that failed. A query error is never replayed. */
+export async function retryOnceOnConnectError<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isConnectError(error)) throw error;
+    return await run();
+  }
+}
+
+/** Open every connection the pool is allowed to hold, best effort: a failed warm-up never fails startup. */
+export async function warmPool(connection: { query(sql: string): unknown }, count: number): Promise<void> {
+  const warmups = Array.from({ length: Math.max(0, count) }, () => {
+    try {
+      return Promise.resolve(connection.query("SELECT 1")).catch(() => undefined);
+    } catch {
+      return Promise.resolve();
+    }
+  });
+  await Promise.all(warmups);
+}
+
+type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
+const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
+
+/**
+ * A pool whose connection attempts get the one retry above. Drizzle reaches the pool through `query` and, for a
+ * transaction, `getConnection`, so both paths carry the retry and nothing else about the pool changes.
+ */
+export function resilientPool<T extends PoolLike>(pool: T): T {
+  return new Proxy(pool, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== "function" || !RETRIED_POOL_METHODS.has(property)) {
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (...args: unknown[]) => retryOnceOnConnectError(() => (value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+    },
+  });
+}
+
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -262,13 +317,15 @@ export async function getDb() {
         // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
         enableKeepAlive: true,
         keepAliveInitialDelay: 10_000,
+        connectTimeout: DB_CONNECT_TIMEOUT_MS,
         connectionLimit: 10,
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
-      // Warm a few connections in the background (best effort, never blocks or fails startup).
-      for (let i = 0; i < 4; i += 1) { try { void Promise.resolve(connection.query?.("SELECT 1")).catch(() => undefined); } catch { /* warm-up is best effort */ } }
-      _db = drizzle(connection) as unknown as ReturnType<typeof drizzle>;
+      // Warm every connection the pool may hold, in the background: a cold container should not be opening
+      // connections while the first visitors arrive (best effort, never blocks or fails startup).
+      void warmPool(connection, 10);
+      _db = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
     } catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
   return _db;
@@ -1290,12 +1347,21 @@ export async function listMyCompanySuggestions(userId: number) {
 export async function listSafetyReportsAdmin(limit = 100) {
   const db = await getDb(); if (!db) return [];
   const reports = await db.select({ id: safetyReports.id, severity: safetyReports.severity, dueAt: safetyReports.dueAt, reporterUserId: safetyReports.reporterUserId, reason: safetyReports.reason, details: safetyReports.details, referralRequestId: safetyReports.referralRequestId, reportedUserId: safetyReports.reportedUserId, urgent: safetyReports.urgent, status: safetyReports.status, createdAt: safetyReports.createdAt, updatedAt: safetyReports.updatedAt }).from(safetyReports).orderBy(desc(safetyReports.urgent), desc(safetyReports.createdAt)).limit(Math.min(250, Math.max(1, limit)));
-  if (!reports.length) return reports.map(report => ({ ...report, events: [] as Array<{ actor: string; kind: string; note: string | null; createdAt: string }> }));
+  // D-535/D-393: a sandbox row stays in the admin queue so it can be dismissed, but the marker is
+  // read from the stored account email of the reporter or reported account, never from row text.
+  const accountIds = Array.from(new Set(reports.flatMap(report => [report.reporterUserId, report.reportedUserId]).filter((id): id is number => typeof id === "number")));
+  const sandboxAccounts = new Set<number>();
+  if (accountIds.length) {
+    const accounts = await db.select({ id: users.id, email: users.email }).from(users).where(inArray(users.id, accountIds));
+    for (const account of accounts) if (isSandboxAccount(account.email)) sandboxAccounts.add(account.id);
+  }
+  const isSandboxReport = (report: { reporterUserId: number; reportedUserId: number | null }) => sandboxAccounts.has(report.reporterUserId) || (report.reportedUserId !== null && sandboxAccounts.has(report.reportedUserId));
+  if (!reports.length) return [];
   let events = new Map() as ReturnType<typeof groupModerationEvents>;
   try { events = groupModerationEvents(await db.select({ reportId: moderationEvents.reportId, actorKind: moderationEvents.actorKind, kind: moderationEvents.kind, note: moderationEvents.note, createdAt: moderationEvents.createdAt }).from(moderationEvents).where(inArray(moderationEvents.reportId, reports.map(report => report.id))) as never); } catch (error) { console.warn("[moderation] could not load events", { name: error instanceof Error ? error.name : "unknown" }); }
   let evidence = new Map() as ReturnType<typeof groupEvidence>;
   try { evidence = groupEvidence(await db.select({ reportId: moderationEvidence.reportId, seq: moderationEvidence.seq, sender: moderationEvidence.sender, body: moderationEvidence.body, sentAt: moderationEvidence.sentAt }).from(moderationEvidence).where(inArray(moderationEvidence.reportId, reports.map(report => report.id)))); } catch (error) { console.warn("[moderation] could not load evidence", { name: error instanceof Error ? error.name : "unknown" }); }
-  return reports.map(report => ({ ...report, events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
+  return reports.map(report => ({ ...report, sandbox: isSandboxReport(report), events: events.get(report.id) ?? [], evidence: evidence.get(report.id) ?? [] }));
 }
 
 export async function reviewSafetyReport(adminId: number, reportId: number, input: { status?: unknown; note?: unknown }, notify?: (userId: number, title: string, body: string) => Promise<unknown>) {
@@ -1334,11 +1400,14 @@ export function countCompanyDemand(rows: ReadonlyArray<{ companyName: string; su
 
 export async function listCompanySuggestionsAdmin(limit = 100) {
   const db = await getDb(); if (!db) return [];
-  const rows = await db.select({ id: companySuggestions.id, submitterUserId: companySuggestions.submitterUserId, companyName: companySuggestions.companyName, website: companySuggestions.website, jobFunction: companySuggestions.jobFunction, role: companySuggestions.role, status: companySuggestions.status, createdAt: companySuggestions.createdAt }).from(companySuggestions).orderBy(desc(companySuggestions.createdAt)).limit(Math.min(250, Math.max(1, limit)));
+  const rows = await db.select({ id: companySuggestions.id, submitterUserId: companySuggestions.submitterUserId, companyName: companySuggestions.companyName, website: companySuggestions.website, jobFunction: companySuggestions.jobFunction, role: companySuggestions.role, status: companySuggestions.status, createdAt: companySuggestions.createdAt, submitterEmail: users.email }).from(companySuggestions).leftJoin(users, eq(users.id, companySuggestions.submitterUserId)).orderBy(desc(companySuggestions.createdAt)).limit(Math.min(250, Math.max(1, limit)));
   // Demand counts every seeker, including ones older than this page, so the rows
   // are read again unbounded; the table is reviewer-sized, not user-sized.
-  const votes = countCompanyDemand(await db.select({ companyName: companySuggestions.companyName, submitterUserId: companySuggestions.submitterUserId }).from(companySuggestions));
-  return rows.map(row => ({ ...row, jobFunction: parseJobFunction(row.jobFunction), votes: votes.get(row.companyName.trim().toLowerCase()) ?? 0 }));
+  const all = await db.select({ companyName: companySuggestions.companyName, submitterUserId: companySuggestions.submitterUserId, submitterEmail: users.email }).from(companySuggestions).leftJoin(users, eq(users.id, companySuggestions.submitterUserId));
+  // D-535/D-393: the fixed demo seeker's suggestion is listed for reviewers but is not demand. The email
+  // is read only to derive that marker and never returned to the admin API.
+  const votes = countCompanyDemand(all.filter(row => !isSandboxAccount(row.submitterEmail)));
+  return rows.map(({ submitterEmail, ...row }) => ({ ...row, sandbox: isSandboxAccount(submitterEmail), jobFunction: parseJobFunction(row.jobFunction), votes: votes.get(row.companyName.trim().toLowerCase()) ?? 0 }));
 }
 
 export async function reviewCompanySuggestion(adminId: number, suggestionId: number, input: { status?: unknown; note?: unknown }, notify?: (userId: number, title: string, body: string) => Promise<unknown>) {
