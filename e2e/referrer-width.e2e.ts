@@ -157,8 +157,12 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     await expect(signInHeading).toBeVisible();
     await expect(dialog.getByLabel("Work email", { exact: true })).toHaveAttribute("type", "email");
     await expect(dialog.locator('input[type="password"]')).toHaveCount(0);
-    await expect(dialog.getByRole("button", { name: /Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toHaveCount(0);
-    await expect(dialog.getByRole("link", { name: /Google|Microsoft|GitHub|LinkedIn|Slack|password/i })).toHaveCount(0);
+    await expect(dialog.getByRole("button", { name: /Google|Microsoft|GitHub|LinkedIn|Slack/i })).toHaveCount(0);
+    await expect(dialog.getByRole("link", { name: /Google|Microsoft|GitHub|LinkedIn|Slack/i })).toHaveCount(0);
+    // D-494: the returning referrer's password path is the work email only.
+    await dialog.getByRole("button", { name: "Sign in with password instead" }).click();
+    await expect(dialog.getByLabel("Password")).toBeVisible();
+    await expect(dialog.getByLabel("Work email")).toBeVisible();
     await dialog.getByRole("button", { name: "Close setup" }).click();
     await writeFile(testInfo.outputPath(`activity-${width}.json`), JSON.stringify({ unexpected, errors, consoleMessages }, null, 2));
     expect(unexpected).toEqual([]);

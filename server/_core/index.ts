@@ -58,6 +58,7 @@ import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { registerOpenToReferralsSeekerRoutes } from "../openToReferralsSeekerRoutes";
+import { registerOpenToReferralsInterestRoutes } from "../openToReferralsInterest";
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
@@ -154,6 +155,7 @@ import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
+import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -297,6 +299,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerBothRolesPromptRoutes(app, { resolveIdentity });
   // OPEN-seeker-optin (D-425, D-471): seeker consent routes; 404 while OPEN_TO_REFERRALS_ENABLED is off.
   registerOpenToReferralsSeekerRoutes(app, { resolveIdentity });
+  // OPEN-interest-inbox (D-425, D-471, D-480): seeker interest inbox and decision routes; 404 while off.
+  registerOpenToReferralsInterestRoutes(app, { resolveIdentity });
   registerPayForwardInsiderRoutes(app, { resolveIdentity });
   // WARM-ui (D-475): the person's own verified work domains for /warm-paths; 404 while WARM_PATH_FINDER_ENABLED is off.
   registerWarmPathDomainsRoute(app, { resolveIdentity });
@@ -327,6 +331,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
+  // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
+  registerPitchCardRoutes(app, { resolveIdentity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
   const continuityRouteDeps = { resolveIdentity };
   registerReferrerContinuityRoutes(app, continuityRouteDeps);

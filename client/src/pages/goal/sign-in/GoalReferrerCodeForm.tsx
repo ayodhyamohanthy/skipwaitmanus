@@ -1,6 +1,8 @@
 // The referrer work-email code form on the goal /sign-in (D-048-p3-signin).
-// D-030/D-049/D-057, FOUNDER-LOCKED: the six-digit work-email code IS the
-// login - never personal email, social login or password. Same contract and
+// D-030/D-049/D-057/D-494, FOUNDER-LOCKED: the work-email code is the first
+// sign-in; under D-494 the same work-email account may also use its saved
+// password (or released passkey), never personal email, social login or a
+// personal-address password. Same contract and
 // copy as goal/referrer/GoalOtpSignIn, but both calls go through apiFetch like
 // the kit ReferrerOtpSignIn, so an OTP outage (5xx, HTML gateway page, dropped
 // connection) still reaches the repair loop once, scrubbed (REL-client-capture,

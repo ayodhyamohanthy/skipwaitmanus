@@ -27,6 +27,7 @@ import {
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
 import { PitchBuilder } from "@/components/ask/PitchBuilder";
+import { PitchCardPanel } from "@/components/pitch-card/PitchCardPanel";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -147,7 +148,7 @@ export default function Ask() {
             <SkippyEntry className="mt-3" />
 
             <div className="mt-8 grid gap-6">
-              <AskFields composer={composer} company={company} companies={directory.data?.companies} />
+              <AskFields composer={composer} company={company} companies={directory.data?.companies} getToken={getToken} />
               {composer.postRules.length > 0 ? (
                 <PostRulesGate
                   rules={composer.postRules}
@@ -202,7 +203,7 @@ export default function Ask() {
   );
 }
 
-function AskFields({ composer, company, companies }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[] }) {
+function AskFields({ composer, company, companies, getToken }: { composer: AskComposer; company: PublicCompany | null; companies?: readonly PublicCompany[]; getToken?: () => Promise<string | null> }) {
   const linkId = useId();
   const resumeId = useId();
   const linkCompany = composer.discoveredCompany ? { name: composer.discoveredCompany.name, domains: [composer.discoveredCompany.domain] } : company;
@@ -281,6 +282,7 @@ function AskFields({ composer, company, companies }: { composer: AskComposer; co
         <ReasonsCoach reasons={composer.reasons} signedIn={composer.signedIn} companyName={composer.discoveredCompany?.name ?? company?.name} />
         <PitchBuilder reasons={composer.reasons} onReasonChange={composer.onReasonChange}
           companyName={composer.discoveredCompany?.name ?? company?.name} roleTitle={composer.jobSelection?.title} />
+        <PitchCardPanel roleTitle={composer.jobSelection?.title} signedIn={composer.signedIn} getToken={getToken} onReasonChange={composer.onReasonChange} />
       </fieldset>
 
       <PinnedWorkPicker work={composer.work} />

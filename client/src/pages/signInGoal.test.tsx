@@ -286,17 +286,16 @@ describe("goal /sign-in footer: the money rule follows the chosen side (D-467, J
   });
 });
 
-describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
-  it("?intent=referrer opens on Give a referral with the company email only; the released passkey stays availability-gated and personal email/social are absent", async () => {
-    const { calls } = stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });
-    stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
+describe("goal /sign-in: referrer (work-email account only, D-030/D-057/D-494)", () => {
+  it("?intent=referrer opens on Give a referral with the company email first; the released passkey stays availability-gated and personal email/social are absent", async () => {
+    const { calls } = stubFetch({ "/api/auth/passkey/referrer/availability": { status: 200, body: { enabled: false } } });    stubLocation("?intent=referrer&returnTo=%2Freferrer-home");
     const { container } = render(<SignIn />);
     assertGoalPage(container, SIGN_IN_PAGE);
     expect(screen.getByRole("button", { name: /Give a referral/ }).getAttribute("aria-pressed")).toBe("true");
     expect(screen.getByLabelText("Company email")).toBeTruthy();
     expect(screen.getByTestId("referrer-work-email-otp")).toBeTruthy();
-    await waitFor(() => expect(calls.map(call => call.url)).toEqual(["/api/auth/passkey/referrer/availability"]));
-    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
+    expect(screen.getByRole("button", { name: "Sign in with password instead" })).toBeTruthy();
+    await waitFor(() => expect(calls.map(call => call.url)).toEqual(["/api/auth/passkey/referrer/availability"]));    expect(screen.queryByRole("button", { name: /Continue with/ })).toBeNull();
     expect(screen.queryByLabelText("Email address")).toBeNull();
     expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
     expect(screen.queryByRole("link", { name: /passkey/i })).toBeNull();
@@ -332,6 +331,8 @@ describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
     assertGoalPage(container, SIGN_IN_PAGE);
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    // D-494 on: the first sign-in offers the password sheet; Not now finishes the sign-in.
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-home"));
     expect(calls.map(call => call.url).filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual(["/api/auth/otp/send", "/api/auth/otp/verify"]);
     expect(calls.some(call => call.url.includes("workos"))).toBe(false);
@@ -349,6 +350,7 @@ describe("goal /sign-in: referrer (work-email code only, D-030/D-057)", () => {
     fireEvent.click(screen.getByRole("button", { name: "Send sign-in code" }));
     fireEvent.change(await screen.findByLabelText("Six-digit code"), { target: { value: "654321" } });
     fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    fireEvent.click(await screen.findByRole("button", { name: "Not now" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith("/referrer-setup"));
   });
 
