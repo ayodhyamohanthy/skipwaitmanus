@@ -2900,7 +2900,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-employer-brands",
       "title": "The employer page stops listing 38 brands as 'Companies on skipwait.me'",
