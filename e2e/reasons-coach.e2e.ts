@@ -116,6 +116,7 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/company-referrals/mine") return json(200, { requests: [] });
     if (url.pathname === "/api/company-referrals/access") return json(200, { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null });
     if (url.pathname === "/api/company-demand") return json(200, { companies: [] });
+    if (url.pathname === "/api/skippie/access") return json(200, { available: false });
     if (url.pathname === "/api/locations/default") return json(404, { error: "unavailable" });
     if (url.pathname === "/api/job-link/preview" && method === "POST") return json(404, { error: "preview unavailable" });
     if (url.pathname === "/api/work-items") return json(200, { items: [] });
@@ -241,7 +242,7 @@ test("ask at 390: empty, 429, 503 and offline answers keep help and never block 
       await fillAsk(page);
       await page.getByRole("button", { name: "Sharpen this" }).click();
       const expected = mode === "limit" ? REASONS_COACH_LIMIT_MESSAGE : REASONS_COACH_HELP;
-      await expect(page.getByText(expected)).toBeVisible();
+      await expect(page.getByText(expected).last()).toBeVisible();
       expect(state.coachRequests).toHaveLength(1);
       await expect(page.getByRole("button", { name: "Send referral request" })).toBeEnabled();
       await page.getByRole("button", { name: "Send referral request" }).click();
