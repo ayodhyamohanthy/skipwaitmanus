@@ -3455,11 +3455,19 @@ export async function listCompanyReferralInboxByState(userId: number, state: Com
   const unreadRows = await db.select({ requestId: messages.referralRequestId, unreadMessageCount: count(messages.id) }).from(messages).where(and(eq(messages.recipientId, userId), isNull(messages.readAt))).groupBy(messages.referralRequestId);
   const unreadByRequestId = new Map(unreadRows.map(row => [row.requestId, Number(row.unreadMessageCount)]));
   // Read-only enrichment from fields the referrer already sees in the preview. Fail-soft: the list never depends on it.
-  const extra = new Map<number, { title: string | null; pitch: string | null }>();
+  const extra = new Map<number, { title: string | null; pitch: string | null; jobFunction: string | null; seekerProfile: { currentTitle: string | null; headline: string | null; openTo: string | null } | null }>();
   if (scopedRows.length) {
     try {
-      const detail = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, pitch: referralRequests.personalPitch }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(inArray(referralRequests.id, scopedRows.map(row => row.id)));
-      for (const item of detail) extra.set(item.id, { title: item.referralRoleTitle?.trim() || item.title, pitch: item.pitch });
+      const detail = await db.select({ id: referralRequests.id, title: jobs.title, referralRoleTitle: jobs.referralRoleTitle, jobFunction: jobs.jobFunction, seekerId: referralRequests.jobSeekerId, pitch: referralRequests.personalPitch }).from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).where(inArray(referralRequests.id, scopedRows.map(row => row.id)));
+      const seekerIds = Array.from(new Set(detail.map(item => Number(item.seekerId)).filter(id => Number.isInteger(id) && id > 0)));
+      const profilesBySeeker = new Map<number, { currentTitle: string | null; headline: string | null; openTo: string | null }>();
+      if (seekerIds.length) {
+        try {
+          const profileRows = await db.select({ userId: profiles.userId, currentTitle: profiles.currentTitle, headline: profiles.headline, openTo: profiles.openTo }).from(profiles).where(inArray(profiles.userId, seekerIds));
+          for (const profileRow of profileRows) profilesBySeeker.set(Number(profileRow.userId), { currentTitle: profileRow.currentTitle ?? null, headline: profileRow.headline ?? null, openTo: profileRow.openTo ?? null });
+        } catch (error) { console.warn("[inbox] profile function skipped", { name: error instanceof Error ? error.name : "unknown" }); }
+      }
+      for (const item of detail) extra.set(item.id, { title: item.referralRoleTitle?.trim() || item.title, pitch: item.pitch, jobFunction: item.jobFunction ?? null, seekerProfile: profilesBySeeker.get(Number(item.seekerId)) ?? null });
     } catch (error) { console.warn("[inbox] enrichment skipped", { name: error instanceof Error ? error.name : "unknown" }); }
   }
   // D-038-A (§4.10): the viewer's own claimed or allocated pending ask says when their decision is due.
@@ -3515,7 +3523,7 @@ export async function listCompanyReferralInboxByState(userId: number, state: Com
     // D-061: the shown deadline follows the ask's own window (7 days from first visibility).
     const expiresAtMs = getAskShelfLifeEndsAtMs(row);
     const detail = extra.get(row.id);
-    const enrichment = detail ? enrichInboxRow({ title: detail.title, pitch: detail.pitch, targetRoleUrl: row.targetRoleUrl, attachmentCount: row.attachmentCount }) : {};
+    const enrichment = detail ? enrichInboxRow({ title: detail.title, pitch: detail.pitch, targetRoleUrl: row.targetRoleUrl, attachmentCount: row.attachmentCount, requestJobFunction: detail.jobFunction, seekerProfile: detail.seekerProfile }) : {};
     return { ...row, ...enrichment, inboxState: state, isClaimedByYou: row.referrerId === userId, isQueueOpenAllocation: row.queueAllocationId !== null && row.referrerId === userId, expiresAt: expiresAtMs === null ? null : new Date(expiresAtMs).toISOString(), decisionDueAt: decisionDueAtByRequest.get(row.id) ?? null, unreadMessageCount: unreadByRequestId.get(row.id) ?? 0, ...direct };
   });
 }

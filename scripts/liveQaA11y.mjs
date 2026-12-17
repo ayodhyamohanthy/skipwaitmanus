@@ -254,6 +254,17 @@ async function nameMatches(page, control, role, text, shownText) {
   return await named({ name: text, includeHidden: true }) || shownText !== text && await named({ name: shownText, includeHidden: true });
 }
 
+/**
+ * Whether a primary with no visible words (an icon-only arrow) still has a non-empty accessible name, from an
+ * aria-label or screen-reader text. Uses the same role query and hidden-tree fallback as nameMatches; a nameless
+ * control is still reported by the caller.
+ */
+async function hasAccessibleName(page, control, role) {
+  const named = async options => await control.and(page.getByRole(role, options)).count() > 0;
+  if (await control.and(page.getByRole(role, {})).count() > 0) return named({ name: /\S/ });
+  return await named({ name: /\S/, includeHidden: true });
+}
+
 export async function primaryNameProblems(page) {
   const controls = page.locator("[data-g-primary]");
   const problems = [];
@@ -281,7 +292,13 @@ export async function primaryNameProblems(page) {
       return { text: read(true), shownText: read(false), role: explicitRole ?? (element.matches("a[href]") ? "link" : element.matches('button, input[type="submit"], input[type="button"], input[type="reset"]') ? "button" : null) };
     });
     const selector = `[data-g-primary] >> nth=${index}`;
-    if (!text || !role || !await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
+    if (!role) { problems.push(`${selector}: primary accessible name differs from visible action text`); continue; }
+    // An icon-only primary has no visible words to compare: accept a non-empty accessible name, flag a nameless one.
+    if (!text) {
+      if (!await hasAccessibleName(page, control, role)) problems.push(`${selector}: primary accessible name differs from visible action text`);
+      continue;
+    }
+    if (!await nameMatches(page, control, role, text, shownText)) problems.push(`${selector}: primary accessible name differs from visible action text`);
   }
   return problems;
 }
