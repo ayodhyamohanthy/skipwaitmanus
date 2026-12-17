@@ -5882,7 +5882,7 @@
       "tier": 1,
       "lane": "reach-invite-migration",
       "branch": "agent/queue/reach-invite-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-contracts"
@@ -7764,8 +7764,8 @@
       "tier": 1,
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "owner",
+      "syncedTo": "D-544",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration",
@@ -7786,7 +7786,7 @@
         "AGENTS.md",
         "design/goal-ui/captures/reasons-coach-release/"
       ],
-      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Parked at owner 2026-12-17 (DeepSeek V4.1 Flash · 1f72): all five children are done and 0138 is applied in production, but REASONS_COACH_ENABLED stays false and the packet's owner gates are unrecorded: dated official sole-provider funding/data terms with pinned rate/token liability and an account-wide zero-cash hard stop (D-264), the five coach-only keys and funded pool in private config, and the scoped switch word. Release condition: the owner confirms those terms and the switch authority; then the row returns to todo for the funded-provider sandbox/real-click proof, D-430 journeys, 1280/390 captures, the flip and live verification.",
       "epic": "ROADMAP"
     },
     {

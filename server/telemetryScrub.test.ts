@@ -36,7 +36,7 @@ describe("telemetry scrubber", () => {
         { op: "http.client", description: "GET https://api.workos.com/user_management/users?email=asha%40gmail.com", data: { "url.full": "https://api.workos.com/user_management/users?email=x", "url.query": "email=x", "http.request.header.authorization": "Bearer sk_live", "http.request.body.data": "{}" } },
         { op: "db", description: "SELECT * FROM users WHERE id = ?", data: { "db.system": "mysql" } },
       ],
-      contexts: { trace: { data: { "http.target": "/api/auth/password/sign-in?debug=1", "http.method": "POST" } } },
+      contexts: { trace: { data: { "http.target": "/api/auth/password/sign-in?debug=1", "http.method": "POST", "http.client_ip": "203.0.113.9", "client.address": "203.0.113.9", "net.peer.ip": "203.0.113.9" } } },
     };
     scrubTelemetryEvent(event, scrubServerUrl);
     expect(event.breadcrumbs).toEqual([
@@ -47,6 +47,7 @@ describe("telemetry scrubber", () => {
       { op: "http.client", description: "GET https://api.workos.com/user_management/users", data: { "url.full": "https://api.workos.com/user_management/users" } },
       { op: "db", description: "SELECT * FROM users WHERE id = ?", data: { "db.system": "mysql" } },
     ]);
+    // The caller's address is personal data, so the OpenTelemetry client and peer attributes go with the query.
     expect(event.contexts?.trace?.data).toEqual({ "http.target": "/api/auth/password/sign-in", "http.method": "POST" });
   });
 
