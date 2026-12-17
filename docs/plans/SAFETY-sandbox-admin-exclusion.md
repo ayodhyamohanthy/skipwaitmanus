@@ -58,3 +58,7 @@ No switch, migration, schema, provider, price, money, legal, login, identity, ow
 accounts remain fixed D-393 identities; the QA safety mode stays manual-dispatch only. `QA-final-safety` checks the
 live `votes === 0` expectation once an administrator demo is available and fails with
 `sandbox_suggestion_counted_in_demand` until this row lands.
+
+## Status
+
+- SAFETY-sandbox-admin-exclusion: done — d2d17da66 — DeepSeek V4.1 Flash · 5849 — 2026-12-17 — branch agent/queue/safety-sandbox-admin-exclusion — admin safety reports and company suggestions carry a server-derived sandbox marker (fixed demo accounts from stored emails, emails never returned); suggestion demand votes exclude sandbox submitters while countCompanyDemand stays pure; GoalAdminOverview excludes sandbox rows from waiting/urgent/oldest totals and GoalAdminReview keeps them with a plain "QA / sandbox" marker and decides them; focused tests 47/47, pnpm check/build/token/migration/deploy checks clean; full local vitest 21568 pass with 5 macOS-path/rate-limit-load failures (rate-limit files pass isolated); exact-head CI, MySQL contention and live admin journey unverified.
