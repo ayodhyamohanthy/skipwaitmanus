@@ -6219,8 +6219,8 @@
       "tier": 2,
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
-      "status": "todo",
-      "syncedTo": "D-538",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
