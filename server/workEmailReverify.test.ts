@@ -10,6 +10,7 @@ import { workEmailConfirmMessage } from "./workEmailOtp";
 import { isHardBounceDelivery } from "./emailDelivery";
 import { startPasswordReset } from "./passwordLinks";
 import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
+import { PASSWORD_EVERYONE_ENABLED } from "../shared/emailSignIn";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -61,6 +62,7 @@ describe("work-email-reverify-sweep (dry run)", () => {
 
 describe("D-494 password-everyone policy", () => {
   it("is on in production and test after AUTH-password-everyone-release; false is the rollback", () => {
+    expect(PASSWORD_EVERYONE_ENABLED).toBe(true);
     vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
     vi.stubEnv("NODE_ENV", "production");
     expect(passwordEveryoneOn()).toBe(true);
@@ -162,6 +164,7 @@ describe("D-494 password-everyone policy", () => {
       const existing = client([{ email: "ref@acme.com", id: "user_1", emailVerified: true }]);
       await startPasswordReset(ctx, existing as never, "ref@acme.com");
       expect(existing.createPasswordReset).toHaveBeenCalledWith({ email: "ref@acme.com" });
+      expect(existing.createUser).not.toHaveBeenCalled();
       expect(sent.map(input => input.to)).toEqual(["ref@acme.com"]);
 
       const noPassword = client([]);
