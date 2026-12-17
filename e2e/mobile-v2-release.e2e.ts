@@ -28,7 +28,7 @@ async function searchFromLanding(page: Page, words: string): Promise<void> {
 async function finishFirstSignIn(page: Page, destination: string): Promise<void> {
   const target = `${ORIGIN}${destination}`;
   for (let step = 0; step < 4 && !page.url().startsWith(target); step += 1) {
-    const notNow = page.getByRole("button", { name: "Not now", exact: true });
+    const notNow = page.getByRole("button", { name: "Not now", exact: true }).first();
     await Promise.race([
       notNow.waitFor({ state: "visible", timeout: 15_000 }).catch(() => undefined),
       page.waitForURL(target, { timeout: 15_000 }).catch(() => undefined),
