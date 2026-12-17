@@ -140,6 +140,37 @@ describe("browser pass", () => {
     expect(evaluatePage({ route: "/plans", consoleErrors: ["Provider's accounts list is empty.", "TypeError: x is undefined"] }).ok).toBe(false);
   });
 
+  // #2835 follow-up (#2892, #2896): Google's library logs the same FedCM rejection right after Chrome's line.
+  const GSI_NO_ACCOUNT = "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.";
+
+  it("passes Google's log of the FedCM rejection on a page that also logged the no-account line", () => {
+    expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", GSI_NO_ACCOUNT] }).ok).toBe(true);
+    expect(evaluatePage({ route: "/share", consoleErrors: [GSI_NO_ACCOUNT, "Provider's accounts list is empty."] }).ok).toBe(true);
+  });
+
+  it("fails Google's rejection log without the browser's no-account line, so a real outage still shows", () => {
+    const check = evaluatePage({ route: "/share", consoleErrors: [GSI_NO_ACCOUNT] });
+    expect(check.ok).toBe(false);
+    expect(check.detail).toContain("[GSI_LOGGER]");
+  });
+
+  it("still fails other Google log lines and lookalikes beside the no-account line", () => {
+    for (const line of [
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token. ",
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token",
+      "Warning [GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+      "[GSI_LOGGER]: FedCM get() rejects with AbortError: Error retrieving a token.",
+      "[GSI_LOGGER]: FedCM get() rejects with NetworkError: A network error occurred.",
+      "[GSI_LOGGER]: The given origin is not allowed for the given client ID.",
+    ]) {
+      expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", line] }).ok).toBe(false);
+    }
+    expect(
+      evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty.", GSI_NO_ACCOUNT, "TypeError: x is undefined"] }).ok,
+    ).toBe(false);
+    expect(evaluatePage({ route: "/share", consoleErrors: ["Provider's accounts list is empty. ", GSI_NO_ACCOUNT] }).ok).toBe(false);
+  });
+
   it("fails on a 5xx response on a public page, naming only the path", () => {
     const check = evaluatePage({ route: "/plans", responses: [{ status: 502, url: "https://skipwait.me/api/plans/catalog?token=secret" }] });
     expect(check.ok).toBe(false);
