@@ -71,6 +71,11 @@ const stub = (status: number, body: unknown) => {
 
 const client = () => new QueryClient({ defaultOptions: { queries: { retry: false } } });
 const wrapper = ({ children }: { children: React.ReactNode }) => <QueryClientProvider client={client()}>{children}</QueryClientProvider>;
+// The released digest adds the "Alert me" offer to job-title results; answer its saved-search read with an empty list.
+const renderResults = (ui: React.ReactElement) => {
+  vi.stubGlobal("fetch", vi.fn(async (input: string) => input === "/api/seeker-job-alerts" ? json(200, { alerts: [] }) : json(404, {})));
+  return render(ui, { wrapper });
+};
 
 beforeEach(() => {
   reach.enabled = false;
@@ -157,7 +162,7 @@ describe("UniversalSearchResults", () => {
 
   it("lists a job with its company, locations, presence label and both actions", () => {
     const onOpenJobLink = vi.fn();
-    render(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={onOpenJobLink} />);
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={onOpenJobLink} />);
     expect(screen.getByText("Product Designer")).toBeTruthy();
     expect(screen.getByText("Acme · Remote · Bengaluru")).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
@@ -169,14 +174,14 @@ describe("UniversalSearchResults", () => {
   });
 
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
-    render(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();
     expect(screen.queryByText("Referrers here")).toBeNull();
   });
 
   it("shows a resolved posting with its role, company and both actions", () => {
     const onOpenJobLink = vi.fn();
-    render(<UniversalSearchResults
+    renderResults(<UniversalSearchResults
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/acme/jobs/123", companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer", employerConfidence: "direct-domain", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
@@ -189,7 +194,7 @@ describe("UniversalSearchResults", () => {
 
   it("explains an unmatched posting without inferring referrer availability", () => {
     const onOpenJobLink = vi.fn();
-    render(<UniversalSearchResults
+    renderResults(<UniversalSearchResults
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/zeta/jobs/1", companySlug: null, companyName: null, roleTitle: "Engineer", employerConfidence: "ambiguous", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
@@ -210,7 +215,7 @@ describe("UniversalSearchResults", () => {
   const listNames = () => screen.queryAllByRole("list").map(list => list.getAttribute("aria-label"));
 
   it("a worldwide company with no jobs of its own: other companies' mentions are labelled, never shown as its jobs", () => {
-    render(<UniversalSearchResults
+    renderResults(<UniversalSearchResults
       state={ready({ query: "google", kind: "company-name", discovered: [{ name: "Google", domain: "google.com", source: "wikidata" }],
         jobs: [job({ id: 7, companySlug: "openai", companyName: "OpenAI", title: "Partner Applied AI Engineer, Google Cloud" })] })}
       onOpenJobLink={vi.fn()}
@@ -222,7 +227,7 @@ describe("UniversalSearchResults", () => {
   });
 
   it("a directory company lists its own jobs first, then other companies' mentions", () => {
-    render(<UniversalSearchResults
+    renderResults(<UniversalSearchResults
       state={ready({ query: "Stripe ", kind: "company-name", suggestions: [company("stripe", "Stripe")],
         jobs: [
           job({ id: 1, companySlug: "acme", companyName: "Acme", title: "Stripe Payments Integrator" }),
@@ -237,7 +242,7 @@ describe("UniversalSearchResults", () => {
   });
 
   it("a named company with only its own jobs shows one list under its name", () => {
-    render(<UniversalSearchResults
+    renderResults(<UniversalSearchResults
       state={ready({ query: "stripe", kind: "company-name", suggestions: [company("stripe", "Stripe")],
         jobs: [job({ id: 2, companySlug: "stripe", companyName: "Stripe", title: "Data Analyst" })] })}
       onOpenJobLink={vi.fn()}
@@ -247,14 +252,16 @@ describe("UniversalSearchResults", () => {
   });
 
   it("a title search keeps the one plain job list", () => {
-    render(<UniversalSearchResults state={ready({ query: "data analyst", jobs: [job({ title: "Data Analyst" })] })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={ready({ query: "data analyst", jobs: [job({ title: "Data Analyst" })] })} onOpenJobLink={vi.fn()} />);
     expect(listNames()).toEqual(["Jobs"]);
     expect(screen.queryByRole("heading", { name: /^(Jobs at|Other jobs that mention)/ })).toBeNull();
   });
 
-  it("renders nothing when the answer has no result of its own", () => {
-    const { container } = render(<UniversalSearchResults state={ready()} onOpenJobLink={vi.fn()} />);
-    expect(container.textContent).toBe("");
+  it("offers a job-title alert while keeping the results section silent when the answer has no result of its own", () => {
+    const { container } = renderResults(<UniversalSearchResults state={ready()} onOpenJobLink={vi.fn()} />);
+    expect(screen.getByRole("region", { name: "Search results" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Alert me to new matching jobs" })).toBeTruthy();
+    expect(container.textContent).toContain("Saves “product designer”.");
   });
 });
 
@@ -272,7 +279,7 @@ describe("D-441 location first", () => {
 
   it("lists jobs in the location under their own heading, then other locations", () => {
     const jobs = [job({ id: 1, title: "Designer London", locations: ["London"], locationMatch: false }), job({ id: 2, title: "Designer Bengaluru", locations: ["Bangalore"], locationMatch: true })];
-    render(<UniversalSearchResults state={readyState({ jobs, location: "Bengaluru" })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={readyState({ jobs, location: "Bengaluru" })} onOpenJobLink={vi.fn()} />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in Bengaluru" })).getByText("Designer Bengaluru")).toBeTruthy();
     expect(within(screen.getByRole("list", { name: "Matching jobs in other locations" })).getByText("Designer London")).toBeTruthy();
     expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
@@ -280,20 +287,20 @@ describe("D-441 location first", () => {
 
   it("uses the server hierarchy verdict without rewriting the posting's location", () => {
     const jobs = [job({ title: "Designer Bengaluru", locations: ["Bengaluru"], locationMatch: true })];
-    render(<UniversalSearchResults state={readyState({ jobs, location: "Karnataka" })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={readyState({ jobs, location: "Karnataka" })} onOpenJobLink={vi.fn()} />);
     expect(within(screen.getByRole("list", { name: "Matching jobs in Karnataka" })).getByText("Designer Bengaluru")).toBeTruthy();
     expect(screen.getByText("Acme · Bengaluru")).toBeTruthy();
     expect(screen.queryByTestId("universal-search-no-location-jobs")).toBeNull();
   });
 
   it("says plainly when none is there and shows the other locations", () => {
-    render(<UniversalSearchResults state={readyState({ jobs: [job({ locations: ["London"] })], location: "Tokyo" })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={readyState({ jobs: [job({ locations: ["London"] })], location: "Tokyo" })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByTestId("universal-search-no-location-jobs").textContent).toBe("No matching jobs in Tokyo right now. Here are jobs in other locations.");
     expect(screen.getByRole("list", { name: "Matching jobs in other locations" })).toBeTruthy();
   });
 
   it("without a location keeps the one plain list", () => {
-    render(<UniversalSearchResults state={readyState({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
+    renderResults(<UniversalSearchResults state={readyState({ jobs: [job()] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByRole("list", { name: "Jobs" })).toBeTruthy();
   });
 });

@@ -3,6 +3,10 @@
 // real company page. Returned thresholded buckets appear with the source,
 // as-of date and qualification; off, empty, under threshold, malformed,
 // failing or offline reads render nothing and leave the company page usable.
+// The page ships behind the company-SEO door (SEO-company-web, D-478), which
+// reads /api/company-seo/directory/:slug before it renders the company page:
+// the stub serves that read too, so these assertions run against the page a
+// person actually gets.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { cleanup, render, screen, waitFor, within } from "@testing-library/react";
@@ -12,12 +16,6 @@ import type { PublicCompany } from "@shared/companies";
 import type * as GoalComponents from "@/components/goal";
 
 const state = vi.hoisted(() => ({ enabled: true }));
-// The outcome line sits on the company page both doors render; these cases drive the pre-SEO directory
-// door, which stays the rollback when COMPANY_SEO_ENABLED is false (as the SEO release did for its siblings).
-vi.mock("@shared/companySeo", async importOriginal => ({
-  ...await importOriginal<typeof import("@shared/companySeo")>(),
-  get COMPANY_SEO_ENABLED() { return false; },
-}));
 vi.mock("@shared/referralOutcomes", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/referralOutcomes")>();
   return { ...actual, get REFERRAL_OUTCOMES_ENABLED() { return state.enabled; } };
@@ -53,9 +51,25 @@ const company: PublicCompany = {
 const response = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
+// The shipping page renders through CompanySeoDirectory: without a current SEO
+// document for this slug it shows "We couldn't confirm this company's current
+// jobs." and never reaches the company page under test.
+function seoDocument() {
+  const checked = new Date(Date.now() - 1_000).toISOString();
+  return {
+    version: 1, state: "ready", identity: { kind: "directory", slug: "example-works", domain: "example.com" },
+    canonicalPath: "/explore/example-works", name: company.name, officialWebsite: "https://example.com",
+    jobs: [{ id: "role-701", sourceKey: "board-1", title: "Platform Engineer", locations: ["Remote"], level: 5, jobFunction: "Engineering", publishedAt: null, applyUrl: "https://example.com/careers/platform-engineer" }],
+    sources: [{ key: "board-1", provider: "greenhouse", boardUrl: "https://example.com/careers", checkedAt: checked }],
+    checkedAt: checked, total: 1, truncated: false, generatedAt: checked,
+    validUntil: new Date(Date.now() + 60_000).toISOString(), digest: "a".repeat(64), indexable: true, presence: "none",
+  };
+}
+
 function stubFetch(outcomes: () => Response | Promise<Response> = () => response({ counts: [{ value: "hired", count: 4 }, { value: "offer", count: 3 }], asOf: "2026-12-15" })) {
   const mock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
+    if (path === "/api/company-seo/directory/example-works") return response(seoDocument());
     if (path === "/api/companies/example-works") return response({ company });
     if (path === "/api/companies/example-works/outcomes") return outcomes();
     if (path.endsWith("/opportunities")) return response({ opportunities: [] });
@@ -91,7 +105,7 @@ describe("company outcome counts line", () => {
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
     const ask = screen.getByRole("button", { name: "Ask for a referral" });
     expect(ask.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
-    expect(await screen.findByRole("heading", { name: "Get referred at Example Works." })).toBeTruthy();
+    expect(await screen.findByRole("heading", { name: "How to get a referral at Example Works" })).toBeTruthy();
     expect(client.isFetching()).toBe(0);
   });
 
@@ -99,7 +113,7 @@ describe("company outcome counts line", () => {
     state.enabled = false;
     const fetchMock = stubFetch();
     mount();
-    await screen.findByRole("heading", { name: "Get referred at Example Works." });
+    await screen.findByRole("heading", { name: "How to get a referral at Example Works" });
     expect(screen.queryByTestId("company-outcomes-line")).toBeNull();
     expect(outcomeReads(fetchMock)).toEqual([]);
   });
@@ -112,7 +126,7 @@ describe("company outcome counts line", () => {
   ])("hides %s and keeps the company page actions", async (_name, body) => {
     const fetchMock = stubFetch(() => response(body));
     const { client } = mount();
-    await screen.findByRole("heading", { name: "Get referred at Example Works." });
+    await screen.findByRole("heading", { name: "How to get a referral at Example Works" });
     await waitFor(() => expect(outcomeReads(fetchMock)).toHaveLength(1));
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByTestId("company-outcomes-line")).toBeNull();
@@ -125,7 +139,7 @@ describe("company outcome counts line", () => {
       return response({ error: failure === 404 ? "not_available" : "temporarily_unavailable" }, failure);
     });
     const { client } = mount();
-    await screen.findByRole("heading", { name: "Get referred at Example Works." });
+    await screen.findByRole("heading", { name: "How to get a referral at Example Works" });
     await waitFor(() => expect(outcomeReads(fetchMock)).toHaveLength(1));
     await waitFor(() => expect(client.isFetching()).toBe(0));
     expect(screen.queryByTestId("company-outcomes-line")).toBeNull();
