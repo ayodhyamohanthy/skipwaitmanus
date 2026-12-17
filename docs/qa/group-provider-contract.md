@@ -244,6 +244,34 @@ Fresh verification on the composed candidate, 2026-12-16:
 - Design-token audit, migration lint and deploy-trigger guard: exit 0. `pnpm build`: exit 0.
 - Required CI, plan-order provider mapping, TEST payment/consent and release acceptance remain unverified; the row stays `todo` on fresh carrier `agent/queue/group-provider-mapping-complete`.
 
+### December 17 refund evidence reader (takeover `ZCode · fc25`)
+
+Added to `server/groupPlanProvider.ts` and its tests:
+
+- `retrieveGroupCreditNote(credentials, creditNoteId)` reads `GET /credit_notes/{id}` and projects only the
+  documented credit-note facts: id, customer, reference invoice, type (`adjustment`/`refundable`/`store`),
+  status (`adjusted`/`refunded`/`refund_due`/`voided`), currency, total, date, amount refunded/allocated/
+  available, refunded/voided times, resource version and each linked payment refund (transaction id, applied
+  amount/time, transaction status/date/amount, reason code). The note id is validated before HTTP and the
+  returned id must match it; unrelated provider fields and PII are stripped. Partial and not-yet-refunded
+  notes stay explicit (`refund_due`, `refunded_at: null`, `linked_refunds: []`), never promoted to a completed
+  refund. It grants, revokes and books nothing: the caller must still match the note to its stored invoice,
+  component and buyer under §4.4 before changing an allocation or grant.
+
+Sources checked 2026-12-17: [credit note object](https://apidocs.chargebee.com/docs/api/credit_notes/credit-note-object.md),
+[retrieve a credit note](https://apidocs.chargebee.com/docs/api/credit_notes/retrieve-a-credit-note.md). The
+retrieve page confirms `GET /api/v2/credit_notes/{credit-note-id}`; `line_items_limit`/`line_items_offset`
+apply to Enterprise-scale Invoicing (Private Beta), and this reader requests no line items.
+
+Fresh verification on the composed candidate, 2026-12-17:
+
+- New reader cases written red first: 22 failed with the reader absent; after implementation
+  `LANG=en_US.UTF-8 pnpm exec vitest run server/groupPlanProvider.test.ts server/groupPlanProviderEvents.test.ts --maxWorkers=2`: 2 files, 290 tests passed, 0 failed (provider file 162).
+
+Unchanged by this step: the pre-HTTP `plan`/`recurring` refusal, hosted funding/reservation/claim-start-term mapping,
+buyer recurring mandate/consent proof, TEST lifecycle proof, switches, schema, prices and terms. The row
+remains incomplete provider acceptance on fresh carrier `agent/queue/group-provider-refund-complete` (D-373 (6)).
+
 ## 5. Not claimed
 
 - No TEST-site or live provider call was made by this row. The tests stub `fetch`.

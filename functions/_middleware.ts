@@ -43,6 +43,8 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/conversation/:requestId",
   "/developer-console",
   "/developers",
+  "/drive/:driveSlug",
+  "/drives/new",
   "/email-review/:linkToken",
   "/emails",
   "/employer",
