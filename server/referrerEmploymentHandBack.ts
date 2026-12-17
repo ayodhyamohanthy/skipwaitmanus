@@ -196,6 +196,12 @@ export async function handBackOldWorkTx(tx: ContinuityTx, rawInput: EmploymentHa
       && (request.status === "intro_made" || request.status === "interview" || request.status === "offer"
         || (request.status === "closed" && await acceptedByLeaverTx(tx, request.id, input.userId)))) {
       if (await handBackRetainedReferredRequestTx(tx, { requestId: request.id, referrerId: input.userId })) retainedReferred += 1;
+    } else if (request.status === "closed" && request.referrerId === input.userId) {
+      // A closed expiring/terminal ask this leaver never accepted is not a finished
+      // referral; only clear the live assignee so no old-company access survives.
+      await tx.update(referralRequests).set({ referrerId: null })
+        .where(and(eq(referralRequests.id, request.id), eq(referralRequests.referrerId, input.userId),
+          eq(referralRequests.status, "closed")));
     }
     // Declined/withdrawn requests and stale first-look pointers on non-pending asks are
     // finished state, not active old-company work; they are left untouched.
