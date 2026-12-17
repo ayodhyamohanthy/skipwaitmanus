@@ -245,6 +245,61 @@ async function filterCurrentReferrerEmploymentForDispatch<T extends { userId: nu
 
 let _db: ReturnType<typeof drizzle> | null = null;
 
+/**
+ * mysql2 defaults the connection handshake to 10s, a number nobody here chose. Five seconds is long enough for a
+ * cold container's TLS handshake to Azure MySQL and short enough that one retry still fits inside a request.
+ */
+export const DB_CONNECT_TIMEOUT_MS = 5_000;
+
+/** Codes a fresh connection attempt can fail with. These are the only errors worth a second attempt. */
+const CONNECT_ERROR_CODES = new Set(["ETIMEDOUT", "ECONNREFUSED", "EHOSTUNREACH", "ENETUNREACH", "ENOTFOUND", "EAI_AGAIN"]);
+
+export function isConnectError(error: unknown): boolean {
+  const code = (error as { code?: unknown } | null)?.code;
+  return typeof code === "string" && CONNECT_ERROR_CODES.has(code);
+}
+
+/** One retry, only for a connection attempt that failed. A query error is never replayed. */
+export async function retryOnceOnConnectError<T>(run: () => Promise<T>): Promise<T> {
+  try {
+    return await run();
+  } catch (error) {
+    if (!isConnectError(error)) throw error;
+    return await run();
+  }
+}
+
+/** Open every connection the pool is allowed to hold, best effort: a failed warm-up never fails startup. */
+export async function warmPool(connection: { query(sql: string): unknown }, count: number): Promise<void> {
+  const warmups = Array.from({ length: Math.max(0, count) }, () => {
+    try {
+      return Promise.resolve(connection.query("SELECT 1")).catch(() => undefined);
+    } catch {
+      return Promise.resolve();
+    }
+  });
+  await Promise.all(warmups);
+}
+
+type PoolLike = { query(...args: unknown[]): Promise<unknown>; execute(...args: unknown[]): Promise<unknown>; getConnection(...args: unknown[]): Promise<unknown> };
+const RETRIED_POOL_METHODS = new Set<PropertyKey>(["query", "execute", "getConnection"]);
+
+/**
+ * A pool whose connection attempts get the one retry above. Drizzle reaches the pool through `query` and, for a
+ * transaction, `getConnection`, so both paths carry the retry and nothing else about the pool changes.
+ */
+export function resilientPool<T extends PoolLike>(pool: T): T {
+  return new Proxy(pool, {
+    get(target, property, receiver) {
+      const value = Reflect.get(target, property, receiver);
+      if (typeof value !== "function" || !RETRIED_POOL_METHODS.has(property)) {
+        return typeof value === "function" ? value.bind(target) : value;
+      }
+      return (...args: unknown[]) => retryOnceOnConnectError(() => (value as (...a: unknown[]) => Promise<unknown>).apply(target, args));
+    },
+  });
+}
+
 export async function getDb() {
   if (!_db && process.env.DATABASE_URL) {
     try {
@@ -262,13 +317,15 @@ export async function getDb() {
         // Keep idle connections alive so a page's burst of calls does not each pay a fresh TLS handshake on a small CPU.
         enableKeepAlive: true,
         keepAliveInitialDelay: 10_000,
+        connectTimeout: DB_CONNECT_TIMEOUT_MS,
         connectionLimit: 10,
         maxIdle: 10,
         idleTimeout: 10 * 60_000,
       });
-      // Warm a few connections in the background (best effort, never blocks or fails startup).
-      for (let i = 0; i < 4; i += 1) { try { void Promise.resolve(connection.query?.("SELECT 1")).catch(() => undefined); } catch { /* warm-up is best effort */ } }
-      _db = drizzle(connection) as unknown as ReturnType<typeof drizzle>;
+      // Warm every connection the pool may hold, in the background: a cold container should not be opening
+      // connections while the first visitors arrive (best effort, never blocks or fails startup).
+      void warmPool(connection, 10);
+      _db = drizzle(resilientPool(connection)) as unknown as ReturnType<typeof drizzle>;
     } catch (error) { console.warn("[Database] Failed to connect:", error); _db = null; }
   }
   return _db;
