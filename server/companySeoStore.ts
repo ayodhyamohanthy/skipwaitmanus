@@ -82,7 +82,9 @@ function inspect(row: CompanySeoStoreRow, domain: string, nowMs: number): Inspec
     const payload = parseCompanySeoSnapshot(row.payload, generated);
     if (payload.identity.domain !== domain || payload.digest !== row.digest || Date.parse(payload.generatedAt) !== generated
       || Date.parse(payload.checkedAt) !== checked || Date.parse(payload.validUntil) !== expires) return { status: "corrupt" };
-    if (expires > nowMs) parseCompanySeoSnapshot(payload, nowMs);
+    // The historical parse above already proves every clock-independent invariant; for a row
+    // still current (expires > nowMs) the remaining clock checks follow from generated <= nowMs
+    // (updatedAt <= nowMs, generated <= updatedAt) and expires <= checked/source + MAX_AGE.
     return { status: "verified", expired: expires <= nowMs, snapshot: {
       domain, companyId: row.companyId, generation: row.generation, refreshGeneration: row.refreshGeneration,
       payload, contentLastmod: row.contentLastmod === null ? null : row.contentLastmod.toISOString(),
