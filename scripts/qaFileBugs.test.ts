@@ -34,6 +34,21 @@ describe("bugsFromSummary", () => {
   it("files a run-level bug when no summary was written", () => {
     expect(bugsFromSummary(null).map(b => b.key)).toEqual([keyOf("run", "no-summary")]);
   });
+
+  it("keeps an a11y page failure when the release stayed stable, but suppresses it and the /release entry on turnover", () => {
+    const stable = summary([{ role: "a11y-seeker", signIn: { ok: true }, routes: [route({ fails: ["company search to referral composer journey could not complete"] }), route({ route: "/release", fails: ["Release changed during QA; results are unverified"] })] }]);
+    expect(bugsFromSummary(stable).map(b => b.key)).toEqual([keyOf("a11y-seeker", "/explore"), keyOf("a11y-seeker", "/release")]);
+    const changed = { ...stable, releaseAfter: { api: "a".repeat(40), web: "c".repeat(40) } };
+    expect(bugsFromSummary(changed)).toEqual([]);
+  });
+
+  it("still files an a11y sign-in failure and a missing-release failure during turnover", () => {
+    const changed = { ...summary([
+      { role: "a11y-public", signIn: { ok: true }, routes: [route({ route: "/release", fails: ["Exact ready release identities could not be verified before and after QA"] })] },
+      { role: "a11y-seeker", signIn: { ok: false, status: 401, message: "secrets do not match" }, routes: [] },
+    ]), releaseAfter: { api: "a".repeat(40), web: "c".repeat(40) } };
+    expect(bugsFromSummary(changed).map(b => b.key)).toEqual([keyOf("a11y-seeker", "sign-in")]);
+  });
 });
 
 describe("planIssueActions", () => {
@@ -84,5 +99,10 @@ describe("planIssueActions", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [open(keyOf("run", "no-summary"), 3)], runUrl: RUN }))
       .toEqual([expect.objectContaining({ kind: "close", number: 3 })]);
+  });
+
+  it("holds every issue open and files nothing for an a11y run that crossed a release change", () => {
+    const changed = { ...summary([{ role: "a11y-seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]), releaseAfter: { api: "a".repeat(40), web: "c".repeat(40) } };
+    expect(planIssueActions({ summary: changed, openIssues: [open(keyOf("a11y-seeker", "/explore"), 7), open(keyOf("run", "no-summary"), 3)], runUrl: RUN })).toEqual([]);
   });
 });
