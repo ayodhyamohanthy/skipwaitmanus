@@ -1,4 +1,4 @@
-# FEATURE-map-gaps: what the owner's three-sided feature map still needs (D-554)
+# FEATURE-map-gaps: what the owner's three-sided feature map still needs (D-556)
 
 On Dec 17 2026 the owner shared a feature map. It lists the five things earlier referral platforms missed (verification, outcomes, matching, referrer experience, employer integration), with seeker, referrer and employer features and a build order. His direction: "yes push whats recommended but not built yet".
 
@@ -51,4 +51,4 @@ A design packet for employer referral-programme management: eligible roles, bonu
 
 ## Status
 
-- PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-554 (Claude Code (cloud session), 2026-12-17).
+- PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).

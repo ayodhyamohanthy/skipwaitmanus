@@ -2101,9 +2101,9 @@
       "packet": "docs/plans/AUTH-password-everyone.md",
       "tier": 1,
       "lane": "auth-password-everyone-release",
-      "branch": "agent/queue/auth-password-everyone-release",
+      "branch": "agent/queue/auth-password-everyone-release-complete",
       "status": "todo",
-      "syncedTo": "D-529",
+      "syncedTo": "D-555",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2116,7 +2116,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -2172,9 +2172,9 @@
       "packet": "docs/plans/DEVICE-SIGNIN-referrer.md",
       "tier": 1,
       "lane": "auth-device-referrer-release",
-      "branch": "agent/queue/device-signin-referrer-passkeys-release",
+      "branch": "agent/queue/device-signin-referrer-passkeys-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "DEVICE-SIGNIN-referrer-passkeys",
         "QA-device-cloud"
@@ -2188,7 +2188,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2636 merged from its branch without the flip; REFERRER_PASSKEY_SIGNIN_ENABLED is still false on main. Fresh carrier: flip REFERRER_PASSKEY_SIGNIN_ENABLED = true after the work-email-OTP-only enrollment, 30-day freshness and loginRule pins proof; rollback false."
     },
     {
       "id": "AUDIT-referrer-code-help",
@@ -3747,9 +3747,9 @@
       "packet": "docs/plans/TOP-features.md",
       "tier": 2,
       "lane": "refer-packet-release",
-      "branch": "agent/queue/refer-packet-release",
+      "branch": "agent/queue/refer-packet-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "REFER-packet"
       ],
@@ -3762,7 +3762,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5). Flips REFERRAL_PACKET_ENABLED = true after REFER-packet lands, proves zero fields before acceptance or after lapse/block, captures 1280/390/320 and watches Sentry 24 h. Rollback: REFERRAL_PACKET_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2160 merged from its branch without the flip; REFERRAL_PACKET_ENABLED is still false on main. Fresh carrier: flip REFERRAL_PACKET_ENABLED = true after the zero-fields-before-acceptance/lapse/block proof, captures and rollback proof; rollback false."
     },
     {
       "row": "ROADMAP",
@@ -4767,9 +4767,9 @@
       "packet": "docs/plans/OFFER-early-bird-claim.md",
       "tier": 2,
       "lane": "offer-early-bird-release",
-      "branch": "agent/queue/offer-early-bird-release",
+      "branch": "agent/queue/offer-early-bird-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-555",
       "dependsOn": [
         "OFFER-claim-button-shell",
         "OFFER-early-bird-pricing-ui"
@@ -4792,7 +4792,7 @@
         "docs/plans/OFFER-early-bird-claim.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-474, packet §4. End-to-end journey from bottom-left Claim offer -> /plans?offer=early-bird -> Chargebee checkout, referrer suppression check on /queue and /referrer-home, captures at 1280, 390 and 320 across landing, /explore, /pricing and /plans with 0 axe violations and 0px horizontal overflow, flips EARLY_BIRD_OFFER_ENABLED = true, live check and 24 h Sentry watch. Rollback: EARLY_BIRD_OFFER_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2361 merged from its branch without the flip; EARLY_BIRD_OFFER_ENABLED is still false on main. Fresh carrier: flip EARLY_BIRD_OFFER_ENABLED = true after the packet §4 journey, captures and rollback proof; rollback false."
     },
     {
       "id": "OPS-ai-model-build",
@@ -21071,7 +21071,7 @@
       "lane": "pitch-contracts",
       "branch": "agent/queue/pitch-contracts",
       "status": "todo",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -21082,7 +21082,7 @@
       ],
       "note": "D-476 (2)(a). Replaces LinkedIn begging with a 3-slot factual composer (shipped work, measurable scope, why this team), deterministic 3/3 readiness meter and non-intrusive tone suggestions.",
       "priority": "P1",
-      "priorityBy": "D-554"
+      "priorityBy": "D-556"
     },
     {
       "id": "PITCH-ui",
@@ -21093,7 +21093,7 @@
       "lane": "pitch-ui",
       "branch": "agent/queue/pitch-ui",
       "status": "todo",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "dependsOn": [
         "PITCH-contracts"
       ],
@@ -21111,7 +21111,7 @@
       ],
       "note": "D-476 (2)(a). Goal UI primitives only, preserves single black primary commit, never overwrites user text without an explicit tap.",
       "priority": "P1",
-      "priorityBy": "D-554"
+      "priorityBy": "D-556"
     },
     {
       "id": "PITCH-release",
@@ -21122,7 +21122,7 @@
       "lane": "pitch-release",
       "branch": "agent/queue/pitch-release",
       "status": "todo",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "dependsOn": [
         "PITCH-contracts",
         "PITCH-ui"
@@ -21140,7 +21140,7 @@
       ],
       "note": "D-476 (2)(a). Flips PITCH_BUILDER_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "priority": "P1",
-      "priorityBy": "D-554"
+      "priorityBy": "D-556"
     },
     {
       "id": "DM-KIT-contracts-ui",
@@ -23911,7 +23911,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -23919,9 +23919,9 @@
         "PITCH-contracts"
       ],
       "priority": "P1",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "PITCH-card",
-      "title": "Referral-ready pitch card per target role: skills, current company, target roles, location, notice period and the 3-part factual brief, the thing a referrer forwards (D-554)",
+      "title": "Referral-ready pitch card per target role: skills, current company, target roles, location, notice period and the 3-part factual brief, the thing a referrer forwards (D-556)",
       "lane": "pitch-card",
       "branch": "agent/queue/pitch-card",
       "owns": [
@@ -23934,20 +23934,20 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Builds on PITCH-contracts; seeker owns and edits it; prefills the request; never invents facts (D-086); agent read/write under grant (D-443); 1280/390 captures and live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Builds on PITCH-contracts; seeker owns and edits it; prefills the request; never invents facts (D-086); agent read/write under grant (D-443); 1280/390 captures and live check (D-547)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "priority": "P1",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "REFER-portal-kit",
-      "title": "Portal kit: copy-ready fields for the employer's own referral form, with the honest 'how do you know them' answer, then tracked on SkipWait (D-554)",
+      "title": "Portal kit: copy-ready fields for the employer's own referral form, with the honest 'how do you know them' answer, then tracked on SkipWait (D-556)",
       "lane": "refer-portal-kit",
       "branch": "agent/queue/refer-portal-kit",
       "owns": [
@@ -23958,12 +23958,12 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Rides the internal programme (D-553); vouch wording from REFER-honest-vouch; nothing submitted for the referrer; tracked via Referred and the ATS receipt proof; 1280/390 captures and live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Rides the internal programme (D-553); vouch wording from REFER-honest-vouch; nothing submitted for the referrer; tracked via Referred and the ATS receipt proof; 1280/390 captures and live check (D-547)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -23971,9 +23971,9 @@
         "OUTCOME-tracking"
       ],
       "priority": "P1",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "OUTCOME-referrer-notify",
-      "title": "Impact notification: the referrer hears privately when their referral got an interview, offer or hire, only with the seeker's consent (D-554)",
+      "title": "Impact notification: the referrer hears privately when their referral got an interview, offer or hire, only with the seeker's consent (D-556)",
       "lane": "outcome-referrer-notify",
       "branch": "agent/queue/outcome-referrer-notify",
       "owns": [
@@ -23983,20 +23983,20 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Once per event, consent-gated, existing email/push consent and caps (D-060); no data beyond the event; idempotent and reconciled."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Once per event, consent-gated, existing email/push consent and caps (D-060); no data beyond the event; idempotent and reconciled."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "priority": "P2",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "REFER-handoff",
-      "title": "Hand-off: a referrer passes a request to a verified colleague at the same company who knows the team better, with a one-line note (D-554)",
+      "title": "Hand-off: a referrer passes a request to a verified colleague at the same company who knows the team better, with a one-line note (D-556)",
       "lane": "refer-handoff",
       "branch": "agent/queue/refer-handoff",
       "owns": [
@@ -24008,20 +24008,20 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "priority": "P2",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "COMPANY-reply-signal",
-      "title": "Company reply signal: 'Insiders here usually reply within N days', banded, dated, at 3 or more decisions, never naming or ranking a referrer (D-554)",
+      "title": "Company reply signal: 'Insiders here usually reply within N days', banded, dated, at 3 or more decisions, never naming or ranking a referrer (D-556)",
       "lane": "company-reply-signal",
       "branch": "agent/queue/company-reply-signal",
       "owns": [
@@ -24033,20 +24033,20 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Replaces per-referrer stats (D-176, D-454); D-086 floor; sourced and dated; agent-readable (D-443)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Replaces per-referrer stats (D-176, D-454); D-086 floor; sourced and dated; agent-readable (D-443)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 1,
       "dependsOn": [],
       "priority": "P2",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "REFERRAL-proof-link",
-      "title": "Referral proof link: an employer-checkable proof that an external referral is real (verified employee, timestamp, role), only with referrer and seeker consent (D-554)",
+      "title": "Referral proof link: an employer-checkable proof that an external referral is real (verified employee, timestamp, role), only with referrer and seeker consent (D-556)",
       "lane": "referral-proof-link",
       "branch": "agent/queue/referral-proof-link",
       "owns": [
@@ -24060,20 +24060,20 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION)."
     },
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-554",
+      "syncedTo": "D-556",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
       "priority": "P3",
-      "priorityBy": "D-554",
+      "priorityBy": "D-556",
       "id": "EMPLOYER-program-design",
-      "title": "Design: employer referral-programme management (eligible roles, bonus rules, approvals, analytics, employer-run leaderboards for its own staff) (D-554)",
+      "title": "Design: employer referral-programme management (eligible roles, bonus rules, approvals, analytics, employer-run leaderboards for its own staff) (D-556)",
       "lane": "employer-program-design",
       "branch": "agent/queue/employer-program-design",
       "owns": [
@@ -24081,7 +24081,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-554, packet docs/plans/FEATURE-map-gaps.md. Design packet only, no code; pricing and agreements stay with the owner (D-219 (7), D-434 (3))."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Design packet only, no code; pricing and agreements stay with the owner (D-219 (7), D-434 (3))."
     }
   ]
 }
