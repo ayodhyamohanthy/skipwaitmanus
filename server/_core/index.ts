@@ -76,6 +76,7 @@ import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
 import { registerBestBetsRoutes } from "../bestBetsRoutes";
 import { registerAtsReferralProofRoutes } from "../atsReferralProof";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
+import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
@@ -307,6 +308,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAtsReferralProofRoutes(app, { resolveIdentity });
   // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
   registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
+  // WALL-refer-from-careers (D-568): a verified referrer ticks open jobs from their own verified employer's catalog.
+  registerWallCareersPicksRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
