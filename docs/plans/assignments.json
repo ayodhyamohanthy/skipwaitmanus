@@ -23366,7 +23366,7 @@
       "tier": 2,
       "lane": "perf-inbox-usable",
       "branch": "agent/queue/perf-inbox-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
@@ -23382,7 +23382,7 @@
         "docs/qa/perf-inbox-usable.md",
         "design/goal-ui/captures/perf-inbox-usable/**"
       ],
-      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change."
+      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode · 58db): paired slow-4G A/B on production build 3f0d62b42 did not reproduce (shell LCP mean 3007 ms, primary usable mean 3602 ms, 4/4 GREEN; landing control 3482/3952; 1280/390 privacy, content and actions pass); no runtime code change; live referrer-journey run 50061931385 measured /inbox LCP 3664 ms / usable 4089 ms and the QA filer closed #2739; method and numbers in docs/qa/perf-inbox-usable.md."
     },
     {
       "id": "QA-a11y-icon-primary",
