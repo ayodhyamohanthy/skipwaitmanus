@@ -84,6 +84,14 @@ re-check (a stored snapshot is never identity authority, D-430/D-537).
 this change small and local to the directory build and the per-snapshot check; whichever lands second merges main and
 keeps both changes (D-314). Never take over its holder.
 
+## Prepared change (offer to the holder)
+Claude Code · db76 built and tested this packet's fix before the row was claimed: commit `06adac4bd` on branch
+`agent/handoff/p0-2835-sitemap-scan-db76` (8 owned files, no others). Evidence: red first (resolver missing; the
+directory build read `companyId` 180,000 times for 600 domains), then 13 company SEO/sitemap test files 377/377,
+`e2e/company-seo.e2e.ts`, `company-seo-store.e2e.ts` and `company-jobs.e2e.ts` 25/25 on MySQL 8, `pnpm check` clean;
+local timing at 30,000 companies 15.7 s → 0.1 s. The holder may cherry-pick it (`git cherry-pick 06adac4bd`), adapt it
+or ignore it; it is not a claim and nobody else lands it.
+
 ## Owns
 `shared/companySeo.ts`, `shared/companySeo.test.ts`, `server/sitemapRoutes.ts`, `server/sitemapRoutes.test.ts`,
 `server/companySeoDirectory.ts`, `server/companySeoDirectory.test.ts`, `server/companySeoService.ts`,
