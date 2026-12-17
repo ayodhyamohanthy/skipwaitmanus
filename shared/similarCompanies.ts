@@ -1,8 +1,8 @@
 import { z } from "zod";
 import { companySlugSchema } from "./companies";
 
-/** D-456: dark until composed audience and release acceptance. */
-export const MEANWHILE_ENABLED = false;
+/** D-456 built it dark; D-538 (owner, Dec 17 2026: turn on what is built) switches it on. Rollback: false. */
+export const MEANWHILE_ENABLED = true;
 export const SIMILAR_COMPANY_LIMIT = 3;
 export const SIMILAR_JOB_LIMIT = 3;
 export const SIMILAR_SOURCE_MAX_AGE_MS = 60 * 60 * 1000;
