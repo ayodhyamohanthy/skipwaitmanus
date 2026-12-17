@@ -149,6 +149,8 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
+import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
+import { registerFitPacketRoutes } from "../fitPacket";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -314,6 +316,10 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
+  registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
+  registerFitPacketRoutes(app, { resolveIdentity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
   const continuityRouteDeps = { resolveIdentity };
   registerReferrerContinuityRoutes(app, continuityRouteDeps);

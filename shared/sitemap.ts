@@ -5,7 +5,7 @@
  * Both build the XML through buildSitemapXml so they can never drift.
  */
 import { MOBILE_LANDING_V2 } from "./landingContent";
-import { companySeoMetadata, createCompanySeoPublicationSchema, type CompanySeoPublication } from "./companySeo";
+import { companySeoCanonicalUrl, createCompanySeoPublicationSchema, type CompanySeoPublication } from "./companySeo";
 
 export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; priority: string }> = [
   { path: "/", changefreq: "daily", priority: "1.0" },
@@ -96,16 +96,27 @@ export function companySitemapEntries(origin: string, companies: Array<{ slug?: 
 export function companySeoSitemapEntries(publications: readonly CompanySeoPublication[], nowMs: number): SitemapEntry[] {
   if (!Number.isFinite(nowMs)) return [];
   const schema = createCompanySeoPublicationSchema(() => nowMs);
+  const validated: CompanySeoPublication[] = [];
+  for (const publication of publications) {
+    const parsed = schema.safeParse(publication);
+    if (parsed.success && parsed.data.document.state === "ready") validated.push(parsed.data);
+  }
+  return companySeoSitemapEntriesFromValidated(validated, nowMs);
+}
+
+/** The same entry build for publications already validated at `nowMs` (the store scan checks
+ * each stored snapshot with the same public contract before returning it). Still dedupes
+ * canonical paths, drops conflicts and keeps the binary order. */
+export function companySeoSitemapEntriesFromValidated(publications: readonly CompanySeoPublication[], nowMs: number): SitemapEntry[] {
+  if (!Number.isFinite(nowMs)) return [];
   const byCanonical = new Map<string, { domain: string; serialized: string; entry: SitemapEntry }>();
   const canonicalByDomain = new Map<string, string>();
   const conflicts = new Set<string>();
 
   for (const publication of publications) {
-    const parsed = schema.safeParse(publication);
-    if (!parsed.success || parsed.data.document.state !== "ready") continue;
-    const { document, lastmod } = parsed.data;
-    const { canonicalUrl } = companySeoMetadata(document, nowMs);
-    if (canonicalUrl === null) continue;
+    const { document, lastmod } = publication;
+    if (document.state !== "ready") continue;
+    const canonicalUrl = companySeoCanonicalUrl(document.identity);
     const domain = document.identity.domain;
     const previousCanonical = canonicalByDomain.get(domain);
     if (previousCanonical !== undefined && previousCanonical !== canonicalUrl) {
@@ -114,7 +125,7 @@ export function companySeoSitemapEntries(publications: readonly CompanySeoPublic
     }
     canonicalByDomain.set(domain, canonicalUrl);
 
-    const serialized = JSON.stringify(parsed.data);
+    const serialized = JSON.stringify(publication);
     const previous = byCanonical.get(canonicalUrl);
     if (previous !== undefined) {
       if (previous.domain !== domain || previous.serialized !== serialized) conflicts.add(canonicalUrl);
