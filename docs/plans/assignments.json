@@ -20132,7 +20132,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-544",
+      "syncedTo": "D-545",
       "status": "done",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
@@ -20165,7 +20165,9 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md",
         "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
         "docs/BRIEF.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "AGENTS.md",
         ".env.example"
       ],
