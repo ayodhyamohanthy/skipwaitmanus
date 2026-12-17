@@ -128,6 +128,8 @@ import { bucketOfLedgerRow } from "../shared/creditSpend";
 import { fetchPublicJobLink } from "./jobLinkPreview";
 import { captureServerError } from "./sentry";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, isBandedPlan, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
+import { SUPPLY_REWARD_V2_ENABLED, type SupplyRewardSummary } from "../shared/supplyReward";
+import { createPendingSupplyRewardTx, readSupplyRewardSummaryTx, unlockSupplyRewardForDecisionTx } from "./supplyReward";
 import { bandedSalesEnabled } from "./billingSettings";
 import { readBandedAllocationTx, readBandedChargeTx, refundBandedDebitTx, spendBandedReferralTx } from "./bandedSpend";
 import { authorizeDeferredAgentPaidSpendTx, completeDeferredAgentPaidSpendTx } from "./agentPaymentGrants";
@@ -2015,15 +2017,22 @@ export async function completeWorkEmailOtpEnrollment(input: { receipt: string; e
     if (inviteCode) {
       const invitation = (await tx.select().from(companyCoverageInvitations).where(eq(companyCoverageInvitations.inviteCode, inviteCode)).limit(1).for("update"))[0];
       if (invitation?.status === "active" && invitation.inviterUserId !== input.userId && invitation.companyDomain === domain) {
-        const priorForInviter = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.inviterUserId, invitation.inviterUserId)).limit(1);
-        const priorForJoiner = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.joinerUserId, input.userId)).limit(1);
-        if (!priorForInviter[0] && !priorForJoiner[0]) {
-          await tx.insert(companyCoverageRewards).values({ invitationId: invitation.id, inviterUserId: invitation.inviterUserId, joinerUserId: input.userId, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS });
-          // D-055: the inviting seeker's pending credit stays; the joining referrer's (unlocked by accepting an ask) is off.
-          await tx.insert(tokenTransactions).values([{ userId: invitation.inviterUserId, role: "job_seeker", tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending", rewardStatus: "pending" }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: input.userId, role: "referrer" as const, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending" as const, rewardStatus: "pending" as const }] : [])]);
-          await tx.insert(notifications).values([{ userId: invitation.inviterUserId, category: "system" as const, ...coverageRewardPendingNotice("inviter") }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: input.userId, category: "system" as const, ...coverageRewardPendingNotice("joiner") }] : [])]);
-          await tx.update(companyCoverageInvitations).set({ status: "completed", joinerUserId: input.userId, completedAt: new Date() }).where(and(eq(companyCoverageInvitations.id, invitation.id), eq(companyCoverageInvitations.status, "active")));
-          reward = { rewarded: true, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS };
+        if (SUPPLY_REWARD_V2_ENABLED) {
+          // D-473 §8.2: the v2 path records a pending grant (unlocked by the employee's first decision). The
+          // legacy one-credit path below is the instant rollback and runs untouched while the switch is off.
+          const outcome = await createPendingSupplyRewardTx(tx as LedgerTx, { invitationId: invitation.id, joinerUserId: input.userId, workEmailDomain: domain });
+          reward = outcome.outcome === "pending" ? { rewarded: false, reason: "pending_first_decision" } : outcome.outcome === "ineligible" ? { rewarded: false, reason: outcome.reason } : { rewarded: false, reason: "unavailable" };
+        } else {
+          const priorForInviter = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.inviterUserId, invitation.inviterUserId)).limit(1);
+          const priorForJoiner = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.joinerUserId, input.userId)).limit(1);
+          if (!priorForInviter[0] && !priorForJoiner[0]) {
+            await tx.insert(companyCoverageRewards).values({ invitationId: invitation.id, inviterUserId: invitation.inviterUserId, joinerUserId: input.userId, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS });
+            // D-055: the inviting seeker's pending credit stays; the joining referrer's (unlocked by accepting an ask) is off.
+            await tx.insert(tokenTransactions).values([{ userId: invitation.inviterUserId, role: "job_seeker", tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending", rewardStatus: "pending" }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: input.userId, role: "referrer" as const, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS, kind: "invite_reward_pending" as const, rewardStatus: "pending" as const }] : [])]);
+            await tx.insert(notifications).values([{ userId: invitation.inviterUserId, category: "system" as const, ...coverageRewardPendingNotice("inviter") }, ...(REFERRER_ACCEPT_REWARDS_ENABLED ? [{ userId: input.userId, category: "system" as const, ...coverageRewardPendingNotice("joiner") }] : [])]);
+            await tx.update(companyCoverageInvitations).set({ status: "completed", joinerUserId: input.userId, completedAt: new Date() }).where(and(eq(companyCoverageInvitations.id, invitation.id), eq(companyCoverageInvitations.status, "active")));
+            reward = { rewarded: true, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS };
+          }
         }
       }
     }
@@ -4854,7 +4863,12 @@ async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInp
   // for the paths that must always return capacity: withdraw and expiry).
   if (acceptedBy !== null) await releaseAvailabilitySlotsTx(tx, { requestId: input.requestId, referrerId: acceptedBy });
   if (["declined", "withdrawn", "closed"].includes(input.toStatus)) await releaseAvailabilitySlotsTx(tx, { requestId: input.requestId });
-  await tx.insert(referralTransitionEvents).values({ referralRequestId: input.requestId, operationKey: input.operationKey, actorUserId: input.actorUserId, action: input.action, fromStatus: current.status, resultingStatus: input.toStatus, resultingRevision: nextRevision, referenceId: input.eventReferenceId ?? null, vouchBasis: input.vouchBasis ?? null, createdAt: now });
+  const transitionEvent = await tx.insert(referralTransitionEvents).values({ referralRequestId: input.requestId, operationKey: input.operationKey, actorUserId: input.actorUserId, action: input.action, fromStatus: current.status, resultingStatus: input.toStatus, resultingRevision: nextRevision, referenceId: input.eventReferenceId ?? null, vouchBasis: input.vouchBasis ?? null, createdAt: now });
+  // D-473 §8.2: the invited employee's first real decision (approve, review or pass; never claim, never a
+  // sandbox request) is the only unlock trigger. A replay returned above, so this runs once per decision.
+  if (SUPPLY_REWARD_V2_ENABLED && (input.action === "approve" || input.action === "review" || input.action === "pass")) {
+    await unlockSupplyRewardForDecisionTx(tx as LedgerTx, { actorUserId: input.actorUserId, eventId: Number(transitionEvent[0]?.insertId), requestId: input.requestId, now });
+  }
   if (input.notification) {
     const transitionNotice = await tx.insert(notifications).values({ userId: input.notification.userId, category: "status", kind: transitionNotificationKind(input.action, input.toStatus), refId: input.requestId, title: input.notification.title, body: input.notification.body, eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` }).onDuplicateKeyUpdate({ set: { eventKey: `referral:${input.requestId}:v${nextRevision}:${input.toStatus}` } });
     const pushKind = seekerPushKindForTransition(input.action, input.toStatus);
@@ -5338,6 +5352,15 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
       await tx.update(companyCoverageInvitations).set({ status: "ineligible" }).where(eq(companyCoverageInvitations.id, invitation.id));
       return { rewarded: false as const, reason: "ineligible" as const };
     }
+    if (SUPPLY_REWARD_V2_ENABLED) {
+      // D-473 §8.2: pending grant only; the invited employee's first real decision unlocks it.
+      const outcome = await createPendingSupplyRewardTx(tx as LedgerTx, { invitationId: invitation.id, joinerUserId, workEmailDomain });
+      return outcome.outcome === "pending"
+        ? { rewarded: false as const, reason: "pending_first_decision" as const }
+        : outcome.outcome === "ineligible"
+          ? { rewarded: false as const, reason: outcome.reason }
+          : { rewarded: false as const, reason: "unavailable" as const };
+    }
     const priorForInviter = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.inviterUserId, invitation.inviterUserId)).limit(1);
     const priorForJoiner = await tx.select({ id: companyCoverageRewards.id }).from(companyCoverageRewards).where(eq(companyCoverageRewards.joinerUserId, joinerUserId)).limit(1);
     if (priorForInviter[0] || priorForJoiner[0]) {
@@ -5352,6 +5375,12 @@ export async function fulfillCompanyCoverageInvitation(joinerUserId: number, inp
     await tx.update(companyCoverageInvitations).set({ status: "completed", joinerUserId, completedAt: new Date() }).where(eq(companyCoverageInvitations.id, invitation.id));
     return { rewarded: true as const, tokenCount: COMPANY_COVERAGE_REWARD_TOKENS };
   });
+}
+
+/** D-473 §8.4: private aggregate summary keyed to the signed-in person's canonical identity. */
+export async function getSupplyRewardSummary(userId: number): Promise<SupplyRewardSummary> {
+  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  return db.transaction(async tx => readSupplyRewardSummaryTx(tx as LedgerTx, userId, new Date()));
 }
 
 async function addPersonalReferralRewardCredit(tx: any, userId: number) {
