@@ -206,7 +206,7 @@ export default function MyRequests() {
 
   if (!isLoaded) {
     return shell(
-      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+      <main data-skipwait-screen="my-requests" data-skipwait-loading="true" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} />
         <GoalSkeletonRows density="ask" count={3} className="mt-4" />
       </main>,
@@ -215,7 +215,7 @@ export default function MyRequests() {
 
   if (!isSignedIn) {
     return shell(
-      <main data-skipwait-screen="my-requests-sign-in" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+      <main data-skipwait-screen="my-requests-sign-in" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
         <PageHeading slots={null} loading onReload={() => {}} showAction={false} />
         <section className="mx-5 mt-6 border-t border-g-hairline pt-6 max-gdesk:mx-4" aria-labelledby="requests-sign-in">
           <LockKeyhole className="size-5 text-g-ink-2" aria-hidden="true" />
@@ -304,7 +304,7 @@ export default function MyRequests() {
   }
 
   return shell(
-    <main data-skipwait-screen="my-requests" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
+    <main data-skipwait-screen="my-requests" className="w-full pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))]">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {body}
       <TrustScoreCard role="seeker" />
