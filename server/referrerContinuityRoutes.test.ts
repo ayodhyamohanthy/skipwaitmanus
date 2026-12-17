@@ -356,6 +356,21 @@ describe("private continuity route group", () => {
     expect(consumeLimits.mock.calls[1]?.[0]).not.toHaveProperty("email");
   });
 
+  it("rate-limits transport requests per client before the handler, including under the production trust-proxy setting", async () => {
+    const app = makeApp();
+    app.set("trust proxy", true);
+    for (let attempt = 0; attempt < 60; attempt += 1) {
+      const ok = await request(app).get(REFERRER_CONTINUITY_PATHS.state);
+      expect(ok.status).toBe(200);
+    }
+    const limited = await request(app).get(REFERRER_CONTINUITY_PATHS.state);
+    expect(limited.status).toBe(429);
+    expect(limited.headers["retry-after"]).toBe("60");
+    expect(limited.headers["cache-control"]).toBe("private, no-store");
+    expect(limited.body).toEqual({ version: 1, code: "rate_limited", retryAfterSeconds: 60 });
+    expect(readState).toHaveBeenCalledTimes(60);
+  });
+
   it("GET state returns the owner's private state with no-store and does not need body/origin guards", async () => {
     const app = makeApp();
     const res = await request(app).get(REFERRER_CONTINUITY_PATHS.state);

@@ -3,6 +3,7 @@
 // shared contract fields. Switch-off creation routes refuse before any body, mail or provider effect; owner-bound
 // recovery and cancellation stay durable with both switches off. Business logic stays in the linking and
 // employment services.
+import { rateLimit } from "express-rate-limit";
 import type { Express, Request, Response } from "express";
 import type { ZodType } from "zod";
 import {
@@ -172,9 +173,16 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     sendContinuityRefusal(res, "rate_limited", outcome.retryAfterSeconds);
     return false;
   };
+  /** Per-client transport guard on every route (CodeQL js/missing-rate-limiting); the durable per-person,
+   * address and IP admission above remains the gate before mail/provider work. */
+  const transportOptions = {
+    windowMs: 60_000, limit: 60, standardHeaders: "draft-7" as const, legacyHeaders: false,
+    keyGenerator: (req: Request) => requestIp(req),
+    handler: (_req: Request, res: Response) => { continuityNoStore(res); sendContinuityRefusal(res, "rate_limited", 60); },
+  };
 
   // GET own state/history: a private read, gated by the personal continuity switch.
-  app.get(REFERRER_CONTINUITY_PATHS.state, handle(`GET ${REFERRER_CONTINUITY_PATHS.state}`, async (req, res) => {
+  app.get(REFERRER_CONTINUITY_PATHS.state, rateLimit(transportOptions), handle(`GET ${REFERRER_CONTINUITY_PATHS.state}`, async (req, res) => {
     if (!personalOn()) { sendContinuityRefusal(res, "not_available"); return; }
     const identity = await deps.resolveIdentity(req);
     if (!identity) { sendContinuitySignedOut(res); return; }
@@ -185,7 +193,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     [REFERRER_CONTINUITY_PATHS.personalPasswordStart, "password"],
     [REFERRER_CONTINUITY_PATHS.personalGoogleStart, "google"],
   ] as const) {
-    app.post(path, handle(`POST ${path}`, async (req, res) => {
+    app.post(path, rateLimit(transportOptions), handle(`POST ${path}`, async (req, res) => {
       if (!personalOn()) { sendContinuityRefusal(res, "not_available"); return; }
       if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
       const current = await resolver.resolveSource(req);
@@ -198,7 +206,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     }));
   }
 
-  app.post(REFERRER_CONTINUITY_PATHS.personalPasswordConfirm, handle(`POST ${REFERRER_CONTINUITY_PATHS.personalPasswordConfirm}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.personalPasswordConfirm, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.personalPasswordConfirm}`, async (req, res) => {
     if (!personalOn()) { sendContinuityRefusal(res, "not_available"); return; }
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
@@ -208,7 +216,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     res.json(continuityOperationResponseSchema.parse(answer));
   }));
 
-  app.post(REFERRER_CONTINUITY_PATHS.personalConfirm, handle(`POST ${REFERRER_CONTINUITY_PATHS.personalConfirm}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.personalConfirm, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.personalConfirm}`, async (req, res) => {
     if (!personalOn()) { sendContinuityRefusal(res, "not_available"); return; }
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
@@ -218,7 +226,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     res.json(continuityOperationResponseSchema.parse(answer));
   }));
 
-  app.post(REFERRER_CONTINUITY_PATHS.employmentStart, handle(`POST ${REFERRER_CONTINUITY_PATHS.employmentStart}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.employmentStart, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.employmentStart}`, async (req, res) => {
     if (!employmentOn()) { sendContinuityRefusal(res, "not_available"); return; }
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
@@ -229,7 +237,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     res.json(continuityOperationResponseSchema.parse(answer));
   }));
 
-  app.post(REFERRER_CONTINUITY_PATHS.employmentConfirm, handle(`POST ${REFERRER_CONTINUITY_PATHS.employmentConfirm}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.employmentConfirm, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.employmentConfirm}`, async (req, res) => {
     if (!employmentOn()) { sendContinuityRefusal(res, "not_available"); return; }
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
@@ -239,7 +247,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     res.json(continuityOperationResponseSchema.parse(answer));
   }));
 
-  app.post(REFERRER_CONTINUITY_PATHS.gap, handle(`POST ${REFERRER_CONTINUITY_PATHS.gap}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.gap, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.gap}`, async (req, res) => {
     if (!employmentOn()) { sendContinuityRefusal(res, "not_available"); return; }
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
@@ -251,7 +259,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
   }));
 
   // Owner-bound recovery and cancellation stay durable with both creation switches off.
-  app.get(REFERRER_CONTINUITY_PATHS.operation, handle(`GET ${REFERRER_CONTINUITY_PATHS.operation}`, async (req, res) => {
+  app.get(REFERRER_CONTINUITY_PATHS.operation, rateLimit(transportOptions), handle(`GET ${REFERRER_CONTINUITY_PATHS.operation}`, async (req, res) => {
     const current = await resolver.resolveSource(req);
     if (!current) { sendContinuitySignedOut(res); return; }
     const operation = continuityOperationIdSchema.safeParse(req.params.operationId);
@@ -264,7 +272,7 @@ export function registerReferrerContinuityRoutes(app: Express, deps: ReferrerCon
     res.json(continuityOperationResponseSchema.parse(answer));
   }));
 
-  app.post(REFERRER_CONTINUITY_PATHS.cancel, handle(`POST ${REFERRER_CONTINUITY_PATHS.cancel}`, async (req, res) => {
+  app.post(REFERRER_CONTINUITY_PATHS.cancel, rateLimit(transportOptions), handle(`POST ${REFERRER_CONTINUITY_PATHS.cancel}`, async (req, res) => {
     if (!isTrustedContinuityPost(req)) { sendContinuityRefusal(res, "session_mismatch"); return; }
     const current = await resolver.resolveSource(req);
     if (!current) { sendContinuitySignedOut(res); return; }
