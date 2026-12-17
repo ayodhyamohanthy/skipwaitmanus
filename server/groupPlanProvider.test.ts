@@ -236,8 +236,18 @@ const hostedPage = (over: Json = {}): { hosted_page: Json } => ({ hosted_page: {
 const invoiceFixture = (over: Json = {}): { invoice: Json } => ({ invoice: {
   id: invoiceId, customer_id: "buyer_1", subscription_id: null, status: "paid", currency_code: "INR",
   total: 900, amount_paid: 900, amount_due: 0, paid_at: 1_700_000_500, resource_version: 1_700_000_500_000,
-  customer: { email: "private@example.com" }, ...over,
+  customer: { email: "private@example.com" },
+  line_items_next_offset: null,
+  line_items: [{ id: "li_fixture_1", entity_id: "skipwait_extra_referrals_mid-INR", entity_type: "charge_item_price",
+    quantity: 2, amount: 900, unit_amount: 450, discount_amount: 100, tax_amount: 0, pricing_model: "flat_fee",
+    date_from: 1_700_000_000, date_to: 1_700_000_000, subscription_id: null, customer_id: "buyer_1", private_note: "private" }],
+  ...over,
 } });
+const lineItemFixture = (over: Json = {}): Json => ({
+  id: "li_fixture_1", entity_id: "skipwait_extra_referrals_mid-INR", entity_type: "charge_item_price",
+  quantity: 2, amount: 900, unit_amount: 450, discount_amount: 100, tax_amount: 0, pricing_model: "flat_fee",
+  date_from: 1_700_000_000, date_to: 1_700_000_000, subscription_id: null, customer_id: "buyer_1", ...over,
+});
 const subscriptionFixture = (over: Json = {}): { subscription: Json } => ({ subscription: {
   id: subscriptionId, customer_id: "buyer_1", status: "active", currency_code: "INR",
   current_term_start: 1_700_000_000, current_term_end: 1_702_592_000, next_billing_at: 1_702_592_000,
@@ -247,10 +257,11 @@ const subscriptionFixture = (over: Json = {}): { subscription: Json } => ({ subs
   ...over,
 } });
 function routeProvider(routes: Record<string, () => Response | Promise<Response>>) {
-  const seen: { method: string; path: string; headers: Headers; signal: AbortSignal | null | undefined; body: string }[] = [];
+  const seen: { method: string; path: string; search: string; headers: Headers; signal: AbortSignal | null | undefined; body: string }[] = [];
   vi.stubGlobal("fetch", vi.fn(async (url: unknown, init?: RequestInit) => {
-    const path = new URL(String(url)).pathname.replace("/api/v2", "");
-    seen.push({ method: init?.method ?? "GET", path, headers: new Headers(init?.headers), signal: init?.signal, body: String(init?.body ?? "") });
+    const parsed = new URL(String(url));
+    const path = parsed.pathname.replace("/api/v2", "");
+    seen.push({ method: init?.method ?? "GET", path, search: parsed.search, headers: new Headers(init?.headers), signal: init?.signal, body: String(init?.body ?? "") });
     const reply = routes[path];
     return reply ? reply() : new Response(JSON.stringify({ message: "unexpected path" }), { status: 404 });
   }));
@@ -296,10 +307,13 @@ describe("provider progress and recovery readers", () => {
       canResume: false, providerCustomerId: "buyer_1",
       invoice: { invoiceId, customerId: "buyer_1", subscriptionId: "sub_fixture_1", status: "paid", currency: "INR",
         total: 900, amountPaid: 900, amountDue: 0, paidAt: new Date(1_700_000_500_000),
-        resourceVersion: 1_700_000_500_000, paid: true },
+        resourceVersion: 1_700_000_500_000, paid: true, lineItemsNextOffset: null,
+        lineItems: [{ lineItemId: "li_fixture_1", entityId: "skipwait_extra_referrals_mid-INR", entityType: "charge_item_price",
+          quantity: 2, amount: 900, unitAmount: 450, discountAmount: 100, taxAmount: 0, pricingModel: "flat_fee",
+          dateFrom: new Date(1_700_000_000_000), dateTo: new Date(1_700_000_000_000), subscriptionId: null }] },
     });
-    expect(seen.map(call => [call.method, call.path, call.signal instanceof AbortSignal, call.body])).toEqual([
-      ["GET", `/hosted_pages/${hostedPageId}`, true, ""], ["GET", `/invoices/${invoiceId}`, true, ""],
+    expect(seen.map(call => [call.method, call.path, call.search, call.signal instanceof AbortSignal, call.body])).toEqual([
+      ["GET", `/hosted_pages/${hostedPageId}`, "", true, ""], ["GET", `/invoices/${invoiceId}`, "?line_items_limit=300", true, ""],
     ]);
     expect(timeout).toHaveBeenCalledWith(8_000);
     expect(JSON.stringify(result)).not.toContain("private@example.com");
@@ -379,6 +393,38 @@ describe("provider progress and recovery readers", () => {
     expect(JSON.stringify(result)).not.toContain("private@example.com");
   });
 
+  it("projects invoice line items with item-price, quantity, amount and pagination facts", async () => {
+    const offset = "[\"1700000000000\",\"li_prev\"]";
+    const seen = routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture({
+      line_items_next_offset: "[\"1700000500000\",\"li_next\"]",
+    }))) });
+    const result = await retrieveGroupInvoice(credentials, invoiceId, offset);
+    expect(result.lineItems).toEqual([{
+      lineItemId: "li_fixture_1", entityId: "skipwait_extra_referrals_mid-INR", entityType: "charge_item_price",
+      quantity: 2, amount: 900, unitAmount: 450, discountAmount: 100, taxAmount: 0, pricingModel: "flat_fee",
+      dateFrom: new Date(1_700_000_000_000), dateTo: new Date(1_700_000_000_000), subscriptionId: null,
+    }]);
+    expect(result.lineItemsNextOffset).toBe("[\"1700000500000\",\"li_next\"]");
+    expect(seen).toHaveLength(1);
+    expect(seen[0].path).toBe(`/invoices/${invoiceId}`);
+    const query = new URLSearchParams(seen[0].search);
+    expect(query.get("line_items_limit")).toBe("300");
+    expect(query.get("line_items_offset")).toBe(offset);
+    expect(JSON.stringify(result)).not.toContain("private");
+
+    const defaults = routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(invoiceFixture())) });
+    expect((await retrieveGroupInvoice(credentials, invoiceId)).lineItemsNextOffset).toBeNull();
+    expect(defaults[0].search).toBe("?line_items_limit=300");
+  });
+
+  it("refuses invalid invoice line-item offsets before HTTP", async () => {
+    const seen = routeProvider({});
+    for (const offset of ["", " ", "offset\nprivate", "x".repeat(1001)]) {
+      await expect(retrieveGroupInvoice(credentials, invoiceId, offset)).rejects.toMatchObject({ code: "invalid_input" });
+    }
+    expect(seen).toHaveLength(0);
+  });
+
   it.each([
     { label: "a missing invoice", body: {} },
     { label: "another invoice id", body: invoiceFixture({ id: "inv_other" }) },
@@ -388,6 +434,14 @@ describe("provider progress and recovery readers", () => {
     { label: "an overflowing amount", body: invoiceFixture({ amount_due: Number.MAX_SAFE_INTEGER + 1 }) },
     { label: "a non-plan currency", body: invoiceFixture({ currency_code: "EUR" }) },
     { label: "a missing customer", body: invoiceFixture({ customer_id: "" }) },
+    { label: "missing line items", body: invoiceFixture({ line_items: undefined }) },
+    { label: "empty line items", body: invoiceFixture({ line_items: [] }) },
+    { label: "a line item without an id", body: invoiceFixture({ line_items: [lineItemFixture({ id: "" })] }) },
+    { label: "a zero-quantity line item", body: invoiceFixture({ line_items: [lineItemFixture({ quantity: 0 })] }) },
+    { label: "a negative line amount", body: invoiceFixture({ line_items: [lineItemFixture({ amount: -1 })] }) },
+    { label: "a fractional line amount", body: invoiceFixture({ line_items: [lineItemFixture({ amount: 1.5 })] }) },
+    { label: "an unsafe line entity id", body: invoiceFixture({ line_items: [lineItemFixture({ entity_id: "item\nprivate" })] }) },
+    { label: "an overflowing line-items offset", body: invoiceFixture({ line_items_next_offset: "x".repeat(1001) }) },
   ])("refuses malformed invoice data ($label)", async ({ body }) => {
     routeProvider({ [`/invoices/${invoiceId}`]: () => new Response(JSON.stringify(body)) });
     await expect(retrieveGroupInvoice(credentials, invoiceId)).rejects.toMatchObject({ code: "invalid_response", status: 502 });

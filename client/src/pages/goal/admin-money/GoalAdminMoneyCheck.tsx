@@ -10,6 +10,7 @@ import { safeReturnTo } from "@/lib/referrerSignIn";
 import { moneyCheckAlertStatusSchema, moneyCheckRunSchema, responseError, testAlertResponseSchema, type MoneyCheckAlertStatus, type MoneyCheckRun } from "./adminMoneyCheckContracts";
 import { AdminMoneyGoalFrame, AdminMoneyHeading } from "./AdminMoneyGoalFrame";
 import { GoalAbandonedCheckoutPanel } from "./GoalAbandonedCheckoutPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Keep the money truthful." } as const;
 const STATUS_PATH = "/api/admin/money-check/status";
@@ -27,6 +28,7 @@ function adminSignInHref(path: string): string {
 }
 
 export default function GoalAdminMoneyCheck() {
+  useGoalPageTitle("adminMoneyCheck");
   const { isSignedIn } = useAuth();
   const [needsSignIn, setNeedsSignIn] = useState(false);
   const statusQuery = useQuery({
