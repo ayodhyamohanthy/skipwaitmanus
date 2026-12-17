@@ -62,6 +62,15 @@ export function GoalMoreMenu({ variant, feedbackEnabled = GIVE_FEEDBACK_ENABLED 
             variant === "rail" ? "left-0" : "right-0",
           )}
         >
+          {variant === "bar" ? (
+            <a
+              role="menuitem"
+              href="/settings?section=notifications"
+              className="flex h-11 items-center border-b border-g-hairline px-4 text-sm text-g-ink transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+            >
+              Turn on notifications
+            </a>
+          ) : null}
           {MORE_LINKS.map(link => (
             <a
               key={link.href}

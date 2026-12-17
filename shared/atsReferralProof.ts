@@ -1,7 +1,10 @@
 import { z } from "zod";
 
-/** D-179/D-475: the backend/UI and release rows own ingestion and activation. */
-export const ATS_RECEIPT_PROOF_ENABLED = false;
+/**
+ * Candidate-uploaded ATS receipt proof (D-179/D-475) is released since ATS-CONFIRM-release (Dec 17 2026):
+ * false is the one-line rollback that makes the routes answer 404 and hides the badge.
+ */
+export const ATS_RECEIPT_PROOF_ENABLED = true;
 export const ATS_SENDER_DOMAINS = {
   greenhouse: "greenhouse.io", lever: "hire.lever.co", ashby: "ashbyhq.com",
   workday: "myworkday.com", smartrecruiters: "smartrecruiters.com",

@@ -672,22 +672,24 @@ Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
-## Company SEO edge delivery (D-430, SEO-company-edge)
+## Company SEO doors (D-430, released by SEO-company-pages)
 
 `wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
 to the API Worker; the guard admits them only on `https://skipwait.me`.
 `src/companySeoEdge.ts` reads the strict public document from the container
 binding and rewrites only the current Pages shell metadata and `#root` through
-native HTMLRewriter, preserving CSP/security headers and assets; while
-`COMPANY_SEO_ENABLED=false` (the state on main) it passes traffic to Pages
-unchanged. Both sitemaps use the shared publication predicate only when on
-(`server/sitemapRoutes.ts` reads the store directly with current directory
-visibility; `functions/sitemap.xml.ts` reads
+native HTMLRewriter, preserving CSP/security headers and assets. `COMPANY_SEO_ENABLED`
+is `true` in `shared/companySeo.ts` (D-430/D-497); setting it `false` is the
+one-line rollback: the edge passes directory traffic to Pages unchanged, the
+backend routes answer 404 and the hourly refresh reads nothing. Both sitemaps use
+the shared publication predicate while on (`server/sitemapRoutes.ts` reads the
+store directly with current directory visibility; `functions/sitemap.xml.ts` reads
 `/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
-validation). `SEO-company-backend` adds the lookup/publication routes
-(`server/companySeoRoutes.ts`), trusted admission (`server/companySeoService.ts`,
-`server/companySeoSources.ts`) and the hourly `company-seo-refresh`, all dark
-while the switch is off; activation belongs to `SEO-company-pages`. Local origin smoke:
+validation). `server/companySeoRoutes.ts` serves the lookup/publication routes,
+`server/companySeoService.ts` and `server/companySeoSources.ts` admit trusted
+evidence, and the scheduled `company-seo-refresh` keeps copies fresh. Composed
+proof: `e2e/company-seo.e2e.ts` (built server + MySQL 8 + browser at 1280/390),
+captures in `design/goal-ui/captures/seo-company-pages/`, and local origin smoke
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
@@ -706,6 +708,20 @@ and resolve paths carry the 60/min bounded per-IP rail, and token routes always 
 Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
+
+## Saved job search alerts API (D-455, ALERTS-backend; off)
+
+`server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
+`/api/seeker-job-alerts` CRUD envelope (`GET`, `POST`, `PATCH /:id`, `DELETE /:id`) and the
+unauthenticated RFC 8058 one-click unsubscribe (`GET`/`POST /api/seeker-alerts/unsubscribe`,
+HMAC token signed with `JWT_SECRET`). `server/seekerJobAlertsSweep.ts` is the hourly
+`seeker-alerts-digest` job: at most one combined email per canonical person per UTC day
+(unique `seekerAlertDigestReceipts(canonicalPersonId, utcDay)` receipt, own-employer domains
+excluded across all aliases, up to 10 open verified-catalog jobs matching saved searches,
+uncertain-send leases never resent the same day). Every route answers 404 and the sweep does
+nothing while `ALERTS_DIGEST_ENABLED` is false; erasure removes both alert tables and their
+idempotency records; `server/emailDelivery.ts` accepts optional provider headers
+(`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
@@ -732,11 +748,11 @@ switch stays false.
 
 ## Browser push integration (D-427/D-435)
 
-`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
+`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web is built (Settings device row and quiet hours, D-489 success-moment offer that never stacks or prompts on a first visit, zero-body `/sw.js` safe preview with fixed same-origin click destinations, central sign-out detach); PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
 
 ## ATS receipt proof (D-179/D-475)
 
-`ATS_RECEIPT_PROOF_ENABLED=false` (shared/atsReferralProof.ts) keeps the candidate-uploaded receipt path dark until `ATS-CONFIRM-release`. `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
+`ATS_RECEIPT_PROOF_ENABLED=true` (shared/atsReferralProof.ts) has released the candidate-uploaded receipt path (`ATS-CONFIRM-release`, Dec 17 2026; `false` is the one-line rollback that makes the routes answer 404 and hides the badge). `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
 
 ## Program registrations (moved)
 
