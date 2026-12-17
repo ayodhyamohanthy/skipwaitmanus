@@ -2937,7 +2937,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-employer-brands",
@@ -2955,7 +2955,7 @@
         "client/src/pages/goal/for-companies/GoalForCompanies.tsx",
         "shared/landingContent.ts"
       ],
-      "note": "Packet §2.17. D-323."
+      "note": "Packet §2.17. D-323. D-569: unblocked — QUALITY-public-agent-read landed (PR #3086, merge b3d28b70a); merge current main into PR #2934, prove /for-companies Agent/Gauge scores and land with the D-528 evidence lines."
     },
     {
       "row": "ROADMAP",
@@ -24249,7 +24249,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-558",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 1,
@@ -24269,9 +24269,18 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "drizzle/deploy/*_referral_proof_links.sql",
+        "e2e/referral-proof-links-migration.e2e.ts",
+        "server/schemaReconcile.ts",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup."
     },
     {
       "row": "ROADMAP",
@@ -24410,7 +24419,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
-      "syncedTo": "D-568",
+      "syncedTo": "D-569",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24428,9 +24437,23 @@
         "functions/_middleware.ts",
         "client/public/llms.txt",
         "docs/plans/WALL-common.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/nav.test.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/pages/GoalLandingV9.tsx",
+        "client/src/pages/goal/home/**",
+        "scripts/prerender-public-pages.tsx",
+        "shared/publicRoutes.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/seoRouteCoverage.test.ts",
+        "shared/referralDrives.ts",
+        "shared/referralDrives.test.ts",
+        "server/referralDrivesStore.ts",
+        "server/referralDrivesRoutes.ts",
+        "server/referralDrives.test.ts"
       ],
-      "note": "D-568 (3)(d), (7). Empty wall shows no homepage strip (D-086/D-087). Drives (D-476) appear as one card each once DRIVE-release is live. Navigation entry placed in the SHELL-sidebar-240 slots without new hot-file rows. Prerender and curl facts (D-443), filters, empty state, 1280/390/320 captures."
+      "note": "D-568 (3)(d), (7). Empty wall shows no homepage strip (D-086/D-087). Drives (D-476) appear as one card each once DRIVE-release is live. Navigation entry placed in the SHELL-sidebar-240 slots without new hot-file rows. Prerender and curl facts (D-443), filters, empty state, 1280/390/320 captures. D-569: owns widened for the nav entry (nav.ts, nav.test.ts, GoalShell.tsx), homepage strip (GoalLandingV9.tsx, pages/goal/home/**), prerender/public routes and the minimal public live-drive listing under the existing visibility predicate and REFERRAL_DRIVES_ENABLED switch; homepage strip shows nothing when no real posts exist and keeps the landing first paint fetch-free."
     },
     {
       "row": "ROADMAP",

@@ -103,6 +103,8 @@ Demo accounts are buried under 88 withdrawn requests and 99 unread alerts, so a 
 ### 2.17 `FIRSTVISIT-employer-brands` (Tier 2, positioning)
 The employer page lists 38 brands under "Companies on skipwait.me", which reads as endorsement (D-323: name no employer, claim no approval). Replace with a neutral, true statement or a search box; no logos implying partnership.
 
+**D-569 ruling (unblocked, 2026-12-18):** `QUALITY-public-agent-read` landed (PR #3086, merge `b3d28b70a`). Merge current main into draft PR #2934, prove `/for-companies` at its real Agent and Gauge scores, and land on green required CI with the D-528 evidence lines and links in the pull-request body. No dependency edge is needed.
+
 ### 2.18 `FIRSTVISIT-location-facets` (Tier 2)
 "Dublin", "Dublin, IE", "Dublin, Ireland" and "LOCATION" appear as separate filter options. Facets group by the gazetteer place (`server/jobPlaces.ts`), drop placeholder values like "LOCATION" at sync, and keep raw text only for unresolved places. Coordinate with `LOC-job-places`.
 
