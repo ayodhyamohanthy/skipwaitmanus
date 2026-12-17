@@ -21,6 +21,10 @@ const envelopeReceipt = (recipient: ReturnType<typeof encryptErasureRecipient>, 
   notice: { key: overrides.noticeKey ?? NOTICE_KEY }, recipient,
 });
 
+// Tamper by flipping the last byte: overwriting it with "00" left it unchanged
+// whenever it was already 00 (1 in 256 runs), so the tamper check passed by luck.
+const flipLastByte = (hex: string) => `${hex.slice(0, -2)}${(Number.parseInt(hex.slice(-2), 16) ^ 0xff).toString(16).padStart(2, "0")}`;
+
 describe("erasure recipient envelope and key ring", () => {
   it("encrypts a verified address and decrypts only with the bound AAD and key", () => {
     const ring = createErasureRecoveryKeyRing(KEY_A);
@@ -35,8 +39,8 @@ describe("erasure recipient envelope and key ring", () => {
       envelopeReceipt(recipient, { subject: { ...SUBJECT, accountIds: [7] } })]) {
       expect(() => decryptErasureRecipient(changed, ring)).toThrow(ErasureRecipientEnvelopeError);
     }
-    expect(() => decryptErasureRecipient(envelopeReceipt({ ...recipient, tag: `${recipient.tag.slice(0, -2)}00` }), ring)).toThrow(ErasureRecipientEnvelopeError);
-    expect(() => decryptErasureRecipient(envelopeReceipt({ ...recipient, ciphertext: `${recipient.ciphertext.slice(0, -2)}00` }), ring)).toThrow(ErasureRecipientEnvelopeError);
+    expect(() => decryptErasureRecipient(envelopeReceipt({ ...recipient, tag: flipLastByte(recipient.tag) }), ring)).toThrow(ErasureRecipientEnvelopeError);
+    expect(() => decryptErasureRecipient(envelopeReceipt({ ...recipient, ciphertext: flipLastByte(recipient.ciphertext) }), ring)).toThrow(ErasureRecipientEnvelopeError);
   });
 
   it("supports rotation: the active key encrypts, retained keys still decrypt", () => {
