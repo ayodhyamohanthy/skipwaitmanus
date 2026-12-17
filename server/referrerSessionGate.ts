@@ -74,6 +74,9 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   { method: "post", path: "/api/company-referrals/:requestId/claim" },
   // D-090-BYOR §2: taking a one-time invite link is a referrer action too.
   { method: "post", path: "/api/ask-invites/:token/claim" },
+  // SHARE-api (D-507): continuing a shared request to the normal private queue needs current
+  // work-email-code proof; the token itself is never that proof.
+  { method: "post", path: "/api/request-shares/:token/resolve" },
   { method: "put", path: "/api/referrer-preferences" },
 ];
 
