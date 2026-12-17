@@ -60,17 +60,35 @@ describe("feedback routes off switch (D-472 §3.1)", () => {
 
 
 describe("feedback off-switch gate before body parsers (D-472 §3.1)", () => {
-  it("answers 404 on feedback paths while off and passes other paths through", async () => {
+  it("ships the switch on and lets feedback paths reach the router", async () => {
     const app = express();
     app.use(feedbackOffSwitchGate);
     app.use(express.json({ limit: "64kb" }));
     app.post("/api/feedback", (_req, res) => { res.json({ reached: true }); });
-    app.get("/api/other", (_req, res) => { res.json({ reached: true }); });
-    const blocked = await request(app).post("/api/feedback").set("Content-Type", "application/json").send("{invalid");
-    expect(blocked.status).toBe(404);
-    expect(blocked.headers["cache-control"]).toBe("private, no-store");
-    const other = await request(app).get("/api/other");
-    expect(other.status).toBe(200);
+    const reached = await request(app).post("/api/feedback").set("Content-Type", "application/json").send("{}");
+    expect(reached.status).toBe(200);
+    expect(reached.body).toEqual({ reached: true });
+  });
+
+  it("answers 404 on feedback paths while off and passes other paths through", async () => {
+    vi.resetModules();
+    vi.doMock("../shared/feedback", async importOriginal => ({ ...await importOriginal<typeof import("../shared/feedback")>(), GIVE_FEEDBACK_ENABLED: false }));
+    try {
+      const { feedbackOffSwitchGate: offGate } = await import("./feedbackRoutes");
+      const app = express();
+      app.use(offGate);
+      app.use(express.json({ limit: "64kb" }));
+      app.post("/api/feedback", (_req, res) => { res.json({ reached: true }); });
+      app.get("/api/other", (_req, res) => { res.json({ reached: true }); });
+      const blocked = await request(app).post("/api/feedback").set("Content-Type", "application/json").send("{invalid");
+      expect(blocked.status).toBe(404);
+      expect(blocked.headers["cache-control"]).toBe("private, no-store");
+      const other = await request(app).get("/api/other");
+      expect(other.status).toBe(200);
+    } finally {
+      vi.doUnmock("../shared/feedback");
+      vi.resetModules();
+    }
   });
 });
 

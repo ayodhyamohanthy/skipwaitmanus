@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SQL } from "drizzle-orm";
 import { MySqlDialect } from "drizzle-orm/mysql-core";
-import { canonicalPeople, identityLinkAudits, users, verifiedLoginAliases } from "../drizzle/schema";
+import { canonicalPeople, identityEmailOwners, identityLinkAudits, users, verifiedLoginAliases } from "../drizzle/schema";
 import { resolveLoginIdentity } from "./db";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
@@ -14,13 +14,14 @@ vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
 const dialect = new MySqlDialect();
 const now = new Date("2026-10-18T00:00:00.000Z");
 type Row = Record<string, unknown>;
-const tables = { users: [] as Row[], people: [] as Row[], aliases: [] as Row[], audits: [] as Row[] };
+const tables = { users: [] as Row[], people: [] as Row[], aliases: [] as Row[], owners: [] as Row[], audits: [] as Row[] };
 let nextId = 100;
 
 function rowsOf(table: unknown): Row[] {
   if (table === users) return tables.users;
   if (table === canonicalPeople) return tables.people;
   if (table === verifiedLoginAliases) return tables.aliases;
+  if (table === identityEmailOwners) return tables.owners;
   if (table === identityLinkAudits) return tables.audits;
   throw new Error("Unexpected table");
 }
@@ -51,13 +52,16 @@ function fixtureDatabase() {
       return projection ? found.map(row => Object.fromEntries(Object.entries(projection).map(([key, column]) => [key, row[column.name]]))) : structuredClone(found);
     };
     const bounded = (limit: number) => ({ for: () => Promise.resolve(run(limit)), then: (resolve: (value: unknown) => unknown, reject?: (reason: unknown) => unknown) => Promise.resolve(run(limit)).then(resolve, reject) });
-    return { limit: bounded, ...bounded(Number.MAX_SAFE_INTEGER) };
+    return { limit: bounded, orderBy: () => ({ limit: bounded }), ...bounded(Number.MAX_SAFE_INTEGER) };
   } }) });
   const insert = (table: unknown) => ({ values: (values: Row) => {
     const write = () => {
       const rows = rowsOf(table);
       // canonicalPeople.normalizedVerifiedEmail is unique: a duplicate insert is a no-op (ON DUPLICATE KEY UPDATE).
       if (table === canonicalPeople && values.normalizedVerifiedEmail && rows.some(row => row.normalizedVerifiedEmail === values.normalizedVerifiedEmail)) return [{ insertId: 0, affectedRows: 0 }];
+      if (table === identityEmailOwners && rows.some(row => row.normalizedVerifiedEmail === values.normalizedVerifiedEmail)) {
+        return [{ insertId: 0, affectedRows: 0 }];
+      }
       const id = nextId++;
       rows.push({ ...defaultsFor(table), ...structuredClone(values), id });
       return [{ insertId: id, affectedRows: 1 }];
@@ -82,7 +86,8 @@ beforeEach(() => {
   // A seeker who only ever signed in with an emailed six-digit code.
   tables.people = [{ id: 3, normalizedVerifiedEmail: "asha@gmail.com", suspended: false, reviewReason: null, sessionsValidAfter: now, createdAt: now, updatedAt: now }];
   tables.users = [{ id: 9, openId: "emailcode_asha@gmail.com", canonicalPersonId: 3, name: "asha", email: "asha@gmail.com", loginMethod: "email_code", role: "user", suspended: false, sessionsValidAfter: now, createdAt: now, updatedAt: now, lastSignedIn: now }];
-  tables.aliases = [{ id: 1, provider: "email_code", subject: "asha@gmail.com", openId: "emailcode_asha@gmail.com", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "asha@gmail.com", verifiedAt: now, createdAt: now }];
+  tables.aliases = [{ id: 1, provider: "email_code", subject: "asha@gmail.com", openId: "emailcode_asha@gmail.com", canonicalPersonId: 3, canonicalUserId: 9, normalizedVerifiedEmail: "asha@gmail.com", verifiedAt: now, createdAt: now, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null }];
+  tables.owners = [];
   tables.audits = [];
 });
 afterEach(() => vi.unstubAllEnvs());
