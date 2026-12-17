@@ -21111,7 +21111,7 @@
       "tier": 1,
       "lane": "circle-backend",
       "branch": "agent/queue/circle-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts",
