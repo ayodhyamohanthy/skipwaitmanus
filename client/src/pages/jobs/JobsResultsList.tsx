@@ -13,7 +13,7 @@ export function JobsResultsList({ jobs, selectedId, onSelect }: { jobs: JobsResu
     <ul aria-label="Job results" className="min-w-0 divide-y divide-g-hairline">
       {jobs.map(job => {
         const selected = selectedId === job.id;
-        return <li key={job.id} data-testid="goal-list-row" className={`relative flex min-h-16 w-full min-w-0 items-start gap-3 rounded-g-tile px-3 py-2.5 hover:bg-g-surface-hover${selected ? " bg-g-surface-selected" : ""}`}>
+        return <li key={job.id} data-testid="goal-list-row" className={`relative flex min-h-16 w-full min-w-0 items-start gap-3 rounded-g-tile px-3 py-2.5${selected ? " bg-g-surface-selected" : ""}`}>
           {selected ? <span aria-hidden="true" className="absolute top-3 bottom-3 left-0 w-0.5 rounded-r-[2px] bg-g-ink" /> : null}
           <span className="min-w-0 flex-1">
             <span id={`jobs-result-${job.id}`} className="block whitespace-normal text-g-label text-g-ink [overflow-wrap:anywhere]"><GoalJobTitleLink title={job.title} companyName={job.companyName} applyUrl={job.applyUrl} /></span>
