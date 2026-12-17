@@ -37,10 +37,15 @@ function attempt(overrides: Partial<DeviceAutoPromptAttemptInput> = {}) {
 afterEach(() => vi.restoreAllMocks());
 
 describe("D-510 device prompt audience", () => {
-  it("keeps the source-controlled release switch off and the quiet period at 14 days", () => {
-    expect(DEVICE_AUTO_PROMPT_ENABLED).toBe(false);
+  it("ships the source-controlled release switch on (D-538) and the quiet period at 14 days", () => {
+    expect(DEVICE_AUTO_PROMPT_ENABLED).toBe(true);
     expect(DEVICE_AUTO_PROMPT_QUIET_MS).toBe(14 * 86_400_000);
-    expect(attempt({ enabled: undefined })).toBe(false);
+    expect(attempt({ enabled: undefined })).toBe(true);
+  });
+
+  it("keeps the rollback path: the switch off never attempts a prompt", () => {
+    expect(attempt({ enabled: false })).toBe(false);
+    expect(attempt({ enabled: false, surface: "referrer" })).toBe(false);
   });
 
   it.each(["/", "/explore", "/explore/acme", "/jobs", "/about", "/sign-in"])("allows seeker browsing on %s", path => {
