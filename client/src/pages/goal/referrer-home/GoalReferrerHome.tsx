@@ -10,7 +10,9 @@ import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPrefer
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
+import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
 import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
+import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -292,6 +294,13 @@ export default function GoalReferrerHome() {
                 )}
               </section>
             </div>
+
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
+            {OPEN_TO_REFERRALS_ENABLED ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+              </div>
+            ) : null}
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
