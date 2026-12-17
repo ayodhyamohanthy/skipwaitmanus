@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { canonicalPeople, identityEmailOwners, profiles, referrerContinuityIntents, users, verifiedLoginAliases, workEmailOtpReceipts } from "../drizzle/schema";
+import { canonicalPeople, identityEmailOwners, profiles, referrerContinuityIntents, users, verifiedLoginAliases, webPushEvents, webPushSubscriptions, workEmailOtpReceipts } from "../drizzle/schema";
 import { continuityIntentSchema, type ContinuityIntent } from "../shared/referrerContinuity";
 import { createContinuityFixture } from "./referrerContinuityStore.testkit";
 import { encodeContinuityIntent } from "./referrerContinuityRows";
@@ -69,6 +69,13 @@ describe("employment transactional proof boundary", () => {
     await expect(transaction(tx => assertCurrentEmploymentTx(tx, { userId: 21, personId: 11, employmentVersion: 0, companyDomain: "new-company.com", now }))).rejects.toMatchObject({ code: "stale_employment" });
     await expect(transaction(tx => assertCurrentEmploymentTx(tx, { userId: 21, personId: 11, employmentVersion: 1, companyDomain: "old-company.com", now }))).rejects.toMatchObject({ code: "stale_employment" });
     await transaction(tx => assertCurrentEmploymentTx(tx, { userId: 21, personId: 11, employmentVersion: 1, companyDomain: "new-company.com", now }));
+  });
+  it("cancels active push bindings and pending push events atomically with the employment change", async () => {
+    fixture.seed(webPushSubscriptions, [{ id: "sub-1", canonicalPersonId: 11, recipientUserId: 21, sessionChainId: "chain", installationId: "install", endpointDigest: "a".repeat(64), encryptedEndpointEnvelope: "sealed", encryptionKeyFingerprint: "b".repeat(64), generation: 1, state: "active", consentVersion: 1, consentedAt: now, confirmedAt: now, expiresAt: new Date(now.getTime() + 1000), timeZone: "UTC", quietStartMinute: 1320, quietEndMinute: 480, createdAt: now, updatedAt: now }]);
+    fixture.seed(webPushEvents, [{ id: "event-1", canonicalPersonId: 11, canonicalUserId: 21, recipientUserId: 21, notificationId: 5, kind: "seeker_delivered", state: "pending", outcome: null, admittedAt: null, createdAt: now, expiresAt: new Date(now.getTime() + 60_000) }]);
+    await transaction(tx => commitEmploymentChangeTx(tx, context, { intentId, email, receipt }, handBack));
+    expect(fixture.rows(webPushSubscriptions)[0]).toMatchObject({ state: "revoked", generation: 2, encryptedEndpointEnvelope: null, encryptionKeyFingerprint: null });
+    expect(fixture.rows(webPushEvents)[0]).toMatchObject({ state: "suppressed", outcome: "suppressed", admittedAt: null });
   });
   it("limits starts from durable person-owned operations, not process counters", async () => {
     fixture.seed(referrerContinuityIntents, Array.from({ length: 5 }, (_, index) => ({ ...encodeContinuityIntent(proven()), intentId: `operation-${index}` })));
