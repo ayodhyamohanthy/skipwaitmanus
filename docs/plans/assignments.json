@@ -3064,8 +3064,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-fit-honest",
       "title": "'Referral fit: Strong' says only what it measures, plus a deterministic different-field warning",
