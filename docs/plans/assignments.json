@@ -6482,7 +6482,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-escape",
       "branch": "agent/queue/fix-main-20ab0012",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-551",
       "dependsOn": [],
       "owns": [
@@ -6490,7 +6490,7 @@
         "client/src/components/install/installBar.test.tsx",
         "docs/plans/FIX-red-main-install-bar-escape.md"
       ],
-      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass.",
+      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass. Done via PR #3050 (issue #3049, merge 5185fbe48): the same useLayoutEffect Escape-listener fix and an equivalent red-first MutationObserver test landed on main; PR #2984 closed superseded (D-567).",
       "epic": "ROADMAP"
     },
     {

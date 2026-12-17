@@ -18,3 +18,5 @@ Acceptance: required CI is green on the PR's exact commit, and main's CI is gree
 ## Status
 
 - FIX-red-main-install-bar-escape: in progress — Claude Code · db76 — 2026-12-17 — PR #2984 (`ae033084d`).
+
+- FIX-red-main-install-bar-escape: done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6 — 2026-12-18 — the same fix landed on main through [PR #3050](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3050) (issue #3049, merge `5185fbe48`): `useLayoutEffect` attaches the Escape listener in the commit that shows the bar, with an equivalent red-first MutationObserver test. PR #2984 was closed as superseded (D-567); no owner action was required.
