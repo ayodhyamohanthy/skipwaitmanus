@@ -8,9 +8,11 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { main } from "./prerender-public-pages";
+import { escapeHtml } from "./prerenderSeo";
 import { ENTRY_ROUTES, PUBLIC_ROUTES, publicRoute, type PublicRoute } from "../shared/publicRoutes";
 import { SITEMAP_STATIC_ROUTES } from "../shared/sitemap";
 import { renderStatusHtml } from "../functions/status";
+import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
 
 const SHELL = [
   "<!doctype html><html lang=\"en\"><head>",
@@ -98,6 +100,15 @@ describe("the 15 public URLs that served the home shell get their own plain HTML
         expect(html, `${home} links ${routePath}`).toContain(`href="${routePath}"`);
       }
     }
+  });
+
+  it("carries the largest answer the React page paints on /help and /safety, so mounting adds no later LCP", () => {
+    // A local slow-4G A/B (390x844) recorded a second LCP at about 7.7 s on these two pages
+    // when the mounted page painted its first answer, larger than anything in the snapshot.
+    const help = readFileSync(path.join(dist, fileFor("/help")), "utf8");
+    const safety = readFileSync(path.join(dist, fileFor("/safety")), "utf8");
+    expect(help).toContain(`<p>${escapeHtml(HELP_ANSWERS[0]!.answer)}</p>`);
+    expect(safety).toContain(`<p>${escapeHtml(SAFETY_ANSWERS[0]![1])}</p>`);
   });
 
   it("gives /status matching JSON-LD on its dynamic plain HTML", () => {

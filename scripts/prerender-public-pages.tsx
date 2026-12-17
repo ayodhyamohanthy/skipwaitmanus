@@ -32,6 +32,7 @@ import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { hreflangFor } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
+import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
 import { HI_GUIDES } from "../client/src/content/guidesHi";
 import { ES_GUIDES } from "../client/src/content/guidesEs";
 import { PT_BR_GUIDES } from "../client/src/content/guidesPtBr";
@@ -252,8 +253,10 @@ export function publicSnapshots(): PublicSnapshot[] {
     {
       // QUALITY-public-agent-read (D-528, D-443): the goal /help page's own
       // h1 ("Get help.") and answers, with its support button and policy links.
+      // Its first answer is the page's largest paint, so the snapshot carries it too
+      // (shared text, no drift) and the page does not record a later LCP on mount.
       route: "/help",
-      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><h2>${escapeHtml(HELP_ANSWERS[0].question)}</h2><p>${escapeHtml(HELP_ANSWERS[0].answer)}</p><p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
     },
     {
       // The goal /guidelines page renders through GoalPolicyPage, whose h1 is
@@ -265,7 +268,7 @@ export function publicSnapshots(): PublicSnapshot[] {
       // The goal /safety page's h1 and its answers: names and resumes stay
       // private until a referrer accepts, and a report is confidential.
       route: "/safety",
-      markup: `<main data-skipwait-snapshot="safety"><h1>Stay safe on SkipWait.</h1><p>Clear boundaries. No fine-print surprises. Explore freely. Share only when you're ready.</p><ul><li>Referrer names are not public. A name is revealed only to the seeker whose request that referrer has accepted.</li><li>Resumes stay private until a referrer accepts a request.</li><li>Work-email verification confirms ownership of an address on an approved company domain. It does not prove current employment or employer endorsement.</li><li>Referrers are never paid, and a referral, interview, offer or job is never guaranteed.</li><li>If someone asks you to pay, do not pay. <a href="/report">Report it</a> — it's confidential.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/report">Report or block</a> · <a href="/guidelines">Community guidelines</a> · <a href="/privacy">Privacy &amp; trust</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="safety"><h1>Stay safe on SkipWait.</h1><p>Clear boundaries. No fine-print surprises. Explore freely. Share only when you're ready.</p><h2>${escapeHtml(SAFETY_ANSWERS[0][0])}</h2><p>${escapeHtml(SAFETY_ANSWERS[0][1])}</p><ul><li>Referrer names are not public. A name is revealed only to the seeker whose request that referrer has accepted.</li><li>Resumes stay private until a referrer accepts a request.</li><li>Work-email verification confirms ownership of an address on an approved company domain. It does not prove current employment or employer endorsement.</li><li>Referrers are never paid, and a referral, interview, offer or job is never guaranteed.</li><li>If someone asks you to pay, do not pay. <a href="/report">Report it</a> — it's confidential.</li></ul><p><a href="/explore">Explore companies</a> · <a href="/report">Report or block</a> · <a href="/guidelines">Community guidelines</a> · <a href="/privacy">Privacy &amp; trust</a></p></main>`,
     },
     {
       // The goal /report page's h1, six reasons and three steps, with the
