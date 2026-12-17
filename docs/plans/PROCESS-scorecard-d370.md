@@ -39,6 +39,14 @@ On every run, a maintainer can distinguish a genuinely unregistered product merg
 
 The plain-text CLI distinguishes normal counts, zero results and unknowns, and states when a read fails, including offline. It prints no names or PR body data. No UI, device or location-specific behavior changes.
 
+## 6. Correction and replay (Dec 18, 2026)
+
+The CLI retired all three Tier 1 review lines and the review-lock reads (D-370). It counts bug branches by format without inferring historical issue eligibility. The live gate requires non-closing `Refs #<issue>` and rejects closing associations (see [the queue gate](../../scripts/queue-gate.mjs#L44-L58)). #2832 used `Refs #2823` but had a nonstandard branch.
+
+Correction to §1: #2748 repointed the `GROUP-provider` row in that very merge (`548d391c`). Looking only at today's registry missed the old branch; the merge's first parent still matched it. This was not a scope denial: `scope-check.mjs` always allows `docs/plans/assignments.json`, even outside declared `owns`.
+
+Replaying #2921's five PRs against registry `1900b7a7` and their first-parent diffs found **0 missing rows**, **3 numbered bug-fix branches** (#2824, #2851, #2893), **1 nonstandard bug branch** (#2832) and one notice: `Outside declared owns (notice): #2748 GROUP-provider: docs/plans/assignments.json`.
+
 ## Status
 
-- PROCESS-scorecard-d370: in progress — gpt-6.3-astra · 5cab — 2026-12-18 — branch agent/queue/process-scorecard-d370
+- PROCESS-scorecard-d370: done — [8e324b80e](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/8e324b80e7667df4148b1867ee782b0255fa605c) — gpt-6.3-astra · 5cab — 2026-12-18 — retired review metrics and corrected queue matching; 54/54 focused tests passed; required CI and PR merge pending.
