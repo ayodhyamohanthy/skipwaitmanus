@@ -1,6 +1,6 @@
 # PERF-requests-usable
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-requests-usable · **Synced to:** D-542 · **Refs:** #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-requests-usable · **Synced to:** D-543 · **Refs:** #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
 
 ## Why
 
@@ -58,5 +58,5 @@ first-paint waterfall `PERF-signed-in-route-preload` fixed for `/inbox` and `/re
 
 ## Status
 
-- 17 Dec 2026: registered by CEO review D-542 under D-200 as a docs-only carrier. Runtime, A/B
+- 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.

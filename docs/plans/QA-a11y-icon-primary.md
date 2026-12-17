@@ -1,6 +1,6 @@
 # QA-a11y-icon-primary
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** qa-a11y-icon-primary · **Synced to:** D-542 · **Refs:** #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** qa-a11y-icon-primary · **Synced to:** D-543 · **Refs:** #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
 
 ## Why
 
@@ -50,5 +50,5 @@ still be reported.
 
 ## Status
 
-- 17 Dec 2026: registered by CEO review D-542 under D-200 as a docs-only carrier. Script fix,
+- 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Script fix,
   tests and live QA closure remain unverified.

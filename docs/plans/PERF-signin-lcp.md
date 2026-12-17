@@ -1,6 +1,6 @@
 # PERF-signin-lcp
 
-**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-signin-lcp · **Synced to:** D-542 · **Refs:** #2664 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
+**Row:** ROADMAP · **Tier:** 2 · **Lane:** perf-signin-lcp · **Synced to:** D-543 · **Refs:** #2664 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409)
 
 ## Why
 
@@ -60,5 +60,5 @@ with the page's static Vite graph preloaded.
 
 ## Status
 
-- 17 Dec 2026: registered by CEO review D-542 under D-200 as a docs-only carrier. Runtime, A/B
+- 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.
