@@ -32,3 +32,13 @@ Script and docs only; no product, money, identity, privacy, sign-in, provider, m
 ## 4. Rating
 
 9/10: the CEO review's headline numbers stop counting 30 merges as missing a retired pass and 5 as untracked (four bug fixes and one existing row). Strongest counterargument: the scorecard already says its PR sample is one page (a floor) and its numbers are informational, and the review can read D-370 itself. The wording still misleads every weekly review that trusts the count.
+
+## 5. 10/10 precheck
+
+On every run, a maintainer can distinguish a genuinely unregistered product merge from a bug-fix branch or a path outside a registered row’s declared `owns`. If a row moved after the merge, report what was true at merge time or mark it unknown. Today’s queue cannot establish that CI failed or that independent review was required (D-370).
+
+The plain-text CLI distinguishes normal counts, zero results and unknowns, and states when a read fails, including offline. It prints no names or PR body data. No UI, device or location-specific behavior changes.
+
+## Status
+
+- PROCESS-scorecard-d370: in progress — gpt-6.3-astra · 5cab — 2026-12-18 — branch agent/queue/process-scorecard-d370
