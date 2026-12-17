@@ -12,6 +12,7 @@ import { REFERRER_STEP_UP_PURPOSE, type ReferrerStepUpPurpose } from "../shared/
 import * as db from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { captureServerError } from "./sentry";
+import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
 
 export type StepUpRevokedReason = "superseded" | "logout";
 export type StepUpRecord = {
@@ -75,18 +76,29 @@ export type StepUpProfile = { accountType?: string | null; workEmailDomain?: str
  * check reads the app clock, never MySQL NOW(), at one-second granularity for
  * the revocation stamp exactly as sdk.verifySession does.
  */
-export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: { userId: number; sessionKeyHash: string; account: StepUpAccount | undefined; profile: StepUpProfile; now: number }): boolean {
+export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: {
+  userId: number; sessionKeyHash: string; account: StepUpAccount | undefined; profile: StepUpProfile; now: number;
+  /** D-057 step 6: current employment through the guard. undefined = legacy/no guard; null = unreadable, fail closed. */
+  employment?: CurrentReferrerEmploymentSnapshot | null;
+}): boolean {
   if (!proof || !proof.verifiedAt || !proof.proofExpiresAt || proof.revokedAt) return false;
   if (proof.purpose !== REFERRER_STEP_UP_PURPOSE) return false;
   if (proof.userId !== context.userId || proof.sessionKeyHash !== context.sessionKeyHash) return false;
   if (proof.proofExpiresAt.getTime() <= context.now) return false;
-  const { account, profile } = context;
+  const { account, profile, employment } = context;
   if (!account || account.id !== context.userId || account.suspended) return false;
   const verifiedSecond = Math.floor(proof.verifiedAt.getTime() / 1000);
   if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > verifiedSecond) return false;
   if (!profile?.workEmailDomain || profile.workEmailDomain !== proof.workEmailDomain) return false;
   if (!isVerifiedEmployeeOfCompany(profile, proof.workEmailDomain)) return false;
   if (profile.workEmailVerifiedAt && profile.workEmailVerifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+  // A proof from an ended employment version (or issued for an ended work address) never acts for the current employer.
+  if (employment !== undefined) {
+    if (employment === null || employment.employment !== "verified" || employment.canonicalUserId !== context.userId
+      || employment.companyDomain !== proof.workEmailDomain || employment.workEmailFingerprint === null
+      || employment.workEmailFingerprint !== proof.emailFingerprint) return false;
+    if (employment.verifiedAt && employment.verifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+  }
   return true;
 }
 
