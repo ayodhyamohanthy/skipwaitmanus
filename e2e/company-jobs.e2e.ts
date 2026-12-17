@@ -37,6 +37,15 @@ test.beforeAll(async () => {
       name: "synthetic-company-jobs-preview",
       enforce: "pre",
       transform(code, id) {
+        if (id.split("?")[0].endsWith("/shared/companySeo.ts")) {
+          // This preview exercises the pre-SEO directory door (the rollback path); the
+          // released switch is on, so turn it off here only, like the jobs switch below.
+          const offSwitch = "export const COMPANY_SEO_ENABLED = false;";
+          const onSwitch = "export const COMPANY_SEO_ENABLED = true;";
+          if (code.includes(offSwitch)) return;
+          if (!code.includes(onSwitch)) throw new Error("Company SEO switch not found in shared/companySeo.ts for this legacy-door preview");
+          return { code: code.replace(onSwitch, offSwitch), map: null };
+        }
         if (!id.split("?")[0].endsWith("/pages/explore/companyJobsApi.ts")) return;
         // The preview always runs with the jobs list on. Since the D-394 release the shipped switch is already on;
         // before it, the preview turned it on here. Any other form of the switch is a contract change: fail loudly.

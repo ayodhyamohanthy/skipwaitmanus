@@ -34,8 +34,8 @@ const confirmed = { verified: true, provider: "greenhouse", headerTimestamp, mes
 
 // These are trusted-verifier contract fixtures, not cryptographic .eml verification.
 describe("ATS receipt provenance contracts", () => {
-  it("keeps the feature dark and distinguishes a report from receipt confirmation", () => {
-    expect(ATS_RECEIPT_PROOF_ENABLED).toBe(false);
+  it("is released (false is the rollback) and distinguishes a report from receipt confirmation", () => {
+    expect(ATS_RECEIPT_PROOF_ENABLED).toBe(true);
     expect(ATS_REFERRAL_PROOF_COPY).toEqual({
       reported_by_referrer: "Reported submitted by referrer",
       confirmed_from_ats_receipt: "Confirmed from ATS referral receipt",
