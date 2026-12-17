@@ -38,6 +38,7 @@ import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { CompanyOutcomesLine } from "@/components/outcomes/CompanyOutcomesLine";
 import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
@@ -245,6 +246,7 @@ function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompan
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
         {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
+        {openingOnly ? null : <CompanyOutcomesLine slug={company.slug} companyName={company.name} />}
 
         {openingOnly ? null : <Responsiveness slug={company.slug} />}
         <CompanyOpenings

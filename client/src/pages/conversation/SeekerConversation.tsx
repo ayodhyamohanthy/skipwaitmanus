@@ -16,6 +16,7 @@ import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCop
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
 import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
@@ -224,6 +225,8 @@ export function SeekerConversation(props: Props) {
             </form>
           ) : null}
         </div>
+
+        {isAccepted(request) ? <OutcomePanel key={request.id} requestId={request.id} viewer="seeker" companyName={company} /> : null}
 
         <p className="mt-6 border-t border-g-hairline pt-4 text-pretty text-g-meta text-g-ink-2">{HONESTY}</p>
         <p className="mt-2 text-pretty text-g-meta text-g-ink-3">
