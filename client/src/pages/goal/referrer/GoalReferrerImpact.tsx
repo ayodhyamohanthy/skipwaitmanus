@@ -13,6 +13,7 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerRecordSections } from "@/components/referrer-record/ReferrerRecordSections";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
@@ -36,8 +37,8 @@ function Stat({ value, label }: { value: number; label: string }) {
 function Frame({ screen, children }: { screen: string; children: React.ReactNode }) {
   return (
     <main data-skipwait-screen={screen} className="page-content bg-g-canvas font-g-sans text-g-ink">
-      <Kicker>REFERRER WORKSPACE</Kicker>
-      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">Open doors. On your terms.</h1>
+      <Kicker>REFERRAL DESK</Kicker>
+      <h1 className="mt-3 text-[32px] font-semibold leading-[1.05] tracking-[-0.03em]">{REFERRAL_DESK_PITCH}</h1>
       <div className="mt-5"><GoalWorkspaceNav /></div>
       <div className="mt-6 max-w-[640px]">{children}</div>
     </main>

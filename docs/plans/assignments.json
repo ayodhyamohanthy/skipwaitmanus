@@ -2173,8 +2173,8 @@
       "tier": 1,
       "lane": "auth-device-referrer-release",
       "branch": "agent/queue/device-signin-referrer-passkeys-release-complete",
-      "status": "todo",
-      "syncedTo": "D-555",
+      "status": "done",
+      "syncedTo": "D-566",
       "dependsOn": [
         "DEVICE-SIGNIN-referrer-passkeys",
         "QA-device-cloud"
@@ -2205,9 +2205,10 @@
         "client/src/pages/referrerSetup.test.tsx",
         "client/src/pages/verifyGoal.test.tsx",
         "client/src/components/referrerPrivacyCopy.test.tsx",
-        "client/src/pages/referrerHomeGoal.test.tsx"
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "e2e/referrer-width.e2e.ts"
       ],
-      "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2636 merged from its branch without the flip; REFERRER_PASSKEY_SIGNIN_ENABLED is still false on main. Fresh carrier: flip REFERRER_PASSKEY_SIGNIN_ENABLED = true after the work-email-OTP-only enrollment, 30-day freshness and loginRule pins proof; rollback false."
+      "note": "D-475 (5), D-555. REFERRER_PASSKEY_SIGNIN_ENABLED = true in shared/referrerPasskeys.ts (rollback false); work-email-OTP-only enrollment, 30-day freshness/renewal and loginRule pins proven by 463 focused tests and a real-server virtual-authenticator journey at 1280/390; captures design/goal-ui/captures/referrer-passkeys/README.md. Sentry watch follows flip (D-497); live check pending deploy."
     },
     {
       "id": "AUDIT-referrer-code-help",
@@ -21379,8 +21380,8 @@
       "tier": 1,
       "lane": "circle-release",
       "branch": "agent/queue/circle-release",
-      "status": "todo",
-      "syncedTo": "D-552",
+      "status": "done",
+      "syncedTo": "D-565",
       "dependsOn": [
         "CIRCLE-backend",
         "CIRCLE-ui"
@@ -21392,7 +21393,17 @@
         "design/goal-ui/captures/referral-circles/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "server/referralCirclesStore.ts",
+        "server/referralCircles.test.ts",
+        "client/src/pages/goal/circles/GoalCircles.tsx",
+        "client/src/pages/goal/circles/circlesGoal.test.tsx",
+        "e2e/referral-circles.e2e.ts",
+        "docs/DECISIONS.md",
+        "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "e2e/company-jobs.e2e.ts",
+        "e2e/reasons-coach.e2e.ts"
       ],
       "note": "D-476 (2)(c). Flips REFERRAL_CIRCLES_ENABLED = true after composed privacy & cross-user tests, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "priority": "P1",
@@ -23953,8 +23964,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
-      "syncedTo": "D-553",
-      "status": "todo",
+      "syncedTo": "D-566",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [],
       "priority": "P1",
@@ -23971,7 +23982,7 @@
         "docs/plans/DESK-strategy.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Copy only, inside D-323 positioning and D-153 writing rules: no payout, no employer endorsement, no promise of a yes; legal text untouched; founder outreach script in GROWTH_STRATEGY leads with the desk pitch."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Copy only, inside D-323 positioning and D-153 writing rules: no payout, no employer endorsement, no promise of a yes; legal text untouched; founder outreach script in GROWTH_STRATEGY leads with the desk pitch. Built by DeepSeek V4.1 Flash · b574 (2026-12-18): one shared REFERRAL_DESK_PITCH in shared/referralDesk.ts leads /refer (h1; policy question, five points and sign-in unchanged), /referrer and /referrer/impact h1, referrer home and setup goal line, the DM kit heading and the docs/GROWTH_STRATEGY.md founder outreach hook; pinned by shared/referralDesk.test.ts and surface tests; required CI and live check follow."
     },
     {
       "row": "ROADMAP",
@@ -24227,7 +24238,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-558",
+      "syncedTo": "D-566",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24246,9 +24257,10 @@
         "shared/outcomeCapture.ts",
         "client/src/components/outcome-capture/",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547)."
+      "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547). D-200 owns widening (Dec 18): docs/plans/GOAL_UI_COVERAGE.md added because D-167 §6.3 requires a catalogue line for every new component under client/src/components/ in the same pull request."
     }
   ]
 }

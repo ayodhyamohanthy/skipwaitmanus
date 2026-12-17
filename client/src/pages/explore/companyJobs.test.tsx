@@ -71,7 +71,10 @@ function stubCatalog(body: CompanyJobsResponse = catalog, onJobs?: (url: URL) =>
     if (path === "/api/companies/example-works") return response({ company });
     throw new Error(`Unexpected request ${path}`);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // WARM-first-routing's circle coverage reads /api/circles on the company page while Referral Circles is on
+  // (D-553). It is not a catalog read: answer it "not found" (no circles) outside the counted catalog mock.
+  vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+    String(input) === "/api/circles" ? Promise.resolve(new Response(null, { status: 404 })) : fetchMock(input));
   return fetchMock;
 }
 function mount(ui: React.ReactElement) {

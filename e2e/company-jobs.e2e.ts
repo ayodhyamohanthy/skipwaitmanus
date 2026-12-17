@@ -97,6 +97,9 @@ for (const width of [1280, 390]) {
       // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
       if (url.pathname === "/api/locations/default") return json({ place: null });
       if (url.pathname === "/api/careers-site") return json({ company: { name: COMPANY.name, domain: COMPANY.domains[0] ?? "example.com" }, careersUrl: null, checkedAt: null });
+      // CIRCLE-release (D-565): WARM-first-routing's circle coverage reads the visitor's circles; signed out, the
+      // server answers 401 and the page shows no circle line.
+      if (url.pathname === "/api/circles" && request.method() === "GET") return json({ error: "Sign in to see your circles." }, 401);
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });
