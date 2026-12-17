@@ -2653,7 +2653,21 @@
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
         "scripts/prerender-public-pages.tsx",
-        "docs/plans/GAPS-dec9.md"
+        "docs/plans/GAPS-dec9.md",
+        "functions/_middleware.ts",
+        "shared/statusPage.ts",
+        "shared/landingContent.ts",
+        "shared/landingContentEs.ts",
+        "shared/landingContentPtBr.ts",
+        "client/src/components/goal/GoalStaticFrame.tsx",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/watchdogCore.test.ts",
+        "scripts/statusPage.test.ts",
+        "scripts/statusPageFunction.test.ts",
+        "client/src/pages/status.test.tsx",
+        "wrangler.toml",
+        ".github/workflows/deploy-pages.yml",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Packet B10. Reproduce first, then fix.",
       "epic": "GAPS-dec9"
