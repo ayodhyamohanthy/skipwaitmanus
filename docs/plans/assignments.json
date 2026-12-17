@@ -20139,7 +20139,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-528",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "PROCESS-ten-gate",
