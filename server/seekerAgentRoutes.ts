@@ -91,7 +91,8 @@ export type SeekerAgentRouteDeps = {
    * switch means off, never a thrown route. `server/_core/index.ts` wires the real environment flag.
    */
   autoSendEnabled?: () => boolean;
-  allowedUserIds: () => ReadonlySet<number>;
+  /** D-444: one allow-list predicate for the switch+allow-all convention (never a plan). */
+  allowedUser: (userId: number) => boolean;
   resolveIdentity: (req: Request) => Promise<{ account: { id: number } } | undefined>;
   store: SeekerAgentStore;
   /** Live company directory (public view only). */
@@ -201,7 +202,7 @@ async function authenticateAgent(req: Request, deps: SeekerAgentRouteDeps, nowMs
   if (!AGENT_KEY_PATTERN.test(key)) return { ok: false, status: 401, error: AGENT_ERROR.badKey };
   const grant = await deps.store.findGrantByKeyHash(hashKey(key));
   if (!grant) return { ok: false, status: 401, error: AGENT_ERROR.badKey };
-  if (!deps.allowedUserIds().has(grant.userId)) return { ok: false, status: 404, error: "Not found" };
+  if (!deps.allowedUser(grant.userId)) return { ok: false, status: 404, error: "Not found" };
   if (grant.revokedAt) return { ok: false, status: 401, error: AGENT_ERROR.revoked, grant };
   if (grant.expiresAt.getTime() <= nowMs) return { ok: false, status: 401, error: AGENT_ERROR.expired, grant };
   if (await deps.store.isPaused(grant.userId)) return { ok: false, status: 403, error: AGENT_ERROR.paused, grant };
@@ -466,14 +467,14 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     const identity = await deps.resolveIdentity(req);
     if (!identity) return noStore(res).status(401).json({ error: "Sign in to continue" });
     return noStore(res).json(seekerAgentAccessSchema.parse({
-      available: deps.enabled() && deps.allowedUserIds().has(identity.account.id),
+      available: deps.enabled() && deps.allowedUser(identity.account.id),
     }));
   });
 
   const seekerGuard = async (req: Request, res: Response): Promise<number | undefined> => {
     const identity = await deps.resolveIdentity(req);
     if (!identity) { noStore(res).status(401).json({ error: "Sign in to continue" }); return undefined; }
-    if (!deps.allowedUserIds().has(identity.account.id)) { noStore(res).status(404).json({ error: "Not found" }); return undefined; }
+    if (!deps.allowedUser(identity.account.id)) { noStore(res).status(404).json({ error: "Not found" }); return undefined; }
     return identity.account.id;
   };
 

@@ -29,7 +29,7 @@ Raw results: `design/goal-ui/captures/board-discovery/local-proof.json`, `proof-
 
 ## Honest scores for the affected seeker surface
 
-Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8. Intent: the URL query opens in the search box and the results page answers it. Win: 4 discovered roles in about 0.9 s with real Apply and Request steps. Trust: "Request now · goes to <Company> employees as they join", honest `none` referrer presence, employer careers Apply URL, no-proof/unavailable boards admit nothing. Return: the saved-search alert control is dark (`ALERTS_DIGEST_ENABLED = false`), so no live return hook.
+Gauge: intent 2 · win 2 · trust 2 · return 1 = 7/8. Intent: the URL query opens in the search box and the results page answers it. Win: 4 discovered roles in about 0.9 s with real Apply and Request steps. Trust: "Request now · goes to <Company> employees as they join", honest `none` referrer presence, employer careers Apply URL, no-proof/unavailable boards admit nothing. Return: the saved-search alert control is now released (`ALERTS_DIGEST_ENABLED = true`, `ALERTS-referrer-joins`), so a seeker can save a job-title search and return on a real match.
 Agent: read 1 · act 2 = 3/4. Read: `GET /api/jobs/results` answers 200, is documented in `llms.txt` and allowed in `robots.txt`, and `/jobs` serves prerendered title/description HTML, but the live rows are client-fetched and not in the HTML. Act: every control is operable by role and accessible name in Playwright and the request journey saves its draft to `/start`.
 
 ## Rollback
