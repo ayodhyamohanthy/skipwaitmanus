@@ -6393,6 +6393,28 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "P0-2835-gsi-logger-line",
+      "title": "Incident #2835 follow-up: the release smoke reads Google’s own [GSI_LOGGER] log of the same FedCM no-account rejection as a page error",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-gsi-logger-line.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-gsi-logger-line",
+      "status": "todo",
+      "syncedTo": "D-546",
+      "dependsOn": [
+        "P0-2835-fedcm-console"
+      ],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/P0-2835-gsi-logger-line.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-gsi-logger-line.md (checked through D-546). release-verify runs 50065407086 (#2892) and 50070592871 (#2896) also fail /share and /components on \"[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.\", Google’s library logging the same no-account rejection that P0-2835-fedcm-console (#2913) allows. Verification-only: allow that exact line only on a page that also logged the exact Provider line, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
