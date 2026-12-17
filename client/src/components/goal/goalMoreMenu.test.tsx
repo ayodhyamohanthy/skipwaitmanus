@@ -45,6 +45,17 @@ describe("GoalMoreMenu (W0)", () => {
     expect(screen.queryByRole("menu")).toBeNull();
   });
 
+  it("adds the permanent Turn on notifications entry to the phone menu only (D-489)", () => {
+    render(<GoalMoreMenu variant="bar" feedbackEnabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    const entry = screen.getByRole("menuitem", { name: "Turn on notifications" });
+    expect(entry.getAttribute("href")).toBe("/settings?section=notifications");
+    cleanup();
+    render(<GoalMoreMenu variant="rail" feedbackEnabled={false} />);
+    fireEvent.click(screen.getByRole("button", { name: "More" }));
+    expect(screen.queryByRole("menuitem", { name: "Turn on notifications" })).toBeNull();
+  });
+
   it("reveals Give Feedback item only when feedbackEnabled is true", () => {
     render(<GoalMoreMenu variant="rail" feedbackEnabled />);
     fireEvent.click(screen.getByRole("button", { name: "More" }));
