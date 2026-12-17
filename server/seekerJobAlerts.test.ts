@@ -19,7 +19,7 @@ import {
 } from "../shared/seekerJobAlerts";
 import { createInMemoryDrizzle, type Row, type Seed } from "./inMemoryDrizzle.testkit";
 import { createSeekerJobAlertsStore, SEEKER_JOB_ALERT_REQUEST_ACTION, SeekerJobAlertsStoreError } from "./seekerJobAlertsStore";
-import { createSeekerJobAlertsFeatureGate, isSeekerJobAlertsPath, registerSeekerJobAlertsRoutes } from "./seekerJobAlertsRoutes";
+import { createSeekerJobAlertsFeatureGate, createSeekerJobAlertsRateLimiter, isSeekerJobAlertsPath, registerSeekerJobAlertsRoutes, type SeekerJobAlertsRateLimiter } from "./seekerJobAlertsRoutes";
 import {
   buildDigestEmailMessage, classifyDelivery, createSeekerAlertsDigestSweep, DIGEST_LEASE_MS,
   domainsOverlap, type DigestEmailInput,
@@ -416,7 +416,7 @@ function routeHarness(routes: Array<{ method: string; path: string; handler: Han
   return call;
 }
 
-function routeFixture(limit: number | null = 3, seed: Seed = storeSeed) {
+function routeFixture(limit: number | null = 3, seed: Seed = storeSeed, rateLimiter?: SeekerJobAlertsRateLimiter) {
   const f = storeFixture(seed, limit);
   let identity: { account: { id: number } } | undefined = { account: { id: 1 } };
   const routes: Array<{ method: string; path: string; handler: Handler }> = [];
@@ -434,6 +434,7 @@ function routeFixture(limit: number | null = 3, seed: Seed = storeSeed) {
     secret: () => SECRET,
     now: () => NOW,
     recordActivity: async input => { activities.push(input as Record<string, unknown>); },
+    ...(rateLimiter ? { rateLimiter } : {}),
   });
   return { ...f, call: routeHarness(routes), setIdentity: (next: { account: { id: number } } | undefined) => { identity = next; }, activities };
 }
@@ -568,6 +569,30 @@ describe("seeker job alerts routes", () => {
     expect((await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token: wrongSecret } })).statusCode).toBe(400);
     const future = await signSeekerAlertUnsubscribeToken(SECRET, { ...payload, issuedAt: "2026-12-18T00:00:00.000Z" });
     expect((await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token: future } })).statusCode).toBe(400);
+  });
+
+  it("rate-limits unauthenticated unsubscribe requests per IP with 429 and Retry-After", async () => {
+    let clock = NOW;
+    const limiter = createSeekerJobAlertsRateLimiter({ limit: 2, windowMs: 60_000, now: () => clock });
+    expect(limiter.check("1.1.1.1").allowed).toBe(true);
+    expect(limiter.check("1.1.1.1").allowed).toBe(true);
+    expect(limiter.check("1.1.1.1")).toEqual({ allowed: false, retryAfterSeconds: 60 });
+    expect(limiter.check("2.2.2.2").allowed).toBe(true);
+    clock += 61_000;
+    expect(limiter.check("1.1.1.1").allowed).toBe(true);
+
+    const f = routeFixture(3, storeSeed, createSeekerJobAlertsRateLimiter({ limit: 1, windowMs: 60_000, now: () => NOW }));
+    const token = await signSeekerAlertUnsubscribeToken(SECRET, { canonicalPersonId: 10, scope: "all", issuedAt: "2026-12-17T09:00:00.000Z" });
+    expect((await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } })).statusCode).toBe(200);
+    const post = await f.call("POST", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } });
+    expect(post.statusCode).toBe(429);
+    expect(post.headers["retry-after"]).toBe("60");
+    expect(post.headers["referrer-policy"]).toBe("no-referrer");
+    expect(post.body).toEqual({ error: "Too many requests. Try again in a moment." });
+    const get = await f.call("GET", SEEKER_ALERT_UNSUBSCRIBE_PATH, { query: { token } });
+    expect(get.statusCode).toBe(429);
+    expect(get.headers["retry-after"]).toBe("60");
+    expect(String(get.body)).toContain("Too many requests.");
   });
 });
 

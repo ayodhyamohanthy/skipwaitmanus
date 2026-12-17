@@ -22,6 +22,51 @@ const UNSUBSCRIBE_ROUTE = new RegExp(`^${SEEKER_ALERT_UNSUBSCRIBE_PATH.replace(/
 
 const OFFLINE_ERROR = "Saved job alerts are not available.";
 const DELETE_PATH_SUFFIX = "/:id";
+export const UNSUBSCRIBE_RATE_LIMIT_PER_MINUTE = 60;
+export const UNSUBSCRIBE_RATE_LIMIT_MAX_ENTRIES = 5_000;
+
+export type SeekerJobAlertsRateLimiter = {
+  check(ip: string): { allowed: boolean; retryAfterSeconds?: number };
+};
+
+/** Bounded transient per-IP rail for the unauthenticated unsubscribe route: 60/minute, 5,000 clients, no stored IP. */
+export function createSeekerJobAlertsRateLimiter(options: {
+  limit?: number; windowMs?: number; maxEntries?: number; now?: () => number;
+} = {}): SeekerJobAlertsRateLimiter {
+  const limit = options.limit ?? UNSUBSCRIBE_RATE_LIMIT_PER_MINUTE;
+  const windowMs = options.windowMs ?? 60_000;
+  const maxEntries = options.maxEntries ?? UNSUBSCRIBE_RATE_LIMIT_MAX_ENTRIES;
+  const now = options.now ?? Date.now;
+  const hits = new Map<string, { start: number; count: number }>();
+  let calls = 0;
+  return {
+    check(ip) {
+      const at = now();
+      if (++calls % 100 === 0 || hits.size >= maxEntries) {
+        hits.forEach((hit, key) => { if (at - hit.start >= windowMs) hits.delete(key); });
+        while (hits.size > maxEntries) {
+          const oldest = hits.keys().next().value;
+          if (oldest === undefined) break;
+          hits.delete(oldest);
+        }
+      }
+      const key = ip.trim() || "unidentified";
+      const hit = hits.get(key);
+      if (hit && at - hit.start < windowMs && hit.count >= limit) {
+        return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((hit.start + windowMs - at) / 1_000)) };
+      }
+      if (!hit && hits.size >= maxEntries) {
+        return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(windowMs / 1_000)) };
+      }
+      hits.set(key, !hit || at - hit.start >= windowMs ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
+      return { allowed: true };
+    },
+  };
+}
+
+function ipOf(req: Request): string {
+  return req.ip || req.socket?.remoteAddress || "unidentified";
+}
 
 function privateNoStore(res: Response): void {
   res.set("Cache-Control", "private, no-store");
@@ -80,6 +125,7 @@ export type SeekerJobAlertsRouteDeps = {
   secret?: () => string;
   now?: () => number;
   recordActivity?: (input: SeekerJobAlertsActivity) => Promise<void>;
+  rateLimiter?: SeekerJobAlertsRateLimiter;
 };
 
 function parseSearchId(raw: unknown): number | undefined {
@@ -92,6 +138,7 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
   const storeOf = async (): Promise<SeekerJobAlertsStore> => (deps.store ? await deps.store() : await getSeekerJobAlertsStore());
   const secretOf = deps.secret ?? (() => process.env.JWT_SECRET ?? "");
   const nowOf = deps.now ?? Date.now;
+  const limiter = deps.rateLimiter ?? createSeekerJobAlertsRateLimiter();
   const record = (input: SeekerJobAlertsActivity) => { void deps.recordActivity?.(input)?.catch?.(() => undefined); };
 
   function unavailable(res: Response, error: unknown, route: string, fallback: string): Response {
@@ -167,6 +214,15 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
 
   async function handleUnsubscribe(req: Request, res: Response, method: "GET" | "POST"): Promise<Response> {
     tokenHeaders(res);
+    const limit = limiter.check(ipOf(req));
+    if (!limit.allowed) {
+      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
+      if (method === "GET") {
+        return res.status(429).type("html").send(unsubscribePage("Too many requests", "Too many requests.",
+          "Wait a moment, then try this unsubscribe link again."));
+      }
+      return res.status(429).json({ error: "Too many requests. Try again in a moment." });
+    }
     const rawToken = req.query.token;
     const token = typeof rawToken === "string" ? rawToken : "";
     const now = nowOf();
