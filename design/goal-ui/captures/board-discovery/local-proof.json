@@ -1,0 +1,162 @@
+{
+  "scope": "Local real server + guarded MySQL 8.0.46 scratch database seeded through the released discovery pipeline (fictional companies acorn/birch/cedar-fixture.dev); no provider call during the journey.",
+  "viewports": [
+    {
+      "width": 1280,
+      "firstWinMs": 916,
+      "overflow": 0,
+      "pageErrors": [],
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "company",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": true
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "offline",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "loading",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        }
+      ]
+    },
+    {
+      "width": 390,
+      "firstWinMs": 909,
+      "overflow": 0,
+      "pageErrors": [],
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "company",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": true
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "offline",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "loading",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        }
+      ]
+    },
+    {
+      "width": 320,
+      "firstWinMs": 903,
+      "overflow": 0,
+      "pageErrors": [],
+      "accessibility": [
+        {
+          "state": "results",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "detail",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "company",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": true
+        },
+        {
+          "state": "empty",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "error",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "offline",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        },
+        {
+          "state": "loading",
+          "serious": [],
+          "other": [],
+          "fixedOverlaysHidden": false
+        }
+      ]
+    }
+  ],
+  "language": {
+    "requested": "es",
+    "documentLang": "en",
+    "pageErrors": [],
+    "note": "jobs results copy stays English; landing pages and language picker carry the reviewed es/pt translations"
+  },
+  "checkedAt": "2026-12-16T19:29:04.918Z"
+}

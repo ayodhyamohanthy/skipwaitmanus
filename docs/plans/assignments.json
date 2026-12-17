@@ -1869,8 +1869,8 @@
       "tier": 2,
       "lane": "search-board-discovery-release",
       "branch": "agent/queue/search-board-discovery-release",
-      "status": "todo",
-      "syncedTo": "D-504",
+      "status": "done",
+      "syncedTo": "D-536",
       "dependsOn": [
         "SEARCH-board-discovery",
         "SEARCH-board-discovery-runtime",
@@ -1892,7 +1892,7 @@
         "AGENTS.md",
         "docs/BUGFREE_GATE.md"
       ],
-      "note": "Shared boardDiscovery.ts is switch-only; BUGFREE_GATE is evidence-only. No flip before verified production SQL, child outputs, accepted permitted source and composed DB/sandbox evidence, exact protected CI and existing canonical API/web identity/readiness checks. Prove signed-in title/company to Apply/request at 1280/390/320 plus keyboard/screen-reader, language and slow/error/offline honesty, then a scoped 24-hour watch. Wikidata enumeration remains explicitly unavailable/unverified: no disallowed API or global/full D-465 completion claim. No forced JOBS_INDEX_ENABLED/CAREERS_SITE_ENABLED activation; if off, prove sandbox composition without declaring live indexing. Rollback false preserves candidates/month cursor/consumed budget/cooldown. No runtime or release proof from this registration. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "Shared boardDiscovery.ts is switch-only; BUGFREE_GATE is evidence-only. No flip before verified production SQL, child outputs, accepted permitted source and composed DB/sandbox evidence, exact protected CI and existing canonical API/web identity/readiness checks. Prove signed-in title/company to Apply/request at 1280/390/320 plus keyboard/screen-reader, language and slow/error/offline honesty, then a scoped 24-hour watch. Wikidata enumeration remains explicitly unavailable/unverified: no disallowed API or global/full D-465 completion claim. No forced JOBS_INDEX_ENABLED/CAREERS_SITE_ENABLED activation; if off, prove sandbox composition without declaring live indexing. Rollback false preserves candidates/month cursor/consumed budget/cooldown. No runtime or release proof from this registration. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): BOARD_DISCOVERY_ENABLED = true with false rollback; evidence in docs/qa/board-discovery.md and design/goal-ui/captures/board-discovery/ (focused 314/314, composed MySQL e2e 4/4, signed-in 1280/390/320 proof); Wikidata stays unavailable; canonical live check and 24 h Sentry monitoring follow the deploy."
     },
     {
       "row": "ROADMAP",
