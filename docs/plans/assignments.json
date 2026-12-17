@@ -23631,6 +23631,31 @@
         "docs/plans/REFER-context-copy.md"
       ],
       "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context."
+    },
+    {
+      "id": "REL-release-verify-settle",
+      "title": "Release verify runs on the settled live release instead of skipping every run while main is busy, so open 'Release not verified' incidents close and light 7 can go green",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-release-verify-settle.md",
+      "tier": 2,
+      "lane": "rel-release-verify-settle",
+      "branch": "agent/queue/rel-release-verify-settle",
+      "status": "todo",
+      "syncedTo": "D-551",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-release-verify-settle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-551. Eleven consecutive automatic release-verify runs (50083624645 through 50106027412) from 15:04:58 to 16:50:31 UTC on 17 Dec were superseded while Deploy Web runs overlapped; the only verify runs after 14:41 were manual dispatches that failed (sitemap timeout, now P0-2835-sitemap-scan; /settings timeout), and no verify run was created after Deploy Web 50102551476 completed at 16:52:21 through 17:02 UTC. Five 'Release not verified' incidents (#2835, #2892, #2896, #2925, #2967) stayed open, light 7 stayed red and auto-land held runtime landings (D-212, D-520 (5)). Keep D-240's never-smoke-a-moving-site and failed/partial-deploy semantics; make a verification eventually run on the settled live SHAs (bounded settle wait in release-verify.yml, or a D-388/D-541-style catch-up), set release/verified and close incidents only on a pass; visible failure, no raised smoke timeout, no production write, no new secret or dependency.",
+      "epic": "ROADMAP"
     }
   ]
 }
