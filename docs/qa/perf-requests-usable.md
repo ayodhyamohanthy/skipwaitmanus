@@ -16,8 +16,8 @@ and 54.1 KB of CSS. The largest row is the `MyRequests` chunk itself at 5.1 KB.
 ## How it was measured
 
 `design/goal-ui/captures/perf-requests-usable/capture.mjs` runs one production build (`pnpm build`
-on commit `71cefb0e2` with a clean diff; manifest `01711739…`) and serves it two ways in alternating
-fresh browsers, with Brotli-5 assets like the CDN:
+on merged head `de807b2b0` with a clean diff; manifest `89121f41…`) and serves it two ways in
+alternating fresh browsers, with Brotli-5 assets like the CDN:
 
 - **landing**: `/requests` answered with `index.html`, as Pages served it before this change;
 - **shell**: `/requests` answered with `requests.html`, as Pages serves a route's own file now.
@@ -31,29 +31,29 @@ The signed-in seeker fixture is synthetic: `auth.me` returns Ada Byron (user 404
 `/api/company-referrals/mine` returns one open pending request (Product Designer at Acme, id 4201)
 with the Free plan's slots (open 1 of 3). Every API read answers after 200 ms (plus the throttle's
 150 ms latency, about 350 ms per round trip), calibrated so the landing arm's local LCP
-(4108–4168 ms) matches live QA #2665 (4096–4220 ms). The LCP element at 390 in both arms is the
+(4100–4132 ms) matches live QA #2665 (4096–4220 ms). The LCP element at 390 in both arms is the
 Skippy paragraph ("Get help from Skippy…").
 
 ## Results (390 × 844, four pairs)
 
 | Measure | landing | shell | Change |
 | --- | --- | --- | --- |
-| LCP (ms) | 4116, 4108, 4164, 4168 (mean 4139) | 3620, 3568, 3592, 3668 (mean 3612) | −527 ms (−13%) |
-| Commit usable (ms) | 3896, 3893, 3954, 3962 (mean 3926) | 3399, 3342, 3398, 3435 (mean 3394) | −532 ms (−14%) |
+| LCP (ms) | 4100, 4108, 4100, 4132 (mean 4110) | 3576, 3536, 3544, 3604 (mean 3565) | −545 ms (−13%) |
+| Commit usable (ms) | 3885, 3885, 3892, 3926 (mean 3897) | 3374, 3331, 3321, 3400 (mean 3357) | −540 ms (−14%) |
 
 - Every pair improved in both measures; all four shell samples are GREEN (landing 0/4: LCP over
   4000 ms, reproducing #2665).
 - Request waterfall, first shell sample against the first landing sample:
-  - **MyRequests chunk** (`/assets/MyRequests-Wun5Sbmz.js`): starts at 192 ms, with the HTML, and
-    finishes at 528 ms; in landing it starts at 2810 ms, after the entry finishes at 2635 ms, and
-    finishes at 3094 ms (about 2.6 s later).
-  - **Entry** (`/assets/index-LQhc5tC-.js`): 192–2447 ms in shell against 176–2635 ms in landing.
-  - **Data**: `auth.me` 2718–2953 ms, `/api/company-referrals/mine` 2995–3364 ms and
-    `/api/skippie/access` 3401–3611 ms in shell; 2857–3559, 3589–3829 and 3894–4098 ms in landing.
+  - **MyRequests chunk** (`/assets/MyRequests-DKx9Acbq.js`): starts at 176 ms, with the HTML, and
+    finishes at 506 ms; in landing it starts at 2803 ms, after the entry finishes at 2635 ms, and
+    finishes at 3086 ms (about 2.6 s later).
+  - **Entry** (`/assets/index-DaDS-TbI.js`): 175–2417 ms in shell against 174–2635 ms in landing.
+  - **Data**: `auth.me` 2655–2891 ms, `/api/company-referrals/mine` 2927–3311 ms and
+    `/api/skippie/access` 3347–3558 ms in shell; 2852–3551, 3577–3820 and 3882–4091 ms in landing.
 - Content and actions are identical at 390 and 1280: same body text, same single primary action
   "View request" → `/conversation/4201`, no horizontal overflow, no page errors, no write requests
-  (`contentParity`: 390 true, 1280 true). The 1280 pair also improved: LCP 3636 → 3136 ms,
-  commit usable 4048 → 3373 ms.
+  (`contentParity`: 390 true, 1280 true). The 1280 pair also improved: LCP 3596 → 3112 ms,
+  commit usable 4028 → 3359 ms.
 - Captures: [landing 390](../../design/goal-ui/captures/perf-requests-usable/requests-landing-390.png),
   [shell 390](../../design/goal-ui/captures/perf-requests-usable/requests-shell-390.png),
   [landing 1280](../../design/goal-ui/captures/perf-requests-usable/requests-landing-1280.png),
