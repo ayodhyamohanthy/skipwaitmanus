@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { similarCompaniesQuerySchema, similarCompaniesResponseSchema } from "./similarCompanies";
+import { MEANWHILE_ENABLED, SIMILAR_COMPANY_LIMIT, SIMILAR_JOB_LIMIT, similarCompaniesQuerySchema, similarCompaniesResponseSchema } from "./similarCompanies";
 
 const company = {
   slug: "juniper-systems", name: "Juniper Systems · 日本",
@@ -8,6 +8,12 @@ const company = {
 };
 
 describe("similar companies public contract", () => {
+  it("ships on under D-538 with the bounded sample limits unchanged (rollback: MEANWHILE_ENABLED = false)", () => {
+    expect(MEANWHILE_ENABLED).toBe(true);
+    expect(SIMILAR_COMPANY_LIMIT).toBe(3);
+    expect(SIMILAR_JOB_LIMIT).toBe(3);
+  });
+
   it("round-trips a public Unicode company/job sample and an empty answer", () => {
     const response = { companies: [company] };
     expect(similarCompaniesResponseSchema.parse(JSON.parse(JSON.stringify(response)))).toEqual(response);

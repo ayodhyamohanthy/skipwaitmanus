@@ -6227,12 +6227,14 @@
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
         "docs/plans/DECISION-REVIEW.md",
-        "client/src/components/goal/goalBoundary.test.ts",
+        "server/similarCompanies.test.ts",
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
         "docs/PRD.md",
         "docs/SYSTEM_MAP.md",
-        "server/similarCompanies.test.ts",
-        "e2e/company-jobs.e2e.ts"
+        "e2e/company-jobs.e2e.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -20506,8 +20508,8 @@
       "tier": 1,
       "lane": "clarify-migration",
       "branch": "agent/queue/clarify-migration",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "CLARIFY-contracts"
       ],
