@@ -41,8 +41,12 @@ const ok = (body: unknown) => ({ ok: true, status: 200, url: "http://localhost/a
 function stubFetch(routes: Record<string, unknown | (() => unknown)> = {}) {
   const calls: Array<[string, RequestInit | undefined]> = [];
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
-    calls.push([String(url), init]);
-    const route = routes[String(url)];
+    const target = String(url);
+    // The released referrer passkey button probes its own availability on mount; these fear/sign-in
+    // cases count the OTP route calls. ReferrerPasskeySignIn.test.tsx pins the availability probe.
+    if (target === "/api/auth/passkey/referrer/availability") return ok({ enabled: false });
+    calls.push([target, init]);
+    const route = routes[target];
     if (typeof route === "function") return route();
     if (route !== undefined) return ok(route);
     return ok({});

@@ -28,6 +28,11 @@ function stubFetch(reply: (url: string) => { status: number; body: unknown }) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", vi.fn(async (input: string, init?: RequestInit) => {
     const url = String(input);
+    // The released referrer passkey button probes its own availability when the referrer form mounts.
+    // ReferrerPasskeySignIn.test.tsx pins that probe; these D-406 cases count email-link/OTP calls.
+    if (url === "/api/auth/passkey/referrer/availability") {
+      return { ok: true, status: 200, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => ({ enabled: false }) };
+    }
     calls.push({ url, body: typeof init?.body === "string" ? JSON.parse(init.body) : undefined });
     const next = reply(url);
     return { ok: next.status < 400, status: next.status, url: `http://localhost${url}`, headers: new Headers({ "content-type": "application/json" }), json: async () => next.body };

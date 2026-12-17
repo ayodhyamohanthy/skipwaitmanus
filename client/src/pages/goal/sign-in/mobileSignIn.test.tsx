@@ -27,10 +27,14 @@ function open(search = "", width = 390, hash = "") {
 }
 function requests() {
   return vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+    if (url === "/api/auth/passkey/referrer/availability") return new Response(JSON.stringify({ enabled: false }), { status: 200 });
     if (url.endsWith("/send")) return new Response(JSON.stringify({ sent: true }), { status: 200 });
     if (url.endsWith("/verify")) return new Response(JSON.stringify({ signedIn: true }), { status: 200 });
     throw new Error(`Unexpected request: ${url}`);
   }));
+}
+function nonAvailabilityCalls() {
+  return vi.mocked(fetch).mock.calls.map(([url]) => String(url)).filter(url => url !== "/api/auth/passkey/referrer/availability");
 }
 
 beforeEach(() => { localStorage.clear(); });
@@ -241,7 +245,7 @@ describe("D-414 mobile sign-in", () => {
     requests();
     render(<GoalSignInPage mobileSignInEnabled emailLinkEnabled />);
     expect(screen.getByRole("alert").textContent).toContain("This sign-in link is invalid.");
-    expect(fetch).not.toHaveBeenCalled();
+    expect(nonAvailabilityCalls()).toEqual([]);
     expect(assign).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Send a new link" }));
     expect(screen.queryByTestId("email-link-confirm")).toBeNull();
@@ -260,11 +264,14 @@ describe("D-414 mobile sign-in", () => {
     }
     const email = referrer ? "person@employer.example" : "candidate@example.com";
     fireEvent.change(screen.getByLabelText(referrer ? "Work email" : "Email address"), { target: { value: email } });
-    expect(fetch).not.toHaveBeenCalled();
+    expect(nonAvailabilityCalls()).toEqual([]);
     expect(assign).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: referrer ? "Send my code" : "Email me a sign-in link" }));
     await screen.findByLabelText("Six-digit code");
-    expect(fetch).toHaveBeenCalledExactlyOnceWith(referrer ? "/api/auth/otp/send" : "/api/auth/workos/email-code/send", expect.objectContaining({ body: JSON.stringify({ email }) }));
+    const expected = referrer ? "/api/auth/otp/send" : "/api/auth/workos/email-code/send";
+    const sent = vi.mocked(fetch).mock.calls.filter(([url]) => String(url) === expected);
+    expect(sent).toHaveLength(1);
+    expect(sent[0]?.[1]).toEqual(expect.objectContaining({ body: JSON.stringify({ email }) }));
     expect(assign).not.toHaveBeenCalled();
   });
 
