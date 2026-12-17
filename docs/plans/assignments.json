@@ -23442,7 +23442,7 @@
       "row": "TECH-one-tap-sign-in-fix",
       "packet": "docs/plans/AUTH-device-auto-prompt.md",
       "syncedTo": "D-545",
-      "status": "todo",
+      "status": "done",
       "epic": "AUTH-device-auto-prompt",
       "id": "TECH-one-tap-sign-in-fix",
       "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
@@ -23466,7 +23466,7 @@
         "server/_core/googleOneTapRoutes.test.ts",
         "server/_core/workosAuth.ts"
       ],
-      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
+      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Landed on branch agent/claude/one-tap-sign-in-fix (DeepSeek V4.1 Flash · 94aa): the server drops the failing WorkOS identity-by-subject lookup and signs an existing verified account in or creates a new one; an existing-account conflict continues to Google sign-in with login_hint filled in; every client failure says why; the cookie notice no longer suppresses the prompt; itp_support enables Safari; only an explicit close starts the 14-day quiet; includes TECH-one-tap-provider-code (closed Sentry stage/upstream fields on each verify 503). Focused tests 260 + 106 and pnpm check pass; required CI, 1280/390 captures and live/device checks follow the merge."
     }
   ]
 }
