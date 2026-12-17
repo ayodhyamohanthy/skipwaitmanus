@@ -1634,20 +1634,37 @@
       "tier": 2,
       "lane": "jobs-search-scale",
       "branch": "agent/queue/jobs-search-scale",
-      "status": "todo",
-      "syncedTo": "D-501",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "JOBS-search-scale-migration",
         "P0-title-search"
       ],
       "owns": [
-        "server/search.ts",
-        "server/jobExplorerStore.ts",
-        "server/jobSources/sync.ts",
-        "server/jobSources/catalogSyncStore.ts",
-        "shared/jobDedupe.ts",
+        "docs/plans/JOBS-global-search.md",
         "scripts/load-catalog-search.mjs",
-        "docs/plans/JOBS-global-search.md"
+        "server/careersSiteJsonLd.test.ts",
+        "server/careersSiteJsonLd.ts",
+        "server/jobCatalogRoutes.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerStore.ts",
+        "server/jobSources/ashby.test.ts",
+        "server/jobSources/ashby.ts",
+        "server/jobSources/careerJson.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/lever.test.ts",
+        "server/jobSources/lever.ts",
+        "server/jobSources/sync.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobTitleFulltext.test.ts",
+        "server/jobTitleFulltext.ts",
+        "server/search.test.ts",
+        "server/search.ts",
+        "shared/jobDedupe.test.ts",
+        "shared/jobDedupe.ts"
       ],
       "note": "Packet §4.4 (D-501). Synthetic 1M rows locally only. Targets: /api/jobs/results with facets p95<=400 ms, /api/search p95<=300 ms. Any Azure tier upgrade is the owner's spend (D-428). Shares server/search.ts with P0 rows (D-314).",
       "epic": "JOBS-global-search"
@@ -3392,7 +3409,7 @@
       "tier": 2,
       "lane": "employer-opening-company-page",
       "branch": "agent/queue/employer-opening-company-page",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
@@ -3535,7 +3552,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery",
       "branch": "agent/queue/privacy-erasure-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [
         "PRIVACY-erasure-recovery-migration"
@@ -3906,8 +3923,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-481",
-      "status": "todo",
+      "syncedTo": "D-540",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "SKIPPY-surface",
       "title": "Link Skippy from the seeker's main screens and turn assistant access on once its gates pass",
@@ -3923,11 +3940,30 @@
         "docs/DECISIONS.md",
         "docs/KIT_V4_BUILD_PLAN.md",
         "AGENTS.md",
+        "wrangler.jsonc",
+        ".env.example",
+        "server/configContract.test.ts",
+        "server/skippieAllowList.ts",
+        "server/skippieSeekerRoutes.ts",
+        "server/skippieSeekerRoutes.test.ts",
+        "server/skippieSeekerRoutes.purchase.test.ts",
+        "server/_core/index.ts",
+        "shared/skippyAccess.ts",
+        "client/src/lib/skippyAccess.ts",
         "client/src/pages/explore/",
-        "client/src/pages/goal/requests/",
-        "client/src/components/AccountMenu.tsx"
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "client/src/components/accountMenu.language.test.tsx",
+        "client/src/components/accountMenu.stepUp.test.tsx",
+        "docs/SKIPPY.md",
+        "docs/plans/FINAL-open-all.md",
+        "client/src/pages/goal/messages/messagesAccountMenu.test.tsx",
+        "design/goal-ui/captures/skippy-surface/"
       ],
-      "note": "Packet §2d (4). D-201 gates."
+      "note": "Packet §2d (4) and §2.29. D-201 gates. D-540 (ZCode · b980, 2026-12-17): SKIPPIE_SEEKER_ENABLED=true and SKIPPIE_SEEKER_USER_IDS=all (D-444 allow-all convention) in wrangler.jsonc vars, pinned red-first in server/configContract.test.ts; .env.example stays blank and the switch off/removed is the rollback. GET /api/skippie/access answers { available } for the signed-in account; Explore, Ask, My referrals and the account menu link /skippy only when available (D-153 zero dead links). Owns widened under D-200 to the files this row must touch (the registered client/src/pages/goal/requests/ path does not exist on main; the goal requests screen is client/src/pages/MyRequests.tsx)."
     },
     {
       "id": "OUTCOME-contracts",
@@ -6938,8 +6974,8 @@
       "tier": 1,
       "lane": "open-referrer",
       "branch": "agent/queue/open-referrer-cards-complete",
-      "status": "todo",
-      "syncedTo": "D-531",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6958,9 +6994,13 @@
         "client/src/components/referrer-home/openCandidates.test.tsx",
         "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "e2e/open-referrals-referrer.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount.",
+      "note": "Own company only; own-employer guard and blocked pairs on every read; k = 3; 5 per ISO week and one open per pair enforced race-safe in the write; cross-user access tests. GoalReferrerHome mount only. Captures at 1280 and 390. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: server/openToReferralsReferrerRoutes.ts, openToReferralsReferrerService.ts, openToReferralsReferrerStore.ts, server/_core/index.ts registration, OpenCandidates/OpenCandidateInterest UI and GoalReferrerHome mount. Make-green 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): CodeQL missing-rate-limiting fixed with express-rate-limit middleware on the three referrer routes (red-first route test; 60/min per route, 429 + Retry-After), merged main; exact-head CI/CodeQL green; switch stays off until OPEN-release.",
       "epic": "OPEN"
     },
     {
@@ -7136,6 +7176,7 @@
         "shared/scheduledJobs.ts",
         "server/scheduledJobsContract.test.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
@@ -19160,7 +19201,7 @@
       "tier": 1,
       "lane": "d057-continuity-employment-handback",
       "branch": "agent/queue/d057-continuity-employment-handback",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-511",
       "dependsOn": [
         "D-057-referrer-continuity.employment-access.guard"
@@ -19170,6 +19211,7 @@
         "server/referrerEmploymentHandBack.ts",
         "server/referrerEmploymentHandBack.test.ts",
         "server/db.ts",
+        "shared/passReasons.ts",
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json"
       ],

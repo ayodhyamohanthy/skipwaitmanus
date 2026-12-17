@@ -2122,6 +2122,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         if (error.code === "not_found") return res.status(404).json({ error: "Privacy request not found" });
         if (error.code === "not_in_review") return res.status(409).json({ error: "Start the review before completing this request" });
         if (error.code === "identity_review") return res.status(409).json({ error: "This account is held for an identity review. Resolve that review before completing the erasure." });
+        if (error.code === "invalid_state") return res.status(409).json({ error: "This request's saved erasure progress is inconsistent. No step was run; inspect it before retrying." });
+        if (error.code === "clock_untrusted") return res.status(409).json({ error: "The server clock is behind this request's saved progress. No step was run; check the clock before retrying." });
+        if (error.code === "key_unavailable") return res.status(503).json({ error: "Erasure recovery is not configured safely. No notice was sent; check the recovery key ring." });
         return res.status(409).json({ error: "This erasure is already running. Reload the request in a moment." });
       }
       captureServerError(error, { route: "POST /api/admin/privacy-requests/:requestId/review", requestId, status: "completed" });

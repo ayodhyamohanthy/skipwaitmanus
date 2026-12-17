@@ -65,6 +65,7 @@ import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
 import { registerImpactCardRoutes } from "../impactCardRoutes";
 import { registerColleagueInviteRoutes } from "../colleagueInviteRoutes";
+import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
@@ -78,13 +79,15 @@ import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
 import { registerCareersSiteRoutes } from "../careersSiteRoutes";
+import { defaultCompanySeoService, registerCompanySeoRoutes } from "../companySeoRoutes";
 import { createUniversalSearch } from "../search";
 import { registerSitemapRoutes } from "../sitemapRoutes";
 import { getCompanyDirectoryEntry, listCompanyDirectory } from "../companyDirectory";
 import { registerScheduledJobsRoutes } from "../scheduledJobsRoutes";
+import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
-import { registerSkippieSeekerRoutes, skippieSeekerAllowedIds } from "../skippieSeekerRoutes";
+import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
 import { parseSkippieAllowedIds } from "../skippieAllowList";
 import { createSkippieSeekerDeps } from "../skippieSeekerDeps";
 import { createSkippieCardStore } from "../skippieMoneyCards";
@@ -274,6 +277,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWarmPathDomainsRoute(app, { resolveIdentity });
   registerImpactCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerColleagueInviteRoutes(app, { resolveIdentity });
+  // OPEN-referrer-cards (D-425/D-471): 404 while OPEN_TO_REFERRALS_ENABLED is off, before identity or data reads.
+  registerOpenToReferralsReferrerRoutes(app, { resolveIdentity });
   registerInsiderPrepNoteRoutes(app, { resolveIdentity });
 
   // Dev session routes read JSON bodies, so they register after the parsers.
@@ -331,6 +336,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-514: the visitor's country for the location box; "Use my location" is on (404 if NEAR_ME_ENABLED is set false).
   registerLocationDefaultRoutes(app);
   registerCareersSiteRoutes(app);
+  // SEO-company-backend (D-430/D-537): public company SEO documents and publication pages; 404 while COMPANY_SEO_ENABLED is false.
+  registerCompanySeoRoutes(app, { service: defaultCompanySeoService });
   registerCompanyClaimRoutes(app, { resolveIdentity });
   // FEEDBACK-api (D-472): Give Feedback submission, private screenshot upload and admin triage.
   // Every route answers 404 before auth/storage while GIVE_FEEDBACK_ENABLED (shared/feedback.ts) is false.
@@ -371,7 +378,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSitemapRoutes(app, { listCompanySlugs: async () => (await listCompanyDirectory()).companies });
   registerScheduledJobsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, skippie: { enabled: () => process.env.SKIPPIE_ADMIN_ENABLED === "true", deps: () => createSkippieAdminDeps() } }); // Worker cron tick + admin job status
   // Seeker Skippy (D-136..D-142, step 2): ask-only chat. Off unless SKIPPIE_SEEKER_ENABLED=true,
-  // and then only for the account ids in SKIPPIE_SEEKER_USER_IDS (the test seeker).
+  // and then only for the allowed accounts: SKIPPIE_SEEKER_USER_IDS ids, or "all" for every
+  // signed-in account (D-444 convention, D-540).
   // SKIPPY-3: one money-card store per process, shared by the chat turns and the approve route,
   // and the same banded checkout wiring the Chargebee routes use.
   const skippieMoneyCards = createSkippieCardStore();
@@ -380,7 +388,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
     enabled: () => process.env.SKIPPIE_SEEKER_ENABLED === "true",
-    allowedUserIds: () => skippieSeekerAllowedIds(),
+    allowed: userId => skippieSeekerAllowed(userId),
     moneyCards: skippieMoneyCards,
     bandedCheckout: () => bandedCheckout.checkout,
     purchaseEnabled: () => process.env.SKIPPIE_PURCHASE_ENABLED === "true",
@@ -579,6 +587,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   });
   // PUSH-backend: one startup drain plus the 30-second durable-outbox poll; inert while off.
   startPushDispatchLoop();
+  // PRIVACY-erasure-recovery: bounded expiry-purge/recovery tick at least once a minute, even while completion is off.
+  if (process.env.NODE_ENV === "production" && process.env.DATABASE_URL) startPrivacyErasureRecoveryLoop();
 }
 
 startServer().catch(console.error);

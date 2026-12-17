@@ -5,7 +5,7 @@ import express from "express";
 import supertest from "supertest";
 import {
   accountPreferences, canonicalPeople, dataExports, documentBlobs, messages, operationalActivityLogs,
-  paymentFulfillments, privacyRequests, profiles, referralAttachments, tokenTransactions, users, verifiedLoginAliases,
+  paymentFulfillments, privacyErasureRecovery, privacyRequests, profiles, referralAttachments, tokenTransactions, users, verifiedLoginAliases,
 } from "../drizzle/schema";
 import type { PrivateReferralRouteDeps } from "../server/privateReferralRoutes";
 
@@ -34,7 +34,10 @@ const unused = async (): Promise<never> => { throw new Error("Unexpected depende
 export async function createErasureSandbox() {
   const target = sandboxTarget(); // Refuse unsafe configuration before importing a default database adapter.
   const previousDatabaseUrl = process.env.DATABASE_URL;
+  const previousKeyRing = process.env.ERASURE_RECOVERY_KEY_RING;
   process.env.DATABASE_URL = target.href;
+  // Dedicated test-only ring for the temporary completion-address envelope (never a production secret).
+  process.env.ERASURE_RECOVERY_KEY_RING = JSON.stringify({ active: Buffer.alloc(32, 9).toString("base64") });
   const dbModule = await import("../server/db");
   const { registerPrivateReferralRoutes } = await import("../server/privateReferralRoutes");
   const db = await dbModule.getDb();
@@ -51,6 +54,7 @@ export async function createErasureSandbox() {
     try {
       await db.transaction(async tx => {
         if (seededIds.length) {
+          await tx.delete(privacyErasureRecovery).where(inArray(privacyErasureRecovery.subjectUserId, seededIds));
           await tx.delete(operationalActivityLogs).where(inArray(operationalActivityLogs.actorUserId, seededIds));
           // All seeded user children have CASCADE/SET NULL ownership FKs; no other accounts are selected.
           await tx.delete(users).where(inArray(users.id, seededIds));
@@ -61,6 +65,8 @@ export async function createErasureSandbox() {
     } finally {
       if (previousDatabaseUrl === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = previousDatabaseUrl;
+      if (previousKeyRing === undefined) delete process.env.ERASURE_RECOVERY_KEY_RING;
+      else process.env.ERASURE_RECOVERY_KEY_RING = previousKeyRing;
     }
   };
   try {
