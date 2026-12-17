@@ -112,8 +112,8 @@ const ordinary = [
 ] as const;
 
 describe("chat money guard", () => {
-  it("starts off independently of the detector", () => {
-    expect(CHAT_MONEY_GUARD_ENABLED).toBe(false);
+  it("ships on (AUDIT-chat-money-guard-release, D-538); rollback is the constant back to false", () => {
+    expect(CHAT_MONEY_GUARD_ENABLED).toBe(true);
   });
 
   it.each(requests)("flags %s", (_label, text) => {
