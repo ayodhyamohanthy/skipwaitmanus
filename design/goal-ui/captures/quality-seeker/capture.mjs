@@ -46,7 +46,7 @@ export const ROUTES = Object.freeze([
 const NAV_TIMEOUT_MS = 30_000;
 const QUIET_TIMEOUT_MS = 10_000;
 const MAX_LINE = 300;
-const cell = text => String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").slice(0, 120);
+const cell = text => String(text ?? "").replace(/[|\r\n]+/g, " ").trim().slice(0, 120);
 
 /**
  * Counts the visible interactive controls of the rendered page and lists up to five without a usable accessible
@@ -104,12 +104,24 @@ export function controlAudit() {
   return { total: controls.length, counts, unnamedCount: controls.filter(element => !nameOf(element)).length, unnamed };
 }
 
+/** Removes markup tags by scanning once, so an h1 with inline markup reads as plain text. */
+export function stripTags(input) {
+  let out = "", inTag = false;
+  for (const ch of String(input ?? "")) {
+    if (ch === "<") inTag = true;
+    else if (ch === ">") inTag = false;
+    else if (!inTag) out += ch;
+  }
+  return out;
+}
+
 /** Plain HTTP document facts: what an agent without JavaScript receives. */
 export function plainDocument(html) {
   const pick = (regex, text) => text.match(regex)?.[1]?.replace(/\s+/g, " ").trim() ?? null;
   const title = pick(/<title[^>]*>([\s\S]*?)<\/title>/i, html);
   const canonical = pick(/<link[^>]+rel=["']canonical["'][^>]*href=["']([^"']+)["']/i, html) ?? pick(/<link[^>]+href=["']([^"']+)["'][^>]*rel=["']canonical["']/i, html);
-  const h1 = pick(/<h1[^>]*>([\s\S]*?)<\/h1>/i, html)?.replace(/<[^>]+>/g, "").replace(/\s+/g, " ").trim() ?? null;
+  const rawH1 = pick(/<h1[^>]*>([\s\S]*?)<\/h1>/i, html);
+  const h1 = rawH1 === null ? null : stripTags(rawH1).replace(/\s+/g, " ").trim();
   return { title, canonical, h1, jsonLd: (html.match(/application\/ld\+json/gi) ?? []).length, bytes: html.length };
 }
 
