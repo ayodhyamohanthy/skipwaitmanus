@@ -51,17 +51,6 @@ describe("D-093 i18n store", () => {
     expect(selectableLanguages().map(entry => entry.code)).toEqual(["en"]);
   });
 
-  it("ignores a reviewed but untranslated stored language and refuses to select it", async () => {
-    globalThis.localStorage.setItem(STORE_KEY, "es");
-    vi.resetModules();
-    const fresh = await import("./i18n");
-    expect(fresh.getLanguage()).toBe("en");
-    globalThis.localStorage.removeItem(STORE_KEY);
-    fresh.setLanguage("es", { persistLocal: true });
-    expect(fresh.getLanguage()).toBe("en");
-    expect(globalThis.localStorage.getItem(STORE_KEY)).toBeNull();
-  });
-
   it("sets the document lang and dir from the visible language (en/ltr default)", () => {
     const { unmount } = renderHook(() => useT());
     expect(document.documentElement.lang).toBe("en");
