@@ -2103,7 +2103,7 @@
       "lane": "auth-password-everyone-release",
       "branch": "agent/queue/auth-password-everyone-release-complete",
       "status": "todo",
-      "syncedTo": "D-555",
+      "syncedTo": "D-560",
       "dependsOn": [
         "AUTH-password-everyone"
       ],
@@ -2116,7 +2116,7 @@
         "docs/DECISIONS.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false. D-560 (Dec 18): unblock ruling clears the stale block after PR #2723 (9a8d43515) completed the D-529 items; proceed with the flip only after the D-393 sandbox proof, login pins and AGENTS.md update; false stays the rollback.",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -3166,7 +3166,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-559",
+      "syncedTo": "D-561",
       "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-invite-links",
@@ -3195,7 +3195,7 @@
         "server/db.ts",
         "design/goal-ui/captures/firstvisit-invite-links/"
       ],
-      "note": "Packet §2.25. No new reward attached (D-457); D-559 lifts the D-194 paid-invoice issuance lock for every account (claim rules unchanged)."
+      "note": "Packet §2.25. No new reward attached (D-457); D-561 lifts the D-194 paid-invoice issuance lock for every account (claim rules unchanged)."
     },
     {
       "row": "ROADMAP",
@@ -3272,8 +3272,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-553",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-speed-a11y",
       "title": "First paint under 2.5 s on slow phones, no sideways scroll at 680 px, a skip link and zero axe failures",
@@ -3301,7 +3301,7 @@
         "scripts/routePreload.test.ts",
         "docs/qa/firstvisit-speed-a11y.md"
       ],
-      "note": "Packet §2.28."
+      "note": "Packet §2.28. Local slow-phone first paint 1.1–1.9 s on every measured route; no horizontal overflow at 641–1280 px on plans or the open company drawer; global keyboard skip link; zero axe violations across 94 page views at 390/1280. Evidence docs/qa/firstvisit-speed-a11y.md."
     },
     {
       "id": "QA-final-privacy",
@@ -4178,8 +4178,8 @@
       "tier": 1,
       "lane": "outcome-tracking",
       "branch": "agent/queue/outcome-tracking",
-      "status": "todo",
-      "syncedTo": "D-553",
+      "status": "done",
+      "syncedTo": "D-558",
       "dependsOn": [
         "OUTCOME-qa"
       ],
@@ -4206,7 +4206,7 @@
         "scripts/llmsTxt.test.ts",
         "e2e/company-jobs.e2e.ts"
       ],
-      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release prep 2026-12-17 (ZCode · 58db): REFERRAL_OUTCOMES_ENABLED = true with false rollback; focused outcome suites 169/169, composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings), pnpm check/build; exact required CI, protected landing, canonical live readback and 24 h watch follow.",
+      "note": "Retained v1.1 release after six file-owned children. Default-off until composed MySQL/sandbox privacy and recovery proof, 1280/390 captures, D-430/seven lights, exact canonical release and 24-hour watch. Never a promise of an outcome or change to lifecycle/money/access. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Done 2026-12-17 (ZCode · 58db): PR #2987 merged 1e4dc8ee4; REFERRAL_OUTCOMES_ENABLED = true with false rollback; focused outcome suites 169/169, composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings), pnpm check/build, exact required CI green; live flip verified on API/web a35d33a3 (public counts 200 no-store empty below floor, signed-out private 401, llms.txt documented) and manual referral-outcomes Live QA run 50134516216 passed; evidence design/goal-ui/captures/referral-outcomes/live-verify-20261217/ and docs/qa/referral-outcomes.md; 24 h Sentry watch follows as monitoring.",
       "epic": "ROADMAP",
       "priority": "P1",
       "priorityBy": "D-553"

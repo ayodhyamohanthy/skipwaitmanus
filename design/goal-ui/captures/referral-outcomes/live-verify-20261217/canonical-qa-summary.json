@@ -1,0 +1,40 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "referral-outcomes",
+  "release": {
+    "api": "a35d33a3b6b3ba457d515e4ef4f88c66bb10c715",
+    "web": "a35d33a3b6b3ba457d515e4ef4f88c66bb10c715"
+  },
+  "stableRelease": true,
+  "featureState": "on",
+  "signIn": {
+    "seeker": {
+      "ok": true,
+      "identityVerified": true,
+      "status": 200
+    },
+    "referrer": {
+      "ok": true,
+      "identityVerified": true,
+      "status": 200
+    }
+  },
+  "endpointChecks": {
+    "canonicalPublic": 200,
+    "canonicalPrivate": null,
+    "signedIn": null,
+    "signedOutPrivate": 401,
+    "cachePrivate": true,
+    "cachePublic": true,
+    "publicShapeOk": true
+  },
+  "browser": {
+    "pagesLoaded": 0,
+    "outcomeRequests": 0,
+    "outcomePanels": 0,
+    "captures": []
+  },
+  "failureCode": null,
+  "certification": "Read-only live boundary proof on the canonical origin. It never activates REFERRAL_OUTCOMES_ENABLED, never submits an outcome and never proves report journeys; composed MySQL/report proof lives in e2e/referral-outcomes.e2e.ts.",
+  "failures": []
+}
