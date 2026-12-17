@@ -49,6 +49,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       created = true;
       pool = mysql.createPool({ ...options, database, connectionLimit: 6 });
       await pool.query("CREATE TABLE companies (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; INSERT INTO companies VALUES (3)");
+      await pool.query("CREATE TABLE companyDomains (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, companyId INT NOT NULL, domain VARCHAR(255) NOT NULL, isPrimary TINYINT(1) NOT NULL DEFAULT 0) ENGINE=InnoDB");
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
