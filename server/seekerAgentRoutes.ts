@@ -11,6 +11,7 @@
 // instruction (D-140). The key is never logged or echoed back.
 import { createHash, randomBytes } from "node:crypto";
 import type { Express, Request, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   AGENT_DAILY_CALL_CAP,
   AGENT_ERROR,
@@ -36,6 +37,9 @@ import { publicOutboundOrigin } from "./_core/authPostGuard";
 import type { PlanCatalogResponse } from "../shared/billingCatalog";
 import type { PublicCompany } from "../shared/companies";
 import { AgentSendRefusal, decideAssistantApprovalWithAgentSend, type AgentSendApprovalDeps } from "./agentSendApproval";
+import { agentCheckoutIntentInputSchema, agentPaymentGrantSettingsSchema } from "../shared/agentPaymentGrants";
+import { AgentPaymentError, createAgentPaymentRouteDeps, type AgentPaymentRouteDeps } from "./agentPaymentGrants";
+import { getDb } from "./db";
 
 export type GrantRow = {
   id: number;
@@ -110,6 +114,8 @@ export type SeekerAgentRouteDeps = {
   notifySendRequest: (input: { userId: number; agentName: string; approvalId: number; companyName: string; cost: number; origin: string }) => Promise<void>;
   /** Optional override for testing auto-send approval execution. Defaults to decideAssistantApprovalWithAgentSend. */
   decideApproval?: typeof decideAssistantApprovalWithAgentSend;
+  /** AGENT-PAY-backend: payment grant settings and checkout-intent preparation. Defaults to the real DB-backed module. */
+  agentPayments?: AgentPaymentRouteDeps;
   now?: () => number;
 };
 
@@ -208,6 +214,12 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
   /** SKIPPY-7: an unwired switch reads as off, so a missing dep can never throw inside a route. */
   const autoSendOn = () => deps.autoSendEnabled?.() === true;
   const noStore = (res: Response) => res.set("Cache-Control", "private, no-store");
+  const payments = deps.agentPayments ?? createAgentPaymentRouteDeps(getDb);
+  // Explicit route-level limiters on the new payment handlers (CodeQL sees them on the chain);
+  // the agent-key routes also keep the existing per-grant call cap inside authenticateAgent.
+  const paymentLimit = (_req: Request, res: Response) => { noStore(res).status(429).json({ error: AGENT_ERROR.rateLimited }); };
+  const checkoutIntentLimit = rateLimit({ windowMs: 60_000, limit: 60, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
+  const paymentGrantLimit = rateLimit({ windowMs: 60_000, limit: 120, standardHeaders: "draft-7", legacyHeaders: false, handler: paymentLimit });
   const event = (input: Parameters<SeekerAgentStore["recordEvent"]>[0]) => { void deps.store.recordEvent(input).catch(() => undefined); };
 
   /** Agent-key guard shared by every /api/agent/v1 route. Responds and returns undefined on refusal. */
@@ -413,6 +425,41 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     }
   });
 
+  /**
+   * AGENT-PAY-backend (D-443, D-475): checkout-link preparation on the existing
+   * banded checkout. Returns only a hosted page for the person to complete with
+   * 3-D Secure; nothing is charged off-session and no card data reaches here.
+   */
+  app.post("/api/agent/v1/checkout-intent", checkoutIntentLimit, async (req, res) => {
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    const grant = await agentGuard(req, res, "agent.checkout_intent");
+    if (!grant) return;
+    const parsed = agentCheckoutIntentInputSchema.safeParse(req.body);
+    if (!parsed.success) {
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "denied", detail: "invalid request" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check the checkout and try again." });
+    }
+    try {
+      const result = await payments.prepareCheckoutIntent({
+        userId: grant.userId,
+        grantId: grant.id,
+        agentName: grant.name,
+        request: parsed.data,
+        origin: publicOutboundOrigin(req),
+        nowMs: nowMs(),
+      });
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "success", detail: `approval ${result.approvalId}` });
+      return noStore(res).json(result);
+    } catch (error) {
+      if (error instanceof AgentPaymentError) {
+        event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "denied", detail: error.code });
+        return noStore(res).status(error.status).json({ ...error.extra, error: error.message, code: error.code });
+      }
+      event({ userId: grant.userId, grantId: grant.id, agentName: grant.name, action: "agent.checkout_intent", outcome: "failure" });
+      return noStore(res).status(503).json({ error: "Checkout is not available right now. Nothing has been charged." });
+    }
+  });
+
   // ---- Seeker surface (signed-in session) ----
 
   app.get("/api/seeker/agents/access", async (req, res) => {
@@ -560,5 +607,47 @@ export function registerSeekerAgentRoutes(app: Express, deps: SeekerAgentRouteDe
     if (!grant) return noStore(res).status(404).json({ error: "Unknown agent" });
     const events = await deps.store.listEvents(userId, grant.id, 100);
     noStore(res).json({ events: events.map(eventView) });
+  });
+
+  // AGENT-PAY-backend (D-443, D-475): explicit per-agent payment settings. Off
+  // until release; the lifetime spend counter is read-only here and never reset.
+  app.get("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    const userId = await seekerGuard(req, res);
+    if (userId === undefined) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    try {
+      return noStore(res).json(await payments.readGrantState(userId, id));
+    } catch (error) {
+      if (error instanceof AgentPaymentError) return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      return noStore(res).status(503).json({ error: "Your agent payment settings are unavailable right now. Try again in a moment." });
+    }
+  });
+
+  app.post("/api/seeker/agents/:id/payment-grant", paymentGrantLimit, async (req, res) => {
+    if (!deps.enabled() || !payments.enabled()) return res.status(404).json({ error: "Not found" });
+    const userId = await seekerGuard(req, res);
+    if (userId === undefined) return;
+    const id = Number(req.params.id);
+    if (!Number.isInteger(id) || id <= 0) return noStore(res).status(400).json({ error: "Unknown agent" });
+    const body = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body as Record<string, unknown> : null;
+    if (!body || Object.keys(body).some(key => key !== "settings")) return noStore(res).status(400).json({ error: "Send only the payment settings." });
+    const parsed = agentPaymentGrantSettingsSchema.safeParse(body.settings);
+    if (!parsed.success) {
+      event({ userId, grantId: id, agentName: "(payment settings)", action: "grant.payment_settings", outcome: "denied", detail: "invalid_settings" });
+      return noStore(res).status(400).json({ error: parsed.error.issues[0]?.message ?? "Check these payment limits and try again.", code: "invalid_settings" });
+    }
+    try {
+      const state = await payments.saveGrantState(userId, id, parsed.data);
+      event({ userId, grantId: id, agentName: "(payment settings)", action: "grant.payment_settings", outcome: "success", detail: state.settings.scopes.length ? `scopes=${state.settings.scopes.join(",")} cap=${state.settings.maxReferralsPerGrant}` : "off" });
+      return noStore(res).json(state);
+    } catch (error) {
+      if (error instanceof AgentPaymentError) {
+        if (error.code === "invalid_settings") event({ userId, grantId: id, agentName: "(payment settings)", action: "grant.payment_settings", outcome: "denied", detail: error.code });
+        return noStore(res).status(error.status).json({ error: error.message, code: error.code });
+      }
+      return noStore(res).status(503).json({ error: "Those payment limits did not save. Try again in a moment." });
+    }
   });
 }

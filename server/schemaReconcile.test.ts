@@ -75,6 +75,8 @@ async function load(rows:object[],foreignKeys:object[],session=validSessionMetad
  const calls:string[]=[];
  vi.resetModules();
  vi.doMock("./db",()=>({getDb:async()=>({execute:async(q:unknown)=>{const text=sqlText(q);calls.push(text);return [sessionRows(text,session)??definitionRows(text)??(text.includes("KEY_COLUMN_USAGE")?foreignKeys:rows),[]]}})}));
+ // Feedback has its own exhaustive readiness suites; these fixtures isolate the pre-existing contract.
+ vi.doMock("../shared/feedback", () => ({ GIVE_FEEDBACK_ENABLED: false }));
  return {module:await import("./schemaReconcile"),calls};
 }
 function validRows(){return [
