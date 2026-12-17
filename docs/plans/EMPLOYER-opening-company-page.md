@@ -90,3 +90,7 @@ shadowing a listed company (D-176/D-451).
 No switch, migration, schema, price, money, legal, login, identity, owner or founder rule. No directory
 company is created or auto-listed; no fake company facts (D-086). The fixed D-393 demo accounts, the Live QA
 mode's manual-only dispatch, `/wall` and existing listed company pages are unchanged.
+
+## Status
+
+EMPLOYER-opening-company-page: done — DeepSeek V4.1 Flash · 0cd9, 2026-12-17 — built the unlisted-domain opening company page (shared slug/initials, live opening lookup by slug, minimal factual `GET /api/companies/:slug`, opening-only `/explore/:slug`, My openings page links with listed-slug collision explanation, employer QA slug fallback; 07ade1f6e); 189 focused tests, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; unverified: PR CI, canonical Live QA `opening-company-page` dispatch and 1280/390 captures.
