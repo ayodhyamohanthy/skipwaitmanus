@@ -4123,7 +4123,7 @@
       "tier": 1,
       "lane": "outcome-qa",
       "branch": "agent/queue/outcome-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "OUTCOME-ui"
