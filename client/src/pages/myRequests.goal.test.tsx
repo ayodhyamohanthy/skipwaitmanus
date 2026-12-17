@@ -69,6 +69,15 @@ describe("My referrals on the goal shell", () => {
     expect(container.textContent).not.toMatch(/\basks?\b/i);
   });
 
+  it("shows the anonymous pass and the next step on the request row after an employee passes", async () => {
+    const fetchMock = stub([{ ...openAsk(42), passedAt: iso(Date.now() - 3600_000) }], slots(1));
+    renderPage();
+    await screen.findByText("Product Designer");
+    expect(screen.getByText(/A verified acme\.com referrer passed on your request\. It stays active for other verified employees at acme\.com/)).toBeTruthy();
+    // The pass is shown from the anonymous timestamp only; no identity or extra request is made for it.
+    expect(fetchMock.mock.calls.every(([url]) => !String(url).includes("referralRequestPasses"))).toBe(true);
+  });
+
   it("keeps closed asks out of the next-step route and offers discovery instead", async () => {
     stub([{ ...openAsk(42), status: "closed" }], slots(0));
     renderPage();
