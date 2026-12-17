@@ -63,6 +63,22 @@ it("company claim release turns both production switches on and keeps the local 
   expect(workerPassthroughKeys()).not.toContain("VITE_COMPANY_CLAIM");
 });
 
+// SKIPPY-surface (D-540, D-481): production opens the seeker assistant to every signed-in account through
+// the reviewed release-time path, wrangler.jsonc `vars` (the switch plus the exact "all" allow-all value,
+// D-444 convention). .env.example stays blank so a fresh clone is off; setting the switch back is the rollback.
+it("seeker Skippy release opens the assistant to every signed-in account and keeps local defaults off", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SKIPPIE_SEEKER_ENABLED=$/m);
+  expect(example).toMatch(/^SKIPPIE_SEEKER_USER_IDS=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SKIPPIE_SEEKER_ENABLED"\s*:\s*"true"/);
+  expect(vars).toMatch(/"SKIPPIE_SEEKER_USER_IDS"\s*:\s*"all"/);
+  expect(vars).not.toMatch(/"SKIPPIE_PURCHASE_ENABLED"/);
+  expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_ENABLED");
+  expect(workerPassthroughKeys()).toContain("SKIPPIE_SEEKER_USER_IDS");
+});
+
 // D-099-bonus-release (D-099, D-374, D-538): production turns the sourced referral-programme fact on
 // through the reviewed release-time paths (wrangler.jsonc `vars` for the API, the Pages build env for
 // the web). Both readers accept only the exact string "true"; local examples stay blank so a fresh
@@ -138,6 +154,14 @@ describe("One Tap config contract", () => {
     const build = pages.match(/- name: Build web app\n([\s\S]*?)(?=\n      - name:|\n      # REL-rollback-skew)/)?.[1] ?? "";
     const values = [...build.matchAll(/^\s+VITE_GOOGLE_ONE_TAP_CLIENT_ID:\s*(.+)$/gm)].map(match => match[1].trim());
     expect(values).toEqual(["${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}"]);
+  });
+
+  it("gives the API container the public One Tap audience through wrangler vars (D-538 release)", () => {
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    const values = [...vars.matchAll(/"VITE_GOOGLE_ONE_TAP_CLIENT_ID"\s*:\s*"([^"]*)"/g)].map(match => match[1]);
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatch(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
   });
 
   it("keeps server aliases and prompt activation out of environment config", () => {

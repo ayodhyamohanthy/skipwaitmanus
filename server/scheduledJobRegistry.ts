@@ -27,6 +27,7 @@ import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
 import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
 import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
+import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -216,6 +217,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createPushNotificationSweep(),
+  },
+  {
+    // PRIVACY-erasure-recovery (D-436/D-481): purges expired temporary completion addresses (24 h fixed
+    // expiry) with a database readback and turns expired sending leases uncertain. Runs while creation is off.
+    name: "privacy-erasure-recovery-tick",
+    description: "Purges expired temporary erasure completion addresses with a readback and recovers expired dispatch leases as uncertain; bounded oldest-first, runs while erasure completion is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPrivacyErasureRecoveryTick(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within

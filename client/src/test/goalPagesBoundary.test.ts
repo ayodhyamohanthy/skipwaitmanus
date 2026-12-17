@@ -55,6 +55,8 @@ const AUDITED: AuditEntry[] = [
   { file: "components/referrer-home/GoalReferralLinkPanel.tsx", kind: "goal-styled", reason: "D-089.ui referral-link panel, new and goal-native (components/goal primitives, goal tokens only), mounted by the goal /referrer-home aside only while REQUEST_INBOX_LINK_ENABLED is on (D-414 (2))" },
   { file: "components/referrer-home/ReferrerDmKit.tsx", kind: "goal-styled", reason: "DM-KIT-contracts-ui referrer DM snippet & scannable QR code panel, goal tokens only, mounted by GoalReferrerHome only while REFERRER_DM_KIT_ENABLED is on (D-476)" },
   { file: "components/referrer-home/ColleagueInviteCard.tsx", kind: "goal-styled", reason: "FLYWHEEL-colleague-invite default-off company-link card; Goal primitives/tokens only, no reward, contact or private request payload" },
+  { file: "components/referrer-home/OpenCandidates.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off anonymous card list; Goal primitives/tokens only, no kit/ui imports; mounted by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on" },
+  { file: "components/referrer-home/OpenCandidateInterest.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off role-tied interest step; Goal primitives and goal tokens only, no kit/ui imports, one idempotent send" },
   { file: "components/referrer/ReferralPacket.tsx", kind: "goal-styled", reason: "D-456 REFER-packet accepted-view component, mounted by the moved goal conversation; goal tokens and GoalButton only, no kit/ui imports" },
   { file: "pages/conversation/ChatMoneyGuard.tsx", kind: "goal-styled", reason: "D-490 B4-5 chat money-request notice and sender reminder, mounted by the moved goal conversations and messages page; GoalButton and goal tokens only, no kit/ui imports, switch off until release" },
   { file: "components/referrer/VouchChoice.tsx", kind: "goal-styled", reason: "REFER-honest-vouch (D-511) acceptance question: two native radios with goal tokens only, no kit/ui imports; mounted by the moved goal conversation and email-review pages" },
@@ -93,6 +95,11 @@ const AUDITED: AuditEntry[] = [
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  // MOBILE-install-everyone (D-488): the phone install bar's shared sheet and menu hook,
+  // reached through GoalMoreMenu's phone "Add to home screen" item.
+  { file: "components/install/InstallPrompt.tsx", kind: "goal-styled", reason: "MOBILE-install-everyone (D-488) shared install sheet: GoalSheet, GoalButton and goal tokens only, no kit/ui imports; reached through GoalMoreMenu" },
+  { file: "components/install/InstallMenuOffer.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone menu availability and activation hook, no JSX or className" },
+  { file: "components/install/installSupport.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone and browser checks, beforeinstallprompt capture and fail-closed install memory, no JSX or className" },
 ];
 
 type Read = (file: string) => string | null;
