@@ -60,10 +60,11 @@ describe("warm-first mounts", () => {
   });
 
   it("mounts the warm-first block in the request composer above the request fields", async () => {
-    render(<QueryClientProvider client={client}><AskDrawer {...drawerProps()} /></QueryClientProvider>);
+    const { container } = render(<QueryClientProvider client={client}><AskDrawer {...drawerProps()} /></QueryClientProvider>);
     const heading = await screen.findByRole("heading", { name: "People you already know at Cedar Labs" });
     const link = screen.getByLabelText("Job link");
     expect(heading.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     expect(screen.getByText("Prefer a verified insider? Send a referral request below.")).toBeTruthy();
+    expect(container.querySelectorAll('input[type="file"]')).toHaveLength(1);
   });
 });

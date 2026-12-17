@@ -18,7 +18,7 @@ export function WarmFirstSection({ company, variant, roleTitle }: {
         <span aria-hidden="true" className="size-(--g-dot) shrink-0 rounded-full bg-g-ink" />
         <span>Checked in this browser · 0 bytes uploaded · SkipWait never messages anyone.</span>
       </p>
-      {WARM_PATH_FINDER_ENABLED ? <WarmConnectionsCheck company={company} roleTitle={roleTitle} /> : null}
+      {WARM_PATH_FINDER_ENABLED ? <WarmConnectionsCheck company={company} roleTitle={roleTitle} lazy={variant === "composer"} /> : null}
       <CircleCoverage company={company} roleTitle={roleTitle} />
       <p className="mt-3 text-g-meta text-g-ink-3">
         {variant === "composer"

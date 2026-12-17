@@ -44,8 +44,9 @@ function personName(connection: WarmConnection): string {
   return `${connection.firstName} ${connection.lastName}`.trim();
 }
 
-export function WarmConnectionsCheck({ company, roleTitle }: { company: WarmFirstCompany; roleTitle?: string | null }) {
+export function WarmConnectionsCheck({ company, roleTitle, lazy = false }: { company: WarmFirstCompany; roleTitle?: string | null; lazy?: boolean }) {
   const online = useWarmOnline();
+  const [opened, setOpened] = useState(!lazy);
   const queryClient = useQueryClient();
   const [consented, setConsented] = useState(false);
   const [connections, setConnections] = useState<readonly WarmConnection[] | null>(null);
@@ -94,6 +95,14 @@ export function WarmConnectionsCheck({ company, roleTitle }: { company: WarmFirs
   };
 
   const chooseReason = reading ? undefined : !consented ? "Tick the box above first" : !online ? "Connect to check your connections" : undefined;
+
+  if (!opened) {
+    return (
+      <div className="mt-3">
+        <WarmButton variant="outline" onClick={() => setOpened(true)}>Check who you know at {company.name}</WarmButton>
+      </div>
+    );
+  }
 
   return (
     <div className="mt-3">

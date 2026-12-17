@@ -145,4 +145,12 @@ describe("WarmFirstSection", () => {
     );
     expect(screen.getByText("Prefer a verified insider? Send a referral request below.")).toBeTruthy();
   });
+
+  it("keeps the composer's only file input as the resume until the seeker opens the local check", () => {
+    mount({ variant: "composer" });
+    expect(screen.queryByLabelText("Connections.csv file")).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Check who you know at Cedar Labs" }));
+    expect(screen.getByLabelText("Connections.csv file")).toBeTruthy();
+    expect(screen.getByRole("checkbox")).toBeTruthy();
+  });
 });
