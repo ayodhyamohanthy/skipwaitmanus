@@ -5,7 +5,7 @@ import { readReferralDraft, saveReferralDraft } from "@/lib/pwaContinuity";
 
 export const JOBS_RESULTS_LOAD_ERROR = "We could not load the job results. Please try again.";
 const URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
-const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "sort"] as const;
+const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
 
 export function readJobsResultsUrl(search: string): { filters: JobsResultsFilters; selectedId: number | null; error: string | null } {
   const params = new URLSearchParams(search);
@@ -20,7 +20,7 @@ export function readJobsResultsUrl(search: string): { filters: JobsResultsFilter
   const selectedId = rawId === null ? null : Number(rawId);
   const invalidId = rawId !== null && (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(selectedId));
   const repeated = ["q", "query", "job", ...SINGLE_FILTER_KEYS].some(key => params.getAll(key).length > 1);
-  if (!parsed.success || invalidId || repeated) return { filters: { q, location: undefined }, selectedId: null, error: URL_ERROR };
+  if (!parsed.success || invalidId || repeated) return { filters: { q, location: undefined, industry: undefined }, selectedId: null, error: URL_ERROR };
   const { offset: _offset, ...filters } = parsed.data;
   return { filters, selectedId, error: null };
 }

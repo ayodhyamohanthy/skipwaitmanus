@@ -48,7 +48,7 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.querySelector('time[datetime="2026-12-05T09:00:00.000Z"]')?.textContent).toBe("2026-12-05");
     expect(dom.body.textContent).toContain("checked sources");
     expect(JSON.parse(rendered.bootstrapJson)).toEqual(input);
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
 
   it("has one primary next step, the existing drawer link and one subordinate work-email invitation", () => {

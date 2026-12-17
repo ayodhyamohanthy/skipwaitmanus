@@ -10,6 +10,11 @@ import { REFERRAL_BONUS_HONESTY } from "@shared/moneyCopy";
 import type * as GoalComponents from "@/components/goal";
 
 const state = vi.hoisted(() => ({ enabled: true, signedIn: true, event: vi.fn() }));
+// These journeys exercise the pre-SEO directory door, which stays the rollback when COMPANY_SEO_ENABLED is false.
+vi.mock("@shared/companySeo", async importOriginal => ({
+  ...await importOriginal<typeof import("@shared/companySeo")>(),
+  COMPANY_SEO_ENABLED: false,
+}));
 vi.mock("@/lib/flags", () => ({ get BONUS_PAGES() { return state.enabled; } }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({
