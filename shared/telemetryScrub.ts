@@ -98,6 +98,12 @@ export type ScrubbableEvent = {
 const KEPT_HEADERS = new Set(["host", "user-agent", "content-type", "content-length", "accept", "accept-language", "origin", "sec-fetch-site", "sec-fetch-mode", "sec-fetch-dest", "cf-ray"]);
 /** Span and breadcrumb attributes that hold a query, fragment, body, cookie or header value. */
 const DROPPED_ATTRIBUTE = /(?:^|\.)(?:query|fragment|query_string|cookies?|authorization)$|^http\.(?:request|response)\.header\.|\.body(?:\.|$)/i;
+/**
+ * Attributes that name a network address. The OpenTelemetry http instrumentation puts the caller's address in
+ * `http.client_ip` (read from the forwarding headers a proxy sets), the same visitor IP the request object's
+ * `user.ip_address` and `env.REMOTE_ADDR` carry: personal data, so it never rides a sampled transaction.
+ */
+const IP_ATTRIBUTE = /^(?:http\.client_ip|client\.address|net\.peer\.ip|net\.sock\.peer\.addr|ip_address)$/i;
 /** Attributes that hold a URL (fetch and http breadcrumbs, navigation from/to, OpenTelemetry url attributes). */
 const URL_ATTRIBUTE = /^(?:url|from|to)$|(?:^|\.)(?:url|full|target)$/i;
 
@@ -110,7 +116,7 @@ export function scrubTelemetryAttributes(data: Attributes | undefined, scrubUrl:
   if (!data) return;
   for (const key of Object.keys(data)) {
     const value = data[key];
-    if (DROPPED_ATTRIBUTE.test(key)) delete data[key];
+    if (DROPPED_ATTRIBUTE.test(key) || IP_ATTRIBUTE.test(key)) delete data[key];
     else if (typeof value === "string" && URL_ATTRIBUTE.test(key)) data[key] = scrubUrl(value);
   }
 }
