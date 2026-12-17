@@ -60,6 +60,7 @@ import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
+import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -239,6 +240,8 @@ async function startServer() {
   // SHARE-api (D-507): sharing off answers 404 before body parsers, session renewal or identity work,
   // and token routes always carry the no-referrer/no-robots headers from this first boundary.
   app.use(requestShareFeatureGateMiddleware);
+  // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralOutcomeFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -306,6 +309,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
+  // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
+  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
