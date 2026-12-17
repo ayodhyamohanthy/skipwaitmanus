@@ -711,6 +711,20 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
+## Public proof (D-088, D-426 floors, PROOF-public; on)
+
+`shared/publicProof.ts` (`PUBLIC_PROOF_ENABLED = true`; setting it false is the one-line rollback:
+the route answers 404 and the UI renders nothing) and `server/publicProofRoutes.ts` serve the public,
+read-only `GET /api/public-proof`: accept rate and median first answer over the last 90 days,
+referrals completed, and consented shared company outcome buckets, each with its `source` and `asOf`
+UTC date. A block below its k-anonymity floor (3 distinct answered requests, 3 distinct deciding
+referrers, 3 completed referrals, or the existing 3-seeker/3-referrer company outcome floor) answers
+`insufficient` with no number; sandbox, operator, admin and suspended accounts are excluded. The
+response is cached `public, max-age=300`, limited to 60 calls a client a minute, and answers 503
+`temporarily_unavailable` rather than a fabricated zero. `client/src/pages/goal/home/PublicProof.tsx`
+renders the four blocks on `/how-it-works` with loading, error and offline states; the landing page
+fetches nothing (D-508).
+
 ## Saved job search alerts API (D-455, ALERTS-referrer-joins; released)
 
 `server/seekerJobAlertsRoutes.ts` and `server/seekerJobAlertsStore.ts` serve the pinned
