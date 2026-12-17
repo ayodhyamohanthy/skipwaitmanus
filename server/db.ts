@@ -130,6 +130,7 @@ import { captureServerError } from "./sentry";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, isBandedPlan, sameAcceptedAskCost, type AcceptedAskCost } from "../shared/acceptedAskCost";
 import { bandedSalesEnabled } from "./billingSettings";
 import { readBandedAllocationTx, readBandedChargeTx, refundBandedDebitTx, spendBandedReferralTx } from "./bandedSpend";
+import { authorizeDeferredAgentPaidSpendTx, completeDeferredAgentPaidSpendTx } from "./agentPaymentGrants";
 import { cancelBandedSubscriptionTx, fulfillBandedExtraReferralsTx, fulfillBandedPlanSubscriptionTx, refundBandedPurchaseTx } from "./bandedGrants";
 import { drizzleBandedGrantDb } from "./bandedGrantStore";
 import { resolveBillingEnvironment } from "./chargebeeEnvironment";
@@ -3988,6 +3989,11 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
     // activation would be repriced higher than the seeker was ever told.
     const storedCost = (await tx.select({ creditCost: askCosts.creditCost, jobLevel: askCosts.jobLevel }).from(askCosts).where(eq(askCosts.referralRequestId, input.requestId)).limit(1))[0];
     const deliveryCost = storedCost ? storedCost.creditCost : FLAT_ASK_COST;
+    // AGENT-PAY-backend (D-443, D-475): a waiting agent request rechecks the
+    // grant, consent, allowlists and cap at first visibility before charging.
+    const agentSpend = await authorizeDeferredAgentPaidSpendTx(tx, { requestId: input.requestId, nowMs: input.nowMs });
+    if (agentSpend.tracked && !agentSpend.allowed) return { outcome: "waiting", requestId: input.requestId, returnedToWaiting: false };
+    if (agentSpend.tracked && !(bandedSalesEnabled() && deliveryCost === 1)) return { outcome: "waiting", requestId: input.requestId, returnedToWaiting: false };
     try {
       if (bandedSalesEnabled() && deliveryCost === 1) {
         // P0 (Dec 9): spend at the level stored when the request was created and quoted. A company request with no
@@ -3997,7 +4003,8 @@ async function deliverWaitingAskTx(tx: LedgerTx, input: { domains: readonly stri
           const job = (await tx.select({ targetRoleUrl: jobs.targetRoleUrl }).from(jobs).where(eq(jobs.id, request.jobId)).limit(1))[0];
           return assignJobLevel(job?.targetRoleUrl ? { url: job.targetRoleUrl } : {}).level;
         })();
-        await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
+        const bandedSpend = await spendBandedReferralTx(tx, { wallet: reconciled.wallet, level, now, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) } });
+        if (agentSpend.tracked) await completeDeferredAgentPaidSpendTx(tx, { spendId: agentSpend.spendId, acceptedCost: bandedSpend.chargedCost });
       } else await spendCreditsTx(tx, { wallet: reconciled.wallet, grants: reconciled.grants, promo: promoGrantsEnabled() ? promoHolding(promo.grant) : null, credits: deliveryCost, meta: { idempotencyKey: askDeliveryKey(input.requestId), referenceType: "referral_request", referenceId: String(input.requestId) }, now });
     } catch (error) {
       if (!(error instanceof InsufficientCreditsError)) throw error;
