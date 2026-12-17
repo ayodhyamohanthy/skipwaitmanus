@@ -6472,6 +6472,8 @@
       "owns": [
         "shared/companySeo.ts",
         "shared/companySeo.test.ts",
+        "shared/sitemap.ts",
+        "shared/sitemap.test.ts",
         "server/sitemapRoutes.ts",
         "server/sitemapRoutes.test.ts",
         "server/companySeoDirectory.ts",
@@ -6480,6 +6482,8 @@
         "server/companySeoService.test.ts",
         "server/companySeoRefresh.ts",
         "server/companySeoRefresh.test.ts",
+        "server/companySeoStore.ts",
+        "server/companySeoSnapshot.ts",
         "docs/plans/P0-2835-sitemap-scan.md",
         "docs/plans/assignments.json"
       ],
