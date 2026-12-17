@@ -1,6 +1,6 @@
 {
   "note": "Fictional local fixtures with the switch forced on in a test-only Vite transform; not production data, not live acceptance.",
-  "sourceCommit": "cce62020132987f756cd09129538657fd03690e8",
+  "sourceCommit": "53d753acd197e6fff339f74948650654bc84ec72",
   "productionFlagFalse": true,
   "sourceHash": "412e3e6ae093ef5e49105d1096295eb16ebb11945f9e3560800038188b6dd3ac",
   "browser": "151.0.7922.34",
@@ -43,7 +43,7 @@
       "width": 1280,
       "height": 1152,
       "horizontalOverflow": 0,
-      "sha256": "bfe006b724bde2072a70de426d47f0bd17d6ef2d45cbed3b3b6b8eed4d27ba7e"
+      "sha256": "87d020322208ae7f4dfef6ddf8d34ad48369eb0c2b93a33f9c18998d5d58b312"
     },
     {
       "name": "drawer-question-390.png",
