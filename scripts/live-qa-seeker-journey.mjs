@@ -10,7 +10,7 @@ import { SANDBOX_COMPANY, directoryCompany, freeWallet, identityProblem, ledgerE
 import { isSha, readGitCommitMeta } from "./releaseSmokeCore.mjs";
 import { evaluateBudget, throttleSlow4G, offlineProblems } from "./liveQaNetwork.mjs";
 import { keyboardStep } from "./liveQaA11y.mjs";
-import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, hasSandboxReferrerAccess, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, sandboxSharedEntry, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
+import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, findUncoveredCompany, freeQuote, hasSandboxReferrerAccess, journeyFailureCodeSchema, ownedRequests, quotedDebitProblems, sandboxSharedEntry, signInAttemptSchema, stepResult } from "./liveQaSeekerJourney.mjs";
 
 const TIMEOUT = 30_000;
 const options = { timeout: TIMEOUT, maxRedirects: 0, failOnStatusCode: false };
@@ -175,7 +175,8 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
       await (allowed ? route.continue() : route.abort());
     });
     const directory = await get(seeker, "/api/companies");
-    const uncovered = directory.companies?.find(company => company.referrerPresence === "none" && /^[-a-z0-9]+$/.test(company.slug));
+    // BUG-2671: the list carries no availability badge (D-176); the detail read proves the company is uncovered.
+    const uncovered = await findUncoveredCompany(directory?.companies, slug => get(seeker, `/api/companies/${slug}`));
     if (!uncovered) throw Error("An honestly uncovered company is required for navigation proof");
     let shared;
     try { shared = sandboxSharedEntry((await get(referrer, "/api/referrer-fast-track/me"))?.link); }

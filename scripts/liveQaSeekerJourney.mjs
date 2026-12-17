@@ -120,6 +120,21 @@ export function completenessProblems(summary) {
 export function quotedDebitProblems({ quote, displayed, requestId, entries, refunded = false }) {
   return [...displayedQuoteProblems(displayed, quote), ...moneyProblems({ requestId, entries, expect: { spend: true, refund: refunded } })];
 }
+/** BUG-2671: the directory list carries no availability badge (D-176), so an uncovered
+ * company is proven only by its own detail read; a bounded scan never assumes one. */
+export const UNCOVERED_COMPANY_SCAN_LIMIT = 20;
+export async function findUncoveredCompany(companies, readCompany) {
+  const slugs = Array.from(new Set((Array.isArray(companies) ? companies : [])
+    .map(company => company?.slug)
+    .filter(slug => typeof slug === "string" && /^[-a-z0-9]+$/.test(slug))))
+    .slice(0, UNCOVERED_COMPANY_SCAN_LIMIT);
+  for (const slug of slugs) {
+    let detail;
+    try { detail = (await readCompany(slug))?.company; } catch { continue; }
+    if (detail?.slug === slug && detail?.referrerPresence === "none") return detail;
+  }
+  return undefined;
+}
 /** Reconcile after an uncertain write, never send it twice; report response loss even if final state is correct. */
 export async function cleanupOwned(io, state) {
   const result = { ok: false, ids: [], ledger: [], fails: [] };
