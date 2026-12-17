@@ -7019,7 +7019,7 @@
       "tier": 1,
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
@@ -20770,8 +20770,8 @@
       "tier": 2,
       "lane": "autofill-release",
       "branch": "agent/queue/autofill-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "AUTOFILL-contracts-backend",
         "AUTOFILL-ui"
@@ -20840,13 +20840,15 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
         "server/inviteUnfurlRoutes.test.ts",
         "scripts/inviteUnfurlEdge.test.ts",
         "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "shared/inviteUnfurlPage.ts"
       ],
       "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
