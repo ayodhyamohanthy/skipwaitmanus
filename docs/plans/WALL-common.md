@@ -53,6 +53,8 @@ Principles: reduce effort to the one tap that expresses intent (Fogg behaviour m
 3. The homepage shows the newest real posts only when at least one exists; with none it shows nothing (D-086/D-087).
 4. Acceptance: empty state, filters, prerender and `curl` facts, 1280/390/320 captures.
 
+**D-569 ruling (owns widened):** the row may edit the main navigation entry (`client/src/components/goal/nav.ts`, `nav.test.ts`, `GoalShell.tsx`), the homepage strip (`client/src/pages/GoalLandingV9.tsx`, `client/src/pages/goal/home/**`), prerendering and route facts (`scripts/prerender-public-pages.tsx`, `shared/publicRoutes.ts`, `scripts/prerenderPublicPages.test.ts`, `scripts/seoRouteCoverage.test.ts`) and the minimal public live-drive listing (`shared/referralDrives.ts`, `shared/referralDrives.test.ts`, `server/referralDrivesStore.ts`, `server/referralDrivesRoutes.ts`, `server/referralDrives.test.ts`) under the same visibility predicate and existing `REFERRAL_DRIVES_ENABLED` switch. No new switch and no dependency edge: the row builds ahead while DRIVE-release lands. The homepage strip renders only when real posts exist and nothing at all when none (D-086/D-087), keeps the landing's first paint fetch-free (D-088/D-508; prerendered facts or hydration after first paint) and does not regress the landing performance budget.
+
 ## Drives an employer sends only by email
 
 Owner, Dec 17 2026: "sometimes companies send email to referrers therers a special drive where it is not listed in career pages they can post those on the public drive too".
@@ -76,3 +78,7 @@ Prices, charge point and decline outcome (D-219, D-034, D-147); timers (D-038); 
 - Open posts and requests made through posts, counted per week.
 - Reviewed at 100 open posts.
 - If posts stay thin after `WALL-refer-from-careers` is live for 14 days, the next lever is the post-verify prompt copy, not more surfaces.
+
+## Status
+
+- WALL-job-marker: done — 7cd62cc20 — ZCode DeepSeek V4.1 Flash · fe0d, 2026-12-18 — a job with a live post shows "A verified employee refers for this role" (plain text, no badge/rank/sort change) when the post's posting link matches it by `sameJobApplyUrl`, fed by the public batch read `GET /api/wall/job-markers` (`server/wallJobMarker.ts`) on the company page, universal search and `/jobs`; "Ask for a referral" on a marked job opens the post card's `/ask?post=<id>&job=<link>` (company page selects the post in the drawer) so the request carries the post (D-220 first look, D-517 poster alone with rules) and the unchanged cost line. Evidence: 21 shared/server tests, component tests, `pnpm check` + `pnpm build`, 1280/390 captures in `design/goal-ui/captures/wall-job-marker/`. Live deploy acceptance unverified.

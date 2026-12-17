@@ -79,6 +79,7 @@ import { registerAtsReferralProofRoutes } from "../atsReferralProof";
 import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferrerRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
 import { registerLocationRoutes } from "../locationRoutes";
@@ -373,6 +374,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
   const reachWitness = defaultReachWitnessIssuer();
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
+  // WALL-job-marker (D-568): public batch read of which job posting links have a live verified-employee post.
+  registerWallJobMarkerRoutes(app);
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
