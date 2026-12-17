@@ -317,6 +317,17 @@ for (const width of [1280, 390]) {
     page.on("pageerror", error => pageErrors.push(error.message));
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
 
+    // The live discovery/board lookup is an external provider call; answer it as degraded so this
+    // journey proves the stored source-checked document and its fallback jobs deterministically.
+    await page.route("**/api/discovered-companies/jobs**", route => route.fulfill({
+      status: 200, contentType: "application/json",
+      body: JSON.stringify({
+        state: "degraded", company: { name: names.worldwide, domain: domains.worldwide }, source: null,
+        jobs: [], offset: 0, nextOffset: null, matched: 0, total: 0,
+        facets: { locations: {}, workModes: {}, levels: {}, functions: {} }, checkedAt: new Date().toISOString(),
+      }),
+    }));
+
     // A worldwide document carries its source-backed role into the existing request composer.
     await page.goto(`/companies/${domains.worldwide}`);
     await expect(page.getByRole("heading", { level: 1, name: `Get referred at ${names.worldwide}` })).toBeVisible();
