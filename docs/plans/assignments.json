@@ -3192,7 +3192,8 @@
         "server/privateReferralRoutes.ts",
         "server/privateReferralRoutes.integration.test.ts",
         "server/_core/index.ts",
-        "server/db.ts"
+        "server/db.ts",
+        "design/goal-ui/captures/firstvisit-invite-links/"
       ],
       "note": "Packet §2.25. No new reward attached (D-457); D-554 lifts the D-194 paid-invoice issuance lock for every account (claim rules unchanged)."
     },

@@ -129,7 +129,7 @@ export default function GoalShareHub() {
     <section aria-label="Your next step" className="mx-4 my-5 border border-g-hairline p-4 gdesk:mx-5" data-skipwait-share-content="true">
       <h2 className="text-g-heading text-g-ink">Your next step</h2>
       <p className="mt-2 text-g-label text-g-ink">Share your personal link.</p>
-      {link ? <code className="mt-3 block truncate rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink">{link}</code> : null}
+      {link ? <code className="mt-3 block break-all rounded-g-tile bg-g-surface-sunken px-3 py-2 text-g-meta text-g-ink">{link}</code> : null}
       {linkError ? <p role="alert" className="mt-3 text-g-meta text-g-crimson">{linkError}</p> : null}
       <div className="mt-4 flex flex-wrap items-center gap-4">
         {linkError
