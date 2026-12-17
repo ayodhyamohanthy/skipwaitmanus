@@ -950,7 +950,7 @@
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
       "status": "todo",
-      "syncedTo": "D-525",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
         "AUTH-passkey-first"
@@ -958,7 +958,17 @@
       "owns": [
         "shared/deviceAutoPrompt.ts",
         "wrangler.jsonc",
-        "docs/plans/AUTH-device-auto-prompt.md"
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "shared/deviceAutoPrompt.test.ts",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "server/configContract.test.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "server/_core/workosAuth.ts",
+        "server/_core/googleOneTapRoutes.test.ts"
       ],
       "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
@@ -2121,7 +2131,7 @@
       "tier": 1,
       "lane": "auth-device-referrer",
       "branch": "agent/queue/device-signin-referrer-passkeys-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-495",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
@@ -2558,7 +2568,7 @@
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
@@ -3598,7 +3608,7 @@
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
@@ -3613,7 +3623,9 @@
         "docs/plans/D-099-bonus-pages.md",
         "docs/plans/assignments.json",
         "docs/PRD.md",
-        "AGENTS.md"
+        "AGENTS.md",
+        ".github/workflows/deploy-pages.yml",
+        "wrangler.jsonc"
       ],
       "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -4937,7 +4949,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -4950,7 +4962,9 @@
         "client/src/lib/deviceNative.ts",
         "client/src/lib/deviceNative.test.ts",
         "docs/plans/MOBILE-app-experience.md",
-        "design/goal-ui/captures/mobile-device-native-release/**"
+        "design/goal-ui/captures/mobile-device-native-release/**",
+        "client/public/manifest.webmanifest",
+        "client/src/pages/shareTarget.test.tsx"
       ],
       "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -5261,7 +5275,7 @@
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -5287,7 +5301,9 @@
         "docs/plans/assignments.json",
         "e2e/bothRolesPromptRelease.ts",
         "e2e/both-roles-prompt-release.release.ts",
-        "e2e/bothRolesPromptRelease.config.ts"
+        "e2e/bothRolesPromptRelease.config.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -5950,7 +5966,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -5963,7 +5979,11 @@
         "design/goal-ui/captures/colleague-invite-release/**",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx"
       ],
       "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -6134,7 +6154,7 @@
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -6156,7 +6176,13 @@
         "scripts/liveQaNetwork.test.ts",
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md"
+        "docs/plans/DECISION-REVIEW.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
+        "server/similarCompanies.test.ts",
+        "e2e/company-jobs.e2e.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -20836,7 +20862,7 @@
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
       ],
@@ -20849,7 +20875,9 @@
         "design/goal-ui/captures/referrer-dm-kit/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx"
       ],
       "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
