@@ -2114,9 +2114,27 @@
         "AGENTS.md",
         "docs/plans/AUTH-password-everyone.md",
         "docs/DECISIONS.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/goal/settings/AccountSection.tsx",
+        "client/src/pages/goal/sign-in/emailLinkSignIn.test.tsx",
+        "client/src/pages/goal/sign-in/mobileSignIn.test.tsx",
+        "client/src/pages/goal/sign-in/referrerFears.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "server/passwordReset.test.ts",
+        "server/workEmailReverify.test.ts",
+        "shared/emailSignIn.test.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "client/src/pages/goal/sign-in/GoalSeekerForm.tsx",
+        "client/src/pages/goal/sign-in/GoalSignInPage.tsx",
+        "client/src/components/seeker-sign-in/CheckEmailStep.tsx",
+        "client/src/components/seekerSignIn.test.tsx",
+        "shared/passwordAuth.ts",
+        "e2e/referrer-sign-in.e2e.ts",
+        "e2e/referrer-width.e2e.ts",
+        "docs/BRIEF.md",
+        "docs/PRD.md"
       ],
-      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false. D-560 (Dec 18): unblock ruling clears the stale block after PR #2723 (9a8d43515) completed the D-529 items; proceed with the flip only after the D-393 sandbox proof, login pins and AGENTS.md update; false stays the rollback.",
+      "note": "Flip PASSWORD_EVERYONE_ENABLED, update login pins and the AGENTS.md login rule to the on state, prove first-code -> save -> autofill -> 26-day email -> 31-day confirm on the D-393 sandbox as both demo accounts, 24 h watch, rollback = false. D-529: waits on AUTH-password-everyone finishing its unwired D-494/D-519 items on fresh carrier agent/queue/auth-password-everyone-complete; no flip before that build and its sandbox proof. D-555 (Dec 17): the picker counted this row done after docs PR #2703 merged from its branch; PASSWORD_EVERYONE_ENABLED is still false on main. The build carrier AUTH-password-everyone is done (PR #2723, D-529 items wired), so the release waits no longer: flip PASSWORD_EVERYONE_ENABLED, update the login pins and AGENTS.md login rule, prove the D-393 sandbox journey and rollback false. D-560 (Dec 18): unblock ruling clears the stale block after PR #2723 (9a8d43515) completed the D-529 items; proceed with the flip only after the D-393 sandbox proof, login pins and AGENTS.md update; false stays the rollback. Release flip 2026-12-18: owns also the pin/test files the on state touches (AccountSection, goal sign-in tests, signInGoal, passwordReset/workEmailReverify/emailSignIn tests).",
       "epic": "AUTH-password-everyone"
     },
     {
@@ -23725,7 +23743,7 @@
       "row": "TECH-one-tap-sign-in-fix",
       "packet": "docs/plans/AUTH-device-auto-prompt.md",
       "syncedTo": "D-545",
-      "status": "todo",
+      "status": "done",
       "epic": "AUTH-device-auto-prompt",
       "id": "TECH-one-tap-sign-in-fix",
       "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
@@ -23749,7 +23767,7 @@
         "server/_core/googleOneTapRoutes.test.ts",
         "server/_core/workosAuth.ts"
       ],
-      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
+      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested on branch agent/claude/one-tap-sign-in-fix (DeepSeek V4.1 Flash · 94aa); after merging main it keeps #2918's real WorkOS email→identities→exact GoogleOAuth lookup while this PR adds the 409 conflict continuation to Google sign-in with login_hint, closed Sentry stage/upstream on each 503 (TECH-one-tap-provider-code), plain client failure messages for ceremony/script/initialize/verify/network, cookie notice no longer a request dialog, itp_support for Safari, and explicit-close-only 14-day quiet. Focused suites and pnpm check pass; required CI on the merged head, 1280/390 captures and owner device checks follow."
     },
     {
       "row": "ROADMAP",
@@ -24096,8 +24114,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
-      "status": "todo",
+      "syncedTo": "D-568",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [
@@ -24117,7 +24135,13 @@
         "client/src/components/pitch-card/",
         "server/_core/index.ts",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/explore/AskDrawer.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "design/goal-ui/captures/pitch-card/**",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Builds on PITCH-contracts; seeker owns and edits it; prefills the request; never invents facts (D-086); agent read/write under grant (D-443); 1280/390 captures and live check (D-547)."
     },

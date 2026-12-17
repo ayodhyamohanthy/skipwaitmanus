@@ -124,6 +124,10 @@ MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
 MOVED_SURFACES.add("components/giving-card/GivingCardPublic.tsx");
 MOVED_SURFACES.add("components/giving-card/GivingCardSettings.tsx");
 MOVED_SURFACES.add("components/giving-card/GivingCardShareLine.tsx");
+// PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
+// mounted only by the moved Ask page and AskDrawer beside the pitch builder.
+MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
+MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
