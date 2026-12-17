@@ -129,6 +129,25 @@ green. `docs/DEPLOY.md` replaces "Remaining liveness limitation (API)" with an "
 paragraph; `docs/SYSTEM_MAP.md` names the job on the runtime-deploy row. After landing, the first
 real catch-up run on `main` is linked here; until then it is unverified.
 
+## Build notes (Claude Code · db76, Dec 17)
+
+- **After registration, #2805 (issue #2804) stopped CI on `main` cancelling itself**: every main commit now
+  has its own CI group and runs to the end. The catch-up still owns the cases that remain: a red main CI at
+  the API commit followed by green non-API commits, a Deploy API run replaced in the `deploy-api` queue,
+  and a CI run cancelled by a person.
+- `scripts/deployApiCatchUp.mjs` makes no GitHub read until checks 1-7 owe a deploy; checks 8-10 then read
+  the newest 20 Deploy API runs (the queue allows one running and one pending, so an active run is always
+  among them), the jobs of the newest finished one, the newest successful Deploy API run for the live
+  commit (`head_sha` filter) and the newest 30 `rollback.yml` runs, reading jobs only for a rollback that
+  could hold the live commit. A rollback found while no successful Deploy API run for the live commit is
+  known counts as in force (the safe answer).
+- **Dry run, read-only, 09:41 UTC**: run locally with a real token and the live `/api/health`
+  (`e52b43118`) against the branch head, it passed checks 1-8 (rollback state `none`: both `rollback.yml`
+  runs, Nov 23, predate the live commit's deploy) and skipped at check 9, because Deploy API runs
+  50020328953 (in progress) and 50021543905 (pending) were in the queue. With `CI_CONCLUSION=cancelled` it skipped at check 1. Nothing was dispatched.
+- `docs/DEPLOY.md` also corrects the web catch-up line that said it "never overrides a rollback": per
+  D-541 (4) it relies on ancestry alone and cannot see a web rollback to an older `main` commit.
+
 ## Status
 
-- DEPLOY-api-catch-up: registered (D-541), 2026-12-17; todo.
+- DEPLOY-api-catch-up: in progress — Claude Code · db76 — 2026-12-17 — branch agent/queue/deploy-api-catch-up
