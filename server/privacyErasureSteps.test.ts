@@ -248,14 +248,31 @@ describe("database erasure port", () => {
     expect(supplyDeletes[0]?.params).toEqual([7, 8, 7, 8, 3, 3]);
   });
 
-  it("deletes only both-role dismissal audits for every account of the canonical person", async () => {
+  it("deletes only both-role dismissal and alert-create idempotency audits for every account of the canonical person", async () => {
     const db = await port();
     await db.removeProfileData(subject);
-    const dismissalDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
-    expect(dismissalDeletes).toHaveLength(1);
-    expect(dismissalDeletes[0]?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
-    expect(dismissalDeletes[0]?.sql).toContain("action");
-    expect(dismissalDeletes[0]?.sql).toContain("actorUserId");
+    const auditDeletes = writes().filter(op => op.kind === "delete" && op.table === "operationalActivityLogs");
+    expect(auditDeletes).toHaveLength(2);
+    const dismissal = auditDeletes.find(op => op.params.includes(BOTH_ROLES_PROMPT_DISMISS_ACTION));
+    expect(dismissal?.params).toEqual([BOTH_ROLES_PROMPT_DISMISS_ACTION, 7, 8]);
+    expect(dismissal?.sql).toContain("action");
+    expect(dismissal?.sql).toContain("actorUserId");
+    const alertRequest = auditDeletes.find(op => op.params.includes("seeker_job_alert.request"));
+    expect(alertRequest?.params).toEqual(["seeker_job_alert.request", 7, 8]);
+    expect(alertRequest?.sql).toContain("actorUserId");
+  });
+
+  it("removes the person's saved job searches, digest receipts and their idempotency records across every account", async () => {
+    selects.users = [[{ canonicalPersonId: 3 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const jobAlertsDelete = writes().find(op => op.kind === "delete" && op.table === "seekerJobAlerts");
+    expect(jobAlertsDelete?.params).toEqual(expect.arrayContaining([7, 8, 3]));
+    expect(jobAlertsDelete?.sql).toMatch(/userId.*canonicalPersonId/);
+    const receiptsDelete = writes().find(op => op.kind === "delete" && op.table === "seekerAlertDigestReceipts");
+    expect(receiptsDelete?.params).toEqual([3]);
+    const alertRequestDelete = writes().find(op => op.kind === "delete" && op.table === "operationalActivityLogs" && op.params.includes("seeker_job_alert.request"));
+    expect(alertRequestDelete?.params).toEqual(["seeker_job_alert.request", 7, 8]);
   });
 
   it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {

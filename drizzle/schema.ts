@@ -843,6 +843,41 @@ export const reachCollectionDays = mysqlTable("reachCollectionDays", {
   startedAt: datetime("startedAt", { fsp: 3 }).notNull(),
 }, table => [primaryKey({ name: "reach_collection_days_pk", columns: [table.dayUtc] })]);
 
+// REACH-invite-migration (0164, D-532): private weekly invitation-arrival telemetry. One arrival per
+// canonical person (the primary key is the dedupe key; the first arrival wins), plus one optional
+// coverage marker per channel. Channel/role/evidence are ASCII binary so case variants cannot split a
+// count. No email, IP, query, token, free text or invitation reference column exists.
+const reachInviteChannelKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(32) CHARACTER SET ascii COLLATE ascii_bin",
+});
+const reachInviteRoleKey = customType<{ data: string; driverData: string }>({
+  dataType: () => "varchar(16) CHARACTER SET ascii COLLATE ascii_bin",
+});
+export const reachInviteArrivals = mysqlTable("reachInviteArrivals", {
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  channel: reachInviteChannelKey("channel").notNull(),
+  role: reachInviteRoleKey("role").notNull(),
+  roleEvidence: reachInviteChannelKey("roleEvidence").notNull(),
+  arrivedAt: datetime("arrivedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ name: "reach_invite_arrivals_pk", columns: [table.canonicalPersonId] }),
+  index("reach_invite_arrivals_channel_arrived_idx").on(table.channel, table.arrivedAt),
+  index("reach_invite_arrivals_arrived_person_idx").on(table.arrivedAt, table.canonicalPersonId),
+  foreignKey({ name: "reach_invite_arrivals_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] })
+    .onDelete("cascade").onUpdate("restrict"),
+  check("reach_invite_arrivals_person_ck", sql`canonicalPersonId > 0`),
+  check("reach_invite_arrivals_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+  check("reach_invite_arrivals_identity_ck", sql`(channel = 'company_coverage_invite' AND role = 'referrer' AND roleEvidence = 'verified_work_email')
+    OR (channel = 'personal_referral_invite' AND role = 'seeker' AND roleEvidence = 'verified_primary_email')`),
+]);
+export const reachInviteChannelCoverage = mysqlTable("reachInviteChannelCoverage", {
+  channel: reachInviteChannelKey("channel").notNull(),
+  coveredFrom: datetime("coveredFrom", { fsp: 3 }),
+}, table => [
+  primaryKey({ name: "reach_invite_channel_coverage_pk", columns: [table.channel] }),
+  check("reach_invite_channel_coverage_channel_ck", sql`channel IN ('company_coverage_invite', 'personal_referral_invite')`),
+]);
+
 // Scheduled job runs (0078). Contract: shared/scheduledJobs.ts. One row per job
 // per window: the unique (jobName, windowKey) key is the single-flight lock and
 // the row is the idempotent run record. The app writes every timestamp from
@@ -870,6 +905,54 @@ export const seekerAlerts = mysqlTable("seekerAlerts", {
   notifiedAt: timestamp("notifiedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [uniqueIndex("seeker_alerts_user_domain_unique").on(table.userId, table.companyDomain), index("seeker_alerts_user_idx").on(table.userId), index("seeker_alerts_domain_idx").on(table.companyDomain)]);
+
+// ALERTS-migration (0147, D-455, D-475): saved job searches and the per-person, per-UTC-day
+// digest receipts. Exact migrated binary text types, not collation-based normalization.
+const seekerAlertText = customType<{ data: string; driverData: string; config: { length: 64 | 120 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertChar = customType<{ data: string; driverData: string; config: { length: 10 | 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const seekerAlertWorkMode = customType<{ data: "remote" | "hybrid" | "onsite"; driverData: string }>({
+  dataType: () => "enum('remote','hybrid','onsite') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const seekerAlertDigestStatus = customType<{ data: "leased" | "sent" | "failed"; driverData: string }>({
+  dataType: () => "enum('leased','sent','failed') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+
+export const seekerJobAlerts = mysqlTable("seekerJobAlerts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  userId: int("userId").notNull(),
+  query: seekerAlertText("query", { length: 120 }).notNull(),
+  location: seekerAlertText("location", { length: 120 }),
+  workMode: seekerAlertWorkMode("workMode"),
+  companySlug: seekerAlertText("companySlug", { length: 64 }),
+  paused: boolean("paused").default(false).notNull(),
+  lastMatchedJobId: int("lastMatchedJobId").default(0).notNull(),
+  lastDigestAt: datetime("lastDigestAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  index("seekerJobAlerts_person_paused_idx").on(table.canonicalPersonId, table.paused),
+  index("seekerJobAlerts_user_idx").on(table.userId),
+  foreignKey({ name: "seekerJobAlerts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "seekerJobAlerts_user_fk", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade").onUpdate("restrict"),
+]);
+
+export const seekerAlertDigestReceipts = mysqlTable("seekerAlertDigestReceipts", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  utcDay: seekerAlertChar("utcDay", { length: 10 }).notNull(),
+  itemCount: int("itemCount").notNull(),
+  status: seekerAlertDigestStatus("status").notNull(),
+  leaseOwner: seekerAlertChar("leaseOwner", { length: 36 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("seekerAlertDigestReceipts_person_day_uq").on(table.canonicalPersonId, table.utcDay),
+]);
 
 // One saved ask draft per user (queue task 11). Never sent; /ask continues it.
 export const askDrafts = mysqlTable("askDrafts", {

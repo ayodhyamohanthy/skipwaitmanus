@@ -75,7 +75,7 @@ describe("durable company SEO storage state machine", () => {
     expect(await restarted.reserveRefresh(DOMAIN, NOW + 1)).toBe("2");
     expect(d.rows.get(DOMAIN)?.payload).toBeNull();
     expect(d.rows.get(DOMAIN)?.updatedAt).toEqual(new Date(NOW + 1));
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
   it("serializes concurrent reservations and fences reversed completions across stores", async () => {
     const d = durable(), restarted = createCompanySeoStore(d.adapter);
