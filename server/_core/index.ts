@@ -148,6 +148,7 @@ import { registerReferrerOtpLoginRoutes } from "./otpLogin";
 import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
+import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
 import { setReferrerScreenName } from "../referrerScreenName";
 import { registerCompanySlugRedirects } from "../companySlugAliases";
@@ -313,6 +314,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerPasskeyLoginRoutes(app, { resolveIdentity });
   // D-057-session-gate: the in-session work-email step-up and the referrer session gate, before the routes it guards.
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
+  registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // D-057-referrer-continuity.routes: the private account route group and the WorkOS callback's linking dispatch.
   const continuityRouteDeps = { resolveIdentity };
   registerReferrerContinuityRoutes(app, continuityRouteDeps);
@@ -331,7 +334,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
-  // behind REFERRAL_OUTCOMES_ENABLED=false until release.
+  // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
