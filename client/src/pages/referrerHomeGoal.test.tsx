@@ -8,6 +8,7 @@ import ReferrerHome from "./ReferrerHome";
 import ReferrerSetup from "./ReferrerSetup";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { hasReferrerPreferences, referrerPreferencesSchema } from "@/components/referrer-home/referrerData";
 import { GOAL_PAGE as HOME_GOAL } from "./goal/referrer-home/GoalReferrerHome";
 import { GOAL_PAGE as SETUP_GOAL } from "./goal/referrer-home/GoalReferrerSetup";
@@ -89,6 +90,11 @@ describe("Goal /referrer-home retirement", () => {
 });
 
 describe("Goal /referrer-home", () => {
+  it("leads referrer home and setup with the referral desk pitch (D-553, REFERRER-desk-pitch)", () => {
+    expect(HOME_GOAL.goalLine).toBe(REFERRAL_DESK_PITCH);
+    expect(SETUP_GOAL.goalLine).toBe(REFERRAL_DESK_PITCH);
+  });
+
   it("recognizes only parsed saved areas as completed preferences", () => {
     expect(hasReferrerPreferences(null)).toBe(false);
     expect(hasReferrerPreferences(undefined)).toBe(false);

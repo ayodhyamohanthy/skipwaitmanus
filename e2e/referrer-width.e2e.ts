@@ -69,7 +69,7 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
     });
     await page.goto(`${ORIGIN}/referrer`);
     const main = page.locator("main[data-skipwait-screen]");
-    await expect(main.getByRole("heading", { name: "Open doors. On your terms." })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     const dialog = page.getByRole("dialog");
     const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
     await expect(signInHeading).toBeVisible();
