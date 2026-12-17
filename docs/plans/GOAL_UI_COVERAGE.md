@@ -41,6 +41,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/start` | `pages/Onboarding` | `D-048-p3-start` | D-048-p3-start: todo |
 | `/request` | — | none: redirect to /ask | — |
 | `/requests` | `pages/MyRequests` | `D-048-p3-live-review-requests` | D-048-p3-live-review-requests: done |
+| `/radar` | `pages/goal/radar/GoalRadar` | `RADAR-seeker-home` | RADAR-seeker-home: goal-native from the start (D-552; `assertGoalPage` in `radar.test.tsx`); loading, signed-out, empty, error, offline and ready states |
 | `/verify` | `pages/Verify` | `D-048-p3-verify` | D-048-p3-verify: to be added by its lane packet |
 | `/ask` | `pages/Ask` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
 | `/explore` | `pages/Explore` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
