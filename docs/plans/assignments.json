@@ -24273,7 +24273,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24294,7 +24294,7 @@
         "docs/plans/WALL-common.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547)."
+      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547). Dec 18 (ZCode DeepSeek V4.1 Flash · fe0d): live posts are matched to a job by its posting link (shared/wallJobMarker sameJobApplyUrl, incl. Ashby/Lever form; closed/expired never mark). Public batch read GET /api/wall/job-markers?url=... (server/wallJobMarker, max 40, public max-age=30) feeds the plain sentence 'A verified employee refers for this role' on the company page (existing company opportunities read, offline gated), universal search and /jobs. Ask for a referral on a marked job opens the post card's own /ask?post=<id>&job=<link> (company page opens the drawer post selection) so the request carries opportunityId (D-220 first look / D-517 poster alone with rules) and the cost is unchanged. Text only, no badge/rank/sort change. 21 shared/server + component tests pass (companySeo/JobsResultsStates updated for the added public read), check + build pass, captures 1280/390 in design/goal-ui/captures/wall-job-marker/. Outside-owns edits (D-370 notice): server/_core/index.ts mount, client/src/lib/wallJobMarkers.ts hook, ExploreCompany.tsx pickPost wiring, JobsResultsPage.tsx marked request link, five existing tests. Live deploy acceptance unverified."
     },
     {
       "row": "ROADMAP",
