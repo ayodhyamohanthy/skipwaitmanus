@@ -76,3 +76,7 @@ Prices, charge point and decline outcome (D-219, D-034, D-147); timers (D-038); 
 - Open posts and requests made through posts, counted per week.
 - Reviewed at 100 open posts.
 - If posts stay thin after `WALL-refer-from-careers` is live for 14 days, the next lever is the post-verify prompt copy, not more surfaces.
+
+## Status
+
+WALL-refer-from-careers: in progress — ZCode · 7a9f — 2026-12-18 — branch agent/queue/wall-refer-from-careers
