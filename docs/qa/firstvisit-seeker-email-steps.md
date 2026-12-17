@@ -1,6 +1,6 @@
 # FIRSTVISIT-seeker-email-steps evidence — Refs packet §2.4
 
-Status: implementation committed behind the default-off switch; full gate and pull request pending. Live inbox captures and the release flip remain a separate later phase (`QA-test-inbox`, D-516) — no real email is sent while `FIRSTVISIT_EMAIL_STEPS_ENABLED=false`.
+Status: implementation in [PR #2956](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2956) behind the default-off switch; quick gate checks pass and the full local suite/required CI are running. Live inbox captures and the release flip remain a separate later phase (`QA-test-inbox`, D-516) — no real email is sent while `FIRSTVISIT_EMAIL_STEPS_ENABLED=false`.
 
 ## What the row ships
 
@@ -60,6 +60,6 @@ Existing related suites also passed **10 files / 59 tests**: `server/alertWords.
 
 ## Checks and limits
 
-- `pnpm check`: passed on the implementation commit; rerun after merging current `origin/main` recorded below.
+- `pnpm check`, `node scripts/design-token-audit.mjs`, `bash scripts/lint-deploy-migrations.sh`, `node scripts/check-deploy-triggers.mjs` and `pnpm build`: passed on the branch merged with current `origin/main` (`400d92fa3`).
 - Scope check: `node scripts/scope-check.mjs FIRSTVISIT-seeker-email-steps` → `24 owned path(s), every change inside them` (after the docs-only owns expansion PR #2933).
-- Full gate, PR, CI, deployment and live proof: pending at the time of writing this line; the switch stays off in production until the separate release phase, and real inbox captures remain with `QA-test-inbox` (D-516). No owner testing is requested.
+- Full local `pnpm vitest run --maxWorkers=1` and required CI on PR #2956: running at the time of this line; update with the final result. Deployment and live proof remain later: the switch stays off in production until the separate release phase, and real inbox captures remain with `QA-test-inbox` (D-516). No owner testing is requested.
