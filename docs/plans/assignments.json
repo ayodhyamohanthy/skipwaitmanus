@@ -3988,7 +3988,7 @@
       "tier": 1,
       "lane": "outcome-storage",
       "branch": "agent/queue/outcome-storage",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "OUTCOME-migration"
