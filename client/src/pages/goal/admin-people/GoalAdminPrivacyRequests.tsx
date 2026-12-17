@@ -15,7 +15,8 @@
 // is exactly as before.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { ERASURE_COMPLETION_ENABLED, ERASURE_FAILURE_COPY, erasureCompletionResponseSchema, erasureStepViews, parseErasureResolution, privacyDeclineRequestSchema, privacyReviewResponseSchema, type ErasureCompletionResponse, type ErasureLog, type ErasureStepState } from "@shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, ERASURE_FAILURE_COPY, erasureStepViews, parseErasureResolution, privacyDeclineRequestSchema, privacyReviewResponseSchema, type ErasureLog, type ErasureStepState } from "@shared/privacyErasure";
+import { ERASURE_RECOVERY_ACTION_COPY, erasureRecoveryCompletionResponseSchema, type ErasureRecoveryAdminView } from "@shared/privacyErasureRecovery";
 import { SignInButton, useAuth } from "@/_core/auth";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
@@ -50,7 +51,7 @@ const STEP_TONE: Record<ErasureStepState, { status: GoalStatusValue; label: stri
 };
 
 /** The completion call reads a refusal's own words: the founder refusal is a 403 that is not the access gate. */
-async function postErasure(requestId: number, getToken: TokenSource): Promise<ErasureCompletionResponse> {
+async function postErasure(requestId: number, getToken: TokenSource): Promise<ReturnType<typeof erasureRecoveryCompletionResponseSchema.parse>> {
   const token = await getToken();
   let response: Response;
   try {
@@ -62,7 +63,7 @@ async function postErasure(requestId: number, getToken: TokenSource): Promise<Er
   const message = payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string" && payload.error ? payload.error : null;
   if (response.status === 401 || (response.status === 403 && (!message || /administrator access/i.test(message)))) throw new AdminAccessError(ADMIN_ACCESS_MESSAGE);
   if (!response.ok) throw new Error(message ?? ERASE_FALLBACK);
-  const parsed = erasureCompletionResponseSchema.safeParse(payload);
+  const parsed = erasureRecoveryCompletionResponseSchema.safeParse(payload);
   if (!parsed.success) throw new Error(ERASE_FALLBACK);
   return parsed.data;
 }
@@ -123,6 +124,7 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
   const [checking, setChecking] = useState(false);
   const [confirmed, setConfirmed] = useState<number | null>(null);
   const [eraseFailure, setEraseFailure] = useState<{ requestId: number; message: string } | null>(null);
+  const [recoveries, setRecoveries] = useState<Record<number, ErasureRecoveryAdminView>>({});
 
   const readRequests = async () => (await adminRequest(adminPeoplePaths.privacyRequests, privacyRequestsResponseSchema, fetchToken, LOAD_FALLBACK)).requests;
   const requests = useQuery({ queryKey: adminPeopleKeys.privacyRequests, enabled: Boolean(isSignedIn), retry: adminRetry, queryFn: readRequests });
@@ -166,6 +168,7 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
     mutationFn: async (request: PrivacyRequestRow) => postErasure(request.id, fetchToken),
     onSuccess: (result, request) => {
       queryClient.setQueryData<PrivacyRequestRow[]>(adminPeopleKeys.privacyRequests, rows => (rows ?? []).map(row => row.id === request.id ? { ...row, status: result.request.status, resolution: result.request.resolution } : row));
+      if (result.recovery) { const view = result.recovery; setRecoveries(current => ({ ...current, [request.id]: view })); }
       setEraseFailure(null);
     },
     // Whatever the failure, the server's step log is the truth: re-read it before saying anything.
@@ -219,6 +222,7 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
   const erasing = Boolean(completionEnabled && selected && (selected.status === "in_review" || selected.status === "completed"));
   const completed = selected?.status === "completed";
   const eraseError = eraseFailure && selected && eraseFailure.requestId === selected.id ? eraseFailure.message : null;
+  const recovery = selected ? recoveries[selected.id] : undefined;
 
   return (
     <AdminGoalFrame screen="admin-privacy-requests">
@@ -253,6 +257,9 @@ export default function GoalAdminPrivacyRequests({ completionEnabled = ERASURE_C
                       </label>
                     ) : null}
                     {eraseError ? <p role="alert" className="mt-3 text-g-meta text-g-ink">{`${asSentence(eraseError)} The steps above are what the server recorded.`}</p> : null}
+                    {recovery && recovery.action !== "complete" ? (
+                      <p role="status" className="mt-3 text-g-meta text-g-ink">{ERASURE_RECOVERY_ACTION_COPY[recovery.action]}</p>
+                    ) : null}
                     <GoalButton
                       variant="primary"
                       className="mt-4"
