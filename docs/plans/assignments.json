@@ -23387,6 +23387,36 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged."
+    },
+    {
+      "row": "TECH-one-tap-sign-in-fix",
+      "packet": "docs/plans/AUTH-device-auto-prompt.md",
+      "syncedTo": "D-545",
+      "status": "todo",
+      "epic": "AUTH-device-auto-prompt",
+      "id": "TECH-one-tap-sign-in-fix",
+      "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
+      "tier": 1,
+      "lane": "tech-one-tap-sign-in-fix",
+      "branch": "agent/claude/one-tap-sign-in-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "client/src/components/auth/devicePromptStorage.ts",
+        "docs/DECISIONS.md",
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "docs/plans/TECH-one-tap-provider-code.md",
+        "docs/plans/assignments.json",
+        "e2e/device-auto-prompt.e2e.ts",
+        "server/_core/googleOneTapIdentity.test.ts",
+        "server/_core/googleOneTapIdentity.ts",
+        "server/_core/googleOneTapRoutes.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
     }
   ]
 }
