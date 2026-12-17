@@ -3364,3 +3364,11 @@ Re-rated against the goal (go-to global referral site, referred faster), entries
 
 - Owner-reserved, brought to him: the `RSEARCH-privacy-text` sentence, approved the same day (D-526). Still open: the draft's Azure processor clause.
 - Cursor: next extant entry **D-531**; no wider audit claimed.
+
+## December 17, 2026 — turn on what is built (D-538), Claude Code cloud session
+
+| Entry | Rating | Action |
+| --- | --- | --- |
+| D-538 | 8/10 active | New: eight built switches flip now at the owner's direction; live captures, watch and device checks follow the deploy. 10 once `QUALITY-platform-audit` scores each live. |
+
+- Cursor: next extant entry **D-539**; no wider audit claimed.
