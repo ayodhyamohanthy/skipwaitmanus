@@ -135,7 +135,7 @@ describe("D-510 device prompt orchestration", () => {
     expect(runGoogle).toHaveBeenCalledTimes(1);
   });
 
-  it("never runs Google One Tap on a referrer route or a live referrer role", async () => {
+  it("never runs Google One Tap on a referrer route or a live referrer role; the referrer passkey runner is used once", async () => {
     for (const input of [
       { pathname: "/refer", search: "" },
       { pathname: "/referrer-home", search: "" },
@@ -148,8 +148,8 @@ describe("D-510 device prompt orchestration", () => {
       const result = await maybeRunDeviceAutoPrompt({ ...base, ...input, storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle });
       expect(result).toBe("attempted");
       expect(runGoogle).not.toHaveBeenCalled();
-      // Referrer passkeys are behind their own unbuilt release switch.
-      expect(runPasskey).not.toHaveBeenCalled();
+      expect(runPasskey).toHaveBeenCalledTimes(1);
+      expect(runPasskey).toHaveBeenCalledWith(expect.any(String), storage, expect.any(Function));
     }
   });
 

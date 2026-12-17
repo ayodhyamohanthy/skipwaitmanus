@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY } from "@shared/passwordAuth";
 import SignIn from "./SignIn";
@@ -38,11 +38,14 @@ describe("SignIn", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
-  // D-408 (2): with the referrer passkey switch off, Give a referral shows no passkey option
-  // beside the work-email code; personal email, social and password stay absent.
-  it("Give a referral shows no passkey option while the referrer passkey switch is off", () => {
+  // D-408 (2): the released referrer passkey switch checks availability, never showing a dead control
+  // while availability is off; personal email, social and password stay absent.
+  it("Give a referral is availability-gated for the released referrer passkey and offers no password or social login", async () => {
+    const fetchMock = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
+    vi.stubGlobal("fetch", fetchMock);
     render(<SignIn />);
     fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    await waitFor(() => expect(fetchMock).toHaveBeenCalledWith("/api/auth/passkey/referrer/availability", expect.anything()));
     expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
     expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
     expect(screen.queryByLabelText("Password")).toBeNull();
