@@ -133,6 +133,9 @@ describe("company SEO routes", () => {
       expect((await request(app).get("/api/company-seo/publications").query({ cursor: bad })).status).toBe(400);
     }
     expect((await request(app).get("/api/company-seo/publications?cursor=a.com&cursor=b.com")).status).toBe(400);
+    expect((await request(app).get("/api/company-seo/publications?cursor[host]=a.com")).status).toBe(400);
+    expect((await request(app).get("/api/company-seo/publications?cursor=")).status).toBe(200);
+    expect(service.publications).toHaveBeenLastCalledWith(null);
   });
 
   it("publications: a storage failure is a sanitized 503", async () => {

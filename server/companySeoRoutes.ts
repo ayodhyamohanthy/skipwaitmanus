@@ -88,10 +88,15 @@ export function registerCompanySeoRoutes(app: Express, deps: CompanySeoRouteDeps
 
   app.get("/api/company-seo/publications", async (req, res) => {
     if (!enabled) return off(res);
+    // A repeated or nested `cursor` is an array or object, never a cursor: only a string reaches the domain check.
     const raw = req.query.cursor;
-    if (raw !== undefined && typeof raw !== "string") return res.status(400).set("Cache-Control", NO_STORE).json({ error: "Invalid cursor" });
-    const cursor = raw === undefined || raw === "" ? null : raw;
-    if (cursor !== null && normalizeCompanySeoDomain(cursor) !== cursor) return res.status(400).set("Cache-Control", NO_STORE).json({ error: "Invalid cursor" });
+    let cursor: string | null = null;
+    if (typeof raw === "string") {
+      if (raw !== "" && normalizeCompanySeoDomain(raw) !== raw) return res.status(400).set("Cache-Control", NO_STORE).json({ error: "Invalid cursor" });
+      cursor = raw === "" ? null : raw;
+    } else if (raw !== undefined) {
+      return res.status(400).set("Cache-Control", NO_STORE).json({ error: "Invalid cursor" });
+    }
     try {
       const page = await deps.service().publications(cursor);
       res.set("Cache-Control", NO_STORE).json(page);
