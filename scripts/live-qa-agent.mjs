@@ -184,8 +184,10 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("oauth-resource", resource.status === 200 && resource.body?.resource === `${ORIGIN}/api/mcp`, `HTTP ${resource.status}`);
 
     browser = await launch();
-    seekerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
-    referrerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
+    // Reduced motion also turns the app's global smooth scroll off, so Playwright's click stability wait
+    // settles immediately when a control below the fold is scrolled into view.
+    seekerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
+    referrerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block", reducedMotion: "reduce" });
     for (const context of [seekerCtx, referrerCtx]) {
       context.setDefaultTimeout(TIMEOUT);
       context.setDefaultNavigationTimeout(TIMEOUT);
