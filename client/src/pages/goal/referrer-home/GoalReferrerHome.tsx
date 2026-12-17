@@ -10,7 +10,6 @@ import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPrefer
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
-import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -300,13 +299,14 @@ export default function GoalReferrerHome() {
                   <p className="mt-1 text-g-meta text-g-ink-3">Private to you</p>
                   <ThankYouNotes wall={home.data?.thankYous ?? null} onRetry={() => { void home.refetch(); }} />
                 </section>
-                {COLLEAGUE_INVITE_ENABLED ? <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} /> : (
-                <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
-                  <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
-                  <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
-                  <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
-                </section>
-                )}
+                {/* FLYWHEEL (D-538): the personal colleague card when it can show, else the plain invite entry point. */}
+                <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} fallback={(
+                  <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
+                    <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
+                    <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
+                    <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
+                  </section>
+                )} />
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
                 {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
                 {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
