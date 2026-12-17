@@ -74,7 +74,8 @@ describe("scheduled jobs contract", () => {
     // SEARCH-careers-site-detect (D-432) adds careers-site-refresh (re-checks recently viewed careers sites).
     // SEARCH-jobs-index (D-432 (3)) adds jobs-index-sweep, last so it never delays another job.
     // PUSH-backend (D-427/D-435) adds push-notification-sweep before the last two search sweeps.
-    expect(SCHEDULED_JOB_NAMES).toEqual(["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "review-delivery-retry", "agent-auto-send-digest", "pool-review-email", "auth-activity-retention", "reach-telemetry-retention", "careers-site-refresh", "push-notification-sweep", "board-discovery-sweep", "jobs-index-sweep"]);
+    // SEO-company-backend (D-430/D-537) adds company-seo-refresh after careers-site-refresh (nothing while COMPANY_SEO_ENABLED is false).
+    expect(SCHEDULED_JOB_NAMES).toEqual(["ask-expiry-sweep", "ask-invite-expiry", "first-look-release", "plan-credit-cycles", "chargebee-pending-reconcile", "chargebee-subscription-reconcile", "work-email-reverify-sweep", "data-export-sweep", "work-email-otp-purge", "coverage-delivery-retry", "referral-timers", "daily-money-check", "daily-ops-check", "billing-review-retry", "job-catalog-sync", "review-delivery-retry", "agent-auto-send-digest", "pool-review-email", "auth-activity-retention", "reach-telemetry-retention", "careers-site-refresh", "company-seo-refresh", "push-notification-sweep", "board-discovery-sweep", "jobs-index-sweep"]);
     expect(new Set(SCHEDULED_JOB_NAMES).size).toBe(SCHEDULED_JOB_NAMES.length);
     expect(Math.max(...SCHEDULED_JOB_NAMES.map(name => name.length))).toBeLessThanOrEqual(64);
   });
