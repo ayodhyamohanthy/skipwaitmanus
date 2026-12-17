@@ -16,14 +16,19 @@ vi.mock("@/_core/auth", () => ({
 
 // The server's verified-referrer verdict (GET /api/company-referrals/access) decides the referrer links.
 const ACCESS_PATH = "/api/company-referrals/access";
+// SKIPPY-surface (D-540): the seeker assistant entry shows only when the server reports access.
+const SKIPPY_ACCESS_PATH = "/api/skippie/access";
 const VERIFIED = { status: 200, body: { verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" } };
 const UNVERIFIED = { status: 200, body: { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } };
 let accessReply: { status: number; body: unknown };
+let skippyReply: { status: number; body: unknown };
 const fetchMock = vi.fn(async (url: string) => {
-  const reply = String(url) === ACCESS_PATH ? accessReply : { status: 200, body: { notifications: [] } };
+  const target = String(url);
+  const reply = target === ACCESS_PATH ? accessReply : target === SKIPPY_ACCESS_PATH ? skippyReply : { status: 200, body: { notifications: [] } };
   return { ok: reply.status < 400, status: reply.status, json: async () => reply.body };
 });
 const accessCalls = () => fetchMock.mock.calls.filter(([url]) => String(url) === ACCESS_PATH).length;
+const skippyAccessCalls = () => fetchMock.mock.calls.filter(([url]) => String(url) === SKIPPY_ACCESS_PATH).length;
 
 function renderMenu() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, retryDelay: 0 } } });
@@ -43,7 +48,7 @@ async function openMenuAndSettle() {
 }
 
 describe("AccountMenu", () => {
-  beforeEach(() => { accessReply = UNVERIFIED; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
+  beforeEach(() => { accessReply = UNVERIFIED; skippyReply = { status: 200, body: { available: false } }; fetchMock.mockClear(); vi.stubGlobal("fetch", fetchMock); });
   afterEach(() => { cleanup(); vi.unstubAllGlobals(); signOut.mockReset(); signOut.mockResolvedValue(undefined); localStorage.clear(); sessionStorage.clear(); authUser.imageUrl = "https://images.example.test/avery.png"; authUser.workEmailOnSession = false; window.history.replaceState({}, "", "/"); });
 
   it("uses the signed-in profile image as the compact menu trigger", () => {
@@ -113,6 +118,26 @@ describe("AccountMenu", () => {
     expect(screen.queryByRole("menuitem", { name: "My Company Inbox" })).toBeNull();
     fireEvent.click(screen.getByRole("menuitem", { name: "Settings" }));
     expect(window.location.pathname).toBe("/settings");
+  });
+
+  it("shows Skippy only when the server reports assistant access, and opens /skippy", async () => {
+    skippyReply = { status: 200, body: { available: true } };
+    renderMenu();
+    openMenu();
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Skippy" }));
+    await waitFor(() => expect(window.location.pathname).toBe("/skippy"));
+    expect(skippyAccessCalls()).toBe(1);
+  });
+
+  it("keeps Skippy out of the menu when the assistant is off or the check fails (D-153 zero dead links)", async () => {
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Skippy" })).toBeNull();
+    cleanup();
+    skippyReply = { status: 404, body: { error: "Not found" } };
+    renderMenu();
+    await openMenuAndSettle();
+    expect(screen.queryByRole("menuitem", { name: "Skippy" })).toBeNull();
   });
 
   it("checks the verdict only when the menu opens, not on every page that shows the menu", async () => {
