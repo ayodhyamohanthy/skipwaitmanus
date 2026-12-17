@@ -90,6 +90,8 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/companies/example-works/jobs") return failJobs ? json({ error: "Synthetic unavailable source" }, 503) : json(catalog);
       // D-538 SEEKER-meanwhile-release: the company page asks for similar covered companies in the waiting state; one synthetic covered company answers.
       if (url.pathname === "/api/companies/example-works/similar") return json(MEANWHILE);
+      // OUTCOME-tracking (D-426): the released company page reads its thresholded self-reported counts; this fictional company has none.
+      if (url.pathname === "/api/companies/example-works/outcomes") return json({ counts: [], asOf: "2026-12-17" });
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
       // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
