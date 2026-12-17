@@ -31,6 +31,14 @@ const REPORT: ReachReport = {
     { companyKey: "directory:acme", companyName: "Acme", companySlug: "acme", domain: "acme.example", resolvedSearches: 5, noReferrerSearches: 2 },
     { companyKey: "discovered:other.example", companyName: "Other", companySlug: null, domain: "other.example", resolvedSearches: 2, noReferrerSearches: 1 },
   ],
+  invitationArrivals: {
+    weekStart, weekEndExclusive: generatedAt, state: "ok",
+    channels: [
+      { channel: "company_coverage_invite", covered: true, coveredFrom: monday.toISOString() },
+      { channel: "personal_referral_invite", covered: true, coveredFrom: monday.toISOString() },
+    ],
+    verifiedReferrersArrivedThroughInvite: 3, seekersArrivedThroughInvite: 5,
+  },
 };
 interface TestResponse { ok: boolean; status: number; json(): Promise<object> }
 const response = (body: object = REPORT, status = 200): TestResponse => ({ ok: status < 400, status, json: async () => body });
@@ -71,9 +79,13 @@ describe("private search reach panel", () => {
     setup();
     expect(screen.getByRole("status").textContent).toMatch(/loading/i);
     expect(screen.queryByText("30%–50%", { exact: false })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
     await act(async () => pending.resolve(response()));
     expect(await screen.findByText(/30%–50%/)).toBeTruthy();
     expect(screen.getByText("3 / 10")).toBeTruthy();
+    const invitations = screen.getByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getByText("3")).toBeTruthy();
+    expect(within(invitations).getByText("5")).toBeTruthy();
     expect(screen.getByText(/Current partial week/)).toBeTruthy();
     expect(screen.getByText(/Collection started/)).toBeTruthy();
     expect(screen.getByText("Unavailable")).toBeTruthy();
@@ -110,6 +122,101 @@ describe("private search reach panel", () => {
     expect(screen.queryByText(/No observed company currently/)).toBeNull();
   });
 
+  it("shows both weekly invitation counts with complete channel coverage", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response()));
+    setup();
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getByText("Verified referrers arrived through an invite")).toBeTruthy();
+    expect(within(invitations).getByText("Seekers arrived through an invite")).toBeTruthy();
+    expect(within(invitations).getByText("3")).toBeTruthy();
+    expect(within(invitations).getByText("5")).toBeTruthy();
+    expect(within(invitations).getByText("Both invitation channels are covered for this week.")).toBeTruthy();
+    expect(invitations.textContent).toMatch(/Company coverage invite: covered since /);
+    expect(invitations.textContent).toMatch(/Personal referral invite: covered since /);
+    expect(within(invitations).queryByText("Unavailable")).toBeNull();
+    expect(invitations.textContent).not.toMatch(/not covered/);
+  });
+
+  it("reports partial invitation coverage without zeroing the uncovered channel", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ ...REPORT, invitationArrivals: {
+      weekStart, weekEndExclusive: generatedAt, state: "partial",
+      channels: [
+        { channel: "company_coverage_invite", covered: true, coveredFrom: monday.toISOString() },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: 4, seekersArrivedThroughInvite: null,
+    } })));
+    setup();
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getByText("4")).toBeTruthy();
+    expect(within(invitations).getByText("Unavailable")).toBeTruthy();
+    expect(within(invitations).queryByText("0")).toBeNull();
+    expect(within(invitations).getByText(/Partial coverage/)).toBeTruthy();
+    expect(invitations.textContent).toMatch(/Company coverage invite: covered since /);
+    expect(invitations.textContent).toMatch(/Personal referral invite: not covered/);
+  });
+
+  it("reports unavailable invitation attribution as unavailable, never zero", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ ...REPORT, invitationArrivals: {
+      weekStart, weekEndExclusive: generatedAt, state: "unavailable",
+      channels: [
+        { channel: "company_coverage_invite", covered: false, coveredFrom: null },
+        { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+      ],
+      verifiedReferrersArrivedThroughInvite: null, seekersArrivedThroughInvite: null,
+    } })));
+    setup();
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getAllByText("Unavailable")).toHaveLength(2);
+    expect(within(invitations).queryByText("0")).toBeNull();
+    expect(within(invitations).getByText(/Invitation arrivals are unavailable for this week/)).toBeTruthy();
+    expect(invitations.textContent).not.toMatch(/covered since/);
+    expect(invitations.textContent.match(/not covered/g)).toHaveLength(2);
+  });
+
+  it("treats a report without the invitation block as unavailable coverage, not zero", async () => {
+    const legacy = { ...REPORT } as Partial<ReachReport>;
+    delete legacy.invitationArrivals;
+    vi.stubGlobal("fetch", vi.fn(async () => response(legacy)));
+    setup();
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getAllByText("Unavailable")).toHaveLength(2);
+    expect(within(invitations).queryByText("0")).toBeNull();
+    expect(within(invitations).getByText(/Invitation arrivals are unavailable for this week/)).toBeTruthy();
+  });
+
+  it("shows an authoritative zero for a fully covered week", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => response({ ...REPORT, invitationArrivals: {
+      weekStart, weekEndExclusive: generatedAt, state: "ok",
+      channels: [
+        { channel: "company_coverage_invite", covered: true, coveredFrom: monday.toISOString() },
+        { channel: "personal_referral_invite", covered: true, coveredFrom: monday.toISOString() },
+      ],
+      verifiedReferrersArrivedThroughInvite: 0, seekersArrivedThroughInvite: 0,
+    } })));
+    setup();
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getAllByText("0")).toHaveLength(2);
+    expect(within(invitations).queryByText("Unavailable")).toBeNull();
+    expect(within(invitations).getByText("Both invitation channels are covered for this week.")).toBeTruthy();
+  });
+
+  it("withholds invitation counts while loading, after a failed read and offline", async () => {
+    const pending = Promise.withResolvers<TestResponse>();
+    const fetchMock = vi.fn<(url: string, init?: RequestInit) => Promise<TestResponse>>().mockReturnValueOnce(pending.promise).mockResolvedValue(response());
+    vi.stubGlobal("fetch", fetchMock);
+    setup();
+    expect(screen.getByRole("status").textContent).toMatch(/loading/i);
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
+    await act(async () => pending.resolve(response({ error: "private-canary" }, 503)));
+    expect((await screen.findByRole("alert")).textContent).toMatch(/Search reach is unavailable/);
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: "Retry search reach" }));
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getByText("3")).toBeTruthy();
+    expect(within(invitations).getByText("5")).toBeTruthy();
+  });
+
   it("opens bounded daily/outreach details with a usable close action and restores trigger focus", async () => {
     vi.stubGlobal("fetch", vi.fn(async () => response()));
     setup(); await screen.findByText("3 / 10");
@@ -135,11 +242,13 @@ describe("private search reach panel", () => {
     vi.stubGlobal("fetch", fetchMock); setup();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByText("3 / 10")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
     expect(screen.queryByText(/private-canary/)).toBeNull();
     if (mode === "401" || mode === "403") expect(screen.getByRole("alert").textContent).toMatch(/Administrator access/);
     fetchMock.mockImplementation(async () => response());
     fireEvent.click(screen.getByRole("button", { name: "Retry search reach" }));
     expect(await screen.findByText("3 / 10")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Weekly invitation arrivals" }).textContent).toMatch(/Both invitation channels are covered/);
   });
 
   it("hides previously loaded figures offline and after a failed refresh", async () => {
@@ -149,15 +258,18 @@ describe("private search reach panel", () => {
     act(() => window.dispatchEvent(new Event("offline")));
     expect(screen.getByRole("alert").textContent).toMatch(/offline/);
     expect(screen.queryByText("3 / 10")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     fetchMock.mockRejectedValue(new Error("unavailable"));
     act(() => window.dispatchEvent(new Event("online")));
     const retry = await screen.findByRole("button", { name: "Retry search reach" });
     await waitFor(() => expect(view.client.getQueryState(["admin-reach", "admin-a", weekStart])?.status).toBe("error"));
     expect(screen.queryByText("3 / 10")).toBeNull();
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
     fetchMock.mockResolvedValue(response());
     fireEvent.click(retry);
     expect(await screen.findByText("3 / 10")).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Weekly invitation arrivals" }).textContent).toMatch(/Both invitation channels are covered/);
   });
 
   it("does not send a late token for the previous account and removes its cache", async () => {

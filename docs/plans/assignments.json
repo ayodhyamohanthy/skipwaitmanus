@@ -6074,7 +6074,7 @@
       "tier": 2,
       "lane": "reach-invite-ui",
       "branch": "agent/queue/reach-invite-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-backend",

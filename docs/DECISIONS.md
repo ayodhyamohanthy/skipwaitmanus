@@ -3384,6 +3384,23 @@ retention, and composed `GET /api/admin/reach` counts with a closed-code 503 whe
 Exact-head CI, landing and live release acceptance remain unverified; `REACH_TELEMETRY_ENABLED=false` and no switch,
 UI, price, legal, login, identity, money or provider change. Growth loop L1.
 
+## December 17 invitation-arrival UI integration (D-450 (5), D-532)
+
+`REACH-invite-ui` (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6) integrates the strict
+`invitationArrivals` block into the existing flat Search reach section on `/admin/flow-health`
+(`client/src/pages/goal/admin-ops/GoalReachPanel.tsx`): the two D-450 (5) weekly counts — verified referrers arrived
+through an invite and seekers arrived through an invite — with each channel's `covered since` or `not covered` state,
+truthful `ok`/`partial`/`unavailable` wording, and an unavailable fallback when an older report omits the block.
+Uncovered channels render `Unavailable`, never zero; a covered channel's authoritative zero renders as `0`; the block
+inherits the panel's loading, error, offline and retry states; account/week cache isolation, no-store refresh and the
+single Re-check remain unchanged, and the section stays hidden while `REACH_TELEMETRY_ENABLED=false`. Aggregate only:
+no person, email, hash or per-person field appears. Focused proof: 27 `GoalReachPanel` tests and 22
+`flowHealth.goal` tests (178 across the six reach/explore UI files), `pnpm check`, design-token audit, migration lint,
+deploy-trigger check and `pnpm build` pass on the branch merged with main; synthetic fixture captures at
+1280/390/320 show the counts and coverage with zero horizontal overflow (`design/goal-ui/captures/reach/`). Exact-head
+CI, landing, live release acceptance and the release switch remain unverified/off; no price, legal, login, identity,
+money or provider change. Growth loop L1.
+
 ## December 18 public proof build receipt (D-088, D-426 floors)
 
 `PROOF-public` (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9a61) builds the public proof
