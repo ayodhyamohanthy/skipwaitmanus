@@ -22942,6 +22942,34 @@
       "note": "SEARCH-sitemap-catalog-jobs listed 24,366 /jobs?job=<id> URLs; each is the app shell with a canonical at /jobs, so Google reads them as alternates and one is already Discovered - not indexed. Step 1 removes them (server-only, so no Pages deploy and no IndexNow ping). Step 2 gives roles real paths with server-rendered content and a separate sitemap file."
     },
     {
+      "row": "SEARCH-job-pages",
+      "packet": "docs/plans/SEARCH-job-pages.md",
+      "epic": "ROADMAP",
+      "tier": 1,
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/SEARCH-job-pages.md",
+        "docs/plans/assignments.json",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/_core/index.ts",
+        "functions/sitemap.xml.ts",
+        "server/sitemapCoverage.test.ts",
+        "client/src/App.tsx",
+        "functions/jobs/[id].ts",
+        "shared/jobPath.ts"
+      ],
+      "id": "SEARCH-job-pages-pages",
+      "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "priority": "P1",
+      "priorityBy": "D-545",
+      "branch": "agent/queue/search-job-pages-pages",
+      "lane": "search-job-pages-pages",
+      "note": "D-545: step 2 of docs/plans/SEARCH-job-pages.md, unbuilt when the step-1 branch merged. Owner's Search Console (Dec 17): 1,079 alternate-canonical pages and no job indexable; /jobs/1-test answers 404 live. Build exactly the packet's step 2 and its acceptance: real /jobs/<id>-<slug> path, server-rendered role facts from the employer's own posting, self-canonical, unique title and description, JobPosting JSON-LD matching the visible facts, /jobs?job=<id> redirects or canonicalises to it, /sitemap-jobs.xml listed from a sitemap index, closed roles leave it. Tests per packet section 5; live acceptance per packet."
+    },
+    {
       "row": "JOBS-single-job-outage-triage",
       "packet": "docs/plans/JOBS-single-job-outage-triage.md",
       "syncedTo": "D-513",
