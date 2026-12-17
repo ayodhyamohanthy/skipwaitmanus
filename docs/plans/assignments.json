@@ -20764,6 +20764,7 @@
       "owns": [
         "client/src/components/ask/PitchBuilder.tsx",
         "client/src/components/ask/pitchBuilder.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/pages/Ask.tsx",
         "client/src/pages/explore/useAskComposer.tsx",
