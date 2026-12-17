@@ -304,3 +304,75 @@ No full runtime check/build was repeated. No real-source probe ran. The source
 matrix, browser journeys/captures, exact required CI, activation and canonical
 acceptance remain unverified; `CAREERS_SITE_ENABLED=false`. The 24-hour watch
 follows a proven flip.
+
+## December 16 ZCode · 71bf — release flip and passing sandbox matrix
+
+Main `259dab271` (D-523) → merged main `0d8b47e63`. `CAREERS_SITE_ENABLED = true`
+(`shared/careersSite.ts`); `false` stays the one-line rollback. Pin updates:
+`server/careersSiteRoutes.test.ts` (default route answers 200, `enabled: false` still
+404s with no check), `client/src/pages/explore/careersPageLink.test.tsx` (default on,
+off rollback still makes no request and renders no link), and
+`server/discoveredCompanyJobs.careersFreshness.test.ts` (default now true; the off case
+passes `careersSite: false`). Red first with the switch still false: 3 failed / 30
+passed; after the flip: 5 files / 71 tests passed.
+
+**Sandbox matrix (not production), switch on (`productionSwitch: true`):**
+`sandbox-results-2026-12-16-71bf.json`, session `ZCode · 71bf`, 21 companies,
+125 guarded read attempts, **0 policy errors, 0 assertion errors**, all five
+categories covered, 0 restricted-host requests, cache repeat made 0 reads, source
+digest unchanged start→end (`3200b9c88`).
+
+- classic: monzo.com (greenhouse), descope.com (greenhouse), palantir.com (lever),
+  fly.io (lever), n8n.io, clerk.com, workos.com (ashby)
+- extended tenants: netguru.com, humanmade.com (workable); sendcloud.com,
+  qovery.com, bunny.net (teamtailor); teamleader.eu, bunq.com (recruitee)
+- complete JobPosting: wpmudev.com (2 jobs), awsm.in (1 job)
+- restricted linked-unread: zendesk.com, wpengine.com (workday), xwp.co (rippling) —
+  link kept, board never requested
+- no careers page: example.com
+- go-neutrinos (`neutrinos.com`, D-496): official careers page found
+  (`https://www.neutrinos.com/careers/`), no readable board; Keka never requested.
+
+Every recorded read carries the host, path, robots permission/hash and outcome; each
+allowed read follows a robots response or a recorded 404.
+
+Audit-wrapper repair found by this run (audit-only, no runtime change): an apex
+`/robots.txt` that redirects to `www.<domain>/robots.txt` now credits the origin whose
+`/robots.txt` was actually fetched (the memoised response production reuses); the
+wrapper test pins apex + www allowed, a never-fetched third origin still
+`robots_missing`. Red first: 1 failed; after: 19/19 harness tests. `fastmail.com`
+(a free-email domain the route correctly rejects as a company) left the matrix.
+
+First view after the 12 s lookup deadline still answers degraded/retry and the retry
+reads the finished check: `server/discoveredCompanyJobs.careersRetry.test.ts` (1/1).
+Per-process cache: one check per viewed company per container per 24 h (125 reads for
+21 companies in this cold run).
+
+Local gate on merged tree: focused 10 files / 241 tests, `tsc --noEmit` 0, `pnpm build`
+0, token audit OK (592 files), migration lint OK, deploy triggers OK.
+Full suite, required CI, deploy, 1280/390 captures and the 24 h watch follow the PR.
+
+## December 16 DeepSeek 4.1 Flash · 119b — takeover and switch-on pin repairs
+
+Took over `agent/queue/search-careers-site-release-complete` from ZCode · 71bf;
+salvaged the uncommitted PROOF.md (`11f2d020e`) and merged main `37fb47b05` /
+`eb1a4d803` (`107d6b88d`, `ea6decf1f`). Full CI on PR #2709 found two switch-on
+interactions the focused run missed:
+
+- `server/jobSources/careerBoards.test.ts` (Swiggy): robots.txt answering 403 made
+  the careers-site check report degraded and turned the settled `none` lookup back
+  into endless `degraded`. `server/careersSite.ts` now treats a robots.txt that
+  definitively refuses our crawler or redirects away as nothing to read here
+  (D-500), while page-stage failures and the one-hour host backoff stay degraded
+  and uncached (pinned by `server/careersSite.release.test.ts`). New regression
+  test in `server/careersSite.test.ts`.
+- `e2e/company-jobs.e2e.ts`: the synthetic preview now answers the new
+  `GET /api/careers-site` read with `careersUrl: null`.
+
+Re-verified: 7 focused suites / 110 tests pass (including `careerBoards.test.ts`
+and `careersSite.release.test.ts`), `pnpm check` 0, `pnpm build` 0, token audit,
+migration lint, deploy triggers and `git diff --check` pass. Local full suite:
+20,248 passed, 4 failed in one parallel run; `profileRoutes.test.ts`,
+`accountSessions.test.ts` and `adminActivity.test.ts` pass individually (the
+PR's exact-head CI is the authoritative full run). Manual e2e needs the CI MySQL
+service; PR CI runs it.

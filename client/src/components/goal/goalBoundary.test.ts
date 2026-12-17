@@ -88,6 +88,10 @@ MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 // AUDIT-appeal-path (D-490 B9): the single-use notice appeal page, new and goal-native (GoalButton, GoalNextStep,
 // GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
 MOVED_SURFACES.add("pages/Appeal.tsx");
+// SEO-company-web: new goal-native company SEO doors and loading fallback, mounted by the lazy company routes.
+MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
+MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
+MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

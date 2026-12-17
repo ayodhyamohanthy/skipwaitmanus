@@ -66,3 +66,20 @@ describe("GoalAppShell account avatar (P0-goal-shell-sign-out)", () => {
     expect(screen.queryAllByRole("button", { name: "Account menu" })).toHaveLength(0);
   });
 });
+
+describe("signed-out shell header (AUDIT-first-minute-polish, B8)", () => {
+  it("hides the dead-end alerts bell and shows a Sign in link when signed out", () => {
+    state.signedIn = false;
+    renderShell();
+    expect(screen.queryByRole("link", { name: "Alerts" })).toBeNull();
+    const signIn = screen.getAllByRole("link", { name: "Sign in" });
+    expect(signIn.length).toBeGreaterThan(0);
+    expect(signIn[0].getAttribute("href")).toBe("/sign-in");
+  });
+
+  it("keeps the bell for a signed-in person", () => {
+    state.signedIn = true;
+    renderShell();
+    expect(screen.getAllByRole("link", { name: "Alerts" }).length).toBeGreaterThan(0);
+  });
+});

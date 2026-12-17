@@ -9,10 +9,12 @@ import { ChevronDown } from "lucide-react";
 import { GoalButton, GoalFilterChip, GoalNextStep, GoalSearchInput } from "@/components/goal";
 import { cn } from "@/lib/utils";
 import { HELP_ANSWERS, HELP_CATEGORIES, HELP_POLICY_LINKS, type HelpCategory } from "./supportContent";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Get help." } as const;
 
 export default function GoalHelp() {
+  useGoalPageTitle("help");
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<HelpCategory | "All">("All");
   const [open, setOpen] = useState<string | null>(HELP_ANSWERS[0]?.question ?? null);

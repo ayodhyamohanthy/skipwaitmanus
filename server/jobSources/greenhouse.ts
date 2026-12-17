@@ -6,6 +6,7 @@
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
+import { isSourceAdmitted } from "./sourceAdmission";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -70,6 +71,8 @@ export async function fetchJobBoard(
   source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }

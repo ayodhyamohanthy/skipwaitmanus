@@ -5,6 +5,7 @@ import { parsePersonioBoard, parseTeamtailorBoard } from "./careerFeeds";
 import { pageName } from "./careerPage";
 import { ripplingBoard } from "./ripplingBoard";
 import { permittedCareerRead } from "./careerRead";
+import { isSourceAdmitted } from "./sourceAdmission";
 
 export const MORE_CAREER_PROVIDERS = ["workable", "personio", "bamboohr", "rippling", "teamtailor", "recruitee"] as const;
 export type MoreCareerProvider = typeof MORE_CAREER_PROVIDERS[number];
@@ -76,6 +77,8 @@ export async function readCareerBoard(io: BoardIo, target: CareerTarget): Promis
   if (!tokenPattern.test(token)) return { status: "failed", reason: "invalid_input" };
   // BambooHR and Rippling terms forbid automated reading (TERMS_FORBID_READING): no request, not even robots.txt.
   if (TERMS_FORBID_READING.has(provider)) return { status: "absent" };
+  // D-524: an interface with no admission decision is denied before any provider I/O.
+  if (!isSourceAdmitted(provider)) return { status: "failed", reason: "source_not_admitted" };
   try {
     const origin = new URL(boardUrl).origin;
     const feed = provider === "workable" ? `https://apply.workable.com/api/v1/widget/accounts/${token}`

@@ -44,6 +44,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/ask` | `pages/Ask` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
 | `/explore` | `pages/Explore` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
 | `/explore/:slug` | `pages/ExploreCompany` | `D-174-seeker-journey-build`, `D-048-p3-live-review-find` | D-174-seeker-journey-build builds the journey (D-189 packet), then D-048-p3-live-review-find does the doctrine acceptance (D-193 (5)) |
+| `/companies/:domain` | `pages/ExploreDiscoveredCompany` | `SEO-company-web` | Gated worldwide company SEO door (COMPANY_SEO_ENABLED=false) reusing the goal shell and existing request prefill |
 | `/alerts` | `pages/Alerts` | `D-048-p3-alerts` | D-048-p3-alerts: to be added by its lane packet |
 | `/notifications` | — | none: redirect to /alerts | — |
 | `/onboarding` | `pages/ProfileSetup` | `D-048-p3-onboarding` | D-048-p3-onboarding: todo |
@@ -69,7 +70,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/developers` | `pages/Developers` | `D-048-p3-dev` | D-048-p3-dev: to be added by its lane packet |
 | `/assistants` | `pages/Assistants` | `D-048-p3-assistants` | D-048-p3-assistants: todo |
 | `/skippy` | `pages/Skippy` | `D-048-p3-skippy` (D-167) | D-048-p3-skippy: to be added by its lane packet |
-| `/agents` | `pages/SeekerAgents` | `D-048-p3-agents` (D-167) | D-048-p3-agents: done — wired behind the assistants surface (flag off); kit body kept; not moved (no captures, §1.7 not claimed) |
+| `/agents` | `pages/goal/agents/GoalAgents` | `D-048-p3-agents` (D-167), `AGENT-PAY-ui` (D-475) | D-048-p3-agents: done — goal body moved to `client/src/pages/goal/agents/GoalAgents.tsx` by AGENT-PAY-ui (re-exported by `pages/SeekerAgents.tsx` and `goal/assistants/GoalSeekerAgents.tsx`); not moved (no captures, §1.7 not claimed). `AGENT-PAY-ui` adds `AgentSpendGrantControls` per agent behind `AGENT_PAYMENT_GRANTS_ENABLED = false` |
 | `/approve` | `pages/Approve` | `D-048-p3-assistants` | D-048-p3-assistants: todo |
 | `/connect-assistant` | `pages/ConnectAssistant` | `D-048-p3-assistants` | D-048-p3-assistants: todo |
 | `/developer-console` | `pages/DeveloperConsole` | `D-048-p3-dev` | D-048-p3-dev: to be added by its lane packet |
@@ -82,7 +83,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/messages` | `pages/Messages` | `D-048-p3-messages` | D-048-p3-messages: to be added by its lane packet |
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
-| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (behind `WARM_PATH_FINDER_ENABLED`, off; the app's 404 while off; `assertGoalPage` in `warmPaths.test.tsx`) |
+| `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) |
 | `/inbox` | `pages/UnifiedInbox` | `D-048-p3-inbox` | D-048-p3-inbox: todo |
 | `/queue` | `pages/MyCompanyInbox` | `D-048-p3-live-review-queue` | D-048-p3-live-review-queue: todo |
 | `/settings` | `pages/Settings` | `D-048-p3-settings` | D-048-p3-settings: to be added by its lane packet |
@@ -101,6 +102,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/contact` | `pages/Contact` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/pricing` | `pages/Pricing` | `D-048-p3-pricing` | D-048-p3-pricing: to be added by its lane packet |
 | `/support` | `pages/Support` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
+| `/status` | `pages/Status` | `AUDIT-status-page` | B10 public /status |
 | `/guidelines` | `pages/Guidelines` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/job-referral-platforms` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
 | `/what-is-skipwait` | `pages/GuidePage` | `D-048-p3-policy` | D-048-p3-policy: to be added by its lane packet |
@@ -150,6 +152,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
 
 ## 3. Shared components (used by two or more pages) and their owners
@@ -277,6 +280,10 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - **Holds:** behind `SKIPPIE_AGENT_ENABLED` (off).
 - **Owns:** `client/src/pages/SeekerAgents.tsx` and a new `client/src/pages/seekerAgents.test.tsx`. **This row owns no capture folder and claims no §1.6 proof.** No capture was ever committed on the wiring head `9dd7236e` (`git ls-tree -r 9dd7236e --name-only -- design/goal-ui/captures/agents/` is empty), and the capture owns amendment is carried by the separate registry pull request #777 (`agent/registry/d048-agents-captures`, open, unmerged) so exactly one route registers it. Until that lands and its captures are committed and inspected, this row states none. §1.6 also binds a page that counts as moved, and this row disclaims §1.7 below, so it cannot invoke §1.6 for itself.
 - **Delivered (Oct 28):** the goal body already existed as `client/src/pages/goal/assistants/GoalSeekerAgents.tsx` (built and reviewed with `D-048-p3-assistants`, #563). This row wires it on the shared `assistants` surface id — the same id that owns the `/agents` route in `client/src/lib/goalSurfaces.ts` — keeps the kit page as `LegacySeekerAgents` when the flag is off, and pins every D-141 control plus the not-enabled, error/retry, signed-out and offline states in `client/src/pages/seekerAgents.test.tsx` (10 tests; the 7 goal tests fail against the kit page before the switch). Delivered is the wiring and its tests: **no captures, no flag change, nothing enabled.**
+### 6.5a `AGENT-PAY-ui` (Tier 1, lane `agent-pay-ui`)
+- **Scope:** optional per-agent payment controls on `/agents`: `client/src/pages/goal/agents/AgentSpendGrantControls.tsx`, `client/src/pages/goal/agents/agentSpendGrantControls.test.tsx`, `client/src/pages/goal/agents/GoalAgents.tsx`.
+- **Controls:** one section per grant, rendered only while `AGENT_PAYMENT_GRANTS_ENABLED` is true (off until `AGENT-PAY-release`). Explicit paid-spend consent with a lifetime cap (`1..10`, never reset), allowed referral levels, independent checkout-preparation consent with allowed plan families, the spend used so far, and a one-tap "Turn off payment access now" that sends the shared disabled settings. Settings are validated with `agentPaymentGrantSettingsSchema` before any request; the copy keeps card entry and 3-D Secure on Chargebee's hosted page.
+- **Backend contract used (AGENT-PAY-backend owns it):** `GET/POST /api/seeker/agents/:id/payment-grant` with `{ settings }` and `{ settings, spentReferrals }`. Until the backend row lands, the endpoint answers 404 and the section shows its reloadable "not available yet" state. No migration, price, provider call or activation is added here.
 - **Goal-line note:** the shipped h1 is "Let your agent prepare a better referral" (#563), not the proposed line above. The body uses `AssistantLayout`'s next-step block like the other assistant surfaces and does not export `GOAL_PAGE`, so this row does not claim §1.7's moved contract; moving all assistant surfaces onto `GoalNextStep`/`GOAL_PAGE` is future work, not this row's. Because the contract is not satisfied, the row's test does not call `assertGoalPage` — an assertion it could not pass would be a false claim, not proof.
 - **Routed, not fixed here (all three outside this row's `owns`):**
   1. *Goal contract.* `client/src/pages/goal/assistants/AssistantLayout.tsx:21` renders `<section aria-label="Your next step">`, while `client/src/test/goalPageContract.ts:14` selects `section[aria-labelledby="…"]`, and `GoalSeekerAgents.tsx` exports no `GOAL_PAGE`. Both files sit in `client/src/pages/goal/assistants/**`, owned by `D-048-p3-assistants`. Changing `AssistantLayout` would also restyle `/assistants`, `/approve` and `/connect-assistant`, which this row must not touch.

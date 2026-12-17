@@ -39,9 +39,21 @@ export type PlansCatalogDeps = {
   humanReviewersStaffed?: () => boolean;
   /** Cache seconds for the public response; prices change only when the owner edits Chargebee. */
   maxAgeSeconds?: number;
+  /** How long a public request waits for the provider before answering with the last round it knows. */
+  responseDeadlineMs?: number;
 };
 
 const DEFAULT_MAX_AGE_SECONDS = 300;
+/**
+ * How long a public price request waits on the provider before it stops waiting.
+ *
+ * The probe itself is bounded at PROBE_DEADLINE_MS (15s) because a live cold
+ * resolve of the whole catalog measured 7.0-7.6s, but a visitor must not stand
+ * in that queue: an unanswered provider is answered from the last round this
+ * server resolved, and only a server that has never resolved one says so. The
+ * probe keeps running either way, so the next request (the page retries) is warm.
+ */
+const DEFAULT_RESPONSE_DEADLINE_MS = 5_000;
 const UNREACHABLE_BODY = { error: "Prices are unavailable right now. Try again in a moment." } as const;
 
 type ResolvedAvailability = { available: (itemPriceId: string) => boolean; unreachable: boolean; stale: boolean };
@@ -74,12 +86,48 @@ async function resolveAvailable(req: Request, deps: PlansCatalogDeps, lastGood: 
   return { available: itemPriceId => verdicts.available.has(itemPriceId), unreachable: false, stale: false };
 }
 
+/** The work's answer, or null when it has not settled within `ms`; the work keeps running. */
+function settleWithin<T>(work: Promise<T>, ms: number): Promise<T | null> {
+  return new Promise<T | null>(resolve => {
+    const timer = setTimeout(() => resolve(null), ms);
+    work.then(
+      value => { clearTimeout(timer); resolve(value); },
+      () => { clearTimeout(timer); resolve(null); },
+    );
+  });
+}
+
+/**
+ * Resolve one round at boot so a fresh container does not meet its first visitor
+ * with nothing. It is the same probe the route runs, with the same credentials;
+ * a failure here is the "unknown" the route already handles, so it changes no
+ * answer, it only means the first request does not have to wait for one.
+ */
+async function warmAvailability(deps: PlansCatalogDeps, lastGood: LastGoodAvailability): Promise<void> {
+  if (deps.availableFor || deps.credentials) return;
+  const prices = sellableItemPrices();
+  if (!prices.length) return;
+  let credentials: AvailabilityDeps["credentials"] = null;
+  try { credentials = resolveChargebeeRuntime(undefined); } catch { return; }
+  if (!credentials) return;
+  const verdicts = await priceAvailability(prices, { credentials, lookup: deps.lookup, probeTimeoutMs: deps.probeTimeoutMs });
+  if (verdicts.unknown.size < prices.length) lastGood.current = new Set(verdicts.available);
+}
+
 export function registerPlansCatalogRoutes(app: Express, deps: PlansCatalogDeps = {}): void {
   const lastGood: LastGoodAvailability = { current: null };
+  setTimeout(() => { void warmAvailability(deps, lastGood).catch(() => undefined); }, 0);
   app.get("/api/plans/catalog", async (req, res) => {
     try {
       const region = regionFromHeader(req.headers[EDGE_COUNTRY_HEADER]);
-      const { available, unreachable, stale } = await resolveAvailable(req, deps, lastGood);
+      const settled = await settleWithin(resolveAvailable(req, deps, lastGood), deps.responseDeadlineMs ?? DEFAULT_RESPONSE_DEADLINE_MS);
+      // The provider has not answered within the deadline. Serve the last round this
+      // server resolved rather than a claim about the owner's catalog, and say the
+      // price book is unreadable only when there is no such round yet.
+      const known = lastGood.current;
+      const { available, unreachable, stale } = settled ?? (known
+        ? { available: (itemPriceId: string) => known.has(itemPriceId), unreachable: false, stale: true }
+        : { available: () => false, unreachable: true, stale: false });
       if (unreachable) {
         res.set("Cache-Control", "no-store").status(503).json(UNREACHABLE_BODY);
         return;

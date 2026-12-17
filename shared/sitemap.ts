@@ -50,6 +50,7 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/cancellations", changefreq: "monthly", priority: "0.3" },
   { path: "/shipping", changefreq: "monthly", priority: "0.3" },
   { path: "/support", changefreq: "monthly", priority: "0.3" },
+  { path: "/status", changefreq: "hourly", priority: "0.3" },
 ];
 
 export type SitemapEntry = { loc: string; changefreq: string; priority: string; lastmod?: string };

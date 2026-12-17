@@ -36,7 +36,7 @@ How it works, in plain facts:
 - [Jobs](https://skipwait.me/jobs): open roles from companies' own careers sites
 - [Pricing](https://skipwait.me/pricing): current plans and prices
 - [How it works and fair rules](https://skipwait.me/about)
-- [Help](https://skipwait.me/help) and [Support](https://skipwait.me/support)
+- [Help](https://skipwait.me/help), [Support](https://skipwait.me/support) and [Service status](https://skipwait.me/status)
 - [For employees who want to refer](https://skipwait.me/referrer)
 
 ## Policies

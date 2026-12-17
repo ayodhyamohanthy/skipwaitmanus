@@ -47,7 +47,7 @@ Goal: referrers arrive and come back. Done when 50 real companies have a verifie
 | Row | Status | What it adds |
 |---|---|---|
 | OPEN-contracts … OPEN-release | queued (D-425) | Referrers find opted-in candidates for their own company's open roles |
-| SEO-company-contracts → SEO-company-migration → SEO-company-backend → SEO-company-edge / SEO-company-web → SEO-company-pages | packet-backed v1 build/release | [Executable company-door packet](SEO-company-pages.md): source-proven public jobs, canonical initial HTML/client metadata and eligible-only sitemap; all new collection/delivery starts off |
+| SEO-company-contracts → SEO-company-migration → SEO-company-backend → SEO-company-edge / SEO-company-web → SEO-company-pages | packet-backed v1 build/release (D-537) | [Executable company-door packet](SEO-company-pages.md): source-proven public jobs, canonical initial HTML/client metadata and eligible-only sitemap; all new collection/delivery starts off. D-537 returns `SEO-company-backend` to todo on fresh carrier `agent/queue/seo-company-backend-complete` (routes/refresh absent on main); the release row waits on that runtime |
 | SHARE-contracts → SHARE-migration → SHARE-storage → SHARE-api → SHARE-ui → SHARE-qa → SHARE-waiting-request | packet-backed v1 build/release (D-427/D-430) | [Six file-owned children](SHARE-waiting-request.md), then the retained release parent; seeker-owned public company/role sharing into normal verified review. Runtime, migration and release remain unimplemented/unverified. |
 | D-099-bonus-pages | queued | Sourced referral-bonus pages (loop L5) |
 | REASONS-coach-contracts → REASONS-coach-migration → REASONS-coach-durable-store → REASONS-coach-provider-route → REASONS-coach-ui-qa → REASONS-coach-release | packet-backed v1 build/release | [Five children and retained release](REASONS-coach-release.md): durable free-only admission and a sole-provider coach; baseline stays dark, implementation/migration/release unverified |
@@ -190,6 +190,8 @@ real-device proof or feature activation is supplied by this planning handoff.
 
 ### WARM-path-finder (architect, Tier 1, v2)
 Packet first: the seeker's own connections export, matched in memory against directory companies and deleted after the match; explicit consent; the seeker sends each invite link themselves; nothing is stored or sent automatically.
+
+Released Dec 16 2026 (ZCode · 1114): `WARM_PATH_FINDER_ENABLED = true` in `shared/warmPathFinder.ts`, `false` is the rollback. The switch pin was red first; 54 focused tests pass with the switch on; `design/goal-ui/captures/warm-path-finder/` holds the Chromium zero-network-leak proof (0 contact bytes in any request URL/method/headers/body, storage or cookie), 1280/390/320 captures and 0 axe WCAG 2.2 AA findings. Required CI, canonical live check and the 24 h Sentry watch (monitoring only, D-497) follow.
 
 ### D-477 UI alignment rows (v1, behind `SHELL-sidebar-240.md` & `SEARCH-universal.md`)
 - **`SHELL-sidebar-240` (Tier 2, `done` — PR #2181):** `240px` labeled desktop `GoalShell` sidebar (`Find`, `Ask`, `Refer`, `My Referrals`, verified `Queue`, `Inbox`, flagged `Warm Paths` / `Agents` when enabled), bottom-left utility slots (`Claim offer BETA`, `Give Feedback`, `More`, bordered `AccountSlot`/`Sign in`) and phone bottom bar.

@@ -9,6 +9,10 @@
 import { useState } from "react";
 import { apiFetch } from "@/lib/apiFetch";
 import { GoalButton, GoalCodeHelp, GoalField, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useCodeResendCountdown } from "@/components/goal";
+import { SavePasswordSheet } from "@/components/goal/SavePasswordSheet";
+import { PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
+import { ReferrerPasswordForm } from "./ReferrerPasswordForm";
+import { canOfferPasswordSave, hasSignedInBefore, markFirstSignInDone } from "./passwordOfferPolicy";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { ReferrerFears, ReferrerFearsLines, ReferrerFearsMarks } from "@/components/refer/ReferrerFears";
 import { recordReferDoorSignInFinish } from "@/lib/referDoorTelemetry";
@@ -17,8 +21,9 @@ const ERROR_CLASS = "rounded-[10px] border border-g-crimson/40 p-3 text-g-small 
 
 type SendBody = { sent?: boolean; error?: string; retryAfterSeconds?: number };
 
-export function GoalReferrerCodeForm({ onSignedIn, compact = false }: { onSignedIn?: () => void; compact?: boolean } = {}) {
+export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED }: { onSignedIn?: () => void; compact?: boolean; passwordEveryoneEnabled?: boolean } = {}) {
   const [email, setEmail] = useState(() => rememberedSignInEmail("referrer"));
+  const [mode, setMode] = useState<"code" | "password" | "save">(() => passwordEveryoneEnabled && hasSignedInBefore(rememberedSignInEmail("referrer"), "referrer") ? "password" : "code");
   const [remembered, setRemembered] = useState(() => rememberedSignInEmail("referrer") !== "");
   const [code, setCode] = useState("");
   const [stage, setStage] = useState<"email" | "code">("email");
@@ -68,10 +73,21 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false }: { onSigned
       if (!res.ok || !body.signedIn) { setError(body.error || "That code could not be verified."); return; }
       rememberSignInEmail("referrer", email);
       recordReferDoorSignInFinish();
+      const normalized = email.trim().toLowerCase();
+      if (passwordEveryoneEnabled) {
+        markFirstSignInDone(normalized, "referrer");
+        if (canOfferPasswordSave(normalized, "referrer", Date.now())) { setMode("save"); return; }
+      }
       if (onSignedIn) onSignedIn(); else window.location.reload();
     } catch { setError("That code could not be verified."); } finally { setBusy(false); }
   };
 
+  if (passwordEveryoneEnabled && mode === "password") {
+    return <ReferrerPasswordForm initialEmail={email} onSignedIn={() => { if (onSignedIn) onSignedIn(); else window.location.assign("/referrer-home"); }} onUseCode={typed => { rememberSignInEmail("referrer", typed); setEmail(typed); setMode("code"); setStage("email"); }} />;
+  }
+  if (passwordEveryoneEnabled && mode === "save") {
+    return <SavePasswordSheet email={email.trim().toLowerCase()} plane="referrer" onDone={() => { if (onSignedIn) onSignedIn(); else window.location.reload(); }} />;
+  }
   if (stage === "email") {
     return (
       <div className="w-full">
@@ -91,6 +107,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false }: { onSigned
         {error ? <p role="alert" className={`mt-3 ${ERROR_CLASS}`}>{error}</p> : null}
         <div className="mt-4"><GoalButton variant="primary" className={compact ? "w-full" : undefined} busy={busy} busyLabel="Sending code…" disabledReason={email.trim() ? undefined : "Enter your company email first."} onClick={() => { void send(); }}>{compact ? "Send my code" : "Send sign-in code"}</GoalButton></div>
         {compact ? <ReferrerFearsMarks /> : null}
+        {passwordEveryoneEnabled ? <button type="button" className="mt-3 text-g-meta font-semibold text-g-ink underline underline-offset-2" onClick={() => setMode("password")}>Sign in with password instead</button> : null}
       </div>
     );
   }

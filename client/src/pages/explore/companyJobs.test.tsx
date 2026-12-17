@@ -248,7 +248,7 @@ describe("Careers jobs browsing", () => {
     stubCatalog({ ...catalog, source: null, completeness: "unavailable", jobs: [] });
     const paste = vi.fn();
     renderJobs({ onPasteJobLink: paste });
-    await screen.findByText(/We can’t list careers-site jobs right now/);
+    await screen.findByText(/No listed jobs we can read yet for Example Works/);
     fireEvent.click(screen.getByRole("button", { name: "Paste a job link" }));
     expect(paste).toHaveBeenCalledExactlyOnceWith();
   });
@@ -361,9 +361,18 @@ describe("Honest catalog read states", () => {
   ])("does not show inventory from an unavailable or unverified source", async body => {
     stubCatalog(body);
     renderJobs();
-    await screen.findByText(/We can’t list careers-site jobs right now/);
+    await screen.findByText(/No listed jobs we can read yet for Example Works/);
     expect(screen.queryByRole("list", { name: "Careers-site jobs" })).toBeNull();
     expect(screen.queryByText(/Request now · goes to .+ employees as they join/)).toBeNull();
+  });
+
+  it("says what is true (no listed jobs we can read yet) and keeps the next step beside it", async () => {
+    stubCatalog({ ...catalog, source: null, completeness: "unavailable", jobs: [] });
+    renderJobs();
+    const line = await screen.findByText(/No listed jobs we can read yet for Example Works/);
+    expect(line.textContent).toBe("No listed jobs we can read yet for Example Works. Its jobs may be on its own careers site.");
+    expect(line.textContent).not.toMatch(/can’t list|right now/);
+    expect(screen.getByRole("link", { name: "Paste a job link" }).getAttribute("href")).toBe("/ask");
   });
 
   it("keeps loading distinct from an empty result", () => {

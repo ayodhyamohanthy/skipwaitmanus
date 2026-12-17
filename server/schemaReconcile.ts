@@ -1,7 +1,7 @@
 import { getTableName, is, SQL, sql } from "drizzle-orm";
 import { getTableConfig, MySqlColumn, MySqlDialect } from "drizzle-orm/mysql-core";
 import { z } from "zod";
-import { userFeedback, feedbackScreenshotUploads, feedbackScreenshotOperations, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources, seekerTalentHides } from "../drizzle/schema";
+import { userFeedback, feedbackScreenshotUploads, feedbackScreenshotOperations, feedbackStatusWrites, boardDiscoveryCandidates, boardDiscoveryMonths, boardDiscoveryCursors, boardDiscoverySources, seekerTalentHides, CATALOG_JOB_TITLE_FULLTEXT_INDEX } from "../drizzle/schema";
 import { GIVE_FEEDBACK_ENABLED } from "../shared/feedback";
 import { getDb } from "./db";
 import { validateBandedSchema } from "./bandedSchemaValidation";
@@ -10,6 +10,8 @@ import { GROUP_PLAN_COLUMNS, GROUP_PLAN_FOREIGN_KEYS, GROUP_PLAN_INDEXES, GROUP_
 import { feedbackSchemaCheckExpression } from "./feedbackSchemaCheckExpression";
 import { REASONS_COACH_ENABLED } from "../shared/reasonsCoach";
 import { REASONS_COACH_SCHEMA, validateReasonsCoachSchema } from "./reasonsCoachSchemaValidation";
+import { PUSH_STORAGE_BLUEPRINT } from "../shared/pushNotificationStorage";
+import { WEB_PUSH_ENABLED } from "../shared/pushNotifications";
 
 const feedbackDialect = new MySqlDialect();
 const feedbackSql = (value: SQL) => {
@@ -135,6 +137,88 @@ async function validateFeedbackSchemaGroup(db: FeedbackSchemaReader, schema: typ
         const expectedExpression = feedbackSchemaCheckExpression(check.expression), row = actual[0];
         return { key: `check:${expected.name}.${check.name}`, ok: actual.length === 1 && row !== undefined && row.ENFORCED === "YES"
           && expectedExpression !== null && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === expectedExpression };
+      }),
+    ];
+  });
+}
+
+// PUSH-backend (D-427/D-435, 0143): read-only readiness for the four locked
+// push tables. SELECT-only metadata reads; a failed or drifted definition keeps
+// readiness off. Supplemental ENUM guards are required but their AST is not
+// re-derived here; the migration's own strict guard owns that exact text.
+const PUSH_SUPPLEMENTAL_CHECKS: Readonly<Record<string, readonly string[]>> = {
+  webPushSubscriptions: ["web_push_subscriptions_enum_ck"],
+  webPushEvents: ["web_push_events_enum_ck"],
+  webPushDeliveries: ["web_push_deliveries_enum_ck"],
+};
+const pushNormalizedType = (sqlType: string) => feedbackSqlType(sqlType.replace(/\s+CHARACTER SET \w+\s+COLLATE \w+/i, ""));
+export async function validatePushSchema(db: FeedbackSchemaReader): Promise<Array<{ key: string; ok: boolean }>> {
+  const schema = Object.values(PUSH_STORAGE_BLUEPRINT);
+  const names = sql.join(schema.map(table => sql`${table.tableName.toLowerCase()}`), sql`, `);
+  const [rawTables] = await db.execute(sql`SELECT TABLE_NAME,ENGINE,TABLE_TYPE,TABLE_COLLATION FROM information_schema.TABLES WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const tables = z.array(feedbackTableRow).max(schema.length).parse(rawTables);
+  const [rawColumns] = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,COLUMN_TYPE,IS_NULLABLE,COLUMN_DEFAULT,EXTRA,ORDINAL_POSITION,DATETIME_PRECISION,CHARACTER_SET_NAME,COLLATION_NAME FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const columns = z.array(feedbackColumnRow).max(128).parse(rawColumns);
+  const [rawIndexes] = await db.execute(sql`SELECT TABLE_NAME,INDEX_NAME,COLUMN_NAME,SEQ_IN_INDEX,NON_UNIQUE,SUB_PART FROM information_schema.STATISTICS WHERE TABLE_SCHEMA=DATABASE() AND LOWER(TABLE_NAME) IN (${names})`);
+  const indexes = z.array(feedbackIndexRow).max(128).parse(rawIndexes);
+  const [rawForeignKeys] = await db.execute(sql`SELECT k.TABLE_NAME,k.CONSTRAINT_NAME,k.COLUMN_NAME,k.REFERENCED_TABLE_NAME,k.REFERENCED_COLUMN_NAME,k.ORDINAL_POSITION,r.DELETE_RULE,r.UPDATE_RULE FROM information_schema.KEY_COLUMN_USAGE k JOIN information_schema.REFERENTIAL_CONSTRAINTS r ON r.CONSTRAINT_SCHEMA=k.CONSTRAINT_SCHEMA AND r.CONSTRAINT_NAME=k.CONSTRAINT_NAME AND r.TABLE_NAME=k.TABLE_NAME WHERE k.TABLE_SCHEMA=DATABASE() AND LOWER(k.TABLE_NAME) IN (${names}) AND k.REFERENCED_TABLE_NAME IS NOT NULL`);
+  const foreignKeys = z.array(feedbackForeignKeyRow).max(32).parse(rawForeignKeys);
+  const [rawChecks] = await db.execute(sql`SELECT t.TABLE_NAME,t.CONSTRAINT_NAME,t.ENFORCED,c.CHECK_CLAUSE FROM information_schema.TABLE_CONSTRAINTS t JOIN information_schema.CHECK_CONSTRAINTS c ON c.CONSTRAINT_SCHEMA=t.CONSTRAINT_SCHEMA AND c.CONSTRAINT_NAME=t.CONSTRAINT_NAME WHERE t.TABLE_SCHEMA=DATABASE() AND t.CONSTRAINT_TYPE='CHECK' AND LOWER(t.TABLE_NAME) IN (${names})`);
+  const constraints = z.array(feedbackCheckRow).max(64).parse(rawChecks);
+  return schema.flatMap(expected => {
+    const matchingTables = tables.filter(row => feedbackSame(row.TABLE_NAME, expected.tableName));
+    const belongs = (row: { TABLE_NAME: string }) => feedbackSame(row.TABLE_NAME, expected.tableName);
+    const expectedColumns = Object.entries(expected.columns).map(([name, column], position) => ({ name, ...column, ordinal: position + 1 }));
+    const expectedIndexes = [
+      { name: "PRIMARY", columns: expected.primaryKey, unique: true },
+      ...expected.indexes,
+    ];
+    const expectedChecks = [
+      ...expected.checks.map(check => ({ name: check.name, expression: check.expression as string | null })),
+      ...(PUSH_SUPPLEMENTAL_CHECKS[expected.tableName] ?? []).map(name => ({ name, expression: null })),
+    ];
+    return [
+      { key: `push:table:${expected.tableName}`, ok: matchingTables.length === 1 && matchingTables[0] !== undefined
+        && feedbackSame(matchingTables[0].ENGINE ?? "", "InnoDB") && matchingTables[0].TABLE_TYPE === "BASE TABLE" },
+      { key: `push:definition:${expected.tableName}.columns`, ok: columns.filter(belongs).length === expectedColumns.length },
+      ...expectedColumns.map(column => {
+        const matches = columns.filter(row => belongs(row) && feedbackSame(row.COLUMN_NAME, column.name));
+        const actual = matches[0];
+        const expectedType = pushNormalizedType(column.sqlType);
+        const ascii = /COLLATE ascii_bin$/i.test(column.sqlType);
+        return { key: `push:definition:${expected.tableName}.${column.name}`, ok: matches.length === 1 && actual !== undefined
+          && feedbackSqlType(actual.COLUMN_TYPE) === expectedType && actual.IS_NULLABLE === (column.nullable ? "YES" : "NO")
+          && actual.COLUMN_DEFAULT === (column.default ?? null) && actual.EXTRA.toLowerCase() === ""
+          && actual.ORDINAL_POSITION === column.ordinal
+          && actual.DATETIME_PRECISION === (expectedType === "datetime(3)" ? 3 : null)
+          && (!ascii || (actual.CHARACTER_SET_NAME === "ascii" && actual.COLLATION_NAME === "ascii_bin")) };
+      }),
+      { key: `push:definition:${expected.tableName}.indexes`, ok: indexes.filter(belongs).length === expectedIndexes.reduce((sum, index) => sum + index.columns.length, 0) },
+      ...expectedIndexes.map(index => {
+        const actual = indexes.filter(row => belongs(row) && feedbackSame(row.INDEX_NAME, index.name)).sort((left, right) => left.SEQ_IN_INDEX - right.SEQ_IN_INDEX);
+        return { key: `push:definition:${expected.tableName}.${index.name}`, ok: actual.length === index.columns.length && index.columns.every((column, position) => {
+          const row = actual[position];
+          return row !== undefined && feedbackSame(row.COLUMN_NAME ?? "", column) && row.SEQ_IN_INDEX === position + 1
+            && row.NON_UNIQUE === (index.unique ? 0 : 1) && row.SUB_PART === null;
+        }) };
+      }),
+      { key: `push:definition:${expected.tableName}.foreignKeys`, ok: foreignKeys.filter(belongs).length === expected.foreignKeys.length },
+      ...expected.foreignKeys.map(key => {
+        const matches = foreignKeys.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, key.name));
+        const actual = matches[0];
+        return { key: `push:definition:${expected.tableName}.${key.name}`, ok: matches.length === 1 && actual !== undefined && actual.ORDINAL_POSITION === 1
+          && feedbackSame(actual.COLUMN_NAME, key.columns[0] ?? "") && feedbackSame(actual.REFERENCED_TABLE_NAME, key.targetTable)
+          && feedbackSame(actual.REFERENCED_COLUMN_NAME, key.targetColumns[0] ?? "")
+          && actual.DELETE_RULE === key.onDelete
+          && (actual.UPDATE_RULE === key.onUpdate || key.onUpdate === "RESTRICT" && actual.UPDATE_RULE === "NO ACTION") };
+      }),
+      { key: `push:definition:${expected.tableName}.checks`, ok: constraints.filter(belongs).length === expectedChecks.length },
+      ...expectedChecks.map(check => {
+        const actual = constraints.filter(row => belongs(row) && feedbackSame(row.CONSTRAINT_NAME, check.name));
+        const row = actual[0];
+        const normalizedExpected = check.expression === null ? null : feedbackSchemaCheckExpression(check.expression);
+        return { key: `push:check:${expected.tableName}.${check.name}`, ok: actual.length === 1 && row !== undefined && row.ENFORCED === "YES"
+          && (check.expression === null || (normalizedExpected !== null && feedbackSchemaCheckExpression(row.CHECK_CLAUSE) === normalizedExpected)) };
       }),
     ];
   });
@@ -561,7 +645,7 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   // start empty; the sync job writes nothing while JOB_CATALOG_ENABLED is
   // false.
   { table: "companyJobSources", createSql: `CREATE TABLE IF NOT EXISTS \`companyJobSources\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`provider\` varchar(20) NOT NULL, \`boardToken\` varchar(120) NOT NULL, \`evidenceUrl\` varchar(2048) NOT NULL, \`verifiedAt\` timestamp NULL, \`lastFetchedAt\` timestamp NULL, \`lastCount\` int NULL, \`etag\` varchar(255) NULL, \`status\` enum('verified','unverified','failing') NOT NULL DEFAULT 'unverified', \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, CONSTRAINT \`companyJobSources_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`company_job_sources_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`company_job_sources_provider_token_unique\`(\`provider\`,\`boardToken\`), INDEX \`company_job_sources_company_idx\`(\`companyId\`))` },
-  { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`))` },
+  { table: "catalogJobs", createSql: `CREATE TABLE IF NOT EXISTS \`catalogJobs\` (\`id\` int AUTO_INCREMENT NOT NULL, \`companyId\` int NOT NULL, \`sourceId\` int NOT NULL, \`externalId\` varchar(190) NOT NULL, \`title\` varchar(300) NOT NULL, \`rawLocation\` varchar(300) NULL, \`locations\` text NOT NULL, \`workMode\` enum('onsite','hybrid','remote','unknown') NOT NULL DEFAULT 'unknown', \`department\` varchar(200) NULL, \`jobFunction\` varchar(60) NULL, \`level\` int NOT NULL, \`applyUrl\` varchar(2048) NOT NULL, \`snippet\` varchar(400) NOT NULL DEFAULT '', \`publishedAt\` timestamp NULL, \`createdAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`updatedAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP, \`firstSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`lastSeenAt\` timestamp NOT NULL DEFAULT CURRENT_TIMESTAMP, \`closedAt\` timestamp NULL, \`employmentType\` enum('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryMin\` int NULL, \`salaryMax\` int NULL, \`salaryCurrency\` char(3) CHARACTER SET ascii COLLATE ascii_bin NULL, \`salaryPeriod\` enum('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin NULL, \`dedupeKey\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, CONSTRAINT \`catalogJobs_id\` PRIMARY KEY(\`id\`), CONSTRAINT \`catalog_jobs_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE CASCADE, CONSTRAINT \`catalog_jobs_source_fk\` FOREIGN KEY (\`sourceId\`) REFERENCES \`companyJobSources\` (\`id\`) ON DELETE CASCADE, UNIQUE INDEX \`catalog_jobs_source_external_unique\`(\`sourceId\`,\`externalId\`), INDEX \`catalog_jobs_company_closed_idx\`(\`companyId\`,\`closedAt\`), INDEX \`catalog_jobs_company_level_idx\`(\`companyId\`,\`level\`), FULLTEXT INDEX \`catalog_jobs_title_fulltext\`(\`title\`), INDEX \`catalog_jobs_dedupe_idx\`(\`dedupeKey\`))` },
   { table: "companySeoSnapshots", createSql: `CREATE TABLE IF NOT EXISTS \`companySeoSnapshots\` (\`domain\` varchar(255) CHARACTER SET ascii COLLATE ascii_bin NOT NULL, \`companyId\` int NULL, \`schemaVersion\` tinyint unsigned NOT NULL DEFAULT 1, \`refreshGeneration\` bigint unsigned NOT NULL DEFAULT 0, \`generation\` bigint unsigned NULL, \`payload\` json NULL, \`digest\` char(64) CHARACTER SET ascii COLLATE ascii_bin NULL, \`checkedAt\` datetime(3) NULL, \`expiresAt\` datetime(3) NULL, \`generatedAt\` datetime(3) NULL, \`contentLastmod\` datetime(3) NULL, \`updatedAt\` datetime(3) NOT NULL, CONSTRAINT \`companySeoSnapshots_domain\` PRIMARY KEY (\`domain\`), CONSTRAINT \`company_seo_snapshots_company_fk\` FOREIGN KEY (\`companyId\`) REFERENCES \`companies\` (\`id\`) ON DELETE SET NULL ON UPDATE RESTRICT, INDEX \`company_seo_snapshots_expiry_idx\` (\`expiresAt\`,\`domain\`), INDEX \`company_seo_snapshots_company_idx\` (\`companyId\`)) ENGINE=InnoDB` },
   // 0135: declaration only. Startup checks the complete contract and never runs DDL.
   { table: "sessionRevocations", createSql: `CREATE TABLE IF NOT EXISTS \`sessionRevocations\` (
@@ -636,6 +720,13 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
   { table: "companyJobSources", column: "etag", definition: "VARCHAR(255) NULL" },
+  // JOBS-search-scale-migration (0155): nullable search fields; legacy rows stay NULL.
+  { table: "catalogJobs", column: "employmentType", definition: "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "catalogJobs", column: "salaryMin", definition: "INT NULL" },
+  { table: "catalogJobs", column: "salaryMax", definition: "INT NULL" },
+  { table: "catalogJobs", column: "salaryCurrency", definition: "CHAR(3) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "catalogJobs", column: "salaryPeriod", definition: "ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "catalogJobs", column: "dedupeKey", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
   // OPEN-schema (0131): no timestamp defaults or runtime column migration.
   { table: "openReferralConsents", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
   { table: "openReferralConsents", column: "canonicalPersonId", definition: "INT NOT NULL" },
@@ -989,9 +1080,12 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 
 // Required index metadata for OTP and replay contracts; validation never writes.
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
-export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean }> = [
+export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean; type?: "BTREE" | "FULLTEXT" }> = [
   ...GROUP_PLAN_INDEXES,
   ...boardDiscoverySchema.flatMap(table => table.indexes),
+  // JOBS-search-scale-migration (0155): the title FULLTEXT index keeps its explicit type; the dedupe lookup is ordinary.
+  { table: CATALOG_JOB_TITLE_FULLTEXT_INDEX.table, name: CATALOG_JOB_TITLE_FULLTEXT_INDEX.name, columns: "`title`", nonUnique: true, type: CATALOG_JOB_TITLE_FULLTEXT_INDEX.type },
+  { table: "catalogJobs", name: "catalog_jobs_dedupe_idx", columns: "`dedupeKey`", nonUnique: true },
   // OPEN-schema (0131): include supporting indexes created by InnoDB for FKs.
   { table: "openReferralConsents", name: "PRIMARY", columns: "`id`" },
   { table: "openReferralConsents", name: "open_consent_person_id", columns: "`canonicalPersonId`,`id`", nonUnique: true },
@@ -1558,19 +1652,34 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
     const results: ReconcileStatementResult[] = [];
     lastError = null;
     try {
-      const result = await db.execute(sql`SELECT TABLE_NAME, COLUMN_NAME, NULL AS INDEX_NAME, NULL AS NON_UNIQUE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() UNION ALL SELECT TABLE_NAME, NULL AS COLUMN_NAME, INDEX_NAME, NON_UNIQUE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()`);
-      const rows = result[0] as unknown as Array<{ TABLE_NAME: string; COLUMN_NAME: string | null; INDEX_NAME?: string | null; NON_UNIQUE?: number | string | null }>;
+      const result = await db.execute(sql`SELECT TABLE_NAME, COLUMN_NAME, NULL AS INDEX_NAME, NULL AS NON_UNIQUE, NULL AS INDEX_TYPE, NULL AS SUB_PART, NULL AS IS_VISIBLE FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() UNION ALL SELECT TABLE_NAME, NULL AS COLUMN_NAME, INDEX_NAME, NON_UNIQUE, INDEX_TYPE, SUB_PART, IS_VISIBLE FROM information_schema.STATISTICS WHERE TABLE_SCHEMA = DATABASE()`);
+      const rows = result[0] as unknown as Array<{ TABLE_NAME: string; COLUMN_NAME: string | null; INDEX_NAME?: string | null; NON_UNIQUE?: number | string | null; INDEX_TYPE?: string | null; SUB_PART?: number | string | null; IS_VISIBLE?: string | null }>;
       // Azure MySQL can return table identifiers folded to lowercase when
       // lower_case_table_names is enabled. Compare identifiers case-insensitively
       // while keeping the public validation keys in their canonical source form.
       const schemaKey = (...parts: Array<string | null | undefined>) => parts.map(part => part?.toLowerCase() ?? "").join(".");
       const columns = new Set(rows.filter(row => row.COLUMN_NAME).map(row => schemaKey(row.TABLE_NAME, row.COLUMN_NAME)));
       const tables = new Set(rows.map(row => row.TABLE_NAME.toLowerCase()));
-      const indexes = new Map(rows.filter(row => row.INDEX_NAME).map(row => [schemaKey(row.TABLE_NAME, row.INDEX_NAME), Number(row.NON_UNIQUE ?? 0)]));
+      const indexes = new Map(rows.filter(row => row.INDEX_NAME).map(row => [schemaKey(row.TABLE_NAME, row.INDEX_NAME), {
+        nonUnique: Number(row.NON_UNIQUE ?? 0),
+        type: typeof row.INDEX_TYPE === "string" ? row.INDEX_TYPE.toUpperCase() : undefined,
+        subPart: row.SUB_PART,
+        visible: typeof row.IS_VISIBLE === "string" ? row.IS_VISIBLE.toUpperCase() : undefined,
+      }]));
       const checks: Array<{ key: string; ok: boolean }> = [
         ...DESIRED_COLUMNS.map(item => ({ key: `column:${item.table}.${item.column}`, ok: columns.has(schemaKey(item.table, item.column)) })),
         ...DESIRED_TABLES.map(item => ({ key: `table:${item.table}`, ok: tables.has(item.table.toLowerCase()) })),
-        ...DESIRED_INDEXES.map(item => ({ key: `index:${item.table}.${item.name}`, ok: indexes.get(schemaKey(item.table, item.name)) === (item.nonUnique ? 1 : 0) })),
+        ...DESIRED_INDEXES.map(item => {
+          const actual = indexes.get(schemaKey(item.table, item.name));
+          const expectedType = item.type ?? "BTREE";
+          return {
+            key: `index:${item.table}.${item.name}`,
+            ok: actual !== undefined && actual.nonUnique === (item.nonUnique ? 1 : 0)
+              && (actual.type === undefined || actual.type === expectedType)
+              && (actual.subPart === undefined || actual.subPart === null)
+              && (actual.visible === undefined || actual.visible === "YES"),
+          };
+        }),
       ];
       const fkResult = await db.execute(sql`SELECT TABLE_NAME,COLUMN_NAME,CONSTRAINT_NAME,REFERENCED_TABLE_NAME,REFERENCED_COLUMN_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA=DATABASE() AND REFERENCED_TABLE_NAME IS NOT NULL`);
       const foreignKeys = new Set((fkResult[0] as unknown as Array<{ TABLE_NAME:string; COLUMN_NAME:string; REFERENCED_TABLE_NAME:string; REFERENCED_COLUMN_NAME:string }>).map(row => `${schemaKey(row.TABLE_NAME, row.COLUMN_NAME)}->${schemaKey(row.REFERENCED_TABLE_NAME, row.REFERENCED_COLUMN_NAME)}`));
@@ -1583,6 +1692,11 @@ export async function reconcileSchema(): Promise<{ applied: string[]; skipped: s
       checks.push(...await validateSessionRevocationsSchema(db));
       checks.push(...await validateBandedSchema(db, DESIRED_INDEXES));
       checks.push(...await validateGroupPlanSchema(db));
+      // Validate the four push tables whenever any exists (a partial install fails) or push is on;
+      // schemas without migration 0143 keep their existing readiness contract unchanged.
+      if (WEB_PUSH_ENABLED || Object.values(PUSH_STORAGE_BLUEPRINT).some(table => tables.has(table.tableName.toLowerCase()))) {
+        checks.push(...await validatePushSchema(db));
+      }
       const feedbackOperationsPresent = FEEDBACK_UPLOAD_SETTLEMENT_SCHEMA.some(table => tables.has(table.name.toLowerCase()));
       if (GIVE_FEEDBACK_ENABLED || feedbackOperationsPresent || FEEDBACK_SCHEMA.some(table => tables.has(table.name.toLowerCase()))) {
         // An operation receipt depends on the entire original group, even while off.
