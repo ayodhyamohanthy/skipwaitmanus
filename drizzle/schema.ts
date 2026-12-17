@@ -1186,6 +1186,61 @@ export const referralRequests = mysqlTable("referralRequests", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
+// SHARE-storage (0134, 0160): hash-only revocable generations, canonical-person quota lock rows,
+// and the D-507 publication receipt bound one-to-one to its link. Readiness checks the exact
+// migrated contract; runtime reconciliation never creates or alters it.
+const requestShareAscii = customType<{ data: string; driverData: string; config: { kind: "char" | "varchar"; length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ kind, length }) => `${kind}(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const requestShareQuotas = mysqlTable("requestShareQuotas", {
+  canonicalPersonId: int("canonicalPersonId").notNull().primaryKey(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "requestShareQuotas_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareQuotas_person_ck", sql`canonicalPersonId > 0`),
+]);
+
+export const requestShareLinks = mysqlTable("requestShareLinks", {
+  id: int("id", { unsigned: true }).notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: requestShareAscii("operationId", { kind: "char", length: 36 }).notNull(),
+  tokenHash: requestShareAscii("tokenHash", { kind: "char", length: 64 }).notNull(),
+  activeRequestKey: requestShareAscii("activeRequestKey", { kind: "varchar", length: 64 }),
+  state: mysqlEnum("state", ["active", "revoked", "expired"]).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("requestShareLinks_tokenHash_uq").on(table.tokenHash),
+  uniqueIndex("requestShareLinks_activeRequest_uq").on(table.activeRequestKey),
+  uniqueIndex("requestShareLinks_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("requestShareLinks_person_created_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  index("requestShareLinks_request_idx").on(table.requestId, table.id),
+  index("requestShareLinks_expiry_idx").on(table.state, table.expiresAt, table.id),
+  foreignKey({ name: "requestShareLinks_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "requestShareLinks_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareLinks_ids_ck", sql`requestId > 0 AND canonicalPersonId > 0`),
+  check("requestShareLinks_expiry_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)`),
+  check("requestShareLinks_lifecycle_ck", sql`(state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)`),
+]);
+
+export const requestSharePublications = mysqlTable("requestSharePublications", {
+  linkId: int("linkId", { unsigned: true }).notNull().primaryKey(),
+  companyId: int("companyId").notNull(),
+  publicationDigest: requestShareAscii("publicationDigest", { kind: "char", length: 64 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "requestSharePublications_link_fk", columns: [table.linkId], foreignColumns: [requestShareLinks.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestSharePublications_ids_ck", sql`companyId > 0`),
+  check("requestSharePublications_digest_ck", sql`CHAR_LENGTH(publicationDigest) = 64`),
+]);
+
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull(),
@@ -1203,6 +1258,42 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
+
+// OUTCOME-storage (0145, D-426): append-only private participant reports. Exact
+// migration schema; no runtime DDL. ASCII binary identifiers, app UTC time,
+// consent defaults false and checks mirror the locked DDL blueprint.
+const referralOutcomeAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
+  id: int("id").autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  acceptEventId: int("acceptEventId").notNull(),
+  reporterPersonId: int("reporterPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  reporterRole: mysqlEnum("reporterRole", ["seeker", "referrer"]).notNull(),
+  operationId: referralOutcomeAsciiChar("operationId", { length: 36 }).notNull(),
+  bodyHash: referralOutcomeAsciiChar("bodyHash", { length: 64 }).notNull(),
+  revision: int("revision").notNull(),
+  value: mysqlEnum("value", ["referred", "interview", "offer", "hired", "no_news"]),
+  shareWithPartner: boolean("shareWithPartner").default(false).notNull(),
+  includeInCompanyCounts: boolean("includeInCompanyCounts").default(false).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("outcome_operation_uq").on(table.reporterPersonId, table.operationId),
+  uniqueIndex("outcome_revision_uq").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.revision),
+  index("outcome_latest_idx").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.id),
+  index("outcome_accept_idx").on(table.acceptEventId),
+  index("outcome_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "outcome_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_accept_fk", columns: [table.acceptEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_person_fk", columns: [table.reporterPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("cascade"),
+  check("outcome_revision_ck", sql`revision > 0`),
+  check("outcome_flags_ck", sql`shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)`),
+  check("outcome_removal_ck", sql`value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)`),
+  check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
+]);
 
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),

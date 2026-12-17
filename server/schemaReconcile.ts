@@ -273,6 +273,58 @@ const boardDiscoverySchema = [boardDiscoveryCandidates, boardDiscoveryMonths, bo
 
 // Required schema metadata only. Versioned deploy migrations own every DDL write.
 export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
+  // SHARE-storage (0134, 0160): declaration metadata only; runtime never executes these CREATEs.
+  { table: "requestShareQuotas", createSql: `CREATE TABLE IF NOT EXISTS requestShareQuotas (
+  canonicalPersonId INT NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (canonicalPersonId),
+  CONSTRAINT requestShareQuotas_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareQuotas_person_ck CHECK (canonicalPersonId > 0)
+) ENGINE=InnoDB` },
+  { table: "requestShareLinks", createSql: `CREATE TABLE IF NOT EXISTS requestShareLinks (
+  id INT UNSIGNED NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  canonicalPersonId INT NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  tokenHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  activeRequestKey VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL,
+  state ENUM('active','revoked','expired') NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  expiresAt DATETIME(3) NOT NULL,
+  revokedAt DATETIME(3) NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY requestShareLinks_tokenHash_uq (tokenHash),
+  UNIQUE KEY requestShareLinks_activeRequest_uq (activeRequestKey),
+  UNIQUE KEY requestShareLinks_operation_uq (canonicalPersonId, operationId),
+  KEY requestShareLinks_person_created_idx (canonicalPersonId, createdAt, id),
+  KEY requestShareLinks_request_idx (requestId, id),
+  KEY requestShareLinks_expiry_idx (state, expiresAt, id),
+  CONSTRAINT requestShareLinks_request_fk FOREIGN KEY (requestId)
+    REFERENCES referralRequests (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_person_fk FOREIGN KEY (canonicalPersonId)
+    REFERENCES canonicalPeople (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestShareLinks_ids_ck CHECK (requestId > 0 AND canonicalPersonId > 0),
+  CONSTRAINT requestShareLinks_expiry_ck CHECK (expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)),
+  CONSTRAINT requestShareLinks_lifecycle_ck CHECK (
+    (state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)
+  )
+) ENGINE=InnoDB` },
+  { table: "requestSharePublications", createSql: `CREATE TABLE IF NOT EXISTS requestSharePublications (
+  linkId INT UNSIGNED NOT NULL,
+  companyId INT NOT NULL,
+  publicationDigest CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (linkId),
+  CONSTRAINT requestSharePublications_link_fk FOREIGN KEY (linkId)
+    REFERENCES requestShareLinks (id) ON DELETE RESTRICT ON UPDATE RESTRICT,
+  CONSTRAINT requestSharePublications_ids_ck CHECK (companyId > 0),
+  CONSTRAINT requestSharePublications_digest_ck CHECK (CHAR_LENGTH(publicationDigest) = 64)
+) ENGINE=InnoDB` },
   ...GROUP_PLAN_TABLES,
   ...boardDiscoverySchema.map(table => ({ table: table.table, createSql: table.createSql })),
   // OPEN-schema (0131): declaration metadata only, never executed by reconciliation.
@@ -712,6 +764,36 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
   CONSTRAINT \`moderation_appeal_answers_appeal_fk\` FOREIGN KEY (\`appealId\`) REFERENCES \`moderationAppeals\` (\`id\`) ON DELETE CASCADE,
   CONSTRAINT \`moderation_appeal_answers_reviewer_fk\` FOREIGN KEY (\`answeredByUserId\`) REFERENCES \`users\` (\`id\`) ON DELETE SET NULL
 ) ENGINE=InnoDB DEFAULT CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci` },
+  // OUTCOME-storage (0145, D-426): private participant reports; read-only readiness metadata.
+  { table: "referralOutcomeReports", createSql: `CREATE TABLE IF NOT EXISTS referralOutcomeReports (
+  id INT NOT NULL AUTO_INCREMENT,
+  requestId INT NOT NULL,
+  acceptEventId INT NOT NULL,
+  reporterPersonId INT NOT NULL,
+  actorUserId INT NOT NULL,
+  reporterRole ENUM('seeker','referrer') NOT NULL,
+  operationId CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  bodyHash CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  revision INT NOT NULL,
+  value ENUM('referred','interview','offer','hired','no_news') NULL,
+  shareWithPartner TINYINT(1) NOT NULL DEFAULT 0,
+  includeInCompanyCounts TINYINT(1) NOT NULL DEFAULT 0,
+  createdAt DATETIME(3) NOT NULL,
+  PRIMARY KEY (id),
+  UNIQUE KEY outcome_operation_uq (reporterPersonId, operationId),
+  UNIQUE KEY outcome_revision_uq (requestId, acceptEventId, reporterPersonId, revision),
+  KEY outcome_latest_idx (requestId, acceptEventId, reporterPersonId, id),
+  KEY outcome_accept_idx (acceptEventId),
+  KEY outcome_actor_idx (actorUserId),
+  CONSTRAINT outcome_request_fk FOREIGN KEY (requestId) REFERENCES referralRequests (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_accept_fk FOREIGN KEY (acceptEventId) REFERENCES referralTransitionEvents (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_person_fk FOREIGN KEY (reporterPersonId) REFERENCES canonicalPeople (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_actor_fk FOREIGN KEY (actorUserId) REFERENCES users (id) ON DELETE CASCADE,
+  CONSTRAINT outcome_revision_ck CHECK (revision > 0) ENFORCED,
+  CONSTRAINT outcome_flags_ck CHECK (shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)) ENFORCED,
+  CONSTRAINT outcome_removal_ck CHECK (value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)) ENFORCED,
+  CONSTRAINT outcome_counts_ck CHECK (includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')) ENFORCED
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci` },
 
 
   // AGENT-PAY-migration (0158, D-443/D-475): checkout proposals and paid-referral
@@ -779,6 +861,23 @@ export const DESIRED_TABLES: Array<{ table: string; createSql: string }> = [
 ];
 
 export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition: string }> = [
+  // SHARE-storage (0134, 0160): signed existing parents, binary ASCII keys, explicit UTC milliseconds.
+  { table: "requestShareQuotas", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "requestShareQuotas", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "id", definition: "INT UNSIGNED NOT NULL AUTO_INCREMENT" },
+  { table: "requestShareLinks", column: "requestId", definition: "INT NOT NULL" },
+  { table: "requestShareLinks", column: "canonicalPersonId", definition: "INT NOT NULL" },
+  { table: "requestShareLinks", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestShareLinks", column: "tokenHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestShareLinks", column: "activeRequestKey", definition: "VARCHAR(64) CHARACTER SET ascii COLLATE ascii_bin NULL" },
+  { table: "requestShareLinks", column: "state", definition: "ENUM('active','revoked','expired') NOT NULL" },
+  { table: "requestShareLinks", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "expiresAt", definition: "DATETIME(3) NOT NULL" },
+  { table: "requestShareLinks", column: "revokedAt", definition: "DATETIME(3) NULL" },
+  { table: "requestSharePublications", column: "linkId", definition: "INT UNSIGNED NOT NULL" },
+  { table: "requestSharePublications", column: "companyId", definition: "INT NOT NULL" },
+  { table: "requestSharePublications", column: "publicationDigest", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "requestSharePublications", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   ...GROUP_PLAN_COLUMNS,
   ...boardDiscoverySchema.flatMap(table => table.columns),
   // 0136: declaration/readiness only; reconciliation never executes DDL.
@@ -1139,6 +1238,20 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "moderationAppealAnswers", column: "emailStatus", definition: "VARCHAR(16) NOT NULL DEFAULT 'pending'" },
   { table: "moderationAppealAnswers", column: "emailedAt", definition: "TIMESTAMP NULL" },
   { table: "moderationAppealAnswers", column: "createdAt", definition: "TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP" },
+  // OUTCOME-storage (0145, D-426): append-only participant reports, exact locked blueprint.
+  { table: "referralOutcomeReports", column: "id", definition: "INT NOT NULL AUTO_INCREMENT" },
+  { table: "referralOutcomeReports", column: "requestId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "acceptEventId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "reporterPersonId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "actorUserId", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "reporterRole", definition: "ENUM('seeker','referrer') NOT NULL" },
+  { table: "referralOutcomeReports", column: "operationId", definition: "CHAR(36) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralOutcomeReports", column: "bodyHash", definition: "CHAR(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL" },
+  { table: "referralOutcomeReports", column: "revision", definition: "INT NOT NULL" },
+  { table: "referralOutcomeReports", column: "value", definition: "ENUM('referred','interview','offer','hired','no_news') NULL" },
+  { table: "referralOutcomeReports", column: "shareWithPartner", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "referralOutcomeReports", column: "includeInCompanyCounts", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "referralOutcomeReports", column: "createdAt", definition: "DATETIME(3) NOT NULL" },
   // AGENT-PAY-migration (0158, D-443/D-475): default-off grant payment settings and spend admission storage.
   { table: "seekerAgentGrants", column: "paymentScopes", definition: "JSON NULL" },
   { table: "seekerAgentGrants", column: "allowPaidBalanceSpend", definition: "boolean NOT NULL DEFAULT false" },
@@ -1185,6 +1298,16 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
 // Required index metadata for OTP and replay contracts; validation never writes.
 // Keep in sync with drizzle/schema.ts and immutable deploy migrations.
 export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: string; nonUnique?: boolean; type?: "BTREE" | "FULLTEXT" }> = [
+  // SHARE-storage (0134, 0160): independent hash/active/replay keys and rolling-generation scan.
+  { table: "requestShareQuotas", name: "PRIMARY", columns: "`canonicalPersonId`" },
+  { table: "requestShareLinks", name: "PRIMARY", columns: "`id`" },
+  { table: "requestShareLinks", name: "requestShareLinks_tokenHash_uq", columns: "`tokenHash`" },
+  { table: "requestShareLinks", name: "requestShareLinks_activeRequest_uq", columns: "`activeRequestKey`" },
+  { table: "requestShareLinks", name: "requestShareLinks_operation_uq", columns: "`canonicalPersonId`,`operationId`" },
+  { table: "requestShareLinks", name: "requestShareLinks_person_created_idx", columns: "`canonicalPersonId`,`createdAt`,`id`", nonUnique: true },
+  { table: "requestShareLinks", name: "requestShareLinks_request_idx", columns: "`requestId`,`id`", nonUnique: true },
+  { table: "requestShareLinks", name: "requestShareLinks_expiry_idx", columns: "`state`,`expiresAt`,`id`", nonUnique: true },
+  { table: "requestSharePublications", name: "PRIMARY", columns: "`linkId`" },
   ...GROUP_PLAN_INDEXES,
   ...boardDiscoverySchema.flatMap(table => table.indexes),
   // JOBS-search-scale-migration (0155): the title FULLTEXT index keeps its explicit type; the dedupe lookup is ordinary.
@@ -1377,6 +1500,13 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_appeal_unique", columns: "`appealId`" },
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_answered_idx", columns: "`answeredAt`", nonUnique: true },
   { table: "moderationAppealAnswers", name: "moderation_appeal_answers_reviewer_idx", columns: "`answeredByUserId`", nonUnique: true },
+  // OUTCOME-storage (0145, D-426).
+  { table: "referralOutcomeReports", name: "PRIMARY", columns: "`id`" },
+  { table: "referralOutcomeReports", name: "outcome_operation_uq", columns: "`reporterPersonId`,`operationId`" },
+  { table: "referralOutcomeReports", name: "outcome_revision_uq", columns: "`requestId`,`acceptEventId`,`reporterPersonId`,`revision`" },
+  { table: "referralOutcomeReports", name: "outcome_latest_idx", columns: "`requestId`,`acceptEventId`,`reporterPersonId`,`id`", nonUnique: true },
+  { table: "referralOutcomeReports", name: "outcome_accept_idx", columns: "`acceptEventId`", nonUnique: true },
+  { table: "referralOutcomeReports", name: "outcome_actor_idx", columns: "`actorUserId`", nonUnique: true },
   // AGENT-PAY-migration (0158, D-443/D-475).
   { table: "agentCheckoutProposals", name: "PRIMARY", columns: "`id`" },
   { table: "agentCheckoutProposals", name: "agent_checkout_proposals_user_grant_key_unique", columns: "`userId`,`grantId`,`idempotencyKey`" },
@@ -1403,6 +1533,11 @@ export const DESIRED_INDEXES: Array<{ table: string; name: string; columns: stri
 // pass and would sit at /api/health/ready 503 forever. Nothing reads the column.
 // The live table it implies is undocumented source/prod drift, not a requirement.
 export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; referencedTable: string; referencedColumn: string }> = [
+  // SHARE-storage (0134, 0160): RESTRICT preserves canonical ownership and operation receipts.
+  { table: "requestShareQuotas", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "requestShareLinks", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "requestShareLinks", column: "canonicalPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "requestSharePublications", column: "linkId", referencedTable: "requestShareLinks", referencedColumn: "id" },
   ...GROUP_PLAN_FOREIGN_KEYS,
   ...boardDiscoverySchema.flatMap(table => table.foreignKeys),
   // OPEN-schema (0131): signed existing parent keys, no cascades.
@@ -1505,6 +1640,11 @@ export const DESIRED_FOREIGN_KEYS: Array<{ table: string; column: string; refere
   { table: "moderationAppeals", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "moderationAppealAnswers", column: "appealId", referencedTable: "moderationAppeals", referencedColumn: "id" },
   { table: "moderationAppealAnswers", column: "answeredByUserId", referencedTable: "users", referencedColumn: "id" },
+  // OUTCOME-storage (0145, D-426): cascading parent deletes match existing account/request deletion.
+  { table: "referralOutcomeReports", column: "requestId", referencedTable: "referralRequests", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "acceptEventId", referencedTable: "referralTransitionEvents", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "reporterPersonId", referencedTable: "canonicalPeople", referencedColumn: "id" },
+  { table: "referralOutcomeReports", column: "actorUserId", referencedTable: "users", referencedColumn: "id" },
   // AGENT-PAY-migration (0158, D-443/D-475).
   { table: "agentCheckoutProposals", column: "userId", referencedTable: "users", referencedColumn: "id" },
   { table: "agentCheckoutProposals", column: "grantId", referencedTable: "seekerAgentGrants", referencedColumn: "id" },
