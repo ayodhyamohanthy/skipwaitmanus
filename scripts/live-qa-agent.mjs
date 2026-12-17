@@ -122,7 +122,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
       if (text) await page.getByText(text, { exact: true }).first().waitFor({ state: "visible", timeout: TIMEOUT });
       await page.waitForLoadState("networkidle", { timeout: QUIET }).catch(() => {});
       await makeDir(outDir, { recursive: true });
-      await page.screenshot({ path: path.join(outDir, name), fullPage: true });
+      await page.screenshot({ path: path.join(outDir, name), fullPage: true, timeout: TIMEOUT });
       const ok = response?.status() === 200 && pageErrors.length === 0;
       summary.captures.push({ name, width, status: response?.status() ?? null, ok, pageErrors: pageErrors.length });
       requireStep(`capture-${name}`, ok, `HTTP ${response?.status() ?? "?"}${pageErrors.length ? `; ${pageErrors.length} page error(s)` : ""}`);
@@ -187,11 +187,39 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     seekerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
     referrerCtx = await browser.newContext({ viewport: { width: 1280, height: 900 }, serviceWorkers: "block" });
     for (const context of [seekerCtx, referrerCtx]) {
+      context.setDefaultTimeout(TIMEOUT);
+      context.setDefaultNavigationTimeout(TIMEOUT);
       await context.addInitScript(() => { try { localStorage.setItem("skipwait:cookie-consent", "essential"); } catch { /* storage blocked */ } });
     }
     await signIn("seeker");
     await signIn("referrer");
     state.signedIn = true;
+
+    // Earlier attempts at this proof (for example a cancelled Actions run) can leave only the fixed demo seeker's
+    // sandbox requests, approvals or grants behind. Sweep only items this harness names with its qa-agent- tag.
+    const staleTag = /qa-agent-[a-z0-9]{8}/;
+    const stale = { requests: [], approvals: [], grants: [] };
+    try {
+      const staleMine = await mine();
+      for (const row of staleMine) {
+        if (row.status !== "pending" || typeof row.pitch !== "string" || !staleTag.test(row.pitch)) continue;
+        const reply = await api(seekerCtx, "POST", `/api/company-referrals/${row.id}/withdraw`);
+        if (reply.status === 200 && reply.body?.withdrawn === true) stale.requests.push(row.id);
+      }
+      const staleApprovals = await api(seekerCtx, "GET", "/api/assistants/approvals");
+      for (const row of Array.isArray(staleApprovals.body?.approvals) ? staleApprovals.body.approvals : []) {
+        if (row.status !== "pending" || typeof row.note !== "string" || !staleTag.test(row.note)) continue;
+        const reply = await api(seekerCtx, "POST", `/api/assistants/approvals/${row.id}/decision`, { decision: "declined" });
+        if (reply.status === 200) stale.approvals.push(row.id);
+      }
+      const staleGrants = await api(seekerCtx, "GET", "/api/seeker/agents");
+      for (const agent of Array.isArray(staleGrants.body?.agents) ? staleGrants.body.agents : []) {
+        if (!["active", "paused"].includes(agent.status) || typeof agent.name !== "string" || !staleTag.test(agent.name)) continue;
+        const reply = await api(seekerCtx, "POST", `/api/seeker/agents/${agent.id}/revoke`);
+        if (reply.status === 200) stale.grants.push(agent.id);
+      }
+    } catch { /* stale cleanup is best effort; the current run still proves its own state */ }
+    summary.staleCleanup = stale;
 
     const access = await api(seekerCtx, "GET", "/api/seeker/agents/access");
     requireStep("agent-access", access.status === 200 && access.body?.available === true, `HTTP ${access.status}`);
@@ -288,7 +316,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const card1 = approvePage.locator("article").filter({ hasText: note1 });
     await card1.waitFor({ state: "visible", timeout: TIMEOUT });
     const decision1Promise = approvePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId1}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
-    await card1.getByRole("button", { name: "Send referral", exact: true }).click();
+    await card1.getByRole("button", { name: "Send referral", exact: true }).click({ timeout: TIMEOUT });
     const decision1Response = await decision1Promise;
     const decision1 = decisionApproval({ status: decision1Response.status(), body: await safeJson(decision1Response) }, "approved");
     requireStep("seeker-approves", Boolean(decision1?.requestId), `HTTP ${decision1Response.status()}, approval ${decision1?.id ?? "?"}`);
@@ -339,7 +367,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const card2 = declinePage.locator("article").filter({ hasText: note2 });
     await card2.waitFor({ state: "visible", timeout: TIMEOUT });
     const declineResponsePromise = declinePage.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId2}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
-    await card2.getByRole("button", { name: "Decline", exact: true }).click();
+    await card2.getByRole("button", { name: "Decline", exact: true }).click({ timeout: TIMEOUT });
     const declineResponse = await declineResponsePromise;
     const declined = decisionApproval({ status: declineResponse.status(), body: await safeJson(declineResponse) }, "declined");
     requireStep("seeker-declines", Boolean(declined), `HTTP ${declineResponse.status()}`);
@@ -369,7 +397,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     const grantRow = revokePage.locator("li").filter({ hasText: `QA revoke ${tag}` });
     await grantRow.waitFor({ state: "visible", timeout: TIMEOUT });
     const revokeResponsePromise = revokePage.waitForResponse(response => pathOf(response.url()) === `/api/seeker/agents/${revokeGrantId}/revoke` && response.request().method() === "POST", { timeout: TIMEOUT });
-    await grantRow.getByRole("button", { name: "Revoke", exact: true }).click();
+    await grantRow.getByRole("button", { name: "Revoke", exact: true }).click({ timeout: TIMEOUT });
     const revokeResponse = await revokeResponsePromise;
     requireStep("grant-revoked-ui", revokeResponse.status() === 200, `HTTP ${revokeResponse.status()}`);
     await revokePage.close();
@@ -385,7 +413,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
       const card = page.locator("article").filter({ hasText: `${tag} revoke in flight` });
       await card.waitFor({ state: "visible", timeout: TIMEOUT });
       const refusedPromise = page.waitForResponse(response => pathOf(response.url()) === `/api/assistants/approvals/${approvalId3}/decision` && response.request().method() === "POST", { timeout: TIMEOUT });
-      await card.getByRole("button", { name: "Send referral", exact: true }).click();
+      await card.getByRole("button", { name: "Send referral", exact: true }).click({ timeout: TIMEOUT });
       const refused = await refusedPromise;
       const refusedBody = await safeJson(refused);
       const alert = card.getByRole("alert");
@@ -394,7 +422,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
       requireStep(`revoke-refused-${viewport.width}`, refused.status() === 403 && refusedBody?.code === "grant" && /revoked/i.test(alertText), `HTTP ${refused.status()}; ${alertText.slice(0, 100)}`);
       await makeDir(outDir, { recursive: true });
       const name = `approve-revoked-${viewport.width}.png`;
-      await page.screenshot({ path: path.join(outDir, name), fullPage: true });
+      await page.screenshot({ path: path.join(outDir, name), fullPage: true, timeout: TIMEOUT });
       summary.captures.push({ name, width: viewport.width, status: 200, ok: true });
       await page.close();
     }
@@ -413,20 +441,23 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     requireStep("grant-auto-create", Boolean(autoGrant), `HTTP ${autoGrantRes.status}`);
     const autoGrantId = autoGrant.grantId;
     state.createdGrantIds.add(autoGrantId);
+    say("auto-send: opening /agents");
     const autoPage = await seekerCtx.newPage();
     await autoPage.setViewportSize({ width: 1280, height: 900 });
     await autoPage.goto(`${ORIGIN}/agents`, { waitUntil: "domcontentloaded", timeout: TIMEOUT });
     const autoRow = autoPage.locator("li").filter({ hasText: `QA auto ${tag}` });
     await autoRow.waitFor({ state: "visible", timeout: TIMEOUT });
-    await autoRow.getByRole("button", { name: "Turn on auto-send", exact: true }).click();
+    say("auto-send: opening the confirmation");
+    await autoRow.getByRole("button", { name: "Turn on auto-send", exact: true }).click({ timeout: TIMEOUT });
     const confirmButton = autoPage.getByRole("button", { name: "Confirm and turn on", exact: true });
     await confirmButton.waitFor({ state: "visible", timeout: TIMEOUT });
     const autoTogglePromise = autoPage.waitForResponse(response => pathOf(response.url()) === `/api/seeker/agents/${autoGrantId}/auto-send` && response.request().method() === "POST", { timeout: TIMEOUT });
-    await confirmButton.click();
+    await confirmButton.click({ timeout: TIMEOUT });
     const autoToggle = await autoTogglePromise;
     requireStep("auto-send-enable", autoToggle.status() === 200 && (await safeJson(autoToggle))?.autoSend === true, `HTTP ${autoToggle.status()}`);
     await autoRow.getByText("Auto-send is on", { exact: true }).waitFor({ state: "visible", timeout: TIMEOUT });
-    await autoPage.screenshot({ path: path.join(outDir, "agents-auto-send-1280.png"), fullPage: true });
+    await makeDir(outDir, { recursive: true });
+    await autoPage.screenshot({ path: path.join(outDir, "agents-auto-send-1280.png"), fullPage: true, timeout: TIMEOUT });
     summary.captures.push({ name: "agents-auto-send-1280.png", width: 1280, status: 200, ok: true });
     await autoPage.close();
     await capture(seekerCtx, { route: "/agents", name: "agents-auto-send-390.png", width: 390, height: 844, selector: "li", text: "Auto-send is on" });
