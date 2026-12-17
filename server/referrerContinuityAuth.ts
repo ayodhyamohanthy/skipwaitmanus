@@ -7,7 +7,7 @@ import {
 } from "../shared/referrerContinuity";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
 import type { DevIdentity } from "./_core/devAuth";
-import { consumeDurableLimits, durableLimiterKey, type DurableLimit } from "./_core/durableRateLimit";
+import { consumeDurableLimits, durableLimiterKey, type DurableLimit, type DurableLimitStore } from "./_core/durableRateLimit";
 import { STEP_UP_MAX_AGE_SECONDS, assertFreshInteractiveSession } from "./_core/sessionStepUp";
 import { LinkProofError } from "./_core/workosLinkProof";
 import { ContinuityOwnershipError } from "./identityEmailOwnership";
@@ -45,6 +45,10 @@ function retrySecondsOf(value: unknown): number | null {
   return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
 }
 
+function withRetryAfter(error: ContinuityRefusalError): error is ContinuityRefusalError & { retryAfterSeconds: number | null } {
+  return "retryAfterSeconds" in error;
+}
+
 export function continuityRefusalBody(code: ContinuityRefusal, retryAfterSeconds: number | null = null): ContinuityRefusalResponse {
   const retry = code === "rate_limited" ? (retrySecondsOf(retryAfterSeconds) ?? CONTINUITY_RATE_LIMIT_DEFAULT_SECONDS) : null;
   return continuityRefusalResponseSchema.parse({ version: 1, code, retryAfterSeconds: retry });
@@ -69,7 +73,7 @@ export function assertFreshContinuitySession(identity: DevIdentity, now: Date): 
 
 function refusalOf(error: unknown): { code: ContinuityRefusal; retryAfterSeconds: number | null } | null {
   if (error instanceof ContinuityRefusalError) {
-    const retry = "retryAfterSeconds" in error ? retrySecondsOf((error as { retryAfterSeconds?: unknown }).retryAfterSeconds) : null;
+    const retry = withRetryAfter(error) ? retrySecondsOf(error.retryAfterSeconds) : null;
     return { code: error.code, retryAfterSeconds: retry };
   }
   if (error instanceof LinkProofError) return { code: error.code, retryAfterSeconds: retrySecondsOf(error.retryAfterSeconds) };
@@ -113,9 +117,9 @@ export function continuityStartLimits(input: ContinuityStartLimitInput): Durable
 
 export async function consumeContinuityStartLimits(
   input: ContinuityStartLimitInput,
-  options: { store?: Parameters<typeof consumeDurableLimits>[1] extends { store?: infer S } ? S : never; now?: number } = {},
+  options: { store?: DurableLimitStore | null; now?: number } = {},
 ): Promise<ContinuityStartLimitOutcome> {
-  const result = await consumeDurableLimits(continuityStartLimits(input), { ...(options.store === undefined ? {} : { store: options.store }), now: input.now ?? options.now ?? Date.now() });
+  const result = await consumeDurableLimits(continuityStartLimits(input), { store: options.store, now: input.now ?? options.now ?? Date.now() });
   if (result.allowed) return { allowed: true };
   if (result.reason === "rate_limited") return { allowed: false, retryAfterSeconds: result.retryAfterSeconds };
   throw new ContinuityRefusalError("provider_unavailable");
