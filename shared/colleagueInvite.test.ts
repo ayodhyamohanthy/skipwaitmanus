@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { colleagueInviteQuerySchema, colleagueInviteResponseSchema, colleagueInviteUrl } from "./colleagueInvite";
+import { COLLEAGUE_INVITE_ENABLED, colleagueInviteQuerySchema, colleagueInviteResponseSchema, colleagueInviteUrl } from "./colleagueInvite";
 
 const response = { companyDomain: "lumen.example", waitingCount: 2 };
 const forbiddenFields = [
@@ -21,6 +21,12 @@ const invalidDomains = [
   "lumen_example.com", "lumen.example.", "lumen.c", "employee@lumen.example",
   "https://lumen.example", "lumen.example/path", "gmail.com", " HOTMAIL.COM ", "outlook.com",
 ];
+
+describe("colleague invite release switch", () => {
+  it("ships on (FLYWHEEL-colleague-invite-release, D-538); rollback is false", () => {
+    expect(COLLEAGUE_INVITE_ENABLED).toBe(true);
+  });
+});
 
 describe("colleague invite query", () => {
   it("accepts exactly an empty object", () => {

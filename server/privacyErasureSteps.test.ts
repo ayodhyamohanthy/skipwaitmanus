@@ -275,6 +275,16 @@ describe("database erasure port", () => {
     expect(alertRequestDelete?.params).toEqual(["seeker_job_alert.request", 7, 8]);
   });
 
+  it("removes ATS receipt proof rows for the erased person's requests and keeps ledger rows untouched", async () => {
+    selects.referralRequests = [[{ id: 41 }, { id: 42 }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const proofDeletes = writes().filter(op => op.kind === "delete" && op.table === "atsReferralProofs");
+    expect(proofDeletes).toHaveLength(1);
+    expect(proofDeletes[0]?.params).toEqual([41, 42]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("deletes database-stored files and confirms they are gone", async () => {
     const db = await port();
     await db.deleteStoredObject("resumes/a.pdf");

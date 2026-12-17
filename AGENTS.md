@@ -744,6 +744,10 @@ switch stays false.
 
 `PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
 
+## ATS receipt proof (D-179/D-475)
+
+`ATS_RECEIPT_PROOF_ENABLED=false` (shared/atsReferralProof.ts) keeps the candidate-uploaded receipt path dark until `ATS-CONFIRM-release`. `server/atsReferralProof.ts` mounts `GET` (reported/confirmed provenance only) and `POST` (bounded original `.eml`) at `/api/company-referrals/:requestId/ats-proof`, after the off-switch 404; `0163_ats_referral_proofs.sql` plus `atsReferralProofs`/`schemaReconcile` store only the verified boolean, provider, signed header time and globally unique SHA-256 Message-ID digest, never raw email or parsed identity. `AtsProofBadge` on both accepted conversations renders reported vs confirmed provenance after actual reported submission and offers the seeker the optional in-memory upload; erasure removes the rows. No money, lifecycle, timer, login or public-crawler rule changes (D-469 unchanged).
+
 ## Program registrations (moved)
 
 The dated program-registration notes (D-426 to D-478 execution plans, the Oct 22 owner-registered follow-ups and merge-policy amendment, and the Oct 31 Group Plan direction) moved verbatim to [`docs/PROGRAMS.md`](./docs/PROGRAMS.md) by D-520. Their packets and `docs/DECISIONS.md` remain the authority.
