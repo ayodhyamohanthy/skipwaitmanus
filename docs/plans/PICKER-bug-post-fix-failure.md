@@ -54,5 +54,6 @@ Evidence:
 
 ## Status
 
+- in progress — Claude Sonnet 4.5 · b607 — 2026-12-17 — branch agent/queue/picker-bug-post-fix-failure.
 - Dec 11 2026: registered by Claude Code · db76 under the hourly supervision (D-415 (1), D-200). This is a docs-only
   pull request.

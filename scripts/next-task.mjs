@@ -31,7 +31,7 @@ import { mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync,
 import path from "node:path";
 import {
   chooseSessionName, modelOfSession, parseSessionRecords, recordSession, LOOP_SESSION_ENV, loopSessionName,
-  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueTasks, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, markerOnlyOf, verifyMergedPull, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
+  BRANCH_LOG_FORMAT, LAND_SLOT, REPORT_STATUSES, architectLockOf, bugIssueBranch, bugIssueTasks, collectIssueComments, collectLandedEvidence, collectOpenIssues, collectOpenPulls, emptyLandingOf, latestStillFailingComment, markerOnlyOf, parseBugIssueBranch, postFixReoffer, verifyMergedPull, withPostFixRound, ciStateFromRuns, classifyPushError, fixMainIdOf, gateOnlyRedFromJobs, legacyScopeRedFromJobs, heartbeatOf, heldAllBy, heldBy, landingSlot, leaseFor, localSyncIssues, markerSubject,
   landedUnblocksOf, mayReport, outOfSyncOf, packetFixHead, parseBranchLog, parseDecisionRegister, parseMarker, pickNextTask, releaseLandingSlotError, reviewLockOf, reviewStateOf, sanitizeName, sanitizeNote, sessionName, slugOf, stageHolderOf, statusBoard, validateAssignments, blockEvidenceFor, blockedReportBody, blockedReportError, parseReportBody,
 } from "./nextTaskCore.mjs";
 import { renderBoard, renderBoardSummary, renderPick, renderReadAllowanceStatus, renderReleaseLights, renderResumeCommand, renderSessionChoice } from "./nextTaskText.mjs";
@@ -1289,6 +1289,98 @@ function keepClaim(pick, who, branches, provenanceBody) {
   return true;
 }
 
+/**
+ * PICKER-bug-post-fix-failure (D-512, D-548): for each open bug issue whose fix branch landed, read the issue's
+ * comments once (only those issues, complete pages, fail closed) and re-offer it on its next round branch
+ * (agent/bug/<n>-r<k>-<slug>) when the QA filer's newest "Still failing" comment names a release that descends
+ * from the landed merge commit on every side the newest fix changed (client -> web, server -> API, by git
+ * ancestry). A pending, pre-fix, unreadable or ambiguous read leaves the issue done awaiting QA. The task list is
+ * returned unchanged unless an issue is re-offered; a closed pull request on the next round proves that round
+ * already ran and it is never handed out twice. readGit(...args) returns the output or null; readGithub is the
+ * cached REST reader.
+ */
+export async function bugPostFixReoffers({ repo, tasks, closedPulls, landedEvidence, readGit = tryGit, readGithub = github }) {
+  const bugTasks = tasks.filter(task => task?.bugIssue === true && Number.isSafeInteger(task.issueNumber));
+  if (!bugTasks.length) return tasks;
+  const merged = new Map();
+  for (const pull of Array.isArray(closedPulls) ? closedPulls : []) {
+    if (!pull?.merged_at || pull.base?.ref !== "main" || pull.head?.repo?.full_name !== repo || !pull.head?.ref || !pull.head?.sha || !pull.merge_commit_sha) continue;
+    if (!merged.has(pull.head.ref)) merged.set(pull.head.ref, []);
+    merged.get(pull.head.ref).push(pull);
+  }
+  const landedMergeOn = ref => {
+    const pulls = merged.get(ref) ?? [];
+    if (pulls.length) {
+      const results = pulls.map(pull => verifyMergedPull(pull, { repo, tryGit: readGit, mainRef: "origin/main" }));
+      if (results.some(result => result.state === "unknown")) return "unknown";
+      const landings = results.filter(result => result.state === "merged");
+      return landings.length === 1 ? landings[0].mergeSha : null;
+    }
+    const evidence = landedEvidence?.get?.(ref);
+    return evidence?.state === "merged" ? evidence.mergeSha : null;
+  };
+  const changedPathsOfMerge = mergeSha => {
+    if (readGit("rev-parse", "--verify", "--quiet", `${mergeSha}^1^{commit}`) === null) return null;
+    const out = readGit("diff", "--name-only", "--no-renames", `${mergeSha}^1`, mergeSha);
+    return out === null ? null : out.split("\n").map(line => line.trim()).filter(Boolean);
+  };
+  const releaseDescends = (mergeSha, release) => {
+    if (!/^[0-9a-f]{8}$/.test(String(release ?? ""))) return false;
+    const resolved = readGit("rev-parse", "--verify", "--quiet", `${release}^{commit}`);
+    if (!resolved || !/^[0-9a-f]{40}$/.test(resolved.trim())) return false;
+    return readGit("merge-base", "--is-ancestor", mergeSha, resolved.trim()) !== null;
+  };
+  const commentsOf = async number => {
+    const first = await readGithub(repo, `/issues/${number}/comments?per_page=100&page=1`);
+    const read = await collectIssueComments({ firstPage: first, fetchPage: page => readGithub(repo, `/issues/${number}/comments?per_page=100&page=${page}`) });
+    if (!read.complete) console.error(`next-task: issue #${number} comments incomplete (${read.reason}); it stays awaiting QA`);
+    return read.complete ? read.comments : null;
+  };
+  const owner = String(repo ?? "").split("/")[0];
+  const reoffers = new Map();
+  for (const task of bugTasks) {
+    const issue = { number: task.issueNumber, title: task.title, state: "open" };
+    const baseMerge = landedMergeOn(bugIssueBranch(issue));
+    if (!baseMerge || baseMerge === "unknown") continue;
+    const rounds = new Map([[0, baseMerge]]);
+    let ambiguous = false;
+    for (const ref of merged.keys()) {
+      const parsed = parseBugIssueBranch(ref);
+      if (!parsed || parsed.number !== task.issueNumber || parsed.round < 1 || rounds.has(parsed.round)) continue;
+      const mergeSha = landedMergeOn(ref);
+      if (mergeSha === "unknown") { ambiguous = true; break; }
+      if (mergeSha) rounds.set(parsed.round, mergeSha);
+    }
+    for (let round = 0; round < rounds.size; round += 1) if (!rounds.has(round)) ambiguous = true;
+    if (ambiguous) continue;
+    const landed = [];
+    for (let round = 0; round < rounds.size; round += 1) {
+      const paths = changedPathsOfMerge(rounds.get(round));
+      if (paths === null) { ambiguous = true; break; }
+      landed.push({ round, mergeSha: rounds.get(round), paths });
+    }
+    if (ambiguous) continue;
+    let comments;
+    try { comments = await commentsOf(task.issueNumber); }
+    catch (error) { console.error(`next-task: issue #${task.issueNumber} comments unreadable: ${error.message}; it stays awaiting QA`); continue; }
+    if (comments === null) continue;
+    const failure = latestStillFailingComment(comments);
+    if (!failure) continue;
+    const reoffer = postFixReoffer({ issue, landed, failure, isAncestor: releaseDescends });
+    if (!reoffer) continue;
+    // Never hand the same round out twice: a closed merged pull request on the next round branch (beyond the
+    // closed pages read here) means that round already ran, so this run cannot vouch for the count. An unreadable
+    // read fails closed the same way. An open pull request is that round's work and is handed out as usual.
+    let existing;
+    try { existing = await readGithub(repo, `/pulls?state=all&head=${encodeURIComponent(`${owner}:${reoffer.branch}`)}&per_page=10`); }
+    catch (error) { console.error(`next-task: issue #${task.issueNumber} next round check unreadable: ${error.message}`); continue; }
+    if (!Array.isArray(existing)) continue;
+    if (existing.some(pull => pull?.head?.ref === reoffer.branch && pull?.merged_at)) continue;
+    reoffers.set(task.id, withPostFixRound(task, reoffer));
+  }
+  return reoffers.size ? tasks.map(task => reoffers.get(task.id) ?? task) : tasks;
+}
+
 async function state({ withRelease = false } = {}) {
   const refreshedRefs = refreshAuthoritativeRefs();
   const listCommit = tryGit("rev-parse", "--verify", `${LIST_REF}^{commit}`);
@@ -1353,6 +1445,16 @@ async function state({ withRelease = false } = {}) {
   }
   // D-109: one read for every pull request's CI (the newest 100 runs, grouped by branch), not one read per branch,
   // so agents without a token stay inside GitHub's 60 reads an hour. A branch with no run among them reads unknown.
+  // PICKER-bug-post-fix-failure (D-512, D-548): read the round-0 landed fix evidence first; a post-fix QA
+  // failure then moves the issue's task to its next round branch before its pull request, CI and branches are read.
+  const branches0 = loadBranches(effectiveDoc.tasks);
+  for (const info of branches0.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
+  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches0, mergedHeads, closedFirst);
+  let reoffered = false;
+  try {
+    const next = await bugPostFixReoffers({ repo: doc.repo, tasks: effectiveDoc.tasks, closedPulls: closedFirst, landedEvidence });
+    if (next !== effectiveDoc.tasks) { effectiveDoc.tasks = next; reoffered = true; }
+  } catch (error) { console.error(`next-task: post-fix QA re-offer unavailable: ${error.message}`); }
   const slugs = effectiveDoc.tasks.map(t => `/${slugOf(t.branch)}`);
   const heads = [...(openPrs?.keys() ?? [])].filter(head => head.startsWith("agent/") && slugs.some(s => head.endsWith(s)));
   if (heads.length) {
@@ -1403,11 +1505,10 @@ async function state({ withRelease = false } = {}) {
     const count = raw !== null && /^\d+$/.test(raw) ? Number(raw) : null;
     prBehind.set(head, Number.isSafeInteger(count) ? count : null);
   }
-  const branches = loadBranches(effectiveDoc.tasks);
+  const branches = reoffered ? loadBranches(effectiveDoc.tasks) : branches0;
   // PICKER-empty-landing: a branch still at the head of an empty landing reached main without landing anything.
-  for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
+  if (reoffered) for (const info of branches.values()) if (info.merged && emptyHeads.has(info.tipSha)) info.emptyLanding = true;
   const prFacts = pullRequestFacts(effectiveDoc.tasks, heads, branches);
-  const landedEvidence = await landedEvidenceFor(effectiveDoc, branches, mergedHeads, closedFirst);
   let release;
   if (withRelease) {
     try {
