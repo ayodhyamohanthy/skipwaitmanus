@@ -224,6 +224,7 @@ Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `
 
 ## Status
 
+- QUALITY-public-agent-read: in progress — Claude Code · 2df7 — 2026-12-17 — branch `agent/queue/quality-public-agent-read`.
 - Registered — Claude Code (cloud session) — 2026-12-16 — D-528.
 - PROCESS-ten-gate: done — 21791eed9 — deepseek-v4.1-flash · 3230 — 2026-12-17 — `scripts/ten-gate.mjs` with 18 tests (`scripts/tenGate.test.ts`), required-CI step in the typecheck job, PR template 10/10 section; focused 151 tests, `pnpm check`, `pnpm build`, token audit, migration lint, deploy triggers, canonical check pass; full vitest 20,671 pass with 3 macOS script-harness failures reproducing on main; exact-head required CI and merge pending.
 - QUALITY-platform-audit: done — 768eeae81 — DeepSeek V4.1 Flash · bbf5 — 2026-12-17 — branch agent/queue/quality-platform-audit; scorecard covers all 124 route lines of GOAL_UI_COVERAGE.md §2 with evidence links; gap rows QUALITY-public-agent-read, QUALITY-public-10-evidence, QUALITY-seeker-10-evidence, QUALITY-referrer-10-evidence, QUALITY-employer-10-evidence, QUALITY-admin-10-evidence and QUALITY-tokenised-10-evidence registered in docs/plans/assignments.json; live evidence runs 49870610097 (navigate all), 49755567159 (a11y/network), 49872845815 (journeys), 49876813328 (referrer journey), 49878114891 (seeker journey), 49722682450 (inbox sign-in); open bugs #2541, #2661–#2665, #2671 and #2739 named. Required CI and landing follow this commit.
