@@ -48,3 +48,7 @@ Rejected: switching One Tap off in automation (the product would behave differen
 ## Acceptance
 - Focused tests: `scripts/releaseSmoke.test.ts` red then green; required CI green on the pull request.
 - Live: the first `release-verify` after the landing deploy passes all ten pages, and incident #2835 closes.
+
+## Status
+
+- P0-2835-fedcm-console: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 782e (takeover from DeepSeek V4.1 Flash · 0cde) — 2026-12-17 — branch agent/queue/p0-2835-fedcm-console — red-first tests and exact FedCM no-account line in scripts/releaseSmokeCore.mjs; focused 46/46 and check green; full gate, PR and live release-verify pending.
