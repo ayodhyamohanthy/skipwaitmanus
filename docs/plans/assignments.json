@@ -20579,8 +20579,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-558",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-seeker-10-evidence",
@@ -20592,7 +20592,73 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-seeker/**"
       ],
-      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live seeker routes outside JOURNEY-seeker-10 (/alerts, /profile, /work, /messages, /settings, /plans, /billing, /invite, /assistants, /agents, /approve, /connect-assistant, /onboarding, /landed, /suggest-company, /share, /warm-paths, /thread, /thread/:requestId, /premium, /forgot-password, /reset-password, /developer-console, /start) lack a recorded Gauge 8/8 and Agent Act proof (and most 1280/390 journey captures). Score each at 1280/390 with evidence links, record Gauge and Agent lines, and queue every real defect as its own row. No price, money, login or legal-text change."
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live seeker routes outside JOURNEY-seeker-10 (/alerts, /profile, /work, /messages, /settings, /plans, /billing, /invite, /assistants, /agents, /approve, /connect-assistant, /onboarding, /landed, /suggest-company, /share, /warm-paths, /thread, /thread/:requestId, /premium, /forgot-password, /reset-password, /developer-console, /start) lack a recorded Gauge 8/8 and Agent Act proof (and most 1280/390 journey captures). Score each at 1280/390 with evidence links, record Gauge and Agent lines, and queue every real defect as its own row. No price, money, login or legal-text change. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0105, 18 Dec 2026: live signed-in navigate run 50121679781 (web fca32c3e / API d21657ac, 16 seeker routes 1280/390, 0 fails) refreshed Journeys for 11 routes; /landed stays on LQ-journeys 49872845815; signed-out live scan of all 24 routes at 1280/390 with WCAG 2.2 AA axe and control-name audit captured in design/goal-ui/captures/quality-seeker (evidence.json, PROOF.md); recorded Gauge lines found (alerts PR #2463 8/8; agent surfaces PR #2836 8/8; warm-paths PR #2682 7/8) and no score invented for the rest; three defect/coverage rows queued: QA-seeker-signin-gate-a11y, QA-onboarding-a11y, QA-seeker-routes-live-coverage."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-558",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QA-seeker-signin-gate-a11y",
+      "title": "Signed-out seeker gates on /alerts, /profile, /work, /landed, /suggest-company and /developer-console nest a button inside SignInButton's button (axe nested-interactive, serious, 1280/390); one non-nested GoalButton calls openSignIn()",
+      "tier": 2,
+      "lane": "qa-seeker-signin-gate-a11y",
+      "branch": "agent/queue/qa-seeker-signin-gate-a11y",
+      "owns": [
+        "client/src/pages/goal/alerts/GoalAlerts.tsx",
+        "client/src/pages/goal/profile/GoalProfile.tsx",
+        "client/src/pages/goal/profile/GoalWork.tsx",
+        "client/src/pages/goal/seeker-small/GoalLanded.tsx",
+        "client/src/pages/goal/seeker-small/GoalSuggestCompany.tsx",
+        "client/src/pages/goal/developers/GoalDeveloperConsole.tsx",
+        "client/src/pages/goal/goalSignInGate.test.tsx",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Found by QUALITY-seeker-10-evidence (live signed-out scan, 18 Dec 2026, live web fca32c3e). Axe WCAG 2.2 AA nested-interactive (serious) at 1280 and 390 on .mt-4 > button: SignInButton renders its own <button> around a GoalButton (asChild or direct), nesting two buttons on the signed-out gate. The same defect was fixed on /messages by UI-messages-signin-button: render one GoalButton calling existing useAuth.openSignIn() with no arguments. Preserve auth behavior, copy and every signed-in screen; red-first tests per gate; no login rule, destination, cookie, policy or server change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-558",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QA-onboarding-a11y",
+      "title": "/onboarding checklist rows announce 'Edit/Add <item>' over visible '<item> Done/Add' (axe label-content-name-mismatch, serious, 1280/390) and 'Skip for now' is a 20 px target at 390 (axe target-size, serious)",
+      "tier": 2,
+      "lane": "qa-onboarding-a11y",
+      "branch": "agent/queue/qa-onboarding-a11y",
+      "owns": [
+        "client/src/pages/goal/onboarding/GoalOnboarding.tsx",
+        "client/src/pages/onboardingGoal.test.tsx",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Found by QUALITY-seeker-10-evidence (live signed-out scan, 18 Dec 2026, live web fca32c3e). Axe label-content-name-mismatch (serious) at 1280 and 390 on the five setup-checklist row buttons (GoalOnboarding.tsx:237 sets aria-label='Edit/Add <item>' while the visible text is '<item>' plus 'Done'/'Add'); let the visible text name the button or make the aria-label contain it. Axe target-size (serious) at 390 on the 'Skip for now' button (GoalOnboarding.tsx:230, 20 px high) — give it a 24 px minimum target. Red-first tests; no copy, flow, login, price or privacy change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-558",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QA-seeker-routes-live-coverage",
+      "title": "Live QA signed-in navigate and a11y scans cover the seeker routes outside JOURNEY-seeker-10 at 1280/390 (/work, /onboarding, /share, /warm-paths, /thread, /thread/:requestId, /premium, /developer-console, /start, /suggest-company, /forgot-password, /reset-password)",
+      "tier": 3,
+      "lane": "qa-seeker-routes-live-coverage",
+      "branch": "agent/queue/qa-seeker-routes-live-coverage",
+      "owns": [
+        "scripts/live-qa-signed-in.mjs",
+        "scripts/liveQaSignedIn.test.ts",
+        "scripts/live-qa-a11y.mjs",
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "docs/plans/OPS-live-qa-runner.md",
+        "docs/plans/QUALITY-ten.md"
+      ],
+      "note": "Found by QUALITY-seeker-10-evidence (17-18 Dec 2026). Twelve seeker routes outside JOURNEY-seeker-10 have no signed-in 1280/390 journey capture and no live keyboard/primary-name check: the Live QA navigate ROUTES list stops at 16 routes and the a11y SIGNED_IN list only covers /requests and /ask. Add the safe routes to the signed-in navigate list and the signed-in a11y scan so the scorecard's Journeys and Agent Act cells have live evidence; keep read-only, no form submission, no money, no /admin and no /thread/:requestId without a run-owned id. Verify each new route at 1280/390 on skipwait.me and record the run links."
     },
     {
       "row": "ROADMAP",
