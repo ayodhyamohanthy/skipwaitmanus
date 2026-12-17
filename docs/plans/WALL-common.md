@@ -76,3 +76,7 @@ Prices, charge point and decline outcome (D-219, D-034, D-147); timers (D-038); 
 - Open posts and requests made through posts, counted per week.
 - Reviewed at 100 open posts.
 - If posts stay thin after `WALL-refer-from-careers` is live for 14 days, the next lever is the post-verify prompt copy, not more surfaces.
+
+## Status
+
+- WALL-front: blocked — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/wall-front — question: the row’s owns cover only GoalWall.tsx, wall-front components, middleware and llms.txt, but the acceptance needs the main navigation entry (client/src/components/goal/nav.ts, GoalShell.tsx), the homepage strip (client/src/pages/goal/home/**), prerendering (scripts/prerender-public-pages.tsx) and live drives (drives public read/route); widen owns or split the row.
