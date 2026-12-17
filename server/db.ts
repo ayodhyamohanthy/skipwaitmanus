@@ -83,6 +83,8 @@ import { PLAN_RETIRED_CODE } from "../shared/subscriptionManagement";
 import { parseVouchBasis, VOUCH_REQUIRED_ERROR, readStoredVouchBasis, type VouchBasis } from "../shared/referralVouch";
 import { ASK_TTL_MS, COVERAGE_WAIT_DAYS, COVERAGE_WAIT_MS, getAskShelfLifeEndsAtMs, isAskExpired, isPostApprovalReferralStatus, referralProgressUpdateStatuses, referralStatusLabels, referredDueAtMs, referredReminderAtMs, referredExtensionOperationKey, REFERRED_DEADLINE_ENABLED, REFERRED_REMINDER_DAYS, claimLapseAtMs, allocationLapseAtMs, reminderAtMs, MAX_ACTIVE_CLAIMS, type ReferralProgressUpdateStatus, type ReferralStatus } from "../shared/referral";
 import { firstLookUntilFrom, isOpportunityExpired, ownerOpportunityPostSchema, publicOpportunityPostSchema, OPPORTUNITY_TTL_MS, type OpportunityPoster, type OwnerOpportunityPost, type PublicOpportunityPost } from "../shared/companyOpportunities";
+import { companySlugFromDomain } from "../shared/companies";
+export { companySlugFromDomain };
 import { computeOpportunityRulesVersion, opportunityAskRuleAnswersSchema, opportunityAskRulesSchema, opportunityDeclineMessage, opportunityRuleAnswersMatchRules, type OpportunityAskRuleAnswers, type OpportunityAskRules } from "../shared/opportunityAskRules";
 import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
@@ -1696,11 +1698,6 @@ export type ReferrerFastTrackLink = { linkCode: string; vanityAlias: string; com
 const createFastTrackCode = () => randomUUID().replace(/-/g, "");
 const createFastTrackAlias = () => `ref-${randomUUID().replace(/-/g, "").slice(0, 10)}`;
 
-export function companySlugFromDomain(companyDomain: string) {
-  const normalized = companyDomain.trim().toLowerCase().replace(/^www\./, "");
-  const parts = normalized.split(".").filter(Boolean);
-  return (parts.length > 1 ? parts[0] : normalized).replace(/[^a-z0-9-]/g, "").slice(0, 48);
-}
 
 /** D-089.server §5.1 step 1: the alias rule lives in `shared/requestInboxLink.ts`; re-exported for existing callers. */
 export { isSafeFastTrackAlias };
@@ -2249,6 +2246,29 @@ export async function listCompanyOpportunityPosts(domains: readonly string[], no
   const rows = await db.select(opportunitySelect).from(companyOpportunities).innerJoin(users, eq(users.id, companyOpportunities.ownerId)).where(and(eq(companyOpportunities.isActive, true), inArray(companyOpportunities.companyDomain, wanted))).orderBy(desc(companyOpportunities.createdAt)).limit(60);
   const posts: PublicOpportunityPost[] = [];
   for (const row of rows) {
+    if (isOpportunityExpired(row.expiresAt, nowMs)) continue;
+    const post = toPublicOpportunityPost(row);
+    if (post) posts.push(post);
+    if (posts.length >= 24) break;
+  }
+  return posts;
+}
+
+/**
+ * D-536: live openings at unlisted domains whose derived company page slug matches `slug`.
+ * Excludes domains owned by a listed company, so a listed company's domain never gets a
+ * second unlisted page. Returns the one public projection (never owner ids or emails).
+ */
+export async function listCompanyOpportunityPostsForSlug(slug: string, excludedDomains: readonly string[] = [], nowMs: number = Date.now()) {
+  const wanted = slug.trim().toLowerCase();
+  if (!wanted) return [];
+  const db = await getDb(); if (!db) return [];
+  const excluded = new Set(excludedDomains.map(domain => domain.trim().toLowerCase()).filter(Boolean));
+  const rows = await db.select(opportunitySelect).from(companyOpportunities).innerJoin(users, eq(users.id, companyOpportunities.ownerId)).where(liveOpportunityCondition()).orderBy(desc(companyOpportunities.createdAt));
+  const posts: PublicOpportunityPost[] = [];
+  for (const row of rows) {
+    const domain = row.companyDomain.trim().toLowerCase();
+    if (companySlugFromDomain(domain) !== wanted || excluded.has(domain)) continue;
     if (isOpportunityExpired(row.expiresAt, nowMs)) continue;
     const post = toPublicOpportunityPost(row);
     if (post) posts.push(post);
