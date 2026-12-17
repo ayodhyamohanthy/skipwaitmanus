@@ -22841,6 +22841,25 @@
       "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses."
     },
     {
+      "id": "QA-banded-handshake-host",
+      "title": "Banded live checkout handshake accepts the public checkout host billing.skipwait.me (D-512) instead of the stale raw Chargebee host assertion",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-banded-handshake-host.md",
+      "tier": 2,
+      "lane": "qa-banded-handshake-host",
+      "branch": "agent/queue/qa-banded-handshake-host",
+      "status": "todo",
+      "syncedTo": "D-568",
+      "dependsOn": [],
+      "owns": [
+        "scripts/bandedTestCardQa.ts",
+        "scripts/bandedTestCardQa.test.ts",
+        "docs/plans/QA-banded-handshake-host.md"
+      ],
+      "note": "Registered 18 Dec 2026 by OFFER-early-bird-release live verification (D-200). Live handshake run 50172950096 on release bb4cc39f6 clicked Claim Mid to Senior and opened billing.skipwait.me (the D-512 public Chargebee checkout host, server/chargebeeCheckoutHost.ts), then failed with \"Buy opened billing.skipwait.me, not a Chargebee hosted page\" because scripts/bandedTestCardQa.ts:663-664 still requires /\\\\.chargebee\\\\.com$/. The checkout was initiated and no payment was made. Accept chargebeePublicHost() (default billing.skipwait.me, override CHARGEBEE_PUBLIC_CHECKOUT_HOST) or a raw *.chargebee.com fallback, reject any other host naming the expected host, and cover billing.skipwait.me, raw chargebee and a foreign host in scripts/bandedTestCardQa.test.ts. Acceptance: focused tests green, exact-head required CI, and a dispatched handshake run on main succeeds on the live site without paying (paid:false). No runtime, provider, price, login or legal-text change.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "EXPLORE-clean-slugs",
       "packet": "docs/plans/EXPLORE-clean-slugs.md",
       "status": "todo",
