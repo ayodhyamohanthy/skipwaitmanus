@@ -57,7 +57,7 @@ throwaway Git fixture:
 
 ## Status
 
-- todo — branch `agent/queue/picker-bug-issue-claim-reread` — synced to D-568. Registered by
-  `new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1` under D-200/D-324 after the #3070
-  closed-claim race. No runtime, product, money, login, legal, schema or env change; reverting the
+- in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1 — 2026-12-18 — branch
+  agent/queue/picker-bug-issue-claim-reread — synced to D-568. Registered under D-200/D-324 after the
+  #3070 closed-claim race. No runtime, product, money, login, legal, schema or env change; reverting the
   change is the rollback.
