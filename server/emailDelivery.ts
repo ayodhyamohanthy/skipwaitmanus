@@ -1,6 +1,7 @@
 import { sandboxEmailEnvelope, type SandboxEmailTransportConfig } from "./sandboxEmailTransport";
 
-export type TransactionalEmailInput = { to: string; subject: string; html?: string; text: string };
+/** Optional provider-level headers (e.g. RFC 8058 `List-Unsubscribe`); never secrets or tokens in logs. */
+export type TransactionalEmailInput = { to: string; subject: string; html?: string; text: string; headers?: Readonly<Record<string, string>> };
 
 /**
  * `providerStatus` is the provider's HTTP status when it answered non-2xx
@@ -60,7 +61,7 @@ const EMAIL_TIMEOUT_MS = 10_000;
 export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const env = dependencies.env ?? process.env;
-  return async ({ to, subject, html, text }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
+  return async ({ to, subject, html, text, headers }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
     const apiKey = env.ZEPTOMAIL_API_KEY;
     const from = env.ZEPTOMAIL_FROM_EMAIL || env.ERROR_ALERT_FROM_EMAIL;
     if (!apiKey || !from) return { sent: false, reason: "not_configured" };
@@ -74,6 +75,7 @@ export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = 
           subject,
           ...(html ? { htmlbody: html } : {}),
           textbody: text,
+          ...(headers ? { mime_headers: headers } : {}),
         }),
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
@@ -90,7 +92,7 @@ export function createZeptoMailSender(dependencies: EmailDeliveryDependencies = 
 export function createResendSender(dependencies: EmailDeliveryDependencies = {}) {
   const fetchImpl = dependencies.fetchImpl ?? fetch;
   const env = dependencies.env ?? process.env;
-  return async ({ to, subject, html, text }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
+  return async ({ to, subject, html, text, headers }: TransactionalEmailInput): Promise<TransactionalEmailResult> => {
     const apiKey = env.RESEND_API_KEY;
     const from = env.ERROR_ALERT_FROM_EMAIL;
     if (!apiKey || !from) return { sent: false, reason: "not_configured" };
@@ -98,7 +100,7 @@ export function createResendSender(dependencies: EmailDeliveryDependencies = {})
       const response = await fetchImpl("https://api.resend.com/emails", {
         method: "POST",
         headers: { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ from, to: [to], subject, ...(html ? { html } : {}), text }),
+        body: JSON.stringify({ from, to: [to], subject, ...(html ? { html } : {}), text, ...(headers ? { headers } : {}) }),
         signal: AbortSignal.timeout(EMAIL_TIMEOUT_MS),
       });
       if (!response.ok) return { sent: false, reason: "delivery_failed", providerStatus: response.status };

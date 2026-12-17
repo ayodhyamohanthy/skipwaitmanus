@@ -75,10 +75,13 @@ export default function GoalAdminOverview() {
   const retry = () => { for (const query of failed) void query.refetch(); };
 
   const openEnrollments = (enrollments.data ?? []).filter(item => OPEN_ENROLLMENT_STATUSES.has(item.status));
-  const openReports = (reports.data ?? []).filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
+  // D-535/D-393: the fixed QA demo accounts' sandbox rows stay in the review queue, never in real totals.
+  const realReports = (reports.data ?? []).filter(item => !item.sandbox);
+  const realSuggestions = (suggestions.data ?? []).filter(item => !item.sandbox);
+  const openReports = realReports.filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
   const urgent = openReports.filter(item => item.urgent).length;
-  const openSuggestions = (suggestions.data ?? []).filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
-  const oldest = oldestOpenCase([...(reports.data ?? []).map(reportCase), ...(enrollments.data ?? []).map(enrollmentCase), ...(suggestions.data ?? []).map(companyCase)]);
+  const openSuggestions = realSuggestions.filter(item => !TERMINAL_CASE_STATUSES.has(item.status));
+  const oldest = oldestOpenCase([...realReports.map(reportCase), ...(enrollments.data ?? []).map(enrollmentCase), ...realSuggestions.map(companyCase)]);
   const funnel = health.data?.funnel;
 
   return (

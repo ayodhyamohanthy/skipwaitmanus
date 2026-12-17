@@ -63,6 +63,11 @@ const AUDITED: AuditEntry[] = [
   { file: "components/refer/ReferrerFears.tsx", kind: "goal-styled", reason: "REFER-fears-signin (D-511) work-email step: the two true lines and the five employer-rules marks with goal tokens and native details only, no kit/ui imports; mounted by the moved goal referrer sign-in forms" },
   { file: "components/opportunities/PostRulesGate.tsx", kind: "goal-styled", reason: "RULES-ask (D-517) seeker rules gate: ticks, answers, cost line and Request commit with goal tokens only, no kit/ui imports; mounted by the moved goal /wall and the company door" },
   { file: "components/requests/PreAcceptQuestionPanel.tsx", kind: "goal-styled", reason: "CLARIFY-ui (D-475) pre-accept anonymous 1-question / 1-reply panel: goal tokens only, no kit/ui imports; mounted by the moved queue and both moved conversations while PRE_ACCEPT_QUESTION_ENABLED is off" },
+  { file: "components/outcomes/OutcomePanel.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) independent private outcome panel: goal tokens and Goal primitives only, no kit/ui imports; mounted by both moved conversations while REFERRAL_OUTCOMES_ENABLED is off; never a primary black commit" },
+  { file: "components/outcomes/CompanyOutcomesLine.tsx", kind: "goal-styled", reason: "OUTCOME-ui (D-426) optional company-page self-reported outcome counts line: GoalNum and goal tokens only, no kit/ui imports; mounted by the moved ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off" },
+  { file: "components/outcomes/outcomesApi.ts", kind: "behavior-only", reason: "OUTCOME-ui (D-426) strict outcome REST calls and shared-contract parsing, no JSX or className" },
+  { file: "components/outcomes/outcomeCopy.ts", kind: "behavior-only", reason: "OUTCOME-ui (D-426) outcome value labels and truthful copy constants, no JSX or className" },
+  { file: "components/requests/AtsProofBadge.tsx", kind: "goal-styled", reason: "ATS-CONFIRM-backend-ui (D-179, D-475) truthful ATS receipt provenance badge and optional seeker .eml upload: goal tokens only, no kit/ui imports; mounted by the moved conversations only after reported submission while ATS_RECEIPT_PROOF_ENABLED is off" },
   { file: "components/referrer-home/referralLinkApi.ts", kind: "behavior-only", reason: "D-089.ui referral-link REST calls through referrerData's shared fetch helpers and the shared/requestInboxLink contract, no JSX and no className" },
   { file: "components/employer/employerData.ts", kind: "behavior-only", reason: "employer REST contracts (zod schemas), fetchers and stats helpers, no UI; imported read-only by the goal employer pages (D-048-p3-employer, D-276)" },
   { file: "components/employer/employerPlans.ts", kind: "behavior-only", reason: "employer plan catalogue types and price-formatting helper, no UI; imported read-only by the goal /for-companies page (D-048-p3-for-companies, D-296)" },
@@ -95,6 +100,14 @@ const AUDITED: AuditEntry[] = [
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  // MOBILE-install-everyone (D-488): the phone install bar's shared sheet and menu hook,
+  // reached through GoalMoreMenu's phone "Add to home screen" item.
+  { file: "components/install/InstallPrompt.tsx", kind: "goal-styled", reason: "MOBILE-install-everyone (D-488) shared install sheet: GoalSheet, GoalButton and goal tokens only, no kit/ui imports; reached through GoalMoreMenu" },
+  { file: "components/install/InstallMenuOffer.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone menu availability and activation hook, no JSX or className" },
+  { file: "components/install/installSupport.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone and browser checks, beforeinstallprompt capture and fail-closed install memory, no JSX or className" },
+  // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
+  // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
+  { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
 ];
 
 type Read = (file: string) => string | null;
