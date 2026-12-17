@@ -950,7 +950,7 @@
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
       "status": "todo",
-      "syncedTo": "D-525",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
         "AUTH-passkey-first"
@@ -2558,7 +2558,7 @@
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
@@ -3567,7 +3567,7 @@
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
@@ -4900,7 +4900,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -5224,7 +5224,7 @@
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -5913,7 +5913,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -6097,7 +6097,7 @@
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -20795,7 +20795,7 @@
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
       ],
