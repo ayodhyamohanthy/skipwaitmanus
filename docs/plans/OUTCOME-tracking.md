@@ -328,6 +328,7 @@ Claude Code · db76 took over the quiet carrier through the picker and wrote
 
 ## Status
 
+- OUTCOME-ui: in progress — ZCode · 7a9f — 2026-12-17 — branch agent/queue/outcome-ui.
 - OUTCOME-contracts: make-green — GPT-6.1 Sol · d8a4, December 7, 2026 — takeover `6371183f7`, [PR #2238](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2238); main `b0ed2ff157` integrated with all contract source/tests and both branches' receipts preserved; checked through D-478, replacement-head CI and migration/API/UI/release acceptance remain unverified, switch off.
 
 - OUTCOME-migration: done — `a497682cd`, Claude Code · db76 (picker takeover), December 10, 2026 — `0145_referral_outcomes.sql` and its 22-scenario MySQL proof (see the build section above); production application/checksum follows the Deploy API `migrate-db` job after merge; switch off.
