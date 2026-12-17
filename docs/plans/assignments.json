@@ -7727,8 +7727,8 @@
       "tier": 1,
       "lane": "reasons-coach-ui-qa",
       "branch": "agent/queue/reasons-coach-ui-qa",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-provider-route"
