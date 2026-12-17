@@ -726,22 +726,28 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; off)
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-548)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
-`REFERRAL_CIRCLES_ENABLED = false` switch, after the early gate
-(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off. Every
+`REFERRAL_CIRCLES_ENABLED` switch (`true`; rollback is `false`), after the early gate
+(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off; `/circles`
+and `/circles/join/:code` (`client/src/pages/goal/circles/GoalCircles.tsx`) render the app's 404 while off. Every
 response is `private, no-store`; POSTs require trusted same-origin and 60/min per-route limits. The
 actor's canonical person and invite digests come only from the server; invite codes are derived
 (HMAC-SHA256, never stored) and only their SHA-256 hex lives in `referralCircles`, so create/rotate
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. The 0165 `referralCircles` and
+email or resume identity appears in a circle response. D-548: the viewer (every linked account) is
+never counted in their own view and never shown a company where they hold a verified work email; no
+company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
+its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
+linked account of the viewer. The share panel sends the full `https://skipwait.me/circles/join/<code>`
+address. Real-MySQL proof: `e2e/referral-circles.e2e.ts`. The 0165 `referralCircles` and
 `referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
-person's memberships and any circle they own. No money, priority, payout or automatic message;
-`CIRCLE-ui` and `CIRCLE-release` follow.
+person's memberships and any circle they own. No money, priority, payout or automatic message.
+No navigation entry links `/circles` yet; people reach it by URL or an invite link.
 
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
