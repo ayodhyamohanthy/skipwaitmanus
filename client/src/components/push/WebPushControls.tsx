@@ -318,6 +318,11 @@ export function WebPushOffer() {
         roleInfo = { role: eligibility.role ?? "unknown", companyName: eligibility.companyName };
       } else {
         roleInfo = await offerRoleFor({ getToken });
+        // D-489: the work-email verification moment is for a verified referrer only.
+        if (source === "work-email") {
+          if (roleInfo.role !== "referrer") return;
+          try { window.sessionStorage.setItem("skipwait:push-work-email-offer-v1", "1"); } catch { /* memory only */ }
+        }
       }
       if (cancelled) return;
       if (document.querySelector(STACKING_SELECTOR)) {
@@ -337,7 +342,19 @@ export function WebPushOffer() {
       timer = setTimeout(() => { timer = null; void tryOffer("success"); }, 300);
     };
     window.addEventListener(INSTALL_SUCCESS_EVENT, onSuccess);
-    if (isStandaloneDisplay() && !readPushOfferRecord().firstOpenSeen) void tryOffer("installed-open");
+    if (isStandaloneDisplay()) {
+      if (!readPushOfferRecord().firstOpenSeen) void tryOffer("installed-open");
+    } else {
+      // WorkEmailSignIn sets this session key before verifying, then reloads;
+      // one offer after that verification, never again in the same session.
+      try {
+        const workEmailKey = "skipwait:employee-sign-in-email";
+        const offeredKey = "skipwait:push-work-email-offer-v1";
+        if (window.sessionStorage.getItem(workEmailKey) && !window.sessionStorage.getItem(offeredKey)) {
+          void tryOffer("work-email");
+        }
+      } catch { /* session storage unavailable: no offer */ }
+    }
     return () => {
       cancelled = true;
       window.removeEventListener(INSTALL_SUCCESS_EVENT, onSuccess);

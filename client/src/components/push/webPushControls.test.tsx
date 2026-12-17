@@ -60,7 +60,7 @@ function apiFetch(overrides: Record<string, () => unknown> = {}) {
 const renderSettings = (online = true) => render(<WebPushSettings getToken={async () => "tok"} online={online} />);
 beforeEach(() => { authState.isLoaded = true; authState.isSignedIn = true; });
 afterEach(() => {
-  cleanup(); localStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks();
+  cleanup(); localStorage.clear(); window.sessionStorage.clear(); vi.unstubAllGlobals(); vi.restoreAllMocks();
   Reflect.deleteProperty(window, "PushManager");
   Reflect.deleteProperty(navigator, "serviceWorker");
   Reflect.deleteProperty(window, "matchMedia");
@@ -253,6 +253,21 @@ describe("Success-moment offer (D-489)", () => {
     expect(subscribe).toHaveBeenCalledTimes(1);
     expect(fetch.mock.calls.some(([url, init]) => url === "/api/push/subscriptions" && (init as RequestInit).method === "POST")).toBe(true);
     expect(localStorage.getItem(PUSH_DEVICE_KEY)).toContain(SUB_ID);
+  });
+
+  it("offers once right after a work-email verification reload for a verified referrer", async () => {
+    stubPushEnv();
+    window.sessionStorage.setItem("skipwait:employee-sign-in-email", "ref@acme.com");
+    const fetch = apiFetch({ "GET /api/company-referrals/access": () => json({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme" }) });
+    vi.stubGlobal("fetch", fetch);
+    const first = render(<WebPushOffer />);
+    expect(await screen.findByText("Know when someone asks for a referral at Acme. At most one a day.", {}, { timeout: 3000 })).toBeTruthy();
+    first.unmount(); cleanup();
+    window.sessionStorage.setItem("skipwait:employee-sign-in-email", "ref@acme.com");
+    render(<WebPushOffer />);
+    await new Promise(resolve => setTimeout(resolve, 450));
+    expect(screen.queryByRole("region", { name: "Turn on notifications" })).toBeNull();
+    window.sessionStorage.clear();
   });
 
   it("uses the referrer company copy when the person has a verified work email", async () => {
