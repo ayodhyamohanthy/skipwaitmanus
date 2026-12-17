@@ -3,6 +3,8 @@ import { jsonBodyError } from "../bodyErrors";
 import { initServerSentry, captureServerError, flushServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "../sentry";
 import { registerJobLinkPreviewRoutes } from "../jobLinkPreviewRoutes";
 import { registerReasonsCoachRoutes } from "../reasonsCoachRoutes";
+import { createReasonsCoachService } from "../reasonsCoachProvider";
+import type { CoachDatabase } from "../reasonsCoachBudgetAuthority";
 import { registerInviteUnfurlRoutes } from "../inviteUnfurlRoutes";
 import { registerResumeAutofillRoutes } from "../resumeAutofillRoutes";
 import { feedbackOffSwitchGate, registerFeedbackRoutes } from "../feedbackRoutes";
@@ -216,7 +218,11 @@ async function startServer() {
     return { account: identity.account, primaryEmail: identity.primaryEmail, emailAddresses: identity.emailAddresses, sessionAmr: identity.sessionAmr, sessionKey: identity.sessionKey };
   };
   registerJobLinkPreviewRoutes(app, { resolveEmployerDomainFromTargetUrl: db.resolveEmployerDomainFromTargetUrl });
-  registerReasonsCoachRoutes(app, { resolveIdentity });
+  // Coach stays dark (REASONS_COACH_ENABLED = false) and unfunded; no env value enables it.
+  registerReasonsCoachRoutes(app, {
+    resolveIdentity,
+    service: createReasonsCoachService({ database: async () => (await db.getDb()) as unknown as CoachDatabase | null }),
+  });
   registerResumeAutofillRoutes(app, { resolveIdentity, storageGetBytes });
   registerJobExplorerRoutesWithDrizzle(app);
   // SEARCH-full-description (D-465 (6)): 404 while JOB_FULL_DESCRIPTION_ENABLED is false; construction reads nothing.
