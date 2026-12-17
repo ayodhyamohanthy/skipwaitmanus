@@ -51,7 +51,10 @@ async function resetDatabase(db, { drop }) {
   try {
     if (drop) await connection.query(`DROP DATABASE IF EXISTS \`${db.name}\``);
     // Keep ordinary table defaults; BUG-2366 leaves exact deploy-owned DDL to its migrations below.
-    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\``);
+    // The harness database uses the deploy migrations' utf8mb4_unicode_ci default: MySQL 8's
+    // utf8mb4_0900_ai_ci default made drizzle-kit push of a base schema create migration-owned tables
+    // (referralOutcomeReports) with a collation that 0145_referral_outcomes.sql's compatibility guard refuses.
+    await connection.query(`CREATE DATABASE IF NOT EXISTS \`${db.name}\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci`);
   } finally { await connection.end(); }
 }
 
