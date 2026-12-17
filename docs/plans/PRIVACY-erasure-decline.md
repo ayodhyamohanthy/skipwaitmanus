@@ -93,3 +93,7 @@ declines it, the seeker sees `Deletion request · declined`, still signs in, and
 
 **Unchanged.** No admin role, login method, founder protection, session or identity rule changes; the
 admin demo remains the fixed reviewer identity and never gets company authority.
+
+## Status
+
+- PRIVACY-erasure-decline: done — 2bff99558 — DeepSeek V4.1 Flash · 2308 — 2026-12-16 — decline transition clears activeKey, admin route audits status declined, admin page offers Decline request; 54 focused tests and build pass (3 script-test env failures reproduce on main); PR CI and post-merge live check pending.

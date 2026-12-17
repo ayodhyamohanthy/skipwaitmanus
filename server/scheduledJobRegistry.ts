@@ -77,7 +77,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "work-email-reverify-sweep",
-    description: "DRY RUN: counts verified referrers past the 90-day work-email re-check (grandfathered to 16 Oct 2026 + 90 days); changes nothing",
+    description: "DRY RUN: counts verified referrers past the 90-day re-check; with the password-everyone switch on also sends the D-494 day-25 one-click confirm, once a day",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createWorkEmailReverifySweep(),
