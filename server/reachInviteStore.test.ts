@@ -86,6 +86,14 @@ describe("recording an invitation arrival", () => {
     expect(String(error)).not.toMatch(/canary|SELECT|person/i);
   });
 
+  it("propagates an InnoDB deadlock (1213) unwrapped so the enclosing transaction fails instead of committing empty", async () => {
+    const deadlock = Object.assign(new Error("Deadlock found"), { errno: 1213 });
+    for (const thrown of [deadlock, new Error("wrapped", { cause: deadlock })]) {
+      const w = writeTx(call => { if (call.index === 0) throw thrown; return [{ affectedRows: 1 }]; });
+      await expect(recordReachInviteArrivalTx(w.tx, REFERRER_EVENT)).rejects.toBe(thrown);
+    }
+  });
+
   it.each([
     ["an extra query field", { ...REFERRER_EVENT, query: "canary-query" }],
     ["a mismatched role pair", { ...REFERRER_EVENT, roleEvidence: "verified_primary_email" }],
@@ -172,7 +180,11 @@ describe("reading the weekly invitation rows", () => {
 
 describe("fail-soft completion recording", () => {
   const input = { joinerUserId: 7, channel: "company_coverage_invite" as const, now: NOW };
-  const tx = {} as unknown as ReachInviteTx;
+  const makeTx = () => {
+    const tx = { transaction: async (run: (nested: unknown) => Promise<unknown>) => run(tx) } as unknown as ReachInviteTx;
+    return tx;
+  };
+  const tx = makeTx();
 
   it("does nothing while REACH_TELEMETRY_ENABLED ships false", async () => {
     const record = vi.fn(async () => "recorded" as const);
@@ -258,6 +270,15 @@ describe("fail-soft completion recording", () => {
       expect(captured).toEqual([expected]);
       expect(captured.join(" ")).not.toMatch(/canary|SELECT|@/);
     }
+  });
+
+  it("propagates a deadlock or transaction-level failure instead of reporting a rolled-back completion as done", async () => {
+    const deadlock = Object.assign(new Error("Deadlock found"), { errno: 1213 });
+    const captured: string[] = [];
+    const record = vi.fn(async () => { throw deadlock; });
+    await expect(recordReachInviteArrivalSafely(tx, input, { enabled: () => true, resolveCanonicalPerson: async () => 42, record, capture: code => captured.push(code) }))
+      .rejects.toBe(deadlock);
+    expect(captured).toEqual([]);
   });
 
   it("passes through the store's replay result without alerting", async () => {

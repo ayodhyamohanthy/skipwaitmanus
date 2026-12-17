@@ -95,6 +95,19 @@ function uniqueByChannel<T extends { channel: ReachInviteChannel }>(rows: T[]): 
   return rows;
 }
 
+/** InnoDB deadlock (1213) rolled back the whole enclosing transaction; it must propagate, never be swallowed. */
+function errnoOf(error: unknown): number | undefined {
+  const seen = new Set<unknown>();
+  let current: unknown = error;
+  for (let level = 0; level < 5 && current && typeof current === "object" && !seen.has(current); level += 1) {
+    seen.add(current);
+    const typed = current as { errno?: unknown; cause?: unknown };
+    if (typeof typed.errno === "number") return typed.errno;
+    current = typed.cause;
+  }
+  return undefined;
+}
+
 /**
  * Writes one canonical-person arrival and its channel's coverage start inside the caller's transaction. The
  * coverage marker keeps the earliest start and a duplicate canonical person is a neutral replay: first arrival
@@ -109,7 +122,8 @@ export async function recordReachInviteArrivalTx(tx: ReachInviteWriteTx, event: 
     await tx.execute(sql`INSERT INTO \`reachInviteChannelCoverage\` (\`channel\`, \`coveredFrom\`)
       VALUES (${value.channel}, ${arrived})
       ON DUPLICATE KEY UPDATE \`coveredFrom\` = COALESCE(\`coveredFrom\`, ${arrived})`);
-  } catch {
+  } catch (error) {
+    if (errnoOf(error) === 1213) throw error;
     throw new ReachInviteStoreError("reach_invite_store_write_failed");
   }
   try {
@@ -118,6 +132,7 @@ export async function recordReachInviteArrivalTx(tx: ReachInviteWriteTx, event: 
     return "recorded";
   } catch (error) {
     if (isDuplicateKeyError(error)) return "replayed";
+    if (errnoOf(error) === 1213) throw error;
     throw new ReachInviteStoreError("reach_invite_store_write_failed");
   }
 }
@@ -129,10 +144,16 @@ export type ReachInviteRecordDeps = {
   capture?: (code: ReachInviteRecordFailureCode) => void;
 };
 
+class ReachInviteRecordFailure extends Error {
+  constructor(readonly code: ReachInviteRecordFailureCode) { super(code); this.name = "ReachInviteRecordFailure"; }
+}
+
 /**
  * Records the arrival of a completing invitation at its canonical person with the application clock at that
  * moment (never a reward, claim or verification date). While REACH_TELEMETRY_ENABLED is false nothing is read or
- * written. A failure is reported with a closed code only and never breaks the enclosing invitation completion.
+ * written. The recording runs in a savepoint so an ordinary telemetry failure rolls back only itself, reports a
+ * closed code and never breaks the enclosing invitation completion; a deadlock or connection failure propagates so
+ * the enclosing transaction fails and retries truthfully instead of reporting a completion that rolled back.
  */
 export async function recordReachInviteArrivalSafely(
   tx: ReachInviteTx,
@@ -142,27 +163,37 @@ export async function recordReachInviteArrivalSafely(
   const enabled = deps.enabled ?? (() => REACH_TELEMETRY_ENABLED);
   if (!enabled()) return "skipped";
   const capture = deps.capture ?? ((code: ReachInviteRecordFailureCode) => captureServerError(new Error(code), { area: "reach_invite_recording", code }));
-  let canonicalPersonId: number;
   try {
-    const resolve = deps.resolveCanonicalPerson ?? ((personTx: ReachInvitePersonTx, userId: number, now: Date) => resolveCanonicalPersonIdTx(personTx, userId, now));
-    canonicalPersonId = await resolve(tx, input.joinerUserId, input.now);
-    if (!Number.isInteger(canonicalPersonId) || canonicalPersonId <= 0) throw new Error("reach_invite_person_invalid");
-  } catch {
-    capture("reach_invite_person_unavailable");
-    return "skipped";
-  }
-  let event: ReachInviteArrivalEvent;
-  try {
-    event = reachInviteArrivalEventFor({ canonicalPersonId, channel: reachInviteChannelSchema.parse(input.channel), now: input.now });
-  } catch {
-    capture("reach_invite_unexpected");
-    return "skipped";
-  }
-  try {
-    return await (deps.record ?? recordReachInviteArrivalTx)(tx, event);
+    return await tx.transaction(async nested => {
+      let canonicalPersonId: number;
+      try {
+        const resolve = deps.resolveCanonicalPerson ?? ((personTx: ReachInvitePersonTx, userId: number, now: Date) => resolveCanonicalPersonIdTx(personTx, userId, now));
+        canonicalPersonId = await resolve(nested, input.joinerUserId, input.now);
+        if (!Number.isInteger(canonicalPersonId) || canonicalPersonId <= 0) throw new Error("reach_invite_person_invalid");
+      } catch (error) {
+        if (errnoOf(error) === 1213) throw error;
+        throw new ReachInviteRecordFailure("reach_invite_person_unavailable");
+      }
+      let event: ReachInviteArrivalEvent;
+      try {
+        event = reachInviteArrivalEventFor({ canonicalPersonId, channel: reachInviteChannelSchema.parse(input.channel), now: input.now });
+      } catch {
+        throw new ReachInviteRecordFailure("reach_invite_unexpected");
+      }
+      try {
+        return await (deps.record ?? recordReachInviteArrivalTx)(nested, event);
+      } catch (error) {
+        if (errnoOf(error) === 1213) throw error;
+        throw new ReachInviteRecordFailure(error instanceof ReachInviteStoreError && error.code === "reach_invite_store_write_failed"
+          ? "reach_invite_store_write_failed" : "reach_invite_unexpected");
+      }
+    });
   } catch (error) {
-    capture(error instanceof ReachInviteStoreError && error.code === "reach_invite_store_write_failed" ? "reach_invite_store_write_failed" : "reach_invite_unexpected");
-    return "skipped";
+    if (error instanceof ReachInviteRecordFailure) {
+      capture(error.code);
+      return "skipped";
+    }
+    throw error;
   }
 }
 
