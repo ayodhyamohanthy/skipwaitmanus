@@ -48,11 +48,18 @@ function addEmailField() {
 
 describe("D-510 device prompt destination", () => {
   it("returns to the page the seeker was on, or the sign-in page's safe destination", () => {
-    expect(devicePromptReturnTo("/", "", "https://skipwait.me")).toBe("/");
+    expect(devicePromptReturnTo("/", "", "https://skipwait.me")).toBe("/explore");
     expect(devicePromptReturnTo("/explore/acme", "?tab=jobs", "https://skipwait.me")).toBe("/explore/acme?tab=jobs");
     expect(devicePromptReturnTo("/sign-in", "?returnTo=%2Fask%3FjobUrl%3Dx", "https://skipwait.me")).toBe("/ask?jobUrl=x");
     expect(devicePromptReturnTo("/sign-in", "?returnTo=https://evil.example", "https://skipwait.me")).toBe("/explore");
     expect(devicePromptReturnTo("/sign-in", "", "https://skipwait.me")).toBe("/explore");
+  });
+  it("never lands a seeker on pricing, premium or root; the page asked or search is kept", () => {
+    expect(devicePromptReturnTo("/pricing", "?plan=mid", "https://skipwait.me")).toBe("/explore");
+    expect(devicePromptReturnTo("/premium?quantity=7", "", "https://skipwait.me")).toBe("/explore");
+    expect(devicePromptReturnTo("/sign-in", "?returnTo=%2Fpricing", "https://skipwait.me")).toBe("/explore");
+    expect(devicePromptReturnTo("/sign-in", "?returnTo=%2Fpremium%3Fquantity%3D7", "https://skipwait.me")).toBe("/explore");
+    expect(devicePromptReturnTo("/ask?company=acme", "", "https://skipwait.me")).toBe("/ask?company=acme");
   });
 });
 
