@@ -143,6 +143,21 @@ export const directoryResponseSchema = z.object({
     domains: z.array(z.string().min(1)),
   }).passthrough()),
 });
+// D-536: a factual opening-only company page served for an unlisted verified domain.
+export const companyDetailResponseSchema = z.object({
+  company: z.object({
+    slug: z.string().regex(/^[a-z0-9-]{1,48}$/),
+    name: z.string().min(1),
+    domains: z.array(z.string().min(1)).min(1),
+  }).passthrough(),
+});
+
+/** D-536: mirrors companySlugFromDomain in shared/companies.ts (Node ESM script cannot import TypeScript). */
+export function companySlugFromDomain(companyDomain) {
+  const normalized = typeof companyDomain === "string" ? companyDomain.trim().toLowerCase().replace(/^www\./, "") : "";
+  const parts = normalized.split(".").filter(Boolean);
+  return (parts.length > 1 ? parts[0] : normalized).replace(/[^a-z0-9-]/g, "").slice(0, 48);
+}
 
 export class EmployerQaError extends Error {
   constructor(code) {

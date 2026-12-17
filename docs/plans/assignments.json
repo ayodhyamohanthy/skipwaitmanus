@@ -950,7 +950,7 @@
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
       "status": "todo",
-      "syncedTo": "D-525",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
         "AUTH-passkey-first"
@@ -958,7 +958,17 @@
       "owns": [
         "shared/deviceAutoPrompt.ts",
         "wrangler.jsonc",
-        "docs/plans/AUTH-device-auto-prompt.md"
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "shared/deviceAutoPrompt.test.ts",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "server/configContract.test.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "server/_core/workosAuth.ts",
+        "server/_core/googleOneTapRoutes.test.ts"
       ],
       "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
@@ -2121,7 +2131,7 @@
       "tier": 1,
       "lane": "auth-device-referrer",
       "branch": "agent/queue/device-signin-referrer-passkeys-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-495",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
@@ -2558,7 +2568,7 @@
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
@@ -3382,7 +3392,7 @@
       "tier": 2,
       "lane": "employer-opening-company-page",
       "branch": "agent/queue/employer-opening-company-page",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
@@ -3525,7 +3535,7 @@
       "tier": 1,
       "lane": "privacy-erasure-recovery",
       "branch": "agent/queue/privacy-erasure-recovery",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-481",
       "dependsOn": [
         "PRIVACY-erasure-recovery-migration"
@@ -3597,8 +3607,8 @@
       "tier": 2,
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-538",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
@@ -3613,7 +3623,9 @@
         "docs/plans/D-099-bonus-pages.md",
         "docs/plans/assignments.json",
         "docs/PRD.md",
-        "AGENTS.md"
+        "AGENTS.md",
+        ".github/workflows/deploy-pages.yml",
+        "wrangler.jsonc"
       ],
       "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -3894,8 +3906,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-481",
-      "status": "todo",
+      "syncedTo": "D-540",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "SKIPPY-surface",
       "title": "Link Skippy from the seeker's main screens and turn assistant access on once its gates pass",
@@ -3911,11 +3923,30 @@
         "docs/DECISIONS.md",
         "docs/KIT_V4_BUILD_PLAN.md",
         "AGENTS.md",
+        "wrangler.jsonc",
+        ".env.example",
+        "server/configContract.test.ts",
+        "server/skippieAllowList.ts",
+        "server/skippieSeekerRoutes.ts",
+        "server/skippieSeekerRoutes.test.ts",
+        "server/skippieSeekerRoutes.purchase.test.ts",
+        "server/_core/index.ts",
+        "shared/skippyAccess.ts",
+        "client/src/lib/skippyAccess.ts",
         "client/src/pages/explore/",
-        "client/src/pages/goal/requests/",
-        "client/src/components/AccountMenu.tsx"
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/Ask.tsx",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/components/AccountMenu.tsx",
+        "client/src/components/accountMenu.test.tsx",
+        "client/src/components/accountMenu.language.test.tsx",
+        "client/src/components/accountMenu.stepUp.test.tsx",
+        "docs/SKIPPY.md",
+        "docs/plans/FINAL-open-all.md",
+        "client/src/pages/goal/messages/messagesAccountMenu.test.tsx",
+        "design/goal-ui/captures/skippy-surface/"
       ],
-      "note": "Packet §2d (4). D-201 gates."
+      "note": "Packet §2d (4) and §2.29. D-201 gates. D-540 (ZCode · b980, 2026-12-17): SKIPPIE_SEEKER_ENABLED=true and SKIPPIE_SEEKER_USER_IDS=all (D-444 allow-all convention) in wrangler.jsonc vars, pinned red-first in server/configContract.test.ts; .env.example stays blank and the switch off/removed is the rollback. GET /api/skippie/access answers { available } for the signed-in account; Explore, Ask, My referrals and the account menu link /skippy only when available (D-153 zero dead links). Owns widened under D-200 to the files this row must touch (the registered client/src/pages/goal/requests/ path does not exist on main; the goal requests screen is client/src/pages/MyRequests.tsx)."
     },
     {
       "id": "OUTCOME-contracts",
@@ -4937,7 +4968,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -4950,7 +4981,9 @@
         "client/src/lib/deviceNative.ts",
         "client/src/lib/deviceNative.test.ts",
         "docs/plans/MOBILE-app-experience.md",
-        "design/goal-ui/captures/mobile-device-native-release/**"
+        "design/goal-ui/captures/mobile-device-native-release/**",
+        "client/public/manifest.webmanifest",
+        "client/src/pages/shareTarget.test.tsx"
       ],
       "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -5261,7 +5294,7 @@
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -5287,7 +5320,9 @@
         "docs/plans/assignments.json",
         "e2e/bothRolesPromptRelease.ts",
         "e2e/both-roles-prompt-release.release.ts",
-        "e2e/bothRolesPromptRelease.config.ts"
+        "e2e/bothRolesPromptRelease.config.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -5950,7 +5985,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -5963,7 +5998,11 @@
         "design/goal-ui/captures/colleague-invite-release/**",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx"
       ],
       "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -6134,7 +6173,7 @@
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -6156,7 +6195,13 @@
         "scripts/liveQaNetwork.test.ts",
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md"
+        "docs/plans/DECISION-REVIEW.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
+        "server/similarCompanies.test.ts",
+        "e2e/company-jobs.e2e.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -6980,7 +7025,7 @@
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
       "status": "todo",
-      "syncedTo": "D-531",
+      "syncedTo": "D-538",
       "dependsOn": [
         "OPEN-schema"
       ],
@@ -6990,9 +7035,25 @@
         "server/openToReferralsMetrics.ts",
         "server/openToReferralsMetrics.test.ts",
         "docs/plans/OPEN-to-referrals.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/openToReferralsMetricsReader.ts",
+        "server/openToReferralsMetricsReader.test.ts",
+        "server/openToReferralsMetricsRoutes.ts",
+        "server/openToReferralsMetricsRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/admin/GoalAdminOpenReferrals.tsx",
+        "client/src/pages/goal/admin/openReferralsPanel.goal.test.tsx",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "client/src/App.tsx",
+        "client/src/lib/goalSurfaces.ts",
+        "server/cspReport.ts",
+        "server/cspReport.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "client/src/pages/goal/admin/openReferralsPanelCopy.ts"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
       "epic": "OPEN"
     },
     {
@@ -7094,6 +7155,7 @@
         "shared/scheduledJobs.ts",
         "server/scheduledJobsContract.test.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
@@ -7331,7 +7393,7 @@
       "tier": 1,
       "lane": "share-api",
       "branch": "agent/queue/share-api",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-storage"
@@ -19018,7 +19080,7 @@
       "tier": 1,
       "lane": "d057-continuity-otp-canonical",
       "branch": "agent/queue/d057-continuity-otp-canonical",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance",
@@ -19932,14 +19994,14 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-478",
+      "syncedTo": "D-539",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
       "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
       "tier": 2,
       "lane": "match-best-bets",
-      "branch": "agent/queue/match-best-bets",
+      "branch": "agent/queue/match-best-bets-complete",
       "dependsOn": [
         "SEARCH-jobs-index"
       ],
@@ -19969,7 +20031,7 @@
         "AGENTS.md",
         ".env.example"
       ],
-      "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates."
+      "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates. D-539 (Dec 17 2026): PR #2276 merged registration docs only; runtime files (shared/bestBets.ts, server/bestBets.ts, server/bestBetsStore.ts, server/bestBetsRoutes.ts, client/src/components/home/BestBets.tsx and their tests) and BEST_BETS_ENABLED are absent on main and every branch; row returned to todo on fresh carrier agent/queue/match-best-bets-complete; build the runtime, tests, route mount, UI mounts and captures before MATCH-best-bets-release."
     },
     {
       "id": "MATCH-best-bets-release",
@@ -19978,9 +20040,9 @@
       "packet": "docs/plans/TOP-features.md",
       "tier": 2,
       "lane": "match-best-bets-release",
-      "branch": "agent/queue/match-best-bets-release",
+      "branch": "agent/queue/match-best-bets-release-complete",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-539",
       "dependsOn": [
         "MATCH-best-bets",
         "SEARCH-jobs-index-release"
@@ -19994,7 +20056,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (5). Flips BEST_BETS_ENABLED = true after MATCH-best-bets and SEARCH-jobs-index-release land; captures 1280/390/320 and watches Sentry 24 h. Rollback: BEST_BETS_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (5). Flips BEST_BETS_ENABLED = true after MATCH-best-bets and SEARCH-jobs-index-release land; captures 1280/390/320 and watches Sentry 24 h. Rollback: BEST_BETS_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-539 (Dec 17 2026): runtime absent on main and every branch (PR #2276 merged docs only), MATCH-best-bets returned to queue on agent/queue/match-best-bets-complete; this row stays todo on fresh carrier agent/queue/match-best-bets-release-complete; no BEST_BETS_ENABLED constant exists, so no flip, captures, zero-profile check or Sentry watch can run until the build lands."
     },
     {
       "row": "ROADMAP",
@@ -20460,7 +20522,7 @@
       "tier": 1,
       "lane": "clarify-ui",
       "branch": "agent/queue/clarify-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "CLARIFY-contracts"
@@ -20474,7 +20536,8 @@
         "client/src/pages/conversation/SeekerConversation.tsx",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "D-475 (6)(a). Goal tokens only, preserves single black primary commit per screen, 44px phone targets, 0px overflow at 320/390/1280."
     },
@@ -20832,7 +20895,7 @@
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
       ],
@@ -20845,7 +20908,9 @@
         "design/goal-ui/captures/referrer-dm-kit/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx"
       ],
       "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -21145,8 +21210,8 @@
       "tier": 2,
       "lane": "prep-contracts-backend",
       "branch": "agent/queue/prep-contracts-backend",
-      "status": "todo",
-      "syncedTo": "D-476",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -21155,6 +21220,9 @@
         "server/insiderPrepNote.ts",
         "server/insiderPrepNote.test.ts",
         "server/_core/index.ts",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
         "AGENTS.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
