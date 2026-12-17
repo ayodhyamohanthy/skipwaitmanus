@@ -234,7 +234,8 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await consentPage.waitForURL(url => url.href.startsWith(AGENT_REDIRECT_URI), { timeout: TIMEOUT }).catch(() => undefined);
     const callback = new URL(redirectUrl ?? consentPage.url());
     const authCode = callback.searchParams.get("code") ?? "";
-    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && /^[A-Za-z0-9_-]{20,}$/.test(authCode), "consent returned the exact redirect state and a code");
+    // oauthStore issues `${random}.${expiresInDays}`; the dot carries the chosen grant length.
+    requireStep("oauth-consent", callback.href.startsWith(AGENT_REDIRECT_URI) && callback.searchParams.get("state") === oauthState && /^[A-Za-z0-9._-]{20,}$/.test(authCode), "consent returned the exact redirect state and a code");
     await consentPage.close();
     const exchange = await fetchJson(`${ORIGIN}/api/oauth/token`, {
       method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" },
