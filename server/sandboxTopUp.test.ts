@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { jobs, notifications, planCreditGrants, profiles, referralAttachments, referralRequests, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
 import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
-import { createCompanyReferralRequest, getCreditLedgerAudit } from "./db";
+import { createCompanyReferralRequest, getCreditLedgerAudit, withdrawCompanyReferralRequest } from "./db";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 
 vi.mock("./referralTitle", async original => ({
@@ -63,14 +63,34 @@ describe("sandbox request top-ups reconcile with the unchanged money audit", () 
     expect(await getCreditLedgerAudit()).toMatchObject({ checkedWallets: 1, mismatches: [], integrity: [] });
   });
 
-  it("replays without another top-up or debit, then gives the next request only its missing unit", async () => {
+  it("replays without another top-up or debit, then keeps the open request's refundable credit covered without refilling over it", async () => {
     const first = await send();
     const beforeReplay = store.rows(tokenTransactions);
     expect(await send()).toMatchObject({ requestId: first.requestId, replayed: true });
     expect(store.rows(tokenTransactions)).toEqual(beforeReplay);
     const second = await send("sandbox-request-0002", 78);
-    expect(topUps().map(row => [row.referenceId, row.tokenCount])).toEqual([[String(first.requestId), 2], [String(second.requestId), 1]]);
-    expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 2, balance: 5 });
+    // The first pending request still holds one withdrawable cycle credit, so the second send leaves that room:
+    // 2 credits are already there (one for this send, one for the first refund), not a refill to 3 that would
+    // leave the free bucket full and cap that refund at 0.
+    expect(topUps().map(row => [row.referenceId, row.tokenCount])).toEqual([[String(first.requestId), 2]]);
+    expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 1, balance: 5 });
+    expect(await getCreditLedgerAudit()).toMatchObject({ mismatches: [], integrity: [] });
+  });
+
+  it("returns both open sandbox requests' credits whole when the second is withdrawn before the first", async () => {
+    const first = await send("sandbox-request-0001", 77);
+    const second = await send("sandbox-request-0002", 78);
+    // MySQL's revision column defaults to 0; the in-memory stand-in stores the row without applying column defaults.
+    await store.db.update(referralRequests).set({ revision: 0 }).where(eq(referralRequests.jobSeekerId, SEEKER));
+    const secondWithdrawn = await withdrawCompanyReferralRequest(SEEKER, second.requestId);
+    const firstWithdrawn = await withdrawCompanyReferralRequest(SEEKER, first.requestId);
+    expect([secondWithdrawn.creditRefunded, firstWithdrawn.creditRefunded]).toEqual([true, true]);
+    const refunds = store.rows(tokenTransactions).filter(row => row.kind === "withdrawal_refund");
+    expect(refunds.map(row => [row.referenceId, row.tokenCount])).toEqual([
+      [`${second.requestId}#refund#1`, 1],
+      [`${first.requestId}#refund#1`, 1],
+    ]);
+    expect(wallet()).toMatchObject({ monthlyCreditsRemaining: 3, monthlyAllowance: 3 });
     expect(await getCreditLedgerAudit()).toMatchObject({ mismatches: [], integrity: [] });
   });
 
