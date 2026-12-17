@@ -97,7 +97,7 @@ try {
       assert.ok(overflow <= 0, `${label}: horizontal overflow ${overflow}`);
       const file = `prep-note-form-${label}.png`;
       await page.screenshot({ path: path.join(out, file), fullPage: true, animations: "disabled" });
-      await card.getByRole("button", { name: "Send prep note" }).click();
+      await card.getByRole("button", { name: "Share prep note" }).click();
       await page.getByTestId("insider-prep-note-sent").waitFor({ timeout: 15000 });
       const sentOverflow = await page.evaluate(() => Math.max(document.documentElement.scrollWidth, document.body.scrollWidth) - innerWidth);
       assert.ok(sentOverflow <= 0, `${label}: sent horizontal overflow ${sentOverflow}`);

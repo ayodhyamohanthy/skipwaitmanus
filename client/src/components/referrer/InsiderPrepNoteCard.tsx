@@ -155,7 +155,7 @@ function InsiderPrepNoteCardBody({ requestId }: { requestId: number }) {
         </label>
         {error ? <GoalFieldError role="alert">{error}</GoalFieldError> : null}
         <div>
-          <GoalButton type="submit" variant="outline" size="sm" busy={sending} busyLabel="Sending…">Send prep note</GoalButton>
+          <GoalButton type="submit" variant="outline" size="sm" busy={sending} busyLabel="Sharing…">Share prep note</GoalButton>
         </div>
       </form>
     </section>

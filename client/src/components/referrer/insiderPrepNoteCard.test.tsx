@@ -32,7 +32,7 @@ async function fillAndSend() {
   fireEvent.change(screen.getByLabelText("One thing to highlight from your background"), { target: { value: "Your incident review." } });
   fireEvent.change(screen.getByLabelText(/Public prep resource/), { target: { value: "https://engineering.example.com/guide" } });
   fireEvent.click(screen.getByRole("checkbox"));
-  fireEvent.click(screen.getByRole("button", { name: "Send prep note" }));
+  fireEvent.click(screen.getByRole("button", { name: "Share prep note" }));
 }
 
 beforeEach(() => {
@@ -62,7 +62,7 @@ describe("InsiderPrepNoteCard", () => {
     expect(screen.getByText(/Share general interview structure only/)).toBeTruthy();
     expect(screen.getByLabelText("One thing to highlight from your background")).toBeTruthy();
     expect(screen.getByLabelText(/Public prep resource/)).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Send prep note" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Share prep note" })).toBeTruthy();
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(0);
   });
 
@@ -74,7 +74,7 @@ describe("InsiderPrepNoteCard", () => {
     await fillAndSend();
     expect(await screen.findByTestId("insider-prep-note-sent")).toBeTruthy();
     expect(screen.getByTestId("insider-prep-note-sent").textContent).toContain("Interview prep from your referrer");
-    expect(screen.queryByRole("button", { name: "Send prep note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share prep note" })).toBeNull();
     const post = fetchMock.mock.calls.find(call => (call[1] as RequestInit | undefined)?.method === "POST");
     expect(post).toBeTruthy();
     const body = JSON.parse(String((post![1] as RequestInit).body));
@@ -92,21 +92,21 @@ describe("InsiderPrepNoteCard", () => {
     mount();
     expect(await screen.findByTestId("insider-prep-note-sent")).toBeTruthy();
     expect(screen.getByText(/cannot be edited/)).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Send prep note" })).toBeNull();
+    expect(screen.queryByRole("button", { name: "Share prep note" })).toBeNull();
   });
 
   it("refuses missing fields, an unconfirmed reminder and unsafe resource links without posting", async () => {
     mount();
-    await screen.findByRole("button", { name: "Send prep note" });
-    fireEvent.click(screen.getByRole("button", { name: "Send prep note" }));
+    await screen.findByRole("button", { name: "Share prep note" });
+    fireEvent.click(screen.getByRole("button", { name: "Share prep note" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Say what the first screen focuses on.");
     fireEvent.change(screen.getByLabelText("What our first screen focuses on"), { target: { value: "A system-design discussion." } });
     fireEvent.change(screen.getByLabelText("One thing to highlight from your background"), { target: { value: "Your incident review." } });
-    fireEvent.click(screen.getByRole("button", { name: "Send prep note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share prep note" }));
     expect(screen.getByRole("alert").textContent).toContain("Confirm this shares general guidance only");
     fireEvent.click(screen.getByRole("checkbox"));
     fireEvent.change(screen.getByLabelText(/Public prep resource/), { target: { value: "http://localhost/guide" } });
-    fireEvent.click(screen.getByRole("button", { name: "Send prep note" }));
+    fireEvent.click(screen.getByRole("button", { name: "Share prep note" }));
     expect((await screen.findByRole("alert")).textContent).toContain("Use an HTTPS link");
     expect(fetchMock.mock.calls.filter(call => (call[1] as RequestInit | undefined)?.method === "POST")).toHaveLength(0);
   });
