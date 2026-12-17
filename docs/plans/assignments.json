@@ -24398,7 +24398,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24426,7 +24426,7 @@
         "client/src/components/goal/goalBoundary.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-568 (3)(a), (5). Server checks the catalog job's company equals the referrer's verified work-email company; idempotent per referrer and catalog job; at most 25 open posts; closed jobs cannot be ticked and their posts close; /refer employer-policy step (D-508) before the first tick; posts are D-022 posts (30-day expiry, \"a verified employee\" unless a first name is chosen). Cross-company, idempotency and cap tests, 1280/390 captures, signed-in sandbox journey (D-547)."
+      "note": "D-568 (3)(a), (5). Implemented wall career picks: shared/wallCareersPicks.ts, server/wallCareersPicksRoutes.ts (verified own-company catalog jobs, search/location, policy answer before tick, cross-company refusal, idempotent one D-022 post per referrer and job, 25-open-post cap, closed-job refusal/close, optional rules) and client/src/components/wall-picks/ on referrer setup and home. 34 focused tests; real local-server signed-in journey at 1280/390 and axe 0 with captures in design/goal-ui/captures/wall-refer-from-careers/; evidence docs/qa/wall-refer-from-careers.md. Required CI and live post-deploy check pending."
     },
     {
       "row": "ROADMAP",
