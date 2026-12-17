@@ -20429,7 +20429,7 @@
       "tier": 1,
       "lane": "clarify-ui",
       "branch": "agent/queue/clarify-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-475",
       "dependsOn": [
         "CLARIFY-contracts"
