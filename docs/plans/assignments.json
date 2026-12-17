@@ -24335,6 +24335,49 @@
         "design/goal-ui/captures/agent-public-email-readable/**"
       ],
       "note": "Registered by QUALITY-public-10-evidence (D-200, D-443, D-528). On live web release ab353dd8 (17 Dec 2026) a plain fetch of /contact, /support, /about, /privacy and /terms returns Cloudflare's email-protection markup (__cf_email__ spans and /cdn-cgi/scripts/.../email-decode) in place of every address, and a no-JavaScript browser shows '[email protected]' on /contact; the address is not in the pages' JSON-LD or in /llms.txt either, so an agent acting for a person cannot find how to reach support. Keep the address readable without JavaScript in the prerendered HTML (for example Cloudflare's <!--email_off--> markers around the published support address, or the address in an Organization contactPoint and in llms.txt), weigh spam exposure in the pull request, and add a plain-HTML test. Turning the zone setting off is a provider-dashboard step and stays the founder's; prefer a code path. No price, money, login or legal-text change (the legal pages' wording is unchanged; only how the existing address is delivered)."
+    },
+    {
+      "id": "A11Y-how-it-works-main",
+      "title": "/how-it-works has no main landmark, so 'Skip to main content' does nothing there and screen-reader users cannot jump to the content",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "a11y-how-it-works-main",
+      "branch": "agent/queue/a11y-how-it-works-main",
+      "owns": [
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "client/src/pages/goal/how-it-works/howItWorksLandmark.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-how-it-works-main/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). On live web release ab353dd8 (17 Dec 2026) every one of 53 public routes renders a <main> except /how-it-works, whose sections sit outside any main landmark (GoalHowItWorks.tsx). The global skip link in client/index.html targets #main-content and falls back to the first visible <main>; with neither, its click handler prevents the jump, so 'Skip to main content' is the first Tab stop and does nothing (WCAG 2.4.1). Wrap the page content in <main id=\"main-content\" tabIndex={-1}> like GoalStaticFrame and GoalShell, with a red-first test that the page has exactly one main containing its h1, and captures at 1280 and 390. No visible change, no price, money, login or legal-text change."
+    },
+    {
+      "id": "GUIDES-next-step",
+      "title": "Guide pages end without a next step: a reader of 'How to ask for a referral' and the other public guides gets no in-page way to find their company or start a request",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "guides-next-step",
+      "branch": "agent/queue/guides-next-step",
+      "owns": [
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/guideNextStep.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/guides-next-step/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-150, D-200, D-442, D-528). On live web release ab353dd8 (17 Dec 2026) the 13 English guides and the 6 /hi, /es and /pt-br guides show only breadcrumbs, language links and related-guide links in their main content; none has a 'Your next step' block or a link into /explore or a request (two English guides carry a /refer callout for referrers). The goal UI asks every screen for one next-step block with one black commit (D-150), and the gauge's return check fails a visit that ends with nothing pending (D-442). Add one next-step block per guide, in the guide's language, that opens the seeker's real next action (find your company on /explore, or for referrer guides the existing /refer door), in the SPA and in the plain-HTML prerender; no fabricated counts or urgency. Coordinate with GUIDES-inline-page-links (same files, second lander merges, D-314). Acceptance: a test that every guide has exactly one next-step block with a real href, prerender output with it, captures at 1280 and 390. No price, money, login or legal-text change."
     }
   ]
 }

@@ -85,6 +85,17 @@ Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200, D-443). On live 
 - Turning the zone setting off is a provider-dashboard step and stays the founder's.
 - Acceptance: a plain-HTML test that the address is present on each page, and before/after plain fetches. The legal pages' wording does not change, only how the existing address is delivered. No price, money or login change.
 
+### `A11Y-how-it-works-main` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). On live web release `ab353dd8`, all 53 public routes render a `<main>` except `/how-it-works`, whose sections sit outside any main landmark. The global skip link (`client/index.html`) targets `#main-content` and otherwise falls back to the first visible `<main>`. With neither present, it is the first Tab stop and does nothing (WCAG 2.4.1).
+- Wrap the page in `<main id="main-content" tabIndex={-1}>`, as `GoalStaticFrame` and `GoalShell` do.
+- Acceptance: a red-first test that the page has exactly one `main` containing its `h1`, plus captures at 1280 and 390. No visible change.
+
+### `GUIDES-next-step` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live web release `ab353dd8`, the 13 English guides and the 6 `/hi`, `/es` and `/pt-br` guides offer only breadcrumbs, language links and related guides in their main content. Two English guides carry a `/refer` callout for referrers, but no guide has a "Your next step" block or a link into `/explore` or a request. A reader of "How to ask for a referral" finishes with nothing pending.
+- Add one next-step block per guide, in the guide's language, opening the reader's real next action: their company on `/explore`, or the existing `/refer` door on referrer guides. It must appear in the app and in the plain-HTML prerender, with no invented counts or urgency.
+- Shares files with `GUIDES-inline-page-links`; the second lander merges main and keeps both (D-314).
+- Acceptance: a test that every guide has exactly one next-step block with a real `href`, prerender output with it, and captures at 1280 and 390. No price, money, login or legal-text change.
+
 ## Platform scorecard
 
 Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).
