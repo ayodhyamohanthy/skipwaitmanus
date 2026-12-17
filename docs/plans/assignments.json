@@ -3610,8 +3610,8 @@
       "tier": 1,
       "lane": "privacy-erasure-release",
       "branch": "agent/queue/privacy-erasure-release-flip",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "owner",
+      "syncedTo": "D-541",
       "dependsOn": [
         "PRIVACY-erasure-workflow",
         "PRIVACY-erasure-recovery"
@@ -3629,7 +3629,7 @@
         "docs/plans/PRIVACY-erasure-workflow.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery.",
+      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery. Parked at owner 2026-12-17 (DeepSeek V4.1 Flash · 1f72): the recovery children landed (PR #2745 merged 4b3a919cd, probe green; #2788 flaky-test fix merged f41801915) and ERASURE_COMPLETION_ENABLED is still false on main. Two packet gates remain the owner's: founder disposition of Clarity/Sentry/Chargebee provider-side records and storage-only continuity-intent emails, and the disposable test account the founder names for the live erasure check (D-481; D-538 (3) keeps the switch off). Release condition: the owner records that disposition and names the account; the row returns to todo to flip the switch and run the live check.",
       "epic": "ROADMAP"
     },
     {

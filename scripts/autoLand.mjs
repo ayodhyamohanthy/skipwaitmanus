@@ -25,6 +25,14 @@ const levelRank = level => (LEVELS.includes(level) ? LEVELS.indexOf(level) : LEV
 /** A draft says its holder is not finished; it lands only once the claim is free (D-085: 2 hours quiet). */
 export const DRAFT_QUIET_HOURS = 2;
 
+/**
+ * D-542 (1)/(8): GitHub no longer requires a branch to be up to date before merging, so a green pull request that is
+ * merely behind main merges as it is; updating it would only restart its CI and hold a runner. A pull request with a
+ * real conflict is still reported (`conflict`) for its holder. Reversible in one line: set this back to true if the
+ * "Require branches to be up to date before merging" rule ever returns.
+ */
+export const UPDATE_BEHIND_BRANCHES = false;
+
 /** The pull-request number of a board row's PR URL, or null. */
 export function prNumberOf(url) {
   const match = PR_NUMBER.exec(typeof url === "string" ? url : "");
@@ -98,8 +106,9 @@ export function graphqlOrRest(graphql, rest) {
  *   readPull(number) -> { state, draft, merged, head: { ref, sha }, node_id, mergeable_state, auto_merge }
  *   markReady(nodeId, number), updateBranch(number, expectedSha), enableAutoMerge(nodeId, number), log(line)
  * Returns one result per candidate: { id, number, outcome, detail? }. A failure never stops the next candidate.
+ * `updateBehind` (default UPDATE_BEHIND_BRANCHES) updates a branch that is behind main before queueing it.
  */
-export async function runAutoLand(candidates, io) {
+export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND_BRANCHES } = {}) {
   const results = [];
   for (const c of candidates) {
     const result = { id: c.id, number: c.number };
@@ -114,7 +123,7 @@ export async function runAutoLand(candidates, io) {
       }
       const steps = [];
       if (pr.draft) { await io.markReady(pr.node_id, c.number); steps.push("ready"); }
-      if (pr.mergeable_state === "behind") { await io.updateBranch(c.number, c.sha); steps.push("updated with main"); }
+      if (updateBehind && pr.mergeable_state === "behind") { await io.updateBranch(c.number, c.sha); steps.push("updated with main"); }
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
