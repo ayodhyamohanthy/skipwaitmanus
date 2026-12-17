@@ -23,9 +23,10 @@ export const ROUTE_PAGE_LEVELS: Readonly<Record<string, readonly string[]>> = Ob
 });
 
 /**
- * Refs #2178, #2664: these routes have no file of their own, so Cloudflare Pages served them the landing's index.html
- * with no page hint. On slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox one round trip after
- * another before its heading painted, and /sign-in fetched the entry, then SignIn before the sign-in card painted.
+ * Refs #2178, #2664, #2665: these routes have no file of their own, so Cloudflare Pages served them the landing's
+ * index.html with no page hint. On slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox one round trip
+ * after another before its heading painted, /sign-in fetched the entry, then SignIn before the sign-in card painted,
+ * and /requests fetched the entry, then MyRequests, then its API data before the next-step action was usable.
  * Each route lists its lazy page modules in load order; App.tsx and each page's own lazy import must match
  * (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
  */
@@ -33,6 +34,7 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
   "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
+  "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
 });
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
