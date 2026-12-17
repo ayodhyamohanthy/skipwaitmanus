@@ -20,7 +20,7 @@ import path from "node:path";
 import React from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
-import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, PREMIUM_EXTRAS_LABEL, PREMIUM_EXTRAS_REASON, PREMIUM_NEXT_HREF, PREMIUM_NEXT_LABEL, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
@@ -215,8 +215,10 @@ export function publicSnapshots(): PublicSnapshot[] {
       markup: `<main data-skipwait-snapshot="wall"><h1>Internal openings shared by verified employees.</h1><p>Employees who verified a company email can publish a hiring signal for their own company: hiring now, or a walk-in event. Each opening shows the company domain, the role, and any shared details — never an employee name, a candidate name, or a resume.</p><p><a href="/wall">Open the Opportunity Wall</a> · <a href="/referrer">Verify a work email to publish one</a> · <a href="/jobs">Browse roles posted through a normal job board</a> · <a href="/explore">Explore companies</a></p></main>`,
     },
     {
+      // FIRSTVISIT-pricing-consistency: the same words as the page, from shared/moneyCopy.ts
+      // (what is on sale comes from shared/planFamily.ts, not a separate snapshot copy).
       route: "/premium",
-      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>Extra referral requests are paused. Referral requests already in your account still work.</p><h2>Your next step</h2><p><a href="/request">Back to my referral request</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="premium"><h1>Get more referral requests.</h1><p>${PREMIUM_EXTRAS_LABEL} ${PREMIUM_EXTRAS_REASON}</p><h2>Your next step</h2><p><a href="${PREMIUM_NEXT_HREF}">${PREMIUM_NEXT_LABEL}</a></p><p>${REFERRER_MONEY_SENTENCE}</p><p><a href="/support">Contact Support</a> · <a href="/refunds">Refund policy</a> · <a href="/terms">Terms</a></p></main>`,
     },
     {
       route: "/plans",

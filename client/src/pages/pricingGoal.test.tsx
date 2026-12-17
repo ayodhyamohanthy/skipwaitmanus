@@ -17,7 +17,7 @@ import Pricing from "./Pricing";
 import { assertGoalPage } from "@/test/goalPageContract";
 import { money } from "@/components/plans/format";
 import { PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
-import { ASK_COST_SENTENCE, CREDIT_RULE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ASK_COST_SENTENCE, CREDIT_RULE, EXTRA_REFERRALS_SALE_LINE, FREE_ALLOWANCE_LINE, LEGACY_PACKS_PAUSED_LINE, PLANS_ON_SALE_LINE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { firstPackClaim } from "@shared/planCatalog";
 import { EARLY_BIRD_OFFER_COPY } from "@shared/earlyBirdOffer";
 import type * as EarlyBirdOfferContract from "@shared/earlyBirdOffer";
@@ -87,15 +87,19 @@ describe("goal /pricing (D-048-p3-pricing)", () => {
     expect(text).not.toContain(firstPackClaim("USD") ?? "unreachable");
   });
 
-  it("keeps current free, provider and employer facts without inferring live sales status", () => {
+  it("says what is on sale from the one shared source and keeps free, provider and employer facts", () => {
     render(<Pricing />);
     const text = pageText();
-    expect(text).toContain("3 free referrals a month at any level with a verified card; no carry-forward.");
+    expect(text).toContain(FREE_ALLOWANCE_LINE);
+    expect(text).toContain("3 free referrals a month at any level; no carry-forward.");
+    expect(text).not.toContain("verified card");
+    expect(text).toContain(PLANS_ON_SALE_LINE);
+    expect(text).toContain(EXTRA_REFERRALS_SALE_LINE);
+    expect(text).toContain(LEGACY_PACKS_PAUSED_LINE);
     expect(text).toContain(REFERRER_MONEY_SENTENCE);
     expect(text).toContain("Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.");
-    expect(text).toMatch(/Extra referrals are priced per referrer level with volume discounts/);
     expect(text).not.toMatch(/Checkout is not switched on yet/);
-    expect(text).toMatch(/paused/);
+    expect(text).not.toMatch(/paid plans arrive soon/i);
     for (const provider of ["Razorpay", "Chargebee"]) expect(text).toContain(provider);
     expect(text).not.toContain("PayPal");
     expect(screen.getByRole("link", { name: "Shipping & delivery" }).getAttribute("href")).toBe("/shipping");

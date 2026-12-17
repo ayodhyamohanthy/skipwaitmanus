@@ -216,6 +216,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/Approve.tsx`: `assistants/ApprovalSheet.tsx`
 - `pages/Assistants.tsx`: `assistants/AssistantPanels.tsx`
 - `pages/Billing.tsx`: `plans/BillingPanels.tsx`, `plans/CancelPlanDialog.tsx`, `plans/KitDialog.tsx`
+- `pages/goal/plans/GoalBilling.tsx` (row `FIRSTVISIT-pricing-consistency`, D-219): `plans/BillingHistory.tsx`, the caller's own per-request ledger rows (GET /api/credits/ledger), goal tokens and GoalNum only.
 - `pages/CompanyClaim.tsx`: `explore/CompanyResponseSignal.tsx`
 - `pages/ComponentShowcase.tsx`: `AIChatBox.tsx`
 - `pages/DeveloperConsole.tsx`: `developers/AppDetails.tsx`, `developers/RegisterAppForm.tsx`

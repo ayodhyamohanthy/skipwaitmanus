@@ -84,6 +84,9 @@ describe("goal /developers", () => {
     expect(primaries()[0].getAttribute("href")).toBe("/connect-assistant");
     expect(screen.getByRole("link", { name: "Build an app" }).getAttribute("href")).toBe("/developer-console");
     expect(fetch).not.toHaveBeenCalled();
+    expect(screen.getByText("Open to every account")).toBeTruthy();
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
   });
 
   it("documents exactly the live MCP tools, the endpoint and the approval rule", async () => {
@@ -161,6 +164,8 @@ describe("goal /developer-console: app", () => {
     expect((await screen.findByRole("heading", { level: 1 })).textContent).toContain("Trackwise");
     expect(screen.getByText("sw_app_test1")).toBeTruthy();
     expect(screen.getByTestId("goal-client-secret").textContent).toBe("Not issued yet");
+    expect(document.body.textContent).toContain("Assistant access needs no plan");
+    expect(document.body.textContent).not.toMatch(/\bLand\b|Concierge/);
     fireEvent.change(screen.getByLabelText("Webhook URL"), { target: { value: " https://example.test/hooks " } });
     fireEvent.click(screen.getByRole("button", { name: "Save webhook" }));
     await waitFor(() => expect(server.calls.find(call => call.method === "PUT")).toEqual({ url: "/api/developer-apps/1/webhook", method: "PUT", body: { webhookUrl: "https://example.test/hooks" } }));
