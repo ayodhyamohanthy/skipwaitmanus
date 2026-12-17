@@ -16,11 +16,14 @@ describe("board discovery scheduled job registration", () => {
     expect(job?.description.length).toBeLessThanOrEqual(200);
   });
 
-  it("does nothing while the discovery switch is off, with no store or transport touched", async () => {
-    expect(BOARD_DISCOVERY_ENABLED).toBe(false);
+  it("is released and reaches its store, failing visibly without a database instead of skipping as flag_off", async () => {
+    expect(BOARD_DISCOVERY_ENABLED).toBe(true);
     const job = SCHEDULED_JOBS.find(entry => entry.name === "board-discovery-sweep");
     if (!job) throw new Error("board-discovery-sweep is registered");
-    await expect(job.run({ nowMs: Date.parse("2026-12-12T12:00:00.000Z"), windowKey: "2026-12-12T12:00Z" }))
-      .resolves.toEqual({ processed: 0, failed: 0, skipped: "flag_off" });
+    // Released with no database in a unit run: the job reaches its store and fails the window visibly, never a silent "flag_off".
+    expect(process.env.DATABASE_URL).toBeUndefined();
+    const output = await job.run({ nowMs: Date.parse("2026-12-12T12:00:00.000Z"), windowKey: "2026-12-12T12:00Z" });
+    expect(output.skipped).not.toBe("flag_off");
+    expect(output.failed).toBe(1);
   });
 });

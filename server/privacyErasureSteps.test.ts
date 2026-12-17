@@ -242,7 +242,10 @@ describe("database erasure port", () => {
     expect(await db.replaceWrittenText(subject)).toBe(3);
     expect(writes().find(op => op.table === "messages")?.set).toEqual({ body: "Deleted message" });
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
-    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "webPushEvents", "webPushSubscriptions", "webPushRecipients"]));
+    expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients"]));
+    const supplyDeletes = writes().filter(op => op.kind === "delete" && op.table === "supplyRewardGrants");
+    expect(supplyDeletes).toHaveLength(1);
+    expect(supplyDeletes[0]?.params).toEqual([7, 8, 7, 8, 3, 3]);
   });
 
   it("deletes only both-role dismissal audits for every account of the canonical person", async () => {

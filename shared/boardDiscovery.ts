@@ -3,8 +3,11 @@
 import { z } from "zod";
 import { JOBS_INDEX_BOARD_TOKEN, jobsIndexCandidateSchema } from "./jobsIndex";
 
-/** Monthly discovery stays off until its separate runtime and release acceptance pass. */
-export const BOARD_DISCOVERY_ENABLED = false;
+/**
+ * Monthly discovery runs while true (SEARCH-board-discovery-release, D-497): false is the one-line rollback
+ * and stops every discovery source, queue and proof read (D-465 §7). Wikidata enumeration stays refused.
+ */
+export const BOARD_DISCOVERY_ENABLED = true;
 export const BOARD_DISCOVERY_MAX_TOKEN_LENGTH = 63;
 export const BOARD_DISCOVERY_MAX_URL_LENGTH = 2_000;
 export const BOARD_DISCOVERY_MAX_ENTITY_ID_LENGTH = 21;
