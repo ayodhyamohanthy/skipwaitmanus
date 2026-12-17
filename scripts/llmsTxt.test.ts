@@ -74,6 +74,21 @@ describe("llms.txt (D-443)", () => {
     expect(locationRead).toContain("503 rather than an empty success");
   });
 
+  it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
+    const line = text.split("\n").find(entry => entry.startsWith("- Referral outcomes") && entry.includes("GET /api/companies/<slug>/outcomes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at least three distinct people and three accepted referrers");
+    expect(line).toContain("no_news");
+    expect(line).toContain("not employer-verified");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("503 `temporarily_unavailable`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/outcomes")).toBe(true);
+  });
+
   it("documents the public similar-companies read and its truthful limits (D-456, D-538)", () => {
     const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/similar"));
     expect(line).toBeDefined();

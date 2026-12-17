@@ -96,6 +96,16 @@ describe("seeker note persistence", () => {
     expect(written[0].values).toMatchObject({ jobSeekerId: SEEKER, personalPitch: NOTE, status: "pending" });
   });
 
+  it("flags a different field from the request and seeker profile function without exposing the profile", async () => {
+    rowsByTable.set(profiles, [referrerProfile, { id: 4, userId: SEEKER, accountType: "job_seeker", workEmailDomain: null, workEmailVerifiedAt: null, currentTitle: "Backend Engineer", headline: null, openTo: null }]);
+    const now = new Date();
+    rowsByTable.set(referralRequests, [{ id: 501, targetRoleUrl: ROLE_URL, companyDomain: "acme.com", jobFunction: "Sales", compensation: null, status: "pending", referrerId: null, savedAt: null, createdAt: now, updatedAt: now, attachmentCount: 1, queueAllocationId: null, savedByYouAt: null, title: "Account Executive", pitch: FIT_NOTE, seekerId: SEEKER, waitingForCoverage: false, firstLookReferrerId: null, firstLookUntil: null, opportunityId: null, coverageVisibleAt: null, coverageHeldAt: null }]);
+    rowsByTable.set(messages, []);
+    const rows = await listCompanyReferralInboxByState(REFERRER, "new");
+    expect(rows[0]).toMatchObject({ id: 501, jobFunction: "Sales", differentField: true, askStrength: "strong" });
+    expect(JSON.stringify(rows)).not.toContain("Backend Engineer");
+  });
+
   it("reads the stored note back to its seeker as pitch, scoped to that seeker", async () => {
     rowsByTable.set(referralRequests, [{ id: 501, title: "Role from shared job link", pitch: NOTE, targetRoleUrl: ROLE_URL, companyDomain: "acme.com", jobFunction: null, compensation: null, status: "pending", referrerId: null, waitingForCoverage: false, referrerMessage: null, createdAt: new Date(), updatedAt: new Date(), attachmentCount: 1 }]);
     rowsByTable.set(messages, []);

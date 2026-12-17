@@ -72,5 +72,5 @@ A home that does not move its side's return rate gets rethought.
 
 ## Status
 
-- RECORD-referrer-home: todo, registered by D-552 (Claude Code (cloud session), 2026-12-17).
+- RECORD-referrer-home: built — DeepSeek V4.1 Flash 1214 · 64b9 — 2026-12-17 — branch `agent/queue/record-referrer-home` — `shared/referrerRecord.ts` + tests (strict contract, state/outcome labels, payable date only with a stated period, D-086 waiting line), `server/referrerRecordRoutes.ts` (`GET /api/referrer/record`, session-gated, composes referred requests in the current acceptance epoch, outcome rows only when `REFERRAL_OUTCOMES_ENABLED`, sourced bonus facts only when `BONUS_PAGES_ENABLED`, banded demand at the verified company) + tests, `client/src/components/referrer-record/ReferrerRecordSections.tsx` + tests (loading, empty, error, offline, data), `GoalReferrerImpact.tsx` renders the record sections. Captures at 1280/390 in `design/goal-ui/captures/referrer-record/`; required CI and the live check remain pending.
 - RADAR-seeker-home: todo, registered by D-552 (Claude Code (cloud session), 2026-12-17).
