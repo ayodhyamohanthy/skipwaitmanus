@@ -6422,6 +6422,34 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "P0-2835-sitemap-scan",
+      "title": "Incident #2835 follow-up: /sitemap.xml re-checks the whole company directory once per published company, so it takes 7-10 s and timed out the release smoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-sitemap-scan.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-sitemap-scan",
+      "status": "todo",
+      "syncedTo": "D-549",
+      "dependsOn": [],
+      "owns": [
+        "shared/companySeo.ts",
+        "shared/companySeo.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/companySeoDirectory.ts",
+        "server/companySeoDirectory.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts",
+        "server/companySeoRefresh.ts",
+        "server/companySeoRefresh.test.ts",
+        "docs/plans/P0-2835-sitemap-scan.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-sitemap-scan.md (checked through D-549). release-verify run 50101726839 passed all ten pages after P0-2835-gsi-logger-line and failed only /sitemap.xml (TimeoutError at the 15 s smoke limit). Live, the API-served sitemap takes 7-10 s when ready and 40 s or a 500 during a rollout, because it validates the whole company directory once per published company and groups domains with a per-company filter. Behaviour-preserving fix: one validated, indexed resolver per directory read and domains grouped once; same URLs, same identity rules, no cache, switch or migration.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
