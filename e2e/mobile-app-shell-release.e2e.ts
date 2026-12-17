@@ -158,7 +158,13 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await context.route("**/api/job-link/preview", route => route.fulfill({ json: {
     canonicalUrl: jobLink, status: "fresh", employerConfidence: "verified", companyDomain: "acme.example", companyName,
   } }));
-  await page.getByLabel("Search companies", { exact: true }).fill(companyName);
+  const companyInput = page.getByLabel("Search companies", { exact: true });
+  await companyInput.fill(companyName);
+  // The panel re-renders while the company directory finishes loading and can clear this field, which reads as
+  // "Type a company name to search." and leaves the commit button disabled with nothing to wait for. Fill again if
+  // the value was lost, and prove the field holds it before waiting on the button.
+  if ((await companyInput.inputValue()) !== companyName) await companyInput.fill(companyName);
+  await expect(companyInput).toHaveValue(companyName);
   const find = page.getByRole("button", { name: "Find your company", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
