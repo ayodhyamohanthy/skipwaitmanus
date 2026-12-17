@@ -3396,5 +3396,7 @@ with loading, error, offline and working-retry states; the landing page keeps fe
 `shared/publicProof.test.ts` (14), `server/publicProofRoutes.test.ts` (8) and
 `client/src/pages/goal/home/publicProof.test.tsx` (7) pass, with the landing, prerender and
 how-it-works regressions (39 tests) green. No schema, migration, env key, dependency, price, legal,
-login rule, identity or money change; rollback is `PUBLIC_PROOF_ENABLED = false`. Required CI,
-landing, canonical deployment and the live readback remain unverified here. Growth loop L6, trust.
+login rule, identity or money change; rollback is `PUBLIC_PROOF_ENABLED = false`. Captures at 1280/390/320 (fictional fixtures, shown and insufficient) are in
+`design/goal-ui/captures/public-proof/PROOF.md`: 0 px horizontal overflow, 0 page errors, source and
+date visible in every state. Required CI, landing, canonical deployment and the live readback remain
+unverified here. Growth loop L6, trust.
