@@ -61,4 +61,4 @@ window.
 
 ## Status
 
-- P0-2835-gsi-logger-line: in progress — Claude Code · db76 — 2026-12-17 — branch agent/queue/p0-2835-gsi-logger-line
+- P0-2835-gsi-logger-line: done — c929e5e4d (Claude Code · db76, 2026-12-17); live proof is the first release-verify after the landing deploy, sent in the report (D-520 (4)).
