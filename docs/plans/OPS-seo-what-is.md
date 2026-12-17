@@ -17,3 +17,4 @@ No price, plan, flow, script or tracker. No competitor named, no statistic, no g
 ## Status
 - Dec 6 2026, Instinct: row registered.
 - OPS-seo-summary: in progress — DeepSeek V4.1 Flash · 31e9 — 2026-12-17 — branch agent/queue/ops-seo-summary. Owns adds `client/src/pages/About.tsx` and `client/src/pages/goal/pricing/GoalPricing.tsx`: the summary sentence is rendered by those two page files (the goal policy frame only hosts /about's intro).
+- OPS-seo-summary: takeover `new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6` 2026-12-17 — salvaged the uncommitted summary work (`9e1f7ce11`), updated owns to `client/src/pages/goal/pricing/`; both pinned tests pass; full gate and live check unverified.
