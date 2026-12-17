@@ -42,6 +42,16 @@ export const SITEMAP_STATIC_ROUTES: Array<{ path: string; changefreq: string; pr
   { path: "/pt-br/como-escolher-plataforma-de-indicacoes", changefreq: "monthly", priority: "0.6" },
   // Follows shared/publicRoutes.ts: /how-it-works is listed only while MOBILE_LANDING_V2 is on (D-414 rule 5).
   ...(MOBILE_LANDING_V2 ? [{ path: "/how-it-works", changefreq: "monthly", priority: "0.6" }] : []),
+  // QUALITY-public-agent-read (D-528, D-443): the public info pages that now have their own plain HTML.
+  { path: "/help", changefreq: "monthly", priority: "0.4" },
+  { path: "/guidelines", changefreq: "monthly", priority: "0.3" },
+  { path: "/safety", changefreq: "monthly", priority: "0.3" },
+  { path: "/report", changefreq: "monthly", priority: "0.2" },
+  { path: "/suggest-company", changefreq: "monthly", priority: "0.2" },
+  { path: "/for-companies", changefreq: "monthly", priority: "0.4" },
+  { path: "/developers", changefreq: "monthly", priority: "0.4" },
+  { path: "/app-states", changefreq: "monthly", priority: "0.2" },
+  { path: "/emails", changefreq: "monthly", priority: "0.3" },
   { path: "/about", changefreq: "monthly", priority: "0.4" },
   { path: "/contact", changefreq: "monthly", priority: "0.4" },
   { path: "/privacy", changefreq: "monthly", priority: "0.3" },
