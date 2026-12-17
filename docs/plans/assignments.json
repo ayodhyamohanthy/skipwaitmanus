@@ -2,7 +2,7 @@
   "version": 1,
   "repo": "ayodhyamohanthy/skipwaitmanus",
   "decidedBy": "Claude Code (architect, D-074, D-083); two follow-ups registered by owner Ayu, coordinator unavailable, Oct 22",
-  "updated": "2026-12-10",
+  "updated": "2026-12-17",
   "rules": "The picker computes each open row's priority, P0 to P3, on every run (D-509); list order decides inside a level. Any capable session adds, removes or reorders tasks (D-200 (2): say why in the pull request), except that a packet's pull request adds exactly the rows a CEO-written packet lists for it (docs/plans/D-048-phase-3-split.md, docs/plans/D-132-pricing-v2.md) and makes the dependsOn edits its note names (D-134). An agent changes only its own task's status, to done, in the pull request that lands it. Statuses: todo (pickable), in-review (a named session lands it), done, architect (any agent writes the packet first, D-109), owner (waits on the owner). A task whose dependency is not done gets no review, fix or landing until it is (D-134); when nothing else is eligible it is handed out to build ahead on its own branch (D-315). Run `node scripts/next-task.mjs`.",
   "tasks": [
     {
@@ -2680,8 +2680,8 @@
       "tier": 2,
       "lane": "audit-message-builder",
       "branch": "agent/queue/audit-message-builder",
-      "status": "owner",
-      "syncedTo": "D-533",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [],
       "owns": [
         "client/src/App.tsx",
@@ -2694,7 +2694,7 @@
         "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B11 evidence gate (Dec 16 2026): both guides are live since Dec 7 2026 but no session can read search performance — no Search Console credential or reader in the repo or secrets, live HTML carries the unsubstituted VITE_ANALYTICS_ENDPOINT placeholder, VITE_CLARITY_PROJECT_ID is absent from repository secrets (AUDIT-analytics-consent), and no server page-view counter exists. The numbers are only in the owner's Search Console dashboard (D-434 (3)). Parked at owner: the owner pastes 28-day Search Console impressions/clicks for /referral-request-message-template and /linkedin-referral-message-examples once; visitors -> todo and build B11 as specified, none -> close as not needed. No code built.",
+      "note": "Closed as not needed by D-542 (7): the owner's Search Console numbers for the last 28 days show 0 clicks for /referral-request-message-template (65 impressions) and 0 for /linkedin-referral-message-examples (49 impressions); the B11 evidence gate was visitors -> build, none -> close. No code built.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3329,8 +3329,8 @@
       "tier": 1,
       "lane": "qa-admin-demo-access",
       "branch": "agent/queue/qa-admin-demo-access",
-      "status": "owner",
-      "syncedTo": "D-534",
+      "status": "todo",
+      "syncedTo": "D-542",
       "dependsOn": [],
       "owns": [
         ".github/workflows/reviewer-qa-passwords.yml",
@@ -3339,9 +3339,11 @@
         "scripts/build-deploy-secrets.mjs",
         "server/configContract.test.ts",
         "server/_core/reviewerLogin.test.ts",
-        "docs/plans/PRIVACY-erasure-decline.md"
+        "docs/plans/PRIVACY-erasure-decline.md",
+        "wrangler.jsonc",
+        "server/_core/reviewerLogin.ts"
       ],
-      "note": "D-534, packet §2. Owner decision and secret provisioning (D-434 reserved): the admin demo admin@reviewer.skipwait.me exists only with REVIEWER_ALLOW_ADMIN=true plus REVIEWER_ADMIN_PASSWORD_HASH; neither is provisioned in production, and no REVIEWER_ADMIN_PASSWORD repository secret or reset path exists. Choose option 1 (approve a production admin QA account limited to the fixed reviewer identity: add REVIEWER_ADMIN_PASSWORD, derive its hash in the protected reset path and enable the reviewed flag) or option 2 (rule an admin decline is done manually by the founder/administrator during Live QA). Failing tests/acceptance: config-contract and reviewerLogin tests prove the gated admin demo still refuses without the flag/hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in admin demo alone reaches /api/admin/privacy-requests; then the Live QA privacy mode completes the admin decline at 1280 and 390 once PRIVACY-erasure-decline lands. No owner role, login, founder protection or identity rule changes; no agent enables the admin demo in production.",
+      "note": "D-542 (owner, Dec 17): option 1 approved. Build the protected reset path that derives REVIEWER_ADMIN_PASSWORD_HASH from the owner's repository secret REVIEWER_ADMIN_PASSWORD and ship REVIEWER_ALLOW_ADMIN=true through the reviewed release configuration, limited to the fixed admin@reviewer.skipwait.me identity. Acceptance per packet §2: config-contract and reviewerLogin tests prove the demo still refuses without flag and hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in demo alone reaches /api/admin/privacy-requests; then Live QA mode=privacy completes the admin decline at 1280 and 390. The owner reports REVIEWER_ADMIN_PASSWORD added on Dec 17 (unverified here: the proxy cannot list Actions secrets; the reset run proves it). If the reset run finds it missing, land the path dark (refusing) and report the one missing secret; never invent or print a password. No founder powers, company authority or identity rule changes.",
       "epic": "FINAL-open-all"
     },
     {
@@ -3378,7 +3380,7 @@
       "tier": 1,
       "lane": "safety-sandbox-admin-exclusion",
       "branch": "agent/queue/safety-sandbox-admin-exclusion",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-535",
       "dependsOn": [],
       "owns": [
@@ -3608,8 +3610,8 @@
       "tier": 1,
       "lane": "privacy-erasure-release",
       "branch": "agent/queue/privacy-erasure-release-flip",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "owner",
+      "syncedTo": "D-541",
       "dependsOn": [
         "PRIVACY-erasure-workflow",
         "PRIVACY-erasure-recovery"
@@ -3627,7 +3629,7 @@
         "docs/plans/PRIVACY-erasure-workflow.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery.",
+      "note": "D-436 release: activation only after the three PRIVACY-erasure-recovery children and all prior gates. Existing test-only PR #1954 remains a separate acceptance carrier, never activation proof. Admin 1280/375 sandbox captures, durable completion/recovery and provider/continuity-retention disposition remain required. ERASURE_COMPLETION_ENABLED stays false; live erasure only on the disposable test account the founder names. D-475: PR #1954 merged local proof with switch kept false pending PRIVACY-erasure-recovery; moved to fresh carrier agent/queue/privacy-erasure-release-flip behind PRIVACY-erasure-recovery. Parked at owner 2026-12-17 (DeepSeek V4.1 Flash · 1f72): the recovery children landed (PR #2745 merged 4b3a919cd, probe green; #2788 flaky-test fix merged f41801915) and ERASURE_COMPLETION_ENABLED is still false on main. Two packet gates remain the owner's: founder disposition of Clarity/Sentry/Chargebee provider-side records and storage-only continuity-intent emails, and the disposable test account the founder names for the live erasure check (D-481; D-538 (3) keeps the switch off). Release condition: the owner records that disposition and names the account; the row returns to todo to flip the switch and run the live check.",
       "epic": "ROADMAP"
     },
     {
@@ -4060,8 +4062,8 @@
       "tier": 1,
       "lane": "outcome-api",
       "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "OUTCOME-storage"
       ],
@@ -4287,11 +4289,11 @@
       "packet": "docs/plans/ROADMAP-versions.md",
       "tier": 1,
       "lane": "agent-release",
-      "branch": "agent/queue/agent-release",
+      "branch": "agent/queue/agent-release-live",
       "status": "todo",
-      "syncedTo": "D-481",
+      "syncedTo": "D-544",
       "dependsOn": [],
-      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live.",
+      "note": "Order and guardrails in D-444. No real payment in QA (D-065). Update client/public/llms.txt once live. D-544 (Dec 17): PR #2311 (7cba07fe8) merged only docs/plans/ROADMAP-versions.md, so the row is not released; picker landed count is reset by moving to absent fresh carrier agent/queue/agent-release-live. Remaining D-444 work: D-178.release section 8 sandbox proof, reviewed switch config (SKIPPIE_AGENT_ENABLED, SKIPPIE_AGENT_AUTOSEND_ENABLED, SKIPPIE_AGENT_USER_IDS=all), live verification and llms.txt update.",
       "epic": "ROADMAP"
     },
     {
@@ -4402,8 +4404,8 @@
       "tier": 1,
       "lane": "agent-pay-release",
       "branch": "agent/queue/agent-pay-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "owner",
+      "syncedTo": "D-544",
       "dependsOn": [
         "AGENT-PAY-backend",
         "AGENT-PAY-ui",
@@ -4421,7 +4423,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt."
     },
     {
       "id": "FEEDBACK-contracts",
@@ -5046,17 +5048,23 @@
       "tier": 2,
       "lane": "mobile-install-everyone",
       "branch": "agent/queue/mobile-install-everyone",
-      "status": "todo",
-      "syncedTo": "D-488",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "MOBILE-install-release"
       ],
       "owns": [
         "client/src/components/install/",
         "client/src/main.tsx",
-        "docs/plans/MOBILE-app-experience.md"
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "design/goal-ui/captures/mobile-install-everyone/**",
+        "docs/plans/MOBILE-app-experience.md",
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR; ships true in its PR after 320/390 captures and phone journeys (Android prompt and iOS steps). Menu item: add the exact menu file to owns before editing it. Review install and landing-to-search numbers after 14 days (D-457).",
+      "note": "Packet section MOBILE-install-everyone. Behind MOBILE_INSTALL_BAR (ships true in this PR after 320/390 captures and phone journeys; rollback false). Events: install_bar_shown, install_bar_add_tapped, install_bar_installed, install_bar_closed. Review install and landing-to-search numbers after 14 days (D-457).",
       "epic": "MOBILE-app-experience"
     },
     {
@@ -5250,6 +5258,8 @@
         "client/src/pages/goal/system/GoalAppStates.tsx",
         "client/src/pages/goal/system/systemParity.goal.test.tsx",
         "client/src/pages/appStates.test.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
         "design/goal-ui/content.json",
         "client/src/lib/webPush.ts",
         "client/src/lib/webPush.test.ts",
@@ -5258,7 +5268,9 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
       "epic": "PUSH-notifications"
@@ -6150,8 +6162,8 @@
       "tier": 1,
       "lane": "flywheel-supply-reward",
       "branch": "agent/queue/flywheel-supply-reward",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "FLYWHEEL-supply-backend",
         "FLYWHEEL-supply-ui"
@@ -6163,7 +6175,7 @@
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Flips SUPPLY_REWARD_V2_ENABLED = true after composed MySQL concurrency, replay, monthly cap, 90-day expiry, non-refund and own-employer proof, 1280/390/320 captures, live check and 24 h Sentry watch. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained release row after D-473 split (packet §8.5). Amount 3 approved by the owner (D-457). Done (Claude Sonnet 4.5 · b607, Dec 17, PR #2121): SUPPLY_REWARD_V2_ENABLED = true; composed real-MySQL proof 8 tests pass (pending grant, first-decision unlock, monthly cap, 90-day expiry, banded spend order, replay, non-refund, own-employer, 10% share); six 1280/390/320 captures. Rollback: SUPPLY_REWARD_V2_ENABLED = false (restores the live 1-credit path). Live check and the 24 h Sentry watch follow the deploy as monitoring (D-497).",
       "epic": "ROADMAP"
     },
     {
@@ -6227,12 +6239,14 @@
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
         "docs/plans/DECISION-REVIEW.md",
-        "client/src/components/goal/goalBoundary.test.ts",
+        "server/similarCompanies.test.ts",
         "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
         "docs/PRD.md",
         "docs/SYSTEM_MAP.md",
-        "server/similarCompanies.test.ts",
-        "e2e/company-jobs.e2e.ts"
+        "e2e/company-jobs.e2e.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -7059,7 +7073,7 @@
       "tier": 2,
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "OPEN-schema"
@@ -7086,9 +7100,10 @@
         "server/cspReport.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/SYSTEM_MAP.md",
-        "client/src/pages/goal/admin/openReferralsPanelCopy.ts"
+        "client/src/pages/goal/admin/openReferralsPanelCopy.ts",
+        "functions/_middleware.ts"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open. ZCode · 7a9f (Dec 17): Drizzle reader, admin route and /admin/open-referrals panel built with focused tests; OPEN_TO_REFERRALS_ENABLED stays false; required CI, signed-in captures and real-MySQL proof remain with the PR/release acceptance.",
       "epic": "OPEN"
     },
     {
@@ -7716,8 +7731,8 @@
       "tier": 1,
       "lane": "reasons-coach-ui-qa",
       "branch": "agent/queue/reasons-coach-ui-qa",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-provider-route"
@@ -18314,7 +18329,7 @@
       "lane": "group-provider",
       "branch": "agent/queue/group-provider-mapping-complete",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -18325,7 +18340,9 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6))."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)).",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-migration",
@@ -18358,7 +18375,7 @@
       "lane": "group-schema",
       "branch": "agent/queue/group-schema",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
       ],
@@ -18369,7 +18386,9 @@
         "server/groupPlanSchema.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.3. Exact matching models/readiness only after production SQL acceptance; compare constraints, indexes, nullability and retained receipts with the migration. No order, grant, provider action or activation. Other schema work may proceed on isolated branches; preserve both changes on integration. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-orders",
@@ -18380,7 +18399,7 @@
       "lane": "group-orders",
       "branch": "agent/queue/group-orders",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-schema"
       ],
@@ -18392,7 +18411,9 @@
         "server/groupPlanOrders.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Typed repositories, immutable snapshot/fingerprint and allocation ownership. Same-key additions count once; a failed addition changes no original seat; foreign group/order/allocation 404. No account-existence answer or wallet grant. Red-first real store races/rollback plus buyer/candidate isolation; no production commercial default. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.4. Typed repositories, immutable snapshot/fingerprint and allocation ownership. Same-key additions count once; a failed addition changes no original seat; foreign group/order/allocation 404. No account-existence answer or wallet grant. Red-first real store races/rollback plus buyer/candidate isolation; no production commercial default. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-quote",
@@ -18403,7 +18424,7 @@
       "lane": "group-quote",
       "branch": "agent/queue/group-quote-complete",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-contracts"
       ],
@@ -18414,7 +18435,9 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency."
+      "note": "Packet section 6.4. Consume existing parser/catalog, server-only approved-policy witness and deterministic minor-unit allocations; bind recipients, quantities, site, currency, catalog and policy. Missing commercial dimensions return group_terms_unconfirmed before a payable intent. Build explicit policy fixtures now; never silently choose stacking, pooled thresholds, institution qualification, proration or founding terms. D-522 (Dec 16): PR #1632 merged only priceGroupPlanLine/allocateGroupPlanDiscount; the quoteGroupPlan policy/catalog/eligibility boundary remains undelivered, so the row returns to todo on fresh carrier agent/queue/group-quote-complete with the same ID, order, lane, tier, owns and dependency.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-checkout",
@@ -18425,7 +18448,7 @@
       "lane": "group-checkout",
       "branch": "agent/queue/group-checkout-complete",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-orders",
         "GROUP-quote",
@@ -18442,7 +18465,9 @@
         "server/bandedCheckoutStore.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1646 merged only a docs handoff; the checkout runtime files remain absent, so this row keeps todo on absent fresh carrier agent/queue/group-checkout-complete with the same ID, order, lane, tier, owns and dependencies."
+      "note": "Packet section 6.5. Disabled route factory; confirmed immutable intent before provider action, same-key fingerprint, catalog/policy/application/band/founding checks, atomic site/plan counter ordering and page-loss recovery. Reject unconfirmed terms and unauthorized group before provider calls. Shared group subscription ids cannot be copied into the consumer membership unique index. No live activation or new cap. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1646 merged only a docs handoff; the checkout runtime files remain absent, so this row keeps todo on absent fresh carrier agent/queue/group-checkout-complete with the same ID, order, lane, tier, owns and dependencies.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-payments",
@@ -18453,7 +18478,7 @@
       "lane": "group-payments",
       "branch": "agent/queue/group-payments-complete",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-checkout"
       ],
@@ -18467,7 +18492,9 @@
         "server/chargebeeRoutes.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1633 merged zero files and server/groupPlanPayments.ts/groupPlanPaymentStore.ts are absent, so the row keeps todo on absent fresh carrier agent/queue/group-payments-complete with the same ID, order, lane, tier, owns and dependency."
+      "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1633 merged zero files and server/groupPlanPayments.ts/groupPlanPaymentStore.ts are absent, so the row keeps todo on absent fresh carrier agent/queue/group-payments-complete with the same ID, order, lane, tier, owns and dependency.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-claim",
@@ -18478,7 +18505,7 @@
       "lane": "group-claim",
       "branch": "agent/queue/group-claim",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-payments"
       ],
@@ -18490,7 +18517,9 @@
         "server/groupPlanClaimRoutes.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.6. Exact verified alias, canonical owner, paid/refund state, hashed claim token and authenticated POST; no consumption on GET, automatic user creation, alias merge, login method or buyer account-existence disclosure. Red-first theft/replay/concurrency/unverified/deleted/suspended/cross-candidate tests. Paid allocation and candidate consent are separate durable states. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.6. Exact verified alias, canonical owner, paid/refund state, hashed claim token and authenticated POST; no consumption on GET, automatic user creation, alias merge, login method or buyer account-existence disclosure. Red-first theft/replay/concurrency/unverified/deleted/suspended/cross-candidate tests. Paid allocation and candidate consent are separate durable states. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-grants",
@@ -18501,7 +18530,7 @@
       "lane": "group-grants",
       "branch": "agent/queue/group-grants",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-claim"
       ],
@@ -18515,7 +18544,9 @@
         "server/groupPlanLedger.integration.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.6. No existing subscription overwrite or invented term extension. Keys distinguish site/allocation/invoice or term/level/kind; same invoice can fund different candidates once each. Execute actual grant/spend/withdraw/decline/refund/later-purchase tests, concurrent claim/refund, old/new term order and expired cycle controls. Use existing balances and keyed ledger, typed adapters, no duplicate scalar crediting. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-email-day-claim",
@@ -18526,7 +18557,7 @@
       "lane": "group-email-day-claim",
       "branch": "agent/queue/group-email-day-claim",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-migration"
       ],
@@ -18537,7 +18568,9 @@
         "docs/plans/GROUP-plan-split.md",
         "docs/KIT_V4_BUILD_PLAN.md"
       ],
-      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged. Dec 17 (DeepSeek V4.1 Flash · 8bb8): takeover; 0161_group_email_day_claim.sql allocated against main e843b91fa and all open PRs (renumbered from 0159 after main took 0159 and 0160); owns widened for its real-MySQL proof e2e/group-email-day-claim-migration.e2e.ts and the plan §5 registry entry."
+      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged. Dec 17 (DeepSeek V4.1 Flash · 8bb8): takeover; 0161_group_email_day_claim.sql allocated against main e843b91fa and all open PRs (renumbered from 0159 after main took 0159 and 0160); owns widened for its real-MySQL proof e2e/group-email-day-claim-migration.e2e.ts and the plan §5 registry entry.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-notifications",
@@ -18548,7 +18581,7 @@
       "lane": "group-notifications",
       "branch": "agent/queue/group-notifications",
       "status": "todo",
-      "syncedTo": "D-522",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-payments",
         "GROUP-email-day-claim"
@@ -18559,7 +18592,9 @@
         "server/groupPlanNotifications.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): depends on GROUP-payments and new migration-first GROUP-email-day-claim; claim links use the existing mintClaimToken/hashedClaimToken contract (a locator, never login authority) and D-060 transactional email without marketing preference; no new preference store."
+      "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): depends on GROUP-payments and new migration-first GROUP-email-day-claim; claim links use the existing mintClaimToken/hashedClaimToken contract (a locator, never login authority) and D-060 transactional email without marketing preference; no new preference store.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-recovery",
@@ -18570,7 +18605,7 @@
       "lane": "group-recovery",
       "branch": "agent/queue/group-recovery",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-grants",
         "GROUP-notifications"
@@ -18591,7 +18626,9 @@
         "client/src/pages/goal/admin-money/adminMoney.goal.test.tsx",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-delegation",
@@ -18602,7 +18639,7 @@
       "lane": "group-delegation",
       "branch": "agent/queue/group-delegation",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-claim"
       ],
@@ -18615,7 +18652,9 @@
         "shared/groupPlan.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.8 and 4.5 changeable assumption under D-200/D-141: candidate approves every send, buyer only drafts/proposes. Bind group/buyer/candidate/scope/expiry/revision, immediate revocation; paid seat is not consent or document access. Cross-buyer, revoked/regranted/expired/suspended and response-field privacy tests. No API key, impersonation, auto-send or purchase scope. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.8 and 4.5 changeable assumption under D-200/D-141: candidate approves every send, buyer only drafts/proposes. Bind group/buyer/candidate/scope/expiry/revision, immediate revocation; paid seat is not consent or document access. Cross-buyer, revoked/regranted/expired/suspended and response-field privacy tests. No API key, impersonation, auto-send or purchase scope. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-send",
@@ -18626,7 +18665,7 @@
       "lane": "group-send",
       "branch": "agent/queue/group-send",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-delegation",
         "GROUP-grants"
@@ -18641,7 +18680,9 @@
         "server/db.groupPlanSend.test.ts",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.8. Fresh candidate approval selects owned resume/final note/company/job/current quote and rechecks grant revision, block, cap, availability and creator rules. Serialize revoke versus send, replay response loss to the same request, record preparer and candidate separately, no second charge or early name/file reveal. Preserve waiting/free/decline/refund behavior and every real-account limit. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.8. Fresh candidate approval selects owned resume/final note/company/job/current quote and rechecks grant revision, block, cap, availability and creator rules. Serialize revoke versus send, replay response loss to the same request, record preparer and candidate separately, no second charge or early name/file reveal. Preserve waiting/free/decline/refund behavior and every real-account limit. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-api",
@@ -18652,7 +18693,7 @@
       "lane": "group-api",
       "branch": "agent/queue/group-api",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-recovery",
         "GROUP-send"
@@ -18668,7 +18709,9 @@
         "AGENTS.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-buyer-ui",
@@ -18679,7 +18722,7 @@
       "lane": "group-buyer-ui",
       "branch": "agent/queue/group-buyer-ui",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -18694,7 +18737,9 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-candidate-ui",
@@ -18705,7 +18750,7 @@
       "lane": "group-candidate-ui",
       "branch": "agent/queue/group-candidate-ui",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-api"
       ],
@@ -18720,7 +18765,9 @@
         "docs/BRIEF.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-qa",
@@ -18731,7 +18778,7 @@
       "lane": "group-qa",
       "branch": "agent/queue/group-qa",
       "status": "todo",
-      "syncedTo": "D-475",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-buyer-ui",
         "GROUP-candidate-ui"
@@ -18744,7 +18791,9 @@
         "design/goal-ui/captures/groups/acceptance/**",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation."
+      "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "GROUP-release",
@@ -18754,8 +18803,8 @@
       "tier": 1,
       "lane": "group-release",
       "branch": "agent/queue/group-release",
-      "status": "owner",
-      "syncedTo": "D-475",
+      "status": "todo",
+      "syncedTo": "D-542",
       "dependsOn": [
         "GROUP-qa",
         "GROUP-terms",
@@ -18775,7 +18824,9 @@
         "AGENTS.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet section 6.11. Group-specific activation is not granted by consumer BANDED-release. Require recorded section 8 answers, exact owner Group sales/consent activation authority, all child acceptance and TEST/provider proof first. Only then protected config release, canonical exact web/API/readiness and 1280/390 proof; live hosted-page handshake stops before paying. Rollback stops creation/send, retains paid/refund/email recovery. Never mark shipped from packet/fixtures or missing evidence. D-422 (owner, Nov 30): parked until after launch; no draft refreshes meanwhile."
+      "note": "D-542 (owner, Dec 17: \"release group plan\"): activation authority given. Flip GROUP_PLAN_ENABLED as soon as GROUP-qa passes on the exact commit (D-497); before the flip, show the owner the exact Group sales and consent wording for a one-line yes (D-434 (3)). Packet section 6.11 otherwise unchanged: child acceptance and TEST/provider proof first, then protected config release, canonical exact web/API/readiness and 1280/390 proof; the live hosted-page handshake stops before paying. Rollback stops creation/send and retains paid/refund/email recovery.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "XINGCHI-turn-guard",
@@ -19729,7 +19780,7 @@
       "tier": 1,
       "lane": "trust-scoring-backend",
       "branch": "agent/queue/trust-scoring-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-478",
       "dependsOn": [
         "TRUST-scoring-migration"
@@ -20506,8 +20557,8 @@
       "tier": 1,
       "lane": "clarify-migration",
       "branch": "agent/queue/clarify-migration",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "CLARIFY-contracts"
       ],
@@ -20643,8 +20694,8 @@
       "tier": 2,
       "lane": "autofill-ui",
       "branch": "agent/queue/autofill-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-540",
       "dependsOn": [
         "AUTOFILL-contracts-backend"
       ],
@@ -20658,7 +20709,7 @@
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (6)(b). Labelled clearly as editable suggestions from your uploaded resume (IKEA effect + endowed progress); 0px overflow at 320/390/1280."
+      "note": "D-475 (6)(b). Labelled clearly as editable suggestions from your uploaded resume (IKEA effect + endowed progress); 0px overflow at 320/390/1280. Done 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): ResumeAutofillBanner built and mounted after a PDF upload on /onboarding and /ask behind RESUME_AUTOFILL_ENABLED (off); banner tests 11/11, 0px overflow at 320/390/1280, check/token audit/build pass; exact-head CI/landing pending."
     },
     {
       "id": "AUTOFILL-release",
@@ -20774,8 +20825,8 @@
       "tier": 1,
       "lane": "ats-confirm-backend-ui",
       "branch": "agent/queue/ats-confirm-backend-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-541",
       "dependsOn": [
         "ATS-CONFIRM-contracts"
       ],
@@ -20797,9 +20848,10 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
+      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17): 0162 migration + model/readiness, in-memory DKIM/Ed25519 verifier with strict five-provider templates, GET/POST /api/company-referrals/:requestId/ats-proof, AtsProofBadge on accepted conversations and erasure cleanup, all dark behind ATS_RECEIPT_PROOF_ENABLED=false; focused 8 files pass; exact-head CI, migration MySQL e2e and release activation/watch remain unverified."
     },
     {
       "id": "ATS-CONFIRM-release",
@@ -22313,7 +22365,7 @@
       "lane": "extension-handoff",
       "branch": "agent/queue/extension-handoff",
       "status": "todo",
-      "syncedTo": "D-487",
+      "syncedTo": "D-542",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -22328,7 +22380,9 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+      "note": "D-475 (3), packet §2. Validates incoming https jobUrl, strips credentials/private hosts, prefills /start and direct /ask only when no existing draft overrides it, then uses the existing preview resolver. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "EXTENSION-mv3-package",
@@ -22339,7 +22393,7 @@
       "lane": "extension-mv3-package",
       "branch": "agent/queue/extension-mv3-package",
       "status": "todo",
-      "syncedTo": "D-487",
+      "syncedTo": "D-542",
       "dependsOn": [
         "EXTENSION-handoff"
       ],
@@ -22352,7 +22406,9 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+      "note": "D-475 (3), packet §3. Manifest V3 with permissions: [activeTab] only, zero host_permissions, zero content scripts, built with existing esbuild + fflate. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "EXTENSION-refer-me",
@@ -22363,7 +22419,7 @@
       "lane": "extension-refer-me",
       "branch": "agent/queue/extension-refer-me",
       "status": "todo",
-      "syncedTo": "D-487",
+      "syncedTo": "D-542",
       "dependsOn": [
         "EXTENSION-handoff",
         "EXTENSION-mv3-package"
@@ -22375,7 +22431,9 @@
         "docs/plans/EXTENSION-refer-me.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row."
+      "note": "D-475 (3) retained QA & store-kit carrier. Verifies unpacked extension click -> /start?jobUrl=... -> preview resolution and prepares Chrome Web Store assets. D-487 (Dec 9 2026): moved to the bottom of the queue at the owner's word; built only after every other open row.",
+      "priority": "P1",
+      "priorityBy": "D-542"
     },
     {
       "id": "EXTENSION-store-publish",
@@ -22386,7 +22444,7 @@
       "lane": "extension-store-publish",
       "branch": "agent/queue/extension-store-publish",
       "status": "owner",
-      "syncedTo": "D-487",
+      "syncedTo": "D-542",
       "dependsOn": [
         "EXTENSION-refer-me"
       ],
@@ -23075,6 +23133,206 @@
       ],
       "note": "CTO ruling D-541 (D-434/D-447), the API twin of DEPLOY-web-catch-up (D-388). On Dec 17 Deploy API runs 49976961846 (6f47cb907) and 49981995052 (9791fb5e9) were refused because a later push cancelled their CI; the newer commits matched no API path, so no deploy followed and D-212 light 4 stayed red, holding every landing, until manual dispatches 49980532997 and 49984359988. Every Deploy API gate unchanged; the dispatch passes no inputs (never reset_reviewer_passwords); never overrides a rollback; deploy-api.yml is not edited. Lands on green required CI (D-370).",
       "epic": "D-212"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-speed-dec17.md",
+      "syncedTo": "D-542",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-542",
+      "id": "PICKER-no-catchup-update",
+      "title": "Stop the picker restarting green pull requests' CI just because they are behind main, now that the up-to-date rule is off",
+      "lane": "picker-no-catchup-update",
+      "branch": "agent/queue/picker-no-catchup-update",
+      "owns": [
+        "scripts/autoLand.mjs",
+        "scripts/autoLand.test.ts",
+        "AGENTS.md",
+        "docs/plans/CI-speed-dec17.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. autoLand updates every behind pull request on every claim from every session; with D-542 (1) that only restarts CI. Never update for behind alone; keep auto-merge, the dirty-conflict report and every other qualification. Red-first test in scripts/autoLand.test.ts."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/CI-speed-dec17.md",
+      "syncedTo": "D-542",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "priority": "P1",
+      "priorityBy": "D-542",
+      "id": "CI-docs-light",
+      "title": "Docs- and queue-only pull requests run typecheck and the script tests instead of the full suite, behind a fail-closed allow-list",
+      "lane": "ci-docs-light",
+      "branch": "agent/queue/ci-docs-light",
+      "owns": [
+        ".github/workflows/ci.yml",
+        "scripts/classifyCiChange.mjs",
+        "scripts/classifyCiChange.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/CI-speed-dec17.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-542 (8), packet docs/plans/CI-speed-dec17.md. Keep every classifyCiChange guarantee (pinned merge-base diff, two agreeing reads, default-branch base) and add an allow-list: any file outside docs/**, *.md and docs/plans/assignments.json runs the full suite; anything unreadable runs the full suite. Red-first tests for each case."
+    },
+    {
+      "row": "TECH-sentry-ip-scrub",
+      "packet": "docs/plans/TECH-sentry-ip-scrub.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-sentry-ip-scrub",
+      "title": "Sentry never receives the caller's IP on a sampled transaction",
+      "tier": 1,
+      "lane": "tech-sentry-ip-scrub",
+      "branch": "agent/instinct/sentry-ip-scrub",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-sentry-ip-scrub.md",
+        "docs/plans/assignments.json",
+        "shared/telemetryScrub.ts",
+        "server/telemetryScrub.test.ts",
+        "server/sentryPrivacy.test.ts"
+      ],
+      "note": "17 Dec: the OpenTelemetry http instrumentation on @sentry/node 10.75 puts the caller's address in http.client_ip on every sampled transaction; the shared scrubber had no address rule, so the visitor IP shipped on 10% of traffic. Address attributes are now dropped, proven by a real-SDK test that fails without the change."
+    },
+    {
+      "row": "TECH-db-connect-resilience",
+      "packet": "docs/plans/TECH-db-connect-resilience.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-db-connect-resilience",
+      "title": "A cold container opens its whole MySQL pool before traffic and retries one failed connection",
+      "tier": 1,
+      "lane": "tech-db-connect-resilience",
+      "branch": "agent/instinct/db-connect-resilience",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-db-connect-resilience.md",
+        "docs/plans/assignments.json",
+        "server/db.ts",
+        "server/dbConnectResilience.test.ts"
+      ],
+      "note": "17 Dec: connectTimeout was inherited (mysql2's 10s), boot warmed 4 of 10 connections, and a failed connection attempt was never retried. Now an explicit 5s, a full-pool warm-up, and one retry for connection failures only. Hardens the path; the 503 that prompted it was a container reset, not the pool."
+    },
+    {
+      "id": "PERF-signin-lcp",
+      "title": "`/sign-in` at 390 slow 4G: bring first paint and LCP under the 4000 ms budget without changing sign-in",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-signin-lcp.md",
+      "tier": 2,
+      "lane": "perf-signin-lcp",
+      "branch": "agent/queue/perf-signin-lcp",
+      "status": "todo",
+      "syncedTo": "D-543",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/SignIn.tsx",
+        "client/src/pages/signIn.test.tsx",
+        "client/src/pages/signInGoal.test.tsx",
+        "docs/plans/PERF-signin-lcp.md",
+        "docs/qa/perf-signin-lcp.md",
+        "design/goal-ui/captures/perf-signin-lcp/**"
+      ],
+      "note": "D-543. Refs #2664 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-public /sign-in at 390 reports LCP 4004 ms > 4000 ms (17 Dec run 49988414559), after 4168/4236 ms; a live 390 slow-4G probe measured LCP 4832 ms with the SignIn chunk starting at 4047 ms; /sign-in serves the landing index.html with no route shell or preload. Reproduce with local slow-4G A/B before changing first paint; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "PERF-requests-usable",
+      "title": "`/requests` at 390 slow 4G: bring LCP under 4000 ms and the primary action usable under 5000 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-requests-usable.md",
+      "tier": 2,
+      "lane": "perf-requests-usable",
+      "branch": "agent/queue/perf-requests-usable",
+      "status": "todo",
+      "syncedTo": "D-543",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/pages/MyRequests.tsx",
+        "client/src/pages/myRequests.*.test.tsx",
+        "docs/plans/PERF-requests-usable.md",
+        "docs/qa/perf-requests-usable.md",
+        "design/goal-ui/captures/perf-requests-usable/**"
+      ],
+      "note": "D-543. Refs #2665 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): network-seeker /requests at 390 reports Commit usable 9531 ms > 5000 ms (17 Dec run 49988414559), the seventh occurrence since #1993; /requests serves the landing index.html and its MyRequests chunk is not preloaded. Reproduce with local slow-4G A/B before changing code; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "PERF-inbox-usable",
+      "title": "`/inbox` at 390 slow 4G: primary action usable under 5000 ms after the preload fix (#2739)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-inbox-usable.md",
+      "tier": 2,
+      "lane": "perf-inbox-usable",
+      "branch": "agent/queue/perf-inbox-usable",
+      "status": "todo",
+      "syncedTo": "D-543",
+      "dependsOn": [],
+      "owns": [
+        "client/src/pages/UnifiedInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInbox.tsx",
+        "client/src/pages/goal/inbox/GoalInboxChunkLoading.tsx",
+        "client/src/pages/goal/inbox/chunkLoading.test.tsx",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/PERF-inbox-usable.md",
+        "docs/qa/perf-inbox-usable.md",
+        "design/goal-ui/captures/perf-inbox-usable/**"
+      ],
+      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change."
+    },
+    {
+      "id": "QA-a11y-icon-primary",
+      "title": "Live QA a11y: an icon-only primary with a non-empty accessible name is not a mismatch (phone landing #2541 false positive)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QA-a11y-icon-primary.md",
+      "tier": 2,
+      "lane": "qa-a11y-icon-primary",
+      "branch": "agent/queue/qa-a11y-icon-primary",
+      "status": "todo",
+      "syncedTo": "D-543",
+      "dependsOn": [],
+      "owns": [
+        "scripts/liveQaA11y.mjs",
+        "scripts/liveQaA11y.test.ts",
+        "docs/plans/QA-a11y-icon-primary.md"
+      ],
+      "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+    },
+    {
+      "row": "TECH-mobile-fill-race",
+      "packet": "docs/plans/TECH-mobile-fill-race.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-mobile-fill-race",
+      "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
+      "tier": 1,
+      "lane": "tech-mobile-fill-race",
+      "branch": "agent/instinct/mobile-fill-race",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-mobile-fill-race.md",
+        "docs/plans/assignments.json",
+        "e2e/mobile-app-shell-release.e2e.ts"
+      ],
+      "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
     }
   ]
 }

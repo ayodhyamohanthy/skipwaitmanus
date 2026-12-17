@@ -108,6 +108,8 @@ const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
 // FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
 const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
+// OPEN-metrics (D-425, D-531): private Open to referrals pilot metrics, dark while OPEN_TO_REFERRALS_ENABLED is false.
+const AdminOpenReferrals = lazy(() => import("./pages/goal/admin/GoalAdminOpenReferrals"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -330,6 +332,7 @@ function Router() {
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
           <Route path="/admin/feedback" component={AdminFeedback} />
+          <Route path="/admin/open-referrals" component={AdminOpenReferrals} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>
