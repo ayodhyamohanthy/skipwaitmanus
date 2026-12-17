@@ -61,6 +61,30 @@ Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). Live guide page
 - Render each named page as a link with readable text (its title, in the guide's language) in the app and in the plain-HTML prerender, so people and agents both get a real `href`. Keep every sentence's meaning.
 - Acceptance: a test that fails on any bare `/path` left in guide prose, prerender output with the links, captures at 1280 and 390 in `design/goal-ui/captures/guides-inline-page-links/`. No price, money, login or legal-text change; `Gauge:` and `Agent:` lines on the pull request.
 
+### `PERF-prerender-remount-lcp` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). A local slow-4G probe (the `scripts/liveQaNetwork.mjs` profile, 390×844) of live web release `ab353dd8` shows the sequence on `/how-to-ask-for-a-referral`, the same in three runs:
+1. The prerendered paragraph paints at 1460–1596 ms (LCP size 35,947).
+2. The web font moves it up 24 px at about 2.2 s (CLS 0.01).
+3. `createRoot` (`client/src/main.tsx`) replaces `#root` at 3576–3953 ms.
+4. Chrome counts the rebuilt, now more visible paragraph as a new largest paint (size 42,799) at 4080–4476 ms.
+
+`/referral-request-message-template`, which uses the same template, keeps LCP at about 1.5 s because its rebuilt paragraph is no larger. Seven more prerendered pages read 4028–4596 ms locally: `/cancellations`, `/contact`, `/skipwait-vs-job-boards`, `/for-employees`, `/how-to-get-a-referral-without-knowing-anyone`, `/hi/job-referral-kaise-maange` and `/pt-br/como-escolher-plataforma-de-indicacoes`. The sandbox proxy adds 0–500 ms against clean Live QA. People see the page at 1.5 s, but field LCP records the later paint.
+- Fix the cause, not the measurement. Keep the prerendered DOM: hydrate where the markup matches, or make the first paint final by reserving the font metrics. Reproduce with a paired A/B at 390 and 1280 on a production build first.
+- Acceptance:
+  - LCP ≤ 4000 ms on the listed pages with no visible change;
+  - A/B evidence in `docs/qa/perf-prerender-remount-lcp.md`;
+  - focused prerender tests;
+  - required CI green;
+  - live evidence after landing.
+
+  No login, money, price or legal-text change.
+
+### `AGENT-public-email-readable` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200, D-443). On live web release `ab353dd8`, a plain fetch of `/contact`, `/support`, `/about`, `/privacy` and `/terms` returns Cloudflare's email-protection markup (`__cf_email__` and `/cdn-cgi/scripts/…/email-decode`) in place of every address. A browser without JavaScript shows "[email protected]" on `/contact`. The address is not in those pages' JSON-LD or in `/llms.txt`, so an agent acting for a person cannot find how to reach support.
+- Keep the published support address readable without JavaScript, through a code path: Cloudflare's `<!--email_off-->` markers in the prerendered HTML, or the address in an Organization `contactPoint` and in `llms.txt`. Weigh spam exposure in the pull request.
+- Turning the zone setting off is a provider-dashboard step and stays the founder's.
+- Acceptance: a plain-HTML test that the address is present on each page, and before/after plain fetches. The legal pages' wording does not change, only how the existing address is delivered. No price, money or login change.
+
 ## Platform scorecard
 
 Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).

@@ -24287,6 +24287,54 @@
         "design/goal-ui/captures/guides-inline-page-links/**"
       ],
       "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Live guide pages (web release ab353dd8, 17 Dec 2026) show internal paths as unlinked text, e.g. /how-to-ask-for-a-referral at 390: 'The steps below show how to do each part, and /referral-request-message-template has wording you can copy.' The same pattern is in client/src/content/guides.ts (12 sentences naming /referral-request-message-template, /how-to-get-a-referral-without-knowing-anyone, /choosing-a-job-referral-platform, /explore and /pricing), guidesEs.ts (3) and guidesPtBr.ts (4); guidesHi.ts has none. A reader meets a dead end where a link was promised. Fix: render each named page as a link with readable text (its title, in the guide's language) in the SPA and in the plain HTML prerender, so people and agents both get a real href; keep every sentence's meaning, add a test that fails on any bare '/path' left in guide prose, and capture 1280/390. No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+    },
+    {
+      "id": "PERF-prerender-remount-lcp",
+      "title": "Prerendered public pages: the app's createRoot mount rebuilds the prerendered page about 3.7 s into a slow-4G load, so Chrome records LCP at 4.1-4.6 s although the content showed at 1.5 s",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "perf-prerender-remount-lcp",
+      "branch": "agent/queue/perf-prerender-remount-lcp",
+      "owns": [
+        "client/src/main.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "client/index.html",
+        "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-prerender-remount-lcp.md",
+        "design/goal-ui/captures/perf-prerender-remount-lcp/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Local slow-4G probe (150 ms, 200 kbps, 4x CPU, 390x844, the scripts/liveQaNetwork.mjs profile) of live web release ab353dd8, 17 Dec 2026: on /how-to-ask-for-a-referral, three runs each paint the prerendered paragraph at 1460-1596 ms (LCP size 35947), the web font moves it up 24 px at about 2.2 s (CLS 0.01), and createRoot (client/src/main.tsx line 147) replaces #root at 3576-3953 ms; Chrome counts the rebuilt, now more visible paragraph as a new largest paint (size 42799) at 4080-4476 ms. /referral-request-message-template, same template, keeps LCP at 1488-1552 ms because its rebuilt paragraph is no larger. The same pattern puts /cancellations, /contact, /skipwait-vs-job-boards, /for-employees, /how-to-get-a-referral-without-knowing-anyone, /hi/job-referral-kaise-maange and /pt-br/como-escolher-plataforma-de-indicacoes at 4028-4596 ms locally (proxy adds 0-500 ms against clean Live QA). People see the page at 1.5 s; field LCP and Core Web Vitals record the later paint. Fix the cause, not the measurement: keep the prerendered DOM (hydrate instead of rebuilding where the markup matches, or reserve the font metrics so the first paint is final), reproduce with a paired A/B at 390 and 1280 on a production build first, and prove LCP <= 4000 ms on the listed pages with no visible change. Acceptance: A/B evidence in docs/qa/perf-prerender-remount-lcp.md, focused prerender tests, required CI green, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change."
+    },
+    {
+      "id": "AGENT-public-email-readable",
+      "title": "Plain HTML of /contact, /support, /about, /privacy and /terms shows '[email protected]' instead of the support address (Cloudflare email obfuscation), so agents reading without JavaScript cannot find how to reach a person",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "agent-public-email-readable",
+      "branch": "agent/queue/agent-public-email-readable",
+      "owns": [
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/src/lib/seo.ts",
+        "client/src/lib/business.ts",
+        "client/public/llms.txt",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/agent-public-email-readable/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-443, D-528). On live web release ab353dd8 (17 Dec 2026) a plain fetch of /contact, /support, /about, /privacy and /terms returns Cloudflare's email-protection markup (__cf_email__ spans and /cdn-cgi/scripts/.../email-decode) in place of every address, and a no-JavaScript browser shows '[email protected]' on /contact; the address is not in the pages' JSON-LD or in /llms.txt either, so an agent acting for a person cannot find how to reach support. Keep the address readable without JavaScript in the prerendered HTML (for example Cloudflare's <!--email_off--> markers around the published support address, or the address in an Organization contactPoint and in llms.txt), weigh spam exposure in the pull request, and add a plain-HTML test. Turning the zone setting off is a provider-dashboard step and stays the founder's; prefer a code path. No price, money, login or legal-text change (the legal pages' wording is unchanged; only how the existing address is delivered)."
     }
   ]
 }
