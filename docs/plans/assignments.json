@@ -4062,8 +4062,8 @@
       "tier": 1,
       "lane": "outcome-api",
       "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "OUTCOME-storage"
       ],
