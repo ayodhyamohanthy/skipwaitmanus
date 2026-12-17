@@ -123,6 +123,7 @@ export function buildDigestEmailMessage(input: {
   companyItems: readonly Pick<DigestCompanyItem, "companyName" | "companyUrl">[];
   jobItems: readonly Pick<DigestJobItem, "title" | "companyName" | "locationLine" | "url">[];
   unsubscribeUrl: string;
+  radarUrl?: string;
 }): DigestEmailMessage {
   const jobs = input.jobItems.length;
   const companies = input.companyItems.length;
@@ -149,6 +150,7 @@ export function buildDigestEmailMessage(input: {
     }
     textLines.push("");
   }
+  if (input.radarUrl) textLines.push(`Your radar: ${input.radarUrl}`, "");
   textLines.push("You get at most one digest email a day, and only when something new matches.", `Turn off these alerts: ${input.unsubscribeUrl}`);
   const text = textLines.join("\n");
 
@@ -167,7 +169,8 @@ export function buildDigestEmailMessage(input: {
     }
     htmlParts.push("</ul>");
   }
-  htmlParts.push(`<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#3f3f46">You get at most one digest email a day, and only when something new matches. <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#0a0a0a">Turn off these alerts</a>.</p>`);
+  if (input.radarUrl) htmlParts.push(`<p style="margin:24px 0 0;font-size:13px;line-height:1.5"><a href="${escapeHtml(input.radarUrl)}" style="color:#0a0a0a">Open your radar</a></p>`);
+  htmlParts.push(`<p style="margin:${input.radarUrl ? "8px" : "24px"} 0 0;font-size:13px;line-height:1.5;color:#3f3f46">You get at most one digest email a day, and only when something new matches. <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#0a0a0a">Turn off these alerts</a>.</p>`);
   const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;font-family:Arial,'Helvetica Neue',sans-serif;color:#0a0a0a;background:#ffffff"><main style="max-width:560px;margin:0 auto">${htmlParts.join("")}</main></body></html>`;
 
   return { subject, text, html };
@@ -490,7 +493,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
           canonicalPersonId: personId, scope: "all", issuedAt: now.toISOString(),
         });
         const unsubscribeUrl = `${origin}${SEEKER_ALERT_UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`;
-        const message = buildDigestEmailMessage({ companyItems, jobItems, unsubscribeUrl });
+        const message = buildDigestEmailMessage({ companyItems, jobItems, unsubscribeUrl, radarUrl: `${origin}/radar` });
         const delivery = await sendEmail({
           to: candidate.email, ...message, headers: seekerAlertUnsubscribeHeaders(token),
         });
