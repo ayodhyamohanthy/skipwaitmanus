@@ -1,8 +1,12 @@
 import express from "express";
 import request from "supertest";
+import { getTableColumns } from "drizzle-orm";
+import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { canonicalPeople, identityEmailOwners, identityLinkAudits, users, verifiedLoginAliases } from "../../drizzle/schema";
+import { createInMemoryDrizzle, type Row, type Seed } from "../inMemoryDrizzle.testkit";
 const mocks = vi.hoisted(() => ({
-  verifyCode: vi.fn(), checkCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(), revokeStepUps: vi.fn(), capture: vi.fn(),
+  verifyCode: vi.fn(), checkCode: vi.fn(), sendCode: vi.fn(), getUserByOpenId: vi.fn(), upsertUser: vi.fn(), resolveLoginIdentity: vi.fn(), getVerifiedWorkEmailAccess: vi.fn(), saveVerifiedWorkEmail: vi.fn(), createSessionToken: vi.fn(), revokeSession: vi.fn(), verifySession: vi.fn(), recordAuthEvent: vi.fn(), revokeStepUps: vi.fn(), capture: vi.fn(), getDb: vi.fn(),
 }));
 vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../authEvents", () => ({ recordAuthEvent: mocks.recordAuthEvent }));
@@ -10,7 +14,7 @@ vi.mock("../referrerStepUp", () => ({ revokeReferrerStepUpsForSessionToken: mock
 vi.mock("../workEmailOtp", () => ({ workEmailOtpService: { verifyCode: mocks.verifyCode, checkCode: mocks.checkCode, sendCode: mocks.sendCode } }));
 /** The typed check answers from the boolean mock, so each test still sets only verifyCode. */
 const checkFromVerify = () => mocks.checkCode.mockImplementation(async (...args: unknown[]) => ((await mocks.verifyCode(...args)) ? { status: "ok" } : { status: "wrong" }));
-vi.mock("../db", () => ({ isWorkEmailDomain: () => true, getUserByOpenId: mocks.getUserByOpenId, upsertUser: mocks.upsertUser, resolveLoginIdentity: mocks.resolveLoginIdentity, getVerifiedWorkEmailAccess: mocks.getVerifiedWorkEmailAccess, saveVerifiedWorkEmail: mocks.saveVerifiedWorkEmail }));
+vi.mock("../db", () => ({ isWorkEmailDomain: () => true, getUserByOpenId: mocks.getUserByOpenId, upsertUser: mocks.upsertUser, resolveLoginIdentity: mocks.resolveLoginIdentity, getVerifiedWorkEmailAccess: mocks.getVerifiedWorkEmailAccess, saveVerifiedWorkEmail: mocks.saveVerifiedWorkEmail, getDb: mocks.getDb }));
 vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 30 * 24 * 60 * 60_000, sdk: { createSessionToken: mocks.createSessionToken, revokeSession: mocks.revokeSession, verifySession: mocks.verifySession } }));
 vi.mock("./cookies", () => ({ getSessionCookieOptions: () => ({ httpOnly: true, sameSite: "lax", secure: false, path: "/" }) }));
 import { registerReferrerOtpLoginRoutes } from "./otpLogin";
@@ -45,6 +49,66 @@ describe("referrer OTP login completion", () => {
     expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
     expect(mocks.resolveLoginIdentity).toHaveBeenCalledOnce(); expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
     expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+  it("mints the code session for the canonical account and carries the work-email alias as its credential", async () => {
+    mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, openId: "workos_user_personal", name: "Employee", role: "user", suspended: false });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(200);
+    expect(mocks.createSessionToken).toHaveBeenCalledExactlyOnceWith("workos_user_personal", {
+      name: "Employee", amr: "work_email_otp", credentialOpenId: "workemail_employee@acme.com",
+    });
+    expect(response.headers["set-cookie"]?.join(";")).toContain("app_session_id=signed-session");
+  });
+  it("carries the exact opaque work-email alias openId as the session credential", async () => {
+    const opaque = "a".repeat(64);
+    const liveAlias = { openId: opaque, canonicalPersonId: 3, canonicalUserId: 7, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null };
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [liveAlias] }) }) }) });
+    mocks.resolveLoginIdentity.mockResolvedValue({ id: 7, canonicalPersonId: 3, openId: "workos_user_personal", name: "Employee", role: "user", suspended: false });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(200);
+    expect(mocks.createSessionToken).toHaveBeenCalledExactlyOnceWith("workos_user_personal", {
+      name: "Employee", amr: "work_email_otp", credentialOpenId: opaque,
+    });
+  });
+  it.each([
+    ["retired", { retiredAt: new Date("2026-12-10T00:00:00.000Z"), retiredEmploymentVersion: 1, retirementReason: "moved" }],
+    ["incompletely retired", { retiredAt: null, retiredEmploymentVersion: 1, retirementReason: null }],
+  ])("refuses an %s work alias neutrally before resolver, profile or session work", async (_label, retirement) => {
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{
+      openId: "a".repeat(64), canonicalPersonId: 3, canonicalUserId: 7, ...retirement,
+    }] }) }) }) });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.resolveLoginIdentity).not.toHaveBeenCalled();
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(mocks.recordAuthEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
+      action: "auth.work_email_code_verified", outcome: "denied", reason: "retired",
+    }));
+  });
+  it("refuses an alias owned by a different canonical account without issuing a mismatched credential", async () => {
+    mocks.getDb.mockResolvedValue({ select: () => ({ from: () => ({ where: () => ({ limit: async () => [{
+      openId: "a".repeat(64), canonicalPersonId: 3, canonicalUserId: 99, retiredAt: null, retiredEmploymentVersion: null, retirementReason: null,
+    }] }) }) }) });
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+  it("refuses a retired work credential neutrally without mutating the account or issuing a session", async () => {
+    mocks.resolveLoginIdentity.mockRejectedValue(new Error("ACCOUNT_NOT_ACTIVE"));
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+  });
+  it("refuses an alias collision or recycled inbox neutrally with the same answer", async () => {
+    mocks.resolveLoginIdentity.mockRejectedValue(new Error("IDENTITY_REVIEW_REQUIRED"));
+    const response = await request(app()).post("/api/auth/otp/verify").send({ email: "employee@acme.com", code: "123456" });
+    expect(response.status).toBe(403); expect(response.body).toEqual({ error: "We could not complete sign-in." });
+    expect(mocks.saveVerifiedWorkEmail).not.toHaveBeenCalled(); expect(mocks.createSessionToken).not.toHaveBeenCalled();
+    expect(response.headers["set-cookie"]).toBeUndefined();
+    expect(mocks.recordAuthEvent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({ action: "auth.work_email_code_verified", outcome: "denied", reason: "account_review" }));
   });
   it("fails closed if suspension or session revocation races issuance", async () => {
     const existing = { id: 7, openId: "workemail_employee@acme.com", name: "Employee", role: "user", suspended: false };
@@ -199,5 +263,64 @@ describe("referrer code limits per real visitor (P0-email-code-server)", () => {
     expect(response.status).toBe(429);
     expect(response.headers["retry-after"]).toBe("600");
     expect(response.body).toEqual({ error: "Too many tries. Try again later.", retryAfterSeconds: 600, lockedUntil: lockedUntil.toISOString() });
+  });
+});
+
+// D-057 step 5: a proved work-email alias attaches to the existing canonical person, the code session is minted
+// for that account, and the retired credential is refused neutrally. This drives the route against the real resolver.
+describe("referrer OTP with the real identity resolver (in-memory fixture)", () => {
+  const full = (table: MySqlTable, values: Row): Row => ({
+    ...Object.fromEntries(Object.keys(getTableColumns(table)).map(key => [key, null])), ...values,
+  });
+  const now = new Date("2026-12-17T00:00:00.000Z");
+  const email = "employee@newco.test";
+  const seedWith = (aliases: Row[] = []): Seed => [
+    [canonicalPeople, [full(canonicalPeople, { id: 3, normalizedVerifiedEmail: "person@example.test", suspended: false, reviewReason: null, sessionsValidAfter: now })]],
+    [users, [full(users, { id: 9, canonicalPersonId: 3, openId: "workos_user_personal", email: "person@example.test", role: "user", suspended: false, sessionsValidAfter: now })]],
+    [identityEmailOwners, [full(identityEmailOwners, { normalizedVerifiedEmail: email, canonicalPersonId: 3, canonicalUserId: 9, createdAt: now })]],
+    [verifiedLoginAliases, aliases],
+    [identityLinkAudits, []],
+  ];
+  it("attaches the newly proved work-email alias to the canonical person, mints its account session, and refuses the retired credential", async () => {
+    vi.resetModules();
+    mocks.verifyCode.mockReset().mockResolvedValue(true);
+    checkFromVerify();
+    mocks.recordAuthEvent.mockReset();
+    mocks.createSessionToken.mockReset().mockResolvedValue("signed-session");
+    const fixture = createInMemoryDrizzle(seedWith());
+    vi.doMock("drizzle-orm/mysql2", () => ({ drizzle: () => fixture.db }));
+    vi.doMock("mysql2/promise", () => ({ createPool: async () => ({}) }));
+    vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
+    vi.doUnmock("../db");
+    try {
+      const { registerReferrerOtpLoginRoutes: registerReal } = await import("./otpLogin");
+      const realApp = express(); realApp.use(express.json()); registerReal(realApp);
+      const response = await request(realApp).post("/api/auth/otp/verify").send({ email, code: "123456" });
+      expect(response.status).toBe(200);
+      expect(mocks.createSessionToken).toHaveBeenCalledExactlyOnceWith("workos_user_personal", expect.objectContaining({
+        amr: "work_email_otp", credentialOpenId: `workemail_${email}`,
+      }));
+      expect(fixture.rows(users)).toHaveLength(1);
+      expect(fixture.rows(verifiedLoginAliases)).toContainEqual(expect.objectContaining({
+        provider: "work_email_otp", subject: email, canonicalPersonId: 3, canonicalUserId: 9,
+      }));
+      expect(fixture.rows(identityLinkAudits)).toContainEqual(expect.objectContaining({
+        canonicalUserId: 9, provider: "work_email_otp", action: "verified_alias_linked",
+      }));
+
+      mocks.createSessionToken.mockClear();
+      fixture.reset(seedWith([full(verifiedLoginAliases, {
+        id: 51, provider: "work_email_otp", subject: email, openId: "a".repeat(64), canonicalPersonId: 3, canonicalUserId: 9,
+        normalizedVerifiedEmail: email, verifiedAt: now, createdAt: now, retiredAt: now, retiredEmploymentVersion: 1, retirementReason: "moved",
+      })]));
+      const retired = await request(realApp).post("/api/auth/otp/verify").send({ email, code: "123456" });
+      expect(retired.status).toBe(403); expect(retired.body).toEqual({ error: "We could not complete sign-in." });
+      expect(mocks.createSessionToken).not.toHaveBeenCalled();
+      expect(fixture.rows(users)).toHaveLength(1);
+    } finally {
+      vi.unstubAllEnvs();
+      vi.doUnmock("drizzle-orm/mysql2");
+      vi.doUnmock("mysql2/promise");
+    }
   });
 });
