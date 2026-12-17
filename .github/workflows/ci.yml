@@ -44,6 +44,36 @@ concurrency:
 # `needs:` is the non-required release-capture job waiting on its planner
 # (GATE-release-captures, at the end of this file); no required job reads either.
 jobs:
+  # PROCESS-queue-gate-named (D-166): the queue gate gets its own check name. It used to fail
+  # inside the required `typecheck` job, so a branch named outside the accepted patterns read as
+  # a code failure and cost a full CI cycle to diagnose. `check` needs this job, so a naming
+  # failure shows here and skips typecheck instead of failing it.
+  queue-gate:
+    name: queue gate (branch naming, D-166)
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Queue gate (branch naming, D-166)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          echo "Accepted branch shapes:"
+          echo "  agent/queue/<row>          a row in docs/plans/assignments.json whose branch is this exact name"
+          echo "  agent/bug/<issue>-<slug>   an open issue labelled bug + automated (or ux-gap), slug from its title,"
+          echo "                             and the pull request body carrying Refs #<issue> with no closing keyword"
+          echo "  docs-only branches         every changed path under docs/ or a top-level .md"
+          echo "  dependabot/*               or a pull request carrying the owner-direct label (the owner applies it)"
+          node scripts/queue-gate.mjs
+
   check:
     name: typecheck
     runs-on: ubuntu-latest
@@ -304,6 +334,10 @@ jobs:
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+      # Issue #2823: vite.typeahead-flag.ts turns the company typeahead (and its place field) on only when
+      # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
+      # different /explore than main and production, so a phone layout that fails on main passed every PR.
+      VITE_COMPANY_TYPEAHEAD: "true"
     steps:
       - uses: actions/checkout@v4
         with:

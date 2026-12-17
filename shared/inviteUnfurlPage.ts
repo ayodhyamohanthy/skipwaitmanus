@@ -71,8 +71,10 @@ export function createInviteUnfurlPage(kind: InviteUnfurlKind, options: { enable
         if (clientIp) headers.set("x-forwarded-for", clientIp);
         const signal = controller.signal;
         const [metadataResponse, shellResponse] = await Promise.all([
-          API.fetch(url.href, { headers, signal, credentials: "omit", redirect: "error", cache: "no-store" }),
-          ASSETS.fetch(new URL("/app-shell", context.request.url), { signal, redirect: "error" }),
+          // Match the working /explore Pages client: a service-binding fetch takes headers and the abort
+          // signal only (the extra redirect/cache/credentials modes made the live edge fall back always).
+          API.fetch(url.href, { headers, signal }),
+          ASSETS.fetch(new URL("/app-shell", context.request.url), { signal }),
         ]);
         const metadata = await readMetadata(metadataResponse);
         if (!metadata || !shellResponse.ok) return null;

@@ -4,6 +4,7 @@
 // ALERTS_DIGEST_ENABLED is false. The bearer unsubscribe token authorizes only an
 // idempotent opt-out, never login or another account action.
 import type { Express, Request, RequestHandler, Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import {
   ALERTS_DIGEST_ENABLED, SEEKER_ALERT_UNSUBSCRIBE_PATH, SEEKER_JOB_ALERTS_PATH,
   savedJobAlertDeleteResponseSchema, savedJobAlertInputSchema, savedJobAlertListResponseSchema,
@@ -23,49 +24,17 @@ const UNSUBSCRIBE_ROUTE = new RegExp(`^${SEEKER_ALERT_UNSUBSCRIBE_PATH.replace(/
 const OFFLINE_ERROR = "Saved job alerts are not available.";
 const DELETE_PATH_SUFFIX = "/:id";
 export const UNSUBSCRIBE_RATE_LIMIT_PER_MINUTE = 60;
-export const UNSUBSCRIBE_RATE_LIMIT_MAX_ENTRIES = 5_000;
 
-export type SeekerJobAlertsRateLimiter = {
-  check(ip: string): { allowed: boolean; retryAfterSeconds?: number };
-};
-
-/** Bounded transient per-IP rail for the unauthenticated unsubscribe route: 60/minute, 5,000 clients, no stored IP. */
-export function createSeekerJobAlertsRateLimiter(options: {
-  limit?: number; windowMs?: number; maxEntries?: number; now?: () => number;
-} = {}): SeekerJobAlertsRateLimiter {
-  const limit = options.limit ?? UNSUBSCRIBE_RATE_LIMIT_PER_MINUTE;
-  const windowMs = options.windowMs ?? 60_000;
-  const maxEntries = options.maxEntries ?? UNSUBSCRIBE_RATE_LIMIT_MAX_ENTRIES;
-  const now = options.now ?? Date.now;
-  const hits = new Map<string, { start: number; count: number }>();
-  let calls = 0;
-  return {
-    check(ip) {
-      const at = now();
-      if (++calls % 100 === 0 || hits.size >= maxEntries) {
-        hits.forEach((hit, key) => { if (at - hit.start >= windowMs) hits.delete(key); });
-        while (hits.size > maxEntries) {
-          const oldest = hits.keys().next().value;
-          if (oldest === undefined) break;
-          hits.delete(oldest);
-        }
-      }
-      const key = ip.trim() || "unidentified";
-      const hit = hits.get(key);
-      if (hit && at - hit.start < windowMs && hit.count >= limit) {
-        return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((hit.start + windowMs - at) / 1_000)) };
-      }
-      if (!hit && hits.size >= maxEntries) {
-        return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil(windowMs / 1_000)) };
-      }
-      hits.set(key, !hit || at - hit.start >= windowMs ? { start: at, count: 1 } : { ...hit, count: hit.count + 1 });
-      return { allowed: true };
-    },
-  };
-}
-
-function ipOf(req: Request): string {
-  return req.ip || req.socket?.remoteAddress || "unidentified";
+/** The 429 answer express-rate-limit uses for the unauthenticated unsubscribe route; token headers never leak. */
+export function unsubscribeRateLimitedResponse(req: Request, res: Response): void {
+  tokenHeaders(res);
+  res.set("Retry-After", "60");
+  if (req.method === "GET") {
+    res.status(429).type("html").send(unsubscribePage("Too many requests", "Too many requests.",
+      "Wait a moment, then try this unsubscribe link again."));
+    return;
+  }
+  res.status(429).json({ error: "Too many requests. Try again in a moment." });
 }
 
 function privateNoStore(res: Response): void {
@@ -125,7 +94,7 @@ export type SeekerJobAlertsRouteDeps = {
   secret?: () => string;
   now?: () => number;
   recordActivity?: (input: SeekerJobAlertsActivity) => Promise<void>;
-  rateLimiter?: SeekerJobAlertsRateLimiter;
+  rateLimitMiddleware?: RequestHandler;
 };
 
 function parseSearchId(raw: unknown): number | undefined {
@@ -138,7 +107,13 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
   const storeOf = async (): Promise<SeekerJobAlertsStore> => (deps.store ? await deps.store() : await getSeekerJobAlertsStore());
   const secretOf = deps.secret ?? (() => process.env.JWT_SECRET ?? "");
   const nowOf = deps.now ?? Date.now;
-  const limiter = deps.rateLimiter ?? createSeekerJobAlertsRateLimiter();
+  const limiter = deps.rateLimitMiddleware ?? rateLimit({
+    windowMs: 60_000,
+    limit: UNSUBSCRIBE_RATE_LIMIT_PER_MINUTE,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (req: Request, res: Response) => unsubscribeRateLimitedResponse(req, res),
+  });
   const record = (input: SeekerJobAlertsActivity) => { void deps.recordActivity?.(input)?.catch?.(() => undefined); };
 
   function unavailable(res: Response, error: unknown, route: string, fallback: string): Response {
@@ -256,25 +231,8 @@ export function registerSeekerJobAlertsRoutes(app: Express, deps: SeekerJobAlert
     return res.status(200).json({ unsubscribed: true });
   }
 
-  app.get(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => {
-    tokenHeaders(res);
-    const limit = limiter.check(ipOf(req));
-    if (!limit.allowed) {
-      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
-      return res.status(429).type("html").send(unsubscribePage("Too many requests", "Too many requests.",
-        "Wait a moment, then try this unsubscribe link again."));
-    }
-    return handleUnsubscribe(req, res, "GET");
-  });
-  app.post(SEEKER_ALERT_UNSUBSCRIBE_PATH, (req, res) => {
-    tokenHeaders(res);
-    const limit = limiter.check(ipOf(req));
-    if (!limit.allowed) {
-      res.set("Retry-After", String(limit.retryAfterSeconds ?? 60));
-      return res.status(429).json({ error: "Too many requests. Try again in a moment." });
-    }
-    return handleUnsubscribe(req, res, "POST");
-  });
+  app.get(SEEKER_ALERT_UNSUBSCRIBE_PATH, limiter, (req, res) => handleUnsubscribe(req, res, "GET"));
+  app.post(SEEKER_ALERT_UNSUBSCRIBE_PATH, limiter, (req, res) => handleUnsubscribe(req, res, "POST"));
 }
 
 /** Whether a path belongs to the saved job alert route family (kept beside the parser for tests). */
