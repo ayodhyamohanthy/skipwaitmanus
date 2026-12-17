@@ -29,7 +29,7 @@ async function isolatedDatabase(run: (db: Connection) => Promise<void>) {
     created = true;
     db = await mysql.createConnection({ ...options, database });
     await db.query("SET SESSION sql_mode='STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION'");
-    await db.query("CREATE TABLE canonicalPeople (id INT NOT NULL PRIMARY KEY, preserved INT NOT NULL) ENGINE=InnoDB");
+    await db.query("CREATE TABLE canonicalPeople (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, preserved INT NOT NULL) ENGINE=InnoDB");
     await db.query("INSERT INTO canonicalPeople VALUES (1,11),(2,22),(3,33)");
     await run(db);
   } finally {
