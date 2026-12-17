@@ -2,6 +2,11 @@
 // from WorkOS for the WorkOS user ids linked to the caller's account. Nothing is stored here, and no raw IP or
 // precise location is returned. Every id the client sends is checked against the caller's own list first.
 import type { Express, Request, Response } from "express";
+import { and, eq, inArray, isNull, ne } from "drizzle-orm";
+import { users, webPushDeliveries, webPushSubscriptions } from "../drizzle/schema";
+import { MAX_PUSH_GENERATION } from "../shared/pushNotifications";
+import { getDb } from "./db";
+import { sessionChainIdFromSessionKey, withPushRecipientGate } from "./pushNotificationStore";
 
 export type HostedSession = { id: string; status?: string; userAgent?: string | null; createdAt?: string | null; updatedAt?: string | null; expiresAt?: string | null };
 export type SessionsApi = {
@@ -33,15 +38,52 @@ export async function listOwnSessions(api: SessionsApi, workosUserIds: readonly 
 }
 
 export type AccountSessionDeps = {
-  resolveIdentity: (req: Request) => Promise<{ account: { id: number } } | undefined>;
+  resolveIdentity: (req: Request) => Promise<{ account: { id: number }; sessionKey?: string } | undefined>;
   listWorkosSubjects: (userId: number) => Promise<string[]>;
   api: () => SessionsApi | undefined;
   currentSessionId: (req: Request) => Promise<string | null>;
   record?: (input: { actorUserId: number; action: string; outcome: "success" | "denied" | "failure"; resourceType: string; metadata?: Record<string, unknown> }) => void;
+  /** PUSH-integration: cancel push bindings of the other devices being signed out (never the current chain). */
+  revokePushForOtherSessions?: (input: { actorUserId: number; keepSessionChainId?: string }) => Promise<void>;
 };
 
 const UNAVAILABLE = "Session management is unavailable right now";
 export const LAG_NOTE = "A device you sign out may stay signed in for up to 30 minutes.";
+
+/** Revokes every active push binding of the person except the calling device's chain, under the recipient gate. */
+export async function revokeOtherDevicePushBindings(input: { actorUserId: number; keepSessionChainId?: string }): Promise<void> {
+  const keepSessionChainId = input.keepSessionChainId;
+  if (!keepSessionChainId) return;
+  const db = await getDb(); if (!db) return;
+  const user = (await db.select({ canonicalPersonId: users.canonicalPersonId }).from(users).where(eq(users.id, input.actorUserId)).limit(1))[0];
+  const canonicalPersonId = user?.canonicalPersonId;
+  if (!canonicalPersonId) return;
+  const now = new Date();
+  await db.transaction(async tx => withPushRecipientGate(tx as never, [canonicalPersonId], async () => {
+    const rows = await tx.select({ id: webPushSubscriptions.id, generation: webPushSubscriptions.generation })
+      .from(webPushSubscriptions).where(and(
+        eq(webPushSubscriptions.canonicalPersonId, canonicalPersonId),
+        eq(webPushSubscriptions.state, "active"),
+        ne(webPushSubscriptions.sessionChainId, keepSessionChainId),
+      )).for("update");
+    for (const row of rows) {
+      if (row.generation >= MAX_PUSH_GENERATION) continue;
+      await tx.update(webPushSubscriptions).set({
+        state: "revoked", generation: row.generation + 1, encryptedEndpointEnvelope: null,
+        encryptionKeyFingerprint: null, updatedAt: now,
+      }).where(and(eq(webPushSubscriptions.id, row.id), eq(webPushSubscriptions.generation, row.generation)));
+    }
+    if (rows.length) {
+      await tx.update(webPushDeliveries).set({
+        state: "suppressed", terminalAt: now, leaseId: null, leaseExpiresAt: null, providerOutcome: null, updatedAt: now,
+      }).where(and(
+        inArray(webPushDeliveries.subscriptionId, rows.map(row => row.id)),
+        inArray(webPushDeliveries.state, ["pending", "leased"]),
+        isNull(webPushDeliveries.submissionAt),
+      ));
+    }
+  }, now));
+}
 
 export function registerAccountSessionRoutes(app: Express, deps: AccountSessionDeps) {
   async function context(req: Request, res: Response) {
@@ -84,6 +126,9 @@ export function registerAccountSessionRoutes(app: Express, deps: AccountSessionD
       const sessions = await listOwnSessions(ctx.api, ctx.userIds, ctx.currentSid);
       // Without a known current session we cannot tell which one to keep, so we revoke nothing.
       if (!ctx.currentSid || !sessions.some(row => row.current)) return res.status(409).json({ error: "We could not tell which device you are on, so nothing was signed out. Sign in again and retry." });
+      // PUSH-integration: stop notifications on the devices being signed out, keeping this device's chain.
+      const revokePush = deps.revokePushForOtherSessions ?? revokeOtherDevicePushBindings;
+      await revokePush({ actorUserId: ctx.identity.account.id, keepSessionChainId: sessionChainIdFromSessionKey(ctx.identity.sessionKey) });
       let revoked = 0; let failed = 0;
       for (const row of sessions) {
         if (row.current) continue;
