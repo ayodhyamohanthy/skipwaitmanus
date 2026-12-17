@@ -64,12 +64,14 @@ for (const [width, height] of [[320, 568], [360, 640], [390, 664], [1280, 800]])
         return json(url.searchParams.get("batch") === "1" ? replies : replies[0]);
       }
       if (url.pathname === "/api/auth/device-auto-prompt/availability") return json({ enabled: false });
+      // Released D-408: the signed-out referrer dialog probes its public passkey availability.
+      if (url.pathname === "/api/auth/passkey/referrer/availability") return json({ enabled: false });
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });
     await page.goto(`${ORIGIN}/referrer`);
     const main = page.locator("main[data-skipwait-screen]");
-    await expect(main.getByRole("heading", { name: "Open doors. On your terms." })).toBeVisible();
+    await expect(main.getByRole("heading", { name: "Getting referral requests in your DMs? Send them your SkipWait link.", exact: true })).toBeVisible();
     const dialog = page.getByRole("dialog");
     const signInHeading = dialog.getByRole("heading", { name: "Sign in with your work email.", exact: true });
     await expect(signInHeading).toBeVisible();
