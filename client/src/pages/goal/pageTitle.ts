@@ -15,6 +15,7 @@ export const GOAL_PAGE_TITLES = {
   adminFeedback: "Feedback",
   adminFlowHealth: "Flow health",
   adminMoneyCheck: "Money check",
+  adminOpenReferrals: "Open to referrals",
   adminOverview: "Admin overview",
   adminPartners: "Admin partners",
   adminPayments: "Payments review",

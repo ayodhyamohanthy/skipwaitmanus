@@ -39,6 +39,7 @@ const privateSource = readFileSync(new URL("./privateReferralRoutes.ts", import.
 const profileSource = readFileSync(new URL("./profileRoutes.ts", import.meta.url), "utf8");
 const askInviteSource = readFileSync(new URL("./askInviteRoutes.ts", import.meta.url), "utf8");
 const requestShareSource = readFileSync(new URL("./requestShareRoutes.ts", import.meta.url), "utf8");
+const outcomeSource = readFileSync(new URL("./referralOutcomeRoutes.ts", import.meta.url), "utf8");
 const indexSource = readFileSync(new URL("./_core/index.ts", import.meta.url), "utf8");
 
 describe("referrer action route list (§4.4 pin)", () => {
@@ -46,6 +47,17 @@ describe("referrer action route list (§4.4 pin)", () => {
     expect(unlistedReferrerRoutes(privateSource)).toEqual([]);
     expect(unlistedReferrerRoutes(profileSource)).toEqual([]);
     expect(unlistedReferrerRoutes(requestShareSource)).toEqual([]);
+    expect(unlistedReferrerRoutes(outcomeSource)).toEqual([]);
+  });
+
+  it("keeps the outcome routes off the blanket referrer gate: proof is actor-specific so seekers keep their path", () => {
+    expect(routesOf(outcomeSource).map(route => `${route.method} ${route.path}`)).toEqual(expect.arrayContaining([
+      "get /api/company-referrals/:id/outcomes",
+      "put /api/company-referrals/:id/outcomes",
+      "get /api/companies/:slug/outcomes",
+    ]));
+    expect(REFERRER_ACTION_ROUTES.some(route => route.path.includes("/outcomes"))).toBe(false);
+    expect(REFERRER_GATE_ALLOWLIST.some(route => route.path.includes("/outcomes"))).toBe(false);
   });
 
   it("fails for a new referrer route that is on neither list", () => {
