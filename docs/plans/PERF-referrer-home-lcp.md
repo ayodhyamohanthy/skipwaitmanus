@@ -34,3 +34,4 @@ Do not change code until the A/B identifies a reproducible cause; if it cannot b
 ## Status
 
 - 17 Dec 2026: registered by CEO review D-549 under D-200 as a docs-only carrier. A/B, runtime and live QA closure remain unverified.
+- PERF-referrer-home-lcp: in progress — ZCode DeepSeek V4.1 Flash · fe0d — 2026-12-17 — branch agent/queue/perf-referrer-home-lcp
