@@ -2200,7 +2200,13 @@
         "client/src/components/auth/DeviceAutoPrompt.tsx",
         "client/src/components/auth/deviceAutoPrompt.test.tsx",
         "client/src/pages/goal/sign-in/",
-        "docs/BRIEF.md"
+        "docs/BRIEF.md",
+        "client/src/pages/referrerHome.test.tsx",
+        "client/src/pages/referrerSetup.test.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "client/src/components/referrerPrivacyCopy.test.tsx",
+        "client/src/pages/referrerHomeGoal.test.tsx",
+        "e2e/referrer-width.e2e.ts"
       ],
       "note": "D-475 (5). Flips REFERRER_PASSKEY_SIGNIN_ENABLED = true after full referrer passkey routes/UI land, proving work-email-OTP-only enrollment, 30-day freshness gate and loginRule.test.tsx pins. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-495: freshness follows D-494 (30-day window renewed by the day-25 one-click confirm email, bounce = stale), not a code at sign-in; the post-sign-in biometric step is owned by AUTH-passkey-first. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-555 (Dec 17): the picker counted this row done after PR #2636 merged from its branch without the flip; REFERRER_PASSKEY_SIGNIN_ENABLED is still false on main. Fresh carrier: flip REFERRER_PASSKEY_SIGNIN_ENABLED = true after the work-email-OTP-only enrollment, 30-day freshness and loginRule pins proof; rollback false."
     },
@@ -20328,8 +20334,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/TOP-features.md",
-      "syncedTo": "D-539",
-      "status": "todo",
+      "syncedTo": "D-545",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "MATCH-best-bets",
       "title": "Your best referral bets: up to 10 open jobs you fit, ranked by fit then by a verified employee who can see a request now, from the profile you keep (D-456)",
@@ -20361,11 +20367,13 @@
         "docs/plans/assignments.json",
         "docs/DECISIONS.md",
         "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
         "docs/BRIEF.md",
+        "docs/plans/GOAL_UI_COVERAGE.md",
         "AGENTS.md",
         ".env.example"
       ],
-      "note": "D-475 (4) reopens this dark build under D-456; the D-461 go-live parking hold is superseded. BEST_BETS_ENABLED stays default-off as the shared source constant in shared/bestBets.ts, with no environment override. Saved-profile-only role/title, experience-band and location preferences; deterministic fit-first ranking with current capacity only as a tie-break, no resume/provider call or paid AI (D-031). One-line reason per bet; never implies a referral is likely. Metric: requests from best bets and their referral rate versus search. First integration-scope registration checked through D-478; runtime/local tests/required CI/canonical activation remain unverified/in progress. MATCH-best-bets-release retains its own flip gates. D-539 (Dec 17 2026): PR #2276 merged registration docs only; runtime files (shared/bestBets.ts, server/bestBets.ts, server/bestBetsStore.ts, server/bestBetsRoutes.ts, client/src/components/home/BestBets.tsx and their tests) and BEST_BETS_ENABLED are absent on main and every branch; row returned to todo on fresh carrier agent/queue/match-best-bets-complete; build the runtime, tests, route mount, UI mounts and captures before MATCH-best-bets-release."
+      "note": "D-456/D-475 (4), D-539 carrier recovery. Done (Claude Sonnet 4.5 · b607, Dec 17, agent/queue/match-best-bets-complete): dark build behind BEST_BETS_ENABLED=false (shared source constant, no env override): shared contract/ranking, MySQL store, private GET /api/best-bets mounted in server/_core/index.ts (404 before identity while off), home (/explore) and /jobs UI mounts, focused 6 files/33 tests and boundary 76 tests, pnpm check, token audit, migration lint, deploy triggers and build pass. Metric: requests from best bets and their referral rate versus search. Required CI and MATCH-best-bets-release (flip, 1280/390/320 captures, zero-profile check, 24 h Sentry watch) remain."
     },
     {
       "id": "MATCH-best-bets-release",
@@ -23879,9 +23887,17 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/STICKY-homes.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "functions/_middleware.ts",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "server/seekerJobAlertsSweep.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed)."
+      "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed). D-552 takeover 2026-12-18: build implemented (server route+mount, /radar goal page, shell nav/More, title, middleware, digest link); captures and live check remain."
     },
     {
       "row": "ROADMAP",
