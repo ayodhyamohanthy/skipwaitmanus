@@ -94,6 +94,9 @@ MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 // AUDIT-appeal-path (D-490 B9): the single-use notice appeal page, new and goal-native (GoalButton, GoalNextStep,
 // GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
 MOVED_SURFACES.add("pages/Appeal.tsx");
+// OPEN-seeker-optin (D-425, D-471): anonymous ceiling preview and explicit opt-in, new and goal-native,
+// mounted only by the moved composer sent state and the goal settings PrivacySection; switch off.
+MOVED_SURFACES.add("components/requests/OpenToReferralsPrompt.tsx");
 // SEO-company-web: new goal-native company SEO doors and loading fallback, mounted by the lazy company routes.
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
