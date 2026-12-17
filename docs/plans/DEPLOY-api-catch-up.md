@@ -131,4 +131,4 @@ real catch-up run on `main` is linked here; until then it is unverified.
 
 ## Status
 
-- DEPLOY-api-catch-up: registered (D-541), 2026-12-17; todo.
+- DEPLOY-api-catch-up: in progress — Claude Code · db76 — 2026-12-17 — branch agent/queue/deploy-api-catch-up
