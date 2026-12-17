@@ -728,7 +728,7 @@ switch stays false.
 
 ## Browser push integration (D-427/D-435)
 
-`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web, PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
+`PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web is built (Settings device row and quiet hours, D-489 success-moment offer that never stacks or prompts on a first visit, zero-body `/sw.js` safe preview with fixed same-origin click destinations, central sign-out detach); PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.
 
 ## ATS receipt proof (D-179/D-475)
 
