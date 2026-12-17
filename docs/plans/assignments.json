@@ -21393,7 +21393,9 @@
         "e2e/referral-circles.e2e.ts",
         "docs/DECISIONS.md",
         "client/src/pages/explore/askDrawer.reasonsCoach.test.tsx",
-        "client/src/pages/explore/companyJobs.test.tsx"
+        "client/src/pages/explore/companyJobs.test.tsx",
+        "e2e/company-jobs.e2e.ts",
+        "e2e/reasons-coach.e2e.ts"
       ],
       "note": "D-476 (2)(c). Flips REFERRAL_CIRCLES_ENABLED = true after composed privacy & cross-user tests, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
       "priority": "P1",

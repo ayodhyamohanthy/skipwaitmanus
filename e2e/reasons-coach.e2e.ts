@@ -133,6 +133,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     if (url.pathname === "/api/account/preferences") return json(200, { preferences: { timeZone: "UTC", dateFormat: "mdy", language: "en" } });
     if (url.pathname === "/api/auth/passkey/availability") return json(200, { available: false });
     if (url.pathname === "/api/auth/passkey/list") return json(200, { passkeys: [] });
+    // CIRCLE-release (D-565): the composer's circle coverage reads the seeker's circles; this seeker is in none.
+    if (url.pathname === "/api/circles" && method === "GET") return json(200, { circles: [] });
     state.unmocked.push(`${method} ${url.pathname}`);
     return json(404, { error: "Fixture route not provided" });
   });
