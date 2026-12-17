@@ -725,6 +725,23 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
+## Trusted Referral Circles API (D-476, CIRCLE-backend; off)
+
+`server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
+`POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
+`REFERRAL_CIRCLES_ENABLED = false` switch, after the early gate
+(`referralCirclesFeatureGateMiddleware` before the JSON parser) that answers 404 while off. Every
+response is `private, no-store`; POSTs require trusted same-origin and 60/min per-route limits. The
+actor's canonical person and invite digests come only from the server; invite codes are derived
+(HMAC-SHA256, never stored) and only their SHA-256 hex lives in `referralCircles`, so create/rotate
+replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
+and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
+own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
+email or resume identity appears in a circle response. The 0165 `referralCircles` and
+`referralCircleMembers` tables stay in Drizzle/schemaReconcile parity; privacy erasure removes the
+person's memberships and any circle they own. No money, priority, payout or automatic message;
+`CIRCLE-ui` and `CIRCLE-release` follow.
+
 ## Private referral outcomes API (D-426, OUTCOME-api; off)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
@@ -743,6 +760,10 @@ not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` w
 `Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
 and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
 switch stays false.
+
+## Resume suggestions (D-475; on since AUTOFILL-release)
+
+`RESUME_AUTOFILL_ENABLED = true` in `shared/resumeAutofill.ts` (released by `AUTOFILL-release`, D-475 and D-497; setting it back to `false` is the rollback). `POST /api/profile/resume-autofill` stays same-origin authenticated owner-only (`private, no-store`): the owner's own uploaded PDF (5 MiB, 10 pages, 100,000 extracted characters) goes through the durable 20/user/UTC-hour admission and a contained bounded parser to conservative editable suggestions only — no raw-text response, model call, profile/referral write or migration, and off answers 404 before identity, body or file work. The panel (`client/src/components/onboarding/ResumeAutofillBanner.tsx`) appears after a PDF upload on `/onboarding` and `/ask`; nothing is saved until the seeker clicks `Use suggestions`, and `Not now` / `Dismiss` hides it while manual entry stays unchanged. Proof: `design/goal-ui/captures/resume-autofill/` (real 1280/390/320 upload -> suggestions -> apply -> dismiss) and the switch-pin and explicit-false rollback tests.
 
 ## Browser push integration (D-427/D-435)
 
