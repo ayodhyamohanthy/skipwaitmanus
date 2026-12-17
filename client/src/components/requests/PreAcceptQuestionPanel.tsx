@@ -46,8 +46,8 @@ export function preAcceptQuestionReplyPath(requestId: number): string {
 type GetToken = () => Promise<string | null | undefined>;
 type ApiResult<T> = { ok: true; value: T } | { ok: false; code: PreAcceptQuestionErrorCode };
 
-const UNAVAILABLE_CODES: ReadonlySet<PreAcceptQuestionErrorCode> = new Set(["not_available_yet", "not_found", "claim_changed", "claim_ended"]);
-const REFRESH_CODES: ReadonlySet<PreAcceptQuestionErrorCode> = new Set(["question_already_sent", "reply_already_sent", "claim_changed", "claim_ended", "not_found"]);
+const UNAVAILABLE_CODES: ReadonlySet<PreAcceptQuestionErrorCode> = new Set<PreAcceptQuestionErrorCode>(["not_available_yet", "not_found", "claim_changed", "claim_ended"]);
+const REFRESH_CODES: ReadonlySet<PreAcceptQuestionErrorCode> = new Set<PreAcceptQuestionErrorCode>(["question_already_sent", "reply_already_sent", "claim_changed", "claim_ended", "not_found"]);
 const WARNING_LABELS: Record<PreAcceptQuestionContactWarning, string> = { email: "an email address", phone: "a phone number", url: "a link" };
 
 async function apiRequest<T>(url: string, init: RequestInit, getToken: GetToken, parse: (payload: Record<string, unknown>) => T | null): Promise<ApiResult<T>> {
@@ -100,7 +100,7 @@ export function preAcceptQuestionContactWarningText(warnings: readonly PreAccept
   if (!labels.length) return null;
   const list = labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
   if (!list) return null;
-  return `This looks like it includes ${list}. Remove it before sending so the exchange stays anonymous.`;
+  return `This looks like it includes ${list}. Remove it before sending.`;
 }
 
 function newIdempotencyKey(): string {
@@ -188,7 +188,7 @@ function ActivePreAcceptQuestionPanel({ requestId, viewer, className }: PreAccep
   const [reply, setReply] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const keys = useRef<{ ask: { text: string; key: string } | null; reply: { text: string; key: string } | null }>({ ask: null, reply: null });
+  const keys = useRef<{ ask: { scope: string; text: string; key: string } | null; reply: { scope: string; text: string; key: string } | null }>({ ask: null, reply: null });
   const mounted = useRef(true);
 
   useEffect(() => {
@@ -213,11 +213,12 @@ function ActivePreAcceptQuestionPanel({ requestId, viewer, className }: PreAccep
     return () => { cancelled = true; };
   }, [requestId, attempt]);
 
-  const keyFor = (kind: "ask" | "reply", text: string): string => {
+  // One key per operation target (claim or question) and body: retries replay, a new claim or text gets a new key.
+  const keyFor = (kind: "ask" | "reply", scope: string, text: string): string => {
     const current = keys.current[kind];
-    if (current && current.text === text) return current.key;
+    if (current && current.scope === scope && current.text === text) return current.key;
     const key = newIdempotencyKey();
-    keys.current[kind] = { text, key };
+    keys.current[kind] = { scope, text, key };
     return key;
   };
   const refresh = () => setAttempt(value => value + 1);
@@ -228,7 +229,7 @@ function ActivePreAcceptQuestionPanel({ requestId, viewer, className }: PreAccep
     const deadlineMs = Date.parse(replyDeadlineAt);
     if (!Number.isFinite(deadlineMs) || Date.now() >= deadlineMs) { setError(PRE_ACCEPT_QUESTION_ERRORS.claim_ended); return; }
     const text = question.trim();
-    const parsed = preAcceptQuestionAskSchema.safeParse({ claimEventId, idempotencyKey: keyFor("ask", text), question: text });
+    const parsed = preAcceptQuestionAskSchema.safeParse({ claimEventId, idempotencyKey: keyFor("ask", String(claimEventId), text), question: text });
     if (!parsed.success) { setError(PRE_ACCEPT_QUESTION_ERRORS.invalid_input); return; }
     setBusy(true); setError("");
     const result = await sendAsk(requestId, parsed.data, getTokenRef.current);
@@ -247,7 +248,7 @@ function ActivePreAcceptQuestionPanel({ requestId, viewer, className }: PreAccep
     const deadlineMs = Date.parse(replyDeadlineAt);
     if (!Number.isFinite(deadlineMs) || Date.now() >= deadlineMs) { setError(PRE_ACCEPT_QUESTION_ERRORS.claim_ended); return; }
     const text = reply.trim();
-    const parsed = preAcceptQuestionReplySchema.safeParse({ questionId, idempotencyKey: keyFor("reply", text), reply: text });
+    const parsed = preAcceptQuestionReplySchema.safeParse({ questionId, idempotencyKey: keyFor("reply", questionId, text), reply: text });
     if (!parsed.success) { setError(PRE_ACCEPT_QUESTION_ERRORS.invalid_input); return; }
     setBusy(true); setError("");
     const result = await sendReply(requestId, parsed.data, getTokenRef.current);
@@ -295,7 +296,7 @@ function ActivePreAcceptQuestionPanel({ requestId, viewer, className }: PreAccep
           <p role="status" className="mt-1 text-pretty text-g-meta text-g-ink-2">The review window has ended. Refresh to see the current request.</p>
         ) : !composerOpen ? (
           <>
-            <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Not sure about one fact before deciding? Ask one anonymous question. Your name stays hidden until you accept.</p>
+            <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Not sure about one fact before deciding? Ask one anonymous question. Your name stays hidden until you accept, and the review window does not change.</p>
             <PanelButton variant="outline" className="mt-2" onClick={() => { setError(""); setComposerOpen(true); }}>Ask one anonymous question</PanelButton>
           </>
         ) : (
