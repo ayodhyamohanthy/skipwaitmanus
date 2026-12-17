@@ -85,6 +85,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/share` | `pages/ShareHub` | `D-048-p3-seeker-small` | D-048-p3-seeker-small: todo |
 | `/share-target` | `pages/ShareTarget` | `MOBILE-device-native` | MOBILE-device-native: goal-native from the start (behind `MOBILE_DEVICE_NATIVE`, off) |
 | `/warm-paths` | `pages/goal/warm-paths/GoalWarmPaths` | `WARM-ui` | WARM-ui: goal-native from the start (released by `WARM-path-finder`; `WARM_PATH_FINDER_ENABLED = true`, `false` is the rollback; `assertGoalPage` in `warmPaths.test.tsx`) |
+| `/circles` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: goal-native from the start, behind `REFERRAL_CIRCLES_ENABLED = false` (rollback: keep false); `assertGoalPage` in `circlesGoal.test.tsx` |
+| `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
 | `/drive/:driveSlug` | `pages/goal/drives/GoalReferralDrive` | `DRIVE-ui` | DRIVE-ui: goal-native from the start, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
 | `/drives/new` | `pages/goal/drives/GoalCreateDrive` | `DRIVE-ui` | DRIVE-ui: goal-native referrer drive composer, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
 | `/inbox` | `pages/UnifiedInbox` | `D-048-p3-inbox` | D-048-p3-inbox: todo |
@@ -198,7 +200,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `SignedInHintSync.tsx` | app-wide, mounted once in `main.tsx` | `BUG-1989` | Renders nothing: keeps the device's signed-in mark (`lib/signedInHint.ts`) in step with the session so the landing snapshot may show early only on signed-out devices |
 | `auth/DeviceAutoPrompt.tsx` | app-wide, mounted once in `_core/auth.tsx` | `AUTH-device-auto-prompt` (D-510) | Renders no UI: browser-owned saved-account prompt on seeker surfaces only, behind `DEVICE_AUTO_PROMPT_ENABLED` (off); referrer surfaces never get Google One Tap or FedCM |
 | `opportunities/PostRulesGate.tsx` | `/wall` and the company door composer (RULES-ask, D-517) | `RULES-ask` | Goal-native from the start: ticks per `check` rule, fields per `ask` rule, cost line on the same step, Request disabled until every rule is answered, Report rules link; goal tokens only, no kit/ui |
-| `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (off until `AUTOFILL-release`): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
+| `onboarding/ResumeAutofillBanner.tsx` | `/onboarding` and `/ask` (after a PDF resume upload) | `AUTOFILL-ui` (D-475 (6)(b)) | New and goal-native, behind `RESUME_AUTOFILL_ENABLED` (on since `AUTOFILL-release`, D-497; rollback: false): clearly labelled one-tap editable suggestions from the uploaded PDF resume; nothing is saved until the seeker applies, and every filled field stays editable |
 
 ## 4. Single-page components move with their page's row
 Each listed component is redesigned by the row that owns its page (§2), in the same PR, one component per commit where the row is large. A component not listed here or in §3 must get an owner in this file before anyone edits it.
