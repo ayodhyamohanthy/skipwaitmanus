@@ -133,7 +133,8 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs[0].locations).toEqual(["United States", "San Francisco", "Bengaluru"]);
     expect(jobs[0].workMode).toBe("remote");
     expect(jobs[0].department).toBe("GTM");
-    expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/1password/febe5d7f-25c9-4d77-a184-0f99e748fe7f/application");
+    // Issue #3054 (D-562): the title opens the posting page with the full description, not the application form.
+    expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/1password/febe5d7f-25c9-4d77-a184-0f99e748fe7f");
     expect(jobs[0].snippet).toBe("1Password is growing. Build things with us.");
     expect(jobs[0].publishedAt).toBe("2026-10-29T16:56:07.691Z");
     // JOBS-search-scale: readers fill employment type from the posting's structured field; the strict API
@@ -171,6 +172,14 @@ describe("ashby job payload parsing (fixtures from real Ashby boards)", () => {
     expect(jobs[0].locations).toEqual(["London, UK"]);
     expect(jobs[0].snippet).toBe("Lead teams at scale.");
     expect(jobs[0].applyUrl).toBe("https://jobs.ashbyhq.com/openai/ashby-2");
+  });
+
+  it("falls back to the application form only when Ashby gives no posting page (issue #3054)", () => {
+    const [formOnly] = parseAshbyJobs({ jobs: [{
+      id: "form-only", title: "Engineer", jobUrl: null,
+      applyUrl: "https://jobs.ashbyhq.com/openai/form-only/application",
+    }] });
+    expect(formOnly.applyUrl).toBe("https://jobs.ashbyhq.com/openai/form-only/application");
   });
 
   it("handles null fields returned by real Ashby boards (OpenAI, Snowflake)", () => {
