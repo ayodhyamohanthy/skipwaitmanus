@@ -34,13 +34,16 @@ function renderReview(request: ClaimedCompanyRequest) {
 
 const base = { id: 901, targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", candidateName: null };
 const ACCESS_ENDED = "Resume access has ended. Message the Job Seeker in your private conversation if you still need it.";
+const FIT_PACKET = { requestId: 901, roleTitle: "Product Designer", companyDomain: "acme.com", verified: [], claimed: [], match: { state: "unknown", roleFunction: null, profileFunctions: [], label: "Not enough information to compare the field", detail: "The role or the seeker's stated profile does not name a field. SkipWait does not guess." }, noScoreNote: "No score, no ranking. SkipWait shows only what it checked and what the seeker stated." };
+const isFitPacket = (url: unknown) => String(url).endsWith("/fit-packet");
+const fitPacketResponse = () => new Response(JSON.stringify(FIT_PACKET), { status: 200, headers: { "Content-Type": "application/json" } });
 
 describe("legacy claimed review (/referrer?request=:id)", () => {
   it("before acceptance shows locked files as a count with no file name, link, preview or fetch, and still lets the referrer approve", () => {
-    const fetchDocument = vi.fn();
+    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
     vi.stubGlobal("fetch", fetchDocument);
     const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
-    expect(fetchDocument).not.toHaveBeenCalled();
+    expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
     expect(screen.getByText("Candidate is requesting your referral")).toBeTruthy();
     expect(screen.getByText("1 attached")).toBeTruthy();
     expect(screen.getByText("Resume ready after acceptance")).toBeTruthy();
@@ -72,10 +75,10 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   });
 
   it("offers a PDF in a new tab and preserves the download without fetching or framing it", () => {
-    const fetchDocument = vi.fn();
+    const fetchDocument = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("no", { status: 404 })));
     vi.stubGlobal("fetch", fetchDocument);
     renderReview({ ...base, candidateName: "Asha R.", attachments: [{ id: 31, fileName: "Resume.pdf", mimeType: "application/pdf", fileSize: 10, url: "/api/documents/31" }] });
-    expect(fetchDocument).not.toHaveBeenCalled();
+    expect(fetchDocument.mock.calls.some(call => String(call[0]).includes("/api/documents"))).toBe(false);
     expect(screen.getByText("Asha R. is requesting your referral")).toBeTruthy();
     expect(screen.getByText("Resume.pdf", { exact: true, selector: "p" })).toBeTruthy();
     expect(document.querySelector("iframe")).toBeNull();
@@ -98,7 +101,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
 
   it("fetches only the selected image and revokes the preview when access ends", async () => {
     const { create, revoke } = stubObjectUrls();
-    const fetchImage = vi.fn(async () => new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } }));
+    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response(new Uint8Array([1]), { headers: { "Content-Type": "image/png" } })));
     vi.stubGlobal("fetch", fetchImage);
     const { changeRequest } = renderReview(imageRequest);
     expect((await screen.findByRole("img", { name: "Preview of Resume.png" })).getAttribute("src")).toBe("blob:local-preview");
@@ -113,12 +116,13 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
   it("cancels a pending preview and never creates an object URL after the review changes", async () => {
     const { create } = stubObjectUrls();
     let complete: (response: Response) => void = () => { throw new Error("Fetch did not start"); };
-    const fetchImage = vi.fn((_url: string, _options: RequestInit) => new Promise<Response>(resolve => { complete = resolve; }));
+    const fetchImage = vi.fn((url: string, _options: RequestInit) => (isFitPacket(url) ? Promise.resolve(fitPacketResponse()) : new Promise<Response>(resolve => { complete = resolve; })));
     vi.stubGlobal("fetch", fetchImage);
     const { changeRequest } = renderReview(imageRequest);
     await screen.findByText("Loading preview…");
     await act(async () => { await Promise.resolve(); });
-    const signal = fetchImage.mock.calls[0]?.[1].signal;
+    const documentCall = fetchImage.mock.calls.find(call => String(call[0]).includes("/api/documents/32"));
+    const signal = documentCall?.[1].signal;
     expect(signal?.aborted).toBe(false);
     changeRequest({ ...base, id: 902, attachments: [] });
     expect(signal?.aborted).toBe(true);
@@ -128,7 +132,7 @@ describe("legacy claimed review (/referrer?request=:id)", () => {
 
   it("does not display unexpected file content and keeps a retry and download", async () => {
     const { create } = stubObjectUrls();
-    const fetchImage = vi.fn(async () => new Response("Not an image", { headers: { "Content-Type": "text/plain" } }));
+    const fetchImage = vi.fn(async (url: string) => (isFitPacket(url) ? fitPacketResponse() : new Response("Not an image", { headers: { "Content-Type": "text/plain" } })));
     vi.stubGlobal("fetch", fetchImage);
     renderReview(imageRequest);
     expect((await screen.findByRole("alert")).textContent).toContain("Could not load the preview");
