@@ -13,6 +13,7 @@ import { JOB_FUNCTIONS } from "@shared/jobFunctions";
 import { JOB_LEVEL_LABELS } from "@shared/jobLevel";
 
 export const WORK_MODE_LABELS = { onsite: "On-site", hybrid: "Hybrid", remote: "Remote", unknown: "Work mode not specified" } as const;
+export const EMPLOYMENT_TYPE_LABELS = { full_time: "Full-time", part_time: "Part-time", contract: "Contract", temporary: "Temporary", internship: "Internship" } as const;
 const POSTED_LABELS = { day: "Past 1 day", week: "Past 7 days", month: "Past 30 days" } as const;
 const SORT_LABELS = { newest: "Newest", relevant: "Most relevant" } as const;
 type Choices = Readonly<Record<string, string>>;
@@ -33,6 +34,21 @@ function FacetSelect({ label, value, choices, counts, includeAny = true, onChang
         {includeAny ? <option value="">Any {label.toLowerCase()}</option> : null}
         {keys.map(key => <option key={key} value={key} className="font-g-mono">{choices[key] ?? key}{counts ? ` (${counts[key] ?? 0})` : ""}</option>)}
       </select>
+    </div>
+  );
+}
+
+function CheckboxFilter({ label, checked, count, onChange }: {
+  label: string; checked: boolean; count?: number; onChange(next: boolean): void;
+}) {
+  // A boolean facet (JOBS-filters-more): its disjunctive count is shown next to the label, never hidden.
+  return (
+    <div className="min-w-0 gdesk:pt-6">
+      <label className="flex h-11 min-w-0 max-w-full cursor-pointer items-center gap-2 rounded-g-control border border-g-control-edge bg-g-surface px-2 text-g-meta text-g-ink max-gdesk:h-12">
+        <input type="checkbox" checked={checked} onChange={event => onChange(event.target.checked)} className="size-4 shrink-0 accent-g-ink" />
+        <span className="truncate">{label}</span>
+        {count !== undefined ? <span aria-hidden="true" className="ml-auto shrink-0 font-g-mono text-g-ink-2">(<GoalNum>{count}</GoalNum>)</span> : null}
+      </label>
     </div>
   );
 }
@@ -171,10 +187,17 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
   const [query, setQuery] = useState(filters.q);
   const [open, setOpen] = useState(false);
   useEffect(() => { setQuery(filters.q); }, [filters.q]);
-  const update = (key: "location" | "workMode" | "level" | "function" | "posted" | "sort", value: string) => {
+  const update = (key: "location" | "workMode" | "level" | "function" | "posted" | "employmentType" | "industry" | "sort", value: string) => {
     // Native selects carry strings; the shared URL boundary validates/narrows every value.
     const nextValue = key === "sort" && value === "newest" ? undefined : value || undefined;
     const parsed = jobsResultsQuerySchema.safeParse({ ...filters, [key]: nextValue });
+    if (parsed.success) {
+      const { offset: _offset, ...next } = parsed.data;
+      onChange(next);
+    }
+  };
+  const updateToggle = (key: "postedSalary" | "referrer", value: string) => {
+    const parsed = jobsResultsQuerySchema.safeParse({ ...filters, [key]: value || undefined });
     if (parsed.success) {
       const { offset: _offset, ...next } = parsed.data;
       onChange(next);
@@ -187,6 +210,7 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
       onChange(next);
     }
   };
+  const industryChoices = Object.fromEntries(Object.keys(facets?.industries ?? {}).map(key => [key, key]));
   const activeCount = [
     filters.location,
     filters.company?.length ? "company" : undefined,
@@ -194,12 +218,16 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
     filters.level,
     filters.function,
     filters.posted,
+    filters.employmentType,
+    filters.industry,
+    filters.postedSalary,
+    filters.referrer,
     filters.sort && filters.sort !== "newest" ? filters.sort : undefined,
   ].filter(value => value !== undefined && value !== "").length;
-  const reset = () => onChange({ q: filters.q, location: undefined });
-  const countHelp = <p className="mt-2 text-g-meta text-g-ink-3">Counts show matches with the other filters applied. Date windows overlap.</p>;
+  const reset = () => onChange({ q: filters.q, location: undefined, industry: undefined });
+  const countHelp = <p className="mt-2 text-g-meta text-g-ink-3">Counts show matches with the other filters applied. Date windows overlap. Posted salary is shown only where the posting states it; it is never estimated.</p>;
   const fields = (
-      <div role="group" aria-label="Filter jobs" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 gdesk:grid-cols-[repeat(7,minmax(0,1fr))]">
+      <div role="group" aria-label="Filter jobs" className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-3 gdesk:grid-cols-[repeat(4,minmax(0,1fr))]">
         <FacetSelect label="Date posted" value={filters.posted} choices={POSTED_LABELS} counts={facets?.posted} onChange={value => update("posted", value)} />
         <div className="min-w-0"><label className="mb-1 block min-h-5 text-g-meta text-g-ink-2" htmlFor="jobs-location-filter">Location</label>
           <LocationPicker id="jobs-location-filter" value={filters.location ?? ""} counts={facets?.locations} onChange={value => update("location", value)} />
@@ -207,8 +235,12 @@ export function JobsResultsFilters({ filters, facets, desktop, onChange, onPaste
         </div>
         <CompanyMultiSelect selected={filters.company ?? []} companies={facets?.companies} onChange={updateCompanies} />
         <FacetSelect label="Work mode" value={filters.workMode} choices={WORK_MODE_LABELS} counts={facets?.workModes} onChange={value => update("workMode", value)} />
+        <FacetSelect label="Employment type" value={filters.employmentType} choices={EMPLOYMENT_TYPE_LABELS} counts={facets?.employmentTypes} onChange={value => update("employmentType", value)} />
         <FacetSelect label="Level" value={filters.level === undefined ? undefined : String(filters.level)} choices={JOB_LEVEL_LABELS} counts={facets?.levels} onChange={value => update("level", value)} />
         <FacetSelect label="Job function" value={filters.function} choices={Object.fromEntries(JOB_FUNCTIONS.map(key => [key, key]))} counts={facets?.functions} onChange={value => update("function", value)} />
+        <FacetSelect label="Industry" value={filters.industry} choices={industryChoices} counts={facets?.industries} onChange={value => update("industry", value)} />
+        <CheckboxFilter label="Posted salary" checked={Boolean(filters.postedSalary)} count={facets?.postedSalary?.posted} onChange={on => updateToggle("postedSalary", on ? "posted" : "")} />
+        <CheckboxFilter label="Has a verified referrer" checked={Boolean(filters.referrer)} count={facets?.referrer?.verified} onChange={on => updateToggle("referrer", on ? "verified" : "")} />
         <FacetSelect label="Sort" value={filters.sort ?? "newest"} choices={SORT_LABELS} includeAny={false} onChange={value => update("sort", value)} />
       </div>
   );

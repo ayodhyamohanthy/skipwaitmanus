@@ -26,6 +26,7 @@ import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
 import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
 import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
@@ -198,6 +199,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
+  },
+  {
+    // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
+    // sits before the two top-tier search sweeps so those remain last. Inert while ALERTS_DIGEST_ENABLED is false.
+    name: "seeker-alerts-digest",
+    description: "Emails seekers at most one daily digest of newly reachable insiders at watched companies and up to 10 new jobs matching their saved searches; inert while ALERTS_DIGEST_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSeekerAlertsDigestSweep(),
   },
   {
     // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.

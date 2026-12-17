@@ -83,7 +83,7 @@ describe("company SEO publication conversion from stored snapshots", () => {
 
 describe("container sitemap (served from the DB, no cross-service fetch)", () => {
   it("lists real pages only: static routes and company pages, and no query-string job URLs", async () => {
-    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}] });
+    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }, { slug: "" }, {}], enabled: false });
     const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.headers["content-type"]).toContain("application/xml");
@@ -100,7 +100,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
 
   it("a failing read is loud: error log, stamped note, static routes still served", async () => {
     const errorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
-    const app = appFor({ listCompanySlugs: async () => { throw new Error("db down"); } });
+    const app = appFor({ listCompanySlugs: async () => { throw new Error("db down"); }, enabled: false });
     const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
     expect(res.status).toBe(200);
     expect(res.text).toContain("<!-- live: jobs=0 (not listed: query-string job URLs are alternates of /jobs), companies=0 (error), source=api-container -->");
@@ -112,7 +112,7 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
 
   it("off preserves legacy company URLs and never calls the SEO publication feed", async () => {
     const listCompanySeoPublications = vi.fn(async () => [publication()]);
-    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }], listCompanySeoPublications });
+    const app = appFor({ listCompanySlugs: async () => [{ slug: "wipro" }], listCompanySeoPublications, enabled: false });
     const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
     expect(res.text).toContain("companies=1 (db)");

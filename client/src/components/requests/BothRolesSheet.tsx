@@ -1,5 +1,5 @@
 // MOBILE-both-prompt (D-414 (2), packet docs/plans/MOBILE-app-flow.md): "Where do you work now?", once per person,
-// right after their first referral request is sent, behind BOTH_ROLES_PROMPT (off). The composer mounts
+// right after their first referral request is sent, behind BOTH_ROLES_PROMPT (on since D-538; false is the rollback). The composer mounts
 // BothRolesPrompt in its sent state only; the server decides whether it shows (shared/bothRolesPrompt.ts).
 //
 // The verification is the existing in-portal work-email code (D-057), the same three calls /verify makes
