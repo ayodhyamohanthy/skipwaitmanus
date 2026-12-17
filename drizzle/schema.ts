@@ -943,7 +943,8 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
   connectionId: int("connectionId").references(() => assistantConnections.id, { onDelete: "set null" }),
-  kind: mysqlEnum("kind", ["ask_send", "credit_spend"]).notNull(),
+  // AGENT-PAY-migration (0158, D-443/D-475): checkout_prepare appends at the end of the enum.
+  kind: mysqlEnum("kind", ["ask_send", "credit_spend", "checkout_prepare"]).notNull(),
   status: mysqlEnum("status", ["pending", "approved", "declined", "expired"]).default("pending").notNull(),
   provider: varchar("provider", { length: 80 }).notNull(),
   companyDomain: varchar("companyDomain", { length: 255 }),
@@ -2040,7 +2041,80 @@ export const seekerAgentGrants = mysqlTable("seekerAgentGrants", {
   lastUsedAt: timestamp("lastUsedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  // AGENT-PAY-migration (0158, D-443/D-475): payment settings and the lifetime
+  // paid-referral counter. All default off; the counter never resets on settings,
+  // pause or revoke.
+  paymentScopes: json("paymentScopes"),
+  allowPaidBalanceSpend: boolean("allowPaidBalanceSpend").default(false).notNull(),
+  maxReferralsPerGrant: int("maxReferralsPerGrant").default(0).notNull(),
+  paidReferralsSpent: int("paidReferralsSpent").default(0).notNull(),
+  allowedBands: json("allowedBands"),
+  allowedPlanIds: json("allowedPlanIds"),
 }, table => [uniqueIndex("seeker_agent_grants_key_hash_unique").on(table.keyHash), index("seeker_agent_grants_user_idx").on(table.userId)]);
+
+// AGENT-PAY-migration (0158, D-443/D-475): one durable hosted-checkout proposal
+// per user/grant/idempotency key, one per approval and one per provider intent.
+const agentPayAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const agentCheckoutProposals = mysqlTable("agentCheckoutProposals", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  grantId: int("grantId").notNull().references(() => seekerAgentGrants.id, { onDelete: "cascade" }),
+  idempotencyKey: agentPayAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  bodyHash: agentPayAsciiChar("bodyHash", { length: 64 }).notNull(),
+  approvalId: int("approvalId").notNull().references(() => assistantApprovals.id, { onDelete: "cascade" }),
+  site: mysqlEnum("site", ["test", "live"]).notNull(),
+  kind: mysqlEnum("kind", ["plan", "referral"]).notNull(),
+  planId: mysqlEnum("planId", ["early_to_mid", "mid_to_senior", "senior_to_executive"]),
+  billingRoute: mysqlEnum("billingRoute", ["IN", "INTL"]).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  expectedTotal: int("expectedTotal", { unsigned: true }).notNull(),
+  checkoutIntentId: varchar("checkoutIntentId", { length: 96 }).notNull(),
+  hostedPageId: varchar("hostedPageId", { length: 128 }),
+  checkoutUrl: varchar("checkoutUrl", { length: 2048 }),
+  status: mysqlEnum("status", ["creating", "awaiting_human_checkout", "failed"]).default("creating").notNull(),
+  failureReason: varchar("failureReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  uniqueIndex("agent_checkout_proposals_user_grant_key_unique").on(table.userId, table.grantId, table.idempotencyKey),
+  uniqueIndex("agent_checkout_proposals_approval_unique").on(table.approvalId),
+  uniqueIndex("agent_checkout_proposals_intent_unique").on(table.site, table.checkoutIntentId),
+  index("agent_checkout_proposals_user_idx").on(table.userId, table.createdAt),
+  index("agent_checkout_proposals_grant_idx").on(table.grantId),
+  check("agent_checkout_proposals_total_ck", sql`${table.expectedTotal} > 0`),
+  check("agent_checkout_proposals_page_ck", sql`(${table.hostedPageId} IS NULL) = (${table.checkoutUrl} IS NULL)`),
+  check("agent_checkout_proposals_plan_ck", sql`${table.kind} <> 'plan' OR ${table.planId} IS NOT NULL`),
+]);
+
+// AGENT-PAY-migration (0158, D-443/D-475): one durable paid-referral spend
+// admission per user/grant/idempotency key, retaining the exact accepted cost.
+export const agentReferralSpends = mysqlTable("agentReferralSpends", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  grantId: int("grantId").notNull().references(() => seekerAgentGrants.id, { onDelete: "cascade" }),
+  draftId: int("draftId").notNull(),
+  idempotencyKey: agentPayAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  bodyHash: agentPayAsciiChar("bodyHash", { length: 64 }).notNull(),
+  acceptedCost: json("acceptedCost").notNull(),
+  band: mysqlEnum("band", ["early", "mid", "senior", "executive"]).notNull(),
+  units: tinyint("units", { unsigned: true }).notNull(),
+  status: mysqlEnum("status", ["admitted", "executed", "failed"]).default("admitted").notNull(),
+  approvalId: int("approvalId").references(() => assistantApprovals.id, { onDelete: "set null" }),
+  requestId: int("requestId"),
+  failureReason: varchar("failureReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  uniqueIndex("agent_referral_spends_user_grant_key_unique").on(table.userId, table.grantId, table.idempotencyKey),
+  index("agent_referral_spends_grant_idx").on(table.grantId, table.createdAt),
+  index("agent_referral_spends_user_idx").on(table.userId, table.createdAt),
+  index("agent_referral_spends_approval_idx").on(table.approvalId),
+  check("agent_referral_spends_units_ck", sql`${table.units} IN (0, 1)`),
+  check("agent_referral_spends_json_ck", sql`JSON_TYPE(${table.acceptedCost}) = 'OBJECT'`),
+]);
 
 // Pause-all (D-141): one row per seeker; pausedAt set means every agent of
 // theirs is refused until resumed.
