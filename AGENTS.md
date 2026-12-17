@@ -743,13 +743,13 @@ email or resume identity appears in a circle response. The 0165 `referralCircles
 person's memberships and any circle they own. No money, priority, payout or automatic message;
 `CIRCLE-ui` and `CIRCLE-release` follow.
 
-## Private referral outcomes API (D-426, OUTCOME-api; off)
+## Private referral outcomes API (D-426, OUTCOME-tracking; released)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
 anonymous `GET /api/companies/:slug/outcomes` behind the shared
-`REFERRAL_OUTCOMES_ENABLED = false` switch. Its early gate
-(`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser in
-`server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
+`REFERRAL_OUTCOMES_ENABLED` switch (`true` since `OUTCOME-tracking`; `false` is the one-line
+rollback). Its early gate (`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser
+in `server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
 responses carry `private, no-store` and company counts `no-store`. Every eligibility, replay,
 revision and projection rule stays in `server/referralOutcomeStore.ts` and
 `server/companyOutcomeCounts.ts`; the referrer session proof (`referrerSessionPasses`) runs only
@@ -759,8 +759,13 @@ come only from the strict contracts in `shared/referralOutcomes.ts` (`400 invali
 `401 sign_in_required`, neutral `404 not_available`, `403 work_email_code_required`, `409
 not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` with
 `Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
-and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
-switch stays false.
+and closed-code diagnostics. The UI (`client/src/components/outcomes/OutcomePanel.tsx` in both
+moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`) renders nothing
+and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
+`design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
+`GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Canonical exact-SHA
+readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow the deploy.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 
