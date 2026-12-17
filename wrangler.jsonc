@@ -67,7 +67,7 @@
     "ZEPTOMAIL_FROM_EMAIL": "noreply@skipwait.me",
     "ERROR_ALERT_FROM_EMAIL": "noreply@skipwait.me",
     "VITE_APP_ID": "skipwait",
-    "AI_MODEL": "",
+    "AI_MODEL": "gpt-5.4-mini",
     "BILLING_ENV": "live",
     "CHARGEBEE_LIVE_ENABLED": "true",
     "CHARGEBEE_LIVE_DOMAIN": "skipwait.me",
