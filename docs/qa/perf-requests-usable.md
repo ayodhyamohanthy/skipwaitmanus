@@ -1,0 +1,71 @@
+# PERF-requests-usable: local slow-4G A/B (Refs #2665)
+
+## What changed
+
+Cloudflare Pages had no file for `/requests`, so it served the landing page's `index.html`: a hidden
+landing snapshot with no preload for `src/pages/MyRequests.tsx`, so the lazy MyRequests chunk was
+requested only after the app entry finished. Prerender now writes `requests.html` as a bare shell
+(the same head and boot scripts, an empty `#root`, no landing snapshot) with the MyRequests static
+graph preloaded (`scripts/routePreload.ts`, `ROUTE_SHELL_MODULES`; the shared list also holds
+`/inbox`, `/referrer-home` and `/sign-in`). No other route graph changed and no copy, layout, URL,
+keyboard or request-state code changed.
+
+The `/requests` graph is 17 module preloads and 1 stylesheet: at Brotli-5 about 18.0 KB of modules
+and 54.1 KB of CSS. The largest row is the `MyRequests` chunk itself at 5.1 KB.
+
+## How it was measured
+
+`design/goal-ui/captures/perf-requests-usable/capture.mjs` runs one production build (`pnpm build`
+on merged head `de807b2b0` with a clean diff; manifest `89121f41…`) and serves it two ways in
+alternating fresh browsers, with Brotli-5 assets like the CDN:
+
+- **landing**: `/requests` answered with `index.html`, as Pages served it before this change;
+- **shell**: `/requests` answered with `requests.html`, as Pages serves a route's own file now.
+
+Both arms use the live-QA throttle (`scripts/liveQaNetwork.mjs`): 150 ms latency, 200,000 B/s down,
+93,750 B/s up, 4× CPU, cache disabled; the same primary selector
+(`[aria-labelledby="requests-next-step"] [data-g-primary="true"]`), visibility/disabled check,
+polling and budgets. Only the HTML differs between the arms.
+
+The signed-in seeker fixture is synthetic: `auth.me` returns Ada Byron (user 404), and
+`/api/company-referrals/mine` returns one open pending request (Product Designer at Acme, id 4201)
+with the Free plan's slots (open 1 of 3). Every API read answers after 200 ms (plus the throttle's
+150 ms latency, about 350 ms per round trip), calibrated so the landing arm's local LCP
+(4100–4132 ms) matches live QA #2665 (4096–4220 ms). The LCP element at 390 in both arms is the
+Skippy paragraph ("Get help from Skippy…").
+
+## Results (390 × 844, four pairs)
+
+| Measure | landing | shell | Change |
+| --- | --- | --- | --- |
+| LCP (ms) | 4100, 4108, 4100, 4132 (mean 4110) | 3576, 3536, 3544, 3604 (mean 3565) | −545 ms (−13%) |
+| Commit usable (ms) | 3885, 3885, 3892, 3926 (mean 3897) | 3374, 3331, 3321, 3400 (mean 3357) | −540 ms (−14%) |
+
+- Every pair improved in both measures; all four shell samples are GREEN (landing 0/4: LCP over
+  4000 ms, reproducing #2665).
+- Request waterfall, first shell sample against the first landing sample:
+  - **MyRequests chunk** (`/assets/MyRequests-DKx9Acbq.js`): starts at 176 ms, with the HTML, and
+    finishes at 506 ms; in landing it starts at 2803 ms, after the entry finishes at 2635 ms, and
+    finishes at 3086 ms (about 2.6 s later).
+  - **Entry** (`/assets/index-DaDS-TbI.js`): 175–2417 ms in shell against 174–2635 ms in landing.
+  - **Data**: `auth.me` 2655–2891 ms, `/api/company-referrals/mine` 2927–3311 ms and
+    `/api/skippie/access` 3347–3558 ms in shell; 2852–3551, 3577–3820 and 3882–4091 ms in landing.
+- Content and actions are identical at 390 and 1280: same body text, same single primary action
+  "View request" → `/conversation/4201`, no horizontal overflow, no page errors, no write requests
+  (`contentParity`: 390 true, 1280 true). The 1280 pair also improved: LCP 3596 → 3112 ms,
+  commit usable 4028 → 3359 ms.
+- Captures: [landing 390](../../design/goal-ui/captures/perf-requests-usable/requests-landing-390.png),
+  [shell 390](../../design/goal-ui/captures/perf-requests-usable/requests-shell-390.png),
+  [landing 1280](../../design/goal-ui/captures/perf-requests-usable/requests-landing-1280.png),
+  [shell 1280](../../design/goal-ui/captures/perf-requests-usable/requests-shell-1280.png).
+- Raw results: `design/goal-ui/captures/perf-requests-usable/results.json` and `summary.json`.
+
+## What this does not prove
+
+This is a local synthetic measurement, not live speed. The API latency model is calibrated to live
+LCP; it does not model live database or provider variance, and the landing arm's local commit usable
+(about 3.9 s) is better than the 9531 ms #2665 once saw live.
+
+Live acceptance is a signed-in Live QA `network-seeker` run at 390 on a web release that contains
+this change and shows `/requests` LCP at or below 4000 ms and the primary action usable at or below
+5000 ms. The QA filer then closes #2665 (D-409). Until then the live improvement is unverified.
