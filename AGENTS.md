@@ -764,8 +764,9 @@ moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`)
 and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
 `design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
 `GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
-robots.txt, and writes are strict, typed and `operationId`-idempotent. Canonical exact-SHA
-readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow the deploy.
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Live flip verified Dec 17 2026 on API/web `a35d33a3` (contains merge `1e4dc8ee4`): public counts
+200 `no-store`, signed-out private 401, manual `referral-outcomes` Live QA run 50134516216 passed;
+the 24 h Sentry watch follows as monitoring.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 
