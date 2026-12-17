@@ -3357,7 +3357,7 @@ through the wired `defaultReachInviteStore` (`server/_core/index.ts`) and answer
 is missing, failing or corrupt; aggregate-only output carries no person, email, hash or channel-per-person field.
 `reach-telemetry-retention` prunes `reachInviteArrivals` strictly before the 90 UTC-day boundary in its own bounded
 pass (500 rows a batch, 20 batches a run) while the existing four-table round-robin and its 20-batch budget stay
-unchanged. Focused proof: 117 tests across `server/reachInvites.test.ts`, `server/reachInviteStore.test.ts`,
+unchanged. Focused proof: 118 tests across `server/reachInvites.test.ts`, `server/reachInviteStore.test.ts`,
 `server/reachRoutes.test.ts` and `server/reachRetention.test.ts`, plus neighbour suites and `pnpm check` on the
 integrated branch. Exact-head CI, a real-MySQL composed run, landing and live release acceptance remain unverified;
 `REACH_TELEMETRY_ENABLED=false` and no switch, UI, price, legal, login, identity, money or provider change. Growth
