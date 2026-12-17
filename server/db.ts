@@ -2550,7 +2550,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   const result = await db.insert(referralRequests).values({ jobId: input.jobId, jobSeekerId: userId, referrerId: input.referrerId, personalPitch: input.personalPitch });
   const requestId = Number(result[0].insertId);
   for (const attachmentId of input.attachmentIds ?? []) await db.update(referralAttachments).set({ referralRequestId: requestId }).where(and(eq(referralAttachments.id, attachmentId), eq(referralAttachments.ownerId, userId)));
-  await db.insert(notifications).values({ kind: "ask_new", userId: input.referrerId, category: "referral", title: "New Referral Request", body: "A Job Seeker has shared a Referral Request for your review." });
+  await db.insert(notifications).values({ kind: "ask_new", userId: input.referrerId, category: "referral", refId: requestId, title: "New Referral Request", body: "A Job Seeker has shared a Referral Request for your review." });
   return { id: requestId };
 }
 
@@ -3069,7 +3069,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     const notified=isWaiting?[]:posterKeepsRequest&&!firstLook?[]:firstLook?[firstLook]:reachable;
     const rulesFirstLookNotice = posterKeepsRequest ? `A Job Seeker answered your post's rules and asked for a referral at ${companyDomain}. These rules requests stay with you to decide.` : null;
     for(const employee of notified){
-      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",title:firstLook?"A candidate asked from your post":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 48 hours; if you cannot take it, it opens to other verified employees.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
+      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",refId:requestId,title:firstLook?"A candidate asked from your post":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 48 hours; if you cannot take it, it opens to other verified employees.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
       if(!sandbox) await enqueueReferrerNotificationPushTx(tx,{ notification: employeeNotice, recipientUserId: employee.userId, requestId, revision: 0, companyDomains: domains, kind: "referrer_request" });
       if(await writeReviewGrantTx(tx,{requestId,referrerId:employee.userId,email:employee.email,workEmailDomain:employee.workEmailDomain,nowMs:Date.now()}))await tx.insert(referralReviewDeliveries).values({referralRequestId:requestId,referrerId:employee.userId,channel:"email",grantVersion:1,status:"pending"});
     }
@@ -3820,7 +3820,7 @@ export async function releaseFirstLookForRequest(requestId: number, nowMs: numbe
     const recipients = colleagues.filter(employee => !blockedWithSeeker.has(employee.userId));
     for (const employee of recipients) {
       const eventKey = `first_look_released:${requestId}:${employee.userId}`.slice(0, 120);
-      const notice = await tx.insert(notifications).values({ kind: "ask_new", userId: employee.userId, category: "referral", title: `A referral request is open at ${current.companyDomain}`, body: "The poster's 48-hour head start on this request lapsed. Review it only if you choose to help.", eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
+      const notice = await tx.insert(notifications).values({ kind: "ask_new", userId: employee.userId, category: "referral", refId: requestId, title: `A referral request is open at ${current.companyDomain}`, body: "The poster's 48-hour head start on this request lapsed. Review it only if you choose to help.", eventKey }).onDuplicateKeyUpdate({ set: { eventKey } });
       await enqueueReferrerNotificationPushTx(tx, { notification: notice, recipientUserId: employee.userId, requestId, revision: request.revision, companyDomains: domains, kind: "referrer_released" });
     }
     await tx.insert(operationalActivityLogs).values({ action: "first_look.released", outcome: "success", resourceType: "referral_request", resourceId: String(requestId).slice(0, 120), companyDomain: current.companyDomain.toLowerCase().slice(0, 255), metadata: JSON.stringify({ notified: recipients.length }) });
@@ -5112,7 +5112,19 @@ async function transitionReferralRequestTx(tx: any, input: ReferralTransitionInp
       await enqueueSeekerNotificationPushTx(tx, { notification: transitionNotice, recipientUserId: input.notification.userId, requestId: input.requestId, revision: nextRevision, kind: pushKind });
     }
   }
+  // FIRSTVISIT-inbox-alerts: a withdrawn request resolves every other person's (referrer's) alerts for it.
+  // The seeker's own notice above stays unread; other requests are untouched.
+  if (input.action === "withdraw") await resolveWithdrawnRequestAlertsTx(tx, input.requestId, current.jobSeekerId, now);
   return { status: input.toStatus, revision: nextRevision, replayed: false as const, vouchBasis: input.vouchBasis ?? null };
+}
+
+/** Marks unread alerts other people (the request's referrers) hold for a withdrawn request as read. */
+async function resolveWithdrawnRequestAlertsTx(tx: any, requestId: number, seekerUserId: number, now: Date): Promise<void> {
+  await tx.update(notifications).set({ readAt: now }).where(and(
+    eq(notifications.refId, requestId),
+    ne(notifications.userId, seekerUserId),
+    isNull(notifications.readAt),
+  ));
 }
 
 export async function reviewReferralRequest(userId: number, input: { requestId: number; decision: "approved" | "declined"; message?: string; vouchBasis?: VouchBasis; declineRuleIndex?: number | null }) {
@@ -5260,7 +5272,7 @@ async function sendReferralConversationMessageTx(tx: LedgerTx, userId: number, r
   const request = await tx.select({ jobSeekerId: referralRequests.jobSeekerId, referrerId: referralRequests.referrerId, status: referralRequests.status }).from(referralRequests).where(eq(referralRequests.id, requestId)).limit(1);
   const { recipientId } = authorizeApprovedReferralConversation(userId, request[0]);
   const result = await tx.insert(messages).values({ senderId: userId, recipientId, body: trimmedBody.slice(0, 3000), referralRequestId: requestId });
-  await tx.insert(notifications).values({ kind: "message_new", userId: recipientId, category: "message", title: "New private referral message", body: "You have a new message in an accepted referral request." });
+  await tx.insert(notifications).values({ kind: "message_new", userId: recipientId, category: "message", refId: requestId, title: "New private referral message", body: "You have a new message in an accepted referral request." });
   return { id: Number(result[0].insertId) };
 }
 
@@ -5485,7 +5497,17 @@ export async function sendDirectMessage(userId:number,recipientId:number,body:st
 
 export async function listMessages(userId: number) { const db = await getDb(); if (!db) return []; return db.select().from(messages).where(or(eq(messages.senderId, userId), eq(messages.recipientId, userId))).orderBy(desc(messages.createdAt)); }
 export async function sendMessage(userId: number, input: { recipientId: number; body: string; referralRequestId?: number }) { const db = await getDb(); if (!db) throw new Error("Database unavailable"); const result = await db.insert(messages).values({ senderId: userId, recipientId: input.recipientId, body: input.body, referralRequestId: input.referralRequestId }); await db.insert(notifications).values({ kind: "message_new", userId: input.recipientId, category: "message", title: "New message", body: "You have a new message in Bridge." }); return { id: Number(result[0].insertId) }; }
-export async function listNotifications(userId: number) { const db = await getDb(); if (!db) return []; return db.select().from(notifications).where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt)); }
+export async function listNotifications(userId: number) {
+  const db = await getDb(); if (!db) return [];
+  const rows = await db.select({ notification: notifications, requestStatus: referralRequests.status, seekerId: referralRequests.jobSeekerId })
+    .from(notifications).leftJoin(referralRequests, eq(referralRequests.id, notifications.refId))
+    .where(eq(notifications.userId, userId)).orderBy(desc(notifications.createdAt));
+  // FIRSTVISIT-inbox-alerts: an alert about the reader's own withdrawn request, which is now a plain state.
+  return rows.map(({ notification, requestStatus, seekerId }) => ({
+    ...notification,
+    requestWithdrawn: requestStatus === "withdrawn" && seekerId !== null && seekerId !== undefined && Number(seekerId) !== userId,
+  }));
+}
 export async function markNotificationRead(userId: number, notificationId: number) { const db = await getDb(); if (!db) throw new Error("Database unavailable"); await db.update(notifications).set({ readAt: new Date() }).where(and(eq(notifications.id, notificationId), eq(notifications.userId, userId))); return { success: true }; }
 export async function countRecentMessagesBySender(userId: number, since: Date) {
   const db = await getDb(); if (!db) return 0;

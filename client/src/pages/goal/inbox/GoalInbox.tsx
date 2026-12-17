@@ -44,7 +44,7 @@ type NextStep =
   | { kind: "link"; reason: string; detail: string; label: string; href: string }
   | { kind: "reset"; reason: string; detail: string; label: string };
 
-const TERMINAL_PILLS: ReadonlySet<InboxThread["pill"]> = new Set(["Withdrawn", "Closed", "Expired", "Declined"]);
+const TERMINAL_PILLS: ReadonlySet<InboxThread["pill"]> = new Set<InboxThread["pill"]>(["Withdrawn", "Closed", "Expired", "Declined"]);
 
 /** FIRSTVISIT-inbox-alerts: withdrawn, closed, declined and expired requests leave the active inbox groups. */
 export function isActiveInboxThread(thread: InboxThread): boolean {
