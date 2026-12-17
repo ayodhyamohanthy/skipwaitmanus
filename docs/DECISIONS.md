@@ -3337,3 +3337,30 @@ identity, query, hash and IP fields, unsafe counts, wrong week boundaries, missi
 and any zero-for-incomplete coverage; valid shapes and the unavailable placeholder round-trip. Contracts and
 placeholder only: no emitter, storage, migration, switch, UI or legal-text change; `REACH_TELEMETRY_ENABLED` stays
 false and the downstream migration/backend/UI rows remain unchanged. Growth loop L1.
+
+## December 17 invitation-arrival backend execution (D-450 (5), D-532)
+
+`REACH-invite-backend` (new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 61ac) builds on the merged contracts
+(`shared/reachInvites.ts`) and migration (`0164_reach_invite_arrivals.sql`). `server/reachInvites.ts` builds the
+canonical-person arrival event from the application clock and the strict weekly `ok`/`partial`/`unavailable` report:
+a channel counts only once its stated coverage start is before the half-open week end, uncovered channels stay null
+and an orphan positive count is rejected rather than hidden. `server/reachInviteStore.ts` writes the coverage start
+and the canonical-person arrival inside the caller's transaction (first arrival wins, a duplicate canonical person is
+a neutral replay, a savepoint rolls back ordinary telemetry failures with a closed-code Sentry capture, and an InnoDB
+deadlock propagates so the completion fails and retries truthfully); it skips all work while
+`REACH_TELEMETRY_ENABLED=false` and reads the half-open UTC week in one snapshot. `server/db.ts` invokes the fail-soft
+recorder at the completed-invitation events: `completeWorkEmailOtpEnrollment` and `fulfillCompanyCoverageInvitation`
+record company-coverage referrer arrivals on both legacy and v2 pending outcomes, and `claimPersonalReferralInvite`
+records personal-invite seeker arrivals behind the route's verified primary-email evidence; arrival time is the app
+clock at completion, never a reward, claim or verification date. `GET /api/admin/reach` reads coverage and counts
+through the wired `defaultReachInviteStore` (`server/_core/index.ts`) and answers 503 with closed codes when the store
+is missing, failing or corrupt; aggregate-only output carries no person, email, hash or channel-per-person field.
+`reach-telemetry-retention` prunes `reachInviteArrivals` strictly before the 90 UTC-day boundary in its own bounded
+pass (500 rows a batch, 20 batches a run) while the existing four-table round-robin and its 20-batch budget stay
+unchanged. Focused proof: 118 tests across `server/reachInvites.test.ts`, `server/reachInviteStore.test.ts`,
+`server/reachRoutes.test.ts` and `server/reachRetention.test.ts`, plus neighbour suites and `pnpm check` on the
+integrated branch. Local real-MySQL 8.0.46 proof in a throwaway isolated database passed (one-off script, not
+committed): record/replay/coverage/week read, savepoint rollback preserving the outer completion, 90-day boundary
+retention, and composed `GET /api/admin/reach` counts with a closed-code 503 when the invite store read fails.
+Exact-head CI, landing and live release acceptance remain unverified; `REACH_TELEMETRY_ENABLED=false` and no switch,
+UI, price, legal, login, identity, money or provider change. Growth loop L1.
