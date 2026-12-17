@@ -20138,7 +20138,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-528",
+      "syncedTo": "D-539",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -20154,7 +20154,7 @@
         ".github/pull_request_template.md",
         "docs/plans/QUALITY-ten.md"
       ],
-      "note": "Packet docs/plans/QUALITY-ten.md. Red-first tests: missing line, score below the bar, line without a link, P0 exception. Runs in required CI."
+      "note": "Packet docs/plans/QUALITY-ten.md. Red-first tests: missing line, score below the bar, line without a link, P0 exception. Runs in required CI. D-539 unblock ruling (2026-12-17): the main VAPID test-clock fix c0227f35f is on main and in PR #2743 head; land on green required CI."
     },
     {
       "row": "ROADMAP",

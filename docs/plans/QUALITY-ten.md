@@ -224,4 +224,5 @@ Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `
 ## Status
 
 - Registered — Claude Code (cloud session) — 2026-12-16 — D-528.
+- PROCESS-ten-gate unblocked — D-539 — ZCode · 5978 — 2026-12-17 — the main VAPID test-clock fix `c0227f35f` is on main and in PR #2743's head; PR #2743 lands on green required CI with no code change.
 - QUALITY-platform-audit: done — 768eeae81 — DeepSeek V4.1 Flash · bbf5 — 2026-12-17 — branch agent/queue/quality-platform-audit; scorecard covers all 124 route lines of GOAL_UI_COVERAGE.md §2 with evidence links; gap rows QUALITY-public-agent-read, QUALITY-public-10-evidence, QUALITY-seeker-10-evidence, QUALITY-referrer-10-evidence, QUALITY-employer-10-evidence, QUALITY-admin-10-evidence and QUALITY-tokenised-10-evidence registered in docs/plans/assignments.json; live evidence runs 49870610097 (navigate all), 49755567159 (a11y/network), 49872845815 (journeys), 49876813328 (referrer journey), 49878114891 (seeker journey), 49722682450 (inbox sign-in); open bugs #2541, #2661–#2665, #2671 and #2739 named. Required CI and landing follow this commit.
