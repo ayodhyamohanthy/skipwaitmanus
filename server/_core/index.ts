@@ -57,6 +57,7 @@ import { createContext } from "./context";
 import { registerDevAuthRoutes, resolveDevIdentity } from "./devAuth";
 import { serveStatic, setupVite } from "./vite";
 import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
+import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -316,6 +317,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // D-174-job-catalog: the route answers "unavailable" while JOB_CATALOG_ENABLED
   // (shared/jobCatalog.ts) is false, and the sync job does nothing.
   registerJobCatalogRoutesWithDrizzle(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // TRUST-scoring-backend (D-478 v1.1): private score summary and anonymized
+  // pre-accept readiness; both answer 404 while TRUST_SCORING_ENABLED is false.
+  registerTwoSidedScoringRoutes(app, { resolveIdentity });
   // Server-owned company directory: public /api/companies reads and the
   // admin-gated /api/admin/companies writes (server/companyDirectoryRoutes.ts).
   // REACH-backend (D-429): one witness issuer for both search answers; it signs nothing while REACH_TELEMETRY_ENABLED is false.
