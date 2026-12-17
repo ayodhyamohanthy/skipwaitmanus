@@ -644,3 +644,4 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-candidate-ui: todo — §6.10; hidden.
 - GROUP-qa: todo — §6.11; full-stack acceptance unverified.
 - GROUP-release: todo — §6.11; needs recorded Group activation authority, policy and QA; switches stay off.
+- GROUP plan (all open rows): todo — Claude Code (cloud session) — 2026-12-17 — D-541 (owner: "release group plan") lifts the D-422 (1) park; the open rows build now in this packet's order and GROUP-release flips GROUP_PLAN_ENABLED once GROUP-qa passes on the exact commit, after the owner's one-line yes on the exact Group sales and consent wording. D-413 (4) commercial answers unchanged.

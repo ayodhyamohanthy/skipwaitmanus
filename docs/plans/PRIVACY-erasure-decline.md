@@ -97,3 +97,4 @@ admin demo remains the fixed reviewer identity and never gets company authority.
 ## Status
 
 - PRIVACY-erasure-decline: done — 2bff99558 — DeepSeek V4.1 Flash · 2308 — 2026-12-16 — decline transition clears activeKey, admin route audits status declined, admin page offers Decline request; 54 focused tests and build pass (3 script-test env failures reproduce on main); PR CI and post-merge live check pending.
+- QA-admin-demo-access: todo — Claude Code (cloud session) — 2026-12-17 — D-541: the owner chose option 1 (production admin QA account limited to admin@reviewer.skipwait.me). He adds the repository secret REVIEWER_ADMIN_PASSWORD; the row builds the derivation and REVIEWER_ALLOW_ADMIN release path to the §2 acceptance, dark until the secret exists.
