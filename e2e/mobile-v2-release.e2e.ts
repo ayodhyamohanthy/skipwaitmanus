@@ -89,6 +89,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
     if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.

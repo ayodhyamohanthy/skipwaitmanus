@@ -193,7 +193,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     expect(callsTo(fetchMock, "/api/referrer-fast-track/me/screen-name", "PUT")).toHaveLength(0);
   });
 
-  it("keeps /referrer-home to one black commit with the panel mounted after Invite a colleague (assertGoalPage)", async () => {
+  it("keeps /referrer-home to one black commit with the panel mounted after the colleague invite card (assertGoalPage)", async () => {
     const now = Date.now();
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
@@ -210,7 +210,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     const panel = await screen.findByRole("region", { name: "Your referral link" });
     await within(panel).findByRole("textbox", { name: "Screen name" });
     assertGoalPage(container, HOME_GOAL);
-    const invite = screen.getByRole("region", { name: "Invite a colleague" });
+    const invite = await screen.findByRole("region", { name: /^Bring a colleague at Wipro/ });
     expect(invite.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // D-538 (DM-KIT-release): the DM kit ships on, mounts after the panel on the same verified link and
     // reuses the panel's cached read, so the page still keeps one black commit (assertGoalPage above).
@@ -240,7 +240,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
     render(<QueryClientProvider client={newClient()}><ReferrerHome /></QueryClientProvider>);
-    expect(await screen.findByRole("region", { name: "Invite a colleague" })).toBeTruthy();
+    expect(await screen.findByRole("region", { name: /^Bring a colleague at Wipro/ })).toBeTruthy();
     expect(screen.queryByRole("region", { name: "Your referral link" })).toBeNull();
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/referrer-fast-track"))).toBe(false);
   });
