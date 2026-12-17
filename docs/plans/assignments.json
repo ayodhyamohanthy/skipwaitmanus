@@ -4090,7 +4090,7 @@
       "lane": "outcome-ui",
       "branch": "agent/queue/outcome-ui",
       "status": "todo",
-      "syncedTo": "D-431",
+      "syncedTo": "D-543",
       "dependsOn": [
         "OUTCOME-api"
       ],
@@ -4106,9 +4106,13 @@
         "client/src/pages/explore/companyOutcomes.test.tsx",
         "design/goal-ui/captures/referral-outcomes/",
         "docs/plans/OUTCOME-tracking.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false.",
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false. ZCode · 7a9f (Dec 17): owns expanded (D-200 queue edit) for the goal boundary/coverage registries, SYSTEM_MAP and the new components/outcomes audit entries; packets/decisions D-539..D-543 checked with no scope change.",
       "epic": "ROADMAP"
     },
     {
