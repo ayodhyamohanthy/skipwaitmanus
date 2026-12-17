@@ -102,21 +102,30 @@ describe("goal share hub", () => {
     expect(html).not.toContain("Your link is ready.");
   });
 
-  it("a locked account (invite null) never hears the link is ready and sees the unlock policy", async () => {
-    // D-155: a locked account gets 200 { invite: null, locked: true }, never an error.
-    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ invite: null, locked: true }) }) as Response));
+  it("gives a free account a ready attributed link with no paid-invoice lock", async () => {
+    vi.stubGlobal("fetch", stubInvite("r7-abcdef12"));
     const paints: string[] = [];
     render(<Painted paints={paints} />);
-    await waitFor(() => expect(document.body.textContent ?? "").not.toContain("Creating your link…"));
+    expect(await screen.findByText(/invite=r7-abcdef12/)).toBeTruthy();
+    expect(document.body.textContent ?? "").toContain("Your link is ready.");
+    expect(document.body.textContent ?? "").not.toMatch(/first paid invoice|unavailable/i);
     expect(claimsReadyWithoutLink(paints)).toEqual([]);
-    expect(document.body.textContent ?? "").not.toContain("Your link is ready.");
-    expect(document.body.textContent ?? "").not.toMatch(/invite=/);
-    expect(screen.getByText("Referrals unlock after your first paid invoice. Once you've made a payment, come back here to get your referral link.")).toBeTruthy();
-    expect(screen.queryByRole("button", { name: "Copy link" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Copy link" }).getAttribute("aria-disabled")).not.toBe("true");
+    expect(screen.getByLabelText("Friend email")).toBeTruthy();
     // Referral and policy wording stay exactly as they are.
     expect(screen.getByText(/When a friend joins with it, you each get 1 extra referral request\./)).toBeTruthy();
     expect(screen.getByText(/Yours unlocks when your next private referral request goes out; theirs unlocks when their first one goes out\./)).toBeTruthy();
     expect(screen.getByText("Rewards apply once per verified new account. Self-invites and duplicate accounts are not eligible.")).toBeTruthy();
+  });
+
+  it("turns a legacy locked payload (old API during rollout) into a retryable error, never a dead end", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ invite: null, locked: true }) }) as Response));
+    const paints: string[] = [];
+    render(<Painted paints={paints} />);
+    expect(await screen.findByRole("alert")).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(claimsReadyWithoutLink(paints)).toEqual([]);
+    expect(document.body.textContent ?? "").not.toMatch(/first paid invoice|Your personal link is unavailable/);
   });
 
   it("signing in on the same mount never paints ready before the link exists", async () => {
