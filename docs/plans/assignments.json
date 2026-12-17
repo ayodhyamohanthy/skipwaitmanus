@@ -19078,7 +19078,7 @@
       "tier": 1,
       "lane": "d057-continuity-otp-canonical",
       "branch": "agent/queue/d057-continuity-otp-canonical",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance",
