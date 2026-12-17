@@ -1,5 +1,6 @@
 import { COOKIE_NAME } from "@shared/const";
 import { and, eq } from "drizzle-orm";
+import { rateLimit } from "express-rate-limit";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
 import { requestIp } from "./passwordLimits";
@@ -69,6 +70,18 @@ export async function sessionAccountId(token: string | undefined): Promise<numbe
 
 // API runtime marker: first-sign-in provisioning and hosted-link fixes.
 export function registerReferrerOtpLoginRoutes(app: Express) {
+  // Per-IP guard on the verifying route (CodeQL js/missing-rate-limiting); per-email/IP durable limits still run
+  // in checkSignInCode, and the container's trusted proxy resolves requestIp to the visitor's own address.
+  const verifyRateLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 60,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req, res) => {
+      res.set("Retry-After", "60");
+      res.status(429).json({ error: "Too many tries. Wait a minute and try again." });
+    },
+  });
   app.post("/api/auth/otp/send", async (req: Request, res: Response) => {
     try {
       const email = normalizeEmail(req.body?.email);
@@ -94,7 +107,7 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
     }
   });
 
-  app.post("/api/auth/otp/verify", async (req: Request, res: Response) => {
+  app.post("/api/auth/otp/verify", verifyRateLimit, async (req: Request, res: Response) => {
     try {
       const email = normalizeEmail(req.body?.email);
       const code = normalizeEmail(req.body?.code);
