@@ -67,5 +67,7 @@ the feature itself, not the sign-in promise.
 
 ## Status
 
+REFER-context-copy: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 28d0 — 2026-12-17 — branch agent/queue/refer-context-copy
+
 - 17 Dec 2026: registered by CEO review D-550 under D-200 as a docs-only carrier. Copy fix, pinning-test update and
   live proof remain unverified.
