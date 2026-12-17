@@ -60,3 +60,4 @@ first-paint waterfall `PERF-signed-in-route-preload` fixed for `/inbox` and `/re
 
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Runtime, A/B
   and live QA closure remain unverified.
+- PERF-requests-usable: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 952d — 2026-12-17 — branch agent/queue/perf-requests-usable
