@@ -7019,7 +7019,7 @@
       "tier": 1,
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
