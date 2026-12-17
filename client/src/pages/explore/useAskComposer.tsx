@@ -235,11 +235,16 @@ function clearStartHandoff(): void {
  * open until it is answered or withdrawn, and withdrawing before pickup returns the charge.
  * `noExpiry` defaults to the switch; the test passes both values.
  */
-export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
+export function sentAskDetail(input: { company: string; where: string; fastTrack: boolean; waitingForCoverage: boolean; firstLook: boolean; levelCost: boolean; sandbox?: boolean }, noExpiry: boolean = ASK_NO_EXPIRY_ENABLED): string {
   const creditUsed = creditUsedPhrase(input.levelCost);
   const shortfall = input.levelCost ? "if you do not have enough then, we hold it until you add more." : "if your balance is empty then, we hold it until you add a referral.";
   // MAGIC-sent-followup (D-442, D-180): every sent state says where updates arrive, and never says "credit".
   const follow = " You'll see every update in My referrals and in your notifications.";
+  // D-393: a sandbox request reaches only the demo referrer, never the company's verified employees. Saying it
+  // "reached verified stripe.com employees" would be false, so the sandbox line names the one real recipient.
+  if (input.sandbox) {
+    return `This is a sandbox request. Only the demo referrer can see it for testing, and no real employees were notified.${follow}`;
+  }
   if (input.fastTrack) {
     return noExpiry
       ? `Only the ${input.where}employee whose link you used will see it. It stays open until they answer it or you withdraw it; withdrawing before pickup returns it to your balance, ${CREDIT_ENDED_CAVEAT}.${follow}`
@@ -848,7 +853,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       const where = created.companyDomain ? `${created.companyDomain} ` : "";
       setSent({
         company: name,
-        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT }),
+        detail: sentAskDetail({ company: name, where, fastTrack: created.fastTrack, waitingForCoverage: created.waitingForCoverage, firstLook: created.firstLook, levelCost: ASK_LEVEL_COST_CLIENT, sandbox: created.sandbox }),
         slots: created.slots ? (created.slots.cap === null ? `Open referral requests ${created.slots.open}` : `Open referral requests ${created.slots.open} of ${created.slots.cap}`) : null,
         trackHref: `/conversation/${created.requestId}`,
         requestId: created.requestId,
