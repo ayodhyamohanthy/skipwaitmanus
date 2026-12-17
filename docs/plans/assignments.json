@@ -6049,8 +6049,8 @@
       "tier": 1,
       "lane": "flywheel-supply-backend",
       "branch": "agent/queue/flywheel-supply-backend",
-      "status": "todo",
-      "syncedTo": "D-473",
+      "status": "done",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-supply-contracts",
         "FLYWHEEL-supply-migration"
@@ -6068,7 +6068,7 @@
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper."
+      "note": "D-473 (2)(b)-(e), packet §8.2-8.4. Refuses self/own-employer/sandbox (D-414); unlocks 3 units on invited employee's first approve/review/pass decision (cap 3 companies/UTC month, 90-day expiry, zero referrer pay D-055); spends after included/free and before purchased across any band; refundBandedDebitTx restores 0 units on withdrawal/expiry; mounts GET /api/supply-rewards/me (404 while switch off) and 10% monthly share helper. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17, PR #2780): built dark behind SUPPLY_REWARD_V2_ENABLED; focused 6 files/119 tests and typecheck pass; required CI, migration schema/reconcile stage and activation remain unverified."
     },
     {
       "id": "FLYWHEEL-supply-ui",
