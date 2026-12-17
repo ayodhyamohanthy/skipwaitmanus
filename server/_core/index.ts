@@ -64,6 +64,7 @@ import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } f
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes } from "../preAcceptQuestionRoutes";
+import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -80,6 +81,7 @@ import { warmJobPlaceResolver } from "../jobPlaces";
 import { registerLocationDefaultRoutes } from "../locationDefaultRoutes";
 import { registerSearchRoutes } from "../searchRoutes";
 import { defaultReachWitnessIssuer, registerReachRoutes } from "../reachRoutes";
+import { defaultReachInviteStore } from "../reachInviteStore";
 import { registerJobsCoverageRoutes } from "../jobsCoverageRoutes";
 import { registerPublicMcpRoutes } from "../publicMcp";
 import { registerDiscoveredJobsRoutes } from "../discoveredJobsRoutes";
@@ -93,7 +95,6 @@ import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
 import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
-import { parseSkippieAllowedIds } from "../skippieAllowList";
 import { createSkippieSeekerDeps } from "../skippieSeekerDeps";
 import { createSkippieCardStore } from "../skippieMoneyCards";
 import { createSkippieAdminDeps } from "../skippieAdminDeps";
@@ -107,7 +108,7 @@ import { createOAuthAgentGrant, createSeekerAgentSourceDeps, createSeekerAgentSt
 import { registerOAuthRoutes } from "../oauthRoutes";
 import { consumeAuthCode, getOAuthClient, issueAuthCode, registerOAuthClient } from "../oauthStore";
 import { registerMcpRoutes } from "../mcpRoutes";
-import { agentPortalEnabled } from "../agentPortalAccess";
+import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
@@ -249,6 +250,8 @@ async function startServer() {
   app.use(referralOutcomeFeatureGateMiddleware);
   // CLARIFY-backend (D-475): pre-accept clarification off answers 404 before body parsers, session renewal or identity work.
   app.use(preAcceptQuestionFeatureGateMiddleware);
+  // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
+  app.use(referralDrivesFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
   // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
@@ -322,13 +325,14 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
-  // behind ALERTS_DIGEST_ENABLED=false until ALERTS-referrer-joins releases it.
+  // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
   // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
   registerPreAcceptQuestionRoutes(app, { resolveIdentity });
+  registerReferralDrivesRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -354,7 +358,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   const universalSearch = createUniversalSearch(db.resolveEmployerDomainFromTargetUrl);
   registerSearchRoutes(app, { search: universalSearch, reachWitness });
   // REACH-backend (D-429): POST /api/search/company-resolution and GET /api/admin/reach; both 404 while collection is off.
-  registerReachRoutes(app, { resolveIdentity });
+  // REACH-invite-backend (D-450 (5)): the private invitation-arrival store feeds the two weekly counts into that report.
+  registerReachRoutes(app, { resolveIdentity, inviteStore: defaultReachInviteStore });
   // JOBS-coverage-report: administrator-only aggregate stored-catalog snapshot, independent of reach collection.
   registerJobsCoverageRoutes(app, { resolveIdentity });
   // AGENT-PUBLIC-mcp (D-448): public, read-only MCP for any AI assistant; the same public answers, no account, no writes.
@@ -450,7 +455,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSeekerAgentRoutes(app, {
     enabled: () => process.env.SKIPPIE_AGENT_ENABLED === "true",
     autoSendEnabled: () => process.env.SKIPPIE_AGENT_AUTOSEND_ENABLED === "true",
-    allowedUserIds: () => parseSkippieAllowedIds(process.env.SKIPPIE_AGENT_USER_IDS),
+    allowedUser: userId => agentPortalAllowed(userId),
     resolveIdentity,
     store: createSeekerAgentStore(),
     ...createSeekerAgentSourceDeps(),

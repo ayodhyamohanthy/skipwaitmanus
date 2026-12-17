@@ -1449,6 +1449,78 @@ export const preAcceptQuestionOutbox = mysqlTable("preAcceptQuestionOutbox", {
   check("pre_accept_question_outbox_recipient_ck", sql`recipientCanonicalPersonId > 0`),
   check("pre_accept_question_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
   check("pre_accept_question_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+  ]);
+
+// DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
+// migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
+// summary, app UTC time and RESTRICT identity links. No money/bonus columns.
+const referralDriveAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 64 | 255 | 2048 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 180 | 2000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralDriveState = customType<{ data: "active" | "closed" | "expired"; driverData: string }>({
+  dataType: () => "enum('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const referralDriveProvenance = customType<{ data: "career_portal_confirmed" | "employee_shared"; driverData: string }>({
+  dataType: () => "enum('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralDrives = mysqlTable("referralDrives", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  slug: referralDriveAsciiVarchar("slug", { length: 64 }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: referralDriveAsciiChar("operationId", { length: 36 }).notNull(),
+  companyDomain: referralDriveAsciiVarchar("companyDomain", { length: 255 }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  teamSummary: referralDriveUtf8Varchar("teamSummary", { length: 2000 }).notNull(),
+  state: referralDriveState("state").notNull(),
+  publishAttestation: tinyint("publishAttestation", { unsigned: true }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  publishedAt: datetime("publishedAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  closedAt: datetime("closedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("referralDrives_slug_uq").on(table.slug),
+  uniqueIndex("referralDrives_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("referralDrives_domain_state_idx").on(table.companyDomain, table.state, table.expiresAt, table.id),
+  index("referralDrives_person_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  foreignKey({ name: "referralDrives_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDrives_person_ck", sql`canonicalPersonId > 0`),
+  check("referralDrives_attestation_ck", sql`publishAttestation = 1`),
+  check("referralDrives_ttl_ck", sql`publishedAt >= createdAt AND expiresAt = DATE_ADD(publishedAt, INTERVAL 30 DAY)`),
+  check("referralDrives_state_ck", sql`(state = 'active' AND closedAt IS NULL) OR (state IN ('closed', 'expired') AND (closedAt IS NULL OR closedAt >= publishedAt))`),
+]);
+
+export const referralDriveRoles = mysqlTable("referralDriveRoles", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  position: tinyint("position", { unsigned: true }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  provenance: referralDriveProvenance("provenance").notNull(),
+  roleUrl: referralDriveAsciiVarchar("roleUrl", { length: 2048 }),
+}, table => [
+  uniqueIndex("referralDriveRoles_drive_pos_uq").on(table.driveId, table.position),
+  foreignKey({ name: "referralDriveRoles_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveRoles_pos_ck", sql`position >= 1 AND position <= 10`),
+  check("referralDriveRoles_url_ck", sql`(provenance = 'career_portal_confirmed' AND roleUrl IS NOT NULL AND roleUrl LIKE 'https://%') OR (provenance = 'employee_shared' AND (roleUrl IS NULL OR roleUrl LIKE 'https://%'))`),
+]);
+
+export const referralDriveCoHosts = mysqlTable("referralDriveCoHosts", {
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  verifiedDomain: referralDriveAsciiVarchar("verifiedDomain", { length: 255 }).notNull(),
+  joinedAt: datetime("joinedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.driveId, table.canonicalPersonId] }),
+  index("referralDriveCoHosts_person_idx").on(table.canonicalPersonId, table.joinedAt, table.driveId),
+  foreignKey({ name: "referralDriveCoHosts_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralDriveCoHosts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveCoHosts_person_ck", sql`canonicalPersonId > 0`),
 ]);
 
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {

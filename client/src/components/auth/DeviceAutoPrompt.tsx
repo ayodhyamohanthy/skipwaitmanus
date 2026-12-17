@@ -1,5 +1,6 @@
 import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
 import { useEffect } from "react";
+import { toast } from "sonner";
 import { safeAuthReturnTo } from "@shared/authReturnTo";
 import {
   canAttemptDeviceAutoPrompt,
@@ -210,7 +211,16 @@ type GoogleOneTapOptions = {
   googleClientId?: string;
   now?: () => number;
   navigate?: (url: string) => void;
+  /** Issue #2850: a refused or failed verify is shown, never swallowed. */
+  notify?: (message: string) => void;
 };
+
+export const ONE_TAP_FAILED_FALLBACK = "Google sign-in didn't finish. Try again or use another way to sign in.";
+export const ONE_TAP_NETWORK_FAILED = "We couldn't reach SkipWait to finish Google sign-in. Check your connection and try again.";
+
+function notifyOneTapFailure(message: string, navigate: (url: string) => void): void {
+  toast.error(message, { action: { label: "Other ways to sign in", onClick: () => navigate("/sign-in") } });
+}
 
 async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions = {}): Promise<void> {
   const clientId = (options.googleClientId ?? ((import.meta.env.VITE_GOOGLE_ONE_TAP_CLIENT_ID as string | undefined) ?? "")).trim();
@@ -222,6 +232,7 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
   if (!accounts) return;
   const navigate = options.navigate ?? ((url: string) => window.location.assign(url));
   const now = options.now ?? (() => Date.now());
+  const notify = options.notify ?? ((message: string) => notifyOneTapFailure(message, navigate));
   try {
     accounts.initialize({
       client_id: clientId,
@@ -236,8 +247,11 @@ async function runGoogleOneTap(returnTo: string, storage: DevicePromptStorage, o
             navigate(typeof result.data.redirectTo === "string" ? result.data.redirectTo : returnTo);
           } else if (result.data.code === "use_work_email_code" && typeof result.data.redirectTo === "string") {
             navigate(result.data.redirectTo);
+          } else {
+            const message = typeof result.data.error === "string" && result.data.error.trim() ? result.data.error.trim() : ONE_TAP_FAILED_FALLBACK;
+            notify(message);
           }
-        }).catch(() => {});
+        }).catch(() => notify(ONE_TAP_NETWORK_FAILED));
       },
     });
     accounts.prompt(notification => {
@@ -269,6 +283,7 @@ export type DeviceAutoPromptRunInput = {
   oneTapReady?: () => boolean;
   googleClientId?: string;
   navigate?: (url: string) => void;
+  notify?: (message: string) => void;
 };
 
 /** Pure orchestration: policy, one reservation, then one provider. Returns what it did. */
@@ -305,7 +320,7 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
   // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
   if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
-    googleClientId: input.googleClientId, now, navigate: input.navigate,
+    googleClientId: input.googleClientId, now, navigate: input.navigate, notify: input.notify,
   });
   return "attempted";
 }

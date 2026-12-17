@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -351,6 +351,13 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
+          // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host
+          // memberships go with the profile data; drive rows stay without any contact field.
+          ...(personIds.length > 0 ? [
+            await tx.update(referralDrives).set({ state: "closed", closedAt: now })
+              .where(and(inArray(referralDrives.canonicalPersonId, personIds), eq(referralDrives.state, "active"))),
+            await tx.delete(referralDriveCoHosts).where(inArray(referralDriveCoHosts.canonicalPersonId, personIds)),
+          ] : []),
           await tx.delete(workEmailOtpReceipts).where(inArray(workEmailOtpReceipts.userId, owned)),
           // D-473: supply reward grants link the inviter and the invited employee; an erased person's
           // grant rows go on either side. Ledger audit rows stay untouched.
