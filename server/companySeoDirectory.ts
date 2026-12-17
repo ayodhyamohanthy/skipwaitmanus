@@ -24,8 +24,16 @@ export type CompanySeoDirectoryView = {
 export function buildCompanySeoDirectory(rows: readonly CompanyRecord[], domains: readonly CompanyDomainRecord[]): CompanySeoDirectoryView {
   const records: CompanySeoDirectoryRecord[] = [];
   const bySlug = new Map<string, CompanySeoDirectoryCompany>();
+  // One pass over the domains, in their stored order, instead of one full scan per company.
+  const domainsByCompany = new Map<number, CompanyDomainRecord[]>();
+  for (const domain of domains) {
+    const companyId = domain.companyId;
+    const own = domainsByCompany.get(companyId);
+    if (own) own.push(domain);
+    else domainsByCompany.set(companyId, [domain]);
+  }
   for (const company of rows) {
-    const own = domains.filter(domain => domain.companyId === company.id)
+    const own = [...(domainsByCompany.get(company.id) ?? [])]
       .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
       .map(domain => normalizeCompanySeoDomain(domain.domain))
       .filter((domain): domain is string => domain !== null);

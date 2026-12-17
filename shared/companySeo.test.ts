@@ -5,7 +5,7 @@ import {
   companySeoDocumentSchema, companySeoLookupSchema, companySeoPublicationSchema, companySeoPublicationPageSchema,
   createCompanySeoDocumentSchema, createCompanySeoPublicationSchema, createCompanySeoPublicationPageSchema,
   companySeoMetadata, companySeoDemandLine, companySeoRedirectPath,
-  isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
+  createCompanySeoResolver, isCompanySeoIndexable, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
   type CompanySeoDirectoryRecord, type CompanySeoDocument, type CompanySeoPublicationPage,
 } from "./companySeo";
 import { jobCatalogProviderSchema } from "./jobCatalog";
@@ -92,6 +92,39 @@ describe("company SEO identity boundary", () => {
     expect(resolveCompanySeoIdentity(lookup("cedar-research.com"), [...directory, collision])).toEqual({ status: "ambiguous" });
     const slug = companySeoLookupSchema.parse({ version: 1, kind: "directory", slug: "cedar-labs" });
     expect(resolveCompanySeoIdentity(slug, [...directory, { ...collision, status: "hidden" }])).toEqual({ status: "not_found" });
+  });
+  it("answers every lookup from one validated directory exactly as resolveCompanySeoIdentity does", () => {
+    const collision: CompanySeoDirectoryRecord = { slug: "other-cedar", primaryDomain: "cedar-labs.com", aliasDomains: [], status: "listed" };
+    const repeatsPrimary: CompanySeoDirectoryRecord = { slug: "echo-co", primaryDomain: "echo.com", aliasDomains: ["echo.com", "echo.io"], status: "listed" };
+    const directories: CompanySeoDirectoryRecord[][] = [
+      directory, [...directory, collision], [...directory, { ...collision, status: "hidden" }],
+      [...directory, { ...directory[0], slug: "another-company", primaryDomain: "another-company.com", aliasDomains: ["cedar-research.com"] }],
+      [...directory, { ...directory[0], aliasDomains: ["hidden-alias.com"] }], [...directory, repeatsPrimary], [],
+      [{ ...directory[0], primaryDomain: "not a domain" }],
+    ];
+    const lookups = [
+      ...["cedar-research.com", "cedar-labs.com", "jobs.cedar-labs.com", "Bücher.com", "hidden-labs.com", "hidden-alias.com",
+        "another-company.com", "echo.com", "echo.io"].map(lookup),
+      ...["cedar-labs", "hidden-labs", "other-cedar", "echo-co", "missing"].map(slug => companySeoLookupSchema.parse({ version: 1, kind: "directory", slug })),
+      JSON.parse('{"version":1,"kind":"directory","slug":"../private"}'),
+    ];
+    for (const records of directories) {
+      const resolve = createCompanySeoResolver(records);
+      for (const pick of lookups) expect(resolve(pick)).toEqual(resolveCompanySeoIdentity(pick, records));
+    }
+    expect(createCompanySeoResolver([...directory, repeatsPrimary])(lookup("echo.com"))).toEqual({
+      status: "resolved", identity: { kind: "directory", slug: "echo-co", domain: "echo.com" }, canonicalPath: "/explore/echo-co", redirect: true,
+    });
+  });
+  it("validates the directory once however many lookups the resolver answers", () => {
+    let reads = 0;
+    const counted = new Proxy([...directory], {
+      get(target, key, receiver) { if (key === "0") reads += 1; return Reflect.get(target, key, receiver); },
+    });
+    const resolve = createCompanySeoResolver(counted);
+    for (let index = 0; index < 50; index += 1) resolve(lookup("cedar-research.com"));
+    expect(reads).toBe(1);
+    expect(resolve(lookup("cedar-research.com"))).toMatchObject({ status: "resolved" });
   });
   it("preserves only validated action flags outside the canonical", () => {
     expect(companySeoRedirectPath(identity, { open: "1", post: "1" })).toBe("/explore/cedar-labs?open=1&post=1");

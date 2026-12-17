@@ -5,9 +5,9 @@
 // shared/sitemap.ts. Failures here are loud: error log + the live note.
 import type { Express, Request, Response } from "express";
 import {
-  COMPANY_SEO_ENABLED, companySeoDirectoryRecordSchema, createCompanySeoDocumentSchema,
-  createCompanySeoPublicationSchema, normalizeCompanySeoDomain, resolveCompanySeoIdentity,
-  type CompanySeoDirectoryRecord, type CompanySeoLookup, type CompanySeoPublication,
+  COMPANY_SEO_ENABLED, createCompanySeoDocumentSchema,
+  createCompanySeoPublicationSchema, createCompanySeoResolver,
+  type CompanySeoDirectoryRecord, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoResolver,
 } from "../shared/companySeo";
 import {
   SITEMAP_STATIC_ROUTES, buildSitemapXml, companySitemapEntries, companySeoSitemapEntries,
@@ -15,6 +15,7 @@ import {
 } from "../shared/sitemap";
 import { createMysqlCompanySeoStore, type CompanySeoStoredSnapshot } from "./companySeoStore";
 import { resolveCompanySource } from "./companyDirectorySource";
+import { loadCompanySeoDirectory } from "./companySeoDirectory";
 import { getDb } from "./db";
 
 const SEO_SCAN_PAGE_SIZE = 100;
@@ -29,10 +30,11 @@ export type SitemapRouteDeps = {
 };
 
 /** Recheck stored evidence at the consumer's clock and current directory
- * visibility. A stored snapshot is never publication authority by itself. */
+ * visibility. A stored snapshot is never publication authority by itself.
+ * Pass a resolver built once per directory read when checking many snapshots. */
 export function companySeoPublicationFromSnapshot(
   snapshot: CompanySeoStoredSnapshot,
-  records: readonly CompanySeoDirectoryRecord[],
+  directory: readonly CompanySeoDirectoryRecord[] | CompanySeoResolver,
   nowMs: number,
 ): CompanySeoPublication | null {
   const payload = snapshot.payload;
@@ -40,7 +42,8 @@ export function companySeoPublicationFromSnapshot(
   const lookup: CompanySeoLookup = identity.kind === "directory"
     ? { version: 1, kind: "directory", slug: identity.slug }
     : { version: 1, kind: "worldwide", domain: identity.domain };
-  const resolution = resolveCompanySeoIdentity(lookup, records);
+  const resolve = typeof directory === "function" ? directory : createCompanySeoResolver(directory);
+  const resolution = resolve(lookup);
   if (identity.kind === "directory") {
     if (resolution.status !== "resolved" || resolution.redirect || resolution.identity.kind !== "directory"
       || resolution.identity.slug !== identity.slug || resolution.identity.domain !== identity.domain) return null;
@@ -57,35 +60,16 @@ export function companySeoPublicationFromSnapshot(
   return publication.success ? publication.data : null;
 }
 
-async function loadDirectoryRecords(): Promise<CompanySeoDirectoryRecord[]> {
-  const source = await resolveCompanySource();
-  const [companies, domains] = await Promise.all([source.loadCompanies(), source.loadDomains()]);
-  const records: CompanySeoDirectoryRecord[] = [];
-  for (const company of companies) {
-    const own = domains.filter(domain => domain.companyId === company.id)
-      .sort((left, right) => Number(right.isPrimary) - Number(left.isPrimary))
-      .map(domain => normalizeCompanySeoDomain(domain.domain))
-      .filter((domain): domain is string => domain !== null);
-    const [primary, ...aliases] = Array.from(new Set(own));
-    if (!primary) continue;
-    const parsed = companySeoDirectoryRecordSchema.safeParse({
-      slug: company.slug, primaryDomain: primary, aliasDomains: aliases.slice(0, 50),
-      status: company.status === "listed" ? "listed" : "hidden",
-    });
-    if (parsed.success) records.push(parsed.data);
-  }
-  return records;
-}
-
 async function listStorePublications(nowMs: number): Promise<readonly CompanySeoPublication[]> {
   const store = createMysqlCompanySeoStore(getDb);
-  const records = await loadDirectoryRecords();
+  // One directory read and one validated resolver for every snapshot in the scan.
+  const resolve = createCompanySeoResolver((await loadCompanySeoDirectory(await resolveCompanySource())).records);
   const publications: CompanySeoPublication[] = [];
   let cursor: string | null = null;
   for (let page = 0; page < SEO_SCAN_MAX_PAGES; page += 1) {
     const result = await store.listCurrent(cursor, SEO_SCAN_PAGE_SIZE, nowMs);
     for (const snapshot of result.snapshots) {
-      const publication = companySeoPublicationFromSnapshot(snapshot, records, nowMs);
+      const publication = companySeoPublicationFromSnapshot(snapshot, resolve, nowMs);
       if (publication !== null) publications.push(publication);
     }
     if (result.nextCursor === null) return publications;

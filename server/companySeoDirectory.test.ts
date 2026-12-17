@@ -28,4 +28,18 @@ describe("company SEO directory records", () => {
     expect(view.records).toEqual([]);
     expect(view.bySlug.size).toBe(0);
   });
+
+  it("groups domains by company in one pass instead of scanning every domain for every company", () => {
+    let reads = 0;
+    const rows = Array.from({ length: 300 }, (_, index) => company(index + 1, `company-${index + 1}`));
+    const domains = rows.flatMap(row => [true, false].map(isPrimary => {
+      const record = { domain: `${row.slug}${isPrimary ? "" : "-alias"}.com`, isPrimary } as CompanyDomainRecord;
+      Object.defineProperty(record, "companyId", { enumerable: true, get: () => { reads += 1; return row.id; } });
+      return record;
+    }));
+    const view = buildCompanySeoDirectory(rows, domains);
+    expect(view.records).toHaveLength(300);
+    expect(view.records[299]).toEqual({ slug: "company-300", primaryDomain: "company-300.com", aliasDomains: ["company-300-alias.com"], status: "listed" });
+    expect(reads).toBeLessThanOrEqual(domains.length * 2);
+  });
 });

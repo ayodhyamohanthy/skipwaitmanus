@@ -2,7 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
-import { companySeoJobSchema, companySeoSourceSchema, type CompanySeoPublication } from "@shared/companySeo";
+import { companySeoJobSchema, companySeoSourceSchema, createCompanySeoResolver, type CompanySeoPublication } from "@shared/companySeo";
 import { SITEMAP_STATIC_ROUTES } from "@shared/sitemap";
 import { companySeoPublicationFromSnapshot, registerSitemapRoutes } from "./sitemapRoutes";
 
@@ -78,6 +78,24 @@ describe("company SEO publication conversion from stored snapshots", () => {
     const claimed = snapshot({ kind: "worldwide", domain: "acme.co" }, "/companies/acme.co");
     expect(companySeoPublicationFromSnapshot(claimed, records, NOW)).toBeNull();
     expect(companySeoPublicationFromSnapshot(claimed, [{ ...records[0], status: "hidden" }], NOW)).toBeNull();
+  });
+});
+
+describe("company SEO publication conversion with one resolver per directory read", () => {
+  it("gives the same answer from a resolver built once as from the records", () => {
+    const directories = [records, [{ ...records[0], status: "hidden" as const }], []];
+    const snapshots = [
+      snapshot(), snapshot({ kind: "directory", slug: "acme", domain: "old.com" }, "/explore/acme"), snapshot(undefined, undefined, "empty"),
+      snapshot({ kind: "worldwide", domain: "zeta.com" }, "/companies/zeta.com"), snapshot({ kind: "worldwide", domain: "acme.co" }, "/companies/acme.co"),
+    ];
+    for (const directory of directories) {
+      const resolve = createCompanySeoResolver(directory);
+      for (const stored of snapshots) {
+        for (const at of [NOW, Date.parse(EXPIRES)]) {
+          expect(companySeoPublicationFromSnapshot(stored, resolve, at)).toEqual(companySeoPublicationFromSnapshot(stored, directory, at));
+        }
+      }
+    }
   });
 });
 

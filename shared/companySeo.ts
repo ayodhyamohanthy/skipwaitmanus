@@ -68,27 +68,52 @@ export type CompanySeoResolution =
   | { status: "candidate"; domain: string; canonicalPath: string }
   | { status: "not_found" } | { status: "ambiguous" };
 
-/** Records must be the complete authoritative directory, INCLUDING hidden rows.
+/** Answers lookups against one directory with `resolveCompanySeoIdentity`'s rules. */
+export type CompanySeoResolver = (lookup: CompanySeoLookup) => CompanySeoResolution;
+const companySeoDirectorySchema = z.array(companySeoDirectoryRecordSchema);
+
+function indexRow(index: Map<string, CompanySeoDirectoryRecord[]>, key: string, row: CompanySeoDirectoryRecord): void {
+  const rows = index.get(key);
+  if (rows) rows.push(row);
+  else index.set(key, [row]);
+}
+
+/** Records must be the complete authoritative directory, INCLUDING hidden rows. The directory is validated
+ * and indexed once (by slug and by every primary/alias domain, each row once per domain, in directory order),
+ * so a caller resolving many lookups against one read pays for one validation, not one per lookup.
  * A candidate requires fresh server-side identity/owned-board proof before use. */
-export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolution {
-  const request = companySeoLookupSchema.safeParse(lookup);
-  const directory = z.array(companySeoDirectoryRecordSchema).safeParse(records);
-  if (!request.success || !directory.success) return { status: "not_found" };
-  const pick = request.data;
-  const matches = directory.data.filter(row => pick.kind === "directory" ? row.slug === pick.slug
-    : row.primaryDomain === pick.domain || row.aliasDomains.includes(pick.domain));
-  if (matches.some(row => row.status === "hidden")) return { status: "not_found" };
-  if (matches.length > 1) return { status: "ambiguous" };
-  const row = matches[0];
-  if (row) {
-    const primaryOwners = directory.data.filter(owner => owner.primaryDomain === row.primaryDomain || owner.aliasDomains.includes(row.primaryDomain));
-    if (primaryOwners.some(owner => owner.status === "hidden")) return { status: "not_found" };
-    if (primaryOwners.length !== 1) return { status: "ambiguous" };
-    const identity: CompanySeoIdentity = { kind: "directory", slug: row.slug, domain: row.primaryDomain };
-    return { status: "resolved", identity, canonicalPath: pathOf(identity), redirect: pick.kind === "worldwide" };
+export function createCompanySeoResolver(records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolver {
+  const directory = companySeoDirectorySchema.safeParse(records);
+  if (!directory.success) return () => ({ status: "not_found" });
+  const bySlug = new Map<string, CompanySeoDirectoryRecord[]>();
+  const byDomain = new Map<string, CompanySeoDirectoryRecord[]>();
+  for (const row of directory.data) {
+    indexRow(bySlug, row.slug, row);
+    for (const domain of Array.from(new Set([row.primaryDomain, ...row.aliasDomains]))) indexRow(byDomain, domain, row);
   }
-  return pick.kind === "directory" ? { status: "not_found" }
-    : { status: "candidate", domain: pick.domain, canonicalPath: `/companies/${pick.domain}` };
+  return lookup => {
+    const request = companySeoLookupSchema.safeParse(lookup);
+    if (!request.success) return { status: "not_found" };
+    const pick = request.data;
+    const matches = (pick.kind === "directory" ? bySlug.get(pick.slug) : byDomain.get(pick.domain)) ?? [];
+    if (matches.some(row => row.status === "hidden")) return { status: "not_found" };
+    if (matches.length > 1) return { status: "ambiguous" };
+    const row = matches[0];
+    if (row) {
+      const primaryOwners = byDomain.get(row.primaryDomain) ?? [];
+      if (primaryOwners.some(owner => owner.status === "hidden")) return { status: "not_found" };
+      if (primaryOwners.length !== 1) return { status: "ambiguous" };
+      const identity: CompanySeoIdentity = { kind: "directory", slug: row.slug, domain: row.primaryDomain };
+      return { status: "resolved", identity, canonicalPath: pathOf(identity), redirect: pick.kind === "worldwide" };
+    }
+    return pick.kind === "directory" ? { status: "not_found" }
+      : { status: "candidate", domain: pick.domain, canonicalPath: `/companies/${pick.domain}` };
+  };
+}
+
+/** One lookup against the complete directory (hidden rows included); see `createCompanySeoResolver`. */
+export function resolveCompanySeoIdentity(lookup: CompanySeoLookup, records: readonly CompanySeoDirectoryRecord[]): CompanySeoResolution {
+  return createCompanySeoResolver(records)(lookup);
 }
 
 const opportunityIdSchema = z.string().max(16).regex(/^[1-9][0-9]{0,15}$/)

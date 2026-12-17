@@ -9,7 +9,7 @@
 import { createHash } from "node:crypto";
 import {
   COMPANY_SEO_MAX_AGE_MS, COMPANY_SEO_PUBLICATION_LIMIT, createCompanySeoDocumentSchema, createCompanySeoPublicationPageSchema,
-  companySeoRedirectPath, resolveCompanySeoIdentity,
+  companySeoRedirectPath, createCompanySeoResolver, resolveCompanySeoIdentity,
   type CompanySeoDocument, type CompanySeoIdentity, type CompanySeoLookup, type CompanySeoPublication, type CompanySeoPublicationPage,
 } from "../shared/companySeo";
 import type { PublicDemand } from "../shared/companyDemand";
@@ -270,8 +270,9 @@ export function createCompanySeoService(deps: CompanySeoServiceDeps) {
       const nowMs = now();
       const page = await deps.store.listCurrent(cursor, COMPANY_SEO_PUBLICATION_LIMIT, nowMs);
       const publications: CompanySeoPublication[] = [];
+      const resolve = createCompanySeoResolver(view.records);
       for (const snapshot of page.snapshots) {
-        const publication = companySeoPublicationFromSnapshot(snapshot, view.records, nowMs);
+        const publication = companySeoPublicationFromSnapshot(snapshot, resolve, nowMs);
         if (publication) publications.push(publication);
       }
       return createCompanySeoPublicationPageSchema(() => nowMs).parse({ version: 1, publications, nextCursor: page.nextCursor });
