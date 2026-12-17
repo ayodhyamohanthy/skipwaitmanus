@@ -53,6 +53,8 @@ export const safetyReportSchema = z.object({
   reportedUserId: z.number().nullable(),
   urgent: truthy,
   status: z.string(),
+  /** D-535/D-393: server-derived marker for the fixed QA demo accounts; excluded from overview totals, still reviewable. */
+  sandbox: z.boolean().default(false),
   severity: z.string().optional(),
   dueAt: z.string().nullable().optional(),
   events: z.array(z.object({ actor: z.string(), kind: z.string(), note: z.string().nullable(), createdAt: z.string() })).optional(),
@@ -72,6 +74,8 @@ export const companySuggestionSchema = z.object({
   votes: z.number().int().nonnegative(),
   role: z.string(),
   status: z.string(),
+  /** D-535/D-393: server-derived marker for the fixed QA demo accounts; excluded from overview totals, still reviewable. */
+  sandbox: z.boolean().default(false),
   createdAt: z.string(),
 });
 export type CompanySuggestion = z.infer<typeof companySuggestionSchema>;

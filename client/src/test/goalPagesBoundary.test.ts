@@ -95,6 +95,11 @@ const AUDITED: AuditEntry[] = [
   { file: "pages/jobs/JobsResultsFacts.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsFilters.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
   { file: "pages/jobs/JobsResultsList.tsx", kind: "goal-styled", reason: "SEARCH-jobs-results-page (D-432 (4)): the /jobs results list, detail panel and filters, new and goal-native (goal tokens and goal components only), behind JOBS_RESULTS_V2" },
+  // MOBILE-install-everyone (D-488): the phone install bar's shared sheet and menu hook,
+  // reached through GoalMoreMenu's phone "Add to home screen" item.
+  { file: "components/install/InstallPrompt.tsx", kind: "goal-styled", reason: "MOBILE-install-everyone (D-488) shared install sheet: GoalSheet, GoalButton and goal tokens only, no kit/ui imports; reached through GoalMoreMenu" },
+  { file: "components/install/InstallMenuOffer.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone menu availability and activation hook, no JSX or className" },
+  { file: "components/install/installSupport.ts", kind: "behavior-only", reason: "MOBILE-install-everyone (D-488) phone and browser checks, beforeinstallprompt capture and fail-closed install memory, no JSX or className" },
 ];
 
 type Read = (file: string) => string | null;
