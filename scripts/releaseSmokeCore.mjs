@@ -156,15 +156,22 @@ export function checkAdminGate(response) {
   return result(name, true, "status 302");
 }
 
-/** Console lines the browser prints for a response this smoke expects: the signed-out 401s. */
+/**
+ * Console lines the browser prints for expected states: the signed-out 401s,
+ * and Chrome's own FedCM line, "Provider's accounts list is empty.", when a
+ * signed-out visitor has no Google account to offer One Tap (D-172). Page code
+ * cannot suppress that line; like the 401 line it reports the browser's
+ * expected no-account state, not a page failure.
+ */
 export function isExpectedConsoleError(text) {
-  return /^Failed to load resource: the server responded with a status of 401\b/.test(String(text));
+  const line = String(text);
+  return /^Failed to load resource: the server responded with a status of 401\b/.test(line) || line === "Provider's accounts list is empty.";
 }
 
 /**
  * One signed-out page load. Fails on a page error, any 5xx response, a request
  * that never completed on this origin, or a console error other than the
- * browser's own line for an expected 401.
+ * browser's own lines for an expected 401 or the FedCM no-account state.
  */
 export function evaluatePage({ route, pageErrors = [], responses = [], consoleErrors = [], navigationError = null }) {
   const name = `page ${route} loads clean`;
