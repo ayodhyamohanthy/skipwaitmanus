@@ -1,0 +1,6101 @@
+{
+ "release": {
+  "web": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00",
+  "api": null,
+  "at": "2026-12-17T20:49:00.854Z",
+  "endedAt": "2026-12-17T20:56:56.022Z",
+  "webAtEnd": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+ },
+ "results": [
+  {
+   "route": "/",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/",
+     "title": "Get referred by a verified employee — skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get referred by people who work at the company you want to join. Company logos below are illustrative."
+     ],
+     "primary": [
+      "Request a referral"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Job link",
+      "button:Search BETA",
+      "input:",
+      "button:Request a referral",
+      "a:I can refer at my company →",
+      "a:MongoDB jobs",
+      "a:OpenAI jobs",
+      "a:Coinbase jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 467,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "home-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/",
+     "title": "Get referred by a verified employee — skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get referred by people who work at the company you want to join. Company logos below are illustrative."
+     ],
+     "primary": [
+      "Request a referral"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Job link",
+      "button:Search BETA",
+      "input:",
+      "button:Request a referral",
+      "a:I can refer at my company →",
+      "a:MongoDB jobs",
+      "a:OpenAI jobs",
+      "a:Coinbase jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 462,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "home-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/explore",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Explore companies — skipwait.me",
+    "canonical": "https://skipwait.me/explore",
+    "description": "Request a referral at skipwait.me, Wipro, Neutrinos, TCS, and Merkle.",
+    "robots": null,
+    "h1": "Where would you love to work next?",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/explore",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/explore",
+     "title": "Find a referral · skipwait.me",
+     "canonicalDom": "https://skipwait.me/explore",
+     "h1": [
+      "Get referred."
+     ],
+     "primary": [
+      "Find your company"
+     ],
+     "controlCount": 276,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:Search companies",
+      "input:Your location",
+      "button:Clear your location",
+      "button:Find your company",
+      "button:Use my location",
+      "button:Wipro",
+      "button:Stripe",
+      "button:Engineer in Bengaluru"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5071,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "explore-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/explore",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/explore",
+     "title": "Find a referral · skipwait.me",
+     "canonicalDom": "https://skipwait.me/explore",
+     "h1": [
+      "Get referred."
+     ],
+     "primary": [
+      "Find your company"
+     ],
+     "controlCount": 276,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:Search companies",
+      "input:Your location",
+      "button:Clear your location",
+      "button:Find your company",
+      "button:Use my location",
+      "button:Wipro",
+      "button:Stripe",
+      "button:Engineer in Bengaluru"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5071,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "explore-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/p/qa-no-such-handle",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/p/qa-no-such-handle",
+     "width": 1280,
+     "fails": [
+      "console errors: Failed to load resource: the server responded with a status of 404 (Not Found)"
+     ],
+     "findings": [],
+     "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+     ],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/p/qa-no-such-handle",
+     "title": "Public profile · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "This profile isn't available."
+     ],
+     "primary": [
+      "Explore companies"
+     ],
+     "controlCount": 2,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Explore companies",
+      "a:Make your own on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 268,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "p-qa-no-such-handle-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/p/qa-no-such-handle",
+     "width": 390,
+     "fails": [
+      "console errors: Failed to load resource: the server responded with a status of 404 (Not Found)"
+     ],
+     "findings": [],
+     "consoleErrors": [
+      "Failed to load resource: the server responded with a status of 404 (Not Found)"
+     ],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/p/qa-no-such-handle",
+     "title": "Public profile · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "This profile isn't available."
+     ],
+     "primary": [
+      "Explore companies"
+     ],
+     "controlCount": 2,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Explore companies",
+      "a:Make your own on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 268,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "p-qa-no-such-handle-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/explore/wipro",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "How to get a referral at Wipro",
+    "canonical": "https://skipwait.me/explore/wipro",
+    "description": "Browse jobs at Wipro and request a private referral. Verified employees decide whether to refer.",
+    "robots": "noindex,follow",
+    "h1": "How to get a referral at Wipro",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/explore/wipro",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/explore/wipro",
+     "title": "How to get a referral at Wipro",
+     "canonicalDom": "https://skipwait.me/explore/wipro",
+     "h1": [
+      "How to get a referral at Wipro"
+     ],
+     "primary": [
+      "Ask for a referral"
+     ],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:All companies",
+      "button:Ask for a referral",
+      "a:Claim this company",
+      "button:Retry careers check",
+      "a:Open Wipro’s website (opens in a new tab)",
+      "a:Open Wipro’s careers page (opens in a new tab)",
+      "a:Work at Wipro? Verify your work email",
+      "a:Read safety guide"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1201,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "explore-wipro-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/explore/wipro",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/explore/wipro",
+     "title": "How to get a referral at Wipro",
+     "canonicalDom": "https://skipwait.me/explore/wipro",
+     "h1": [
+      "How to get a referral at Wipro"
+     ],
+     "primary": [
+      "Ask for a referral"
+     ],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:All companies",
+      "button:Ask for a referral",
+      "a:Claim this company",
+      "button:Retry careers check",
+      "a:Open Wipro’s website (opens in a new tab)",
+      "a:Open Wipro’s careers page (opens in a new tab)",
+      "a:Work at Wipro? Verify your work email",
+      "a:Read safety guide"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1201,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "explore-wipro-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/safety",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/safety",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/safety",
+     "title": "Safety · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Stay safe on SkipWait."
+     ],
+     "primary": [
+      "Explore companies"
+     ],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Explore companies",
+      "button:What does asking for a referral cost?",
+      "button:Who can see a referrer’s name?",
+      "button:Does a referral guarantee an interview?",
+      "button:What does work-email verification mean?",
+      "button:Does this fit my employer's referral rules?",
+      "button:When is my resume shared?",
+      "button:What if someone asks me to pay?"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 645,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "safety-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/safety",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/safety",
+     "title": "Safety · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Stay safe on SkipWait."
+     ],
+     "primary": [
+      "Explore companies"
+     ],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Explore companies",
+      "button:What does asking for a referral cost?",
+      "button:Who can see a referrer’s name?",
+      "button:Does a referral guarantee an interview?",
+      "button:What does work-email verification mean?",
+      "button:Does this fit my employer's referral rules?",
+      "button:When is my resume shared?",
+      "button:What if someone asks me to pay?"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 645,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "safety-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/help",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/help",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/help",
+     "title": "Help · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get help."
+     ],
+     "primary": [
+      "Contact support"
+     ],
+     "controlCount": 26,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Contact support",
+      "input:Search help",
+      "button:All",
+      "button:Asking",
+      "button:Referring",
+      "button:Plans & referrals",
+      "button:Account & privacy",
+      "button:Safety"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1920,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "help-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/help",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/help",
+     "title": "Help · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get help."
+     ],
+     "primary": [
+      "Contact support"
+     ],
+     "controlCount": 26,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Contact support",
+      "input:Search help",
+      "button:All",
+      "button:Asking",
+      "button:Referring",
+      "button:Plans & referrals",
+      "button:Account & privacy",
+      "button:Safety"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1920,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "help-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/reviewer-sign-in",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/reviewer-sign-in",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/reviewer-sign-in",
+     "title": "Reviewer sign in · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Review SkipWait with a demo account."
+     ],
+     "primary": [
+      "Sign in to review"
+     ],
+     "controlCount": 3,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "input:",
+      "button:Sign in to review"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 307,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "reviewer-sign-in-1280.png",
+     "guardPageErrors": []
+    },
+    {
+     "route": "/reviewer-sign-in",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/reviewer-sign-in",
+     "title": "Reviewer sign in · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Review SkipWait with a demo account."
+     ],
+     "primary": [
+      "Sign in to review"
+     ],
+     "controlCount": 3,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "input:",
+      "button:Sign in to review"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 307,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "reviewer-sign-in-390.png",
+     "guardPageErrors": []
+    }
+   ]
+  },
+  {
+   "route": "/sign-in",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": null,
+    "jsonLd": [
+     "Organization",
+     "WebSite"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/sign-in",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/passkey/login/options",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/sign-in",
+     "title": "Sign in · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Sign in to find or give a referral."
+     ],
+     "primary": [
+      "Email me a sign-in link"
+     ],
+     "controlCount": 9,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:feedback",
+      "button:Find a referral I am looking for a job",
+      "button:Give a referral I work at a company",
+      "input:",
+      "button:Email me a sign-in link",
+      "button:Continue with Google",
+      "button:More ways to sign in",
+      "a:Terms"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 822,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "sign-in-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/sign-in",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/sign-in",
+     "title": "Sign in · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "What brings you here?"
+     ],
+     "primary": [],
+     "controlCount": 4,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:I want a referral Get introduced by someone inside.",
+      "button:I can refer someone Help people through your company's process.",
+      "a:Terms",
+      "a:Privacy Policy"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 212,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "sign-in-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/report",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/report",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/report",
+     "title": "Report or block · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Report a problem."
+     ],
+     "primary": [
+      "Sign in"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Sign in"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 161,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "report-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/report",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/report",
+     "title": "Report or block · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Report a problem."
+     ],
+     "primary": [
+      "Sign in"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Sign in"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 161,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "report-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/app-states",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/app-states",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/app-states",
+     "title": "App states · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "See how skipwait.me behaves when things go wrong."
+     ],
+     "primary": [
+      "Go home"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Install (Android)",
+      "button:Install (iPhone)",
+      "button:Push permission",
+      "button:Offline",
+      "button:Slow connection",
+      "button:Not found",
+      "button:Something went wrong",
+      "button:Payment failed"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 409,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "app-states-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/app-states",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/app-states",
+     "title": "App states · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "See how skipwait.me behaves when things go wrong."
+     ],
+     "primary": [
+      "Go home"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Install (Android)",
+      "button:Install (iPhone)",
+      "button:Push permission",
+      "button:Offline",
+      "button:Slow connection",
+      "button:Not found",
+      "button:Something went wrong",
+      "button:Payment failed"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 409,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "app-states-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/for-companies",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/for-companies",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/for-companies",
+     "title": "For companies · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Hire through people who know the work."
+     ],
+     "primary": [
+      "Request a demo"
+     ],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "input:",
+      "select:1–200 201–2,000 2,000+",
+      "button:Request a demo",
+      "a:Claim your company page"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 3350,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "for-companies-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/for-companies",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/for-companies",
+     "title": "For companies · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Hire through people who know the work."
+     ],
+     "primary": [
+      "Request a demo"
+     ],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "input:",
+      "select:1–200 201–2,000 2,000+",
+      "button:Request a demo",
+      "a:Claim your company page"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 3350,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "for-companies-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/emails",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/emails",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/emails",
+     "title": "Email previews · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "See every message skipwait.me sends."
+     ],
+     "primary": [
+      "Go home"
+     ],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:skipwait.me home",
+      "button:Work-email code",
+      "button:Password reset",
+      "button:Welcome",
+      "button:Request claimed",
+      "button:Referral accepted",
+      "button:Referral passed",
+      "button:New message"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 873,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "emails-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/emails",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/emails",
+     "title": "Email previews · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "See every message skipwait.me sends."
+     ],
+     "primary": [
+      "Go home"
+     ],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:skipwait.me home",
+      "button:Work-email code",
+      "button:Password reset",
+      "button:Welcome",
+      "button:Request claimed",
+      "button:Referral accepted",
+      "button:Referral passed",
+      "button:New message"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 873,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "emails-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/developers",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/developers",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/developers",
+     "title": "Developers · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Connect your assistant or build your app."
+     ],
+     "primary": [
+      "Connect an assistant"
+     ],
+     "controlCount": 4,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Connect an assistant",
+      "a:Build an app",
+      "a:Connected assistants",
+      "a:developer console"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1674,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "developers-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/developers",
+     "width": 390,
+     "fails": [
+      "/developers | 390px | scrollable-region-focusable (serious) | pre"
+     ],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/developers",
+     "title": "Developers · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Connect your assistant or build your app."
+     ],
+     "primary": [
+      "Connect an assistant"
+     ],
+     "controlCount": 4,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Connect an assistant",
+      "a:Build an app",
+      "a:Connected assistants",
+      "a:developer console"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1674,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "developers-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/forgot-password",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/forgot-password",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/forgot-password",
+     "title": "Forgot password · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get back into your account."
+     ],
+     "primary": [
+      "Send reset link"
+     ],
+     "controlCount": 2,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "button:Send reset link"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 219,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "forgot-password-1280.png",
+     "guardPageErrors": []
+    },
+    {
+     "route": "/forgot-password",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/forgot-password",
+     "title": "Forgot password · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Get back into your account."
+     ],
+     "primary": [
+      "Send reset link"
+     ],
+     "controlCount": 2,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:",
+      "button:Send reset link"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 219,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "forgot-password-390.png",
+     "guardPageErrors": []
+    }
+   ]
+  },
+  {
+   "route": "/reset-password",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/reset-password",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/reset-password",
+     "title": "Reset password · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Set a new password and get back in."
+     ],
+     "primary": [
+      "Send a new link"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Send a new link"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 189,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "reset-password-1280.png",
+     "guardPageErrors": []
+    },
+    {
+     "route": "/reset-password",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/reset-password",
+     "title": "Reset password · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "Set a new password and get back in."
+     ],
+     "primary": [
+      "Send a new link"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Send a new link"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 189,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "reset-password-390.png",
+     "guardPageErrors": []
+    }
+   ]
+  },
+  {
+   "route": "/refer",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Give a referral: does your company allow it? | skipwait.me",
+    "canonical": "https://skipwait.me/refer",
+    "description": "Before any work email: what reaches a referrer, and whether your employer lets you refer someone you haven",
+    "robots": null,
+    "h1": "Refer on merit. Your call.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/refer",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/refer",
+     "title": "Give a referral: does your company allow it? | skipwait.me",
+     "canonicalDom": "https://skipwait.me/refer",
+     "h1": [
+      "Refer on merit. Your call."
+     ],
+     "primary": [
+      "Continue with work email"
+     ],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "button:Yes",
+      "button:Not sure",
+      "button:No",
+      "a:Continue with work email",
+      "button:Accept",
+      "button:Pass"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 565,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "refer-1280.png",
+     "guardPageErrors": []
+    },
+    {
+     "route": "/refer",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/refer",
+     "title": "Give a referral: does your company allow it? | skipwait.me",
+     "canonicalDom": "https://skipwait.me/refer",
+     "h1": [
+      "Refer on merit. Your call."
+     ],
+     "primary": [
+      "Continue with work email"
+     ],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "button:Yes",
+      "button:Not sure",
+      "button:No",
+      "a:Continue with work email",
+      "button:Accept",
+      "button:Pass"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 565,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "refer-390.png",
+     "guardPageErrors": []
+    }
+   ]
+  },
+  {
+   "route": "/privacy",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Privacy & trust — skipwait.me",
+    "canonical": "https://skipwait.me/privacy",
+    "description": "How skipwait.me keeps a referral private: company-matched visibility, documents that stay private, and the controls your account gives you.",
+    "robots": null,
+    "h1": "Know your rights.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/privacy",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/privacy",
+     "title": "Privacy & trust · skipwait.me",
+     "canonicalDom": "https://skipwait.me/privacy",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Company-matched by design",
+      "a:Documents stay private",
+      "a:Conversation opens after acceptance",
+      "a:Hosted payment checkout",
+      "a:What we collect",
+      "a:Payments",
+      "a:Cookies & on-device storage"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 6349,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "privacy-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/privacy",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/privacy",
+     "title": "Privacy & trust · skipwait.me",
+     "canonicalDom": "https://skipwait.me/privacy",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Refunds & cancellation policy",
+      "a:support@skipwait.me",
+      "a:Open privacy controls",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 6141,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "privacy-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/terms",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Terms of Service — skipwait.me",
+    "canonical": "https://skipwait.me/terms",
+    "description": "What skipwait.me does, what you agree to when you use it, and what we will never promise.",
+    "robots": null,
+    "h1": "Know your rights.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/terms",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/terms",
+     "title": "Terms of Service · skipwait.me",
+     "canonicalDom": "https://skipwait.me/terms",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 21,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What skipwait.me is",
+      "a:Accounts and verification",
+      "a:Credits, plans, and payment",
+      "a:Privacy inside a request",
+      "a:Acceptable use",
+      "a:Administrator review",
+      "a:Liability and changes"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 6504,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "terms-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/terms",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/terms",
+     "title": "Terms of Service · skipwait.me",
+     "canonicalDom": "https://skipwait.me/terms",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 10,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Refunds & cancellation policy",
+      "a:Privacy & trust",
+      "a:support@skipwait.me",
+      "a:Support",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me",
+      "a:+91 95130 64808"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 6289,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "terms-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/refunds",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Refunds & Cancellation — skipwait.me",
+    "canonical": "https://skipwait.me/refunds",
+    "description": "Credits are reserved, not spent, until a Referrer acts. Subscriptions stop at the end of the cycle you already paid for.",
+    "robots": null,
+    "h1": "Know your rights.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/refunds",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/refunds",
+     "title": "Refunds & Cancellation · skipwait.me",
+     "canonicalDom": "https://skipwait.me/refunds",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:support@skipwait.me",
+      "a:Buy credits",
+      "a:Terms of Service",
+      "a:Cancellation policy",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4969,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "refunds-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/refunds",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/refunds",
+     "title": "Refunds & Cancellation · skipwait.me",
+     "canonicalDom": "https://skipwait.me/refunds",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:support@skipwait.me",
+      "a:Buy credits",
+      "a:Terms of Service",
+      "a:Cancellation policy",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4969,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "refunds-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/shipping",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Shipping & Delivery — skipwait.me",
+    "canonical": "https://skipwait.me/shipping",
+    "description": "skipwait.me sells referral credits and plan subscriptions. They are delivered to your account online, usually within seconds of payment.",
+    "robots": null,
+    "h1": "Know your rights.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/shipping",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/shipping",
+     "title": "Shipping & Delivery · skipwait.me",
+     "canonicalDom": "https://skipwait.me/shipping",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Buy credits",
+      "a:Buy credits",
+      "a:support@skipwait.me",
+      "a:Refunds & cancellation"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 966,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "shipping-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/shipping",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/shipping",
+     "title": "Shipping & Delivery · skipwait.me",
+     "canonicalDom": "https://skipwait.me/shipping",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Buy credits",
+      "a:Buy credits",
+      "a:support@skipwait.me",
+      "a:Refunds & cancellation"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 966,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "shipping-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/cancellations",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Cancellation Policy — skipwait.me",
+    "canonical": "https://skipwait.me/cancellations",
+    "description": "How to cancel a referral request, a paid plan, or a credit purchase, and when any money comes back.",
+    "robots": null,
+    "h1": "Know your rights.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/cancellations",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/cancellations",
+     "title": "Cancellation Policy · skipwait.me",
+     "canonicalDom": "https://skipwait.me/cancellations",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:My requests",
+      "a:Plans",
+      "a:support@skipwait.me",
+      "a:support@skipwait.me",
+      "a:Refunds policy",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2472,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "cancellations-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/cancellations",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/cancellations",
+     "title": "Cancellation Policy · skipwait.me",
+     "canonicalDom": "https://skipwait.me/cancellations",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 8,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:My requests",
+      "a:Plans",
+      "a:support@skipwait.me",
+      "a:support@skipwait.me",
+      "a:Refunds policy",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2472,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "cancellations-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/about",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "About us — skipwait.me",
+    "canonical": "https://skipwait.me/about",
+    "description": "skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company. What we do, what we sell, and who runs it.",
+    "robots": null,
+    "h1": "Know who runs skipwait.me.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/about",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/about",
+     "title": "About us · skipwait.me",
+     "canonicalDom": "https://skipwait.me/about",
+     "h1": [
+      "Know who runs skipwait.me."
+     ],
+     "primary": [],
+     "controlCount": 6,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Pricing",
+      "a:support@skipwait.me",
+      "a:Contact us",
+      "a:GeoNames",
+      "a:CC BY 4.0"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1105,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "about-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/about",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/about",
+     "title": "About us · skipwait.me",
+     "canonicalDom": "https://skipwait.me/about",
+     "h1": [
+      "Know who runs skipwait.me."
+     ],
+     "primary": [],
+     "controlCount": 6,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Pricing",
+      "a:support@skipwait.me",
+      "a:Contact us",
+      "a:GeoNames",
+      "a:CC BY 4.0"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1105,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "about-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/contact",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Contact us — skipwait.me",
+    "canonical": "https://skipwait.me/contact",
+    "description": "Questions about a payment, a referral request, or your account? Email us and a person will reply.",
+    "robots": null,
+    "h1": "Talk to a human.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/contact",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/contact",
+     "title": "Contact us · skipwait.me",
+     "canonicalDom": "https://skipwait.me/contact",
+     "h1": [
+      "Talk to a human."
+     ],
+     "primary": [],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me",
+      "a:Support",
+      "a:Refunds & cancellation",
+      "a:Pricing",
+      "a:Hire on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 746,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "contact-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/contact",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/contact",
+     "title": "Contact us · skipwait.me",
+     "canonicalDom": "https://skipwait.me/contact",
+     "h1": [
+      "Talk to a human."
+     ],
+     "primary": [],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:+91 95130 64808",
+      "a:support@skipwait.me",
+      "a:Support",
+      "a:Refunds & cancellation",
+      "a:Pricing",
+      "a:Hire on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 746,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "contact-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/pricing",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Pricing — skipwait.me",
+    "canonical": "https://skipwait.me/pricing",
+    "description": "skipwait.me pricing: 3 free referrals a month, extra referral requests priced in INR for India and USD elsewhere, cost shown before checkout.",
+    "robots": null,
+    "h1": "Know what a referral request costs.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/pricing",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pricing",
+     "title": "Pricing · skipwait.me",
+     "canonicalDom": "https://skipwait.me/pricing",
+     "h1": [
+      "Know what a referral request costs."
+     ],
+     "primary": [
+      "See plans and prices"
+     ],
+     "controlCount": 4,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:See plans and prices",
+      "a:Shipping & delivery",
+      "a:Hire on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2503,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pricing-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/pricing",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pricing",
+     "title": "Pricing · skipwait.me",
+     "canonicalDom": "https://skipwait.me/pricing",
+     "h1": [
+      "Know what a referral request costs."
+     ],
+     "primary": [
+      "See plans and prices"
+     ],
+     "controlCount": 4,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:See plans and prices",
+      "a:Shipping & delivery",
+      "a:Hire on skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2503,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pricing-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/support",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Support — skipwait.me",
+    "canonical": "https://skipwait.me/support",
+    "description": "Most questions are answered by a screen you already have access to. Money, verification, or data questions reach an administrator.",
+    "robots": null,
+    "h1": "Contact support.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/support",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/support",
+     "title": "Support · skipwait.me",
+     "canonicalDom": "https://skipwait.me/support",
+     "h1": [
+      "Contact support."
+     ],
+     "primary": [],
+     "controlCount": 19,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Email support@skipwait.me",
+      "a:Re-check payment",
+      "a:Open My requests",
+      "a:Open Settings",
+      "a:Privacy controls",
+      "a:Refunds & cancellation policy",
+      "a:Settings"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2082,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "support-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/support",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/support",
+     "title": "Support · skipwait.me",
+     "canonicalDom": "https://skipwait.me/support",
+     "h1": [
+      "Contact support."
+     ],
+     "primary": [],
+     "controlCount": 19,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Email support@skipwait.me",
+      "a:Re-check payment",
+      "a:Open My requests",
+      "a:Open Settings",
+      "a:Privacy controls",
+      "a:Refunds & cancellation policy",
+      "a:Settings"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 2082,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "support-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/status",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Service status — skipwait.me",
+    "canonical": "https://skipwait.me/status",
+    "description": "Current skipwait.me service status: search, sign-in, requests, email codes and payments, checked every five minutes.",
+    "robots": null,
+    "h1": "Service status",
+    "jsonLd": [],
+    "gitCommit": null
+   },
+   "widths": [
+    {
+     "route": "/status",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/status",
+     "title": "Service status — skipwait.me",
+     "canonicalDom": "https://skipwait.me/status",
+     "h1": [
+      "Service status"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Status",
+      "a:llms.txt",
+      "a:Sitemap",
+      "a:Support"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 726,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Home",
+      "visible": true
+     },
+     "capture": "status-1280.png",
+     "guardPageErrors": []
+    },
+    {
+     "route": "/status",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/cdn-cgi/rum"
+     ],
+     "status": 200,
+     "finalPath": "/status",
+     "title": "Service status — skipwait.me",
+     "canonicalDom": "https://skipwait.me/status",
+     "h1": [
+      "Service status"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Status",
+      "a:llms.txt",
+      "a:Sitemap",
+      "a:Support"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 726,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Home",
+      "visible": true
+     },
+     "capture": "status-390.png",
+     "guardPageErrors": []
+    }
+   ]
+  },
+  {
+   "route": "/guidelines",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/guidelines",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/guidelines",
+     "title": "Guidelines · skipwait.me",
+     "canonicalDom": "https://skipwait.me/guidelines",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 7,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Referrers are never paid",
+      "a:For seekers",
+      "a:For referrers",
+      "a:Respect",
+      "a:Scams and impersonation",
+      "a:What happens if rules are broken",
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1781,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "guidelines-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/guidelines",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/guidelines",
+     "title": "Guidelines · skipwait.me",
+     "canonicalDom": "https://skipwait.me/guidelines",
+     "h1": [
+      "Know your rights."
+     ],
+     "primary": [],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:support@skipwait.me"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 1665,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "guidelines-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/job-referral-platforms",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Job referral websites: how to compare them | skipwait.me",
+    "canonical": "https://skipwait.me/job-referral-platforms",
+    "description": "How job referral websites work, how to compare them (verified employees, privacy, cost), and how skipwait.me handles each. 3 free referrals a month.",
+    "robots": null,
+    "h1": "Job referral websites: how to compare them and get referred in 2026",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/job-referral-platforms",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-referral-platforms",
+     "title": "Job referral websites: how to compare them | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-referral-platforms",
+     "h1": [
+      "Job referral websites: how to compare them and get referred in 2026"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 10199,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-referral-platforms-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/job-referral-platforms",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-referral-platforms",
+     "title": "Job referral websites: how to compare them | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-referral-platforms",
+     "h1": [
+      "Job referral websites: how to compare them and get referred in 2026"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 10199,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-referral-platforms-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/what-is-skipwait",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "What is skipwait.me? A verified job referral website",
+    "canonical": "https://skipwait.me/what-is-skipwait",
+    "description": "skipwait.me is a job referral platform where verified employees refer candidates. They decide on a private request. Nobody is paid. 3 free a month.",
+    "robots": null,
+    "h1": "What is skipwait.me",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/what-is-skipwait",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/what-is-skipwait",
+     "title": "What is skipwait.me? A verified job referral website",
+     "canonicalDom": "https://skipwait.me/what-is-skipwait",
+     "h1": [
+      "What is skipwait.me"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5093,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "what-is-skipwait-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/what-is-skipwait",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/what-is-skipwait",
+     "title": "What is skipwait.me? A verified job referral website",
+     "canonicalDom": "https://skipwait.me/what-is-skipwait",
+     "h1": [
+      "What is skipwait.me"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5093,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "what-is-skipwait-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/skipwait-vs-job-boards",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Job referral vs job boards: how they differ | skipwait.me",
+    "canonical": "https://skipwait.me/skipwait-vs-job-boards",
+    "description": "A job board lists openings. A referral routes your request to a verified employee. How they differ, and why to use both. 3 free referrals a month.",
+    "robots": null,
+    "h1": "Job referral vs job boards: how they differ and when to use each",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/skipwait-vs-job-boards",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/skipwait-vs-job-boards",
+     "title": "Job referral vs job boards: how they differ | skipwait.me",
+     "canonicalDom": "https://skipwait.me/skipwait-vs-job-boards",
+     "h1": [
+      "Job referral vs job boards: how they differ and when to use each"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4397,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "skipwait-vs-job-boards-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/skipwait-vs-job-boards",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/skipwait-vs-job-boards",
+     "title": "Job referral vs job boards: how they differ | skipwait.me",
+     "canonicalDom": "https://skipwait.me/skipwait-vs-job-boards",
+     "h1": [
+      "Job referral vs job boards: how they differ and when to use each"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4397,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "skipwait-vs-job-boards-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/how-to-apply-for-jobs",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "How to apply for jobs: job boards, careers pages and referrals | skipwait.me",
+    "canonical": "https://skipwait.me/how-to-apply-for-jobs",
+    "description": "Where to apply for jobs, and how a referral from a verified employee fits next to job boards. Private, never paid, 3 free referrals a month.",
+    "robots": null,
+    "h1": "How to apply for jobs: boards, careers pages and referrals",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/how-to-apply-for-jobs",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-apply-for-jobs",
+     "title": "How to apply for jobs: job boards, careers pages and referrals | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-apply-for-jobs",
+     "h1": [
+      "How to apply for jobs: boards, careers pages and referrals"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5262,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-apply-for-jobs-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/how-to-apply-for-jobs",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-apply-for-jobs",
+     "title": "How to apply for jobs: job boards, careers pages and referrals | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-apply-for-jobs",
+     "h1": [
+      "How to apply for jobs: boards, careers pages and referrals"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5262,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-apply-for-jobs-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/job-applying-platforms",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Job Applying Platforms: Where to Apply and How to Get Seen | skipwait.me",
+    "canonical": "https://skipwait.me/job-applying-platforms",
+    "description": "The main types of job applying platforms, how to apply online and get read, and where a referral fits. 3 free referrals a month on skipwait.me.",
+    "robots": null,
+    "h1": "Job applying platforms: where to apply, and how to get your application read",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/job-applying-platforms",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-applying-platforms",
+     "title": "Job Applying Platforms: Where to Apply and How to Get Seen | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-applying-platforms",
+     "h1": [
+      "Job applying platforms: where to apply, and how to get your application read"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5162,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-applying-platforms-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/job-applying-platforms",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-applying-platforms",
+     "title": "Job Applying Platforms: Where to Apply and How to Get Seen | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-applying-platforms",
+     "h1": [
+      "Job applying platforms: where to apply, and how to get your application read"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform",
+      "a:How employees refer candidates"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5162,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-applying-platforms-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/for-employees",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Refer people at your company (free, verified) | skipwait.me",
+    "canonical": "https://skipwait.me/for-employees",
+    "description": "Verify your work email, review private referral requests for your company, and refer through its official process. Free; referrers are never paid.",
+    "robots": null,
+    "h1": "Refer people at your company",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/for-employees",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/for-employees",
+     "title": "Refer people at your company (free, verified) | skipwait.me",
+     "canonicalDom": "https://skipwait.me/for-employees",
+     "h1": [
+      "Refer people at your company"
+     ],
+     "primary": [],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:See the door before the work email",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4174,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "for-employees-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/for-employees",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/for-employees",
+     "title": "Refer people at your company (free, verified) | skipwait.me",
+     "canonicalDom": "https://skipwait.me/for-employees",
+     "h1": [
+      "Refer people at your company"
+     ],
+     "primary": [],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:See the door before the work email",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4174,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "for-employees-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/choosing-a-job-referral-platform",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Choosing a job referral platform — skipwait.me",
+    "canonical": "https://skipwait.me/choosing-a-job-referral-platform",
+    "description": "Four checks that separate a real referral service from a job board with extra steps, plus five red flags and a shortlist template.",
+    "robots": null,
+    "h1": "Choosing a job referral platform",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/choosing-a-job-referral-platform",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/choosing-a-job-referral-platform",
+     "title": "Choosing a job referral platform · skipwait.me",
+     "canonicalDom": "https://skipwait.me/choosing-a-job-referral-platform",
+     "h1": [
+      "Choosing a job referral platform"
+     ],
+     "primary": [],
+     "controlCount": 17,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5972,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "choosing-a-job-referral-platform-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/choosing-a-job-referral-platform",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/choosing-a-job-referral-platform",
+     "title": "Choosing a job referral platform · skipwait.me",
+     "canonicalDom": "https://skipwait.me/choosing-a-job-referral-platform",
+     "h1": [
+      "Choosing a job referral platform"
+     ],
+     "primary": [],
+     "controlCount": 17,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5972,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "choosing-a-job-referral-platform-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/how-employees-refer-candidates",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "How employees refer candidates — skipwait.me",
+    "canonical": "https://skipwait.me/how-employees-refer-candidates",
+    "description": "What happens between an employee deciding to help and the candidate hearing back: what the reviewer reads, how they choose, and what you get.",
+    "robots": null,
+    "h1": "How employees refer candidates",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/how-employees-refer-candidates",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-employees-refer-candidates",
+     "title": "How employees refer candidates · skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-employees-refer-candidates",
+     "h1": [
+      "How employees refer candidates"
+     ],
+     "primary": [],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Check your employer's policy first",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 7972,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-employees-refer-candidates-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/how-employees-refer-candidates",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-employees-refer-candidates",
+     "title": "How employees refer candidates · skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-employees-refer-candidates",
+     "h1": [
+      "How employees refer candidates"
+     ],
+     "primary": [],
+     "controlCount": 15,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:Check your employer's policy first",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 7972,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-employees-refer-candidates-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/referral-request-message-template",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Referral request message template | skipwait.me",
+    "canonical": "https://skipwait.me/referral-request-message-template",
+    "description": "A short referral request message to copy for email or LinkedIn, why each line is there, and what to leave out. Free referral requests on skipwait.me.",
+    "robots": null,
+    "h1": "Referral request message template",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/referral-request-message-template",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/referral-request-message-template",
+     "title": "Referral request message template | skipwait.me",
+     "canonicalDom": "https://skipwait.me/referral-request-message-template",
+     "h1": [
+      "Referral request message template"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5068,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "referral-request-message-template-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/referral-request-message-template",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/referral-request-message-template",
+     "title": "Referral request message template | skipwait.me",
+     "canonicalDom": "https://skipwait.me/referral-request-message-template",
+     "h1": [
+      "Referral request message template"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5068,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "referral-request-message-template-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/how-to-ask-for-a-referral",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "How to ask for a referral: steps and examples | skipwait.me",
+    "canonical": "https://skipwait.me/how-to-ask-for-a-referral",
+    "description": "Five steps to ask for a job referral politely: pick a role, find the person, send a short message, make the yes easy, follow up once.",
+    "robots": null,
+    "h1": "How to ask for a referral",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/how-to-ask-for-a-referral",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-ask-for-a-referral",
+     "title": "How to ask for a referral: steps and examples | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-ask-for-a-referral",
+     "h1": [
+      "How to ask for a referral"
+     ],
+     "primary": [],
+     "controlCount": 17,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5574,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-ask-for-a-referral-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/how-to-ask-for-a-referral",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-ask-for-a-referral",
+     "title": "How to ask for a referral: steps and examples | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-ask-for-a-referral",
+     "h1": [
+      "How to ask for a referral"
+     ],
+     "primary": [],
+     "controlCount": 17,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 5574,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-ask-for-a-referral-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/how-to-get-a-referral-without-knowing-anyone",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get a job referral without knowing anyone | skipwait.me",
+    "canonical": "https://skipwait.me/how-to-get-a-referral-without-knowing-anyone",
+    "description": "Routes to a job referral when you know nobody at the company: shared backgrounds, referral programs, communities and verified employees.",
+    "robots": null,
+    "h1": "How to get a job referral when you know nobody",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/how-to-get-a-referral-without-knowing-anyone",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-get-a-referral-without-knowing-anyone",
+     "title": "Get a job referral without knowing anyone | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-get-a-referral-without-knowing-anyone",
+     "h1": [
+      "How to get a job referral when you know nobody"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4697,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-get-a-referral-without-knowing-anyone-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/how-to-get-a-referral-without-knowing-anyone",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-to-get-a-referral-without-knowing-anyone",
+     "title": "Get a job referral without knowing anyone | skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-to-get-a-referral-without-knowing-anyone",
+     "h1": [
+      "How to get a job referral when you know nobody"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4697,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-to-get-a-referral-without-knowing-anyone-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/job-referral-platform-india",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Job referral platform in India | skipwait.me",
+    "canonical": "https://skipwait.me/job-referral-platform-india",
+    "description": "Job referrals in India: employers listed, rupee pricing shown before you pay, and what stays private with verified employees.",
+    "robots": null,
+    "h1": "Job referral platform in India",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/job-referral-platform-india",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-referral-platform-india",
+     "title": "Job referral platform in India | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-referral-platform-india",
+     "h1": [
+      "Job referral platform in India"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4729,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-referral-platform-india-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/job-referral-platform-india",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/job-referral-platform-india",
+     "title": "Job referral platform in India | skipwait.me",
+     "canonicalDom": "https://skipwait.me/job-referral-platform-india",
+     "h1": [
+      "Job referral platform in India"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4729,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "job-referral-platform-india-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/referral-vs-cold-application",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Referral vs applying cold: what changes | skipwait.me",
+    "canonical": "https://skipwait.me/referral-vs-cold-application",
+    "description": "How a referral differs from a cold application, with one sourced statistic from the Ashby Talent Trends Report, and why to do both.",
+    "robots": null,
+    "h1": "Referral vs applying cold",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/referral-vs-cold-application",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/referral-vs-cold-application",
+     "title": "Referral vs applying cold: what changes | skipwait.me",
+     "canonicalDom": "https://skipwait.me/referral-vs-cold-application",
+     "h1": [
+      "Referral vs applying cold"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4547,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "referral-vs-cold-application-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/referral-vs-cold-application",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/referral-vs-cold-application",
+     "title": "Referral vs applying cold: what changes | skipwait.me",
+     "canonicalDom": "https://skipwait.me/referral-vs-cold-application",
+     "h1": [
+      "Referral vs applying cold"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4547,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "referral-vs-cold-application-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/linkedin-referral-message-examples",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "LinkedIn referral request message examples | skipwait.me",
+    "canonical": "https://skipwait.me/linkedin-referral-message-examples",
+    "description": "Four LinkedIn referral request messages for different situations, how to adapt them, and a private option that avoids cold messages.",
+    "robots": null,
+    "h1": "LinkedIn referral request messages you can copy",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/linkedin-referral-message-examples",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/linkedin-referral-message-examples",
+     "title": "LinkedIn referral request message examples | skipwait.me",
+     "canonicalDom": "https://skipwait.me/linkedin-referral-message-examples",
+     "h1": [
+      "LinkedIn referral request messages you can copy"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4536,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "linkedin-referral-message-examples-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/linkedin-referral-message-examples",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/linkedin-referral-message-examples",
+     "title": "LinkedIn referral request message examples | skipwait.me",
+     "canonicalDom": "https://skipwait.me/linkedin-referral-message-examples",
+     "h1": [
+      "LinkedIn referral request messages you can copy"
+     ],
+     "primary": [],
+     "controlCount": 14,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Home",
+      "a:What is skipwait.me",
+      "a:Job referral platforms",
+      "a:Referral vs job boards",
+      "a:How to apply for jobs",
+      "a:Job applying platforms",
+      "a:Refer people at your company",
+      "a:Choosing a job referral platform"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4536,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "linkedin-referral-message-examples-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/hi/job-referral-kaise-maange",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट",
+    "canonical": "https://skipwait.me/hi/job-referral-kaise-maange",
+    "description": "नौकरी के लिए रेफरल कैसे मांगें: पद चुनें, सही व्यक्ति से पूछें, छोटा मैसेज भेजें और 3 दिन बाद फॉलो-अप करें। मैसेज टेम्पलेट के साथ।",
+    "robots": null,
+    "h1": "नौकरी रेफरल कैसे मांगें",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/hi/job-referral-kaise-maange",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/hi/job-referral-kaise-maange",
+     "title": "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट",
+     "canonicalDom": "https://skipwait.me/hi/job-referral-kaise-maange",
+     "h1": [
+      "नौकरी रेफरल कैसे मांगें"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:होम",
+      "a:Read this guide in English",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:जॉब रेफरल प्लेटफॉर्म"
+     ],
+     "overflowX": false,
+     "lang": "hi",
+     "textChars": 4139,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "hi-job-referral-kaise-maange-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/hi/job-referral-kaise-maange",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/hi/job-referral-kaise-maange",
+     "title": "नौकरी के लिए रेफरल कैसे मांगें: आसान तरीका और मैसेज टेम्पलेट",
+     "canonicalDom": "https://skipwait.me/hi/job-referral-kaise-maange",
+     "h1": [
+      "नौकरी रेफरल कैसे मांगें"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:होम",
+      "a:Read this guide in English",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:जॉब रेफरल प्लेटफॉर्म"
+     ],
+     "overflowX": false,
+     "lang": "hi",
+     "textChars": 4139,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "hi-job-referral-kaise-maange-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/es",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Consigue un referido de un empleado verificado — skipwait.me",
+    "canonical": "https://skipwait.me/es",
+    "description": "skipwait.me es una plataforma de referidos de empleo donde empleados verificados refieren candidatos.",
+    "robots": null,
+    "h1": "Consigue un referido de personas que trabajan en la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/es",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es",
+     "title": "Consigue un referido de un empleado verificado — skipwait.me",
+     "canonicalDom": "https://skipwait.me/es",
+     "h1": [
+      "Consigue un referido de personas que trabajan en la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos."
+     ],
+     "primary": [
+      "Pedir un referido"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Enlace del empleo",
+      "button:Buscar BETA",
+      "input:",
+      "button:Pedir un referido",
+      "a:Puedo referir en mi empresa →",
+      "a:Empleos en MongoDB",
+      "a:Empleos en OpenAI",
+      "a:Empleos en Coinbase"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 601,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/es",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es",
+     "title": "Consigue un referido de un empleado verificado — skipwait.me",
+     "canonicalDom": "https://skipwait.me/es",
+     "h1": [
+      "Consigue un referido de personas que trabajan en la empresa donde quieres entrar. Los logotipos de empresas de abajo son ilustrativos."
+     ],
+     "primary": [
+      "Pedir un referido"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Enlace del empleo",
+      "button:Buscar BETA",
+      "input:",
+      "button:Pedir un referido",
+      "a:Puedo referir en mi empresa →",
+      "a:Empleos en MongoDB",
+      "a:Empleos en OpenAI",
+      "a:Empleos en Coinbase"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 596,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/pt-br",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Consiga uma indicação de um funcionário verificado — skipwait.me",
+    "canonical": "https://skipwait.me/pt-br",
+    "description": "Uma indicação pode aumentar suas chances de conseguir uma entrevista. skipwait.me é uma plataforma onde funcionários verificados indicam candidatos.",
+    "robots": null,
+    "h1": "Consiga uma indicação de pessoas que trabalham na empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/pt-br",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br",
+     "title": "Consiga uma indicação de um funcionário verificado — skipwait.me",
+     "canonicalDom": "https://skipwait.me/pt-br",
+     "h1": [
+      "Consiga uma indicação de pessoas que trabalham na empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos."
+     ],
+     "primary": [
+      "Pedir uma indicação"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Link da vaga",
+      "button:Buscar BETA",
+      "input:",
+      "button:Pedir uma indicação",
+      "a:Posso indicar na minha empresa →",
+      "a:Vagas na MongoDB",
+      "a:Vagas na OpenAI",
+      "a:Vagas na Coinbase"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 579,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/pt-br",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br",
+     "title": "Consiga uma indicação de um funcionário verificado — skipwait.me",
+     "canonicalDom": "https://skipwait.me/pt-br",
+     "h1": [
+      "Consiga uma indicação de pessoas que trabalham na empresa onde você quer entrar. Os logotipos de empresas abaixo são ilustrativos."
+     ],
+     "primary": [
+      "Pedir uma indicação"
+     ],
+     "controlCount": 12,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Link da vaga",
+      "button:Buscar BETA",
+      "input:",
+      "button:Pedir uma indicação",
+      "a:Posso indicar na minha empresa →",
+      "a:Vagas na MongoDB",
+      "a:Vagas na OpenAI",
+      "a:Vagas na Coinbase"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 574,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/hi/job-referral-platform",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें",
+    "canonical": "https://skipwait.me/hi/job-referral-platform",
+    "description": "जॉब रेफरल प्लेटफॉर्म चुनने से पहले चार जांच: रेफर करने वाला सच में कंपनी में है या नहीं, क्या दिखता है, पैसे कब जाते हैं, और खतरे के संकेत।",
+    "robots": null,
+    "h1": "जॉब रेफरल प्लेटफॉर्म",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/hi/job-referral-platform",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/hi/job-referral-platform",
+     "title": "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें",
+     "canonicalDom": "https://skipwait.me/hi/job-referral-platform",
+     "h1": [
+      "जॉब रेफरल प्लेटफॉर्म"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:होम",
+      "a:Read this guide in English",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:नौकरी रेफरल कैसे मांगें"
+     ],
+     "overflowX": false,
+     "lang": "hi",
+     "textChars": 4045,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "hi-job-referral-platform-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/hi/job-referral-platform",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/hi/job-referral-platform",
+     "title": "जॉब रेफरल प्लेटफॉर्म क्या है और कैसे चुनें",
+     "canonicalDom": "https://skipwait.me/hi/job-referral-platform",
+     "h1": [
+      "जॉब रेफरल प्लेटफॉर्म"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:होम",
+      "a:Read this guide in English",
+      "a:Leer en español",
+      "a:Ler em português",
+      "a:नौकरी रेफरल कैसे मांगें"
+     ],
+     "overflowX": false,
+     "lang": "hi",
+     "textChars": 4045,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "hi-job-referral-platform-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/es/como-pedir-un-referido",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje",
+    "canonical": "https://skipwait.me/es/como-pedir-un-referido",
+    "description": "Cómo pedir un referido de trabajo: elige un puesto, pregunta a la persona adecuada, envía un mensaje corto y da seguimiento a los 3 días. Con plantilla.",
+    "robots": null,
+    "h1": "Cómo pedir un referido",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/es/como-pedir-un-referido",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es/como-pedir-un-referido",
+     "title": "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje",
+     "canonicalDom": "https://skipwait.me/es/como-pedir-un-referido",
+     "h1": [
+      "Cómo pedir un referido"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Inicio",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Ler em português",
+      "a:Plataforma de referidos"
+     ],
+     "overflowX": false,
+     "lang": "es",
+     "textChars": 4473,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-como-pedir-un-referido-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/es/como-pedir-un-referido",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es/como-pedir-un-referido",
+     "title": "Cómo pedir un referido de trabajo: pasos y plantilla de mensaje",
+     "canonicalDom": "https://skipwait.me/es/como-pedir-un-referido",
+     "h1": [
+      "Cómo pedir un referido"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Inicio",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Ler em português",
+      "a:Plataforma de referidos"
+     ],
+     "overflowX": false,
+     "lang": "es",
+     "textChars": 4473,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-como-pedir-un-referido-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/es/elegir-plataforma-de-referidos",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Qué es una plataforma de referidos y cómo elegirla",
+    "canonical": "https://skipwait.me/es/elegir-plataforma-de-referidos",
+    "description": "Cuatro comprobaciones antes de elegir una plataforma de referidos: si el revisor trabaja ahí, qué se ve, cuándo se cobra y las señales de alerta.",
+    "robots": null,
+    "h1": "Plataforma de referidos",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/es/elegir-plataforma-de-referidos",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es/elegir-plataforma-de-referidos",
+     "title": "Qué es una plataforma de referidos y cómo elegirla",
+     "canonicalDom": "https://skipwait.me/es/elegir-plataforma-de-referidos",
+     "h1": [
+      "Plataforma de referidos"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Inicio",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Ler em português",
+      "a:Cómo pedir un referido"
+     ],
+     "overflowX": false,
+     "lang": "es",
+     "textChars": 5214,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-elegir-plataforma-de-referidos-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/es/elegir-plataforma-de-referidos",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/es/elegir-plataforma-de-referidos",
+     "title": "Qué es una plataforma de referidos y cómo elegirla",
+     "canonicalDom": "https://skipwait.me/es/elegir-plataforma-de-referidos",
+     "h1": [
+      "Plataforma de referidos"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Inicio",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Ler em português",
+      "a:Cómo pedir un referido"
+     ],
+     "overflowX": false,
+     "lang": "es",
+     "textChars": 5214,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "es-elegir-plataforma-de-referidos-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/pt-br/como-pedir-uma-indicacao",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Como pedir uma indicação de emprego: passos e modelo de mensagem",
+    "canonical": "https://skipwait.me/pt-br/como-pedir-uma-indicacao",
+    "description": "Como pedir uma indicação de emprego: escolha a vaga, pergunte à pessoa certa, envie uma mensagem curta e acompanhe após 3 dias. Com modelo de mensagem.",
+    "robots": null,
+    "h1": "Como pedir uma indicação",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/pt-br/como-pedir-uma-indicacao",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br/como-pedir-uma-indicacao",
+     "title": "Como pedir uma indicação de emprego: passos e modelo de mensagem",
+     "canonicalDom": "https://skipwait.me/pt-br/como-pedir-uma-indicacao",
+     "h1": [
+      "Como pedir uma indicação"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Início",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Plataforma de indicações"
+     ],
+     "overflowX": false,
+     "lang": "pt-BR",
+     "textChars": 4503,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-como-pedir-uma-indicacao-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/pt-br/como-pedir-uma-indicacao",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br/como-pedir-uma-indicacao",
+     "title": "Como pedir uma indicação de emprego: passos e modelo de mensagem",
+     "canonicalDom": "https://skipwait.me/pt-br/como-pedir-uma-indicacao",
+     "h1": [
+      "Como pedir uma indicação"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Início",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Plataforma de indicações"
+     ],
+     "overflowX": false,
+     "lang": "pt-BR",
+     "textChars": 4503,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-como-pedir-uma-indicacao-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "O que é uma plataforma de indicações e como escolher",
+    "canonical": "https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes",
+    "description": "Quatro verificações antes de escolher uma plataforma de indicações: se o avaliador trabalha lá, o que fica visível, quando se cobra e sinais de alerta.",
+    "robots": null,
+    "h1": "Plataforma de indicações",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br/como-escolher-plataforma-de-indicacoes",
+     "title": "O que é uma plataforma de indicações e como escolher",
+     "canonicalDom": "https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes",
+     "h1": [
+      "Plataforma de indicações"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Início",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Como pedir uma indicação"
+     ],
+     "overflowX": false,
+     "lang": "pt-BR",
+     "textChars": 5189,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-como-escolher-plataforma-de-indicacoes-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/pt-br/como-escolher-plataforma-de-indicacoes",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/pt-br/como-escolher-plataforma-de-indicacoes",
+     "title": "O que é uma plataforma de indicações e como escolher",
+     "canonicalDom": "https://skipwait.me/pt-br/como-escolher-plataforma-de-indicacoes",
+     "h1": [
+      "Plataforma de indicações"
+     ],
+     "primary": [],
+     "controlCount": 5,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Início",
+      "a:Read this guide in English",
+      "a:हिंदी में पढ़ें",
+      "a:Leer en español",
+      "a:Como pedir uma indicação"
+     ],
+     "overflowX": false,
+     "lang": "pt-BR",
+     "textChars": 5189,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "pt-br-como-escolher-plataforma-de-indicacoes-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/how-it-works",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "How SkipWait works — skipwait.me",
+    "canonical": "https://skipwait.me/how-it-works",
+    "description": "How a private referral request works, with sourced hiring-time figures, verified employees and the fair rules both sides keep.",
+    "robots": null,
+    "h1": "How a referral request works.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/how-it-works",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-it-works",
+     "title": "How it works · skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-it-works",
+     "h1": [
+      "How a referral request works."
+     ],
+     "primary": [
+      "Find your company"
+     ],
+     "controlCount": 0,
+     "unnamedControls": 0,
+     "firstControls": [],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4863,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-it-works-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/how-it-works",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/how-it-works",
+     "title": "How it works · skipwait.me",
+     "canonicalDom": "https://skipwait.me/how-it-works",
+     "h1": [
+      "How a referral request works."
+     ],
+     "primary": [
+      "Find your company"
+     ],
+     "controlCount": 0,
+     "unnamedControls": 0,
+     "firstControls": [],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 4922,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "how-it-works-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/offline",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Get referred by a verified employee — skipwait.me",
+    "canonical": "https://skipwait.me/",
+    "description": "Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.",
+    "robots": null,
+    "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "FAQPage"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/offline",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/offline",
+     "title": "Offline · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "You're offline."
+     ],
+     "primary": [
+      "Try again"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Try again"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 176,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "offline-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/offline",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/offline",
+     "title": "Offline · skipwait.me",
+     "canonicalDom": "https://skipwait.me/",
+     "h1": [
+      "You're offline."
+     ],
+     "primary": [
+      "Try again"
+     ],
+     "controlCount": 1,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Try again"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 176,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "offline-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/wall",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Internal openings shared by verified employees — skipwait.me",
+    "canonical": "https://skipwait.me/wall",
+    "description": "Hiring-now roles and walk-in events published privately by verified employees, with the company domain and the role details.",
+    "robots": null,
+    "h1": "Internal openings shared by verified employees.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/wall",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/wall",
+     "title": "Internal openings shared by verified employees · skipwait.me",
+     "canonicalDom": "https://skipwait.me/wall",
+     "h1": [
+      "See openings shared by verified employees."
+     ],
+     "primary": [
+      "Request a referral"
+     ],
+     "controlCount": 9,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Request a referral",
+      "a:Share on WhatsApp",
+      "a:Share on Telegram",
+      "a:Share by email",
+      "a:Share on LinkedIn",
+      "a:Share on X",
+      "button:More sharing options",
+      "a:Share an opening you can refer for"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 727,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "wall-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/wall",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/wall",
+     "title": "Internal openings shared by verified employees · skipwait.me",
+     "canonicalDom": "https://skipwait.me/wall",
+     "h1": [
+      "See openings shared by verified employees."
+     ],
+     "primary": [
+      "Request a referral"
+     ],
+     "controlCount": 9,
+     "unnamedControls": 0,
+     "firstControls": [
+      "button:Request a referral",
+      "a:Share on WhatsApp",
+      "a:Share on Telegram",
+      "a:Share by email",
+      "a:Share on LinkedIn",
+      "a:Share on X",
+      "button:More sharing options",
+      "a:Share an opening you can refer for"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 727,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "wall-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  },
+  {
+   "route": "/jobs",
+   "plain": {
+    "status": 200,
+    "location": null,
+    "title": "Browse roles worth a referral — skipwait.me",
+    "canonical": "https://skipwait.me/jobs",
+    "description": "Search published roles, save the ones you like, and request a private referral from a verified employee at the company.",
+    "robots": null,
+    "h1": "Browse roles worth a referral.",
+    "jsonLd": [
+     "Organization",
+     "WebSite",
+     "WebPage",
+     "BreadcrumbList"
+    ],
+    "gitCommit": "ab353dd8064ad691da3ac9e676dd6ea2e323ee00"
+   },
+   "widths": [
+    {
+     "route": "/jobs",
+     "width": 1280,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/jobs?location=United+States",
+     "title": "Browse roles worth a referral · skipwait.me",
+     "canonicalDom": "https://skipwait.me/jobs",
+     "h1": [
+      "Browse roles worth a referral."
+     ],
+     "primary": [
+      "Request a referral"
+     ],
+     "controlCount": 121,
+     "unnamedControls": 0,
+     "firstControls": [
+      "input:Search jobs",
+      "button:Search",
+      "select:Any date posted Past 1 day (186) Past 7 days (830) Past 30 days (3201)",
+      "input:Location",
+      "button:Clear location",
+      "button:Company: Any company",
+      "select:Any work mode On-site (6372) Hybrid (1131) Remote (1786) Work mode not specified",
+      "select:Any employment type Full-time (1498) Part-time (2) Contract (8) Temporary (2) In"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 21475,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "jobs-1280.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    },
+    {
+     "route": "/jobs",
+     "width": 390,
+     "fails": [],
+     "findings": [],
+     "consoleErrors": [],
+     "pageErrors": [],
+     "failedRequests": [],
+     "blockedWrites": [
+      "POST skipwait.me/api/csp-report",
+      "POST o4511355895676928.ingest.de.sentry.io/api/4511451074723920/envelope/",
+      "POST skipwait.me/cdn-cgi/rum",
+      "POST skipwait.me/api/auth/one-tap/ceremony"
+     ],
+     "status": 200,
+     "finalPath": "/jobs?location=United+States",
+     "title": "Browse roles worth a referral · skipwait.me",
+     "canonicalDom": "https://skipwait.me/jobs",
+     "h1": [
+      "Browse roles worth a referral."
+     ],
+     "primary": [],
+     "controlCount": 109,
+     "unnamedControls": 0,
+     "firstControls": [
+      "a:Roles",
+      "a:Openings",
+      "button:Sign in",
+      "input:Search jobs",
+      "button:Search",
+      "button:Filters 1",
+      "button:Paste a job link",
+      "button:Show jobs everywhere"
+     ],
+     "overflowX": false,
+     "lang": "en",
+     "textChars": 8257,
+     "remeasured": [],
+     "firstTab": {
+      "tag": "a",
+      "name": "Skip to main content",
+      "visible": true
+     },
+     "capture": "jobs-390.png",
+     "guardPageErrors": [
+      "Failed to fetch"
+     ]
+    }
+   ]
+  }
+ ]
+}
