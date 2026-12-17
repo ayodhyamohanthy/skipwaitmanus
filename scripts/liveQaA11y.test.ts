@@ -2,7 +2,7 @@
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, releaseState, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
@@ -300,9 +300,20 @@ describe("runner failure evidence", () => {
     expect(recorded.roles.slice(1).every((role: { signIn: { ok: boolean } }) => !role.signIn.ok)).toBe(true);
   });
 
-  it("records an unknown or moved release as a failure consumed by automatic issue filing", async () => {
+  it("records an unknown release as a failure consumed by automatic issue filing", async () => {
     const result = await runA11y({ launch: async () => { throw new Error("no browser"); }, fetchText: async () => "{}", mkdir: async () => {}, writeFile: async () => {} });
     expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+    expect(planIssueActions({ summary: result.summary, openIssues: [], runUrl: "https://example.test/run/1" })).toContainEqual(expect.objectContaining({ kind: "create", title: expect.stringContaining("a11y-public /release") }));
+  });
+
+  it("classifies a release that stayed, was never ready, or changed during the scan (BUG-2884)", () => {
+    const sha = (c: string) => c.repeat(40);
+    expect(releaseState({ api: sha("a"), web: sha("b") }, { api: sha("a"), web: sha("b") })).toBe("stable");
+    expect(releaseState({ api: null, web: sha("b") }, { api: sha("a"), web: sha("b") })).toBe("unready");
+    expect(releaseState({ api: sha("a"), web: null }, { api: sha("a"), web: sha("b") })).toBe("unready");
+    expect(releaseState({ api: sha("a"), web: sha("b") }, { api: sha("c"), web: sha("b") })).toBe("unstable");
+    expect(releaseState({ api: sha("a"), web: sha("b") }, { api: sha("a"), web: sha("d") })).toBe("unstable");
+    expect(releaseState({ api: sha("a"), web: sha("b") }, { api: null, web: sha("b") })).toBe("unstable");
   });
 });
 
@@ -507,7 +518,7 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
   });
 
   // The runner end to end with a scripted browser: every page step is inert, only the demo API answers.
-  function runnerFixture(server: ReturnType<typeof sandbox>) {
+  function runnerFixture(server: ReturnType<typeof sandbox>, overrides: { fetchText?: (url: string) => Promise<string>; appendSummary?: (text: string) => Promise<void> } = {}) {
     const events: string[] = [];
     const signIns: string[] = [];
     const page = () => {
@@ -551,7 +562,8 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     class Axe { constructor(_options: { page: unknown }) {} withTags() { return this; } withRules() { return this; } async analyze() { return { violations: [] }; } }
     const run = (passwords: Record<string, string>) => runA11y({
       passwords, launch: async () => browser, AxeBuilder: Axe, mkdir: async () => {}, writeFile: async () => {}, now: 1764720000000,
-      fetchText: async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`,
+      appendSummary: overrides.appendSummary,
+      fetchText: overrides.fetchText ?? (async (url: string) => url.endsWith("/api/health/ready") ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) }) : `<meta name="git-commit" content="${"b".repeat(40)}">`),
     });
     return { events, signIns, run };
   }
@@ -582,5 +594,38 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
     expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+  });
+
+  it("treats an API release that changes during the scan as inconclusive instead of a filed product bug (BUG-2884)", async () => {
+    const server = sandbox();
+    let probes = 0;
+    const summaries: string[] = [];
+    const fetchText = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: (probes++ === 0 ? "a" : "c").repeat(40) })
+      : `<meta name="git-commit" content="${"b".repeat(40)}">`;
+    const { run } = runnerFixture(server, { fetchText, appendSummary: async text => { summaries.push(text); } });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    expect(code).toBe(1);
+    expect(summary.inconclusive).toMatch(/release changed during the scan/);
+    expect(summary.release).toEqual({ api: "a".repeat(40), web: "b".repeat(40) });
+    expect(summary.releaseAfter).toEqual({ api: "c".repeat(40), web: "b".repeat(40) });
+    expect(summary.roles.flatMap((role: { routes: { route: string }[] }) => role.routes).some((route: { route: string }) => route.route === "/release")).toBe(false);
+    expect(summaries.join("")).toContain("INCONCLUSIVE");
+    expect(planIssueActions({ summary, openIssues: [{ number: 2884, title: "x", body: "<!-- live-qa-key: a11y-public:/release -->" }], runUrl: "https://github.com/o/r/actions/runs/2884" })).toEqual([]);
+  });
+
+  it("treats a web release that changes during the scan as inconclusive too (BUG-2884)", async () => {
+    const server = sandbox();
+    let probes = 0;
+    const fetchText = async (url: string) => url.endsWith("/api/health/ready")
+      ? JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) })
+      : `<meta name="git-commit" content="${(probes++ === 0 ? "b" : "d").repeat(40)}">`;
+    const { run } = runnerFixture(server, { fetchText });
+    const { code, summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    expect(code).toBe(1);
+    expect(summary.inconclusive).toMatch(/release changed during the scan/);
+    expect(summary.releaseAfter).toEqual({ api: "a".repeat(40), web: "d".repeat(40) });
+    expect(summary.roles.flatMap((role: { routes: { route: string }[] }) => role.routes).some((route: { route: string }) => route.route === "/release")).toBe(false);
+    expect(planIssueActions({ summary, openIssues: [{ number: 2884, title: "x", body: "<!-- live-qa-key: a11y-public:/release -->" }], runUrl: "https://github.com/o/r/actions/runs/2884" })).toEqual([]);
   });
 });

@@ -171,12 +171,24 @@ async function releaseOf(fetchText) {
   return release;
 }
 
+/**
+ * What the start and end probes say about this run's evidence (D-409). A deploy landing while the scan runs (a
+ * Cloudflare Containers rollout answers from old and new instances at once) changes the serving release mid-run:
+ * the run is then inconclusive, neither a pass nor a product bug. Only a release never readable ready before the
+ * run is a failing /release check.
+ */
+export function releaseState(start, end) {
+  if (!start?.api || !start?.web) return "unready";
+  return end?.api === start.api && end?.web === start.web ? "stable" : "unstable";
+}
+
 export function exitCodeOf(summary) {
-  return summary.roles.some(role => !role.signIn.ok || role.routes.some(entry => entry.fails.length)) ? 1 : 0;
+  return summary.inconclusive || summary.roles.some(role => !role.signIn.ok || role.routes.some(entry => entry.fails.length)) ? 1 : 0;
 }
 
 function markdownOf(summary) {
   const lines = ["## Live accessibility QA", "", `Origin ${ORIGIN} · API \`${summary.release.api ?? "unknown"}\` · web \`${summary.release.web ?? "unknown"}\``, ""];
+  if (summary.inconclusive) lines.push(`- **INCONCLUSIVE:** ${summary.inconclusive}`, "");
   for (const role of summary.roles) {
     lines.push(`### ${role.role}`, "");
     if (!role.signIn.ok) lines.push(`- **FAIL:** ${role.signIn.message}`, "");
@@ -199,7 +211,7 @@ function markdownOf(summary) {
 
 /** Inject only I/O for fixture proof; production origin, accounts and allowed operations are fixed. */
 export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, mkdir: makeDir = mkdir, writeFile: write = writeFile, appendSummary = async () => {}, setOutput = async () => {}, log = () => {}, outDir = "live-qa", now = Date.now() } = {}) {
-  const summary = { origin: ORIGIN, mode: "a11y", release: await releaseOf(fetchText), roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")], demoRequest: null };
+  const summary = { origin: ORIGIN, mode: "a11y", release: await releaseOf(fetchText), releaseAfter: null, inconclusive: null, roles: [roleOf("public"), roleOf("seeker"), roleOf("referrer")], demoRequest: null };
   const redact = redactor(Object.values(passwords));
   const root = path.join(outDir, "a11y");
   let browser;
@@ -402,10 +414,16 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
   } finally { await browser?.close().catch(() => {}); }
 
   const after = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || after.api !== summary.release.api || after.web !== summary.release.web) {
+  const release = releaseState(summary.release, after);
+  summary.releaseAfter = after;
+  if (release === "unready") {
     const entry = entryOf("/release", 0);
     entry.fails.push("exact web/API releases were not ready and unchanged throughout the run");
     summary.roles[0].routes.push(entry);
+  } else if (release === "unstable") {
+    // A deploy landed while the scan ran: the run mixes releases, so it proves neither a pass nor a regression and
+    // is never filed as a product bug (D-409).
+    summary.inconclusive = "release changed during the scan (deploy overlap); this run proves neither a pass nor a regression";
   }
   for (const role of summary.roles) {
     if (!role.signIn.ok) continue;
@@ -422,7 +440,7 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
   await write(path.join(root, "summary.json"), redact(JSON.stringify(summary, null, 2)));
   await appendSummary(redact(markdownOf(summary)));
   if (summary.release.web) await setOutput(`web_sha=${summary.release.web}`);
-  log(`accessibility QA: ${exitCodeOf(summary) ? "FAIL (see route/width evidence)" : "PASS"}`);
+  log(`accessibility QA: ${summary.inconclusive ? "INCONCLUSIVE (release changed during the scan)" : exitCodeOf(summary) ? "FAIL (see route/width evidence)" : "PASS"}`);
   return { code: exitCodeOf(summary), summary };
 }
 

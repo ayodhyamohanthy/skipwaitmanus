@@ -80,6 +80,11 @@ describe("planIssueActions", () => {
     expect(planIssueActions({ summary: clean, openIssues: [{ number: 9, title: "human bug", body: "no marker" }], runUrl: RUN })).toEqual([]);
   });
 
+  it("takes no issue action on an inconclusive release run, so a deploy overlap neither files nor closes (BUG-2884)", () => {
+    const inconclusive = { ...failing, inconclusive: "release changed during the scan" };
+    expect(planIssueActions({ summary: inconclusive, openIssues: [open(keyOf("seeker", "/explore"), 7)], runUrl: RUN })).toEqual([]);
+  });
+
   it("closes the run-level issue once a summary exists again", () => {
     const clean = summary([{ role: "seeker", signIn: { ok: true, status: 200 }, routes: [route()] }]);
     expect(planIssueActions({ summary: clean, openIssues: [open(keyOf("run", "no-summary"), 3)], runUrl: RUN }))
