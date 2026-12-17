@@ -296,7 +296,7 @@ export function WebPushOffer() {
       const role = roleInfo.role === "unknown" ? "seeker" : roleInfo.role;
       trackClarityEvent(`push_offer_shown_${role}_${deviceKind()}`);
     };
-    const tryOffer = async (source: "success" | "installed-open") => {
+    const tryOffer = async (source: "success" | "installed-open" | "work-email") => {
       if (cancelled || busyRef.current) return;
       if (document.querySelector('[data-skipwait-push-offer="open"]')) return;
       const record = readPushOfferRecord();

@@ -392,12 +392,19 @@ export async function loadPushState(
 
 async function readyRegistration(env: WebPushEnvironment): Promise<PushRegistrationLike | null> {
   if (!env.serviceWorker) return null;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   try {
-    return await env.serviceWorker.ready();
+    const ready = await Promise.race([
+      env.serviceWorker.ready(),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), 8000); }),
+    ]);
+    if (timer !== undefined) clearTimeout(timer);
+    if (ready) return ready;
   } catch {
-    if (!env.serviceWorker.register) return null;
-    try { return await env.serviceWorker.register("/sw.js"); } catch { return null; }
+    if (timer !== undefined) clearTimeout(timer);
   }
+  if (!env.serviceWorker.register) return null;
+  try { return await env.serviceWorker.register("/sw.js"); } catch { return null; }
 }
 
 async function browserSubscriptionOf(env: WebPushEnvironment): Promise<PushBrowserSubscription | null> {
