@@ -27,8 +27,11 @@ platform and raise bugs ... instead of users signing and never coming back".
 - `review-gate.mjs` and `scope-check.mjs` recognize synthetic issue branches before the normal CI checks run, so an
   issue fix cannot bypass path-tier review or the existing scope/claim checks merely because it is not in the static
   assignment registry.
+- Before writing a claim marker for a live bug issue, the claim loop re-reads that issue's state and requires it still
+  open and eligible; an issue closed or relabelled after the open-issue scan is re-picked inside the bounded loop and
+  never claimed (`PICKER-bug-issue-claim-reread`).
 - Tests: complete pagination and fail-closed reads, bug/UX eligibility and deduplication, unified FIFO routing,
-  claim-marker no-double-handout, closed issues, and exact non-closing queue-gate linkage.
+  claim-marker no-double-handout, closed issues, claim-time open re-read, and exact non-closing queue-gate linkage.
 
 ### Issue/fix/run acceptance requirements (D-409, D-412, D-414)
 
