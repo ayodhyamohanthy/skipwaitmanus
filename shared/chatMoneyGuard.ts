@@ -1,5 +1,6 @@
-// D-490 B4. Callers own rollout. A match is a cue for a safety notice only.
-export const CHAT_MONEY_GUARD_ENABLED = false;
+// D-490 B4. On since AUDIT-chat-money-guard-release (D-538); rollback is false.
+// A match is a cue for a safety notice only; it never blocks a message.
+export const CHAT_MONEY_GUARD_ENABLED = true;
 
 // Recognise payment destinations before splitting sentences at punctuation.
 // Ordinary email addresses, bank names and provider homepages don't count.
