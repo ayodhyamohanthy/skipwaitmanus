@@ -71,7 +71,7 @@ export type WebPushEnvironment = {
   timeZone: string;
   now: () => number;
   uuid: () => string;
-  getToken: () => Promise<string | null>;
+  getToken: () => Promise<string | null | undefined>;
 };
 
 export type DevicePushBinding = {

@@ -22,7 +22,7 @@ const IOS_NOT_INSTALLED_MESSAGE = "On iPhone and iPad, notifications work only i
 const OFFLINE_REASON = "Reconnect to change notifications on this device.";
 const EQUAL_QUIET_MESSAGE = "Choose different quiet-hour start and end times.";
 
-type TokenSource = () => Promise<string | null>;
+type TokenSource = () => Promise<string | null | undefined>;
 type SettingsView =
   | { phase: "loading" }
   | { phase: "hidden" }
