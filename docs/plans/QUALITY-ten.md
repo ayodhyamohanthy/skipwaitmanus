@@ -51,6 +51,16 @@ Registered by `QUALITY-referrer-10-evidence` (18 Dec 2026, D-200). The clean slo
 - Where it reproduces, make the smallest change that brings LCP to ≤ 4000 ms without changing what a referrer sees, using the existing `scripts/routePreload.ts` schema and `scripts/prerender-public-pages.tsx` shell/preload output.
 - Acceptance: paired A/B evidence for each route in `docs/qa/`, focused route-preload/prerender tests, required CI green on the exact head, and live evidence after landing. No login, money, price or legal-text change; `Gauge:` and `Agent:` lines on the pull request as for every user surface.
 
+### `A11Y-developers-code-region` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). A signed-out, read-only Playwright probe of live web release `ab353dd8` ran axe WCAG 2.2 AA (through `scripts/liveQaA11y.mjs`) on 53 public routes at 1280 and 390. Its only serious violation was `/developers` at 390: `scrollable-region-focusable` on the quick-start `<pre>` in `client/src/pages/goal/developers/GoalDevelopers.tsx`, which scrolls sideways on a phone but cannot be reached by keyboard and has no name. At 1280 the code fits and the check passes.
+- Make the scrolling region focusable and named (`tabIndex={0}`, `role="region"`, an accessible name such as "Quick start code") without changing its text.
+- Acceptance: a red-first component test, an axe pass at 390 and 1280, and captures in `design/goal-ui/captures/a11y-developers-code-region/`. `FIRSTVISIT-pricing-consistency` (PR #2965) also edits this file's wording; the second to land merges main and keeps both (D-314). No price, money, login or legal-text change; `Gauge:` and `Agent:` lines on the pull request.
+
+### `GUIDES-inline-page-links` (Tier 3, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-200). Live guide pages show other pages as bare, unlinked paths. For example, `/how-to-ask-for-a-referral` at 390 reads "The steps below show how to do each part, and /referral-request-message-template has wording you can copy." The same pattern appears in 12 sentences of `client/src/content/guides.ts` (`/referral-request-message-template`, `/how-to-get-a-referral-without-knowing-anyone`, `/choosing-a-job-referral-platform`, `/explore`, `/pricing`), 3 of `guidesEs.ts` and 4 of `guidesPtBr.ts`; `guidesHi.ts` has none. The reader is promised wording to copy and gets a dead end.
+- Render each named page as a link with readable text (its title, in the guide's language) in the app and in the plain-HTML prerender, so people and agents both get a real `href`. Keep every sentence's meaning.
+- Acceptance: a test that fails on any bare `/path` left in guide prose, prerender output with the links, captures at 1280 and 390 in `design/goal-ui/captures/guides-inline-page-links/`. No price, money, login or legal-text change; `Gauge:` and `Agent:` lines on the pull request.
+
 ## Platform scorecard
 
 Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).

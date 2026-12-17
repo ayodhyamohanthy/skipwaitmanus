@@ -24239,6 +24239,54 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-558. Prompts at e.g. 14/30/60 days after Referred to both sides, D-060 caps and preferences, stop at the first outcome, idempotent and reconciled; feeds OUTCOME-tracking; capture rate on the Monday report. Tests incl. caps/idempotency, 1280/390 captures and live check (D-547)."
+    },
+    {
+      "id": "A11Y-developers-code-region",
+      "title": "/developers: the quick-start code block that scrolls sideways on a phone is reachable and named for keyboard and screen-reader users (axe scrollable-region-focusable, serious, at 390)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "a11y-developers-code-region",
+      "branch": "agent/queue/a11y-developers-code-region",
+      "owns": [
+        "client/src/pages/goal/developers/GoalDevelopers.tsx",
+        "client/src/pages/goal/developers/developersGoal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-developers-code-region/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). A signed-out read-only Playwright probe of live web release ab353dd8 on 17 Dec 2026 ran axe WCAG 2.2 AA through scripts/liveQaA11y.mjs (summarizeScan, remeasureBottomBarTargets) on 53 public routes at 1280 and 390: the only serious violation was /developers at 390, scrollable-region-focusable on the quick-start <pre> (client/src/pages/goal/developers/GoalDevelopers.tsx line 71, overflow-x-auto with no tabIndex or name); 1280 passes because the code fits. Fix: make the scrolling region focusable and named (tabIndex 0, role region, an accessible name such as 'Quick start code') without changing the text, with a red-first component test and an axe pass at 390 and 1280. GoalDevelopers.tsx is also touched by FIRSTVISIT-pricing-consistency (PR #2965, wording only): the second lander merges main and keeps both (D-314). No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
+    },
+    {
+      "id": "GUIDES-inline-page-links",
+      "title": "Guide pages name other pages as bare paths in plain text ('/referral-request-message-template has wording you can copy'): make each a named link in the app and in the prerendered HTML",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 3,
+      "lane": "guides-inline-page-links",
+      "branch": "agent/queue/guides-inline-page-links",
+      "owns": [
+        "client/src/content/guides.ts",
+        "client/src/content/guidesEs.ts",
+        "client/src/content/guidesPtBr.ts",
+        "client/src/content/guidesEs.test.ts",
+        "client/src/content/guidesPtBr.test.ts",
+        "client/src/pages/goal/policy/GoalGuidePage.tsx",
+        "client/src/pages/GuidePage.tsx",
+        "client/src/pages/goal/policy/policyText.goal.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/guides-inline-page-links/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-528). Live guide pages (web release ab353dd8, 17 Dec 2026) show internal paths as unlinked text, e.g. /how-to-ask-for-a-referral at 390: 'The steps below show how to do each part, and /referral-request-message-template has wording you can copy.' The same pattern is in client/src/content/guides.ts (12 sentences naming /referral-request-message-template, /how-to-get-a-referral-without-knowing-anyone, /choosing-a-job-referral-platform, /explore and /pricing), guidesEs.ts (3) and guidesPtBr.ts (4); guidesHi.ts has none. A reader meets a dead end where a link was promised. Fix: render each named page as a link with readable text (its title, in the guide's language) in the SPA and in the plain HTML prerender, so people and agents both get a real href; keep every sentence's meaning, add a test that fails on any bare '/path' left in guide prose, and capture 1280/390. No price, money, login or legal-text change; Gauge and Agent lines on the pull request."
     }
   ]
 }
