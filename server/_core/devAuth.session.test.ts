@@ -62,6 +62,20 @@ describe("resolveDevIdentity session fields", () => {
     expect(identity).toMatchObject({ sessionAmr: "work_email_otp", sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7" });
   });
 
+  it("projects the work-email alias credential for a code session on a canonical personal account", async () => {
+    const credential = "a".repeat(64);
+    mocks.verifySession.mockResolvedValue({ openId: "user_personal", appId: "a", name: "", amr: "work_email_otp", credentialOpenId: credential, ssid: "7c9e6679-7425-40de-944b-e07fc1f90ae7" });
+    mocks.getUserByOpenId.mockResolvedValue({ ...account, openId: "user_personal" });
+    const identity = await resolveDevIdentity(req("app_session_id=t"));
+    expect(mocks.getUserByOpenId).toHaveBeenCalledWith("user_personal");
+    expect(identity).toMatchObject({
+      account: { id: 7, openId: "user_personal" },
+      sessionOpenId: credential,
+      sessionAmr: "work_email_otp",
+      sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae7",
+    });
+  });
+
   it("keys a cookie that carries a hosted sid by the WorkOS session", async () => {
     mocks.verifySession.mockResolvedValue({ openId: "user_P", appId: "a", name: "", sid: "session_S1", ssid: "7c9e6679-7425-40de-944b-e07fc1f90ae7" });
     const identity = await resolveDevIdentity(req("app_session_id=t"));
