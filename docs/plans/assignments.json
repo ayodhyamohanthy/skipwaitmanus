@@ -20784,7 +20784,7 @@
       "tier": 2,
       "lane": "unfurl-invite-release",
       "branch": "agent/queue/unfurl-invite-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "UNFURL-invite-links"
@@ -20793,6 +20793,9 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
@@ -20865,8 +20868,8 @@
       "tier": 1,
       "lane": "ats-confirm-release",
       "branch": "agent/queue/ats-confirm-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-544",
       "dependsOn": [
         "ATS-CONFIRM-backend-ui"
       ],
@@ -20880,7 +20883,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (DeepSeek V4.1 Flash · 1f72): ATS_RECEIPT_PROOF_ENABLED = true with false rollback; signed/forged DKIM fixture suite and 197 focused tests pass; 0163 migration e2e landed in PR #2803; synthetic AtsProofBadge captures at 1280/390/320 in design/goal-ui/captures/ats-confirm/ (manifest passed, 0 overflow, 0 unexpected requests); canonical live check and 24 h Sentry monitoring follow the deploy."
     },
     {
       "id": "PITCH-contracts",
