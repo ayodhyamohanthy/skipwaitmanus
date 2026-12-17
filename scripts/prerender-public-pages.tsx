@@ -260,7 +260,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // writing any output; manifest-free fixtures retain their plain-shell contract.
   const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
   const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
-  // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
+  // Refs #2344, #2960: the company shell and the private route shells never render the landing's headline font,
+  // so its two preloads only compete with the CSS, entry script and route graph the first paint waits for.
   const companyTemplate = withoutLandingFontPreloads(template);
   const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
   const templateAssets = shellAssetFiles(template);
@@ -275,11 +276,11 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
       routeTemplates.set(routePath, withPagePreloads(companyTemplate, routePreloadFiles(manifest, modules, templateAssets)));
     }
   }
-  // Refs #2178, #2664: each shell route gets its own bare shell (no landing snapshot) that starts its lazy page levels
-  // with the HTML. Built before any write, so a broken graph leaves dist untouched.
+  // Refs #2178, #2664, #2960: each shell route gets its own bare shell (no landing snapshot) that starts its lazy page
+  // levels with the HTML. Built before any write, so a broken graph leaves dist untouched.
   const routeShells = Object.entries(ROUTE_SHELL_MODULES).map(([routePath, modules]) => ({
     file: outputFileFor(dist, routePath),
-    html: manifest ? withPagePreloads(template, routePreloadFiles(manifest, modules, templateAssets)) : template,
+    html: manifest ? withPagePreloads(companyTemplate, routePreloadFiles(manifest, modules, templateAssets)) : companyTemplate,
   }));
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
   for (const shell of routeShells) writeFileSync(shell.file, shell.html);

@@ -140,12 +140,13 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
     }
   });
 
-  it("leaves the landing's headline font out of app-shell only, even without a build manifest (Refs #2344)", async () => {
+  it("leaves the landing's headline font out of app-shell and the private route shells only, even without a build manifest (Refs #2344, #2960)", async () => {
     const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-company-fonts-"));
     try {
       writeFileSync(path.join(scratch, "index.html"), SHELL.replace("<title>", `${LANDING_FONT_PRELOAD}<title>`));
       await main(scratch);
       expect(readFileSync(path.join(scratch, APP_SHELL_FILE), "utf8")).toBe(SHELL);
+      for (const file of ROUTE_SHELL_FILES) expect(readFileSync(path.join(scratch, file), "utf8"), file).toBe(SHELL);
       for (const route of PUBLIC_ROUTES) {
         expect(readFileSync(path.join(scratch, fileFor(route.route)), "utf8"), route.route).toContain(LANDING_FONT_PRELOAD);
       }
@@ -290,9 +291,10 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
             "/assets/index-123.css", ...expected.styles,
           ].sort());
           expect(scripts, `${expected.file} retains the shell entry exactly once`).toEqual(["/assets/index-123.js"]);
-          // Refs #2344, #2880: the company shell and the /jobs snapshot never use the landing's headline font.
+          // Refs #2344, #2880, #2960: the company shell, the /jobs snapshot and the private route shells
+          // never render the landing's headline font.
           const html = readFileSync(path.join(scratch, expected.file), "utf8");
-          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== APP_SHELL_FILE && expected.file !== "jobs.html");
+          expect(html.includes(LANDING_FONT_PRELOAD), `${expected.file} landing font preload`).toBe(expected.file !== "jobs.html" && !isShellFile(expected.file));
         } finally { dom.window.close(); }
       }
     } finally { rmSync(scratch, { recursive: true, force: true }); }
