@@ -52,6 +52,9 @@ export function bugsFromSummary(summary) {
 
 /** What to do on GitHub: create, comment or close. Only roles this run checked successfully can close their issues. */
 export function planIssueActions({ summary, openIssues, runUrl }) {
+  // An inconclusive run (a deploy changed the live release mid-scan) proves neither a pass nor a regression:
+  // it files, comments and closes nothing (D-409).
+  if (summary?.inconclusive) return [];
   const bugs = bugsFromSummary(summary);
   const keyed = new Map();
   for (const issue of openIssues) {

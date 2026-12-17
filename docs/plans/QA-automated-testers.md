@@ -47,6 +47,12 @@ is historical evidence to reconcile with current source, tests and any assigned 
   describes these closing paths. The issue supplies evidence, not permission to override a frozen decision.
 - Later QA must exercise the affected check on a release proven to contain the merged fix. A later timestamp,
   workflow/head SHA, green build or successful sign-in alone cannot prove that route/check passed.
+- **A deploy that changes the live release mid-scan (BUG-2884):** a scan whose start probe read a ready API/web
+  release and whose end probe reads a different release (or one that went unreadable) overlapped a deploy — a
+  Cloudflare Containers rollout serves old and new instances at once. That run is inconclusive: it adds no failing
+  `/release` route, files, comments and closes no automatic issue, reports `INCONCLUSIVE`, and exits non-zero. Only a
+  release that could not be read ready before the scan stays a failing `/release` check. The next scheduled or
+  post-deploy run covers the settled release.
 
 | Evidence/state | Required action |
 | --- | --- |
