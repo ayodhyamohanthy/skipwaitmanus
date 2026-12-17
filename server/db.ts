@@ -5756,7 +5756,7 @@ export async function hasUserMadePayment(userId: number): Promise<boolean> {
   return personalInviteUnlockedFromEvidence({ paidPayments: 0, subscriptionPayments: 0 });
 }
 
-// FIRSTVISIT-invite-links (D-553): the personal invite link is issued to every account; the
+// FIRSTVISIT-invite-links (D-554): the personal invite link is issued to every account; the
 // D-194 paid-invoice issuance lock is removed. D-450's 1-and-1 claim reward and its eligibility
 // rules in claimPersonalReferralInvite are unchanged.
 export async function getOrCreatePersonalReferralInvite(userId: number) {

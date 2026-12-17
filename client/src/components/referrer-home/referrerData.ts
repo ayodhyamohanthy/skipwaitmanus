@@ -356,7 +356,7 @@ export function deriveReferrerHome(data: ReferrerHomeData, nowMs: number): Refer
   };
 }
 
-// FIRSTVISIT-invite-links (D-553): every signed-in account, seeker or referrer, gets its own
+// FIRSTVISIT-invite-links (D-554): every signed-in account, seeker or referrer, gets its own
 // attributed invite code. A legacy `{ invite: null, locked: true }` answer is a refusal, never
 // a cue to fall back to the unattributed /verify link.
 const inviteSchema = z.object({ invite: z.object({ inviteCode: z.string().min(1) }) });
