@@ -33,6 +33,16 @@ export const LANDING_HERO_LEAD = LANDING_HERO_LEAD_PARTS.join(" ");
 /** The search snippet (160 characters at most): the sourced benefit, then what the site is. D-063: the full credit rule is not in the snippet; it stays in the FAQ copy. */
 export const LANDING_SUMMARY = `Referred candidates are far more likely to get an interview. skipwait.me is a job referral platform where verified employees refer candidates.`;
 
+/**
+ * The category-defining sentence each anchor page opens with (OPS-seo-summary).
+ * One sentence, the same product category the home metadata and llms.txt name,
+ * so a search engine or LLM crawler meets the definition before the detail.
+ * Facts only: no number, rival or outcome the product does not itself produce.
+ */
+export const ABOUT_CATEGORY_SUMMARY = "skipwait.me is a job referral platform where verified employees decide whether to refer a candidate for a role at their company.";
+export const PRICING_CATEGORY_SUMMARY = "skipwait.me is a job referral platform; referral requests come with a free monthly allowance, and paid plans add more.";
+
+
 export const LANDING_SEEKER_STEPS: readonly LandingStep[] = [
   { title: "Start with the role", body: "Paste the job link for the company you want to join." },
   { title: "Add your context", body: "Your resume and a short note about your fit." },

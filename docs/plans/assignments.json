@@ -21948,6 +21948,8 @@
       "dependsOn": [],
       "owns": [
         "client/src/pages/goal/policy/",
+        "client/src/pages/goal/pricing/",
+        "client/src/pages/About.tsx",
         "client/src/pages/Pricing.tsx",
         "shared/publicRoutes.ts",
         "shared/sitemap.ts",
