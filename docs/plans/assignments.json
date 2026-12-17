@@ -20715,7 +20715,7 @@
       "tier": 2,
       "lane": "unfurl-invite-release",
       "branch": "agent/queue/unfurl-invite-release",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-497",
       "dependsOn": [
         "UNFURL-invite-links"
@@ -20724,6 +20724,9 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "server/inviteUnfurlRoutes.test.ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
