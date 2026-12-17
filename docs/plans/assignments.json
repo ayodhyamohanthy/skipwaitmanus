@@ -5910,7 +5910,7 @@
       "tier": 1,
       "lane": "reach-invite-backend",
       "branch": "agent/queue/reach-invite-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-migration"
@@ -6219,8 +6219,8 @@
       "tier": 2,
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
-      "status": "todo",
-      "syncedTo": "D-538",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -6370,6 +6370,26 @@
         "client/src/pages/explore/companyOutcomes.test.tsx"
       ],
       "note": "Main CI run 50030177517 (d5799665e) failed e2e (three 320x568 mobile-install-everyone cases, red on every non-docs main run since #2725: pull-request builds leave the company typeahead and its place field off, main and production build it on) and unit shard 3 (nine companyOutcomes cases since #2827, which was tested before #2816 released COMPANY_SEO_ENABLED). Fix on the picker red-main lock branch, PR #2837: the e2e job builds with VITE_COMPANY_TYPEAHEAD=true, the bar captures check the controls at the person scroll, and the outcome suite pins the pre-SEO door as its siblings do. Issue #2823; proof in draft #2832 (run 50028428800). Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-test-races was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "P0-2835-fedcm-console",
+      "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-fedcm-console.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-fedcm-console",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "dependsOn": [],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/P0-2835-fedcm-console.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-fedcm-console.md (checked through D-545). release-verify run 50032448771 failed seven public pages on Chrome's own FedCM console line for a signed-out visitor with no Google account (One Tap prompt, D-172); every server check passed. Verification-only fix: allow exactly that browser line in isExpectedConsoleError, red-first tests, no product change.",
       "epic": "ROADMAP"
     },
     {
@@ -6999,7 +7019,7 @@
       "tier": 1,
       "lane": "open-seeker",
       "branch": "agent/queue/open-seeker-optin-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-531",
       "dependsOn": [
         "OPEN-schema"
@@ -18350,7 +18370,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider-mapping-complete",
+      "branch": "agent/queue/group-provider-refund-complete",
       "status": "todo",
       "syncedTo": "D-542",
       "dependsOn": [
@@ -18363,7 +18383,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)).",
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6)). Dec 17 (ZCode · fc25): added read-only credit-note/refund evidence reader `retrieveGroupCreditNote` (`GET /credit_notes/{id}`; documented fields only, id binding, partial/refund_due kept explicit, no PII, no grant/revoke) with 22 red-first tests; focused provider/events 290 tests pass. Plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent/mandate, refund/replay/crash recovery, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-refund-complete (D-373 (6)).",
       "priority": "P1",
       "priorityBy": "D-542"
     },
@@ -19863,8 +19883,8 @@
       "tier": 2,
       "lane": "trust-scoring-release",
       "branch": "agent/queue/trust-scoring-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "TRUST-scoring-ui"
       ],
@@ -20750,8 +20770,8 @@
       "tier": 2,
       "lane": "autofill-release",
       "branch": "agent/queue/autofill-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "AUTOFILL-contracts-backend",
         "AUTOFILL-ui"
@@ -20820,13 +20840,15 @@
       "owns": [
         "shared/inviteUnfurl.ts",
         "shared/inviteUnfurl.test.ts",
+        "shared/inviteUnfurlPage.ts",
         "server/inviteUnfurlRoutes.test.ts",
         "scripts/inviteUnfurlEdge.test.ts",
         "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/invite-unfurl/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "shared/inviteUnfurlPage.ts"
       ],
       "note": "D-475 (6)(d). Flips INVITE_UNFURL_ENABLED = true and verifies live curl unfurls on /refer/..., /fast/... and /r/... with 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -21069,7 +21091,7 @@
       "tier": 1,
       "lane": "circle-migration",
       "branch": "agent/queue/circle-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts"
@@ -21091,7 +21113,7 @@
       "tier": 1,
       "lane": "circle-backend",
       "branch": "agent/queue/circle-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-476",
       "dependsOn": [
         "CIRCLE-contracts",
@@ -21121,7 +21143,7 @@
       "tier": 1,
       "lane": "circle-ui",
       "branch": "agent/queue/circle-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-477",
       "dependsOn": [
         "CIRCLE-contracts"
@@ -21195,8 +21217,8 @@
       "tier": 1,
       "lane": "drive-backend",
       "branch": "agent/queue/drive-backend",
-      "status": "todo",
-      "syncedTo": "D-476",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "DRIVE-contracts-migration"
       ],
@@ -21211,6 +21233,7 @@
         "server/privacyErasureSteps.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
@@ -22210,8 +22233,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-global-trust.md",
-      "syncedTo": "D-478",
-      "status": "todo",
+      "syncedTo": "D-546",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LANDING-global-trust",
       "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
@@ -22259,7 +22282,7 @@
         "client/src/pages/goal/home/globalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts"
       ],
-      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration. D-546 unblock ruling (2026-12-17): closed as superseded by D-508; LANDING-link-first and REFER-door already own the live link-first landing and /refer; no implementation, source edit or release is authorized by this row; PR #2340 preserved unmerged."
     },
     {
       "row": "ROADMAP",
@@ -23343,7 +23366,7 @@
       "tier": 2,
       "lane": "perf-inbox-usable",
       "branch": "agent/queue/perf-inbox-usable",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
@@ -23359,7 +23382,7 @@
         "docs/qa/perf-inbox-usable.md",
         "design/goal-ui/captures/perf-inbox-usable/**"
       ],
-      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change."
+      "note": "D-543. Refs #2739 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey /inbox#slow-4g at 390 reports Commit usable 6814 ms > 5000 ms on c9daf3d2 (16 Dec run 49876813328) after PERF-signed-in-route-preload landed. Reproduce signed-in local slow-4G A/B first; if not reproducible, report the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode · 58db): paired slow-4G A/B on production build 3f0d62b42 did not reproduce (shell LCP mean 3007 ms, primary usable mean 3602 ms, 4/4 GREEN; landing control 3482/3952; 1280/390 privacy, content and actions pass); no runtime code change; live referrer-journey run 50061931385 measured /inbox LCP 3664 ms / usable 4089 ms and the QA filer closed #2739; method and numbers in docs/qa/perf-inbox-usable.md."
     },
     {
       "id": "QA-a11y-icon-primary",
@@ -23416,6 +23439,36 @@
         "server/_core/workosAuth.ts"
       ],
       "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged."
+    },
+    {
+      "row": "TECH-one-tap-sign-in-fix",
+      "packet": "docs/plans/AUTH-device-auto-prompt.md",
+      "syncedTo": "D-545",
+      "status": "todo",
+      "epic": "AUTH-device-auto-prompt",
+      "id": "TECH-one-tap-sign-in-fix",
+      "title": "P0 One Tap: a picked Google account signs in or says why; the prompt shows behind the cookie notice and on Safari",
+      "tier": 1,
+      "lane": "tech-one-tap-sign-in-fix",
+      "branch": "agent/claude/one-tap-sign-in-fix",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/CookieConsent.tsx",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "client/src/components/auth/devicePromptStorage.ts",
+        "docs/DECISIONS.md",
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "docs/plans/TECH-one-tap-provider-code.md",
+        "docs/plans/assignments.json",
+        "e2e/device-auto-prompt.e2e.ts",
+        "server/_core/googleOneTapIdentity.test.ts",
+        "server/_core/googleOneTapIdentity.ts",
+        "server/_core/googleOneTapRoutes.test.ts",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "17 Dec live incident (owner report): on Android a picked Google account did nothing; on the Mac the prompt never showed. Built and tested by a Claude Code session: the server stops calling a WorkOS lookup that does not exist and signs the person into their existing account or a new one; an existing-account conflict continues to Google sign-in with the email filled in; every failure says why; the prompt shows behind the cookie notice and on Safari; only an explicit close starts the 14-day quiet. Focused unit, merged-result unit and e2e suites pass locally; awaiting push to this branch. Includes TECH-one-tap-provider-code (#2833) if that has not landed first."
     }
   ]
 }
