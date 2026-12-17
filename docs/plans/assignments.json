@@ -21228,7 +21228,7 @@
       "lane": "circle-release",
       "branch": "agent/queue/circle-release",
       "status": "done",
-      "syncedTo": "D-551",
+      "syncedTo": "D-552",
       "dependsOn": [
         "CIRCLE-backend",
         "CIRCLE-ui"
