@@ -111,6 +111,15 @@ jobs:
       # work merged on Sep 24 and never deployed. Nothing called it either.
       - name: Deploy trigger coverage
         run: node scripts/check-deploy-triggers.mjs
+      # PROCESS-ten-gate (D-528, docs/plans/QUALITY-ten.md): a pull request that changes what a
+      # person sees (client/) or what an agent can read or do (a public endpoint) carries
+      # `Gauge: ... = 8/8` and `Agent: ... = 4/4` lines with evidence links, or `P0 exception: <row id>`.
+      # Required CI: it runs in this job, so a missing line fails the required typecheck check.
+      - name: 10/10 evidence gate
+        if: ${{ github.event_name == 'pull_request' && steps.classify.outputs.marker_only != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ten-gate.mjs
       # PICKER-owns-scope (docs/plans/PICKER-PARALLEL.md): judge what this branch changed
       # against the files its task declared it would touch. It reads the task from the
       # branch name, and fails open (with a warning) only when it cannot run at all, so a
