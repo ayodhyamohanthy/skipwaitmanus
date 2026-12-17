@@ -2,7 +2,8 @@ import { z } from "zod";
 import { companySlugSchema } from "./companies";
 import { isOwnEmployer, isSameEmployerDomain, type PersonWorkEmail } from "./ownEmployer";
 
-export const REFERRAL_CIRCLES_ENABLED = false;
+/** CIRCLE-release (D-476, D-497): on. Rollback: set false; every route answers 404 and /circles shows the app's 404. */
+export const REFERRAL_CIRCLES_ENABLED = true;
 export const REFERRAL_CIRCLE_KINDS = ["friends", "alumni", "cohort", "community", "layoff_pod"] as const;
 export const REFERRAL_CIRCLE_ROLES = ["owner", "member"] as const;
 export const REFERRAL_CIRCLE_MAX_MEMBERS = 500;
