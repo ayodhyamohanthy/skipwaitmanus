@@ -346,7 +346,7 @@ export async function runAgentJourney({ passwords = {}, launch, fetchText, outDi
     await declinePage.close();
     const mineAfterDecline = await mine();
     const ledgerAfterDecline = await ledger();
-    requireStep("decline-no-side-effect", mineAfterDecline.length === mineBefore.length + 1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval), `requests ${mineAfterDecline.length}, ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApproval)}`);
+    requireStep("decline-no-side-effect", mineAfterDecline.length === mineBefore.length + 1 && JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove), `requests ${mineAfterDecline.length}, ledger unchanged ${JSON.stringify(ledgerAfterDecline) === JSON.stringify(ledgerAfterApprove)}`);
     summary.approvals.declined = approvalId2;
 
     // 6) Revoke mid-flight: a pending REST send request is refused at /approve after the grant is revoked.
