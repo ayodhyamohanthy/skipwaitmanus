@@ -3238,7 +3238,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-language-switch",
       "title": "The language setting offers only languages that are translated, or is hidden",
@@ -6380,6 +6380,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-install-bar-escape",
+      "title": "Red main 20ab0012: the install bar's Escape listener attaches a task after the bar shows, so the Escape unit test fails under CI load",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-escape.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-escape",
+      "branch": "agent/queue/fix-main-20ab0012",
+      "status": "todo",
+      "syncedTo": "D-551",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/InstallBar.tsx",
+        "client/src/components/install/installBar.test.tsx",
+        "docs/plans/FIX-red-main-install-bar-escape.md"
+      ],
+      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-2835-fedcm-console",
       "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
       "row": "ROADMAP",
@@ -6429,7 +6448,7 @@
       "tier": 2,
       "lane": "release-readiness",
       "branch": "agent/queue/p0-2835-sitemap-scan",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-549",
       "dependsOn": [],
       "owns": [
