@@ -23106,6 +23106,26 @@
         "server/sentryPrivacy.test.ts"
       ],
       "note": "17 Dec: the OpenTelemetry http instrumentation on @sentry/node 10.75 puts the caller's address in http.client_ip on every sampled transaction; the shared scrubber had no address rule, so the visitor IP shipped on 10% of traffic. Address attributes are now dropped, proven by a real-SDK test that fails without the change."
+    },
+    {
+      "row": "TECH-db-connect-resilience",
+      "packet": "docs/plans/TECH-db-connect-resilience.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-db-connect-resilience",
+      "title": "A cold container opens its whole MySQL pool before traffic and retries one failed connection",
+      "tier": 1,
+      "lane": "tech-db-connect-resilience",
+      "branch": "agent/instinct/db-connect-resilience",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-db-connect-resilience.md",
+        "docs/plans/assignments.json",
+        "server/db.ts",
+        "server/dbConnectResilience.test.ts"
+      ],
+      "note": "17 Dec: connectTimeout was inherited (mysql2's 10s), boot warmed 4 of 10 connections, and a failed connection attempt was never retried. Now an explicit 5s, a full-pool warm-up, and one retry for connection failures only. Hardens the path; the 503 that prompted it was a container reset, not the pool."
     }
   ]
 }
