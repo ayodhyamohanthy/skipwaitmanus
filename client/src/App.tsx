@@ -12,9 +12,6 @@ import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
-import Home from "./pages/Home";
-import { LandingContentProvider } from "@/lib/landingLocale";
-import { landingContentFor } from "@shared/landingLocales";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
 import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
@@ -23,6 +20,8 @@ import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
 import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+const Home = lazy(() => import("./pages/Home"));
+const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -158,16 +157,8 @@ function Router() {
         <Switch>
           <Route path="/" component={Home} />
           {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
-          <Route path="/es">
-            <LandingContentProvider value={landingContentFor("es")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
-          <Route path="/pt-br">
-            <LandingContentProvider value={landingContentFor("pt-BR")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
+          <Route path="/es"><LocalizedLanding locale="es" /></Route>
+          <Route path="/pt-br"><LocalizedLanding locale="pt-BR" /></Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />

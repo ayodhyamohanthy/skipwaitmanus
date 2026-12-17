@@ -1,46 +1,41 @@
-// BUG #2661: the Ask drawer and its composer hook (useAskComposer) are lazy-loaded off
-// /explore's first paint. Static imports put the 22 KB-gzip composer chunk and its
-// drawer dependencies in explore.html's 39-module preload graph, competing with the
-// app entry on slow 4G before the heading could paint (LCP > 4000 ms). This module is
-// the only static importer of AskDrawer/useAskComposer in the directory; Explore keeps
-// form state, total counts, and the deferred URL hand-off through the small ref/prop
-// API below, so opening a company behaves the same once the chunk arrives.
-import { useEffect, useRef, type MutableRefObject } from "react";
+// PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer machinery load on the seeker's
+// first interaction. Explore.tsx imports this module through React.lazy, so explore.html's first-paint
+// graph no longer preloads useAskComposer and the drawer's own imports. Once opened, it renders the
+// same AskDrawer with the same props and keeps the composer's behavior and DOM unchanged.
+import { useEffect, useRef } from "react";
 import type { PublicCompany } from "@shared/companies";
 import { AskDrawer } from "./AskDrawer";
-import { useAskComposer } from "./useAskComposer";
+import { useAskComposer, type AskComposer } from "./useAskComposer";
 
-export type ExploreAskComposerApi = { resetForm(options?: { clearResume?: boolean }): void };
+export type ExploreAskControls = Pick<AskComposer, "resetForm" | "clearAfterClose" | "onUrlChange">;
+export type ExploreAskControlsRef = { current: ExploreAskControls | null };
 
-export type ExploreAskDrawerProps = {
-  company: PublicCompany;
+export default function ExploreAskDrawer({ company, open, onOpenChange, onAnother, controls, initialUrl, onInitialUrlApplied }: {
+  company: PublicCompany | null;
   open: boolean;
-  onOpenChange(open: boolean): void;
-  initialUrl: { slug: string; url: string } | null;
-  onInitialUrlApplied(): void;
-  onAnother(): void;
-  apiRef: MutableRefObject<ExploreAskComposerApi | null>;
-};
-
-export default function ExploreAskDrawer({ company, open, onOpenChange, initialUrl, onInitialUrlApplied, onAnother, apiRef }: ExploreAskDrawerProps) {
+  onOpenChange: (open: boolean) => void;
+  onAnother: () => void;
+  controls: ExploreAskControlsRef;
+  /** A job link picked before the drawer's code finished loading; applied once on mount. */
+  initialUrl: string | null;
+  onInitialUrlApplied: () => void;
+}) {
   const composer = useAskComposer(company);
-  // Explore's previous behavior: switching to a different company starts a fresh form; reopening the
-  // same open form clears only on the resetForm calls it issues through apiRef (e.g. "Ask another").
-  const lastSlug = useRef<string | null>(company.slug);
-  apiRef.current = { resetForm: composer.resetForm };
-  useEffect(() => () => { apiRef.current = null; }, [apiRef]);
   useEffect(() => {
-    if (lastSlug.current === company.slug) return;
-    lastSlug.current = company.slug;
-    composer.resetForm();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [company.slug]);
+    controls.current = { resetForm: composer.resetForm, clearAfterClose: composer.clearAfterClose, onUrlChange: composer.onUrlChange };
+  });
+  useEffect(() => () => { controls.current = null; }, []);
+  // The page's own call is the same composer method; it waits here only while the chunk loads.
+  const appliedUrl = useRef<string | null>(null);
+  const applyInitialUrl = composer.onUrlChange;
   useEffect(() => {
-    if (!initialUrl || initialUrl.slug !== company.slug) return;
-    composer.onUrlChange(initialUrl.url);
+    if (!initialUrl || !company || appliedUrl.current === initialUrl) return;
+    appliedUrl.current = initialUrl;
+    applyInitialUrl(initialUrl);
     onInitialUrlApplied();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialUrl, company.slug]);
+  }, [initialUrl, company, applyInitialUrl, onInitialUrlApplied]);
+
+  if (!company) return null;
   return (
     <AskDrawer
       open={open}
