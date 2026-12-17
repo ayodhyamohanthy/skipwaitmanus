@@ -122,7 +122,8 @@ describe("goal share hub", () => {
   it("signing in on the same mount never paints ready before the link exists", async () => {
     authState.isSignedIn = false;
     let resolveInvite: (response: Response) => void = () => undefined;
-    vi.stubGlobal("fetch", vi.fn(() => new Promise<Response>(resolve => { resolveInvite = resolve; })));
+    const pending = new Promise<Response>(resolve => { resolveInvite = resolve; });
+    vi.stubGlobal("fetch", vi.fn(() => pending));
     const paints: string[] = [];
     const view = render(<Painted paints={paints} />);
     expect(screen.getByRole("button", { name: "Sign in to continue" })).toBeTruthy();
@@ -156,6 +157,28 @@ describe("goal share hub", () => {
     expect(await screen.findByRole("heading", { name: "Help a friend find their next role." })).toBeTruthy();
     expect(await screen.findByText(/Your link is ready/)).toBeTruthy();
   });
+
+  it("gives a verified referrer the referrer invite instead of the paid-invoice lock", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/company-referrals/access"
+      ? { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" }) } as Response
+      : { ok: true, status: 200, json: async () => ({ invite: null, locked: true }) } as Response));
+    render(<ShareHub />);
+    expect(await screen.findByRole("heading", { name: "Invite someone inside." })).toBeTruthy();
+    expect(screen.queryByText(/first paid invoice/i)).toBeNull();
+    expect(screen.getByText(/\/verify$/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Copy link" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Email invite" })).toBeTruthy();
+  });
+
+  it("keeps the unlocked personal verify link for a verified referrer who has one", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => String(input) === "/api/company-referrals/access"
+      ? { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", companyName: "Acme", companyInitials: "A" }) } as Response
+      : { ok: true, status: 200, json: async () => ({ invite: { inviteCode: "REF-9" }, locked: false }) } as Response));
+    render(<ShareHub />);
+    expect(await screen.findByRole("heading", { name: "Invite someone inside." })).toBeTruthy();
+    expect(screen.getByText(/\/verify\?invite=REF-9/)).toBeTruthy();
+    expect(screen.queryByText(/first paid invoice/i)).toBeNull();
+  });
 });
 
 const emptyRewards = { verifiedReferrersBroughtIn: 0, pendingFirstDecisionCount: 0, peopleHelpedByThem: 0, activeRewardRequestsRemaining: 0, nextExpiresAt: null, monthlyCompaniesUnlocked: 0, monthlyCompaniesCap: 3 };
@@ -184,7 +207,7 @@ describe("private supply rewards", () => {
     await screen.findByText(/Your link is ready/);
     expect(screen.getByText(/you each get 1 extra referral request/)).toBeTruthy();
     expect(screen.queryByRole("region", { name: "People you brought in" })).toBeNull();
-    expect(fetcher.mock.calls.map(([path]) => path)).toEqual(["/api/personal-invites/me"]);
+    expect(fetcher.mock.calls.map(([path]) => path)).not.toContain("/api/supply-rewards/me");
   });
 
   it("requires sign-in before exposing terms or reading private totals", () => {

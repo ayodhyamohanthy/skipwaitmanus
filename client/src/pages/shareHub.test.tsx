@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import ShareHub from "./ShareHub";
 import "./goal/seeker-small/GoalShareHub";
 
-const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true }, go: vi.fn() }));
+const { authState, go } = vi.hoisted(() => ({ authState: { isLoaded: true, isSignedIn: true, getToken: async () => "test-token" }, go: vi.fn() }));
 
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
 vi.mock("@/const", () => ({ startLogin: vi.fn() }));
@@ -67,7 +67,8 @@ describe("ShareHub personal invites", () => {
 
   it("shows an inline retryable error when the personal invite link fails to load", async () => {
     let attempts = 0;
-    vi.stubGlobal("fetch", vi.fn(async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      if (String(input) !== "/api/personal-invites/me") return { ok: true, status: 200, json: async () => ({ verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null }) };
       attempts += 1;
       return attempts === 1 ? { ok: false, status: 503, json: async () => ({ error: "temporarily unavailable" }) } : { ok: true, json: async () => ({ invite: { inviteCode: "r7-abcdef12" } }) };
     }));

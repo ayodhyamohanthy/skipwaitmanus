@@ -362,10 +362,17 @@ const inviteSchema = z.union([
   z.object({ invite: z.null(), locked: z.literal(true) }),
 ]);
 
+export type PersonalInviteState = { inviteCode: string | null; locked: boolean };
+
+/** The invite state: the code when unlocked, or locked (D-155). A referrer is locked here too and uses the plain /verify invitation instead (D-055). */
+export async function fetchPersonalInviteState(getToken: TokenSource): Promise<PersonalInviteState> {
+  const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
+  return body.invite ? { inviteCode: body.invite.inviteCode, locked: false } : { inviteCode: null, locked: true };
+}
+
 /** The caller's personal invite code, or null while it is locked (D-155). */
 export async function fetchPersonalInviteCode(getToken: TokenSource): Promise<string | null> {
-  const body = await getJson("/api/personal-invites/me", getToken, inviteSchema, "Your personal invite link is temporarily unavailable. Please try again.");
-  return body.invite ? body.invite.inviteCode : null;
+  return (await fetchPersonalInviteState(getToken)).inviteCode;
 }
 
 const suggestionSchema = z.object({
