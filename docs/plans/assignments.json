@@ -22233,8 +22233,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-global-trust.md",
-      "syncedTo": "D-478",
-      "status": "todo",
+      "syncedTo": "D-546",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "LANDING-global-trust",
       "title": "Global landing: dotted globe, two clear actions (Search, I can refer at my company), motion controls, landing-only trust explanation",
@@ -22282,7 +22282,7 @@
         "client/src/pages/goal/home/globalLanding.test.tsx",
         "e2e/mobile-v2-release.e2e.ts"
       ],
-      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration."
+      "note": "Coordinator request Dec 6 2026 from Manicule audit. Dec 7 continuation: PR #2321 merged as 628ede1f (final head 13099592), but acceptance remains incomplete. Correct packet/tier/sync and use a fresh uncreated carrier under D-373 (6); preserve this row's FIFO position and existing ownership. Remaining scope: shared responsive search/query/focus tree, SEARCH_QUERY_MAX, initial HTML semantics/unique IDs, desktop consent clearance, dynamic reduced motion, own-acceptance privacy and imported money copy, bounded critical reveal/font repair, and canonical signed-in / to own-home checks through the existing demo navigate workflow at 1280/390. No runtime fix, new claim, completion or policy is supplied by registration. D-546 unblock ruling (2026-12-17): closed as superseded by D-508; LANDING-link-first and REFER-door already own the live link-first landing and /refer; no implementation, source edit or release is authorized by this row; PR #2340 preserved unmerged."
     },
     {
       "row": "ROADMAP",
