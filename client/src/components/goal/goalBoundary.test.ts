@@ -54,7 +54,7 @@ MOVED_SURFACES.add("pages/explore/SaveSearchAlertButton.tsx");
 // goal-native, rendered only by the already-moved Explore page while DISCOVERED_JOBS_ENABLED is on.
 MOVED_SURFACES.add("pages/explore/DiscoveredCompanyJobs.tsx");
 // SEEKER-meanwhile (D-456): new goal-native suggestions, mounted only by the already-moved CompanyJobs;
-// MEANWHILE_ENABLED stays off.
+// MEANWHILE_ENABLED on since D-538 (rollback: false).
 MOVED_SURFACES.add("pages/explore/MeanwhileCompanies.tsx");
 // SEARCH-jobs-results-page (D-432 (4)): the /jobs results page and its parts, new and goal-native (behind JOBS_RESULTS_V2).
 MOVED_SURFACES.add("pages/jobs/JobsResultsPage.tsx");
