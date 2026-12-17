@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { evaluateBudget, offlineProblems, runOfflineJourney, throttleSlow4G } from "./liveQaNetwork.mjs";
 import { installNetworkGuard, runNetwork } from "./live-qa-network.mjs";
+import { ORIGIN } from "./live-qa-signed-in.mjs";
 
 const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawal_refund" : "credit_spend", credits: refund ? 1 : -1, bucket: "cycle", reference: { type: "referral_request", id: `91#${refund ? "refund#1" : "1"}` }, createdAt: "2026-12-02T10:00:00.000Z" });
 const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
@@ -153,5 +154,72 @@ describe("network runner safety and evidence", () => {
     expect(await send("POST", "https://skipwait.me/api/company-referrals", { ...body, candidateMessage: "other-person-note" })).toBe(false);
     expect(await send("POST", "https://skipwait.me/api/company-referrals", { ...body, fastTrackCode: "someone" })).toBe(false);
     expect(await send("POST", "https://skipwait.me/api/company-referrals/91/withdraw")).toBe(false);
+  });
+
+  // A deploy can land while the scheduled network run is in flight. The runner must retry those measurements on one
+  // stable release instead of filing a per-run "/release" bug when web/API identity changed between start and end.
+  function fakeReleaseBrowser() {
+    let launches = 0;
+    const browser = {
+      close: async () => {},
+      newContext: async () => {
+        let url = ORIGIN;
+        return {
+          route: async () => {}, close: async () => {}, setOffline: async () => {},
+          newCDPSession: async () => ({ send: async () => {} }),
+          newPage: async () => ({
+            addInitScript: async () => {},
+            goto: async (next: string) => { url = next; return { status: () => 200 }; },
+            reload: async () => ({ status: () => 200 }),
+            url: () => url,
+            locator: () => ({ first() { return this; }, or() { return this; }, waitFor: async () => {}, isVisible: async () => false, fill: async () => {} }),
+            getByRole: () => ({ first() { return this; }, or() { return this; }, waitFor: async () => {}, isVisible: async () => false }),
+            waitForFunction: async () => {},
+            waitForTimeout: async () => {},
+            evaluate: async () => ({ lcpMs: 1000, commitMs: 2000 }),
+            screenshot: async () => {},
+          }),
+        };
+      },
+    };
+    return { launch: async () => { launches += 1; return browser; }, launches: () => launches };
+  }
+  function releases(list: { api: string; web: string }[]) {
+    let index = 0;
+    return async (url: string) => {
+      const release = list[Math.min(index, list.length - 1)];
+      if (url.endsWith("/ready")) return JSON.stringify({ ok: true, state: "ready", commitSha: release.api });
+      index += 1;
+      return `<meta name="git-commit" content="${release.web}">`;
+    };
+  }
+  const r = (api: string, web: string) => ({ api: api.repeat(40), web: web.repeat(40) });
+
+  it("retries the network run when the live web release changes mid-run", async () => {
+    const oldRelease = r("a", "b"), newRelease = r("a", "c");
+    const fake = fakeReleaseBrowser();
+    const result = await runNetwork({ launch: fake.launch, fetchText: releases([oldRelease, newRelease, newRelease]), persist: async () => {}, makeDir: async () => {} });
+    expect(fake.launches()).toBe(2);
+    expect(result.summary.release).toEqual(newRelease);
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(false);
+    expect(result.summary.roles[0].routes.every((entry: { fails: string[] }) => entry.fails.length === 0)).toBe(true);
+  });
+
+  it("retries the network run when the live API release changes mid-run", async () => {
+    const oldRelease = r("a", "b"), newRelease = r("c", "b");
+    const fake = fakeReleaseBrowser();
+    const result = await runNetwork({ launch: fake.launch, fetchText: releases([oldRelease, newRelease, newRelease]), persist: async () => {}, makeDir: async () => {} });
+    expect(fake.launches()).toBe(2);
+    expect(result.summary.release).toEqual(newRelease);
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release")).toBe(false);
+    expect(result.summary.roles[0].routes.every((entry: { fails: string[] }) => entry.fails.length === 0)).toBe(true);
+  });
+
+  it("keeps the /release failure after bounded retries when every attempt sees a release change", async () => {
+    const list = [r("a", "1"), r("b", "2"), r("c", "3"), r("d", "4"), r("e", "5"), r("f", "6")];
+    const fake = fakeReleaseBrowser();
+    const result = await runNetwork({ launch: fake.launch, fetchText: releases(list), persist: async () => {}, makeDir: async () => {} });
+    expect(fake.launches()).toBe(3);
+    expect(result.summary.roles[0].routes.some((entry: { route: string; fails: string[] }) => entry.route === "/release" && entry.fails.includes("Exact ready releases were missing or changed during QA"))).toBe(true);
   });
 });

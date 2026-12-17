@@ -206,15 +206,16 @@ async function coldStart(browser) {
   return entry;
 }
 
-export async function runNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} }) {
-  const redact = redactor([password]);
-  const summary = { origin: ORIGIN, release: await releaseOf(fetchText), roles: [] };
+/** A scheduled run can overlap a deploy; measure again on one stable release instead of filing a per-run bug. */
+const RELEASE_ATTEMPTS = 3;
+
+async function measureRun({ password, launch, release }) {
   const publicRole = { role: "network-public", signIn: { ok: true }, routes: [] };
   const seeker = { role: "network-seeker", signIn: { ok: false, status: null, message: "Demo sign-in was not verified" }, routes: [] };
-  summary.roles.push(publicRole, seeker);
+  const summary = { origin: ORIGIN, release, roles: [publicRole, seeker] };
   let browser, context;
   try {
-    if (!summary.release.api || !summary.release.web) throw Error("release unavailable");
+    if (!release.api || !release.web) throw Error("release unavailable");
     browser = await launch();
     for (const target of PAGES.slice(0, -1)) publicRole.routes.push(await measure(browser, target));
     publicRole.routes.push(await coldStart(browser));
@@ -235,8 +236,24 @@ export async function runNetwork({ password = "", launch, fetchText, persist = w
     if (context) await context.close().catch(() => {});
     if (browser) await browser.close().catch(() => {});
   }
-  const finalRelease = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || finalRelease.api !== summary.release.api || finalRelease.web !== summary.release.web) publicRole.routes.push({ ...entryOf("/release"), fails: ["Exact ready releases were missing or changed during QA"] });
+  return summary;
+}
+
+export async function runNetwork({ password = "", launch, fetchText, persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} }) {
+  const redact = redactor([password]);
+  let summary;
+  for (let attempt = 1; attempt <= RELEASE_ATTEMPTS; attempt += 1) {
+    const release = await releaseOf(fetchText);
+    summary = await measureRun({ password, launch, release });
+    if (!release.api || !release.web) {
+      summary.roles[0].routes.push({ ...entryOf("/release"), fails: ["Exact ready releases were missing or changed during QA"] });
+      break;
+    }
+    const finalRelease = await releaseOf(fetchText);
+    if (finalRelease.api === release.api && finalRelease.web === release.web) break;
+    if (attempt === RELEASE_ATTEMPTS) summary.roles[0].routes.push({ ...entryOf("/release"), fails: ["Exact ready releases were missing or changed during QA"] });
+  }
+  const [publicRole, seeker] = summary.roles;
   const expected = [[publicRole, [...PAGES.slice(0, -1).map(item => item[0]), "/offline"]], [seeker, ["/requests", "/ask"]]];
   for (const [role, routes] of expected) for (const route of routes) if (!role.routes.some(entry => entry.route === route)) role.routes.push({ ...entryOf(route), fails: ["Required network check did not run"] });
   await makeDir(ROOT, { recursive: true });
