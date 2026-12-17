@@ -42,6 +42,8 @@ describe("verified Google subject to WorkOS identity", () => {
     const { resolver, fetchMock } = fixture(absent(), list([wireUser("user_Existing", "legacy-customer")]));
     const answer = await resolver.resolve(proof);
     expect(answer.user).toMatchObject({ id: "user_Existing", email: proof.email, emailVerified: true });
+    expect(answer.googleSubject).toBe(proof.subject);
+    expect(answer.reservedExternalId).toBe(reserved);
     expect(fetchMock.mock.calls.map(([url]) => String(url))).toEqual([externalUrl(), listUrl()]);
     expect(fetchMock.mock.calls.some(([, init]) => init?.method === "POST")).toBe(false);
   });
