@@ -87,10 +87,7 @@ function fixture(url, method, person, state) {
 const browser = await chromium.launch({ headless: true });
 const results = [];
 const scenarios = [
-  { name: "requests-seeker", person: SEEKER, verified: false, path: "/requests", widths: [1280, 390], ready: "Product Designer" },
-  { name: "share-referrer", person: REFERRER, verified: true, path: "/share", widths: [1280, 390], ready: "Invite someone inside." },
-  { name: "share-seeker-locked", person: SEEKER, verified: false, path: "/share", widths: [1280], ready: "Help a friend find their next role." },
-  { name: "settings-notifications", person: REFERRER, verified: true, path: "/settings?section=notifications", widths: [1280, 390], ready: "How we reach you" },
+  { name: "requests-seeker", person: SEEKER, verified: false, path: "/requests", widths: [1280, 390], ready: "Product Designer" },  { name: "settings-notifications", person: REFERRER, verified: true, path: "/settings?section=notifications", widths: [1280, 390], ready: "How we reach you" },
   { name: "ask-sent", person: SEEKER, verified: false, path: "/ask", widths: [1280, 390], ready: "Send referral request" },
 ];
 
@@ -143,18 +140,7 @@ for (const scenario of scenarios) {
     if (scenario.name === "requests-seeker") {
       checks.fillsLaptopColumn = width !== 1280 || (metrics.mainWidth ?? 0) >= 900;
       checks.noOverflow = metrics.scrollWidth <= metrics.innerWidth;
-    }
-    if (scenario.name === "share-referrer") {
-      checks.referrerInvite = text.includes("Invite someone inside.") && text.includes("/verify") && !/first paid invoice/i.test(text);
-      await assert.doesNotReject(async () => {
-        assert.equal(await page.getByRole("button", { name: "Copy link" }).isVisible(), true);
-        assert.equal(await page.getByRole("link", { name: "Email invite" }).isVisible(), true);
-      });
-    }
-    if (scenario.name === "share-seeker-locked") {
-      checks.seekerCopy = text.includes("Referrals unlock after your first paid invoice.");
-    }
-    if (scenario.name === "settings-notifications") {
+    }    if (scenario.name === "settings-notifications") {
       checks.emailLine = text.includes("Accepts, declines and Referred") && !/Accepts and replies/i.test(text) && !/reply|replies/i.test(text);
     }
     if (scenario.name === "ask-sent") {

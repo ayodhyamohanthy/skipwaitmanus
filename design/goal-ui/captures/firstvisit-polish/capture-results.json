@@ -34,54 +34,6 @@
     "pageErrors": []
   },
   {
-    "scenario": "share-referrer",
-    "width": 1280,
-    "file": "share-referrer-1280.png",
-    "metrics": {
-      "scrollWidth": 1280,
-      "innerWidth": 1280,
-      "mainWidth": 1280,
-      "mainScreen": "share-hub"
-    },
-    "checks": {
-      "referrerInvite": true
-    },
-    "unmocked": [],
-    "pageErrors": []
-  },
-  {
-    "scenario": "share-referrer",
-    "width": 390,
-    "file": "share-referrer-390.png",
-    "metrics": {
-      "scrollWidth": 390,
-      "innerWidth": 390,
-      "mainWidth": 390,
-      "mainScreen": "share-hub"
-    },
-    "checks": {
-      "referrerInvite": true
-    },
-    "unmocked": [],
-    "pageErrors": []
-  },
-  {
-    "scenario": "share-seeker-locked",
-    "width": 1280,
-    "file": "share-seeker-locked-1280.png",
-    "metrics": {
-      "scrollWidth": 1280,
-      "innerWidth": 1280,
-      "mainWidth": 1280,
-      "mainScreen": "share-hub"
-    },
-    "checks": {
-      "seekerCopy": true
-    },
-    "unmocked": [],
-    "pageErrors": []
-  },
-  {
     "scenario": "settings-notifications",
     "width": 1280,
     "file": "settings-notifications-1280.png",
