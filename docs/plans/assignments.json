@@ -2970,8 +2970,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-seeker-email-steps",
       "title": "Email at every step: 'You've been referred', a daily message digest from the unread DM outbox, and a request summary on the referrer review page (switch off)",
@@ -3005,7 +3005,7 @@
         "client/src/pages/goal/email-review/goalEmailReview.summary.test.tsx",
         "docs/qa/firstvisit-seeker-email-steps.md"
       ],
-      "note": "Packet §2.4. D-060, D-019(e)."
+      "note": "Packet §2.4. D-060, D-019(e). Built behind default-off FIRSTVISIT_EMAIL_STEPS_ENABLED: Referred seeker email, dm-notification-digest job, allow-listed review pre-acceptance summary. Evidence: docs/qa/firstvisit-seeker-email-steps.md; PR #2956. Live inbox captures/release remain separate QA-test-inbox phase (D-516)."
     },
     {
       "row": "ROADMAP",

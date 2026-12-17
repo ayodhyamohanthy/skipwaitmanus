@@ -22,6 +22,7 @@ import { createWorkEmailOtpPurgeJob } from "./workEmailOtpPurge";
 import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
+import { createDmNotificationDigest } from "./dmNotificationDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
@@ -156,6 +157,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createAgentAutoSendDigest(),
+  },
+  {
+    // FIRSTVISIT-seeker-email-steps (§2.4, D-060): daily digest of unread direct messages from the outbox.
+    // Inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false.
+    name: "dm-notification-digest",
+    description: "Emails each member at most one daily digest of unread direct messages from the outbox; inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createDmNotificationDigest(),
   },
   {
     // D-174-pool-nudges part 2 (D-384): the review email for a request delivered from the waiting pool, through

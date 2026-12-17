@@ -90,6 +90,7 @@ import { isCorporateEmailDomain } from "../shared/const";
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referralUrl";
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
+import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 export { isPrivateReferralJob } from "./privateReferralJob";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionSchema, parseJobFunction, type JobFunction } from "../shared/jobFunctions";
@@ -3261,7 +3262,26 @@ export async function resolveReferrerReviewEmailLink(userId: number, linkToken: 
   if (!link[0] || link[0].consumedAt || link[0].expiresAt.getTime() < Date.now() || link[0].status !== "pending" || (link[0].assignedReferrerId !== null && link[0].assignedReferrerId !== userId)) throw new Error("This private review link is unavailable");
   // D-057 employment-access.callers: a former employee's old-company review link no longer opens a review.
   if (!(await referrerEmploymentVerifiedForCompany(db, userId, link[0].companyDomain))) throw new Error("This private review link is unavailable");
-  return { requestId: link[0].referralRequestId };
+  const requestId = link[0].referralRequestId;
+  // FIRSTVISIT-seeker-email-steps (§2.4): pre-acceptance summary only while the shared switch is on.
+  // The allow-list builder returns only role, company, note and locked file count; no name or files.
+  if (emailStepsEnabled()) {
+    try {
+      const rows = await db.select({ title: referralDisplayTitle, companyDomain: jobs.company, candidateMessage: referralRequests.personalPitch })
+        .from(referralRequests).innerJoin(jobs, eq(jobs.id, referralRequests.jobId)).where(eq(referralRequests.id, requestId)).limit(1);
+      const attachments = await db.select({ id: referralAttachments.id, fileName: referralAttachments.fileName, mimeType: referralAttachments.mimeType, fileSize: referralAttachments.fileSize })
+        .from(referralAttachments).where(eq(referralAttachments.referralRequestId, requestId));
+      const row = rows[0];
+      if (row) {
+        const summary = buildReferrerReviewAskSummary({ id: requestId, title: row.title, companyDomain: row.companyDomain, candidateMessage: row.candidateMessage, attachments });
+        if (summary.ok) return { requestId, ask: summary.view };
+      }
+    } catch (error) {
+      // A summary read is optional: the review link stays usable and the failure is visible to Sentry.
+      captureServerError(error, { area: "referrer_review_ask_summary", requestId });
+    }
+  }
+  return { requestId };
 }
 
 const oneClickDeclineMessages = {
@@ -5193,7 +5213,11 @@ export async function updateReferralProgress(userId: number, input: { requestId:
     const nextIndex = referralProgressUpdateStatuses.indexOf(input.status);
     if (!prior && (existing.status === "closed" || (input.status !== "closed" && (nextIndex < 0 || nextIndex <= currentIndex)))) throw new ReferralTransitionConflict("Choose a later real progress milestone", { status: existing.status, revision: existing.revision });
     const result = await transitionReferralRequestTx(tx, { requestId: input.requestId, actorUserId: userId, action: "progress", operationKey, toStatus: input.status, allowedFrom: [existing.status], eventReferenceId: input.status === "intro_made" ? input.referenceId ?? null : null, authorize: row => { authorizeApprovedReferralConversation(userId, row); }, notification: { userId: recipientId, title: `Referral progress: ${referralProgressAlertLabel(input.status)}`, body: "Your private referral partner recorded a factual progress update." } });
-    return { ...result, status: result.status as ReferralProgressUpdateStatus, changed: !result.replayed };
+    // FIRSTVISIT-seeker-email-steps (§2.4): enough for the route to email the seeker when Referred is recorded;
+    // the route strips these internal fields before the response so the client shape is unchanged.
+    const jobId = existing?.jobId;
+    const [job] = jobId ? await tx.select({ companyDomain: jobs.company, title: referralDisplayTitle }).from(jobs).where(eq(jobs.id, jobId)).limit(1) : [];
+    return { ...result, status: result.status as ReferralProgressUpdateStatus, changed: !result.replayed, jobSeekerId: existing?.jobSeekerId, companyDomain: job?.companyDomain ?? null, roleTitle: job?.title ?? null };
   });
 }
 
