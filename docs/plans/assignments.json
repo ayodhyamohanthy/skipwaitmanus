@@ -21405,7 +21405,7 @@
       "lane": "drive-contracts-migration",
       "branch": "agent/queue/drive-contracts-migration",
       "status": "todo",
-      "syncedTo": "D-476",
+      "syncedTo": "D-568",
       "dependsOn": [],
       "epic": "ROADMAP",
       "owns": [
@@ -21416,7 +21416,9 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields)."
+      "note": "D-177, D-476 (2)(d). Lets verified employees publish a 30-day multi-role team referral drive (career_portal_confirmed or employee_shared, zero bonus/money fields). D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+      "priority": "P1",
+      "priorityBy": "D-568"
     },
     {
       "id": "DRIVE-backend",
@@ -21457,7 +21459,7 @@
       "lane": "drive-ui",
       "branch": "agent/queue/drive-ui",
       "status": "todo",
-      "syncedTo": "D-477",
+      "syncedTo": "D-568",
       "dependsOn": [
         "DRIVE-contracts-migration"
       ],
@@ -21474,7 +21476,9 @@
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-177, D-476 (2)(d). Goal UI drive page with 1-tap Request referral per role and Co-host this drive for teammates."
+      "note": "D-177, D-476 (2)(d). Goal UI drive page with 1-tap Request referral per role and Co-host this drive for teammates. D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+      "priority": "P1",
+      "priorityBy": "D-568"
     },
     {
       "id": "DRIVE-release",
@@ -21485,7 +21489,7 @@
       "lane": "drive-release",
       "branch": "agent/queue/drive-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-568",
       "dependsOn": [
         "DRIVE-backend",
         "DRIVE-ui"
@@ -21499,7 +21503,9 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-177, D-476 (2)(d). Flips REFERRAL_DRIVES_ENABLED = true after composed proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-568 (7): before publishing, the poster confirms their employer allows the drive to be shared outside the company; the email, its sender and recipients are never published; live drives list on /wall.",
+      "priority": "P1",
+      "priorityBy": "D-568"
     },
     {
       "id": "PAYFORWARD-contracts-backend",
@@ -24213,6 +24219,114 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from RECORD-referrer-home and outcomes, each labelled verified (ATS receipt or both-side reports) or reported; never sorted, ranked or badged by rate (D-176); non-opted-in referrers never shown; no payout (D-055). Privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/WALL-common.md",
+      "syncedTo": "D-568",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "priority": "P1",
+      "priorityBy": "D-568",
+      "id": "WALL-refer-from-careers",
+      "dependsOn": [],
+      "lane": "wall-refer-from-careers",
+      "branch": "agent/queue/wall-refer-from-careers",
+      "title": "Referrers tick the jobs on their own employer's careers page that they will refer for; each tick becomes a wall post with that job's posting link, offered after the work-email code and on the referrer home (D-568)",
+      "owns": [
+        "shared/wallCareersPicks.ts",
+        "shared/wallCareersPicks.test.ts",
+        "server/wallCareersPicksRoutes.ts",
+        "server/wallCareersPicksRoutes.test.ts",
+        "client/src/components/wall-picks/",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerSetup.tsx",
+        "server/_core/index.ts",
+        "docs/plans/WALL-common.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-568 (3)(a), (5). Server checks the catalog job's company equals the referrer's verified work-email company; idempotent per referrer and catalog job; at most 25 open posts; closed jobs cannot be ticked and their posts close; /refer employer-policy step (D-508) before the first tick; posts are D-022 posts (30-day expiry, \"a verified employee\" unless a first name is chosen). Cross-company, idempotency and cap tests, 1280/390 captures, signed-in sandbox journey (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/WALL-common.md",
+      "syncedTo": "D-568",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "priority": "P1",
+      "priorityBy": "D-568",
+      "id": "WALL-job-marker",
+      "dependsOn": [],
+      "lane": "wall-job-marker",
+      "branch": "agent/queue/wall-job-marker",
+      "title": "Jobs with a live referrer post show \"A verified employee refers for this role\" on the company page, in search and on /jobs, and a request there goes through that post (D-568)",
+      "owns": [
+        "shared/wallJobMarker.ts",
+        "shared/wallJobMarker.test.ts",
+        "server/wallJobMarker.ts",
+        "server/wallJobMarker.test.ts",
+        "client/src/pages/explore/CompanyJobs.tsx",
+        "client/src/pages/explore/UniversalSearchResults.tsx",
+        "client/src/pages/jobs/JobsResultsList.tsx",
+        "docs/plans/WALL-common.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-568 (3)(b). Matched by posting link (shared/jobLinkHosts sameJobApplyUrl covers posting vs form). Text only: no badge, rank or sort change (D-176, D-006). Request routing: poster first look (D-220), or the poster alone with rules (D-517); cost shown before spend unchanged. Marker disappears when the post closes or expires. 1280/390 captures (D-547)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/WALL-common.md",
+      "syncedTo": "D-568",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "priority": "P1",
+      "priorityBy": "D-568",
+      "id": "WALL-referrer-link",
+      "dependsOn": [
+        "WALL-refer-from-careers"
+      ],
+      "lane": "wall-referrer-link",
+      "branch": "agent/queue/wall-referrer-link",
+      "title": "One opt-in, revocable public link listing a referrer's open posts, with an editable LinkedIn share line (D-568)",
+      "owns": [
+        "shared/wallReferrerLink.ts",
+        "shared/wallReferrerLink.test.ts",
+        "server/wallReferrerLinkRoutes.ts",
+        "server/wallReferrerLinkRoutes.test.ts",
+        "client/src/pages/goal/wall-link/",
+        "client/src/App.tsx",
+        "docs/plans/WALL-common.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-568 (3)(c), (4). Off by default; revoking breaks the link at once; \"a verified employee at <Company>\" unless a first name is chosen; no counts unless the D-557 giving card is on; nothing posted for the referrer. Privacy and cross-user tests, revocation test, plain curl of the public page (D-443), captures."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/WALL-common.md",
+      "syncedTo": "D-568",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "priority": "P1",
+      "priorityBy": "D-568",
+      "id": "WALL-front",
+      "dependsOn": [],
+      "lane": "wall-front",
+      "branch": "agent/queue/wall-front",
+      "title": "/wall becomes \"Referrals offered\" in the main navigation, with company, role and location filters, prerendered public JSON and JSON-LD, live referral drives beside posts, and a homepage strip only when real posts exist (D-568)",
+      "owns": [
+        "client/src/pages/goal/discovery/GoalWall.tsx",
+        "client/src/pages/goal/discovery/discovery.goal.test.tsx",
+        "client/src/components/wall-front/",
+        "functions/_middleware.ts",
+        "client/public/llms.txt",
+        "docs/plans/WALL-common.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-568 (3)(d), (7). Empty wall shows no homepage strip (D-086/D-087). Drives (D-476) appear as one card each once DRIVE-release is live. Navigation entry placed in the SHELL-sidebar-240 slots without new hot-file rows. Prerender and curl facts (D-443), filters, empty state, 1280/390/320 captures."
     },
     {
       "row": "ROADMAP",
