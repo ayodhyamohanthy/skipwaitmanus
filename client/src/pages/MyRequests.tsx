@@ -10,6 +10,8 @@ import { useQuery } from "@tanstack/react-query";
 import { Link, useLocation } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { AskInviteSheet } from "@/components/requests/AskInviteSheet";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
 import { ReconfirmRequest } from "@/components/requests/ReconfirmRequest";
 import {
@@ -29,6 +31,7 @@ import { fetchMyRequests, type ReferralRequest } from "@/components/requests/req
 import { STATUS_HELP_ENABLED, statusHelpFor } from "@/components/requests/statusHelp";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { usePersistFn } from "@/hooks/usePersistFn";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { formatDay, useDisplayPrefs } from "@/lib/displayPrefs";
 import { BYOR_LINK } from "@/lib/flags";
 import { SkippyEntry } from "./explore/SkippyEntry";
@@ -124,6 +127,7 @@ function AskRow({ request, nowMs, getToken, onInviteChanged }: { request: Referr
         </Link>
         <StatusHelpDisclosure request={request} />
         <ReconfirmRequest request={request} getToken={getToken} onChanged={onInviteChanged} />
+        {REQUEST_SHARING_ENABLED && request.status === "pending" ? <RequestShareSheet requestId={request.id} companyName={company.name} onChanged={onInviteChanged} /> : null}
         {BYOR_LINK && (waitingForInvite || request.askInvite?.state === "claimed" || request.askInvite?.state === "delivered") ? (
           <AskInviteSheet requestId={request.id} companyName={company.name} roleTitle={request.title || "Referral request"} waitingForInvite={waitingForInvite} invite={request.askInvite} getToken={getToken} onChanged={onInviteChanged} />
         ) : null}
@@ -303,6 +307,7 @@ export default function MyRequests() {
     <main data-skipwait-screen="my-requests" className="w-full max-w-[var(--g-asks-list-w)] pb-10 gdesk:min-h-[calc(100vh-var(--g-topbar-h))] gdesk:border-r gdesk:border-g-hairline">
       <PageHeading slots={slots} loading={false} failed={Boolean(loadError)} onReload={() => { void requestsQuery.refetch(); }} />
       {body}
+      <TrustScoreCard role="seeker" />
     </main>,
   );
 }

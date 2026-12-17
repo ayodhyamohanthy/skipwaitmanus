@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or push (manual canonical push consent/state proof on demo accounts; no provider send)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or push (manual canonical push consent/state proof on demo accounts; no provider send)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, ai, inbox, meanwhile, push]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, ai, inbox, meanwhile, push]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -37,7 +37,7 @@ concurrency:
 
 jobs:
   live-qa:
-    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name == 'workflow_dispatch' && inputs.mode != 'a11y' && inputs.mode != 'network' && inputs.mode != 'referrer-journey' && inputs.mode != 'seeker-journey' && inputs.mode != 'inbox-signin' && inputs.mode != 'inbox' && inputs.mode != 'meanwhile' && inputs.mode != 'push' && inputs.mode != 'privacy' && inputs.mode != 'employer' && inputs.mode != 'ai' && inputs.mode != 'safety' && inputs.mode != 'agent') || github.event_name == 'schedule' || github.event.workflow_run.conclusion == 'success'
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
     # QA-auto-issues (D-409): each QA job may update only its own keyed bug issues.
@@ -75,7 +75,7 @@ jobs:
           done
       - name: Sign in and capture
         id: qa
-        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -104,7 +104,7 @@ jobs:
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -281,6 +281,59 @@ jobs:
         with:
           name: live-qa-seeker-journey-${{ steps.seeker_journey.outputs.web_sha || github.run_id }}
           path: live-qa/seeker-journey/
+          retention-days: 14
+
+  # AGENT-release (D-444, D-544; D-178.release section 8): manual dispatch only. Proves OAuth/MCP connect,
+  # propose_ask pending only, demo seeker approval at /approve, the demo referrer /queue assistant label, one
+  # keyed free-allowance debit across an approval retry, decline, revoke mid-flight and opt-in auto-send within
+  # limits, with the two fixed D-393 demo accounts. Withdraws every request and revokes every grant it creates.
+  # The sandbox replenishes the demo seeker's free allowance (D-393/D-458), so no-credit shortfall is not
+  # reachable live without a production data change; the CI tests cover that refusal.
+  agent:
+    if: github.event_name == 'workflow_dispatch' && inputs.mode == 'agent'
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+      - name: Cache the Playwright browser
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Mask the demo passwords
+        env:
+          SEEKER: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REFERRER: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        shell: bash
+        run: |
+          if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
+          if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Prove the live agent release journey
+        id: agent_release
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-agent.mjs
+      - name: Upload redacted agent proof evidence
+        if: ${{ always() && hashFiles('live-qa/agent/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-agent-${{ steps.agent_release.outputs.web_sha || github.run_id }}
+          path: live-qa/agent/
           retention-days: 14
 
   # QA-test-inbox-signin (D-516, packet §4.2.2): focused proof for both fixed D-393 reviewer accounts.

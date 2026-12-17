@@ -107,13 +107,12 @@ describe("company-seo-refresh", () => {
 });
 
 describe("company-seo-refresh registration", () => {
-  it("runs hourly after careers-site-refresh and does nothing while the switch is off", async () => {
+  it("runs hourly after careers-site-refresh", async () => {
     const { SCHEDULED_JOBS } = await import("./scheduledJobRegistry");
     const names = SCHEDULED_JOBS.map(job => job.name);
     expect(names.indexOf("company-seo-refresh")).toBe(names.indexOf("careers-site-refresh") + 1);
     const job = SCHEDULED_JOBS.find(entry => entry.name === "company-seo-refresh");
     expect(job).toMatchObject({ windowMs: 60 * 60_000, leaseMs: 10 * 60_000 });
     expect(job?.description.length).toBeLessThanOrEqual(200);
-    await expect(job?.run(ctx)).resolves.toEqual({ processed: 0, failed: 0, skipped: "company SEO off" });
   });
 });

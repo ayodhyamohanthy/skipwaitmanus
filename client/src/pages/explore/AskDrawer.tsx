@@ -18,6 +18,8 @@ import {
 } from "@/components/goal";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
@@ -207,6 +209,7 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />
+          {REQUEST_SHARING_ENABLED ? <RequestShareSheet requestId={sent.requestId} companyName={sent.company} /> : null}
           {props.bothRolesPrompt}
         </div>
       ) : (
