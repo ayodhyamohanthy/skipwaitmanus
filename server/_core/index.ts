@@ -60,6 +60,7 @@ import { registerPrivateReferralRoutes } from "../privateReferralRoutes";
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
@@ -246,6 +247,9 @@ async function startServer() {
   app.use(referralOutcomeFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
+  // ALERTS-backend (D-455/D-475) off answers 404 before body parsers, session renewal or identity work,
+  // and the unsubscribe token route carries the no-referrer/no-robots headers from this first boundary.
+  app.use(seekerJobAlertsFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -313,6 +317,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     resolveIdentity,
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
+  // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
+  // behind ALERTS_DIGEST_ENABLED=false until ALERTS-referrer-joins releases it.
+  registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
