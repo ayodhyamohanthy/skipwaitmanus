@@ -3,10 +3,10 @@ import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 
-// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): 0162_ats_referral_proofs.sql on real MySQL 8.
+// ATS-CONFIRM-backend-ui (D-179, D-475 feature 5): 0163_ats_referral_proofs.sql on real MySQL 8.
 // Applies twice, starts empty, stores only the four-field verdict + request key, enforces one proof
 // per request and a globally unique SHA-256 digest, cascades with the request and refuses drift.
-const migration = () => readFileSync(new URL("../drizzle/deploy/0162_ats_referral_proofs.sql", import.meta.url), "utf8");
+const migration = () => readFileSync(new URL("../drizzle/deploy/0163_ats_referral_proofs.sql", import.meta.url), "utf8");
 const instant = "2026-12-06 10:30:00.123";
 const digest = "a".repeat(64);
 const otherDigest = "b".repeat(64);
