@@ -156,6 +156,14 @@ describe("One Tap config contract", () => {
     expect(values).toEqual(["${{ vars.VITE_GOOGLE_ONE_TAP_CLIENT_ID }}"]);
   });
 
+  it("gives the API container the public One Tap audience through wrangler vars (D-538 release)", () => {
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    const values = [...vars.matchAll(/"VITE_GOOGLE_ONE_TAP_CLIENT_ID"\s*:\s*"([^"]*)"/g)].map(match => match[1]);
+    expect(values).toHaveLength(1);
+    expect(values[0]).toMatch(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/);
+  });
+
   it("keeps server aliases and prompt activation out of environment config", () => {
     const example = exampleKeys();
     const forwarded = workerPassthroughKeys();
