@@ -14,10 +14,10 @@ on:
         options: [both, seeker, referrer, employer, all]
         default: both
       mode:
-        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or push (manual canonical push consent/state proof on demo accounts; no provider send)"
+        description: "navigate, privacy (data export and account-deletion states; demo seeker; no erasure completion), employer (demo employer tools and referrer opening journey; view only on billing, no payment), safety (report, two-way block/unblock, company suggestion; admin demo optional), journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin (focused OTP code/link proof), agent (D-178.release section 8 sandbox proof: OAuth/MCP, approve, queue label, debit, decline, revoke, auto-send; demo accounts; cleanup), referral-outcomes (read-only outcome off/on boundary proof on the demo accounts; no activation), ai (server/ai.ts helpers after the AI_MODEL flip), inbox (testmail.app email proof), meanwhile (manual canonical UI proof; no payment), or push (manual canonical push consent/state proof on demo accounts; no provider send)"
         required: false
         type: choice
-        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, ai, inbox, meanwhile, push]
+        options: [navigate, privacy, employer, safety, journeys, passkey, a11y, network, referrer-journey, seeker-journey, inbox-signin, agent, referral-outcomes, ai, inbox, meanwhile, push]
         default: navigate
   workflow_run:
     workflows: ["Deploy API (Cloudflare Containers)", "Deploy Web (Cloudflare Pages)"]
@@ -75,7 +75,7 @@ jobs:
           done
       - name: Sign in and capture
         id: qa
-        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
+        if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
           REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
@@ -104,7 +104,7 @@ jobs:
       # QA-auto-issues (D-409): one bug issue per failing role and page (labels bug, automated), a comment when it fails
       # again, closed when a later run of that role passes. Navigate runs only; the summary is already redacted.
       - name: File bugs for failures
-        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'journeys' && inputs.mode != 'passkey')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' && inputs.mode != 'agent' }}
+        if: ${{ always() && (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
         env:
           GH_TOKEN: ${{ github.token }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -115,6 +115,20 @@ jobs:
         with:
           name: live-qa-${{ steps.qa.outputs.web_sha || github.run_id }}
           path: live-qa/
+          retention-days: 14
+      - name: Prove referral outcomes live boundary
+        id: outcomes
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'referral-outcomes' }}
+        env:
+          REVIEWER_SEEKER_PASSWORD: ${{ secrets.REVIEWER_SEEKER_PASSWORD }}
+          REVIEWER_REFERRER_PASSWORD: ${{ secrets.REVIEWER_REFERRER_PASSWORD }}
+        run: node scripts/live-qa-referral-outcomes.mjs
+      - name: Upload redacted referral outcomes evidence
+        if: ${{ always() && hashFiles('live-qa/referral-outcomes/summary.json') != '' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-qa-referral-outcomes-${{ steps.outcomes.outputs.web_sha || github.run_id }}
+          path: live-qa/referral-outcomes/
           retention-days: 14
 
   # QA-a11y-gate (D-438): keyboard and axe evidence only; no send, decision, payment or administrator.

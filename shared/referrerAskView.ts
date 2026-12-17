@@ -52,3 +52,16 @@ export function toOpenAskAttachment(row: AskAttachmentRow, documentAccessActive:
 export function isOpenAskAttachment(attachment: ReferrerAskAttachment): attachment is OpenAskAttachment {
   return "fileName" in attachment;
 }
+
+/**
+ * FIRSTVISIT-seeker-email-steps (packet §2.4): the allow-listed pre-acceptance summary shown on
+ * /email-review/:token before Accept/Decline. Strict so a future internal column can never ride along;
+ * role, company, the seeker's note and how many files wait locked. Never the seeker's name or file names.
+ */
+export const referrerReviewAskSummarySchema = z.strictObject({
+  roleTitle: z.string().max(180).nullable(),
+  companyDomain: z.string().max(160).nullable(),
+  note: z.string().max(4000).nullable(),
+  lockedFileCount: z.number().int().nonnegative(),
+});
+export type ReferrerReviewAskSummary = z.infer<typeof referrerReviewAskSummarySchema>;

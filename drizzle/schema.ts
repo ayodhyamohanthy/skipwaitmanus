@@ -1268,7 +1268,7 @@ export const referralRequests = mysqlTable("referralRequests", {
   coverageHeldAt: timestamp("coverageHeldAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
-}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
+}, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), index("referral_requests_coverage_visible_idx").on(table.coverageVisibleAt, table.id), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
 // SHARE-storage (0134, 0160): hash-only revocable generations, canonical-person quota lock rows,
 // and the D-507 publication receipt bound one-to-one to its link. Readiness checks the exact
@@ -1341,7 +1341,7 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   // unanswered: every older event, and every non-acceptance event.
   vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
-}, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
+}, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision), index("referral_transition_action_created_idx").on(table.action, table.createdAt, table.referralRequestId)]);
 
 // OUTCOME-storage (0145, D-426): append-only private participant reports. Exact
 // migration schema; no runtime DDL. ASCII binary identifiers, app UTC time,
@@ -1377,6 +1377,138 @@ export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
   check("outcome_flags_ck", sql`shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)`),
   check("outcome_removal_ck", sql`value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)`),
   check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
+]);
+
+// DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
+// migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
+// summary, app UTC time and RESTRICT identity links. No money/bonus columns.
+const referralDriveAsciiVarchar = customType<{ data: string; driverData: string; config: { length: 64 | 255 | 2048 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralDriveUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 180 | 2000 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralDriveState = customType<{ data: "active" | "closed" | "expired"; driverData: string }>({
+  dataType: () => "enum('active','closed','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const referralDriveProvenance = customType<{ data: "career_portal_confirmed" | "employee_shared"; driverData: string }>({
+  dataType: () => "enum('career_portal_confirmed','employee_shared') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralDrives = mysqlTable("referralDrives", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  slug: referralDriveAsciiVarchar("slug", { length: 64 }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: referralDriveAsciiChar("operationId", { length: 36 }).notNull(),
+  companyDomain: referralDriveAsciiVarchar("companyDomain", { length: 255 }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  teamSummary: referralDriveUtf8Varchar("teamSummary", { length: 2000 }).notNull(),
+  state: referralDriveState("state").notNull(),
+  publishAttestation: tinyint("publishAttestation", { unsigned: true }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  publishedAt: datetime("publishedAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  closedAt: datetime("closedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("referralDrives_slug_uq").on(table.slug),
+  uniqueIndex("referralDrives_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("referralDrives_domain_state_idx").on(table.companyDomain, table.state, table.expiresAt, table.id),
+  index("referralDrives_person_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  foreignKey({ name: "referralDrives_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDrives_person_ck", sql`canonicalPersonId > 0`),
+  check("referralDrives_attestation_ck", sql`publishAttestation = 1`),
+  check("referralDrives_ttl_ck", sql`publishedAt >= createdAt AND expiresAt = DATE_ADD(publishedAt, INTERVAL 30 DAY)`),
+  check("referralDrives_state_ck", sql`(state = 'active' AND closedAt IS NULL) OR (state IN ('closed', 'expired') AND (closedAt IS NULL OR closedAt >= publishedAt))`),
+]);
+
+export const referralDriveRoles = mysqlTable("referralDriveRoles", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  position: tinyint("position", { unsigned: true }).notNull(),
+  title: referralDriveUtf8Varchar("title", { length: 180 }).notNull(),
+  provenance: referralDriveProvenance("provenance").notNull(),
+  roleUrl: referralDriveAsciiVarchar("roleUrl", { length: 2048 }),
+}, table => [
+  uniqueIndex("referralDriveRoles_drive_pos_uq").on(table.driveId, table.position),
+  foreignKey({ name: "referralDriveRoles_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveRoles_pos_ck", sql`position >= 1 AND position <= 10`),
+  check("referralDriveRoles_url_ck", sql`(provenance = 'career_portal_confirmed' AND roleUrl IS NOT NULL AND roleUrl LIKE 'https://%') OR (provenance = 'employee_shared' AND (roleUrl IS NULL OR roleUrl LIKE 'https://%'))`),
+]);
+
+export const referralDriveCoHosts = mysqlTable("referralDriveCoHosts", {
+  driveId: int("driveId", { unsigned: true }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  verifiedDomain: referralDriveAsciiVarchar("verifiedDomain", { length: 255 }).notNull(),
+  joinedAt: datetime("joinedAt", { fsp: 3 }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.driveId, table.canonicalPersonId] }),
+  index("referralDriveCoHosts_person_idx").on(table.canonicalPersonId, table.joinedAt, table.driveId),
+  foreignKey({ name: "referralDriveCoHosts_drive_fk", columns: [table.driveId], foreignColumns: [referralDrives.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralDriveCoHosts_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralDriveCoHosts_person_ck", sql`canonicalPersonId > 0`),
+]);
+
+// CIRCLE-backend (0165, D-476): Trusted Referral Circles. Exact migrated schema;
+// ASCII binary identifiers and enums, UTF-8 binary circle names, app UTC time and
+// RESTRICT identity links. No contact, resume, message, money or priority column.
+const referralCircleAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralCircleUtf8Varchar = customType<{ data: string; driverData: string; config: { length: 80 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralCircleKind = customType<{ data: "friends" | "alumni" | "cohort" | "community" | "layoff_pod"; driverData: string }>({
+  dataType: () => "enum('friends','alumni','cohort','community','layoff_pod') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const referralCircleRole = customType<{ data: "owner" | "member"; driverData: string }>({
+  dataType: () => "enum('owner','member') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralCircles = mysqlTable("referralCircles", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  name: referralCircleUtf8Varchar("name", { length: 80 }).notNull(),
+  kind: referralCircleKind("kind").notNull(),
+  ownerCanonicalPersonId: int("ownerCanonicalPersonId").notNull(),
+  operationId: referralCircleAsciiChar("operationId", { length: 36 }).notNull(),
+  inviteCodeHash: referralCircleAsciiChar("inviteCodeHash", { length: 64 }),
+  inviteRevokedAt: datetime("inviteRevokedAt", { fsp: 3 }),
+  inviteOperationId: referralCircleAsciiChar("inviteOperationId", { length: 36 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("referralCircles_operation_uq").on(table.ownerCanonicalPersonId, table.operationId),
+  uniqueIndex("referralCircles_invite_uq").on(table.inviteCodeHash),
+  index("referralCircles_owner_idx").on(table.ownerCanonicalPersonId, table.createdAt, table.id),
+  foreignKey({ name: "referralCircles_person_fk", columns: [table.ownerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralCircles_person_ck", sql`ownerCanonicalPersonId > 0`),
+  check("referralCircles_name_ck", sql`CHAR_LENGTH(name) >= 1`),
+  check("referralCircles_invite_hash_ck", sql`inviteCodeHash IS NULL OR REGEXP_LIKE(inviteCodeHash, _utf8mb4'^[0-9a-f]{64}$', _utf8mb4'c')`),
+  check("referralCircles_invite_ck", sql`(inviteCodeHash IS NOT NULL AND inviteRevokedAt IS NULL) OR (inviteCodeHash IS NULL AND inviteRevokedAt IS NOT NULL AND inviteOperationId IS NOT NULL)`),
+  check("referralCircles_time_ck", sql`updatedAt >= createdAt AND (inviteRevokedAt IS NULL OR inviteRevokedAt >= createdAt)`),
+]);
+
+export const referralCircleMembers = mysqlTable("referralCircleMembers", {
+  circleId: int("circleId", { unsigned: true }).notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  role: referralCircleRole("role").notNull(),
+  joinOperationId: referralCircleAsciiChar("joinOperationId", { length: 36 }).notNull(),
+  leaveOperationId: referralCircleAsciiChar("leaveOperationId", { length: 36 }),
+  joinedAt: datetime("joinedAt", { fsp: 3 }).notNull(),
+  leftAt: datetime("leftAt", { fsp: 3 }),
+}, table => [
+  primaryKey({ columns: [table.circleId, table.canonicalPersonId] }),
+  uniqueIndex("referralCircleMembers_join_uq").on(table.canonicalPersonId, table.joinOperationId),
+  uniqueIndex("referralCircleMembers_leave_uq").on(table.canonicalPersonId, table.leaveOperationId),
+  index("referralCircleMembers_circle_idx").on(table.circleId, table.leftAt, table.joinedAt, table.canonicalPersonId),
+  index("referralCircleMembers_person_idx").on(table.canonicalPersonId, table.leftAt, table.circleId),
+  foreignKey({ name: "referralCircleMembers_circle_fk", columns: [table.circleId], foreignColumns: [referralCircles.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralCircleMembers_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralCircleMembers_ids_ck", sql`circleId > 0 AND canonicalPersonId > 0`),
+  check("referralCircleMembers_ops_ck", sql`CHAR_LENGTH(joinOperationId) = 36 AND (leaveOperationId IS NULL OR CHAR_LENGTH(leaveOperationId) = 36)`),
+  check("referralCircleMembers_lifecycle_ck", sql`leftAt IS NULL OR (leftAt >= joinedAt AND leaveOperationId IS NOT NULL)`),
 ]);
 
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {

@@ -2,7 +2,7 @@
 // Referral queue for a verified referrer. Impact is NOT a nav item: the
 // approved comp reaches it from a quiet link in the queue header (D-077(2)).
 // D-180: the user-facing unit is a referral; the id stays `asks` and the href stays /requests.
-import { Bot, Inbox, LayoutGrid, MessagesSquare, Search, Send, Share2, Users, type LucideIcon } from "lucide-react";
+import { Bot, Inbox, LayoutGrid, MessagesSquare, Radar, Search, Send, Share2, Users, type LucideIcon } from "lucide-react";
 
 export type GoalNavId = "find" | "asks" | "queue" | "inbox";
 export type GoalNavItem = { id: GoalNavId; label: string; railLabel: string; icon: LucideIcon; href: string };
@@ -18,6 +18,7 @@ export const GOAL_NAV: Record<GoalNavId, GoalNavItem> = {
 export const GOAL_SIDEBAR_EXTRAS = {
   ask: { label: "Ask", icon: Send, href: "/ask" },
   refer: { label: "Refer", icon: Users, verifiedHref: "/referrer-home" },
+  radar: { label: "My radar", icon: Radar, href: "/radar" },
   warmPaths: { label: "Warm Paths", icon: Share2, href: "/warm-paths" },
   agents: { label: "Agents", icon: Bot, href: "/agents" },
 } as const;

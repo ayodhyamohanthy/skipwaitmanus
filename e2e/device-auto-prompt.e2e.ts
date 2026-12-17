@@ -81,20 +81,35 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
   await waitForOneTapConfig(page);
   expect(scriptRequests()).toBe(1);
   expect(ceremonyRequests).toBe(1);
-  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string; client_id: string; use_fedcm_for_prompt: boolean } } }).__swOneTap.config))
-    .toMatchObject({ nonce: "e2e-nonce-123", use_fedcm_for_prompt: true });
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string; client_id: string; use_fedcm_for_prompt: boolean; itp_support: boolean } } }).__swOneTap.config))
+    .toMatchObject({ nonce: "e2e-nonce-123", use_fedcm_for_prompt: true, itp_support: true });
   await page.evaluate(() => {
     const config = (window as unknown as { __swOneTap: { config: { callback: (response: { credential: string }) => void } } }).__swOneTap.config;
     config.callback({ credential: "e2e-google-credential" });
   });
   await page.waitForURL("**/explore", { timeout: 15_000 });
-  expect(verified).toEqual({ credential: "e2e-google-credential", returnTo: "/" });
+  expect(verified).toEqual({ credential: "e2e-google-credential", returnTo: "/explore" });
   expect(await page.evaluate(key => sessionStorage.getItem(key), VISIT_KEY)).toBe("1");
   // A reload in the same visit never starts the provider again.
   await page.reload();
   await page.waitForTimeout(600);
   expect(ceremonyRequests).toBe(1);
   expect(scriptRequests()).toBe(1);
+});
+
+test("D-510: the prompt still initializes while the cookie notice is up", async ({ newContext, baseURL }) => {
+  const context = await newContext();
+  // No stored consent: the first-visit cookie notice covers the page.
+  await routeAvailability(context);
+  const scriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  await context.route(CEREMONY, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-cookie" }) }));
+  const page = await context.newPage();
+  await page.goto(`${baseURL}/`);
+  await waitForOneTapConfig(page);
+  expect(await page.locator("[data-cookie-consent]").count()).toBeGreaterThan(0);
+  expect(scriptRequests()).toBe(1);
+  expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string } } }).__swOneTap.config))
+    .toMatchObject({ nonce: "e2e-nonce-cookie" });
 });
 
 test("D-510: a dismissed prompt stays quiet for 14 days on this device", async ({ newContext, baseURL }) => {
