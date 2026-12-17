@@ -91,6 +91,7 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+const RequestShare = lazy(() => import("./pages/RequestShare"));
 // AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
 const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
@@ -108,6 +109,8 @@ const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
 // FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
 const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
+// OPEN-metrics (D-425, D-531): private Open to referrals pilot metrics, dark while OPEN_TO_REFERRALS_ENABLED is false.
+const AdminOpenReferrals = lazy(() => import("./pages/goal/admin/GoalAdminOpenReferrals"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -163,6 +166,7 @@ function Router() {
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">
@@ -330,6 +334,7 @@ function Router() {
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
           <Route path="/admin/feedback" component={AdminFeedback} />
+          <Route path="/admin/open-referrals" component={AdminOpenReferrals} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>

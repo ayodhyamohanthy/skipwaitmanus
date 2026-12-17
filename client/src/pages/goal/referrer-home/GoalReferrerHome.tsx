@@ -9,12 +9,15 @@ import { GoalButton, GoalEmptyState, GoalErrorState, GoalNextStep, GoalNum, Goal
 import { askCountdown, deriveReferrerHome, fetchReferrerHome, saveReferrerPreferences, type InboxRow, type ReferrerHomeData, type ReferrerHomeView } from "@/components/referrer-home/referrerData";
 import { GoalReferralLinkPanel } from "@/components/referrer-home/GoalReferralLinkPanel";
 import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteCard";
+import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
-import { COLLEAGUE_INVITE_ENABLED } from "@shared/colleagueInvite";
+import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
+import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
@@ -201,7 +204,7 @@ export default function GoalReferrerHome() {
         <GoalIntro />
         <div className="mt-6 max-w-[640px]">
           <GoalNextStep reason="Sign in with your work email to review referral requests for your company.">
-            <GoalButton variant="primary" touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton>
+            <div className="flex flex-wrap items-center gap-3"><GoalButton variant="primary" touch="large" asChild><Link href={referrerSignInHref("/referrer-home")}>Sign in with work email</Link></GoalButton><ReferrerPasskeySignInLink returnTo="/referrer-home" /></div>
           </GoalNextStep>
         </div>
       </main>
@@ -292,6 +295,13 @@ export default function GoalReferrerHome() {
               </section>
             </div>
 
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
+            {OPEN_TO_REFERRALS_ENABLED ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+              </div>
+            ) : null}
+
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
@@ -300,13 +310,14 @@ export default function GoalReferrerHome() {
                   <p className="mt-1 text-g-meta text-g-ink-3">Private to you</p>
                   <ThankYouNotes wall={home.data?.thankYous ?? null} onRetry={() => { void home.refetch(); }} />
                 </section>
-                {COLLEAGUE_INVITE_ENABLED ? <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} /> : (
-                <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
-                  <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
-                  <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
-                  <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
-                </section>
-                )}
+                {/* FLYWHEEL (D-538): the personal colleague card when it can show, else the plain invite entry point. */}
+                <ColleagueInviteCard companyName={company?.name ?? null} companyDomain={home.data?.access.domain ?? ""} fallback={(
+                  <section className="rounded-g-tile border border-g-hairline p-4" aria-label="Invite a colleague">
+                    <h2 className="text-g-label font-semibold text-g-ink">Invite a colleague</h2>
+                    <p className="mt-2 text-g-meta text-g-ink-2">More verified colleagues can help more people find a referral.</p>
+                    <Link href="/invite?mode=invite" className="mt-2 inline-block text-g-meta font-medium text-g-ink underline underline-offset-2">Invite someone inside</Link>
+                  </section>
+                )} />
                 {/* D-089.ui (§4.8, D-414 (2)): the referral-link panel, only while REQUEST_INBOX_LINK_ENABLED is on. */}
                 {REQUEST_INBOX_LINK_ENABLED ? <GoalReferralLinkPanel /> : null}
                 {/* D-476 (DM-KIT): only mounts while REFERRER_DM_KIT_ENABLED is on. */}
@@ -324,6 +335,7 @@ export default function GoalReferrerHome() {
                   ) : null}
                   <p className="mt-3 text-g-meta text-g-ink-3">Never ranked. Never public.</p>
                 </section>
+                <TrustScoreCard role="referrer" />
                 <GoalImpactCard companyDomain={home.data?.access.domain ?? ""} verifiedAt={home.data?.verifiedAt ?? null} />
                 <GoalButton variant="ghost" busy={pause.isPending} busyLabel={view.paused ? "Resuming…" : "Pausing…"} disabledReason={!online ? "Reconnect to update your referral settings." : undefined} onClick={() => setPaused(!view.paused)}>
                   {view.paused ? <><Play className="size-4" aria-hidden="true" />Resume referral requests</> : <><Pause className="size-4" aria-hidden="true" />Pause referral requests</>}

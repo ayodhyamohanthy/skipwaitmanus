@@ -8,9 +8,11 @@ on:
   merge_group:
     types: [checks_requested]
 
+# Issue #2804: on a pull-request ref a newer push cancels the older run. On main every commit keeps its own group and
+# runs to the end, so a busy main still produces a green commit for scripts/require-green-release.mjs to deploy.
 concurrency:
-  group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  group: ci-${{ github.ref == 'refs/heads/main' && github.sha || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 # CI-architect-real-checks (#748/#752). These three jobs are the required checks
 # on main (ruleset 25433342). They used to skip every `agent/reports/`,
@@ -111,6 +113,15 @@ jobs:
       # work merged on Sep 24 and never deployed. Nothing called it either.
       - name: Deploy trigger coverage
         run: node scripts/check-deploy-triggers.mjs
+      # PROCESS-ten-gate (D-528, docs/plans/QUALITY-ten.md): a pull request that changes what a
+      # person sees (client/) or what an agent can read or do (a public endpoint) carries
+      # `Gauge: ... = 8/8` and `Agent: ... = 4/4` lines with evidence links, or `P0 exception: <row id>`.
+      # Required CI: it runs in this job, so a missing line fails the required typecheck check.
+      - name: 10/10 evidence gate
+        if: ${{ github.event_name == 'pull_request' && steps.classify.outputs.marker_only != 'true' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ten-gate.mjs
       # PICKER-owns-scope (docs/plans/PICKER-PARALLEL.md): judge what this branch changed
       # against the files its task declared it would touch. It reads the task from the
       # branch name, and fails open (with a warning) only when it cannot run at all, so a
@@ -293,6 +304,10 @@ jobs:
     env:
       E2E_DATABASE_URL: mysql://root:e2e@127.0.0.1:3306/skipwait
       VITE_GOOGLE_ONE_TAP_CLIENT_ID: e2e-one-tap-client-id.apps.googleusercontent.com
+      # Issue #2823: vite.typeahead-flag.ts turns the company typeahead (and its place field) on only when
+      # GITHUB_REF_NAME is main, and deploy-pages.yml ships it on. Without this a pull request journeyed a
+      # different /explore than main and production, so a phone layout that fails on main passed every PR.
+      VITE_COMPANY_TYPEAHEAD: "true"
     steps:
       - uses: actions/checkout@v4
         with:
@@ -392,6 +407,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: e2e-journeys-${{ github.run_id }}-${{ github.run_attempt }}
+          include-hidden-files: true
           path: |
             e2e/.results
             e2e/.report

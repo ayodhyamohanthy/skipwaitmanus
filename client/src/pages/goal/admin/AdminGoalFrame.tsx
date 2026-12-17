@@ -9,6 +9,7 @@ export const ADMIN_DOORS = [
   { href: "/admin", label: "Overview" },
   { href: "/admin-review", label: "Review queue" },
   { href: "/admin/feedback", label: "Feedback" },
+  { href: "/admin/open-referrals", label: "Open to referrals" },
 ] as const;
 
 export type AdminDoor = (typeof ADMIN_DOORS)[number]["href"];

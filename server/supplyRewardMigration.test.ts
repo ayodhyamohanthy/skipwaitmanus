@@ -6,12 +6,12 @@ const source = () => readFileSync(new URL("../drizzle/deploy/0141_supply_reward_
 const compact = (text: string) => text.replace(/--.*$/gm, "").replaceAll("`", "").replace(/\s+/g, " ").trim();
 
 describe("supply reward SQL-first storage", () => {
-  it("creates only the empty additive table and keeps rewards disabled", () => {
+  it("creates only the empty additive table; the release switch is on in its own row", () => {
     const sql = compact(source());
     expect(sql.match(/CREATE TABLE IF NOT EXISTS/g)).toHaveLength(1);
     expect(sql).toContain("CREATE TABLE IF NOT EXISTS supplyRewardGrants (");
     expect(sql).not.toMatch(/\b(?:INSERT|UPDATE|DELETE|REPLACE|ALTER|DROP|TRUNCATE)\s+(?:INTO|TABLE|FROM|supplyRewardGrants)\b/i);
-    expect(SUPPLY_REWARD_V2_ENABLED).toBe(false);
+    expect(SUPPLY_REWARD_V2_ENABLED).toBe(true);
   });
 
   it("pins every field, signed identity, default, nullable receipt and millisecond date", () => {

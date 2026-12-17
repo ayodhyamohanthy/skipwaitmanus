@@ -12,7 +12,7 @@ import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../s
 import { GOAL_LANDING_H1 } from "../shared/landingContent";
 import { lockedAskAttachmentSchema } from "../shared/referrerAskView";
 import { referrerAccessResponseSchema } from "../shared/referrerAccess";
-import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 // LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
@@ -89,6 +89,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // This exact POST only generates/stores a local WebAuthn challenge; it contacts no provider.
     if (route.request().method() === "POST" && url.pathname === "/api/auth/passkey/login/options") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
@@ -227,6 +229,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       expect((await upload).status()).toBe(201);
       attachmentId = z.object({ id: z.number().int().positive() }).parse(await (await upload).json()).id;
       await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+      await dismissBothRolesPromptIfShown(page);
       await expect(drawer.getByRole("link", { name: "Track this request", exact: true })).toHaveAttribute("href", `/conversation/${requestId}`);
       await capture(page, info, "request-success", [drawer.getByRole("link", { name: "Track this request", exact: true })]);
       const access = await referrerPage.context().request.get("/api/company-referrals/access");

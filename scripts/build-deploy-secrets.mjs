@@ -62,6 +62,12 @@ if (reset === "true" && plaintextGiven.length === 2) {
 if (reset === "true" && env.REVIEWER_EMPLOYER_PASSWORD) {
   secrets.REVIEWER_EMPLOYER_PASSWORD_HASH = hashOf("REVIEWER_EMPLOYER_PASSWORD");
 }
+// D-542 (owner, Dec 17 2026): the production admin QA demo (option 1) is limited to the fixed
+// admin@reviewer.skipwait.me identity. A protected reset derives its hash from the owner's
+// REVIEWER_ADMIN_PASSWORD secret; without that secret the existing binding stays and the demo refuses.
+if (reset === "true" && env.REVIEWER_ADMIN_PASSWORD) {
+  secrets.REVIEWER_ADMIN_PASSWORD_HASH = hashOf("REVIEWER_ADMIN_PASSWORD");
+}
 
 // A workflow preflight runs before migration/deploy jobs, without database or Cloudflare credentials.
 if (out === "--validate-reviewer-reset") {

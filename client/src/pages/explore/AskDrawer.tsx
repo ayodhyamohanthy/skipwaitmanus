@@ -18,6 +18,8 @@ import {
 } from "@/components/goal";
 import { GoalPasteButton } from "@/components/goal/GoalPasteButton";
 import { CompanyResponseTime } from "@/components/requests/CompanyResponseTime";
+import { RequestShareSheet } from "@/components/requests/RequestShareSheet";
+import { REQUEST_SHARING_ENABLED } from "@shared/requestSharing";
 import { hapticTick } from "@/lib/deviceNative";
 import type { PublicCompany } from "@shared/companies";
 import type { CatalogJob } from "@shared/jobCatalog";
@@ -26,6 +28,7 @@ import { ADD_CREDITS_HREF, ADD_CREDITS_LABEL, MONEY_SENTENCE, type AskCostLine }
 import { WHY_ME_MAX } from "@shared/whyMe";
 import type { PinnedWorkState } from "@/components/ask/PinnedWorkPicker";
 import { PinnedWorkPicker } from "@/components/ask/PinnedWorkPicker";
+import { PitchBuilder } from "@/components/ask/PitchBuilder";
 import type { LinkHint } from "./findModel";
 import type { OpportunityAskRules } from "@shared/opportunityAskRules";
 import { PostRulesGate, type PostRuleAnswerDraft, type PostRuleAnswersDraft } from "@/components/opportunities/PostRulesGate";
@@ -206,6 +209,7 @@ export function AskDrawer(props: AskDrawerProps) {
           <p className="text-pretty text-g-body text-g-ink-2">{sent.detail}</p>
           {sent.slots ? <p className="text-g-meta text-g-ink-2">{sent.slots}</p> : null}
           <SentInviteOffer sent={sent} />
+          {REQUEST_SHARING_ENABLED ? <RequestShareSheet requestId={sent.requestId} companyName={sent.company} /> : null}
           {props.bothRolesPrompt}
         </div>
       ) : (
@@ -346,6 +350,8 @@ export function AskDrawer(props: AskDrawerProps) {
             {/* A screen names no status hue (R3): the crimson error line comes from the GoalField primitive. */}
             {props.reasonsError ? <GoalFieldError role="alert">{props.reasonsError}</GoalFieldError> : null}
             <ReasonsCoach reasons={props.reasons} signedIn={props.signedIn} companyName={props.company?.name} />
+            <PitchBuilder reasons={props.reasons} onReasonChange={props.onReasonChange}
+              companyName={props.company?.name} roleTitle={props.jobSelection?.title} />
           </fieldset>
 
           <PinnedWorkPicker work={props.work} />

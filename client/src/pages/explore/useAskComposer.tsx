@@ -33,6 +33,10 @@ import { discardAskDraftRemote, saveAskDraftRemote, useAskDraft } from "@/lib/as
 import { fastTrackAskFields } from "@/lib/fastTrackHandoff";
 import { canShowNudge, markNudgeShown } from "@/lib/upgradeNudges";
 import { uploadResume, validateResumeFile, type ResumeDoc } from "@/lib/resumeUpload";
+import { RESUME_AUTOFILL_ENABLED } from "@shared/resumeAutofill";
+import {
+  ResumeAutofillBanner, applyResumeHighlightsToReasons, useResumeAutofillSuggestions,
+} from "@/components/onboarding/ResumeAutofillBanner";
 import { useSeekerSetup } from "@/lib/useSeekerSetup";
 import { countWords } from "@shared/askQuality";
 import { companySlugSchema, DISCOVERED_REQUEST_ENABLED, type DiscoveredCompanyRequest, type PublicCompany } from "@shared/companies";
@@ -283,6 +287,8 @@ export type AskComposer = {
   reasons: WhyMeReasons;
   onReasonChange(index: number, value: string): void;
   reasonsError: string;
+  /** AUTOFILL-ui (D-475 (6)(b)): editable reasons from the uploaded PDF resume; null unless the switch is on and suggestions are usable. */
+  resumeAutofillBanner: ReactNode;
   watch: { state: "idle" | "busy" | "done" | "error"; message: string; onWatch(): void } | null;
   cost: AskCostLine;
   /** BUG-2030: set while the price check has failed, so the seeker can ask again without losing their work. */
@@ -366,6 +372,11 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
   const [reasons, setReasons] = useState<WhyMeReasons>(["", "", ""]);
   const [resumeFile, setResumeFile] = useState<File | null>(null);
   const [uploaded, setUploaded] = useState<ResumeDoc | null>(null);
+  const [autofillAttachment, setAutofillAttachment] = useState<{ id: number; fileName: string } | null>(null);
+  const [autofillDismissed, setAutofillDismissed] = useState(false);
+  const [autofillApplied, setAutofillApplied] = useState(false);
+  const autoUploadRef = useRef<Promise<ResumeDoc> | null>(null);
+  const resumeAutofill = useResumeAutofillSuggestions(autofillDismissed ? null : autofillAttachment, fetchToken);
   const [linkTouched, setLinkTouched] = useState(false);
   const [attempted, setAttempted] = useState(false);
   const [resumeError, setResumeError] = useState("");
@@ -393,6 +404,10 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setResumeFile(null);
       setUploaded(null);
       setPickedWork(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
       return;
     }
     if (topUpRestoreAttempted.current) return;
@@ -625,7 +640,14 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     setPickedWork(null);
     setPinCap(null);
     setPinNotice("");
-    if (options?.clearResume) { setResumeFile(null); setUploaded(null); }
+    if (options?.clearResume) {
+      setResumeFile(null);
+      setUploaded(null);
+      setAutofillAttachment(null);
+      setAutofillDismissed(false);
+      setAutofillApplied(false);
+      autoUploadRef.current = null;
+    }
   };
 
   const clearAfterClose = () => {
@@ -640,11 +662,34 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     if (!file) return;
     const invalid = validateResumeFile(file);
     setResumeError(invalid ?? "");
-    if (!invalid) { setResumeFile(file); setUploaded(null); }
+    setAutofillAttachment(null);
+    setAutofillDismissed(false);
+    setAutofillApplied(false);
+    autoUploadRef.current = null;
+    if (!invalid) {
+      setResumeFile(file);
+      setUploaded(null);
+      if (RESUME_AUTOFILL_ENABLED && /\.pdf$/i.test(file.name)) {
+        const pending = uploadResume(file, fetchToken);
+        autoUploadRef.current = pending;
+        void pending.then(doc => {
+          if (autoUploadRef.current !== pending) return;
+          autoUploadRef.current = null;
+          setUploaded(doc);
+          setResumeFile(null);
+          setAutofillAttachment({ id: doc.id, fileName: doc.fileName });
+        }).catch(() => { if (autoUploadRef.current === pending) autoUploadRef.current = null; });
+      }
+    }
   };
 
   const ensureResume = async (): Promise<ResumeDoc> => {
     if (resumeFile) {
+      const pending = autoUploadRef.current;
+      if (pending) {
+        try { const doc = await pending; setUploaded(doc); setResumeFile(null); return doc; }
+        catch { autoUploadRef.current = null; }
+      }
       setSendStage("resume");
       const doc = await uploadResume(resumeFile, fetchToken);
       setUploaded(doc);
@@ -868,6 +913,27 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
     navigate(resolvedTopUpHref);
   };
 
+  const applyResumeAutofill = (): boolean => {
+    if (resumeAutofill.state !== "ready") return false;
+    const next = applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions);
+    if (!next) return false;
+    setReasons(next);
+    setDraftState("idle");
+    return true;
+  };
+  const showResumeAutofill = RESUME_AUTOFILL_ENABLED && resumeAutofill.state === "ready" && !autofillDismissed
+    && (autofillApplied || applyResumeHighlightsToReasons(reasons, resumeAutofill.suggestions) !== null);
+  const resumeAutofillBanner = showResumeAutofill && resumeAutofill.state === "ready"
+    ? <ResumeAutofillBanner
+        fileName={autofillAttachment?.fileName}
+        suggestions={resumeAutofill.suggestions}
+        applied={autofillApplied}
+        appliedMessage="Added to your Why me reasons. Edit them any time."
+        onApply={() => { if (applyResumeAutofill()) setAutofillApplied(true); }}
+        onDismiss={() => setAutofillDismissed(true)}
+      />
+    : null;
+
   return {
     signedIn: Boolean(isSignedIn),
     url,
@@ -885,6 +951,7 @@ export function useAskComposer(directoryCompany: PublicCompany | null, options?:
       setDraftState("idle");
     },
     reasonsError: attempted && words < MIN_WORDS ? "Write your reasons first: one specific result beats a list of skills." : "",
+    resumeAutofillBanner,
     watch: null,
     cost,
     costRetry: quoteFailed ? { retrying: quoteFailed.retrying, offline: !online, onRetry: quoteFailed.retry } : null,

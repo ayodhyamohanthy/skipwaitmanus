@@ -22,9 +22,9 @@ function online(value: boolean) {
   onlineManager.setOnline(value);
   window.dispatchEvent(new Event(value ? "online" : "offline"));
 }
-function show(overrides = props) {
+function show(overrides: React.ComponentProps<typeof ColleagueInviteCard> = props) {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false, gcTime: 0 } } });
-  const wrap = (values: typeof props) => <QueryClientProvider client={client}><ColleagueInviteCard {...values} /></QueryClientProvider>;
+  const wrap = (values: React.ComponentProps<typeof ColleagueInviteCard>) => <QueryClientProvider client={client}><ColleagueInviteCard {...values} /></QueryClientProvider>;
   const rendered = render(wrap(overrides));
   return { ...rendered, change: (values: typeof props) => rendered.rerender(wrap(values)) };
 }
@@ -47,6 +47,17 @@ describe("ColleagueInviteCard", () => {
     state.isSignedIn = true;
     show({ ...props, companyDomain: "" });
     expect(screen.queryByRole("region")).toBeNull();
+    expect(fetch).not.toHaveBeenCalled();
+  });
+  it("shows the caller's fallback instead of an empty slot when the personal card cannot show", () => {
+    const fetch = vi.fn(); vi.stubGlobal("fetch", fetch);
+    const fallback = <section aria-label="Invite a colleague">Invite someone inside</section>;
+    state.isSignedIn = false;
+    const signedOut = show({ ...props, fallback });
+    expect(screen.getByRole("region", { name: "Invite a colleague" })).toBeTruthy(); signedOut.unmount();
+    state.isSignedIn = true;
+    show({ ...props, companyDomain: "", fallback });
+    expect(screen.getByRole("region", { name: "Invite a colleague" })).toBeTruthy();
     expect(fetch).not.toHaveBeenCalled();
   });
   it.each([1, 3])("shows the server count %s without identifying or rewarding anyone", async waitingCount => {

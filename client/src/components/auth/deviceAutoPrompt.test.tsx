@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "./devicePromptStorage";
-import { GOOGLE_ONE_TAP_SCRIPT_SRC, devicePromptReturnTo, maybeRunDeviceAutoPrompt } from "./DeviceAutoPrompt";
+import { GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_NETWORK_FAILED, devicePromptReturnTo, maybeRunDeviceAutoPrompt } from "./DeviceAutoPrompt";
 
 const NOW = Date.UTC(2026, 11, 15, 10, 0, 0);
 
@@ -64,6 +64,14 @@ describe("D-510 device prompt orchestration", () => {
     expect(result).toBe("skipped");
     expect(runGoogle).not.toHaveBeenCalled();
     expect(storage.read(NOW)).toEqual({ status: "ready", visitUsed: false, dismissedAt: null });
+  });
+
+  it("never asks for a One Tap nonce when the server says it cannot issue one", async () => {
+    const { storage } = fixture();
+    const runGoogle = vi.fn(async () => {});
+    const result = await maybeRunDeviceAutoPrompt({ ...base, storage, enabled: async () => true, oneTapReady: () => false, runGoogle });
+    expect(result).toBe("skipped");
+    expect(runGoogle).not.toHaveBeenCalled();
   });
 
   it("shows the saved-account prompt once per visit and again on a new visit", async () => {
@@ -182,6 +190,39 @@ describe("D-510 device prompt orchestration", () => {
     await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith("/explore"));
     expect(fetchMock).toHaveBeenCalledWith("/api/auth/one-tap/verify", expect.objectContaining({ method: "POST" }));
     expect(GOOGLE_ONE_TAP_SCRIPT_SRC).toBe("https://accounts.google.com/gsi/client");
+  });
+
+  // Issue #2850: a refused or failed verify must be shown, never swallowed.
+  async function oneTapVerifyWith(verify: () => Promise<Response>) {
+    const { storage } = fixture();
+    const initialize = vi.fn();
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt: vi.fn() } } };
+    vi.stubGlobal("fetch", vi.fn(async (input: RequestInfo | URL) => {
+      const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+      if (url === "/api/auth/one-tap/ceremony") return { ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) } as Response;
+      if (url === "/api/auth/one-tap/verify") return verify();
+      throw new Error(`unexpected fetch ${url}`);
+    }));
+    const navigate = vi.fn();
+    const notify = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com", navigate, notify,
+      oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    const config = initialize.mock.calls[0]?.[0] as { callback: (response: { credential?: string }) => void };
+    config.callback({ credential: "google-jwt" });
+    return { navigate, notify };
+  }
+
+  it("shows the server's reason when Google One Tap sign-in is refused", async () => {
+    const { navigate, notify } = await oneTapVerifyWith(async () => ({ ok: false, status: 409, json: async () => ({ error: "Use Continue with Google or another sign-in method.", code: "use_another_method" }) }) as Response);
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith("Use Continue with Google or another sign-in method."));
+    expect(navigate).not.toHaveBeenCalled();
+  });
+
+  it("shows a plain message when the One Tap verify request cannot reach SkipWait", async () => {
+    const { notify } = await oneTapVerifyWith(async () => { throw new TypeError("Failed to fetch"); });
+    await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED));
   });
 
   it("records a Google One Tap dismissal only on a user dismissal moment", async () => {
