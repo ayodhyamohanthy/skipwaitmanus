@@ -161,6 +161,21 @@ Status: FIRSTVISIT-referrer-settings-truth: done — f585e5757, d7a73d87a — Cl
 ### 2.28 `FIRSTVISIT-speed-a11y` (Tier 2)
 Every page but the landing takes 3.3–4.0 s to show anything on a simulated slow phone (landing 2.0 s, target 2.5 s); company and plans pages scroll sideways at about 680 px; 15 accessibility rule failures across 58 page views and no skip link. Prerender or ship the shell's first paint like the landing, fix the overflow, add a skip link and fix the axe failures; prove with throttled Lighthouse and axe before/after.
 
+### 2.29 `SKIPPY-surface` (Tier 2, D-481 (4) build-order item 4)
+Link the built seeker assistant from the seeker's main screens and open it to every signed-in seeker once its gates pass. Gates verified on main: `OPS-ai-model-on` done (`AI_MODEL = gpt-5.4-mini`), `SKIPPY-fix` done with proof (D-201), `skippy` goal surface released (`client/src/lib/goalSurfaces.ts`), `AI_PROVIDER_BASE_URL`/`AI_PROVIDER_API_KEY` set by the owner (D-483).
+
+**D-437 10/10 precheck (acceptance to prove, not proof).**
+- Any signed-in seeker, on desktop and phone, reaches Skippy in one tap from Explore, Ask, My referrals and the account menu; every entry renders only when `GET /api/skippie/access` answers `{ "available": true }` (D-153 zero dead links; hidden on 404, a failed check, offline, or flag off).
+- Keyboard and screen reader: each entry is a real `<a href="/skippy">` with an accessible name; the account-menu row is a Radix `menuitem`; no new focus trap or hover-only action.
+- Empty, error and offline states: availability fails closed (no link shown); `/skippy` keeps its signed-out sign-in state and its recovery copy for a failed load; a 429 daily cap still says the reset day plainly.
+- Any location and supported language: the entries use existing goal tokens and the existing English copy rules (D-093 offers only languages whose translations exist); no new copy promises a referral, a yes or an outcome (D-153, D-323).
+- Trust: the entry says what Skippy does (reads the job post, helps write the request, nothing sends without the person's yes) and the page keeps "skipwait.me never promises a referral".
+- Money, privacy, identity and the sign-in rule are unchanged: Skippy creates the request through the same server function as the normal page, spends only at first visibility under the existing quote/confirmation (D-034, D-367), never sends without confirmation, and `SKIPPIE_PURCHASE_ENABLED` stays off.
+- Switch: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars (pinned by `server/configContract.test.ts`, red-first); `.env.example` keeps both blank; rollback sets `SKIPPIE_SEEKER_ENABLED` back (false or removed), which turns the API 404 and hides every entry.
+- Proof: red-first server/config/client tests, full gate on the branch merged with latest main, 1280 and 390 captures of the entries and the `/skippy` page, Gauge 8/8 and Agent 4/4 lines with evidence on the pull request.
+
+**Contract.** `GET /api/skippie/access` (signed-in session): `401` signed out; otherwise `200` `{ available: boolean }` with `Cache-Control: private, no-store`, where available means the flag is on and the account is allowed (id list or the exact `all` value, D-444 convention). `allowed: (userId) => boolean` replaces the route deps' `allowedUserIds` set so the allow-all rule stays one predicate (`skippieSeekerAllowed`). Owns widened in `docs/plans/assignments.json` to the files this row must touch: `wrangler.jsonc`, `.env.example`, `server/configContract.test.ts`, `server/skippieSeekerRoutes.ts` and its test, `server/_core/index.ts`, `shared/skippyAccess.ts`, `client/src/lib/skippyAccess.ts`, `client/src/pages/explore/SkippyEntry.tsx`, `client/src/pages/Explore.tsx`, `client/src/pages/Ask.tsx`, `client/src/pages/MyRequests.tsx` (the goal requests screen; the registered `client/src/pages/goal/requests/` path does not exist on main), `client/src/components/AccountMenu.tsx`, `docs/SKIPPY.md`, `docs/plans/FINAL-open-all.md`.
+
 Not a row: recruiting referrers at five companies is outreach, which the owner put after product. The public API shows referrers at 3 of 39 companies.
 
 ## 3. Owner questions (not rows: frozen decisions)
