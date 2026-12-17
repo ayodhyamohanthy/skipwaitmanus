@@ -19355,7 +19355,7 @@
       "tier": 1,
       "lane": "d057-continuity-revocation",
       "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.routes",
