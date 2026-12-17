@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
+import { DEVICE_AUTO_PROMPT_ENABLED, DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import {
   DEVICE_PROMPT_DISMISSAL_KEY, DEVICE_PROMPT_VISIT_KEY, createDevicePromptStorage,
   type DevicePromptStorageLike,
@@ -55,8 +55,15 @@ describe("device prompt storage: one synchronous reservation per visit", () => {
     expect(nextVisit.reserveAttempt(eligible)).toBe(true);
   });
 
+  it("follows the shipped release switch when the caller passes no override (D-538: on)", () => {
+    const { storage, sessionStorage } = fixture();
+    expect(DEVICE_AUTO_PROMPT_ENABLED).toBe(true);
+    expect(storage.reserveAttempt({ ...eligible, enabled: undefined })).toBe(true);
+    expect([...sessionStorage.entries]).toEqual([[DEVICE_PROMPT_VISIT_KEY, "1"]]);
+  });
+
   it.each([
-    { enabled: undefined }, { enabled: false }, { authLoaded: false }, { signedIn: true }, { surface: "quiet" as const },
+    { enabled: false }, { authLoaded: false }, { signedIn: true }, { surface: "quiet" as const },
   ])("does not reserve or write when policy refuses %j", overrides => {
     const { storage, sessionStorage, localStorage } = fixture();
     expect(storage.reserveAttempt({ ...eligible, ...overrides })).toBe(false);
