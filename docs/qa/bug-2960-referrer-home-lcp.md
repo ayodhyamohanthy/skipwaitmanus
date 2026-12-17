@@ -82,3 +82,12 @@ This is a local synthetic measurement plus a live read-only probe. Live acceptan
 dispatched referrer-journey Live QA run at 390 on a web release containing this change
 showing `/referrer-home` LCP at or below 4000 ms; the QA filer closes #2960 on that passing
 run (D-409).
+
+## Outcome
+
+While this branch was being measured, a later referrer-journey Live QA run
+[50106717521](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50106717521) on web
+`e819e5570` / API `8054e337a` measured `/referrer-home#slow-4g` LCP **3660 ms** (primary
+action usable 3666 ms) and the QA filer closed #2960 at 2026-12-17T16:56:52Z (D-409). No pull
+request was opened for this closed issue; the verified fix on this branch remains available
+for the parallel `PERF-referrer-home-lcp` row (D-549).
