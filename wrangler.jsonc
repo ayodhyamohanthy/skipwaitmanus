@@ -79,7 +79,8 @@
     "BONUS_PAGES_ENABLED": "true",
     "VITE_GOOGLE_ONE_TAP_CLIENT_ID": "5631685241-pcdph6cvnbdgft7bkn8rti3fo67cruld.apps.googleusercontent.com",
     "SKIPPIE_SEEKER_ENABLED": "true",
-    "SKIPPIE_SEEKER_USER_IDS": "all"
+    "SKIPPIE_SEEKER_USER_IDS": "all",
+    "REVIEWER_ALLOW_ADMIN": "true"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }
