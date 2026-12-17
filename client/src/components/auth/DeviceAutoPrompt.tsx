@@ -113,13 +113,18 @@ function rememberPasskeyHint(): void {
   try { localStorage.setItem(PASSKEY_PRESENT_KEY, "1"); } catch { /* storage restricted */ }
 }
 
+// The server says whether it can issue a One Tap nonce (client ID and cookie secret
+// configured). An older server without the field keeps the previous behaviour.
+let serverOneTapReady = true;
+
 async function availabilityEnabled(): Promise<boolean> {
   try {
     const response = await fetch("/api/auth/device-auto-prompt/availability", {
       credentials: "same-origin", cache: "no-store",
     });
     if (!response.ok) return false;
-    const data = (await response.json()) as { enabled?: unknown };
+    const data = (await response.json()) as { enabled?: unknown; oneTap?: unknown };
+    serverOneTapReady = data.oneTap !== false;
     return data.enabled === true;
   } catch { return false; }
 }
@@ -258,6 +263,8 @@ export type DeviceAutoPromptRunInput = {
   passkeySupported?: () => boolean;
   runPasskey?: (returnTo: string, storage: DevicePromptStorage, now: () => number) => Promise<PasskeyOutcome>;
   runGoogle?: (returnTo: string, storage: DevicePromptStorage, options: GoogleOneTapOptions) => Promise<void>;
+  /** Whether the server can issue a One Tap nonce; defaults to the last availability answer. */
+  oneTapReady?: () => boolean;
   googleClientId?: string;
   navigate?: (url: string) => void;
 };
@@ -291,6 +298,8 @@ export async function maybeRunDeviceAutoPrompt(input: DeviceAutoPromptRunInput):
     void runPasskey(returnTo, storage, now).then(outcome => { if (outcome === "cancelled") storage.recordDismissal("user", now()); }).catch(() => {});
     return "attempted";
   }
+  // Never ask a server that cannot issue a nonce: it would answer 503 on every signed-out page.
+  if (!(input.oneTapReady ?? (() => serverOneTapReady))()) return "skipped";
   await (input.runGoogle ?? runGoogleOneTap)(returnTo, storage, {
     googleClientId: input.googleClientId, now, navigate: input.navigate,
   });
