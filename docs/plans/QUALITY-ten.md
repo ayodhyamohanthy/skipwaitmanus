@@ -96,6 +96,19 @@ Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-150, D-442). On live 
 - Shares files with `GUIDES-inline-page-links`; the second lander merges main and keeps both (D-314).
 - Acceptance: a test that every guide has exactly one next-step block with a real `href`, prerender output with it, and captures at 1280 and 390. No price, money, login or legal-text change.
 
+### `HELP-plan-carryover-truth` (Tier 2, P2)
+Registered by `QUALITY-public-10-evidence` (17 Dec 2026, D-153, D-173, D-180). On live web release `ab353dd8`, the `/help` question "Do credits expire?" answers "Purchased credits never expire. Plan credits roll over based on your plan." (`client/src/pages/goal/support/supportContent.ts`, pinned by `trustCluster.test.tsx` against the legacy plan model). The plans on sale are the banded plans. Their included referrals carry nothing forward (`server/bandedGrants.ts` rule 1), and neither does the free allowance (`shared/planFamily.ts`). `/support` (`client/src/pages/Support.tsx`) also shows "A payment didn't add credits" and links "Buy credits" to `/premium`, whose heading is "Get more referral requests."
+- Make both pages true today, in referral words (`docs/PRICING.md`, "Unit and words"):
+  - State the no-carry-forward rule for included and free referrals.
+  - Keep "purchased referrals don't expire" only while `PAID_CREDITS_NEVER_EXPIRE` is true. Import the flag; never retype it.
+  - Word any older plan's carry-over only from what the ledger code does for existing members.
+  - Name the link after the page it opens.
+- Copy only: no amount, rule, price, ledger or legal-text change. The Refunds, Shipping and Terms pages are owner text and stay as they are.
+- Acceptance:
+  - red-first tests that fail on the old answer, and on "credit" in the visible text of these two pages;
+  - captures at 1280 and 390 in `design/goal-ui/captures/help-plan-carryover-truth/`;
+  - `Gauge:` and `Agent:` lines on the pull request.
+
 ## Platform scorecard
 
 Filled by `QUALITY-platform-audit` on 16–17 Dec 2026, audited against `main` `c9daf3d2a` (before D-536 landed the employer Live QA mode and D-537 returned `SEO-company-backend` to the queue; neither changes a live surface score). Every route line in [`GOAL_UI_COVERAGE.md`](GOAL_UI_COVERAGE.md) §2 has a row below. A score without an evidence link counts as 0 (D-528).

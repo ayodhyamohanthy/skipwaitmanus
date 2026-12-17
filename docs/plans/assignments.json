@@ -24378,6 +24378,28 @@
         "design/goal-ui/captures/guides-next-step/**"
       ],
       "note": "Registered by QUALITY-public-10-evidence (D-150, D-200, D-442, D-528). On live web release ab353dd8 (17 Dec 2026) the 14 English guides and the 6 /hi, /es and /pt-br guides show only breadcrumbs, language links and related-guide links in their main content; none has a 'Your next step' block or a link into /explore or a request (two English guides carry a /refer callout for referrers). The goal UI asks every screen for one next-step block with one black commit (D-150), and the gauge's return check fails a visit that ends with nothing pending (D-442). Add one next-step block per guide, in the guide's language, that opens the seeker's real next action (find your company on /explore, or for referrer guides the existing /refer door), in the SPA and in the plain-HTML prerender; no fabricated counts or urgency. Coordinate with GUIDES-inline-page-links (same files, second lander merges, D-314). Acceptance: a test that every guide has exactly one next-step block with a real href, prerender output with it, captures at 1280 and 390. No price, money, login or legal-text change."
+    },
+    {
+      "id": "HELP-plan-carryover-truth",
+      "title": "/help says plan referrals roll over and /support says 'Buy credits'; the monthly plans on sale carry nothing forward and that page is called 'Get more referral requests'",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "status": "todo",
+      "syncedTo": "D-566",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "tier": 2,
+      "lane": "help-plan-carryover-truth",
+      "branch": "agent/queue/help-plan-carryover-truth",
+      "owns": [
+        "client/src/pages/goal/support/supportContent.ts",
+        "client/src/pages/goal/support/supportGoal.test.tsx",
+        "client/src/pages/Support.tsx",
+        "client/src/pages/trustCluster.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/help-plan-carryover-truth/**"
+      ],
+      "note": "Registered by QUALITY-public-10-evidence (D-200, D-153, D-173, D-180). On live web release ab353dd8 (17 Dec 2026) the /help FAQ 'Do credits expire?' answers 'Purchased credits never expire. Plan credits roll over based on your plan.' (supportContent.ts, pinned by trustCluster.test.tsx against the legacy plan model). The plans on sale are the banded plans (BANDED_SALES_ENABLED=true), whose included referrals carry nothing forward (server/bandedGrants.ts rule 1; the free allowance has no carry-forward either, shared/planFamily.ts). /support (Support.tsx) shows 'A payment didn't add credits' and links 'Buy credits' to /premium, whose heading is 'Get more referral requests.'. Make both pages true today in referral words: state the no-carry-forward rule for included and free referrals, keep 'purchased referrals don't expire' only while PAID_CREDITS_NEVER_EXPIRE stays true (import it, never retype it), and word any older plan's carry-over only from what the ledger code does for existing members. Name the link after its destination. Copy only: no amount, rule, price, ledger or legal-text change (Refunds, Shipping and Terms pages are owner text and stay as they are). Red-first tests that fail on the old answer and on 'credit' in these two pages' visible text; captures at 1280 and 390."
     }
   ]
 }
