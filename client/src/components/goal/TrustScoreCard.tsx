@@ -36,7 +36,7 @@ function TrustScoreCardInner({ role, userId }: { role?: "referrer" | "seeker"; u
 
   return (
     <section aria-labelledby={headingId} aria-busy={summary.isFetching || undefined} className="min-w-0 rounded-g-tile border border-g-hairline p-4">
-      <h2 id={headingId} className="text-balance text-g-label font-semibold text-g-ink">Your private referral record</h2>
+      <h2 id={headingId} className="text-balance text-g-label font-semibold text-g-ink">Your private referral score</h2>
       <p className="mt-1 text-g-meta text-g-ink-3">Private to you. Never ranked, never public.</p>
       <div className="mt-3" aria-live="polite">
         {!online ? <p className="text-g-meta text-g-ink-2">You’re offline. Reconnect to check your record.</p>
