@@ -129,7 +129,13 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     }
     const capability = detectPushCapability({ getToken });
     if (!capability.ok) { setView({ phase: "unavailable", message: messageForCapability(capability.reason) }); return; }
-    if (permissionNow() === "denied") { setView({ phase: "unavailable", message: BLOCKED_MESSAGE }); return; }
+    if (permissionNow() === "denied") {
+      const binding = readDevicePushBinding();
+      // One-tap off must stay reachable even after the browser permission is blocked.
+      if (binding?.state === "enabled") { setView({ phase: "ready", binding }); return; }
+      setView({ phase: "unavailable", message: BLOCKED_MESSAGE });
+      return;
+    }
     setView({ phase: "ready", binding: readDevicePushBinding() });
   }, [getToken, online]);
 
@@ -210,6 +216,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     );
   }
   const enabled = binding?.state === "enabled";
+  const blockedPermission = permissionNow() === "denied";
   const zoneChoices = timeZoneChoices(timeZone);
   return (
     <Section title="Updates on this device">
@@ -222,6 +229,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
           : <ActionButton busy={busy} blocked={!online} onClick={() => { void enable(); }}>Turn on notifications</ActionButton>}
       </Row>
       {!online ? <p className="mt-2 text-g-meta text-g-ink-3">{OFFLINE_REASON}</p> : null}
+      {enabled && blockedPermission ? <p className="mt-2 text-g-meta text-g-ink-2">{BLOCKED_MESSAGE} You can still turn notifications off for this account here.</p> : null}
       {enabled ? (
         <div className="mt-3 rounded-g-tile border border-g-hairline p-3">
           <p className="text-g-meta text-g-ink-2">Quiet hours use this device's time zone. No update is sent during them.</p>

@@ -162,6 +162,18 @@ describe("Settings: Updates on this device", () => {
     expect(unsubscribe.mock.calls.length).toBe(unsubscribesBefore);
   });
 
+  it("still lets a person turn off when browser permission is blocked", async () => {
+    stubPushEnv({ permission: "denied" });
+    localStorage.setItem(PUSH_DEVICE_KEY, enabledBinding());
+    const fetch = apiFetch();
+    vi.stubGlobal("fetch", fetch);
+    renderSettings();
+    expect(await screen.findByText(/You can still turn notifications off for this account here/)).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Turn off notifications" }));
+    expect(await screen.findByRole("status")).toHaveProperty("textContent", "Updates are off for this device.");
+    expect(fetch.mock.calls.some(([url, init]) => String(url).startsWith("/api/push/subscriptions/") && (init as RequestInit).method === "DELETE")).toBe(true);
+  });
+
   it("saves changed quiet hours with the explicit timezone and refuses equal boundaries", async () => {
     stubPushEnv({ permission: "granted" });
     localStorage.setItem(PUSH_DEVICE_KEY, enabledBinding());
