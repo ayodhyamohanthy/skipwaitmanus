@@ -71,3 +71,4 @@ REFER-context-copy: in progress — new-provider-12/deepseek/deepseek-v4.1-flash
 
 - 17 Dec 2026: registered by CEO review D-550 under D-200 as a docs-only carrier. Copy fix, pinning-test update and
   live proof remain unverified.
+- 2026-12-17 · 28d0: red-first `referrerPrivacyCopy.test.tsx` (4 failed on "ask for context" while the switch is off, 34 passed; now 38/38) incl. a new GoalReferrerCodeForm desktop path; copy changed in the four pre-choice components to "Decline or pass privately with a reason."; focused 80/80 incl. login pins, `pnpm check`, token audit, migration lint, deploy triggers and `pnpm build` pass; full vitest 22,229 passed / 4 failures unrelated to this diff (3 known macOS `/var` path fixtures, skippieRedteam passes alone 20/20); local built app at 1280 shows the new sentence and no ask-for-context, `/referrer` How it works at 1280/390 the same. PR open; required CI and the post-deploy live check remain.
