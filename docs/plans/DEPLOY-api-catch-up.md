@@ -1,4 +1,4 @@
-# DEPLOY-api-catch-up: a refused API deploy ships by itself once main CI is green (D-540)
+# DEPLOY-api-catch-up: a refused API deploy ships by itself once main CI is green (D-541)
 
 Tier 2 · lane `deploy-api-catch-up` · branch `agent/queue/deploy-api-catch-up` · epic D-212 ·
 the API twin of [`DEPLOY-web-catch-up`](DEPLOY-web-catch-up.md) (D-388)
@@ -131,4 +131,4 @@ real catch-up run on `main` is linked here; until then it is unverified.
 
 ## Status
 
-- DEPLOY-api-catch-up: registered (D-540), 2026-12-17; todo.
+- DEPLOY-api-catch-up: registered (D-541), 2026-12-17; todo.
