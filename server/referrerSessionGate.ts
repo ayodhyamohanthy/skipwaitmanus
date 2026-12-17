@@ -35,18 +35,22 @@ export type ReferrerSessionGateDeps = {
   /** The progress route is a referrer action only when the actor is the ask's referrer. */
   isReferrerOfRequest?: (userId: number, requestId: number) => Promise<boolean>;
   /** D-057 step 6: current employment through the guard. Legacy harnesses may omit it; production always wires it. */
-  readEmployment?: (userId: number, nowMs: number) => Promise<CurrentReferrerEmploymentSnapshot>;
+  readEmployment?: (userId: number, nowMs: number) => Promise<ReferrerSessionEmployment>;
 };
+/** Legacy accounts with no continuity employment event keep existing profile checks; managed accounts carry the strict snapshot. */
+export type ReferrerSessionEmployment =
+  | { readonly managed: false }
+  | { readonly managed: true; readonly snapshot: CurrentReferrerEmploymentSnapshot };
 /** undefined = no guard configured (legacy); null = guard read failed and must fail closed. */
-export type EmploymentLookup = { configured: false } | { configured: true; snapshot: CurrentReferrerEmploymentSnapshot | null };
+export type EmploymentLookup = { configured: false } | { configured: true; employment: ReferrerSessionEmployment | null };
 
 async function employmentFor(identity: GateIdentity, deps: ReferrerSessionGateDeps): Promise<EmploymentLookup> {
   if (!deps.readEmployment) return { configured: false };
   try {
-    return { configured: true, snapshot: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
+    return { configured: true, employment: await deps.readEmployment(identity.account.id, (deps.now ?? Date.now)()) };
   } catch {
     // An unreadable employment guard grants no referrer power.
-    return { configured: true, snapshot: null };
+    return { configured: true, employment: null };
   }
 }
 
@@ -60,7 +64,9 @@ export function workCredentialMatchesEmployment(snapshot: CurrentReferrerEmploym
 }
 function matchesEmployment(employment: EmploymentLookup, credential: string | undefined): boolean {
   if (!employment.configured) return true;
-  return employment.snapshot !== null && workCredentialMatchesEmployment(employment.snapshot, credential);
+  if (employment.employment === null) return false;
+  if (!employment.employment.managed) return true;
+  return workCredentialMatchesEmployment(employment.employment.snapshot, credential);
 }
 type Method = "get" | "post" | "put" | "patch" | "delete";
 export type ReferrerRoute = { method: Method; path: string; when?: "referrer_actor" };
@@ -137,10 +143,10 @@ export async function hasFreshStepUp(identity: GateIdentity, deps: ReferrerSessi
   const proof = await deps.store.latestProof(identity.account.id, sessionKeyHash);
   if (!proof) return false;
   const current = employment ?? await employmentFor(identity, deps);
-  if (current.configured && current.snapshot === null) return false;
+  if (current.configured && current.employment === null) return false;
   const [account, profile] = await Promise.all([deps.getAccountByOpenId(identity.account.openId), deps.getProfile(identity.account.id)]);
   return isFreshStepUpProof(proof, { userId: identity.account.id, sessionKeyHash, account, profile, now: (deps.now ?? Date.now)(),
-    ...(current.configured ? { employment: current.snapshot } : {}) });
+    ...(current.configured && current.employment?.managed ? { employment: current.employment.snapshot } : {}) });
 }
 
 /** D-408: bind the authenticated alias to this account before checking its employer proof. */
@@ -227,7 +233,12 @@ export async function defaultReferrerSessionGateDeps(): Promise<ReferrerSessionG
     readEmployment: async (userId, nowMs) => {
       const database = await db.getDb();
       if (!database) throw new Error("CONTINUITY_DATABASE_UNAVAILABLE");
-      return database.transaction(tx => readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now: new Date(nowMs) }));
+      return database.transaction(async tx => {
+        const now = new Date(nowMs);
+        const eligibility = await db.readReferrerCallerEmploymentTx(tx as unknown as ContinuityTx, { userId, now });
+        if (!eligibility.managed) return { managed: false as const };
+        return { managed: true as const, snapshot: await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now }) };
+      });
     },
   };
 }

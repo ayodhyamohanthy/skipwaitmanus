@@ -7,6 +7,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { installReferrerSessionGate, referrerSessionPasses, REFERRER_ACTION_FUNCTIONS, REFERRER_ACTION_ROUTES, REFERRER_GATE_ALLOWLIST, type GateIdentity, type ReferrerSessionGateDeps } from "./referrerSessionGate";
 import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
+import type { ReferrerSessionEmployment } from "./referrerSessionGate";
 import { sha256Hex } from "./referrerStepUp";
 import { workEmailStorageKeys } from "./workEmailKey";
 import type { ReferrerPasskeyAccount, ReferrerPasskeyProfile } from "./_core/passkeyReferrerPolicy";
@@ -224,6 +225,7 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     return { canonicalUserId: 7, canonicalPersonId: 17, authority: "managed", employment: "verified", companyDomain: "newco.com",
       employmentVersion: 2, verifiedAt: new Date(nowMs - 60_000), workEmailFingerprint: currentFingerprint, ...overrides };
   }
+  const managed = (snapshot: CurrentReferrerEmploymentSnapshot): ReferrerSessionEmployment => ({ managed: true, snapshot });
   function gateDeps(readEmployment: ReferrerSessionGateDeps["readEmployment"], overrides: Partial<ReferrerSessionGateDeps> = {}): ReferrerSessionGateDeps {
     return {
       store: createMemoryStepUpStore(), now: () => nowMs, verifySessionCookie: async () => null,
@@ -245,17 +247,17 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
   }
 
   it("accepts a work-code session for the current work email and refuses an ended employment version, gap or unreadable guard", async () => {
-    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => snapshot()))).toBe(true);
-    expect(await referrerSessionPasses(req, codeIdentity(oldEmail), gateDeps(async () => snapshot()))).toBe(false);
-    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => snapshot({ employment: "gap", companyDomain: null, workEmailFingerprint: null })))).toBe(false);
+    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => managed(snapshot())))).toBe(true);
+    expect(await referrerSessionPasses(req, codeIdentity(oldEmail), gateDeps(async () => managed(snapshot())))).toBe(false);
+    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => managed(snapshot({ employment: "gap", companyDomain: null, workEmailFingerprint: null }))))).toBe(false);
     expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => { throw new Error("unreadable"); }))).toBe(false);
-    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => snapshot({ companyDomain: "other.com" })))).toBe(false);
+    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => managed(snapshot({ companyDomain: "other.com" }))))).toBe(false);
   });
 
   it("refuses an old work-code cookie after the move and accepts the current one", async () => {
     const cookieIdentity: GateIdentity = { account: { id: 7, openId: "user_personal" } };
     for (const [email, allowed] of [[oldEmail, false], [currentEmail, true]] as const) {
-      const deps = gateDeps(async () => snapshot(), {
+      const deps = gateDeps(async () => managed(snapshot()), {
         verifySessionCookie: async () => ({ openId: `workemail_${email}`, amr: "work_email_otp", credentialOpenId: `workemail_${email}` }),
       });
       expect(await referrerSessionPasses(cookieReq, cookieIdentity, deps)).toBe(allowed);
@@ -265,7 +267,7 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
   it("refuses old same-domain step-up proofs and accepts only the current work email's proof", async () => {
     const identity: GateIdentity = { account: { id: 7, openId: "user_personal" }, sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae9" };
     const proofDeps = (proof: ReturnType<typeof stepUpProof>, employment: CurrentReferrerEmploymentSnapshot) =>
-      gateDeps(async () => employment, {
+      gateDeps(async () => managed(employment), {
         getProfile: async () => ({ userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(nowMs - 120_000) }),
         store: { latestProof: async () => proof } as never,
       });
@@ -277,7 +279,7 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     expect(await referrerSessionPasses(req, identity, proofDeps(stepUpProof("new@acme.com", "acme.com"), sameDomainOld))).toBe(false);
     // The new address's fresh proof opens the gate.
     const newAddressProof = stepUpProof("new@acme.com", "acme.com", new Date(nowMs - 20_000));
-    const newDeps = gateDeps(async () => sameDomainNew, {
+    const newDeps = gateDeps(async () => managed(sameDomainNew), {
       getProfile: async () => ({ userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(nowMs - 60_000) }),
       store: { latestProof: async () => newAddressProof } as never,
     });
@@ -291,7 +293,7 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
   it("refuses a work-email passkey session from the ended employer and accepts the current employer's", async () => {
     vi.stubEnv("VITEST_REFERRER_PASSKEY_SIGNIN_ENABLED", "true");
     const identityFor = (email: string): GateIdentity => ({ account: { id: 7, openId: "user_personal" }, sessionOpenId: `workemail_${email}`, sessionAmr: "passkey" });
-    const deps = (employment: CurrentReferrerEmploymentSnapshot) => gateDeps(async () => employment, {
+    const deps = (employment: CurrentReferrerEmploymentSnapshot) => gateDeps(async () => managed(employment), {
       getAccountByOpenId: async () => ({ id: 7, openId: "user_personal", suspended: false }),
     });
     expect(await referrerSessionPasses(req, identityFor(currentEmail), deps(snapshot()))).toBe(true);
@@ -305,10 +307,20 @@ describe("D-057 step 6: current employment bounds every referrer session path", 
     const { passwordSessionCredentialOpenId } = await import("./_core/referrerPassword");
     const identity = (email: string): GateIdentity => ({ account: { id: 7, openId: `workemail_${email}` },
       sessionOpenId: passwordSessionCredentialOpenId(email) });
-    const deps = (employment: CurrentReferrerEmploymentSnapshot) => gateDeps(async () => employment, {
+    const deps = (employment: CurrentReferrerEmploymentSnapshot) => gateDeps(async () => managed(employment), {
       getAccountByOpenId: async () => ({ id: 7, openId: `workemail_${currentEmail}`, suspended: false }),
     });
     expect(await referrerSessionPasses(req, identity(currentEmail), deps(snapshot()))).toBe(true);
     expect(await referrerSessionPasses(req, identity(oldEmail), deps(snapshot()))).toBe(false);
   });
+  it("keeps legacy no-event accounts on their existing profile checks", async () => {
+    expect(await referrerSessionPasses(req, codeIdentity(currentEmail), gateDeps(async () => ({ managed: false })))).toBe(true);
+    const identity: GateIdentity = { account: { id: 7, openId: "user_personal" }, sessionKey: "app:7c9e6679-7425-40de-944b-e07fc1f90ae9" };
+    const legacyDeps = gateDeps(async () => ({ managed: false }), {
+      getProfile: async () => ({ userId: 7, accountType: "referrer", workEmailDomain: "acme.com", workEmailVerifiedAt: new Date(nowMs - 120_000) }),
+      store: { latestProof: async () => stepUpProof(oldEmail, "acme.com") } as never,
+    });
+    expect(await referrerSessionPasses(req, identity, legacyDeps)).toBe(true);
+  });
+
 });
