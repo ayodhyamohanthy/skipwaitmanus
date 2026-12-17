@@ -75,7 +75,10 @@
     "BANDED_SALES_ENABLED": "true",
     "BYOR_LINK_ENABLED": "true",
     "SHARE_IMPACT_CARD_ENABLED": "true",
-    "COMPANY_CLAIM_ENABLED": "true"
+    "COMPANY_CLAIM_ENABLED": "true",
+    "BONUS_PAGES_ENABLED": "true",
+    "SKIPPIE_SEEKER_ENABLED": "true",
+    "SKIPPIE_SEEKER_USER_IDS": "all"
   },
   "observability": { "logs": { "enabled": true, "head_sampling_rate": 1, "invocation_logs": true, "persist": true }, "traces": { "enabled": false } }
 }

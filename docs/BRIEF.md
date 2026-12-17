@@ -42,9 +42,10 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback); Wikidata refused.
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
-- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): saved-profile fit, capacity tie-break; off; runtime/CI/activation unverified.
+- [Best bets](plans/TOP-features.md) (D-539, L6): runtime absent on main; returned to queue; unverified.
+- [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
-- D-074/D-235: push commits; preflight/pick next. D-370/D-373: protected auto-merge on green CI; no review/model gate. QA secrets: Actions.
+- D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.
 - [Candidate contracts](plans/REFERRER-search.md): off.
 - [Inbox](plans/FINAL-open-all.md): D-516, off/unverified.
 

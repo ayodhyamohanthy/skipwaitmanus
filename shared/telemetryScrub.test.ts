@@ -13,6 +13,9 @@ describe("scrubTelemetryPath (FND-4)", () => {
     expect(scrubTelemetryPath(`/refer/acme/${SECRET}`)).toBe("/refer/:token/:token");
     // D-090-BYOR: the one-time bring-your-own-referrer link.
     expect(scrubTelemetryPath(`/r/${SECRET}`)).toBe("/r/:token");
+    // SHARE-api (D-507): the seeker's public request-share landing token.
+    expect(scrubTelemetryPath(`/request-share/${SECRET}`)).toBe("/request-share/:token");
+    expect(scrubTelemetryPath(`/request-share/${SECRET}/`)).toBe("/request-share/:token/");
   });
 
   it("replaces the token segment of every token-bearing API route and keeps the rest of the path", () => {
@@ -26,6 +29,9 @@ describe("scrubTelemetryPath (FND-4)", () => {
     // D-090-BYOR: the invite landing and its claim action.
     expect(scrubTelemetryPath(`/api/ask-invites/${SECRET}`)).toBe("/api/ask-invites/:token");
     expect(scrubTelemetryPath(`/api/ask-invites/${SECRET}/claim`)).toBe("/api/ask-invites/:token/claim");
+    // SHARE-api (D-507): the public request-share landing and its resolve action.
+    expect(scrubTelemetryPath(`/api/request-shares/${SECRET}`)).toBe("/api/request-shares/:token");
+    expect(scrubTelemetryPath(`/api/request-shares/${SECRET}/resolve`)).toBe("/api/request-shares/:token/resolve");
   });
 
   it("replaces a storage key in full, even one that carries slashes or a person's file name", () => {
@@ -82,6 +88,7 @@ describe("telemetry scrub completeness (FND-4)", () => {
   const sources: Array<[string, RegExp, number]> = [
     ["server/privateReferralRoutes.ts", SERVER_ROUTE, 7],
     ["server/_core/storageProxy.ts", SERVER_ROUTE, 1],
+    ["server/requestShareRoutes.ts", SERVER_ROUTE, 2],
     ["client/src/App.tsx", CLIENT_ROUTE, 4],
   ];
 
