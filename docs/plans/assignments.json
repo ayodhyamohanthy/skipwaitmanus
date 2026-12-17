@@ -2666,8 +2666,8 @@
       "tier": 2,
       "lane": "audit-message-builder",
       "branch": "agent/queue/audit-message-builder",
-      "status": "owner",
-      "syncedTo": "D-533",
+      "status": "done",
+      "syncedTo": "D-541",
       "dependsOn": [],
       "owns": [
         "client/src/App.tsx",
@@ -2680,7 +2680,7 @@
         "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B11 evidence gate (Dec 16 2026): both guides are live since Dec 7 2026 but no session can read search performance — no Search Console credential or reader in the repo or secrets, live HTML carries the unsubstituted VITE_ANALYTICS_ENDPOINT placeholder, VITE_CLARITY_PROJECT_ID is absent from repository secrets (AUDIT-analytics-consent), and no server page-view counter exists. The numbers are only in the owner's Search Console dashboard (D-434 (3)). Parked at owner: the owner pastes 28-day Search Console impressions/clicks for /referral-request-message-template and /linkedin-referral-message-examples once; visitors -> todo and build B11 as specified, none -> close as not needed. No code built.",
+      "note": "Closed as not needed by D-541 (7): the owner's Search Console numbers for the last 28 days show 0 clicks for /referral-request-message-template (65 impressions) and 0 for /linkedin-referral-message-examples (49 impressions); the B11 evidence gate was visitors -> build, none -> close. No code built.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3329,7 +3329,7 @@
         "wrangler.jsonc",
         "server/_core/reviewerLogin.ts"
       ],
-      "note": "D-541 (owner, Dec 17): option 1 approved. Build the protected reset path that derives REVIEWER_ADMIN_PASSWORD_HASH from the owner's repository secret REVIEWER_ADMIN_PASSWORD and ship REVIEWER_ALLOW_ADMIN=true through the reviewed release configuration, limited to the fixed admin@reviewer.skipwait.me identity. Acceptance per packet §2: config-contract and reviewerLogin tests prove the demo still refuses without flag and hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in demo alone reaches /api/admin/privacy-requests; then Live QA mode=privacy completes the admin decline at 1280 and 390. If the owner has not yet added the secret, land the path dark (refusing) and report the one missing secret; never invent or print a password. No founder powers, company authority or identity rule changes.",
+      "note": "D-541 (owner, Dec 17): option 1 approved. Build the protected reset path that derives REVIEWER_ADMIN_PASSWORD_HASH from the owner's repository secret REVIEWER_ADMIN_PASSWORD and ship REVIEWER_ALLOW_ADMIN=true through the reviewed release configuration, limited to the fixed admin@reviewer.skipwait.me identity. Acceptance per packet §2: config-contract and reviewerLogin tests prove the demo still refuses without flag and hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in demo alone reaches /api/admin/privacy-requests; then Live QA mode=privacy completes the admin decline at 1280 and 390. The owner reports REVIEWER_ADMIN_PASSWORD added on Dec 17 (unverified here: the proxy cannot list Actions secrets; the reset run proves it). If the reset run finds it missing, land the path dark (refusing) and report the one missing secret; never invent or print a password. No founder powers, company authority or identity rule changes.",
       "epic": "FINAL-open-all"
     },
     {
