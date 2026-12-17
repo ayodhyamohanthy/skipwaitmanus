@@ -160,7 +160,23 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   const find = page.getByRole("button", { name: "Find your company", exact: true });
   // /api/search may wait on live worldwide company discovery (a 4 s timeout per upstream call on slow CI networks);
   // wait out those bounded calls instead of treating the button as broken at the default 15 s.
-  await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
+  try {
+    await expect(find).not.toHaveAttribute("aria-disabled", "true", { timeout: 60_000 });
+  } catch (error) {
+    const diagnostic = await page.evaluate(() => {
+      const button = Array.from(document.querySelectorAll("button")).find(element => (element.textContent ?? "").trim() === "Find your company");
+      const describedBy = button?.getAttribute("aria-describedby") ?? "";
+      const reason = describedBy ? document.getElementById(describedBy)?.textContent ?? null : null;
+      const input = document.querySelector<HTMLInputElement>('input[aria-label="Search companies"]');
+      return {
+        reason, inputValue: input?.value ?? null,
+        statuses: Array.from(document.querySelectorAll('[role="status"], [role="alert"]')).map(element => (element.textContent ?? "").trim()).filter(Boolean),
+        path: `${location.pathname}${location.search}`,
+      };
+    });
+    console.error("FIND_BUTTON_DISABLED", JSON.stringify(diagnostic));
+    throw error;
+  }
   await find.click();
   await expect.poll(() => new URL(page.url()).searchParams.get("company")).toBe(slug);
   const drawer = page.getByTestId("goal-drawer");
