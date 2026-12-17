@@ -69,6 +69,7 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
+const GoalRadar = lazy(() => import("./pages/goal/radar/GoalRadar"));
 // CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
 const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
 // DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
@@ -251,6 +252,9 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/radar">
+            <AppShell><GoalRadar /></AppShell>
+          </Route>
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
           </Route>

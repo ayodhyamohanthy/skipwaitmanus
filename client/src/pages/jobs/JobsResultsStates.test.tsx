@@ -18,9 +18,14 @@ function mount(wrapper = false) { return render(<QueryClientProvider client={cli
 // The detail panel also reads the selected job's public full description (SEARCH-full-description-release).
 // These tests are about the results list, so that read answers 404 and stays out of the counts.
 function routed(results: (url: string) => Promise<Response> | Response) {
-  return vi.fn(async (input: RequestInfo | URL) => (String(input).includes("/description") ? jsonResponse({ error: "Job not found" }, 404) : results(String(input))));
+  return vi.fn(async (input: RequestInfo | URL) => {
+    const url = String(input);
+    if (url.includes("/description")) return jsonResponse({ error: "Job not found" }, 404);
+    if (url.startsWith("/api/wall/job-markers?")) return jsonResponse({ markers: [] });
+    return results(url);
+  });
 }
-const resultReads = (mock: ReturnType<typeof routed>) => mock.mock.calls.map(([input]) => String(input)).filter(url => !url.includes("/description"));
+const resultReads = (mock: ReturnType<typeof routed>) => mock.mock.calls.map(([input]) => String(input)).filter(url => url.startsWith("/api/jobs/results?"));
 function offline() { online = false; act(() => { onlineManager.setOnline(false); window.dispatchEvent(new Event("offline")); }); }
 
 beforeEach(() => {

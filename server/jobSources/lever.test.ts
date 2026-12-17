@@ -192,7 +192,8 @@ describe("lever job payload parsing (fixtures from real Lever boards)", () => {
     expect(jobs[0].locations).toEqual(["New York", "London, UK"]);
     expect(jobs[0].workMode).toBe("hybrid");
     expect(jobs[0].department).toBe("Deployment");
-    expect(jobs[0].applyUrl).toBe("https://jobs.lever.co/palantir/lever-123/apply");
+    // Issue #3054 (D-562): the title opens the hosted posting page with the full description, not the /apply form.
+    expect(jobs[0].applyUrl).toBe("https://jobs.lever.co/palantir/lever-123");
     expect(jobs[0].snippet).toBe("Palantir is growing. Deploy mission-critical solutions.");
     expect(jobs[0].publishedAt).toBe(new Date(1729000000000).toISOString());
     // JOBS-search-scale: the posting's own commitment fills employment type; stored-only columns are not part

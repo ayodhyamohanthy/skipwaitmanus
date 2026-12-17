@@ -19,8 +19,8 @@ const connection = (firstName: string, lastName: string, employer: string, profi
 });
 
 describe("WARM_SOURCES_ENABLED and labels", () => {
-  it("ships off and names each source by the list the seeker chose, never a relationship", () => {
-    expect(WARM_SOURCES_ENABLED).toBe(false);
+  it("is released and names each source by the list the seeker chose, never a relationship", () => {
+    expect(WARM_SOURCES_ENABLED).toBe(true);
     expect(WARM_SOURCE_IDS).toEqual(["linkedin", "college", "past_employer"]);
     expect(WARM_SOURCE_LABELS).toEqual({
       linkedin: "LinkedIn connection",

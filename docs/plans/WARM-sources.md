@@ -1,6 +1,6 @@
 # Packet WARM-sources: college and past-employer matches beside LinkedIn connections, on-device (D-553, D-566)
 
-> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-019, D-087, D-090, D-414, D-426, D-453, D-475, D-477, D-497, D-547, D-553, D-566) first. Builds dark behind `WARM_SOURCES_ENABLED = false`; `WARM-sources-release` flips it on after its own proof.
+> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-019, D-087, D-090, D-414, D-426, D-453, D-475, D-477, D-497, D-547, D-553, D-566) first. Released by `WARM-sources-release`: `WARM_SOURCES_ENABLED = true` (`false` is the rollback).
 
 ## 1. Human moment & 10/10 precheck (D-437, D-442, D-454)
 
@@ -91,3 +91,4 @@ Stop and `--report blocked "WARM-sources: ..."` if a rule conflict appears (pric
 
 - Packet written for `WARM-sources` (architect, 2026-12-18, branch `agent/architect/warm-sources`): build row `WARM-sources` set to `todo` with this packet and `syncedTo: D-566`; retained release row `WARM-sources-release` added (`WARM_SOURCES_ENABLED = false` until its proof). No runtime code changed.
 - WARM-sources: built — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch `agent/queue/warm-sources` — `shared/warmSources.ts` + tests (`WARM_SOURCES_ENABLED = false`, source ids/labels, bounded all-or-nothing people-list CSV parser for college and past-employer lists, normalized-URL-only cross-source merge with waiting-first company order and own-employer exclusion), `client/src/pages/goal/warm-paths/GoalWarmPaths.tsx` + `warmSources.test.tsx` (two consent-gated inputs, format note, per-source state, merged source-labelled results, Clear and unmount drop all three, loading/error/offline/signed-out states; existing LinkedIn flow unchanged while off), `GOAL_UI_COVERAGE.md` and `GOAL_UI_MIGRATION.md` lines. Required CI, 320/390/1280 captures and the live check remain with the release row.
+- WARM-sources-release: released — DeepSeek V4.1 Flash 1214 · 64b9 — 2026-12-18 — branch `agent/queue/warm-sources-release` — `WARM_SOURCES_ENABLED = true` in `shared/warmSources.ts` (`false` is the rollback). Chromium zero-network-leak proof for each source and combined at 1280/390/320, 0 overflow, 0 console errors and 0 axe WCAG 2.2 AA findings in `design/goal-ui/captures/warm-sources/`; focused tests and required CI pass; live check on web `127a2977` (includes `60e314fa`): `/warm-paths` at 1280 and 390 shows the three controls after consent with 0 page errors (only the known One Tap FedCM lines); the 24 h Sentry watch follows as monitoring (D-497).

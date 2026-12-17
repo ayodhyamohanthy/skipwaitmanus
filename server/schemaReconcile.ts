@@ -1367,6 +1367,10 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "resumeUploadSessions", column: "permanentStorageKey", definition: "VARCHAR(1024) NULL" },
   { table: "referralAttachments", column: "uploadSessionId", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "idempotencyKey", definition: "VARCHAR(64) NULL" },
+  // 0167 (FIRSTVISIT-packet-contact): accepted-view-only seeker contact fields, nullable.
+  { table: "referralRequests", column: "contactEmail", definition: "VARCHAR(320) NULL" },
+  { table: "referralRequests", column: "contactPhone", definition: "VARCHAR(40) NULL" },
+  { table: "referralRequests", column: "contactLinkedIn", definition: "VARCHAR(500) NULL" },
   { table: "referralRequests", column: "requestFingerprint", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "debitTransactionId", definition: "INT NULL" },
   { table: "tokenTransactions", column: "source", definition: "VARCHAR(40) NULL" },

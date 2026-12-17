@@ -71,7 +71,10 @@ function stubCatalog(body: CompanyJobsResponse = catalog, onJobs?: (url: URL) =>
     if (path === "/api/companies/example-works") return response({ company });
     throw new Error(`Unexpected request ${path}`);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // WARM-first-routing's circle coverage reads /api/circles on the company page while Referral Circles is on
+  // (D-553). It is not a catalog read: answer it "not found" (no circles) outside the counted catalog mock.
+  vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+    String(input) === "/api/circles" ? Promise.resolve(new Response(null, { status: 404 })) : fetchMock(input));
   return fetchMock;
 }
 function mount(ui: React.ReactElement) {
@@ -199,7 +202,7 @@ describe("Careers jobs browsing", () => {
     fireEvent.click(screen.getByRole("button", { name: "Try loading more again" }));
     await screen.findByRole("heading", { name: secondJob.title });
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
-    expect(fetchMock.mock.calls.filter(([input]) => !String(input).includes("cursor="))).toHaveLength(1);
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("/jobs") && !String(input).includes("cursor="))).toHaveLength(1);
   });
 
   it("filters title and team locally, counts matches, and uses the page action wording", async () => {
@@ -284,7 +287,8 @@ describe("Company presence is independent of careers inventory", () => {
     expect(screen.queryByText("Verified referrers have joined")).toBeNull();
     expect(screen.queryByRole("button", { name: "Copy company link" })).toBeNull();
     expect(listedTitles()).toEqual([job.title, secondJob.title]);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // WALL-job-marker (D-568): the same mount also reads the company's public posts (one read); the jobs read stays one.
+    expect(fetchMock.mock.calls.filter(([input]) => String(input).includes("/jobs"))).toHaveLength(1);
   });
 
   it("does not treat false routing availability as evidence of no referrers", async () => {
@@ -494,5 +498,49 @@ describe("Meanwhile company-door integration", () => {
     view.rerender(<CompanyJobs company={{ ...company, referrerPresence: "present" }} onPickJob={pick} />);
     expect(screen.queryByRole("link", { name: "Juniper Systems" })).toBeNull();
     expect(screen.getByRole("heading", { name: job.title })).toBeTruthy();
+  });
+});
+
+
+describe("WALL-job-marker (D-568)", () => {
+  const markerPost = (over: Record<string, unknown> = {}) => ({
+    id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Platform Engineer",
+    targetRoleUrl: job.applyUrl, location: "Remote", compensation: null,
+    walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-17T09:00:00.000Z", expiresAt: "2027-01-16T09:00:00.000Z",
+    poster: { kind: "anonymous" }, ...over,
+  });
+  const stub = (posts: ReturnType<typeof markerPost>[]) => {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
+      const path = String(input);
+      if (path.includes("/jobs")) return response(catalog);
+      if (path.endsWith("/opportunities")) return response({ opportunities: posts });
+      if (path === "/api/companies/example-works") return response({ company });
+      return new Response(null, { status: 404 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  };
+
+  it("shows the plain sentence for a job with a live post and hands that post to the ask (first look, rules)", async () => {
+    const pick = vi.fn();
+    stub([markerPost()]);
+    renderJobs({ onPickJob: pick });
+    await screen.findByRole("heading", { name: job.title });
+    await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
+    expect(screen.getAllByTestId("wall-job-marker")).toHaveLength(1);
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    expect(pick).toHaveBeenCalledExactlyOnceWith(job, expect.objectContaining({ id: 91, targetRoleUrl: job.applyUrl }));
+  });
+
+  it("shows no marker when the matching post is expired or belongs to another role", async () => {
+    const fetchMock = stub([
+      markerPost({ id: 92, expiresAt: "2026-12-01T09:00:00.000Z" }),
+      markerPost({ id: 93, targetRoleUrl: "https://careers.example.com/jobs/another-role" }),
+    ]);
+    renderJobs();
+    await screen.findByRole("heading", { name: job.title });
+    await waitFor(() => expect(fetchMock.mock.calls.some(([input]) => String(input).endsWith("/opportunities"))).toBe(true));
+    await act(async () => { await new Promise(resolve => setTimeout(resolve, 20)); });
+    expect(screen.queryByTestId("wall-job-marker")).toBeNull();
   });
 });

@@ -96,6 +96,7 @@ function stub(search: (q: string, params?: URLSearchParams) => SearchAnswer | Pr
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
     const path = String(input);
     if (path === "/api/companies") { const answer = await directory(); return json(answer.status, answer.body); }
+    if (path === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (path.startsWith("/api/companies/search?")) {
       const q = new URL(path, "http://x").searchParams.get("q") ?? "";
       const answer = await search(q);
