@@ -352,6 +352,10 @@ export const profiles = mysqlTable("profiles", {
   company: varchar("company", { length: 160 }),
   workEmailDomain: varchar("workEmailDomain", { length: 255 }),
   workEmailVerifiedAt: timestamp("workEmailVerifiedAt"),
+  // D-494/D-529: day-25 one-click confirm email last sent (at most one per person per day).
+  workEmailConfirmSentAt: timestamp("workEmailConfirmSentAt"),
+  // D-494: a hard-bounced or suppressed work address counts as stale at once; a new code clears it.
+  workEmailBouncedAt: timestamp("workEmailBouncedAt"),
   currentTitle: varchar("currentTitle", { length: 160 }),
   resumeUrl: varchar("resumeUrl", { length: 1024 }),
   skills: text("skills"),
@@ -558,6 +562,24 @@ export const companyJobSources = mysqlTable("companyJobSources", {
  */
 export const CATALOG_JOB_TEXT_LIMITS = { externalId: 190, title: 300, rawLocation: 300, department: 200, applyUrl: 2048 } as const;
 
+// JOBS-search-scale-migration (0155): the search mirror keeps the migrated ASCII token columns explicit.
+// Drizzle 0.45.2 cannot express MySQL FULLTEXT with its index builder, so the title FULLTEXT index is
+// exported as explicit metadata below and validated by server/schemaReconcile; it is never replaced by a
+// BTREE index under the same name or an invalid `.using("fulltext")`.
+const catalogJobEmploymentType = customType<{ data: "full_time" | "part_time" | "contract" | "temporary" | "internship" | "unknown"; driverData: string }>({
+  dataType: () => "ENUM('full_time','part_time','contract','temporary','internship','unknown') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const catalogJobSalaryPeriod = customType<{ data: "year" | "month" | "day" | "hour"; driverData: string }>({
+  dataType: () => "ENUM('year','month','day','hour') CHARACTER SET ascii COLLATE ascii_bin",
+});
+const catalogJobAsciiChar = customType<{ data: string; driverData: string; config: { length: 3 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const CATALOG_JOB_TITLE_FULLTEXT_INDEX = {
+  table: "catalogJobs", name: "catalog_jobs_title_fulltext", type: "FULLTEXT", columns: ["title"], nonUnique: true, visible: true,
+} as const;
+
 export const catalogJobs = mysqlTable("catalogJobs", {
   id: int("id").autoincrement().primaryKey(),
   companyId: int("companyId").notNull().references(() => companies.id, { onDelete: "cascade" }),
@@ -578,7 +600,14 @@ export const catalogJobs = mysqlTable("catalogJobs", {
   firstSeenAt: timestamp("firstSeenAt").defaultNow().notNull(),
   lastSeenAt: timestamp("lastSeenAt").defaultNow().notNull(),
   closedAt: timestamp("closedAt"),
-}, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level)]);
+  // JOBS-search-scale-migration 0155: nullable, no default; legacy rows stay NULL.
+  employmentType: catalogJobEmploymentType("employmentType"),
+  salaryMin: int("salaryMin"),
+  salaryMax: int("salaryMax"),
+  salaryCurrency: catalogJobAsciiChar("salaryCurrency", { length: 3 }),
+  salaryPeriod: catalogJobSalaryPeriod("salaryPeriod"),
+  dedupeKey: catalogJobAsciiChar("dedupeKey", { length: 64 }),
+}, table => [uniqueIndex("catalog_jobs_source_external_unique").on(table.sourceId, table.externalId), index("catalog_jobs_company_closed_idx").on(table.companyId, table.closedAt), index("catalog_jobs_company_level_idx").on(table.companyId, table.level), index("catalog_jobs_dedupe_idx").on(table.dedupeKey)]);
 
 // SEO-company-migration 0133: durable, public-only company snapshot inventory.
 // The aggregate-free payload is parsed by server/companySeoSnapshot; refreshGeneration
@@ -913,7 +942,8 @@ export const assistantApprovals = mysqlTable("assistantApprovals", {
   id: int("id").autoincrement().primaryKey(),
   userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
   connectionId: int("connectionId").references(() => assistantConnections.id, { onDelete: "set null" }),
-  kind: mysqlEnum("kind", ["ask_send", "credit_spend"]).notNull(),
+  // AGENT-PAY-migration (0158, D-443/D-475): checkout_prepare appends at the end of the enum.
+  kind: mysqlEnum("kind", ["ask_send", "credit_spend", "checkout_prepare"]).notNull(),
   status: mysqlEnum("status", ["pending", "approved", "declined", "expired"]).default("pending").notNull(),
   provider: varchar("provider", { length: 80 }).notNull(),
   companyDomain: varchar("companyDomain", { length: 255 }),
@@ -1156,6 +1186,61 @@ export const referralRequests = mysqlTable("referralRequests", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [index("referral_requests_referrer_idx").on(table.referrerId), index("referral_requests_seeker_idx").on(table.jobSeekerId), index("referral_requests_status_idx").on(table.status), index("referral_requests_saved_idx").on(table.savedAt), index("referral_requests_coverage_queue_idx").on(table.waitingForCoverage, table.coverageQueuedAt), index("referral_requests_first_look_idx").on(table.firstLookUntil), index("referral_requests_coverage_held_idx").on(table.coverageHeldAt), uniqueIndex("referral_requests_seeker_idempotency_unique").on(table.jobSeekerId, table.idempotencyKey), uniqueIndex("referral_requests_opportunity_seeker_unique").on(table.opportunityId, table.jobSeekerId)]);
 
+// SHARE-storage (0134, 0160): hash-only revocable generations, canonical-person quota lock rows,
+// and the D-507 publication receipt bound one-to-one to its link. Readiness checks the exact
+// migrated contract; runtime reconciliation never creates or alters it.
+const requestShareAscii = customType<{ data: string; driverData: string; config: { kind: "char" | "varchar"; length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ kind, length }) => `${kind}(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const requestShareQuotas = mysqlTable("requestShareQuotas", {
+  canonicalPersonId: int("canonicalPersonId").notNull().primaryKey(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "requestShareQuotas_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareQuotas_person_ck", sql`canonicalPersonId > 0`),
+]);
+
+export const requestShareLinks = mysqlTable("requestShareLinks", {
+  id: int("id", { unsigned: true }).notNull().autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  operationId: requestShareAscii("operationId", { kind: "char", length: 36 }).notNull(),
+  tokenHash: requestShareAscii("tokenHash", { kind: "char", length: 64 }).notNull(),
+  activeRequestKey: requestShareAscii("activeRequestKey", { kind: "varchar", length: 64 }),
+  state: mysqlEnum("state", ["active", "revoked", "expired"]).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("requestShareLinks_tokenHash_uq").on(table.tokenHash),
+  uniqueIndex("requestShareLinks_activeRequest_uq").on(table.activeRequestKey),
+  uniqueIndex("requestShareLinks_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("requestShareLinks_person_created_idx").on(table.canonicalPersonId, table.createdAt, table.id),
+  index("requestShareLinks_request_idx").on(table.requestId, table.id),
+  index("requestShareLinks_expiry_idx").on(table.state, table.expiresAt, table.id),
+  foreignKey({ name: "requestShareLinks_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "requestShareLinks_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestShareLinks_ids_ck", sql`requestId > 0 AND canonicalPersonId > 0`),
+  check("requestShareLinks_expiry_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 7 DAY)`),
+  check("requestShareLinks_lifecycle_ck", sql`(state = 'active' AND activeRequestKey IS NOT NULL
+      AND activeRequestKey = CONCAT('share:', requestId) AND revokedAt IS NULL)
+    OR (state = 'revoked' AND activeRequestKey IS NULL
+      AND revokedAt IS NOT NULL AND revokedAt >= createdAt)
+    OR (state = 'expired' AND activeRequestKey IS NULL AND revokedAt IS NULL)`),
+]);
+
+export const requestSharePublications = mysqlTable("requestSharePublications", {
+  linkId: int("linkId", { unsigned: true }).notNull().primaryKey(),
+  companyId: int("companyId").notNull(),
+  publicationDigest: requestShareAscii("publicationDigest", { kind: "char", length: 64 }).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  foreignKey({ name: "requestSharePublications_link_fk", columns: [table.linkId], foreignColumns: [requestShareLinks.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("requestSharePublications_ids_ck", sql`companyId > 0`),
+  check("requestSharePublications_digest_ck", sql`CHAR_LENGTH(publicationDigest) = 64`),
+]);
+
 export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull(),
@@ -1173,6 +1258,42 @@ export const referralTransitionEvents = mysqlTable("referralTransitionEvents", {
   vouchBasis: varchar("vouchBasis", { length: 32 }),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
 }, table => [ foreignKey({ name: "referralTransitionEvents_referralRequestId_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),uniqueIndex("referral_transition_operation_unique").on(table.referralRequestId, table.operationKey), uniqueIndex("referral_transition_revision_unique").on(table.referralRequestId, table.resultingRevision)]);
+
+// OUTCOME-storage (0145, D-426): append-only private participant reports. Exact
+// migration schema; no runtime DDL. ASCII binary identifiers, app UTC time,
+// consent defaults false and checks mirror the locked DDL blueprint.
+const referralOutcomeAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
+  id: int("id").autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  acceptEventId: int("acceptEventId").notNull(),
+  reporterPersonId: int("reporterPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  reporterRole: mysqlEnum("reporterRole", ["seeker", "referrer"]).notNull(),
+  operationId: referralOutcomeAsciiChar("operationId", { length: 36 }).notNull(),
+  bodyHash: referralOutcomeAsciiChar("bodyHash", { length: 64 }).notNull(),
+  revision: int("revision").notNull(),
+  value: mysqlEnum("value", ["referred", "interview", "offer", "hired", "no_news"]),
+  shareWithPartner: boolean("shareWithPartner").default(false).notNull(),
+  includeInCompanyCounts: boolean("includeInCompanyCounts").default(false).notNull(),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("outcome_operation_uq").on(table.reporterPersonId, table.operationId),
+  uniqueIndex("outcome_revision_uq").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.revision),
+  index("outcome_latest_idx").on(table.requestId, table.acceptEventId, table.reporterPersonId, table.id),
+  index("outcome_accept_idx").on(table.acceptEventId),
+  index("outcome_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "outcome_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_accept_fk", columns: [table.acceptEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_person_fk", columns: [table.reporterPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("cascade"),
+  foreignKey({ name: "outcome_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("cascade"),
+  check("outcome_revision_ck", sql`revision > 0`),
+  check("outcome_flags_ck", sql`shareWithPartner IN (0,1) AND includeInCompanyCounts IN (0,1)`),
+  check("outcome_removal_ck", sql`value IS NOT NULL OR (shareWithPartner = 0 AND includeInCompanyCounts = 0)`),
+  check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
+]);
 
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),
@@ -1943,7 +2064,80 @@ export const seekerAgentGrants = mysqlTable("seekerAgentGrants", {
   lastUsedAt: timestamp("lastUsedAt"),
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  // AGENT-PAY-migration (0158, D-443/D-475): payment settings and the lifetime
+  // paid-referral counter. All default off; the counter never resets on settings,
+  // pause or revoke.
+  paymentScopes: json("paymentScopes"),
+  allowPaidBalanceSpend: boolean("allowPaidBalanceSpend").default(false).notNull(),
+  maxReferralsPerGrant: int("maxReferralsPerGrant").default(0).notNull(),
+  paidReferralsSpent: int("paidReferralsSpent").default(0).notNull(),
+  allowedBands: json("allowedBands"),
+  allowedPlanIds: json("allowedPlanIds"),
 }, table => [uniqueIndex("seeker_agent_grants_key_hash_unique").on(table.keyHash), index("seeker_agent_grants_user_idx").on(table.userId)]);
+
+// AGENT-PAY-migration (0158, D-443/D-475): one durable hosted-checkout proposal
+// per user/grant/idempotency key, one per approval and one per provider intent.
+const agentPayAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const agentCheckoutProposals = mysqlTable("agentCheckoutProposals", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  grantId: int("grantId").notNull().references(() => seekerAgentGrants.id, { onDelete: "cascade" }),
+  idempotencyKey: agentPayAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  bodyHash: agentPayAsciiChar("bodyHash", { length: 64 }).notNull(),
+  approvalId: int("approvalId").notNull().references(() => assistantApprovals.id, { onDelete: "cascade" }),
+  site: mysqlEnum("site", ["test", "live"]).notNull(),
+  kind: mysqlEnum("kind", ["plan", "referral"]).notNull(),
+  planId: mysqlEnum("planId", ["early_to_mid", "mid_to_senior", "senior_to_executive"]),
+  billingRoute: mysqlEnum("billingRoute", ["IN", "INTL"]).notNull(),
+  currency: mysqlEnum("currency", ["INR", "USD"]).notNull(),
+  expectedTotal: int("expectedTotal", { unsigned: true }).notNull(),
+  checkoutIntentId: varchar("checkoutIntentId", { length: 96 }).notNull(),
+  hostedPageId: varchar("hostedPageId", { length: 128 }),
+  checkoutUrl: varchar("checkoutUrl", { length: 2048 }),
+  status: mysqlEnum("status", ["creating", "awaiting_human_checkout", "failed"]).default("creating").notNull(),
+  failureReason: varchar("failureReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  uniqueIndex("agent_checkout_proposals_user_grant_key_unique").on(table.userId, table.grantId, table.idempotencyKey),
+  uniqueIndex("agent_checkout_proposals_approval_unique").on(table.approvalId),
+  uniqueIndex("agent_checkout_proposals_intent_unique").on(table.site, table.checkoutIntentId),
+  index("agent_checkout_proposals_user_idx").on(table.userId, table.createdAt),
+  index("agent_checkout_proposals_grant_idx").on(table.grantId),
+  check("agent_checkout_proposals_total_ck", sql`${table.expectedTotal} > 0`),
+  check("agent_checkout_proposals_page_ck", sql`(${table.hostedPageId} IS NULL) = (${table.checkoutUrl} IS NULL)`),
+  check("agent_checkout_proposals_plan_ck", sql`${table.kind} <> 'plan' OR ${table.planId} IS NOT NULL`),
+]);
+
+// AGENT-PAY-migration (0158, D-443/D-475): one durable paid-referral spend
+// admission per user/grant/idempotency key, retaining the exact accepted cost.
+export const agentReferralSpends = mysqlTable("agentReferralSpends", {
+  id: int("id").autoincrement().primaryKey(),
+  userId: int("userId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  grantId: int("grantId").notNull().references(() => seekerAgentGrants.id, { onDelete: "cascade" }),
+  draftId: int("draftId").notNull(),
+  idempotencyKey: agentPayAsciiChar("idempotencyKey", { length: 36 }).notNull(),
+  bodyHash: agentPayAsciiChar("bodyHash", { length: 64 }).notNull(),
+  acceptedCost: json("acceptedCost").notNull(),
+  band: mysqlEnum("band", ["early", "mid", "senior", "executive"]).notNull(),
+  units: tinyint("units", { unsigned: true }).notNull(),
+  status: mysqlEnum("status", ["admitted", "executed", "failed"]).default("admitted").notNull(),
+  approvalId: int("approvalId").references(() => assistantApprovals.id, { onDelete: "set null" }),
+  requestId: int("requestId"),
+  failureReason: varchar("failureReason", { length: 255 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+}, table => [
+  uniqueIndex("agent_referral_spends_user_grant_key_unique").on(table.userId, table.grantId, table.idempotencyKey),
+  index("agent_referral_spends_grant_idx").on(table.grantId, table.createdAt),
+  index("agent_referral_spends_user_idx").on(table.userId, table.createdAt),
+  index("agent_referral_spends_approval_idx").on(table.approvalId),
+  check("agent_referral_spends_units_ck", sql`${table.units} IN (0, 1)`),
+  check("agent_referral_spends_json_ck", sql`JSON_TYPE(${table.acceptedCost}) = 'OBJECT'`),
+]);
 
 // Pause-all (D-141): one row per seeker; pausedAt set means every agent of
 // theirs is refused until resumed.

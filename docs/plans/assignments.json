@@ -950,7 +950,7 @@
       "lane": "auth-device-auto-prompt-release",
       "branch": "agent/queue/auth-device-auto-prompt-release",
       "status": "todo",
-      "syncedTo": "D-525",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUTH-device-auto-prompt",
         "AUTH-passkey-first"
@@ -958,7 +958,17 @@
       "owns": [
         "shared/deviceAutoPrompt.ts",
         "wrangler.jsonc",
-        "docs/plans/AUTH-device-auto-prompt.md"
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "shared/deviceAutoPrompt.test.ts",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "server/configContract.test.ts",
+        "e2e/mobile-v2-release.e2e.ts",
+        "e2e/mobile-app-shell-release.e2e.ts",
+        "e2e/mobile-install-release.e2e.ts",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "server/_core/workosAuth.ts",
+        "server/_core/googleOneTapRoutes.test.ts"
       ],
       "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
@@ -1111,7 +1121,7 @@
       "tier": 2,
       "lane": "search-careers-site-release",
       "branch": "agent/queue/search-careers-site-release-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-523",
       "dependsOn": [
         "SEARCH-careers-site-detect"
@@ -1286,7 +1296,7 @@
       "tier": 2,
       "lane": "jobs-neutrinos-board",
       "branch": "agent/queue/jobs-neutrinos-fallback-acceptance-20261211",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-512",
       "dependsOn": [
         "SEARCH-careers-site-release"
@@ -2012,7 +2022,7 @@
       "tier": 1,
       "lane": "auth-password-everyone",
       "branch": "agent/queue/auth-password-everyone-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-529",
       "dependsOn": [],
       "owns": [
@@ -2121,7 +2131,7 @@
       "tier": 1,
       "lane": "auth-device-referrer",
       "branch": "agent/queue/device-signin-referrer-passkeys-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-495",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
@@ -2558,7 +2568,7 @@
       "lane": "audit-chat-money-guard-release",
       "branch": "agent/queue/audit-chat-money-guard-release",
       "status": "todo",
-      "syncedTo": "D-530",
+      "syncedTo": "D-538",
       "dependsOn": [
         "AUDIT-chat-money-guard"
       ],
@@ -2639,8 +2649,8 @@
       "tier": 2,
       "lane": "audit-message-builder",
       "branch": "agent/queue/audit-message-builder",
-      "status": "todo",
-      "syncedTo": "D-490",
+      "status": "owner",
+      "syncedTo": "D-533",
       "dependsOn": [],
       "owns": [
         "client/src/App.tsx",
@@ -2653,7 +2663,7 @@
         "scripts/prerender-public-pages.tsx",
         "docs/plans/GAPS-dec9.md"
       ],
-      "note": "Packet B11. Reproduce first, then fix.",
+      "note": "Packet B11 evidence gate (Dec 16 2026): both guides are live since Dec 7 2026 but no session can read search performance — no Search Console credential or reader in the repo or secrets, live HTML carries the unsubstituted VITE_ANALYTICS_ENDPOINT placeholder, VITE_CLARITY_PROJECT_ID is absent from repository secrets (AUDIT-analytics-consent), and no server page-view counter exists. The numbers are only in the owner's Search Console dashboard (D-434 (3)). Parked at owner: the owner pastes 28-day Search Console impressions/clicks for /referral-request-message-template and /linkedin-referral-message-examples once; visitors -> todo and build B11 as specified, none -> close as not needed. No code built.",
       "epic": "GAPS-dec9"
     },
     {
@@ -3244,8 +3254,8 @@
       "tier": 2,
       "lane": "qa-final-privacy",
       "branch": "agent/queue/qa-final-privacy",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-534",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
@@ -3253,7 +3263,54 @@
         "scripts/liveQaPrivacy.mjs",
         "scripts/liveQaPrivacy.test.ts"
       ],
-      "note": "D-481, packet §2.1. Never complete erasure on a demo account; no money.",
+      "note": "D-481, packet §2.1. D-534 (Dec 16 2026): built the manual-only privacy Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-privacy.mjs, scripts/liveQaPrivacy.mjs and scripts/liveQaPrivacy.test.ts. As the demo seeker at 1280 and 390 it requests or reuses the personal-data export, waits for the hourly sweep, downloads and validates the ZIP (exact sections, account identity, ownership fields, no foreign emails or sensitive fields, unauthenticated download refused). It never completes erasure: the account-deletion confirm/received UI is verified, and a deletion request is submitted only when a signed-in administrator can decline it. Two missing prerequisites found outside owns are registered by D-534: PRIVACY-erasure-decline (the review route cannot decline, 409) and QA-admin-demo-access (no production admin QA credential). Never complete erasure on a demo account; no money.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "PRIVACY-erasure-decline",
+      "title": "Administrators can decline an account-deletion request: audited status, cleared active key, admin control and tests (D-436, D-534)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-decline.md",
+      "tier": 1,
+      "lane": "privacy-erasure-decline",
+      "branch": "agent/queue/privacy-erasure-decline",
+      "status": "done",
+      "syncedTo": "D-534",
+      "dependsOn": [],
+      "owns": [
+        "server/privateReferralRoutes.ts",
+        "server/db.ts",
+        "shared/privacyErasure.ts",
+        "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+        "client/src/pages/goal/admin-people/adminPeopleData.ts",
+        "client/src/pages/goal/admin-people/adminPrivacyRequests.goal.test.tsx",
+        "server/privacyRoutes.test.ts",
+        "docs/plans/PRIVACY-erasure-decline.md"
+      ],
+      "note": "D-534, packet §1. Failing test first: POST /api/admin/privacy-requests/7/review as admin with { status: \"declined\", resolution } currently answers 409 and must answer 200 with status declined; reviewPrivacyRequest sets status declined, clears activeKey, stamps reviewedByUserId/reviewedAt, stores the resolution note, refuses terminal requests with 409 and leaves identity/credits/documents untouched; route audit admin.privacy_request_reviewed metadata status declined; goal /admin/privacy-requests gains a deliberate Decline request action with note, loading/error and server re-read. No migration (status/resolution columns exist). ERASURE_COMPLETION_ENABLED stays false; never completes erasure; no price, legal, login or identity change.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "QA-admin-demo-access",
+      "title": "Live QA can act as the administrator demo on production: scoped owner-approved admin QA credential and REVIEWER_ALLOW_ADMIN release path (D-393, D-534)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PRIVACY-erasure-decline.md",
+      "tier": 1,
+      "lane": "qa-admin-demo-access",
+      "branch": "agent/queue/qa-admin-demo-access",
+      "status": "owner",
+      "syncedTo": "D-534",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/reviewer-qa-passwords.yml",
+        ".github/workflows/deploy-api.yml",
+        ".github/workflows/live-qa.yml",
+        "scripts/build-deploy-secrets.mjs",
+        "server/configContract.test.ts",
+        "server/_core/reviewerLogin.test.ts",
+        "docs/plans/PRIVACY-erasure-decline.md"
+      ],
+      "note": "D-534, packet §2. Owner decision and secret provisioning (D-434 reserved): the admin demo admin@reviewer.skipwait.me exists only with REVIEWER_ALLOW_ADMIN=true plus REVIEWER_ADMIN_PASSWORD_HASH; neither is provisioned in production, and no REVIEWER_ADMIN_PASSWORD repository secret or reset path exists. Choose option 1 (approve a production admin QA account limited to the fixed reviewer identity: add REVIEWER_ADMIN_PASSWORD, derive its hash in the protected reset path and enable the reviewed flag) or option 2 (rule an admin decline is done manually by the founder/administrator during Live QA). Failing tests/acceptance: config-contract and reviewerLogin tests prove the gated admin demo still refuses without the flag/hash, the reset derives it, the plaintext never reaches the Worker/container/logs, and the signed-in admin demo alone reaches /api/admin/privacy-requests; then the Live QA privacy mode completes the admin decline at 1280 and 390 once PRIVACY-erasure-decline lands. No owner role, login, founder protection or identity rule changes; no agent enables the admin demo in production.",
       "epic": "FINAL-open-all"
     },
     {
@@ -3264,16 +3321,47 @@
       "tier": 2,
       "lane": "qa-final-safety",
       "branch": "agent/queue/qa-final-safety",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-535",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
         "scripts/live-qa-safety.mjs",
         "scripts/liveQaSafety.mjs",
-        "scripts/liveQaSafety.test.ts"
+        "scripts/liveQaSafety.test.ts",
+        ".env.example",
+        "server/configContract.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/FINAL-open-all.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-481, packet §2.2. A defect outside owns gets its own row with a failing test (D-200).",
+      "note": "D-481, packet §2.2. D-535 (Dec 16 2026): built the manual-dispatch safety Live QA mode: demo seeker QA-marked report at /report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request (P0-block-delivery), QA-named company suggestion idempotent at 1280/390, redacted captures; 20 focused tests. Administrator dismiss/reject requires the optional REVIEWER_ADMIN_PASSWORD admin demo and fails closed without it; QA-admin-demo-access owns the missing production admin QA credential. D-535 registered SAFETY-sandbox-admin-exclusion (Tier 1, failing-test-first) for sandbox rows counting in admin totals/demand votes; the mode reports sandbox_suggestion_counted_in_demand until it lands. Exact-head required CI, a live dispatch and canonical proof remain unverified.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "SAFETY-sandbox-admin-exclusion",
+      "title": "Exclude sandbox reports and company suggestions from admin totals and demand votes while keeping them reviewable (D-535, D-393)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SAFETY-sandbox-admin-exclusion.md",
+      "tier": 1,
+      "lane": "safety-sandbox-admin-exclusion",
+      "branch": "agent/queue/safety-sandbox-admin-exclusion",
+      "status": "todo",
+      "syncedTo": "D-535",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/safetyRoutes.ts",
+        "server/safetyRoutes.test.ts",
+        "server/db.sandboxExclusion.test.ts",
+        "client/src/components/admin/adminApi.ts",
+        "client/src/pages/goal/admin/GoalAdminOverview.tsx",
+        "client/src/pages/goal/admin/GoalAdminReview.tsx",
+        "client/src/pages/goal/admin/admin.goal.test.tsx",
+        "docs/plans/SAFETY-sandbox-admin-exclusion.md"
+      ],
+      "note": "D-535, packet §2. Failing test first: listCompanySuggestionsAdmin/countCompanyDemand stops counting the fixed demo seeker's company suggestion in votes (sandbox-only QA company votes 0; sandbox + real seeker votes 1), admin report/suggestion rows expose a server-derived sandbox: true marker (listSafetyReportsAdmin/listCompanySuggestionsAdmin still include sandbox rows so QA-final-safety can dismiss/reject them), and GoalAdminOverview excludes sandbox rows from waiting/urgent counts and oldest-open-case while GoalAdminReview still lists them with a plain QA/sandbox marker. Public demand keeps excluding sandbox requests. No switch, migration, schema, money, legal, login, identity or owner change.",
       "epic": "FINAL-open-all"
     },
     {
@@ -3284,8 +3372,8 @@
       "tier": 2,
       "lane": "qa-final-employer",
       "branch": "agent/queue/qa-final-employer",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-536",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
@@ -3293,7 +3381,35 @@
         "scripts/liveQaEmployer.mjs",
         "scripts/liveQaEmployer.test.ts"
       ],
-      "note": "D-481, packet §2.3. View only on billing: no checkout or payment (D-065).",
+      "note": "D-481, packet §2.3. D-536 (Dec 16 2026): built the manual-only employer Live QA mode in .github/workflows/live-qa.yml, scripts/live-qa-employer.mjs, scripts/liveQaEmployer.mjs and scripts/liveQaEmployer.test.ts. The fixed demo employer opens /employer, /employer/talent, /employer/billing (view only: purchase and sponsor mutations are blocked at the browser boundary) and /employer/opportunities at 1280 and 390 with every shown number compared with the API; unlock is probed only when the balance cannot pay and an intro request goes only up to seeker consent. The fixed demo referrer publishes a QA-marked walk-in opening on /post-opportunity, verifies My openings, /wall and the company page when one exists, and closes it. The demo referrer's reviewer.skipwait.me domain has no listed company page, registered as EMPLOYER-opening-company-page (Tier 2, todo). No checkout, payment or sponsorship purchase.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "EMPLOYER-opening-company-page",
+      "title": "A verified employee's opening at a company domain without a listed company page gets a real public company page (/explore/:slug) with factual fields only; listed company slugs always win (D-536)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/EMPLOYER-opening-company-page.md",
+      "tier": 2,
+      "lane": "employer-opening-company-page",
+      "branch": "agent/queue/employer-opening-company-page",
+      "status": "todo",
+      "syncedTo": "D-536",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/companyDirectory.ts",
+        "server/companyDirectoryRoutes.ts",
+        "shared/companies.ts",
+        "client/src/lib/companyDirectory.ts",
+        "client/src/pages/ExploreCompany.tsx",
+        "client/src/components/opportunities/MyOpenings.tsx",
+        "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
+        "server/companyDirectoryRoutes.test.ts",
+        "server/opportunityRoutes.test.ts",
+        "client/src/pages/goal/post-opportunity/goalPostOpportunity.test.tsx",
+        "docs/plans/EMPLOYER-opening-company-page.md"
+      ],
+      "note": "D-536, packet §2. The fixed demo referrer's domain reviewer.skipwait.me is not a listed company, so publishCompanyOpportunity stores companyDomain reviewer.skipwait.me, GET /api/companies/reviewer/opportunities and /explore/reviewer answer 404, and the opening appears only on /wall while MyOpenings promises a company page. Failing test first: unlisted verified-domain openings resolve a factual minimal company page via companySlugFromDomain (name = domain, empty invented fields, existing public projection, no owner ids/emails); listed slugs always win; closed/expired or unknown slug stays 404; /explore/<slug> and MyOpenings show/link the real page. No migration, switch, price, money, legal, login or identity change.",
       "epic": "FINAL-open-all"
     },
     {
@@ -3492,7 +3608,7 @@
       "lane": "d099-bonus-release",
       "branch": "agent/queue/d099-bonus-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "D-099-bonus-pages",
         "D-099-bonus-line"
@@ -3507,7 +3623,9 @@
         "docs/plans/D-099-bonus-pages.md",
         "docs/plans/assignments.json",
         "docs/PRD.md",
-        "AGENTS.md"
+        "AGENTS.md",
+        ".github/workflows/deploy-pages.yml",
+        "wrangler.jsonc"
       ],
       "note": "D-475 (5): D-099-bonus-pages (#1594) and D-099-bonus-line (#1581) both merged with flags off. Proves D-374 (neutral sourced fact on /explore/:slug only, /bonuses stays 404, not in sitemap), sets BONUS_PAGES_ENABLED and VITE_BONUS_PAGES true, captures 1280/390 and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -3863,7 +3981,7 @@
       "tier": 1,
       "lane": "outcome-storage",
       "branch": "agent/queue/outcome-storage",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "OUTCOME-migration"
@@ -4098,8 +4216,8 @@
       "tier": 1,
       "lane": "company-claim-release",
       "branch": "agent/queue/company-claim-release",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-534",
       "dependsOn": [
         "D-048-K-kit-company-claim-signin"
       ],
@@ -4109,7 +4227,7 @@
         ".env.example",
         "docs/plans/FINAL-open-all.md"
       ],
-      "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false.",
+      "note": "D-481, packet §2.4; D-107 rules (aggregates hidden below 3, no per-person data). Rollback: set both back to false. Released 2026-12-16 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cdcf): COMPANY_CLAIM_ENABLED and VITE_COMPANY_CLAIM true, pinned in server/configContract.test.ts; local guarded-MySQL sandbox proof at 1280/390 in design/goal-ui/captures/claim-company/release-20261216/PROOF.md (flow, single-use, account binding, below-floor hiding, no per-person data, no role change); canonical live check and 24 h Sentry monitoring follow the deploy.",
       "epic": "FINAL-open-all"
     },
     {
@@ -4176,8 +4294,8 @@
       "tier": 1,
       "lane": "agent-pay-backend",
       "branch": "agent/queue/agent-pay-backend",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [
         "AGENT-PAY-contracts",
         "AGENT-PAY-migration"
@@ -4191,9 +4309,15 @@
         "server/seekerAgentRoutes.ts",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/agentSendApproval.ts",
+        "server/db.ts",
+        "shared/assistant.ts",
+        "server/assistantApprovalCost.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke."
+      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke. Built and tested locally: locked grant-budget admission, settings endpoint, checkout-intent proposals, deferred first-visibility recheck, approval-path enforcement; PR #2727; switch off until AGENT-PAY-release."
     },
     {
       "id": "AGENT-PAY-ui",
@@ -4442,7 +4566,7 @@
       "lane": "feedback-release",
       "branch": "agent/queue/feedback-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-534",
       "dependsOn": [
         "FEEDBACK-api",
         "FEEDBACK-ui",
@@ -4454,9 +4578,23 @@
         "shared/feedback.test.ts",
         "design/goal-ui/captures/feedback/**",
         "docs/plans/FEEDBACK-give-feedback.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/components/goal/goalFeedbackModal.test.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
+        "client/src/pages/goal/admin/adminFeedback.goal.test.tsx",
+        "server/feedbackStore.test.ts",
+        "server/feedbackScreenshots.test.ts",
+        "server/feedbackRoutes.test.ts",
+        "server/bandedSchemaValidation.test.ts",
+        "server/feedbackMigration.test.ts",
+        "server/groupPlanSchema.test.ts",
+        "server/openToReferralsSchema.test.ts",
+        "server/schemaReconcile.test.ts",
+        "client/src/components/goal/GoalFeedbackModal.tsx",
+        "e2e/feedback-release.e2e.ts",
+        "client/src/pages/goal/admin/AdminGoalFrame.tsx"
       ],
-      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-472. Captures of Bug Report, Feature Request, General Feedback and /admin/feedback at 1280, 390 and 320; end-to-end submission + opt-out anonymity + admin triage proof; flips GIVE_FEEDBACK_ENABLED = true; live verification and 24 h Sentry watch. Rollback: GIVE_FEEDBACK_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Release Dec 16: GIVE_FEEDBACK_ENABLED = true in shared/feedback.ts (false is the rollback); the switch pins in the owned feedback tests move to the shipped state while retaining explicit-off fail-closed coverage. client/src/components/goal/goalFeedbackModal.test.tsx, client/src/components/goal/goalMoreMenu.test.tsx, client/src/pages/goal/admin/adminFeedback.goal.test.tsx, server/feedbackStore.test.ts, server/feedbackScreenshots.test.ts and server/feedbackRoutes.test.ts join owns for those pins; the five schema-readiness fixtures mock the switch off where they isolate pre-existing schema contracts from the shipped feedback switch. Release Dec 16 (DeepSeek V4.1 Flash · a92d): GIVE_FEEDBACK_ENABLED = true (false is the rollback); e2e/feedback-release.e2e.ts proves Bug Report + Steps + screenshot receipt, Feature Request, anonymous General Feedback and admin triage on the real server and MySQL; 1280/390/320 captures and PROOF.md are in design/goal-ui/captures/feedback/; 320 overflows fixed in GoalFeedbackModal.tsx and AdminGoalFrame.tsx. Required CI, merge and post-deploy live verification remain unverified."
     },
     {
       "id": "OFFER-early-bird-contracts",
@@ -4575,7 +4713,7 @@
       "tier": 2,
       "lane": "ops-ai-model-build",
       "branch": "agent/queue/ops-ai-model-build",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-485",
       "dependsOn": [
         "OPS-ai-durable-caps"
@@ -4584,9 +4722,13 @@
         "scripts/mock-ai-provider.mjs",
         "server/aiStandIn.test.ts",
         ".env.example",
-        "docs/plans/OPS-ai-model-on.md"
+        "docs/plans/OPS-ai-model-on.md",
+        "server/_core/modelRouter.ts",
+        "server/_core/modelRouter.test.ts",
+        "server/_core/llm.ts",
+        "server/_core/llm.test.ts"
       ],
-      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'. D-485: the stand-in also refuses max_tokens and a non-default temperature (400) and can return empty content, like the real gpt-5.4-mini.",
+      "note": "D-484 (owner: \"let agents build it with some dummy keys i will replace\"). Dummy values only in tests and local runs; never in Worker secrets or wrangler.jsonc. Packet section 'Build now with a stand-in provider'. D-485: the stand-in also refuses max_tokens and a non-default temperature (400) and can return empty content, like the real gpt-5.4-mini. D-485 (3) GPT-5 request shape landed here in modelRouter.ts/llm.ts and their tests: max_completion_tokens, no temperature, lowest reasoning_effort (none for gpt-5.1+/gpt-5.4-mini, minimal for original gpt-5); empty reply = fallback. OPS-ai-model-on still verifies it with Microsoft's docs and one real call, then sets AI_MODEL.",
       "epic": "FINAL-open-all"
     },
     {
@@ -4597,8 +4739,8 @@
       "tier": 1,
       "lane": "ops-ai-model-on",
       "branch": "agent/queue/ops-ai-model-on",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-537",
       "dependsOn": [
         "OPS-ai-durable-caps",
         "OPS-ai-model-build"
@@ -4612,9 +4754,13 @@
         "docs/plans/OPS-ai-model-on.md",
         "docs/plans/assignments.json",
         "server/_core/llm.ts",
-        "server/_core/llm.test.ts"
+        "server/_core/llm.test.ts",
+        "wrangler.jsonc",
+        ".github/workflows/live-qa.yml",
+        "scripts/live-qa-ai.mjs",
+        "scripts/liveQaAi.test.ts"
       ],
-      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "AI_MODEL is empty: every AI feature returns fallback text. Owner: approve the Privacy-page line naming the provider (D-434) and set the three Worker secrets from his credit account with a budget alert. Agent: durable per-person caps (D-138), live check at 1280/390, 24 h Sentry. Rollback: unset AI_MODEL. D-483: provider is Azure OpenAI on the Microsoft credits (owner, Dec 9); Privacy line approved and live on /privacy (Dec 9); only step 3 (Azure deployment + two Worker secrets + deployment name) remains his. D-485: deployment gpt-5.4-mini; send max_completion_tokens, lowest reasoning_effort, guard temperature, empty reply = fallback; then AI_MODEL=gpt-5.4-mini once the owner's two secrets are set. Dec 9 2026: owner set both Worker secrets (AI_PROVIDER_BASE_URL, AI_PROVIDER_API_KEY) on skipwaitmanus; no owner step left, so the row is todo and starts when its dependencies land. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-485 flip: wrangler.jsonc AI_MODEL is gpt-5.4-mini; request shape verified against Microsoft Learn docs updated 2026-12-16 (max_completion_tokens, no temperature, reasoning_effort none for gpt-5.4-mini); new manual Live QA ai mode checks the demo-account helpers live (pre-flip fallback run 49847597716; post-flip run and 24 h Sentry 429 watch reported after deploy); rollback sets AI_MODEL back to empty."
     },
     {
       "row": "ROADMAP",
@@ -4803,7 +4949,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/MOBILE-app-experience.md",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -4816,7 +4962,9 @@
         "client/src/lib/deviceNative.ts",
         "client/src/lib/deviceNative.test.ts",
         "docs/plans/MOBILE-app-experience.md",
-        "design/goal-ui/captures/mobile-device-native-release/**"
+        "design/goal-ui/captures/mobile-device-native-release/**",
+        "client/public/manifest.webmanifest",
+        "client/src/pages/shareTarget.test.tsx"
       ],
       "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -4993,7 +5141,7 @@
       "tier": 1,
       "lane": "push-integration",
       "branch": "agent/queue/push-integration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-backend",
@@ -5127,7 +5275,7 @@
       "row": "ROADMAP",
       "tier": 2,
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [],
       "epic": "ROADMAP",
       "id": "MOBILE-both-prompt-release",
@@ -5153,7 +5301,9 @@
         "docs/plans/assignments.json",
         "e2e/bothRolesPromptRelease.ts",
         "e2e/both-roles-prompt-release.release.ts",
-        "e2e/bothRolesPromptRelease.config.ts"
+        "e2e/bothRolesPromptRelease.config.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Owner, Dec 3: 'pusht o production whatever is built'. Build done in MOBILE-both-prompt. Rollback: BOTH_ROLES_PROMPT = false. D-475: PR #2115 landed the dismissal repair while keeping BOTH_ROLES_PROMPT = false; moved to fresh carrier agent/queue/mobile-both-prompt-flip to capture, flip true and run the live demo journey. D-480 (2)(c): never delete request history; prove positive first-request + OTP sheet in dedicated local MySQL E2E (both-roles-prompt-release.release.ts), capture 1280/390/320 states, flip BOTH_ROLES_PROMPT = true, and verify canonical /api/account/both-roles-prompt contract + 24h Sentry. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -5816,7 +5966,7 @@
       "lane": "flywheel-colleague-invite-release",
       "branch": "agent/queue/flywheel-colleague-invite-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "FLYWHEEL-colleague-invite"
       ],
@@ -5829,7 +5979,11 @@
         "design/goal-ui/captures/colleague-invite-release/**",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx"
       ],
       "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -6000,7 +6154,7 @@
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -6022,7 +6176,13 @@
         "scripts/liveQaNetwork.test.ts",
         ".github/workflows/live-qa.yml",
         "docs/DECISIONS.md",
-        "docs/plans/DECISION-REVIEW.md"
+        "docs/plans/DECISION-REVIEW.md",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/pages/explore/meanwhileCompanies.test.tsx",
+        "docs/PRD.md",
+        "docs/SYSTEM_MAP.md",
+        "server/similarCompanies.test.ts",
+        "e2e/company-jobs.e2e.ts"
       ],
       "note": "D-200/D-434/D-456/D-475 staged execution, checked through D-478: prepare branch/PR and real-data preflight while false; assigned release builder uses existing D-200/D-434 authority for separate protected verification deployment after preflight/green exact CI; then enabled canonical signed-in/out 320/390/1280 acceptance and an actual release-specific 24 h production Sentry watch on both projects. Scoped read access verified, acceptance pending. Retain carrier/dependency; rollback MEANWHILE_ENABLED=false through normal protected gates. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -6935,9 +7095,9 @@
       "packet": "docs/plans/SEO-company-pages.md",
       "tier": 1,
       "lane": "seo-company-backend",
-      "branch": "agent/queue/seo-company-backend-runtime",
-      "status": "done",
-      "syncedTo": "D-478",
+      "branch": "agent/queue/seo-company-backend-complete",
+      "status": "todo",
+      "syncedTo": "D-537",
       "dependsOn": [
         "SEO-company-migration"
       ],
@@ -6963,9 +7123,15 @@
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
-        "server/schemaReconcile.test.ts"
+        "server/schemaReconcile.test.ts",
+        "server/companySeoDirectory.ts",
+        "server/companySeoDirectory.test.ts",
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts"
       ],
-      "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false.",
+      "note": "Preserve PR #1994 storage and PR #2176/730da63162 packet/store-e2e checkpoints. Dec 7 D-373 (6)/D-475 continuation: fresh runtime carrier; official future picker claim required. Missing: trusted-source admission, current visibility/presence/demand joins, companySeoRoutes.ts lookup/publication endpoints, public collection/cursor schema, companySeoRefresh.ts bounded refresh and app/scheduler integration. Internal listCurrent is evidence inventory, not the authoritative public feed. No published runtime carrier or renewed backend PR at audited main e03c21628; old heartbeat is history. Verified migration and existing source/privacy/money/auth/protected-CI/live gates remain; COMPANY_SEO_ENABLED=false. D-537 (Dec 17): on main c9daf3d2a server/companySeoRoutes.ts, companySeoRefresh.ts, companySeoDirectory.ts, companySeoSources.ts, companySeoService.ts and their tests are absent in main and every origin branch; no /api/company-seo/ route mount in server/_core/index.ts and no scheduler wiring, so the row keeps todo and moves from agent/queue/seo-company-backend-runtime to absent fresh carrier agent/queue/seo-company-backend-complete; everything in the packet §4.3/§5 owns list remains its output; COMPANY_SEO_ENABLED=false.",
       "epic": "ROADMAP"
     },
     {
@@ -7059,7 +7225,7 @@
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-537",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
@@ -7081,7 +7247,7 @@
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open.",
+      "note": "Retained v1 composed QA/release carrier after five file-owned children. Production migration precedes backend; shared COMPANY_SEO_ENABLED starts false. Prove JS-disabled company HTML, eligible sitemap, private-data/hidden/stale exclusions, exact role/company request flow under two minutes, 1280/390 functional captures, canonical release/seven lights and a scoped 24-hour watch. Enable only this feature after its existing request/job prerequisites work; do not claim the global D-430 bar or activate another row. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-537 (Dec 17): SEO-company-backend returns to todo on fresh carrier agent/queue/seo-company-backend-complete because its routes/refresh are absent on main; this release row waits on that runtime, switch stays false.",
       "epic": "ROADMAP"
     },
     {
@@ -7136,7 +7302,7 @@
       "tier": 1,
       "lane": "share-migration",
       "branch": "agent/queue/share-publication-migration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration"
@@ -7159,7 +7325,7 @@
       "tier": 1,
       "lane": "share-storage",
       "branch": "agent/queue/share-storage-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration",
@@ -7191,7 +7357,7 @@
       "tier": 1,
       "lane": "share-api",
       "branch": "agent/queue/share-api",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-storage"
@@ -7450,7 +7616,7 @@
       "tier": 1,
       "lane": "reasons-coach-provider-route",
       "branch": "agent/queue/reasons-coach-provider-route",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "REASONS-coach-contracts",
@@ -7705,6 +7871,29 @@
       "note": "Strict company/admin schemas, first-visibility 90-day cohort and 3-request/3-canonical-deciding-referrer floors. COMPANY_RESPONSE_TIME_ENABLED=false; no routes or activation."
     },
     {
+      "row": "ROADMAP",
+      "packet": "docs/plans/SEEKER-wait-expectation.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "SEEKER-wait-index-migration",
+      "title": "Additive migration: visibility-leading request index and action/time-leading event index for the 90-day answer-time snapshot query, with Drizzle mirrors and bounded-query proof (D-438, §10.1)",
+      "tier": 1,
+      "lane": "seeker-wait-index-migration",
+      "branch": "agent/queue/seeker-wait-index-migration",
+      "owns": [
+        "drizzle/deploy/*_company_response_time_indexes.sql",
+        "drizzle/schema.ts",
+        "server/schemaReconcile.ts",
+        "server/companyResponseTimeIndexes.test.ts",
+        "e2e/company-response-time-migration.e2e.ts",
+        "docs/plans/SEEKER-wait-expectation.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Packet §10.1 (measured 5 Dec 2026 on 27,000-row local tables: referralRequests.coverageVisibleAt and referralTransitionEvents(action, createdAt) have no usable index). Reserve the next free deploy SQL number at build (0161 unless taken across main and open branches); additive only, no backfill: visibility-leading request index and action/time-leading event index with exact Drizzle schema.ts and schemaReconcile.ts mirrors, apply-twice and compatibility proof on real MySQL, EXPLAIN/ANALYZE with a large historical tail and recent/unanswered fixtures showing range/index access while preserving whole-history earliest-answer semantics. No route, switch flip, cache or limit workaround; production migration follows the normal gate before schema-dependent backend landing."
+    },
+    {
       "id": "SEEKER-wait-backend",
       "title": "Read first-visibility answer cohorts with canonical-person floors and authorized private routes (v1, D-438)",
       "row": "ROADMAP",
@@ -7716,7 +7905,8 @@
       "lane": "seeker-wait-backend",
       "branch": "agent/queue/seeker-wait-backend",
       "dependsOn": [
-        "SEEKER-wait-contracts"
+        "SEEKER-wait-contracts",
+        "SEEKER-wait-index-migration"
       ],
       "owns": [
         "server/companyResponseTime.ts",
@@ -7781,7 +7971,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/SEEKER-wait-expectation.md",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-537",
       "epic": "ROADMAP",
       "tier": 2,
       "lane": "seeker-wait-expectation",
@@ -18051,7 +18241,7 @@
       "packet": "docs/plans/GROUP-plan-split.md",
       "tier": 1,
       "lane": "group-provider",
-      "branch": "agent/queue/group-provider-lifecycle-complete",
+      "branch": "agent/queue/group-provider-mapping-complete",
       "status": "todo",
       "syncedTo": "D-522",
       "dependsOn": [
@@ -18064,7 +18254,7 @@
         "docs/qa/group-provider-contract.md",
         "docs/plans/GROUP-plan-split.md"
       ],
-      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6))."
+      "note": "Packet sections 4.4/6.2; December 7 D-200/D-407/D-428/D-475 ruling, checked through D-478. Preserve draft #1631 source c295df678c51c793f5c36a5c85d8eab65906dfa3 and its pre-HTTP plan refusal. Prove actual hosted funding resources, per-allocation reservation isolated from other invoices/renewals, claim-start first paid invoice/full monthly term, buyer recurring consent/mandate, and refund/replay/crash recovery for single-band, mixed-band and added-seat orders. Separate funding from recurring paid-term evidence without weakening its validator; establish provider support before adding funding DTOs/storage. Existing one-time/event safety work remains; mocks or green source CI are not provider acceptance. No new SKU, price/term, provider/settings write, automatic card attempt or activation. TEST credentials stay Actions-only; preserve applied 0128, migration-first for new storage, and D-413 terms. Disabled build stays todo; no indispensable unavailable capability/paid setting/account denial is established. Route only a newly evidenced founder-only step; GROUP-release retains sales authority. Same carrier, dependency and queue order; see dated DECISIONS addendum. D-522 (Dec 16): unblock ruling; PR #1631 merged only the partial adapter (validatedOrder still refuses plan/recurring components), so the row moves to absent fresh carrier agent/queue/group-provider-complete with the same ID, order, lane, tier, owns, todo and dependency; D-478 provider acceptance bounds unchanged. Dec 16 (ZCode DeepSeek V4.1 Flash · ca68): read-only hosted-page/invoice/subscription evidence readers landed on agent/queue/group-provider-complete; plan/recurring refusal unchanged. Remaining acceptance (plan-order hosted funding, per-allocation reservation, claim-start term, buyer recurring consent, TEST lifecycle proof) moves to fresh carrier agent/queue/group-provider-lifecycle-complete (D-373 (6)). Dec 16 (ZCode DeepSeek V4.1 Flash · ca68, lifecycle carrier): invoice evidence now includes exact line items (entity id/type, quantity, amount, unit amount, discount, tax, pricing model, dates, subscription id) with line_items_limit=300, validated line_items_offset paging and lineItemsNextOffset so a partial page is never treated as complete; plan/recurring refusal unchanged. Remaining provider mapping/TEST lifecycle proof moves to fresh carrier agent/queue/group-provider-mapping-complete (D-373 (6))."
     },
     {
       "id": "GROUP-migration",
@@ -18272,9 +18462,11 @@
       "epic": "GROUP",
       "owns": [
         "drizzle/deploy/*_group_email_day_claim.sql",
-        "docs/plans/GROUP-plan-split.md"
+        "e2e/group-email-day-claim-migration.e2e.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/KIT_V4_BUILD_PLAN.md"
       ],
-      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged."
+      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged. Dec 17 (DeepSeek V4.1 Flash · 8bb8): takeover; 0161_group_email_day_claim.sql allocated against main e843b91fa and all open PRs (renumbered from 0159 after main took 0159 and 0160); owns widened for its real-MySQL proof e2e/group-email-day-claim-migration.e2e.ts and the plan §5 registry entry."
     },
     {
       "id": "GROUP-notifications",
@@ -18781,7 +18973,9 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "server/founderAdminRole.test.ts"
+        "server/founderAdminRole.test.ts",
+        "docs/plans/DECISION-REVIEW.md",
+        "docs/SYSTEM_MAP.md"
       ],
       "note": "Packet cutover step 1 only: resolveLoginIdentity and explicit attachment share identityEmailOwners under one lock order; exact subject first; unverified and foreign emails never attach; founder preserved through the existing helper. No wallet, ledger or referral transition change. D-480 (2)(f): check out a fresh session-tagged worktree from origin/agent/queue/d057-continuity-resolver, merge origin/main and finish PR #2177."
     },
@@ -20002,7 +20196,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-528",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "PROCESS-ten-gate",
@@ -20022,8 +20216,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-528",
-      "status": "todo",
+      "syncedTo": "D-537",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-platform-audit",
@@ -20035,7 +20229,136 @@
         "docs/plans/QUALITY-ten.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Packet docs/plans/QUALITY-ten.md. Use the signed-in Live QA runner; no passwords in sessions. Every route in GOAL_UI_COVERAGE.md gets a scorecard row; every score below the bar gets a queued row."
+      "note": "Packet docs/plans/QUALITY-ten.md. Use the signed-in Live QA runner; no passwords in sessions. Every route in GOAL_UI_COVERAGE.md gets a scorecard row; every score below the bar gets a queued row. Done — DeepSeek V4.1 Flash · bbf5, 17 Dec 2026: scorecard published in docs/plans/QUALITY-ten.md for all 124 route lines of GOAL_UI_COVERAGE.md §2, seven gap rows registered (QUALITY-public-agent-read, QUALITY-public-10-evidence, QUALITY-seeker-10-evidence, QUALITY-referrer-10-evidence, QUALITY-employer-10-evidence, QUALITY-admin-10-evidence, QUALITY-tokenised-10-evidence). Live evidence: navigate roles=all run 49870610097 (54/54), a11y/network run 49755567159, journeys run 49872845815 (44/44), referrer-journey run 49876813328 (43/44, #2739), seeker-journey run 49878114891 (#2671), inbox-signin run 49722682450 (8/8); open bugs #2541, #2661-#2665, #2671, #2739."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-public-agent-read",
+      "title": "Public URLs that serve the home shell get their own HTML facts, title, canonical and JSON-LD, and /status gets JSON-LD (Agent read 0/2 on 15 public routes; D-528 audit)",
+      "tier": 2,
+      "lane": "quality-public-agent-read",
+      "branch": "agent/queue/quality-public-agent-read",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "scripts/prerender-public-pages.tsx",
+        "shared/publicRoutes.ts",
+        "functions/",
+        "client/public/"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). Plain HTTP fetch of /help, /sign-in, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /offline, /app-states, /emails, /verify, /reviewer-sign-in, /forgot-password and /reset-password serves the home page title, canonical https://skipwait.me/ and home h1 (Agent read 0/2); /status has real content without JSON-LD (1/2). Give each public URL its own truthful title, description, canonical, HTML facts and matching JSON-LD (or keep private entry pages out of the public index while giving the URL its own title/canonical), with a plain-fetch regression test per route. No login, money, price or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-public-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the live public routes: Gauge 8/8, Agent 4/4, 1280/390 journey captures and true-today links (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-public-10-evidence",
+      "branch": "agent/queue/quality-public-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-public/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live public routes carry no recorded Gauge 8/8 (except the scorecard rows), Agent below 4/4 where Act is unproven, no 1280/390 journey captures beyond the a11y set and no pinned true-today evidence. For each public route named in the scorecard: record the Gauge line with evidence links, the Agent score (read from plain fetch; act from a Playwright role/name run), 1280/390 captures and a true-today check; register any real defect as its own row (D-200). No price, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-seeker-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the live seeker routes outside the core journey: Gauge 8/8, Agent act proof, 1280/390 journeys and true-today links (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-seeker-10-evidence",
+      "branch": "agent/queue/quality-seeker-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-seeker/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live seeker routes outside JOURNEY-seeker-10 (/alerts, /profile, /work, /messages, /settings, /plans, /billing, /invite, /assistants, /agents, /approve, /connect-assistant, /onboarding, /landed, /suggest-company, /share, /warm-paths, /thread, /thread/:requestId, /premium, /forgot-password, /reset-password, /developer-console, /start) lack a recorded Gauge 8/8 and Agent Act proof (and most 1280/390 journey captures). Score each at 1280/390 with evidence links, record Gauge and Agent lines, and queue every real defect as its own row. No price, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-referrer-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the live referrer routes: Gauge 8/8, Agent act proof, 1280/390 journeys and true-today links (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-referrer-10-evidence",
+      "branch": "agent/queue/quality-referrer-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-referrer/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The live referrer routes (/referrer-home, /referrer-setup, /queue, /referrer, /referrer/impact, /invite, /inbox, /conversation/:requestId, /email-review/:linkToken, /verify) lack recorded Gauge 8/8 and Agent Act proof and, except the LQ-all navigate set, live 1280/390 captures. Score each at 1280/390 with evidence links (LQ-all, LQ-referrer-journey), record Gauge and Agent lines, and queue every real defect as its own row (D-200). No login, money, price or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-employer-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the employer routes: Gauge 8/8, Agent act proof and 1280/390 journeys for /employer, /employer/talent, /employer/billing, /employer/opportunities and /post-opportunity (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-employer-10-evidence",
+      "branch": "agent/queue/quality-employer-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-employer/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). Employer routes have no recorded Gauge 8/8 or Agent Act proof; /employer/opportunities and /post-opportunity have no live 1280/390 journey. Record the Gauge/Agent lines from the Live QA employer run and add the missing journeys with the Live QA employer mode built by QA-final-employer (D-536); queue every real defect as its own row (D-200). View-only billing, no payment (D-065)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-admin-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the 19 admin routes: Gauge 8/8, Agent act proof and signed-in 1280/390 journeys in the sandbox (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-admin-10-evidence",
+      "branch": "agent/queue/quality-admin-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The admin routes (/admin and its 17 child routes, /admin-review) have no recorded Gauge 8/8, Agent Act proof or signed-in 1280/390 journey captures. Prove them at 1280/390 in the D-393 sandbox or local e2e with the administrator role, record Gauge and Agent lines, and keep production Live QA under QA-admin-demo-access (owner). No new admin authority, login change, money or legal-text change; queue every real defect as its own row (D-200)."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-537",
+      "status": "todo",
+      "epic": "QUALITY-ten",
+      "dependsOn": [],
+      "id": "QUALITY-tokenised-10-evidence",
+      "title": "Close the 10/10 evidence gaps for the tokenised entry routes: Gauge 8/8, Agent proof and live 1280/390 journeys for /fast/:linkCode, /refer/:companySlug/:vanityAlias, /r/:token, /appeal/:token and /share-card/:token (D-528 audit)",
+      "tier": 3,
+      "lane": "quality-tokenised-10-evidence",
+      "branch": "agent/queue/quality-tokenised-10-evidence",
+      "owns": [
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-tokenised/**"
+      ],
+      "note": "Packet docs/plans/QUALITY-ten.md (Platform scorecard, 16-17 Dec 2026). The tokenised entry routes lack recorded Gauge 8/8 and Agent proof and live 1280/390 captures; only the /refer referrer own-link state passed at 320/390/1280 in LQ-referrer-journey. Prove each with a fresh token in live QA (or its owning sandbox journey) at 1280/390, record Gauge/Agent lines and queue real defects as their own rows (D-200). No login or money change."
     },
     {
       "row": "ROADMAP",
@@ -20535,7 +20858,7 @@
       "lane": "dm-kit-release",
       "branch": "agent/queue/dm-kit-release",
       "status": "todo",
-      "syncedTo": "D-497",
+      "syncedTo": "D-538",
       "dependsOn": [
         "DM-KIT-contracts-ui"
       ],
@@ -20543,10 +20866,14 @@
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
         "design/goal-ui/captures/referrer-dm-kit/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx"
       ],
       "note": "D-476 (2)(b). Flips REFERRER_DM_KIT_ENABLED = true after 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },

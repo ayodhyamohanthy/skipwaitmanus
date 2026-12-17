@@ -17,6 +17,7 @@ import { readApiJson } from "@/lib/apiResponse";
 import { ALL_SCOPES, DEFAULT_SCOPES, KINDS, KIND_SHORT, STATUS_META, appSubtitle } from "@/components/developers/consoleMeta";
 import { consoleHref, readConsoleView, type ConsoleView } from "@/components/developers/consoleRoute";
 import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Register your app." } as const;
 /** Registration payload accepted by the developer-app endpoint. */
@@ -203,6 +204,7 @@ function AppView({ app, showDetails, working, error, onOpenDetails, onSubmitForR
 }
 
 export default function GoalDeveloperConsole() {
+  useGoalPageTitle("developerConsole");
   const { isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const email = user?.primaryEmailAddress?.emailAddress ?? null;

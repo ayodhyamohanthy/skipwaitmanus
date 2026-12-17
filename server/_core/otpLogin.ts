@@ -100,8 +100,9 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended", userId: account.id });
         return res.status(403).json({ error: "We could not complete sign-in." });
       }
-      const existingProfile = await db.getVerifiedWorkEmailAccess(account.id).catch(() => undefined);
-      if (!existingProfile?.workEmailDomain) await db.saveVerifiedWorkEmail(account.id, email).catch(() => undefined);
+      // D-494/D-529: every successful work-email code (including the day-25 one-click confirm link) renews the
+      // 30-day window and clears a bounce marker. Fail-soft: profile repair never blocks sign-in.
+      try { await db.saveVerifiedWorkEmail(account.id, email); } catch { /* profile repair never blocks sign-in */ }
       const token = await sdk.createSessionToken(openId, { name: account.name ?? email, amr: "work_email_otp" });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       otpEvent(req, "auth.work_email_code_verified", "success", email, { userId: account.id });

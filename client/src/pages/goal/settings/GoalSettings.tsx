@@ -12,6 +12,7 @@ import AppSection from "./AppSection";
 import NotificationsSection from "./NotificationsSection";
 import PrivacySection from "./PrivacySection";
 import RegionSection from "./RegionSection";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Control your account." } as const;
 
@@ -52,6 +53,7 @@ function SignedOutSection({ section, returnTo }: { section: keyof typeof SIGNED_
 }
 
 export default function GoalSettings() {
+  useGoalPageTitle("settings");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

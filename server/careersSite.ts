@@ -21,6 +21,7 @@ import type { GuardedFetchFailure, GuardedFetchResult, GuardedTextResult } from 
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
+import { nothingToReadHere } from "./jobSources/officialCareers";
 import {
   careersLinksOf, careersPathCandidates, detectAts, pickDetection, readsAsCareersPage, registrable, robotsSitemaps,
   sitemapCareersPage, sitemapLocs, type AtsDetection, type PickedBoard,
@@ -62,6 +63,8 @@ export type CareersSiteDeps = { io?: BoardIo; now?: () => number; deadlineMs?: n
 export const CAREERS_SITE_HOST_BACKOFF_MS = 60 * 60 * 1000;
 const HOST_BACKOFF_MAX = 5_000;
 const backedOff = new Map<string, { until: number; status: number }>();
+/** D-500: origins whose own robots.txt refused our crawler (401/403/410/451 or a refused redirect), held while fresh. */
+const robotsRefusedUntil = new Map<string, number>();
 
 /**
  * Backs off a host that throttles (429) or refuses (403) us: for CAREERS_SITE_HOST_BACKOFF_MS its reads answer
@@ -126,8 +129,37 @@ function mergeDetections(found: AtsDetection[]): AtsDetection[] {
 
 /** One check of a company's official site. Never throws. */
 export async function detectCareersSite(company: DiscoveredCompanyRef, deps: CareersSiteDeps = {}): Promise<CareersSite> {
-  const io = memoIo(backoffIo(deps.io ?? careerIo, deps.now ?? Date.now));
   const nowMs = (deps.now ?? Date.now)();
+  const robotsFailures = new WeakSet<object>();
+  const definitiveRobotsFailure = (result: { reason: string; status?: number }) =>
+    nothingToReadHere(result) && !(result.reason === "http_error" && result.status === 404);
+  const robotsRefused = (origin: string) => {
+    const until = robotsRefusedUntil.get(origin);
+    if (until === undefined) return false;
+    if (until > nowMs) return true;
+    robotsRefusedUntil.delete(origin);
+    return false;
+  };
+  const observeRobots = (base: BoardIo): BoardIo => ({
+    text: async (url, host) => {
+      const result = await base.text(url, host);
+      const parsed = new URL(url);
+      if (!result.ok && parsed.pathname === "/robots.txt" && definitiveRobotsFailure(result)) {
+        robotsFailures.add(result);
+        robotsRefusedUntil.delete(parsed.origin);
+        robotsRefusedUntil.set(parsed.origin, nowMs + CAREERS_SITE_HOST_BACKOFF_MS);
+        while (robotsRefusedUntil.size > HOST_BACKOFF_MAX) {
+          const oldest = robotsRefusedUntil.keys().next().value;
+          if (oldest === undefined) break;
+          robotsRefusedUntil.delete(oldest);
+        }
+      }
+      return result;
+    },
+    json: (url, host) => base.json(url, host),
+    leverPace: base.leverPace,
+  });
+  const io = memoIo(backoffIo(observeRobots(deps.io ?? careerIo), deps.now ?? Date.now));
   const deadlineAt = Date.now() + (deps.deadlineMs ?? CAREERS_SITE_DEADLINE_MS);
   const domain = registrable(company.domain) || company.domain;
   let reads = 0;
@@ -143,6 +175,8 @@ export async function detectCareersSite(company: DiscoveredCompanyRef, deps: Car
         const finalUrl = "finalUrl" in page && typeof page.finalUrl === "string" ? page.finalUrl : url;
         return { text: page.text, url: finalUrl };
       }
+      // D-500: robots.txt refusing our crawler or redirecting away is nothing to read here, not a failed read.
+      if (robotsFailures.has(page) || (definitiveRobotsFailure(page) && robotsRefused(new URL(url).origin))) return null;
       if (transientRead(page)) transient = true;
     } catch { transient = true; }
     return null;
@@ -236,7 +270,7 @@ const inflight = new Map<string, Promise<CareersSite>>();
 let active = 0;
 
 /** Test hook: forget every cached check. */
-export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; backedOff.clear(); }
+export function resetCareersSiteCache(): void { cache.clear(); inflight.clear(); active = 0; backedOff.clear(); robotsRefusedUntil.clear(); }
 
 const keyOf = (company: DiscoveredCompanyRef) => registrable(company.domain) || company.domain.toLowerCase();
 function remember(company: DiscoveredCompanyRef, site: CareersSite, viewedAt: number): void {
