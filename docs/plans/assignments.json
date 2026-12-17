@@ -3311,16 +3311,47 @@
       "tier": 2,
       "lane": "qa-final-safety",
       "branch": "agent/queue/qa-final-safety",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-535",
       "dependsOn": [],
       "owns": [
         ".github/workflows/live-qa.yml",
         "scripts/live-qa-safety.mjs",
         "scripts/liveQaSafety.mjs",
-        "scripts/liveQaSafety.test.ts"
+        "scripts/liveQaSafety.test.ts",
+        ".env.example",
+        "server/configContract.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
+        "docs/plans/FINAL-open-all.md",
+        "docs/DECISIONS.md",
+        "docs/plans/assignments.json"
       ],
-      "note": "D-481, packet §2.2. A defect outside owns gets its own row with a failing test (D-200).",
+      "note": "D-481, packet §2.2. D-535 (Dec 16 2026): built the manual-dispatch safety Live QA mode: demo seeker QA-marked report at /report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request (P0-block-delivery), QA-named company suggestion idempotent at 1280/390, redacted captures; 20 focused tests. Administrator dismiss/reject requires the optional REVIEWER_ADMIN_PASSWORD admin demo and fails closed without it; QA-admin-demo-access owns the missing production admin QA credential. D-535 registered SAFETY-sandbox-admin-exclusion (Tier 1, failing-test-first) for sandbox rows counting in admin totals/demand votes; the mode reports sandbox_suggestion_counted_in_demand until it lands. Exact-head required CI, a live dispatch and canonical proof remain unverified.",
+      "epic": "FINAL-open-all"
+    },
+    {
+      "id": "SAFETY-sandbox-admin-exclusion",
+      "title": "Exclude sandbox reports and company suggestions from admin totals and demand votes while keeping them reviewable (D-535, D-393)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/SAFETY-sandbox-admin-exclusion.md",
+      "tier": 1,
+      "lane": "safety-sandbox-admin-exclusion",
+      "branch": "agent/queue/safety-sandbox-admin-exclusion",
+      "status": "todo",
+      "syncedTo": "D-535",
+      "dependsOn": [],
+      "owns": [
+        "server/db.ts",
+        "server/safetyRoutes.ts",
+        "server/safetyRoutes.test.ts",
+        "server/db.sandboxExclusion.test.ts",
+        "client/src/components/admin/adminApi.ts",
+        "client/src/pages/goal/admin/GoalAdminOverview.tsx",
+        "client/src/pages/goal/admin/GoalAdminReview.tsx",
+        "client/src/pages/goal/admin/admin.goal.test.tsx",
+        "docs/plans/SAFETY-sandbox-admin-exclusion.md"
+      ],
+      "note": "D-535, packet §2. Failing test first: listCompanySuggestionsAdmin/countCompanyDemand stops counting the fixed demo seeker's company suggestion in votes (sandbox-only QA company votes 0; sandbox + real seeker votes 1), admin report/suggestion rows expose a server-derived sandbox: true marker (listSafetyReportsAdmin/listCompanySuggestionsAdmin still include sandbox rows so QA-final-safety can dismiss/reject them), and GoalAdminOverview excludes sandbox rows from waiting/urgent counts and oldest-open-case while GoalAdminReview still lists them with a plain QA/sandbox marker. Public demand keeps excluding sandbox requests. No switch, migration, schema, money, legal, login, identity or owner change.",
       "epic": "FINAL-open-all"
     },
     {
@@ -3938,7 +3969,7 @@
       "tier": 1,
       "lane": "outcome-storage",
       "branch": "agent/queue/outcome-storage",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "OUTCOME-migration"
@@ -4251,8 +4282,8 @@
       "tier": 1,
       "lane": "agent-pay-backend",
       "branch": "agent/queue/agent-pay-backend",
-      "status": "todo",
-      "syncedTo": "D-481",
+      "status": "done",
+      "syncedTo": "D-533",
       "dependsOn": [
         "AGENT-PAY-contracts",
         "AGENT-PAY-migration"
@@ -4266,9 +4297,15 @@
         "server/seekerAgentRoutes.ts",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/agentSendApproval.ts",
+        "server/db.ts",
+        "shared/assistant.ts",
+        "server/assistantApprovalCost.ts",
+        "docs/SYSTEM_MAP.md",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke."
+      "note": "D-475 (6)(c). Never charges off-session; reuses bandedCheckout hosted pages with idempotency keys and instant grant pause/revoke. Built and tested locally: locked grant-budget admission, settings endpoint, checkout-intent proposals, deferred first-visibility recheck, approval-path enforcement; PR #2727; switch off until AGENT-PAY-release."
     },
     {
       "id": "AGENT-PAY-ui",
@@ -5090,7 +5127,7 @@
       "tier": 1,
       "lane": "push-integration",
       "branch": "agent/queue/push-integration",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-backend",
@@ -5926,7 +5963,11 @@
         "design/goal-ui/captures/colleague-invite-release/**",
         "docs/plans/FLYWHEEL.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "client/src/components/referrer-home/ColleagueInviteCard.tsx",
+        "client/src/components/referrer-home/ColleagueInviteCard.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
+        "client/src/pages/goal/referrer-home/GoalReferrerHome.tsx"
       ],
       "note": "D-475 (5): FLYWHEEL-colleague-invite merged dark in PR #2124. Flip COLLEAGUE_INVITE_ENABLED = true, keep rollback test for false, verify on referrer-home at 1280/390/320 with zero reward/ledger writes, and watch Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
@@ -7262,7 +7303,7 @@
       "tier": 1,
       "lane": "share-storage",
       "branch": "agent/queue/share-storage-runtime",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-migration",
@@ -7553,7 +7594,7 @@
       "tier": 1,
       "lane": "reasons-coach-provider-route",
       "branch": "agent/queue/reasons-coach-provider-route",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-431",
       "dependsOn": [
         "REASONS-coach-contracts",
@@ -20133,7 +20174,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
       "syncedTo": "D-528",
-      "status": "todo",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "PROCESS-ten-gate",
@@ -20803,6 +20844,8 @@
       "owns": [
         "shared/referrerDmKit.ts",
         "shared/referrerDmKit.test.ts",
+        "client/src/components/referrer-home/referrerDmKit.test.tsx",
+        "client/src/components/referrer-home/goalReferralLinkPanel.test.tsx",
         "design/goal-ui/captures/referrer-dm-kit/**",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json",
