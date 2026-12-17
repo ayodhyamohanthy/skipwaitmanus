@@ -53,6 +53,16 @@ describe("llms.txt (D-443)", () => {
     }
   });
 
+  it("documents the live OAuth/MCP acting surface truthfully under the person's approval (D-178, D-444)", () => {
+    expect(text).not.toContain("A public agent API for acting is not open yet");
+    const line = text.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+    expect(line).toBeDefined();
+    expect(line).toContain("nothing is sent or spent until the person approves it");
+    expect(line).toContain("auto-send within that grant's limits");
+    expect(line).toContain("never acts as a referrer");
+    expect(text).toContain("only inside that person's own signed-in account");
+  });
+
   it("documents bounded public location suggestions and explicit failure responses", () => {
     const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
     expect(locationRead).toBeDefined();

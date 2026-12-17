@@ -237,6 +237,57 @@ describe("build-deploy-secrets", () => {
         neverPrinted(r, "short", SEEKER_PLAIN, REFERRER_PLAIN);
       });
     });
+
+    // QA-admin-demo-access (D-542, owner Dec 17 2026): the protected reset derives the hash of the
+    // owner's REVIEWER_ADMIN_PASSWORD secret for the fixed admin@reviewer.skipwait.me demo. Without the
+    // secret the existing binding stays and the demo refuses; the plaintext is never printed.
+    describe("optional admin demo password", () => {
+      const adminPassword = "admin-synthetic-pass-0004";
+
+      it("derives a private admin hash alongside the reset pair", () => {
+        const r = run({ ...plain, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(Object.keys(body).sort()).toEqual(["REVIEWER_ADMIN_PASSWORD_HASH", "REVIEWER_REFERRER_PASSWORD_HASH", "REVIEWER_SEEKER_PASSWORD_HASH"]);
+        expect(body.REVIEWER_ADMIN_PASSWORD_HASH).toMatch(/^scrypt\$[0-9a-f]{32}\$[0-9a-f]{64}$/);
+        expect(verifyReviewerPassword(adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(true);
+        expect(verifyReviewerPassword("wrong-admin-password", body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(false);
+        expect(r.mode).toBe(0o600);
+        expect(r.stdout).toContain("REVIEWER_ADMIN_PASSWORD_HASH");
+        neverPrinted(r, adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH);
+      });
+
+      it("derives the admin hash on the stored-hash reset path too", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        const body = JSON.parse(r.body ?? "");
+        expect(verifyReviewerPassword(adminPassword, body.REVIEWER_ADMIN_PASSWORD_HASH)).toBe(true);
+      });
+
+      it.each(["short-admin-pw", "admin-password\nsecond-line", "admin-password\rsecond-line"])("refuses invalid admin material before a file or preflight succeeds", bad => {
+        for (const validateOnly of [false, true]) {
+          const r = run({ ...plain, REVIEWER_ADMIN_PASSWORD: bad }, validateOnly);
+          expect(r.status).toBe(3);
+          expect(r.files).toEqual([]);
+          expect(r.stderr).toContain("REVIEWER_ADMIN_PASSWORD");
+          neverPrinted(r, bad, SEEKER_PLAIN, REFERRER_PLAIN);
+        }
+      });
+
+      it("keeps an existing admin binding untouched when the password is empty", () => {
+        const r = run({ REVIEWER_RESET: "true", REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER, REVIEWER_ADMIN_PASSWORD: "", REVIEWER_ADMIN_PASSWORD_HASH: "existing-admin-binding" });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({ REVIEWER_SEEKER_PASSWORD_HASH: SEEKER, REVIEWER_REFERRER_PASSWORD_HASH: REFERRER });
+        neverPrinted(r, "existing-admin-binding");
+      });
+
+      it.each(["", "false"])("does not rotate the admin binding on an ordinary deploy with reset=%s", reset => {
+        const r = run({ ...plain, REVIEWER_RESET: reset, REVIEWER_ADMIN_PASSWORD: adminPassword });
+        expect(r.status).toBe(0);
+        expect(JSON.parse(r.body ?? "")).toEqual({});
+        neverPrinted(r, adminPassword, SEEKER_PLAIN, REFERRER_PLAIN);
+      });
+    });
   });
 });
 
