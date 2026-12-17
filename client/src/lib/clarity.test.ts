@@ -56,6 +56,8 @@ describe("Clarity wiring", () => {
     expect(shouldTrackClarityPath("/refer/a/b")).toBe(false);
     // D-090 BYOR: /r/<token> is a one-time bring-your-own-referrer link.
     expect(shouldTrackClarityPath("/r/abc123")).toBe(false);
+    // SHARE-ui: /request-share/<token> is the public share landing.
+    expect(shouldTrackClarityPath(`/request-share/${"A".repeat(43)}`)).toBe(false);
     expect(shouldTrackClarityPath("/company/claim")).toBe(false);
     expect(shouldTrackClarityPath("/company/dashboard/quillmint")).toBe(false);
     // WorkOS reset links carry a live password-setting token in the query string (Clarity records page URLs).
@@ -76,6 +78,8 @@ describe("Clarity wiring", () => {
     expect(shouldTrackClarityPath("/sign-in", `?returnTo=${encodeURIComponent(`/email-review/${token}`)}`)).toBe(false);
     expect(shouldTrackClarityPath("/sign-in", "?returnTo=%2Fshare-card%2Fabc")).toBe(false);
     expect(shouldTrackClarityPath("/sign-in", "?returnTo=%2Ffast%2Fabc")).toBe(false);
+    expect(shouldTrackClarityPath("/sign-in", `?returnTo=${encodeURIComponent(`/request-share/${token}`)}`)).toBe(false);
+    expect(shouldTrackClarityPath("/sign-in", "?returnTo=%252Frequest-share%252Fabc")).toBe(false);
     // Nested or malformed targets fail safe.
     expect(shouldTrackClarityPath("/sign-in", "?returnTo=%252Fr%252Fabc")).toBe(false);
     expect(shouldTrackClarityPath("/sign-in", "?returnTo=%E0%A4%A")).toBe(false);

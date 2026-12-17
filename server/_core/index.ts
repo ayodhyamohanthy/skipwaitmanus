@@ -93,7 +93,6 @@ import { startPrivacyErasureRecoveryLoop } from "../privacyErasureRecoveryTick";
 import { dispatchReferralReviewDeliveries } from "../referralReviewDispatch";
 import { publicOutboundOrigin } from "./authPostGuard";
 import { registerSkippieSeekerRoutes, skippieSeekerAllowed } from "../skippieSeekerRoutes";
-import { parseSkippieAllowedIds } from "../skippieAllowList";
 import { createSkippieSeekerDeps } from "../skippieSeekerDeps";
 import { createSkippieCardStore } from "../skippieMoneyCards";
 import { createSkippieAdminDeps } from "../skippieAdminDeps";
@@ -107,7 +106,7 @@ import { createOAuthAgentGrant, createSeekerAgentSourceDeps, createSeekerAgentSt
 import { registerOAuthRoutes } from "../oauthRoutes";
 import { consumeAuthCode, getOAuthClient, issueAuthCode, registerOAuthClient } from "../oauthStore";
 import { registerMcpRoutes } from "../mcpRoutes";
-import { agentPortalEnabled } from "../agentPortalAccess";
+import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
 import { registerAskDraftRoutes } from "../askDraftRoutes";
@@ -320,7 +319,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     recordActivity: activity => db.recordOperationalActivity(requestShareActivityRow(activity)),
   });
   // ALERTS-backend (D-455/D-475): saved job search CRUD and the unauthenticated one-click unsubscribe;
-  // behind ALERTS_DIGEST_ENABLED=false until ALERTS-referrer-joins releases it.
+  // released by ALERTS-referrer-joins (ALERTS_DIGEST_ENABLED true); false is the one-line rollback.
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
@@ -447,7 +446,7 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSeekerAgentRoutes(app, {
     enabled: () => process.env.SKIPPIE_AGENT_ENABLED === "true",
     autoSendEnabled: () => process.env.SKIPPIE_AGENT_AUTOSEND_ENABLED === "true",
-    allowedUserIds: () => parseSkippieAllowedIds(process.env.SKIPPIE_AGENT_USER_IDS),
+    allowedUser: userId => agentPortalAllowed(userId),
     resolveIdentity,
     store: createSeekerAgentStore(),
     ...createSeekerAgentSourceDeps(),

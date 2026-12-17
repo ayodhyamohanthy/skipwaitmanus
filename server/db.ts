@@ -812,9 +812,12 @@ export async function getSeekerEntitlements(userId: number, now: Date = new Date
   return resolvePlanEntitlements(wallet ?? null, now);
 }
 
-/** GET /api/assistants/access: the Land tier only (a wallet still marked max reads as Free, D-067). */
+/**
+ * GET /api/assistants/access: the wallet readout stays honest (a wallet still marked max reads as Free,
+ * D-067), while `hasAccess` is the D-178.gate agent switch plus allow-list, never a plan (D-290 R2).
+ */
 export async function getAssistantAccess(userId: number): Promise<AssistantAccess> {
-  return assistantAccessFrom(await getSeekerEntitlements(userId));
+  return { ...assistantAccessFrom(await getSeekerEntitlements(userId)), hasAccess: agentPortalAllowed(userId) };
 }
 
 /** D-178.gate (D-290 R2): agent access is the Skippy agent switch plus the account allow-list, never a plan. */

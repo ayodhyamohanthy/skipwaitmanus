@@ -22,6 +22,7 @@ let initialized = false;
 const SENSITIVE_PREFIXES = [
   "/email-review/",
   "/share-card/",
+  "/request-share/",
   "/fast/",
   "/refer/",
   "/r/",
