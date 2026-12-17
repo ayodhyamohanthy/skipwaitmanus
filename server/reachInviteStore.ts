@@ -5,7 +5,7 @@
 // invitation-completion transaction so the arrival, its channel coverage and the completion commit together; the
 // fail-soft wrapper keeps a telemetry failure from breaking enrollment or an invite claim and reports only a
 // closed code. No email, hash, query, token, IP or invitation reference is stored or logged here.
-import { sql, type SQL } from "drizzle-orm";
+import { sql } from "drizzle-orm";
 import type { MySqlRawQueryResult } from "drizzle-orm/mysql2";
 import { z } from "zod";
 import { REACH_TELEMETRY_ENABLED } from "../shared/reach";
