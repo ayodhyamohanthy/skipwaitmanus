@@ -108,7 +108,7 @@ export function GoalOtpSignIn({ onSignedIn, passwordEveryoneEnabled = PASSWORD_E
         <details className="mt-3 text-g-meta text-g-ink-3">
           <summary className="w-fit cursor-pointer font-semibold text-g-ink underline underline-offset-2">How it works</summary>
           <div className="mt-2 grid gap-2 text-g-small leading-[1.6] text-g-ink-2">
-            <p>You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
+            <p>You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or pass privately with a reason. Nothing is sent from your account.</p>
             <p>Work email verifies company access; it stays private.</p>
             <p>This confirms access to a company email address - not employment or employer endorsement.</p>
           </div>

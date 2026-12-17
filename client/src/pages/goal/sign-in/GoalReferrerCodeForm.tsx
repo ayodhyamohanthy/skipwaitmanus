@@ -107,7 +107,7 @@ export function GoalReferrerCodeForm({ onSignedIn, compact = false, passwordEver
     return (
       <div className="w-full">
         {compact ? <p className="text-g-meta text-g-ink-2">We'll send a code to confirm you work there. We use it only for that.</p> : <>
-          <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or ask for context. Nothing is sent from your account.</p>
+          <p className="text-g-small leading-[1.6] text-g-ink">You can review the role and note before you choose. The seeker's name and resume stay hidden until you accept. After you accept, you can open the resume only while your document access is active. Decline or pass privately with a reason. Nothing is sent from your account.</p>
           <p className="mt-2 text-g-meta text-g-ink-3">Work email verifies company access; it stays private.</p>
         </>}
         <div className="mt-4">
