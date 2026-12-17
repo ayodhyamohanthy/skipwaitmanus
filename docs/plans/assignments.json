@@ -23791,7 +23791,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
-      "syncedTo": "D-553",
+      "syncedTo": "D-555",
       "status": "todo",
       "epic": "ROADMAP",
       "dependsOn": [],
@@ -23810,9 +23810,10 @@
         "client/src/pages/explore/CompanyJobs.tsx",
         "client/src/pages/explore/AskDrawer.tsx",
         "docs/plans/DESK-strategy.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Warm Path Finder matches stay on device (D-475), circle members when Circles is on, a drafted editable direct message; verified-insider request stays the next option. Real matches only; empty/error/offline states; 1280/390 captures and live check (D-547)."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Warm Path Finder matches stay on device (D-475), circle members when Circles is on, a drafted editable direct message; verified-insider request stays the next option. Real matches only; empty/error/offline states; 1280/390 captures and live check (D-547). D-200 owns widening (Dec 17): docs/plans/GOAL_UI_COVERAGE.md added because D-167 §6.3 requires a catalogue line for every new component under client/src/components/ in the same pull request."
     },
     {
       "row": "ROADMAP",
