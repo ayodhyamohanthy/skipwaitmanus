@@ -264,8 +264,15 @@ test("directory lookup serves sourced jobs, honest other states and the eligible
   expect(JSON.stringify(page)).not.toContain(closedCanary);
   expect(JSON.stringify(page)).not.toContain(privateCanary);
 
+  // /sitemap.xml is the sitemap index; the page URLs live in /sitemap-pages.xml (D-545).
+  const index = await request.get("/sitemap.xml");
+  expect(index.status()).toBe(200);
+  const indexXml = await index.text();
+  expect(indexXml).toContain("<sitemapindex");
+  expect(indexXml).toContain("https://skipwait.me/sitemap-pages.xml");
+  expect(indexXml).toContain("https://skipwait.me/sitemap-jobs.xml");
   // Both sitemap surfaces publish the same eligible set; only ready canonical doors appear.
-  const sitemap = await request.get("/sitemap.xml");
+  const sitemap = await request.get("/sitemap-pages.xml");
   expect(sitemap.status()).toBe(200);
   const xml = await sitemap.text();
   expect(xml).toContain(`https://skipwait.me/explore/${slugs.listed}`);

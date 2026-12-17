@@ -23052,7 +23052,8 @@
         "wrangler.jsonc",
         "server/cloudflareOriginBoundary.test.ts",
         "docs/SYSTEM_MAP.md",
-        "docs/plans/GOAL_UI_COVERAGE.md"
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "e2e/company-seo.e2e.ts"
       ],
       "id": "SEARCH-job-pages-pages",
       "title": "Every open role gets its own indexable page /jobs/<id>-<slug>, server-rendered with JobPosting data, plus /sitemap-jobs.xml (step 2 of SEARCH-job-pages)",
