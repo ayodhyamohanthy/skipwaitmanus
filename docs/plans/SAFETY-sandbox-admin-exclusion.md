@@ -61,4 +61,4 @@ live `votes === 0` expectation once an administrator demo is available and fails
 
 ## Status
 
-- SAFETY-sandbox-admin-exclusion: in progress — DeepSeek V4.1 Flash · 5849 — 2026-12-17 — branch agent/queue/safety-sandbox-admin-exclusion
+- SAFETY-sandbox-admin-exclusion: built — DeepSeek V4.1 Flash · 5849 — 2026-12-17 — branch agent/queue/safety-sandbox-admin-exclusion — admin safety reports and company suggestions carry a server-derived sandbox marker (fixed demo accounts from stored emails, emails never returned); suggestion demand votes exclude sandbox submitters while countCompanyDemand stays pure; GoalAdminOverview excludes sandbox rows from waiting/urgent/oldest totals and GoalAdminReview keeps them with a plain "QA / sandbox" marker and decides them; red-first focused tests 47/47, pnpm check clean; full gate/required CI, MySQL contention and live admin journey unverified.
