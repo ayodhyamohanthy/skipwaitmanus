@@ -20782,8 +20782,8 @@
       "tier": 1,
       "lane": "ats-confirm-backend-ui",
       "branch": "agent/queue/ats-confirm-backend-ui",
-      "status": "todo",
-      "syncedTo": "D-475",
+      "status": "done",
+      "syncedTo": "D-541",
       "dependsOn": [
         "ATS-CONFIRM-contracts"
       ],
@@ -20808,7 +20808,7 @@
         "docs/plans/assignments.json",
         "client/src/test/goalPagesBoundary.test.ts"
       ],
-      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
+      "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text. Done (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 0a5b, Dec 17): 0162 migration + model/readiness, in-memory DKIM/Ed25519 verifier with strict five-provider templates, GET/POST /api/company-referrals/:requestId/ats-proof, AtsProofBadge on accepted conversations and erasure cleanup, all dark behind ATS_RECEIPT_PROOF_ENABLED=false; focused 8 files pass; exact-head CI, migration MySQL e2e and release activation/watch remain unverified."
     },
     {
       "id": "ATS-CONFIRM-release",
