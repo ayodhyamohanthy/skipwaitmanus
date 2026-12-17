@@ -672,22 +672,24 @@ Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
 
-## Company SEO edge delivery (D-430, SEO-company-edge)
+## Company SEO doors (D-430, released by SEO-company-pages)
 
 `wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
 to the API Worker; the guard admits them only on `https://skipwait.me`.
 `src/companySeoEdge.ts` reads the strict public document from the container
 binding and rewrites only the current Pages shell metadata and `#root` through
-native HTMLRewriter, preserving CSP/security headers and assets; while
-`COMPANY_SEO_ENABLED=false` (the state on main) it passes traffic to Pages
-unchanged. Both sitemaps use the shared publication predicate only when on
-(`server/sitemapRoutes.ts` reads the store directly with current directory
-visibility; `functions/sitemap.xml.ts` reads
+native HTMLRewriter, preserving CSP/security headers and assets. `COMPANY_SEO_ENABLED`
+is `true` in `shared/companySeo.ts` (D-430/D-497); setting it `false` is the
+one-line rollback: the edge passes directory traffic to Pages unchanged, the
+backend routes answer 404 and the hourly refresh reads nothing. Both sitemaps use
+the shared publication predicate while on (`server/sitemapRoutes.ts` reads the
+store directly with current directory visibility; `functions/sitemap.xml.ts` reads
 `/api/company-seo/publications?cursor=<nextCursor>` with a deadline and strict
-validation). `SEO-company-backend` adds the lookup/publication routes
-(`server/companySeoRoutes.ts`), trusted admission (`server/companySeoService.ts`,
-`server/companySeoSources.ts`) and the hourly `company-seo-refresh`, all dark
-while the switch is off; activation belongs to `SEO-company-pages`. Local origin smoke:
+validation). `server/companySeoRoutes.ts` serves the lookup/publication routes,
+`server/companySeoService.ts` and `server/companySeoSources.ts` admit trusted
+evidence, and the scheduled `company-seo-refresh` keeps copies fresh. Composed
+proof: `e2e/company-seo.e2e.ts` (built server + MySQL 8 + browser at 1280/390),
+captures in `design/goal-ui/captures/seo-company-pages/`, and local origin smoke
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 

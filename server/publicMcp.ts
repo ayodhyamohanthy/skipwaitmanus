@@ -14,7 +14,9 @@ import type { PublicCompany } from "../shared/companies";
 import type { SearchResponse } from "../shared/search";
 import { preferredLocationSchema } from "../shared/jobLocation";
 import { referrerPresenceLabel } from "../shared/referrerPresenceCopy";
+import { jobsResultsQuerySchema, jobsResultsResponseSchema, type JobsResultsJob, type JobsResultsQuery, type JobsResultsResponse } from "../shared/jobsResults";
 import type { PublicCompanyJobs } from "./jobCatalogRoutes";
+import { createJobExplorerStore, type JobExplorerStore } from "./jobExplorerStore";
 import { MCP_PROTOCOL_VERSION } from "./mcpServer";
 import { setRetryAfter, retryAfterSecondsUntil } from "./retryAfter";
 import { captureServerError } from "./sentry";
@@ -31,20 +33,52 @@ export type PublicMcpDeps = {
   search: (query: string, clientKey?: string, location?: string, locationDetails?: boolean, correctTypos?: boolean) => Promise<SearchResponse>;
   getCompany: (slug: string) => Promise<PublicCompany | undefined>;
   companyJobs: (slug: string, limit: number) => Promise<PublicCompanyJobs>;
+  /** JOBS-filters-more (D-501): the same /api/jobs/results query the /jobs page uses, so MCP filters match the page. */
+  searchJobs?: (query: JobsResultsQuery) => Promise<JobsResultsResponse>;
   now?: () => number;
 };
 
 const SLUG = /^[a-z0-9-]{1,48}$/;
-const searchArgs = z.strictObject({ query: z.string().trim().min(1).max(200), location: preferredLocationSchema.optional() });
+const FILTER_KEYS = ["company", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
+const searchFilterShape = jobsResultsQuerySchema.pick({
+  company: true, workMode: true, level: true, function: true, posted: true,
+  employmentType: true, postedSalary: true, referrer: true, industry: true, sort: true,
+}).shape;
+const searchArgs = z.strictObject({
+  query: z.string().trim().min(1).max(200),
+  location: preferredLocationSchema.optional(),
+  ...searchFilterShape,
+});
 const companyArgs = z.strictObject({ slug: z.string().regex(SLUG) });
 const noArgs = z.strictObject({});
+
+let defaultJobExplorer: JobExplorerStore | undefined;
+const defaultSearchJobs = (query: JobsResultsQuery) => (defaultJobExplorer ??= createJobExplorerStore()).results(query);
 
 const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
 export const PUBLIC_MCP_TOOLS = [
   {
     name: "search_referrals",
-    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Read-only, public data.",
-    inputSchema: { type: "object", properties: { query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." }, location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" } }, required: ["query"], additionalProperties: false },
+    description: "Search skipwait.me for a company, job title, job link or company website. Returns matching companies (with whether verified employees have joined), worldwide companies, and open jobs from companies' own careers sites, each with the page where a person can request a private referral. Optional job filters are the same as the skipwait.me/jobs page and its URL query. Read-only, public data.",
+    inputSchema: {
+      type: "object",
+      properties: {
+        query: { type: "string", description: "One thing: a company or brand name, a job title (e.g. software engineer), a job link or a company website. Put a place in location, not here." },
+        location: { type: "string", description: "Optional place, e.g. Bengaluru or Remote: jobs there are listed first" },
+        company: { type: "array", items: { type: "string" }, description: "Optional company slugs (up to 25), e.g. [\"openai\"]: only jobs at those companies" },
+        workMode: { type: "string", enum: ["onsite", "hybrid", "remote", "unknown"], description: "Optional work mode" },
+        level: { type: "integer", minimum: 1, maximum: 10, description: "Optional job level, 1 to 10" },
+        function: { type: "string", description: "Optional job function name, e.g. Engineering" },
+        posted: { type: "string", enum: ["day", "week", "month"], description: "Optional posting age window: day (24 h), week (7 days) or month (30 days)" },
+        employmentType: { type: "string", enum: ["full_time", "part_time", "contract", "temporary", "internship"], description: "Only jobs whose posting states this employment type" },
+        postedSalary: { type: "string", enum: ["posted"], description: "Set to \"posted\" for only jobs whose posting states a salary; salaries are never estimated or converted" },
+        referrer: { type: "string", enum: ["verified"], description: "Set to \"verified\" for only jobs at companies with a verified employee who has joined (Has a verified referrer)" },
+        industry: { type: "string", description: "Only jobs at companies in this directory industry, e.g. Technology" },
+        sort: { type: "string", enum: ["newest", "relevant"], description: "Order: newest (default) or most relevant (title matches first)" },
+      },
+      required: ["query"],
+      additionalProperties: false,
+    },
     annotations: READ_ONLY,
   },
   {
@@ -97,12 +131,45 @@ function searchView(answer: SearchResponse) {
   };
 }
 
+/** One filtered catalog job in the same honest public fields as an unfiltered search hit (JOBS-filters-more). */
+function filteredJobView(job: JobsResultsJob) {
+  return {
+    title: job.title, company: job.companyName, locations: job.locations,
+    applyOnCareersSite: job.applyUrl, insiders: insiders(job.referrerPresence, job.companyName),
+    requestPage: pageUrl(job.companySlug),
+    ...(job.publishedAt ? { posted: job.publishedAt } : {}),
+    ...(job.employmentType ? { employmentType: job.employmentType } : {}),
+    ...(job.postedSalary ? { postedSalary: job.postedSalary } : {}),
+  };
+}
+
 async function callTool(name: unknown, args: unknown, clientKey: string, deps: PublicMcpDeps): Promise<ToolResult> {
   const input = args ?? {};
   if (name === "search_referrals") {
     const parsed = searchArgs.safeParse(input);
-    if (!parsed.success) return toolError("Send a query of 1 to 200 characters, and an optional location of up to 80.");
-    return textResult(searchView(await deps.search(parsed.data.query, clientKey, parsed.data.location, false, true)));
+    if (!parsed.success) return toolError("Send a query of 1 to 200 characters, an optional location of up to 80, and valid job filters.");
+    const { query, location, ...filterArgs } = parsed.data;
+    const hasFilters = FILTER_KEYS.some(key => filterArgs[key] !== undefined);
+    if (!hasFilters) {
+      return textResult(searchView(await deps.search(query, clientKey, location, false, true)));
+    }
+    // JOBS-filters-more: the same validated query and catalog projection as GET /api/jobs/results.
+    const explorerQuery = jobsResultsQuerySchema.parse({ ...filterArgs, q: query, ...(location !== undefined ? { location } : {}) });
+    const answer = await deps.search(query, clientKey, location, false, true);
+    let results: JobsResultsResponse;
+    try {
+      results = jobsResultsResponseSchema.parse(await (deps.searchJobs ?? defaultSearchJobs)(explorerQuery));
+    } catch (error) {
+      captureServerError(error, { route: PUBLIC_MCP_PATH });
+      return toolError("Job listings are unavailable right now. Try again in a moment.");
+    }
+    // The filtered catalog read replaces the unfiltered hits and their catalog note: these jobs are live.
+    const { jobs: _unfilteredJobs, note: _catalogNote, ...base } = searchView(answer);
+    return textResult({
+      ...base,
+      jobs: results.jobs.slice(0, JOB_LIMIT).map(filteredJobView),
+      total: results.total,
+    });
   }
   if (name === "get_company") {
     const parsed = companyArgs.safeParse(input);
