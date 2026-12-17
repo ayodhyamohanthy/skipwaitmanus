@@ -62,6 +62,7 @@ import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askI
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes } from "../preAcceptQuestionRoutes";
 import { createPublicCompanyJobsReader, registerJobCatalogRoutesWithDrizzle } from "../jobCatalogRoutes";
 import { registerJobExplorerRoutesWithDrizzle } from "../jobExplorerRoutes";
 import { registerJobDescriptionRoutesWithDrizzle } from "../jobDescriptionRoutes";
@@ -245,6 +246,8 @@ async function startServer() {
   app.use(requestShareFeatureGateMiddleware);
   // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
   app.use(referralOutcomeFeatureGateMiddleware);
+  // CLARIFY-backend (D-475): pre-accept clarification off answers 404 before body parsers, session renewal or identity work.
+  app.use(preAcceptQuestionFeatureGateMiddleware);
   // FEEDBACK-api off (default) answers 404 before any body parser, auth or storage work.
   app.use(feedbackOffSwitchGate);
     // Public control-plane bodies stay small. The two deprecated JSON document
@@ -317,6 +320,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // behind REFERRAL_OUTCOMES_ENABLED=false until release.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
+  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
+  registerPreAcceptQuestionRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
