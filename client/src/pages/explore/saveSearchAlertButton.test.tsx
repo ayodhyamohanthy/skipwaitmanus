@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-// ALERTS-ui: one-tap "Alert me to new matching jobs" under search results. Off by default (no UI, no fetch); when
-// on it says exactly which search it saves, names filters an alert cannot keep, writes only on the server's word,
+// ALERTS-ui: one-tap "Alert me to new matching jobs" under search results. Released on (ALERTS-referrer-joins); the
+// switch mock still covers the false rollback (no UI, no fetch). It says exactly which search it saves, names filters
+// an alert cannot keep, writes only on the server's word,
 // replays a retry with the same idempotency key, and never offers a duplicate.
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";

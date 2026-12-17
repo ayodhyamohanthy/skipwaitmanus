@@ -1,0 +1,300 @@
+{
+  "origin": "loopback preview",
+  "switch": "ALERTS_DIGEST_ENABLED = true in the built bundle",
+  "fictional": true,
+  "viewports": [
+    {
+      "viewport": "1280",
+      "scenario": "saved",
+      "file": "alerts-saved-1280.png",
+      "overflow": 0,
+      "savedSearchRows": 3,
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "skipwait.me",
+        "BETA",
+        "Find",
+        "Ask",
+        "Refer",
+        "My Referrals",
+        "Inbox",
+        "More",
+        "Mira Vale",
+        "Job seeker",
+        "Alerts",
+        "3",
+        "referrals left",
+        "Welcome, Mira. You're signed in as job seeker."
+      ]
+    },
+    {
+      "viewport": "1280",
+      "scenario": "empty",
+      "file": "alerts-empty-1280.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "skipwait.me",
+        "BETA",
+        "Find",
+        "Ask",
+        "Refer",
+        "My Referrals",
+        "Inbox",
+        "More",
+        "Mira Vale",
+        "Job seeker",
+        "Alerts",
+        "3",
+        "referrals left",
+        "Welcome, Mira. You're signed in as job seeker."
+      ]
+    },
+    {
+      "viewport": "1280",
+      "scenario": "error",
+      "file": "alerts-error-1280.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "skipwait.me",
+        "BETA",
+        "Find",
+        "Ask",
+        "Refer",
+        "My Referrals",
+        "Inbox",
+        "More",
+        "Mira Vale",
+        "Job seeker",
+        "Alerts",
+        "3",
+        "referrals left",
+        "Welcome, Mira. You're signed in as job seeker."
+      ]
+    },
+    {
+      "viewport": "390",
+      "scenario": "saved",
+      "file": "alerts-saved-390.png",
+      "overflow": 0,
+      "savedSearchRows": 3,
+      "phoneTargets": [
+        {
+          "label": "Pause alert for Backend Engineer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Backend Engineer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Pause alert for Product Designer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Product Designer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Resume alert for Data Analyst",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Data Analyst",
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "Saved job searches · 3",
+        "Backend Engineer",
+        "Bengaluru · Hybrid · at Kestrel Labs · Last email yesterday",
+        "Product Designer",
+        "Any location · Remote · Watching for new jobs",
+        "Data Analyst"
+      ]
+    },
+    {
+      "viewport": "390",
+      "scenario": "empty",
+      "file": "alerts-empty-390.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "phoneTargets": [],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "No saved job searches yet.",
+        "Search a job title, then tap Alert me to new matching jobs. One email a day at most, only when a new job matches.",
+        "Search jobs",
+        "Watched companies",
+        "Get told when a door opens.",
+        "Pick a company. We'll alert you when a verified referrer there becomes available."
+      ]
+    },
+    {
+      "viewport": "390",
+      "scenario": "error",
+      "file": "alerts-error-390.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "phoneTargets": [],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "We could not load your saved job searches",
+        "Your saved searches are kept. This is not an empty list.",
+        "Try again",
+        "Watched companies",
+        "QL",
+        "Quillmint Labs"
+      ]
+    },
+    {
+      "viewport": "320",
+      "scenario": "saved",
+      "file": "alerts-saved-320.png",
+      "overflow": 0,
+      "savedSearchRows": 3,
+      "phoneTargets": [
+        {
+          "label": "Pause alert for Backend Engineer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Backend Engineer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Pause alert for Product Designer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Product Designer",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Resume alert for Data Analyst",
+          "width": 44,
+          "height": 44
+        },
+        {
+          "label": "Delete alert for Data Analyst",
+          "width": 44,
+          "height": 44
+        }
+      ],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "Saved job searches · 3",
+        "Backend Engineer",
+        "Bengaluru · Hybrid · at Kestrel Labs · Last email yesterday",
+        "Product Designer",
+        "Any location · Remote · Watching for new jobs",
+        "Data Analyst"
+      ]
+    },
+    {
+      "viewport": "320",
+      "scenario": "empty",
+      "file": "alerts-empty-320.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "phoneTargets": [],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "No saved job searches yet.",
+        "Search a job title, then tap Alert me to new matching jobs. One email a day at most, only when a new job matches.",
+        "Search jobs",
+        "Watched companies",
+        "Get told when a door opens.",
+        "Pick a company. We'll alert you when a verified referrer there becomes available."
+      ]
+    },
+    {
+      "viewport": "320",
+      "scenario": "error",
+      "file": "alerts-error-320.png",
+      "overflow": 0,
+      "savedSearchRows": 0,
+      "phoneTargets": [],
+      "axeSeriousOrCritical": 0,
+      "axeAllViolations": 0,
+      "excerpt": [
+        "3",
+        "referrals",
+        "Welcome, Mira. You're signed in as job seeker.",
+        "×",
+        "See what needs you.",
+        "You are all caught up. Only things that need you. No marketing.",
+        "Notifications",
+        "Saved alerts",
+        "We could not load your saved job searches",
+        "Your saved searches are kept. This is not an empty list.",
+        "Try again",
+        "Watched companies",
+        "QL",
+        "Quillmint Labs"
+      ]
+    }
+  ]
+}

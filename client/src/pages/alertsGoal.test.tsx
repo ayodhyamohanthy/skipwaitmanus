@@ -7,7 +7,7 @@ import React from "react";
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const authState = { isLoaded: true, isSignedIn: true };
-// ALERTS-ui: the digest switch is read live so this file covers off (the shipped value) and on.
+// ALERTS-ui: the digest switch is read live so this file covers the false rollback and the released on value.
 const alertsFlag = vi.hoisted(() => ({ on: false }));
 vi.mock("@shared/seekerJobAlerts", async importOriginal => ({
   ...(await importOriginal<typeof import("@shared/seekerJobAlerts")>()),
