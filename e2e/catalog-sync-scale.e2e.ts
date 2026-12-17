@@ -82,7 +82,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
 
 const job = (sourceId: number, id: number, title = `Role ${id}`): CatalogJobUpsert => ({
   companyId: 3, sourceId, externalId: String(id), title, rawLocation: "Pune, India", locations: ["Pune"], workMode: "hybrid",
-  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${sourceId}/${id}`,
   snippet: "Build reliable services for people who are looking for work.", publishedAt: "2026-12-01T09:30:00.000Z",
 });
 const sourceRow = (id: number, provider = "greenhouse"): CatalogSourceRow => ({
