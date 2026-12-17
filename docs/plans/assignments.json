@@ -3064,8 +3064,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-547",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-fit-honest",
       "title": "'Referral fit: Strong' says only what it measures, plus a deterministic different-field warning",
@@ -3280,7 +3280,15 @@
         "client/src/main.tsx",
         "scripts/prerender-public-pages.tsx",
         "client/src/components/goal/",
-        "client/src/index.css"
+        "client/src/index.css",
+        "client/src/_core/auth.tsx",
+        "client/src/pages/PlansV2.tsx",
+        "client/src/pages/PlansV2.test.tsx",
+        "client/src/bootSnapshotReveal.test.ts",
+        "client/src/bootLandingEarlyReveal.test.ts",
+        "scripts/prerenderPublicPages.test.ts",
+        "scripts/routePreload.test.ts",
+        "docs/qa/firstvisit-speed-a11y.md"
       ],
       "note": "Packet §2.28."
     },
@@ -23470,7 +23478,7 @@
       "tier": 2,
       "lane": "qa-a11y-icon-primary",
       "branch": "agent/queue/qa-a11y-icon-primary",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [],
       "owns": [
