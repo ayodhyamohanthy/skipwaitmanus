@@ -726,7 +726,7 @@ under which every route answers 404 and the sweep does nothing. Erasure removes 
 tables and their idempotency records; `server/emailDelivery.ts` accepts optional provider
 headers (`mime_headers`/`headers`) for `List-Unsubscribe`. No delivery or charging path changes.
 
-## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-552)
+## Trusted Referral Circles API (D-476, CIRCLE-backend; on since CIRCLE-release, D-561)
 
 `server/referralCirclesRoutes.ts` mounts `GET|POST /api/circles`, `POST /api/circles/join`,
 `POST /api/circles/:circleId/invite/revoke` and `POST /api/circles/:circleId/leave` behind the shared
@@ -739,7 +739,7 @@ actor's canonical person and invite digests come only from the server; invite co
 replays return the same bearer path. `server/referralCirclesStore.ts` owns create/join/rotate/leave
 and aggregate-only summaries; `aggregateReferralCircleCompanies` enforces canonical dedupe, D-414
 own-employer exclusion, blocks, suspension and the k=3 floor, and no member, seeker, request,
-email or resume identity appears in a circle response. D-552: the viewer (every linked account) is
+email or resume identity appears in a circle response. D-561: the viewer (every linked account) is
 never counted in their own view and never shown a company where they hold a verified work email; no
 company line appears until 3 other active people are in the circle; a work-email subdomain belongs to
 its nearest listed or hidden parent (`circleDomainLookupKeys` reads parents); blocks match every
@@ -749,13 +749,13 @@ address. Real-MySQL proof: `e2e/referral-circles.e2e.ts`. The 0165 `referralCirc
 person's memberships and any circle they own. No money, priority, payout or automatic message.
 No navigation entry links `/circles` yet; people reach it by URL or an invite link.
 
-## Private referral outcomes API (D-426, OUTCOME-api; off)
+## Private referral outcomes API (D-426, OUTCOME-tracking; released)
 
 `server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
 anonymous `GET /api/companies/:slug/outcomes` behind the shared
-`REFERRAL_OUTCOMES_ENABLED = false` switch. Its early gate
-(`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser in
-`server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
+`REFERRAL_OUTCOMES_ENABLED` switch (`true` since `OUTCOME-tracking`; `false` is the one-line
+rollback). Its early gate (`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser
+in `server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
 responses carry `private, no-store` and company counts `no-store`. Every eligibility, replay,
 revision and projection rule stays in `server/referralOutcomeStore.ts` and
 `server/companyOutcomeCounts.ts`; the referrer session proof (`referrerSessionPasses`) runs only
@@ -765,8 +765,13 @@ come only from the strict contracts in `shared/referralOutcomes.ts` (`400 invali
 `401 sign_in_required`, neutral `404 not_available`, `403 work_email_code_required`, `409
 not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` with
 `Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
-and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
-switch stays false.
+and closed-code diagnostics. The UI (`client/src/components/outcomes/OutcomePanel.tsx` in both
+moved conversations and `CompanyOutcomesLine.tsx` on the moved `ExploreCompany`) renders nothing
+and fetches nothing off. Proof: composed MySQL e2e 3/3, 21 enabled captures at 1280/390/320 in
+`design/goal-ui/captures/referral-outcomes/`, and `docs/qa/referral-outcomes.md`; the public
+`GET /api/companies/:slug/outcomes` read is documented in `client/public/llms.txt` and allowed by
+robots.txt, and writes are strict, typed and `operationId`-idempotent. Canonical exact-SHA
+readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow the deploy.
 
 ## Resume suggestions (D-475; on since AUTOFILL-release)
 

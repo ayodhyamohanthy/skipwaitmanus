@@ -40,12 +40,18 @@
     </script>
   </head>
   <body>
+    <a id="sw-skip-link" class="sw-skip-link" href="#main-content">Skip to main content</a>
     <style>html.sw-boot #root{visibility:hidden}</style>
     <script>
       // Keep the app invisible until the brand font is ready, so users never see text in a fallback font
       // or half-built pieces. A hard timer guarantees the page is never left hidden.
       document.documentElement.classList.add("sw-boot");
-      window.__swReveal = function () { document.documentElement.classList.remove("sw-boot"); };
+      window.__swReveal = function () {
+        document.documentElement.classList.remove("sw-boot");
+        document.documentElement.classList.remove("sw-static-shell-visible");
+        var shell = document.getElementById("sw-static-shell");
+        if (shell && shell.parentNode) shell.parentNode.removeChild(shell);
+      };
       // If the app bundle never even parses (blocked or failed script), reveal the static
       // snapshot after 2.5s so the page still has content. If the bundle IS alive but simply
       // slow, revealing then would paint the old static snapshot before React commits - the
@@ -94,6 +100,68 @@
     </script>
     <noscript><style>html.sw-boot #root{visibility:visible}</style></noscript>
     <div id="root"></div>
+    <div id="sw-static-shell" aria-hidden="true">
+      <div class="sw-static-frame">
+        <span class="sw-static-brand">skipwait.me</span>
+        <div class="sw-static-body">
+          <span class="sw-static-title">Loading your page…</span>
+          <span class="sw-static-line"></span>
+          <span class="sw-static-card"></span>
+          <span class="sw-static-card"></span>
+        </div>
+      </div>
+    </div>
+    <script>
+      (function () {
+        // FIRSTVISIT-speed-a11y: show the page's own prerendered snapshot as soon as its fonts
+        // are ready (the landing has its own script), or show the neutral shell while React loads
+        // on a bare route shell or a fallback route. Never reveal the landing for a signed-in visitor.
+        try {
+          var root = document.getElementById("root");
+          if (!root) return;
+          var path = location.pathname.replace(/\/+$/, "") || "/";
+          var isLanding = path === "/" || path === "/es" || path === "/pt-br";
+          var own = typeof window.__swSnapshotIsThisPage === "function" && window.__swSnapshotIsThisPage();
+          var hasContent = Boolean(root.querySelector("main")) || (root.textContent || "").trim().length > 0;
+          var signedIn = false;
+          try { signedIn = localStorage.getItem("sw-signed-in") === "1"; } catch (e) {}
+          if (own && hasContent && !isLanding && !window.__swLandingEarly) {
+            window.__swSnapshotEarly = true;
+            var raf = window.requestAnimationFrame || function (f) { setTimeout(f, 0); };
+            raf(function () { if (window.__swReveal) window.__swReveal(); });
+            return;
+          }
+          if (isLanding) {
+            // Signed-out landing: its own early-reveal script handles it. Signed-in: the neutral
+            // shell gives immediate paint without flashing the public landing (D-414 rule 2).
+            if (signedIn && !window.__swLandingEarly) document.documentElement.classList.add("sw-static-shell-visible");
+            return;
+          }
+          document.documentElement.classList.add("sw-static-shell-visible");
+        } catch (e) {
+          document.documentElement.classList.add("sw-static-shell-visible");
+        }
+      })();
+      (function () {
+        var skip = document.getElementById("sw-skip-link");
+        if (!skip) return;
+        skip.addEventListener("click", function (event) {
+          var target = document.getElementById("main-content");
+          if (!target) {
+            var mains = document.querySelectorAll("main");
+            for (var i = 0; i < mains.length; i++) {
+              var style = getComputedStyle(mains[i]);
+              if (style.display !== "none" && style.visibility !== "hidden") { target = mains[i]; break; }
+            }
+          }
+          if (!target) { event.preventDefault(); return; }
+          event.preventDefault();
+          if (!target.hasAttribute("tabindex")) target.setAttribute("tabindex", "-1");
+          target.focus({ preventScroll: true });
+          if (target.scrollIntoView) target.scrollIntoView();
+        });
+      })();
+    </script>
     <script type="module" src="/src/main.tsx"></script>
     <script>
       // Analytics loads only when both values were provided at build time;
