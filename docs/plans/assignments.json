@@ -1677,7 +1677,7 @@
       "tier": 2,
       "lane": "jobs-filters-more",
       "branch": "agent/queue/jobs-filters-more",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-503",
       "dependsOn": [
         "JOBS-search-scale",
@@ -4089,7 +4089,7 @@
       "tier": 1,
       "lane": "outcome-ui",
       "branch": "agent/queue/outcome-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-543",
       "dependsOn": [
         "OUTCOME-api"
@@ -4112,7 +4112,7 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/SYSTEM_MAP.md"
       ],
-      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false. ZCode · 7a9f (Dec 17): owns expanded (D-200 queue edit) for the goal boundary/coverage registries, SYSTEM_MAP and the new components/outcomes audit entries; packets/decisions D-539..D-543 checked with no scope change.",
+      "note": "GoalSheet with unchecked sharing/aggregate consent, correct/remove/retry, server eligibility and actor cache clearing; preserve native lifecycle and request CTAs. Real 1280/390 captures, flag stays false. ZCode · 7a9f (Dec 17): owns expanded (D-200 queue edit) for the goal boundary/coverage registries, SYSTEM_MAP and the new components/outcomes audit entries; packets/decisions D-539..D-543 checked with no scope change. ZCode · 7a9f (Dec 17): OutcomePanel in both conversations + CompanyOutcomesLine on ExploreCompany mounted behind REFERRAL_OUTCOMES_ENABLED=false with 30 new component/consumer tests; goal audit/coverage/SYSTEM_MAP wired; required CI, 1280/390 captures and live/QA acceptance remain with OUTCOME-qa/release.",
       "epic": "ROADMAP"
     },
     {
@@ -7314,8 +7314,8 @@
       "tier": 2,
       "lane": "seo-company-pages",
       "branch": "agent/queue/seo-company-pages",
-      "status": "todo",
-      "syncedTo": "D-537",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "SEO-company-backend",
         "SEO-company-edge",
@@ -20877,8 +20877,8 @@
       "tier": 1,
       "lane": "ats-confirm-release",
       "branch": "agent/queue/ats-confirm-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-544",
       "dependsOn": [
         "ATS-CONFIRM-backend-ui"
       ],
@@ -20892,7 +20892,7 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-179, D-475 (6)(e). Flips ATS_RECEIPT_PROOF_ENABLED = true after valid/forged DKIM fixture proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (DeepSeek V4.1 Flash · 1f72): ATS_RECEIPT_PROOF_ENABLED = true with false rollback; signed/forged DKIM fixture suite and 197 focused tests pass; 0163 migration e2e landed in PR #2803; synthetic AtsProofBadge captures at 1280/390/320 in design/goal-ui/captures/ats-confirm/ (manifest passed, 0 overflow, 0 unexpected requests); canonical live check and 24 h Sentry monitoring follow the deploy."
     },
     {
       "id": "PITCH-contracts",
@@ -23377,6 +23377,25 @@
         "e2e/mobile-app-shell-release.e2e.ts"
       ],
       "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
+    },
+    {
+      "row": "TECH-one-tap-provider-code",
+      "packet": "docs/plans/TECH-one-tap-provider-code.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-one-tap-provider-code",
+      "title": "A one-tap 503 says which upstream failure it was, not just provider_error",
+      "tier": 1,
+      "lane": "tech-one-tap-provider-code",
+      "branch": "agent/instinct/one-tap-provider-code",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-one-tap-provider-code.md",
+        "docs/plans/assignments.json",
+        "server/_core/workosAuth.ts"
+      ],
+      "note": "17 Dec: a real visitor's one-tap verify 503'd in 356ms and the log only said provider_error, which covers three different paths. Each path now reports a closed Sentry error with its stage and the upstream error's name/code/status (never its message). Auth event and copy unchanged."
     }
   ]
 }

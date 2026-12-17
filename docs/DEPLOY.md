@@ -143,21 +143,22 @@ reservation or green PR alone does not establish application or activation.
 
 `wrangler.jsonc` routes only `skipwait.me/explore/*` and `skipwait.me/companies/*`
 to the API Worker; the Worker guard admits them only on `https://skipwait.me`.
-While `COMPANY_SEO_ENABLED` is false (the state on main), `src/companySeoEdge.ts`
-passes directory traffic to Pages unchanged and `/api/*`, `/sitemap.xml` and
-skipwait.tech routes behave exactly as before. When the parent release flips the
-switch, the Worker reads the strict public document from the container binding
-(`/api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain` — the
-backend row still owes these runtime routes on main), rewrites the current Pages
-shell metadata and `#root` through native HTMLRewriter while keeping CSP/security
-headers and asset URLs, bounds shared-cache lifetime to 60 s and the document's
-validity, and serves explicit 308/404/503/HEAD/ETag semantics with credentials
-stripped. Both sitemaps then use the typed publication predicate: the container
-reads `companySeoSnapshots` directly with current directory visibility and
-reports omissions; the Pages fallback reads `GET /api/company-seo/publications`
-(optionally `?cursor=<nextCursor>`) under an 8 s deadline and strict validation
-with visible degraded live notes. Local smoke: `pnpm exec tsx server/companySeoEdge.smoke.ts`;
-Cloudflare route-to-origin delivery remains a deployed verification.
+`COMPANY_SEO_ENABLED` is `true` (SEO-company-pages, D-430/D-497); setting it
+`false` is the rollback: `src/companySeoEdge.ts` then passes directory traffic to
+Pages unchanged and `/api/*`, `/sitemap.xml` and skipwait.tech routes behave as
+before. While on, the Worker reads the strict public document from the container
+binding (`/api/company-seo/directory/:slug`, `/api/company-seo/worldwide/:domain`),
+rewrites the current Pages shell metadata and `#root` through native HTMLRewriter
+while keeping CSP/security headers and asset URLs, bounds shared-cache lifetime to
+60 s and the document's validity, and serves explicit 308/404/503/HEAD/ETag
+semantics with credentials stripped. Both sitemaps use the typed publication
+predicate: the container reads `companySeoSnapshots` directly with current
+directory visibility and reports omissions; the Pages fallback reads
+`GET /api/company-seo/publications` (optionally `?cursor=<nextCursor>`) under an
+8 s deadline and strict validation with visible degraded live notes. Local smoke:
+`pnpm exec tsx server/companySeoEdge.smoke.ts`; composed server/browser proof:
+`e2e/company-seo.e2e.ts`; Cloudflare route-to-origin delivery remains a deployed
+verification.
 
 
 A new non-production environment only, once after its first deploy:

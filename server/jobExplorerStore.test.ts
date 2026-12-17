@@ -32,6 +32,7 @@ const row = (id = 1) => ({
   locations: '["London","London","Paris"]', workMode: "hybrid", department: null,
   jobFunction, level: 7, applyUrl: "https://acme.example/jobs/1", snippet: "Stored snippet",
   publishedAt: new Date("2026-12-01T12:00:00.000Z"),
+  employmentType: "full_time", salaryMin: 100000, salaryMax: 140000, salaryCurrency: "USD", salaryPeriod: "year",
 });
 
 const placeResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(gazetteerSchema.parse({
@@ -52,7 +53,7 @@ const placeResolver: JobPlaceResolver = createJobPlaceResolver(createGazetteer(g
   ],
 })));
 
-function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; vocabulary?: object[] } = {}) {
+function fixture(options: { total?: number; rows?: object[]; facets?: object[][]; present?: number[]; allPresent?: number[]; vocabulary?: object[]; pages?: number } = {}) {
   const replies: object[] = [
     ...(options.vocabulary ? [[options.vocabulary, []]] : []),
     [[{ total: String(options.total ?? 1) }], []],
@@ -62,8 +63,12 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
       [{ value: "hybrid", count: 1300 }],
       [{ value: "7", count: "1400" }], [{ value: jobFunction, count: 1500 }],
       [{ value: "day", count: 1600 }, { value: "week", count: 1700 }, { value: "month", count: 1800 }],
+      [{ value: "full_time", count: 1900 }, { value: "contract", count: 1850 }],
+      [{ value: "posted", count: 2000 }],
+      [{ value: "verified", count: 2100 }],
+      [{ value: "Technology", count: 2200 }],
     ]).map(rows => [rows, []]),
-    [options.rows ?? [row()], []],
+    ...Array.from({ length: options.pages ?? 1 }, () => [options.rows ?? [row()], []]),
   ];
   let index = 0;
   const execute = vi.fn(async (_statement: SQL): Promise<object> => {
@@ -72,10 +77,11 @@ function fixture(options: { total?: number; rows?: object[]; facets?: object[][]
     return reply;
   });
   const presentCompanyIds = vi.fn(async (_ids: readonly number[]): Promise<ReadonlySet<number>> => new Set(options.present ?? []));
-  const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds };
+  const presentCompanyIdsAll = vi.fn(async (): Promise<ReadonlySet<number>> => new Set(options.allPresent ?? []));
+  const snapshot: JobExplorerSnapshot = { execute, presentCompanyIds, presentCompanyIdsAll };
   const readSnapshot = vi.fn(async <T>(read: (source: JobExplorerSnapshot) => Promise<T>): Promise<T> => read(snapshot));
   const database: JobExplorerDatabase = { readSnapshot };
-  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute, presentCompanyIds, readSnapshot };
+  return { store: createJobExplorerStore({ database: async () => database, now: () => now, places: async () => placeResolver }), execute, presentCompanyIds, presentCompanyIdsAll, readSnapshot };
 }
 
 describe("job explorer SQL plan", () => {
@@ -102,24 +108,54 @@ describe("job explorer SQL plan", () => {
     expect(statement.params).toEqual(Array(4).fill("%50\\%\\_\\\\' OR 1=1 --%"));
   });
 
-  it("makes each of the six facets disjunctive while preserving q and the other five filters", () => {
-    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week" }), now, sql`j.locations = ${"London"}`);
-    const own = { locations: "London", companies: "stripe", workModes: "hybrid", levels: 7, functions: jobFunction, posted: new Date("2026-11-25T12:00:00.000Z") };
+  it("makes each of the ten facets disjunctive while preserving q and the other nine filters (JOBS-filters-more)", () => {
+    const presentIds = new Set([42]);
+    const plan = buildJobExplorerQueries(query({ q: "engineer", location: "London", company: ["stripe", "openai"], workMode: "hybrid", level: 7, function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted", referrer: "verified", industry: "Technology" }), now, sql`j.locations = ${"London"}`, presentIds);
     const qParam = "+(engineer* dev*)";
-    for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted"] as const) {
-      const excluded = own[key];
+    for (const key of ["locations", "companies", "workModes", "levels", "functions", "posted", "employmentTypes", "postedSalary", "referrer", "industries"] as const) {
       const statement = render(plan.facets[key]);
       expect(statement.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
       expect(statement.params).toContain(qParam);
-      if (key !== "posted") expect(statement.params).not.toContainEqual(excluded);
-      if (key === "companies") expect(statement.params).not.toContainEqual("openai");
-      for (const [other, active] of Object.entries(own)) {
-        if (other !== key) expect(statement.params).toContainEqual(active);
-      }
-      if (key === "posted") expect(statement.sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
       expect(statement.sql).not.toMatch(/\bLIMIT\b/i);
     }
-    expect(render(plan.total).params).toEqual([qParam, "London", "stripe", "openai", "hybrid", 7, jobFunction, own.posted, now]);
+    // Each facet removes only its own filter: the other nine stay in its WHERE clause.
+    expect(render(plan.facets.locations).params).not.toContain("London");
+    expect(render(plan.facets.companies).params).not.toContain("openai");
+    expect(render(plan.facets.workModes).params).not.toContain("hybrid");
+    expect(render(plan.facets.levels).params).not.toContain(7);
+    expect(render(plan.facets.functions).params).not.toContain(jobFunction);
+    expect(render(plan.facets.posted).sql.match(/j\.publishedAt >= \?/g)).toHaveLength(3);
+    expect(render(plan.facets.employmentTypes).params).not.toContain("full_time");
+    expect(render(plan.facets.industries).params).not.toContain("Technology");
+    // Literal conditions (posted salary, presence) appear once in their own facet: own filter removed, count added.
+    expect(render(plan.facets.postedSalary).sql.match(/salaryMin IS NOT NULL/g)).toHaveLength(1);
+    expect(render(plan.facets.referrer).sql.match(/c\.id IN \(/g)).toHaveLength(1);
+    expect(render(plan.total).params).toEqual([qParam, "London", "stripe", "openai", "hybrid", 7, jobFunction, new Date("2026-11-25T12:00:00.000Z"), now, "full_time", 42, "Technology"]);
+  });
+
+  it("filters employment type, posted salary, the presence verdict and directory industry (JOBS-filters-more)", () => {
+    const presentIds = new Set([11, 22]);
+    const total = render(buildJobExplorerQueries(query({ employmentType: "contract", postedSalary: "posted", referrer: "verified", industry: "Technology" }), now, undefined, presentIds).total);
+    expect(total.sql).toContain("j.employmentType = ?");
+    expect(total.sql).toContain("(j.salaryMin IS NOT NULL OR j.salaryMax IS NOT NULL)");
+    expect(total.sql).toContain("c.id IN (?, ?)");
+    expect(total.sql).toContain("c.industry = ?");
+    expect(total.params).toEqual(["contract", 11, 22, "Technology"]);
+
+    // No present company means the verified-referrer filter matches nothing, never every job.
+    const none = render(buildJobExplorerQueries(query({ referrer: "verified" }), now).total);
+    expect(none.sql).toContain("FALSE");
+    expect(none.params).toEqual([]);
+  });
+
+  it("counts only stated employment types and non-empty industries, with posted-salary and presence counts (JOBS-filters-more)", () => {
+    const plan = buildJobExplorerQueries(query(), now, undefined, new Set([42]));
+    expect(render(plan.facets.employmentTypes).sql).toContain("j.employmentType IS NOT NULL AND j.employmentType <> 'unknown'");
+    expect(render(plan.facets.industries).sql).toContain("c.industry <> ''");
+    expect(render(plan.facets.industries).sql).toContain("GROUP BY c.industry ORDER BY count DESC, c.industry ASC");
+    expect(render(plan.facets.postedSalary).sql).toContain("'posted' AS value");
+    expect(render(plan.facets.referrer).sql).toContain("'verified' AS value");
+    expect(render(plan.facets.referrer).params).toContain(42);
   });
 
   it("orders relevant sort by exact title, title prefix, phrase, word-group match, then newest (JOBS-filters-company-sort, D-503)", () => {
@@ -196,14 +232,32 @@ describe("job explorer store", () => {
     const test = fixture({ total: 1234, rows: [row(), { ...row(2), publishedAt: null }], present: [42] });
     const result = await test.store.results(query());
     expect(result.total).toBe(1234);
-    expect(result.facets).toEqual({ locations: { London: 1200 }, companies: [{ slug: "acme", name: "Acme", count: 1250 }], workModes: { hybrid: 1300 }, levels: { "7": 1400 }, functions: { [jobFunction]: 1500 }, posted: { day: 1600, week: 1700, month: 1800 } });
-    expect(result.jobs[0]).toEqual({ ...row(), companyId: undefined, locations: ["London", "Paris"], publishedAt: "2026-12-01T12:00:00.000Z", referrerPresence: "present" });
+    expect(result.facets).toEqual({
+      locations: { London: 1200 }, companies: [{ slug: "acme", name: "Acme", count: 1250 }],
+      workModes: { hybrid: 1300 }, levels: { "7": 1400 }, functions: { [jobFunction]: 1500 },
+      posted: { day: 1600, week: 1700, month: 1800 },
+      employmentTypes: { full_time: 1900, contract: 1850 }, postedSalary: { posted: 2000 },
+      referrer: { verified: 2100 }, industries: { Technology: 2200 },
+    });
+    const { companyId: _companyId, salaryMin: _min, salaryMax: _max, salaryCurrency: _currency, salaryPeriod: _period, ...baseJob } = row();
+    expect(result.jobs[0]).toEqual({ ...baseJob, locations: ["London", "Paris"], publishedAt: "2026-12-01T12:00:00.000Z", referrerPresence: "present", postedSalary: { min: 100000, max: 140000, currency: "USD", period: "year" } });
     expect(result.jobs[0]).not.toHaveProperty("companyId");
+    expect(result.jobs[0]).not.toHaveProperty("salaryMin");
+    expect(result.jobs[0]).not.toHaveProperty("salaryCurrency");
     expect(result.jobs[1]?.publishedAt).toBeNull();
     expect(result.nextOffset).toBeNull();
     expect(test.readSnapshot).toHaveBeenCalledTimes(1);
-    expect(test.execute).toHaveBeenCalledTimes(8);
+    expect(test.execute).toHaveBeenCalledTimes(12);
     expect(test.presentCompanyIds).toHaveBeenCalledExactlyOnceWith([42]);
+    expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+  });
+
+  it("maps unstated employment type and salary to null instead of inventing values (JOBS-filters-more)", async () => {
+    const result = await fixture({ rows: [{ ...row(), employmentType: "unknown", salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null }] }).store.results(query());
+    expect(result.jobs[0]?.employmentType).toBeNull();
+    expect(result.jobs[0]?.postedSalary).toBeNull();
+    const oneSided = await fixture({ rows: [{ ...row(), salaryMax: null, salaryPeriod: null }] }).store.results(query());
+    expect(oneSided.jobs[0]?.postedSalary).toEqual({ min: 100000, max: null, currency: "USD", period: null });
   });
 
   it("FIRSTVISIT-location-facets: reads each distinct location list once and offers one option per place", () => {
@@ -219,7 +273,7 @@ describe("job explorer store", () => {
       { locations: '["Dublin, Ireland","LOCATION"]', workMode: "hybrid", count: "2" },
       { locations: '["LOCATION"]', workMode: "onsite", count: 4 },
       { locations: '["Bengaluru","Bangalore, India"]', workMode: "remote", count: 5 },
-    ], [], [], [], [], []] });
+    ], [], [], [], [], [], [], [], [], []] });
     const { locations } = (await test.store.results(query())).facets;
     expect(Object.keys(locations).some(label => /location/i.test(label))).toBe(false);
     const dublin = Object.entries(locations).filter(([label]) => label.startsWith("Dublin"));
@@ -231,8 +285,8 @@ describe("job explorer store", () => {
 
   it("uses none when no joined verified referrer exists and permits a genuine empty catalog", async () => {
     expect((await fixture().store.results(query())).jobs[0]?.referrerPresence).toBe("none");
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
-    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {} }, nextOffset: null });
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
+    expect(await empty.store.results(query())).toEqual({ jobs: [], total: 0, facets: { locations: {}, companies: [], workModes: {}, levels: {}, functions: {}, posted: {}, employmentTypes: {}, postedSalary: {}, referrer: {}, industries: {} }, nextOffset: null });
     expect(empty.presentCompanyIds).not.toHaveBeenCalled();
   });
 
@@ -272,10 +326,19 @@ describe("job explorer store", () => {
     { rows: [{ ...row(), publishedAt: "2026-12-01 24:00:00" }] },
     { rows: [{ ...row(), publishedAt: "not-a-date" }] },
     { rows: [{ ...row(), email: "private@example.test" }] },
-    { facets: [[{ locations: '["London"]', workMode: "hybrid", count: "NaN" }], [], [], [], [], []] },
-    { facets: [[{ locations: "broken-json", workMode: "hybrid", count: 1 }], [], [], [], [], []] },
-    { facets: [[{ value: "London", count: 1 }], [], [], [], [], []] },
-    { facets: [[], [{ slug: "acme", name: "Acme", count: "NaN" }], [], [], [], []] },
+    { rows: [{ ...row(), employmentType: "freelance" }] },
+    { rows: [{ ...row(), salaryCurrency: "usd" }] },
+    { rows: [{ ...row(), salaryPeriod: "week" }] },
+    { rows: [{ ...row(), salaryMin: -5 }] },
+    { facets: [[{ locations: '["London"]', workMode: "hybrid", count: "NaN" }], [], [], [], [], [], [], [], [], []] },
+    { facets: [[{ locations: "broken-json", workMode: "hybrid", count: 1 }], [], [], [], [], [], [], [], [], []] },
+    { facets: [[{ value: "London", count: 1 }], [], [], [], [], [], [], [], [], []] },
+    { facets: [[], [{ slug: "acme", name: "Acme", count: "NaN" }], [], [], [], [], [], [], [], []] },
+    { facets: [[], [], [{ value: "flying", count: 1 }], [], [], [], [], [], [], []] },
+    { facets: [[], [], [], [], [], [], [{ value: "unknown", count: 1 }], [], [], []] },
+    { facets: [[], [], [], [], [], [], [], [{ value: "other", count: 1 }], [], []] },
+    { facets: [[], [], [], [], [], [], [], [], [{ value: "present", count: 1 }], []] },
+    { facets: [[], [], [], [], [], [], [], [], [], [{ value: "", count: 1 }]] },
   ])("rejects malformed or unsafe persisted output rather than hiding it as zero jobs", async options => {
     await expect(fixture(options).store.results(query())).rejects.toThrow();
   });
@@ -310,13 +373,17 @@ describe("job explorer store", () => {
     }
   });
 
-  it("passes the snapshot configuration to the existing DB connection and executes all eight reads there", async () => {
-    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], []] });
-    const transaction = vi.fn(async <T>(read: (tx: Pick<JobExplorerSnapshot, "execute">) => Promise<T>) => read({ execute: empty.execute }));
+  it("passes the snapshot configuration to the existing DB connection and executes all twelve reads there", async () => {
+    const empty = fixture({ total: 0, rows: [], facets: [[], [], [], [], [], [], [], [], [], []] });
+    const transaction = vi.fn(async <T>(read: (tx: object) => Promise<T>) => read({
+      execute: empty.execute,
+      // presentCompanyIdsAll runs a read-only Drizzle select in the same snapshot; empty domains short-circuit it.
+      select: () => ({ from: async () => [] }),
+    }));
     connection.getDb.mockResolvedValue({ transaction });
     await expect(createJobExplorerStore({ now: () => now, places: async () => placeResolver }).results(query())).resolves.toMatchObject({ total: 0, jobs: [] });
     expect(transaction).toHaveBeenCalledExactlyOnceWith(expect.any(Function), JOB_EXPLORER_SNAPSHOT_CONFIG);
-    expect(empty.execute).toHaveBeenCalledTimes(8);
+    expect(empty.execute).toHaveBeenCalledTimes(12);
     connection.getDb.mockResolvedValue(null);
     await expect(createJobExplorerStore().results(query())).rejects.toBeInstanceOf(JobExplorerUnavailableError);
   });
@@ -324,7 +391,8 @@ describe("job explorer store", () => {
   it("does not turn an executor failure into an empty catalog or retry outside the snapshot", async () => {
     const execute = vi.fn(async (_statement: SQL): Promise<object> => { throw new Error("SQL connection lost"); });
     const presentCompanyIds = vi.fn(async (): Promise<ReadonlySet<number>> => new Set());
-    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds }) };
+    const presentCompanyIdsAll = vi.fn(async (): Promise<ReadonlySet<number>> => new Set());
+    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds, presentCompanyIdsAll }) };
     await expect(createJobExplorerStore({ database: async () => database, places: async () => placeResolver }).results(query())).rejects.toThrow("SQL connection lost");
     expect(execute).toHaveBeenCalledTimes(1);
     expect(presentCompanyIds).not.toHaveBeenCalled();
@@ -340,8 +408,12 @@ describe("job explorer store", () => {
       [[{ value: "7", count: "140" }], []],
       [[{ value: jobFunction, count: 150 }], []],
       [[{ value: "day", count: 160 }, { value: "week", count: 170 }, { value: "month", count: 180 }], []],
+      [[{ value: "full_time", count: 190 }], []],
+      [[{ value: "posted", count: 200 }], []],
+      [[{ value: "verified", count: 210 }], []],
+      [[{ value: "Technology", count: 220 }], []],
     ];
-    const replies = [...aggregates, pageReply, pageReply, ...aggregates, pageReply];
+    const replies = [...aggregates, pageReply, pageReply, ...aggregates, pageReply, ...aggregates, pageReply];
     let next = 0;
     const execute = vi.fn(async (_statement: SQL): Promise<object> => {
       const reply = replies[next++];
@@ -349,25 +421,47 @@ describe("job explorer store", () => {
       return reply;
     });
     const presentCompanyIds = vi.fn(async (_ids: readonly number[]): Promise<ReadonlySet<number>> => new Set());
-    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds }) };
+    const presentCompanyIdsAll = vi.fn(async (): Promise<ReadonlySet<number>> => new Set());
+    const database: JobExplorerDatabase = { readSnapshot: read => read({ execute, presentCompanyIds, presentCompanyIdsAll }) };
     const clock = { at: now.getTime() };
     const store = createJobExplorerStore({ database: async () => database, now: () => new Date(clock.at), places: async () => placeResolver });
 
     const first = await store.results(query({ q: "engineer" }));
-    expect(execute).toHaveBeenCalledTimes(8);
+    expect(execute).toHaveBeenCalledTimes(12);
     expect(first.total).toBe(321);
 
     // Same normalized query at another sort/offset: aggregates come from cache, the page is read fresh.
     const second = await store.results(query({ q: "engineer", sort: "relevant", offset: 50 }));
-    expect(execute).toHaveBeenCalledTimes(9);
+    expect(execute).toHaveBeenCalledTimes(13);
     expect(second.total).toBe(first.total);
     expect(second.facets).toEqual(first.facets);
-    expect(render(execute.mock.calls[8]![0] as SQL).sql).toContain("LIMIT ? OFFSET ?");
+    expect(render(execute.mock.calls[12]![0] as SQL).sql).toContain("LIMIT ? OFFSET ?");
+
+    // A new filter (employment type) is a different normalized query: its aggregates are read again.
+    const filtered = await store.results(query({ q: "engineer", employmentType: "full_time" }));
+    expect(filtered.total).toBe(321);
+    expect(execute).toHaveBeenCalledTimes(25);
 
     // After 60 s the same query reads the aggregates again.
     clock.at += JOB_EXPLORER_FACET_CACHE_TTL_MS;
     const refreshed = await store.results(query({ q: "engineer" }));
-    expect(execute).toHaveBeenCalledTimes(17);
+    expect(execute).toHaveBeenCalledTimes(37);
     expect(refreshed.total).toBe(321);
+  });
+
+  it("keeps the cached presence set for a referrer-filtered page so total, facets and page agree", async () => {
+    const test = fixture({ total: 1, rows: [row()], allPresent: [42], pages: 2 });
+    const filtered = query({ referrer: "verified" });
+    const first = await test.store.results(filtered);
+    expect(first.total).toBe(1);
+    expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(test.execute).toHaveBeenCalledTimes(12);
+    const firstPage = render(test.execute.mock.calls[11]![0] as SQL);
+    expect(firstPage.params).toEqual([42, 50, 0]);
+    const second = await test.store.results(filtered);
+    expect(second.total).toBe(1);
+    expect(test.presentCompanyIdsAll).toHaveBeenCalledTimes(1);
+    expect(test.execute).toHaveBeenCalledTimes(13);
+    expect(render(test.execute.mock.calls[12]![0] as SQL).params).toEqual([42, 50, 0]);
   });
 });
