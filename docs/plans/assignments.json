@@ -7120,6 +7120,7 @@
         "shared/scheduledJobs.ts",
         "server/scheduledJobsContract.test.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/PRD.md",
         "docs/plans/SEO-company-pages.md",
         "docs/plans/assignments.json",
