@@ -63,6 +63,22 @@ it("company claim release turns both production switches on and keeps the local 
   expect(workerPassthroughKeys()).not.toContain("VITE_COMPANY_CLAIM");
 });
 
+// AGENT-release (D-444, D-534, D-544): production opens seeker agents and opt-in auto-send through the reviewed
+// release-time path, wrangler.jsonc `vars`, with the exact "all" allow-all value (D-444 convention). .env.example
+// keeps the switches and allow-list blank so a fresh clone is off; setting the switches back is the rollback.
+it("agent release opens the agent portal and auto-send with the exact allow-all value", () => {
+  const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+  expect(example).toMatch(/^SKIPPIE_AGENT_ENABLED=$/m);
+  expect(example).toMatch(/^SKIPPIE_AGENT_USER_IDS=$/m);
+  expect(example).toMatch(/^SKIPPIE_AGENT_AUTOSEND_ENABLED=$/m);
+  const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+  const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+  expect(vars).toMatch(/"SKIPPIE_AGENT_ENABLED"\s*:\s*"true"/);
+  expect(vars).toMatch(/"SKIPPIE_AGENT_USER_IDS"\s*:\s*"all"/);
+  expect(vars).toMatch(/"SKIPPIE_AGENT_AUTOSEND_ENABLED"\s*:\s*"true"/);
+  for (const key of ["SKIPPIE_AGENT_ENABLED", "SKIPPIE_AGENT_USER_IDS", "SKIPPIE_AGENT_AUTOSEND_ENABLED"]) expect(workerPassthroughKeys()).toContain(key);
+});
+
 // SKIPPY-surface (D-540, D-481): production opens the seeker assistant to every signed-in account through
 // the reviewed release-time path, wrangler.jsonc `vars` (the switch plus the exact "all" allow-all value,
 // D-444 convention). .env.example stays blank so a fresh clone is off; setting the switch back is the rollback.
