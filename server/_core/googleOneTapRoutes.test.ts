@@ -139,8 +139,10 @@ describe("D-510 One Tap verification route", () => {
   });
 
   it("never redirects outside this origin", async () => {
-    expect((await verify({ credential: "google-jwt", returnTo: "https://evil.example/x" })).res.body.redirectTo).toBe("/");
-    expect((await verify({ credential: "google-jwt", returnTo: "//evil.example" })).res.body.redirectTo).toBe("/");
+    expect((await verify({ credential: "google-jwt", returnTo: "https://evil.example/x" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "//evil.example" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "/pricing" })).res.body.redirectTo).toBe("/explore");
+    expect((await verify({ credential: "google-jwt", returnTo: "/" })).res.body.redirectTo).toBe("/explore");
   });
 
   it("refuses a missing cookie or malformed body before consuming", async () => {

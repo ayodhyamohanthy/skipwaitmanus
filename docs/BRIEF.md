@@ -42,7 +42,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
-- [Best bets](plans/TOP-features.md) (D-539, L6): runtime absent on main; returned to queue; unverified.
+- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): dark build, switch off; unverified.
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.
@@ -56,7 +56,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - **Green before `main` (D-082/D-370).** Integrate main; protected PR auto-merge (merge commit) needs exact required CI + green main CI. Red main: only its fix lands. No independent review/landing slot, direct main push, bypass, weakened tests or `--no-verify`. Docs-only: focused checks + required CI; main moving alone needs no full re-gate.
 - **Release proof.** Target main CI gates path-filtered migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
+- Actions §6; map `AGENTS.md`; outcomes/resume on.
 - [Landing continuation](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; keep its exact concept. FIFO `todo`, D-478; fresh/uncreated `agent/queue/global-trust-landing-acceptance-20261207`. Pending: packet repairs/canonical demo `/`→own-home proof. Deployment/46 tests prove baseline only; registration grants no runtime pass/approval.
 
 ## Group Plan

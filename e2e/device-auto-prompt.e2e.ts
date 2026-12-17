@@ -88,7 +88,7 @@ test("D-510: first visit shows Google One Tap once and signs the seeker in", asy
     config.callback({ credential: "e2e-google-credential" });
   });
   await page.waitForURL("**/explore", { timeout: 15_000 });
-  expect(verified).toEqual({ credential: "e2e-google-credential", returnTo: "/" });
+  expect(verified).toEqual({ credential: "e2e-google-credential", returnTo: "/explore" });
   expect(await page.evaluate(key => sessionStorage.getItem(key), VISIT_KEY)).toBe("1");
   // A reload in the same visit never starts the provider again.
   await page.reload();

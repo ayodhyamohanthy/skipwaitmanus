@@ -419,7 +419,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -565,7 +565,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 });
 
@@ -623,6 +623,26 @@ describe("Goal redesign of the find surfaces", () => {
     fireEvent.click(within(screen.getByRole("region", { name: GOAL_NEXT_STEP_LABEL })).getByRole("button", { name: "Find your company" }));
     expect(go).toHaveBeenCalledWith("/ask");
     expect(container).toBeTruthy();
+  });
+
+  it("keeps the exact typed title-plus-city query in /explore?q= for reload and sharing (#2908)", async () => {
+    window.history.replaceState(null, "", "/explore?company=wipro");
+    stubDirectory();
+    flags.typeahead = true;
+    try {
+      renderWithQuery(<Explore />);
+      await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "Engineer in Bengaluru" } });
+      expect(window.location.pathname).toBe("/explore");
+      expect(new URLSearchParams(window.location.search).get("q")).toBe("Engineer in Bengaluru");
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+      fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "" } });
+      expect(new URLSearchParams(window.location.search).get("q")).toBeNull();
+      expect(new URLSearchParams(window.location.search).get("company")).toBe("wipro");
+    } finally {
+      flags.typeahead = false;
+      window.history.replaceState(null, "", "/");
+    }
   });
 
   // F1 (PR #1161 review): the black commit never calls a listed company

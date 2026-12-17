@@ -58,6 +58,7 @@ type QueueItem = {
   jobFunction?: JobFunction | null;
   jobTitle?: string | null;
   askStrength?: "strong" | "good" | "basic" | null;
+  differentField?: boolean | null;
   status: ReferralStatus;
   createdAt: string;
   attachmentCount: number;
@@ -457,7 +458,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
   const company = item.companyName ?? item.companyDomain;
   const fn = displayJobFunction(item.jobFunction);
   const closes = item.expiresAt ?? null;
-  const strengthLabel = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+  const requestComplete = item.askStrength === "strong";
   return (
     <GoalDetailPane
       labelledBy="ask-role"
@@ -578,7 +579,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <li>{reasons.some(Boolean) ? "✓" : "·"} Specific proof of fit</li>
               <li>{(preview?.attachments.length ?? 0) > 0 ? "✓" : "·"} Resume attached</li>
               <li>{pinnedWork.length > 0 ? "✓" : "·"} Work attached</li>
-              {strengthLabel ? <li>✓ Request strength: {strengthLabel}</li> : null}
+              {requestComplete ? <li>✓ Request complete</li> : null}
+              {item.differentField === true ? <li>Different field</li> : null}
             </ul>
             <p className="mt-1 text-g-meta text-g-ink-3">Checks on the request, never a score of the person.</p>
           </section>
