@@ -249,6 +249,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` on since D-538, PR #2755; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` off; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
+- `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
 - `pages/Settings.tsx`: `settings/AccountPanels.tsx`, `settings/AppPanel.tsx`, `settings/BlockedPeople.tsx`, `settings/NewAskEmailRow.tsx`, `settings/NotificationPanels.tsx`, `settings/PrivacyPanels.tsx`, `settings/RegionPanel.tsx`, `settings/SettingsNav.tsx`, `settings/SlackReviewAlerts.tsx`, `settings/TalentConsentPanel.tsx`, `settings/settingsUi.tsx`
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
