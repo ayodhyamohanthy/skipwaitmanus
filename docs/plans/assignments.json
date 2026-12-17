@@ -5910,7 +5910,7 @@
       "tier": 1,
       "lane": "reach-invite-backend",
       "branch": "agent/queue/reach-invite-backend",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-532",
       "dependsOn": [
         "REACH-invite-migration"
@@ -19883,8 +19883,8 @@
       "tier": 2,
       "lane": "trust-scoring-release",
       "branch": "agent/queue/trust-scoring-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "TRUST-scoring-ui"
       ],
