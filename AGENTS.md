@@ -744,6 +744,10 @@ not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` w
 and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
 switch stays false.
 
+## Resume suggestions (D-475; on since AUTOFILL-release)
+
+`RESUME_AUTOFILL_ENABLED = true` in `shared/resumeAutofill.ts` (released by `AUTOFILL-release`, D-475 and D-497; setting it back to `false` is the rollback). `POST /api/profile/resume-autofill` stays same-origin authenticated owner-only (`private, no-store`): the owner's own uploaded PDF (5 MiB, 10 pages, 100,000 extracted characters) goes through the durable 20/user/UTC-hour admission and a contained bounded parser to conservative editable suggestions only — no raw-text response, model call, profile/referral write or migration, and off answers 404 before identity, body or file work. The panel (`client/src/components/onboarding/ResumeAutofillBanner.tsx`) appears after a PDF upload on `/onboarding` and `/ask`; nothing is saved until the seeker clicks `Use suggestions`, and `Not now` / `Dismiss` hides it while manual entry stays unchanged. Proof: `design/goal-ui/captures/resume-autofill/` (real 1280/390/320 upload -> suggestions -> apply -> dismiss) and the switch-pin and explicit-false rollback tests.
+
 ## Browser push integration (D-427/D-435)
 
 `PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web is built (Settings device row and quiet hours, D-489 success-moment offer that never stacks or prompts on a first visit, zero-body `/sw.js` safe preview with fixed same-origin click destinations, central sign-out detach); PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.

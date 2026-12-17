@@ -20770,8 +20770,8 @@
       "tier": 2,
       "lane": "autofill-release",
       "branch": "agent/queue/autofill-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "AUTOFILL-contracts-backend",
         "AUTOFILL-ui"
