@@ -81,13 +81,15 @@ export function createCompanySeoSnapshotSchema(clock: () => number) {
     try {
       const nowMs = clock();
       if (Buffer.byteLength(JSON.stringify(snapshot), "utf8") > COMPANY_SEO_MAX_BYTES) { reject(); return; }
-      const publicDocument = createCompanySeoDocumentSchema(() => nowMs).safeParse({
-        ...snapshot, presence: "unknown", indexable: snapshot.state === "ready",
-      });
-      if (!publicDocument.success) { reject(); return; }
-      if (snapshot.state === "ready" && !createCompanySeoPublicationSchema(() => nowMs).safeParse({
-        version: 1, document: publicDocument.data, lastmod: new Date(Date.parse(snapshot.generatedAt)).toISOString(),
-      }).success) { reject(); return; }
+      const publicDocument = { ...snapshot, presence: "unknown" as const, indexable: snapshot.state === "ready" };
+      // Ready snapshots validate through the publication contract once (it embeds the
+      // document schema); empty snapshots have no publication and validate as a document.
+      const valid = snapshot.state === "ready"
+        ? createCompanySeoPublicationSchema(() => nowMs).safeParse({
+          version: 1, document: publicDocument, lastmod: new Date(Date.parse(snapshot.generatedAt)).toISOString(),
+        }).success
+        : createCompanySeoDocumentSchema(() => nowMs).safeParse(publicDocument).success;
+      if (!valid) { reject(); return; }
       if (snapshot.digest !== contentDigest(snapshot)) reject();
     } catch { reject(); }
   });
