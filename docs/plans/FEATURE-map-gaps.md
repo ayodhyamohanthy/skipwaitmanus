@@ -80,4 +80,5 @@ It depends on `OUTCOME-tracking`.
 
 - OUTCOME-capture: todo, registered by D-558 (Claude Code (cloud session), 2026-12-17).
 - GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
-- PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
+- PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
+- REFERRAL-proof-link: blocked — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/referral-proof-link — question: two-sided consent and revocation need durable state (a new referralProofLinks table, migration 0167 and schema/reconcile), which is outside this row’s owns; widen owns or rule a stateless design.
