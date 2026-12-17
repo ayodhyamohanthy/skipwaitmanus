@@ -90,3 +90,4 @@ Stop and `--report blocked "WARM-sources: ..."` if a rule conflict appears (pric
 ## Status
 
 - Packet written for `WARM-sources` (architect, 2026-12-18, branch `agent/architect/warm-sources`): build row `WARM-sources` set to `todo` with this packet and `syncedTo: D-566`; retained release row `WARM-sources-release` added (`WARM_SOURCES_ENABLED = false` until its proof). No runtime code changed.
+- WARM-sources: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/warm-sources
