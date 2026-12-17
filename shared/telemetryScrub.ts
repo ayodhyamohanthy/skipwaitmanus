@@ -38,6 +38,8 @@ const RULES: Rule[] = [
   rule("/api/referrer-review-links", 1, true),
   // D-090-BYOR: the one-time bring-your-own-referrer link, raw token and claim suffix.
   rule("/api/ask-invites", 1, true),
+  // SHARE-api (D-507): the public request-share landing token and its resolve action.
+  rule("/api/request-shares", 1, true),
   // A storage key can hold slashes and a person's file name: drop everything after the prefix.
   rule("/api/documents/by-key", 1, false),
   // Browser link routes (client/src/App.tsx; /share-card is also served by the server)
@@ -46,6 +48,10 @@ const RULES: Rule[] = [
   rule("/fast", 1, true),
   rule("/refer", 2, true),
   rule("/r", 1, true),
+  // SHARE-api (D-507): the browser landing route for a shared request token.
+  rule("/request-share", 1, true),
+  // AUDIT-appeal-path (D-490 B9): the single-use notice token is a credential; scrub it everywhere.
+  rule("/appeal", 1, true),
 ];
 
 /** A path (or path with query/hash) with every token segment replaced by `:token`, query and hash dropped. */

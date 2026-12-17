@@ -17,6 +17,7 @@ import { billingPlanLabel } from "@shared/billingCatalog";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 import { GoalCancelDialog } from "./GoalCancelDialog";
 import { BalanceSection, PaymentMethodSection, PlanSection, ReceiptsSection } from "./GoalBillingPanels";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Manage your plan and referral requests." } as const;
 
@@ -43,6 +44,7 @@ function Frame({ status, children }: { status?: string; children: ReactNode }) {
 }
 
 export default function GoalBilling() {
+  useGoalPageTitle("billing");
   const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

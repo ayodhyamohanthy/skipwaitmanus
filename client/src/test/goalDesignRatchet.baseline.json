@@ -46,19 +46,7 @@
   ],
   "allow": [
     {
-      "file": "client/src/components/SeekerSignIn.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/alerts/SavedAlerts.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/plans/PendingCheckoutReturn.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
@@ -94,24 +82,6 @@
       "decision": "D-332"
     },
     {
-      "file": "client/src/components/requests/RequestStates.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/seeker-sign-in/CheckEmailStep.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/seeker-sign-in/PasswordForm.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/lib/goalSurfaces.test.ts",
       "kitImport": false,
       "surfaceSwitch": true,
@@ -119,12 +89,6 @@
     },
     {
       "file": "client/src/pages/Plans.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/pages/TrustPrivacy.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"

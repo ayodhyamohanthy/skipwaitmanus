@@ -242,7 +242,8 @@ describe("CI-architect-real-checks: what must not move", () => {
   it("keeps the triggers, the concurrency group and the job runners", () => {
     expect(ci).toContain("on:\n  pull_request:\n  push:\n    branches: [main]\n  workflow_dispatch:\n");
     expect(ci).toContain("concurrency:\n  group: ci-${{ github.ref }}\n  cancel-in-progress: true\n");
-    expect(ci.match(/runs-on: ubuntu-latest/g)?.length).toBe(CI_JOBS.length);
+    // One runner line per job; OPS-ci-runner-pin moves only the Playwright jobs to ubuntu-24.04.
+    expect(ci.match(/runs-on: ubuntu-(?:latest|24\.04)\n/g)?.length).toBe(CI_JOBS.length);
   });
 
   it("keeps the blocking steps that already lived in the typecheck job", () => {
@@ -292,6 +293,10 @@ describe("D-351: three unit-test shards under the one required check", () => {
     expect(SHARD_JOB).toContain(`/${SHARD_COUNT})`);
   });
 
+  it("keeps each shard's frozen install isolated from the shared pnpm cache", () => {
+    expect(jobBlock(SHARD_JOB)).not.toMatch(/^\s*cache:\s*["']?pnpm\b/m);
+  });
+
   it("each shard runs its slice of the full suite, and nothing is excluded", () => {
     const vitest = stepNamed(SHARD_JOB, "Vitest");
     expect(vitest).toContain(`run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}\n`);
@@ -305,6 +310,26 @@ describe("D-351: three unit-test shards under the one required check", () => {
     // The one vitest command in the file is the shard command, with nothing after it.
     const vitestLines = runnable.split("\n").filter((line) => line.includes("vitest"));
     expect(vitestLines).toEqual([`        run: pnpm vitest run --shard=\${{ matrix.shard }}/${SHARD_COUNT}`]);
+  });
+
+  it("runs the careers-site audit harness only in substantive shard 1 after install", () => {
+    const block = jobBlock(SHARD_JOB);
+    const install = stepNamed(SHARD_JOB, "Install dependencies");
+    const audit = stepNamed(SHARD_JOB, "Careers-site audit harness");
+    const vitest = stepNamed(SHARD_JOB, "Vitest");
+    const command = "pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(audit.split("\n").filter((line) => /^\s+run:/.test(line))).toEqual([`        run: ${command}`]);
+    expect(audit.split("\n").filter((line) => /^\s+if:/.test(line))).toEqual([
+      "        if: ${{ steps.classify.outputs.marker_only != 'true' && matrix.shard == 1 }}",
+    ]);
+    expect(audit).not.toContain("continue-on-error");
+    expect(block.indexOf(install)).toBeLessThan(block.indexOf(audit));
+    expect(block.indexOf(audit)).toBeLessThan(block.indexOf(vitest));
+    expect(ci.split("\n").filter((line) => line.includes(command))).toEqual([`        run: ${command}`]);
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    needs: test-shard\n");
+    expect(jobBlock(AGGREGATE_JOB)).toContain("\n    if: ${{ always() }}\n");
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain('if [ "$SHARDS" != "success" ]; then');
+    expect(stepNamed(AGGREGATE_JOB, "Every shard passed")).toContain("exit 1");
   });
 
   it("the aggregate always starts, after the shards, and classifies nothing itself", () => {
@@ -341,12 +366,40 @@ describe("D-351: three unit-test shards under the one required check", () => {
 // required checks, start only for a pull request that releases a surface, and
 // change nothing about the required jobs.
 describe("GATE-release-captures: non-required release captures", () => {
+  // This deterministic test's source path is not an input from either capture job.
+  function captureJobInputs(block: string): string {
+    return block.replaceAll("design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts", "[audit-test-source]");
+  }
+
+  it("admits only the exact audit source path while still detecting capture-job inputs", () => {
+    const run = "run: pnpm tsx --test design/goal-ui/captures/search-careers-site-release/sandbox-audit.test.ts";
+    expect(captureJobInputs(run)).toBe("run: pnpm tsx --test [audit-test-source]");
+    expect(captureJobInputs(run)).not.toMatch(/capture/i);
+    for (const input of [
+      "needs.capture-plan.outputs.matrix",
+      "needs.capture.result",
+      "${{ needs['capture'].outputs.matrix }}",
+      "${{ needs['capture-plan'].outputs.capture }}",
+      "needs: capture",
+      "needs: [capture-plan]",
+      "with:\n  capture: true",
+      "CAPTURE_OUTPUT: ${{ steps.plan.outputs.capture }}",
+      "DEPENDENCIES: capture-plan",
+      "run: node scripts/release-captures.mjs plan",
+      "design/goal-ui/captures/search-careers-site-release/another.test.ts",
+      "design/goal-ui/captures/another/sandbox-audit.test.ts",
+    ]) {
+      // Include the permitted path too: normalization must retain all other inputs.
+      expect(captureJobInputs(`${run}\n${input}`), input).toMatch(/capture/i);
+    }
+  });
+
   it("no required job, shard or aggregate reads the capture jobs", () => {
     for (const job of [...REQUIRED_JOBS, SHARD_JOB]) {
-      const runnable = jobBlock(job)
+      const runnable = captureJobInputs(jobBlock(job)
         .split("\n")
         .filter((line) => !line.trim().startsWith("#"))
-        .join("\n");
+        .join("\n"));
       expect(runnable, `${job} must not read the capture jobs`).not.toMatch(/capture/i);
     }
     expect(REQUIRED_JOBS).not.toContain(CAPTURE_PLAN_JOB);
@@ -389,5 +442,36 @@ describe("GATE-release-captures: non-required release captures", () => {
     expect(upload).toContain("uses: actions/upload-artifact@v4");
     expect(upload).toContain("name: release-captures-${{ matrix.id }}");
     expect(upload).toContain("path: e2e/.results/release-captures/${{ matrix.id }}");
+  });
+});
+
+// OPS-ci-runner-pin: ubuntu-latest is moving to 26.04, where `playwright install --with-deps` (1.62)
+// asks apt for fonts 26.04 does not ship and fails before a test runs (CI run 48483314419). Every job
+// that installs Playwright's system dependencies stays on 24.04; every other job keeps ubuntu-latest.
+describe("OPS-ci-runner-pin: Playwright jobs run on Ubuntu 24.04", () => {
+  const WORKFLOWS = ["ci.yml", "live-qa.yml", "release-verify.yml", "banded-test-card-qa.yml"] as const;
+  const jobsOf = (file: string) => {
+    const text = fs.readFileSync(path.join(__dirname, "..", ".github", "workflows", file), "utf8");
+    const body = text.slice(text.indexOf("\njobs:\n") + 7);
+    // A job starts at a two-space key and runs until the next one.
+    return body.split(/\n(?=  [A-Za-z0-9_-]+:\n)/).map(block => ({ id: /^\s*([A-Za-z0-9_-]+):/.exec(block)?.[1] ?? "", block }));
+  };
+
+  it("pins every job that installs Playwright's dependencies, and only those", () => {
+    let playwrightJobs = 0;
+    for (const file of WORKFLOWS) {
+      for (const { id, block } of jobsOf(file)) {
+        const runner = /\n    runs-on: (\S+)\n/.exec(block)?.[1];
+        if (!runner) continue;
+        if (block.includes("playwright install --with-deps")) {
+          playwrightJobs += 1;
+          expect(runner, `${file} ${id}`).toBe("ubuntu-24.04");
+        } else {
+          expect(runner, `${file} ${id}`).toBe("ubuntu-latest");
+        }
+      }
+    }
+    // ci.yml e2e + capture, ten Live QA jobs (privacy, employer and safety joined), Release verify and the banded test-card QA.
+    expect(playwrightJobs).toBe(14);
   });
 });

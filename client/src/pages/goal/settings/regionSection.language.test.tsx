@@ -27,11 +27,11 @@ const sectionText = (container: HTMLElement) => (container.textContent ?? "").re
 beforeEach(() => { visible.list = []; });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
-describe("Goal Region section while English is the only visible language (C6)", () => {
-  it("states that English is available today and that only currency follows the device", () => {
+describe("Goal Region section with the reviewed registry (en, es, pt)", () => {
+  it("says the language follows the reader's choice and only currency follows the device", () => {
     const { container } = render(<RegionSection />);
     const text = sectionText(container);
-    expect(text).toContain("English is the language available today");
+    expect(text).toContain("Language follows your choice");
     expect(text).toContain("Currency follows this device");
   });
 
@@ -43,10 +43,13 @@ describe("Goal Region section while English is the only visible language (C6)", 
     expect(text).not.toMatch(/coming|soon|more languages/i);
   });
 
-  it("shows the static English field and hides the picker", () => {
+  it("renders the picker with the reviewed endonyms and their own lang attributes", () => {
     const { container } = render(<RegionSection />);
-    expect(sectionText(container)).toContain("English");
-    expect(container.querySelector('select[aria-label="Language"]')).toBeNull();
+    const select = container.querySelector('select[aria-label="Language"]');
+    expect(select).toBeTruthy();
+    const options = Array.from(select!.querySelectorAll("option"));
+    expect(options.map(option => option.textContent)).toEqual(["English", "español", "Português (Brasil)"]);
+    expect(options.map(option => option.getAttribute("lang"))).toEqual(["en", "es", "pt"]);
   });
 });
 

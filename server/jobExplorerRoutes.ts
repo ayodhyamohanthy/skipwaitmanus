@@ -1,7 +1,7 @@
 // Public catalog projection only. The source switch stays off until its separate release.
 import type { Express } from "express";
 import { JOBS_RESULTS_V2, jobsResultsQuerySchema, jobsResultsResponseSchema } from "../shared/jobsResults";
-import { createJobExplorerStore, JobExplorerUnavailableError, type JobExplorerStore } from "./jobExplorerStore";
+import { createJobExplorerStore, JobExplorerUnavailableError, JOB_SITEMAP_PAGE_SIZE, type JobExplorerStore } from "./jobExplorerStore";
 import { retryAfterSecondsUntil, setRetryAfter } from "./retryAfter";
 import { captureServerError } from "./sentry";
 
@@ -14,6 +14,8 @@ export interface JobExplorerRouteDeps {
 }
 
 const ROUTE = "/api/jobs/results";
+const JOB_ROUTE = "/api/jobs/:id";
+const SITEMAP_ROUTE = "/api/jobs/sitemap";
 const WINDOW_MS = 60_000;
 const RATE_LIMIT = 60;
 const MAX_CLIENTS = 5_000;
@@ -66,6 +68,45 @@ export function registerJobExplorerRoutes(app: Express, deps: JobExplorerRouteDe
       return res.set("Cache-Control", "public, max-age=30").json(result.data);
     } catch (error) {
       return fail(503, error instanceof JobExplorerUnavailableError ? "unavailable" : "read_failed");
+    }
+  });
+
+  // One job by id, so a shared or crawled link to a role renders that role instead of an empty results pane.
+  // Registered before the sitemap route so "sitemap" is never read as an id.
+  app.get(SITEMAP_ROUTE, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!enabled()) return res.status(404).json({ error: "Not found" });
+    const page = Number(req.query.page ?? 0);
+    if (!Number.isInteger(page) || page < 0 || page > 100) return res.status(400).json({ error: "Invalid sitemap page" });
+    try {
+      const result = await deps.store.sitemapPage(page);
+      return res.set("Cache-Control", "public, max-age=3600").json({ total: result.total, page, pageSize: JOB_SITEMAP_PAGE_SIZE, jobs: result.jobs });
+    } catch (error) {
+      res.locals.errorReported = true;
+      const context = { route: SITEMAP_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const };
+      console.error("[JobsSitemap] load failed", context);
+      reportError(new Error("Job sitemap read failed"), context);
+      return res.status(503).json({ error: ERROR_MESSAGE });
+    }
+  });
+
+  app.get(JOB_ROUTE, async (req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!enabled()) return res.status(404).json({ error: "Not found" });
+    const id = Number(req.params.id);
+    if (!/^[1-9]\d*$/.test(String(req.params.id)) || !Number.isSafeInteger(id)) return res.status(400).json({ error: "Invalid job" });
+    try {
+      const job = await deps.store.job(id);
+      if (!job) return res.status(404).json({ error: "Unknown job" });
+      return res.set("Cache-Control", "public, max-age=60").json({ job });
+    } catch (error) {
+      res.locals.errorReported = true;
+      // The alert that found this route named no job, so the captured context carries the id: a single bad row and a
+      // database blip read differently once the id is in the report.
+      const context = { route: JOB_ROUTE, failure: error instanceof JobExplorerUnavailableError ? "unavailable" as const : "read_failed" as const, jobId: id };
+      console.error("[JobById] load failed", context);
+      reportError(new Error("Job read failed"), context);
+      return res.status(503).json({ error: ERROR_MESSAGE });
     }
   });
 }

@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { resolvePlanItemPrice } from "../shared/billingCatalog";
 import { ChargebeeApiError, chargebeeRequest, idPath, providerDate, toProviderSeconds, type ChargebeeCredentials } from "./chargebeeApi";
+import { publicCheckoutUrl } from "./chargebeeCheckoutHost";
 
 const hostedPageSchema = z.object({
   hosted_page: z.object({ id: z.string().min(1).max(80), url: z.string().url() }),
@@ -46,7 +47,8 @@ function setCustomer(form: URLSearchParams, customer: CheckoutCustomer) {
 async function hostedPage(credentials: ChargebeeCredentials, path: string, form: URLSearchParams): Promise<HostedPageResult> {
   // Hosted one-time pages are slower than subscription pages in live traffic (server/chargebee.ts).
   const body = await chargebeeRequest(credentials, { method: "POST", path, form, timeoutMs: 25_000 }, hostedPageSchema);
-  return { checkoutUrl: body.hosted_page.url, hostedPageId: body.hosted_page.id };
+  // BILLING-checkout-host: the browser must land on our billing domain, never the raw provider origin.
+  return { checkoutUrl: publicCheckoutUrl(body.hosted_page.url), hostedPageId: body.hosted_page.id };
 }
 
 /** A new subscription to one catalog item price (kit plan, monthly or yearly). */

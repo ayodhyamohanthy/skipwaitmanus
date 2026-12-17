@@ -6,16 +6,15 @@
 // - Public, prerendered and fetch-free: GoalStaticFrame and plain markup only,
 //   no auth, no query, no router state (D-048-F-static-frame). Every link is a
 //   plain <a>, so the prerendered HTML and the SPA agree.
-// - Every price claim is the kit page's, sourced and never retyped: plan names
-//   and founding prices from shared/planFamily.ts, the referrer money sentence
-//   from shared/moneyCopy.ts. Nothing here prices a pack, sells a pass or
-//   enables a pricing flag (D-219, D-146, D-123); checkout stays off as the
-//   kit page says.
+// - Prices and allowance rules come from shared/planFamily.ts and shared/moneyCopy.ts.
+//   This static comparison infers no live sales status; /plans owns current availability
+//   and checkout. It enables no pricing flag (D-219, D-146, D-123).
 // - Referral-only wording (D-173, D-180): no "credit"/"credits" and no noun
 //   "ask" on screen; a bought balance is never a guaranteed referral.
 // - One black commit, in "Your next step": "See plans and prices" -> /plans.
 import { useEffect } from "react";
 import { ArrowRight } from "lucide-react";
+import { EARLY_BIRD_OFFER_COPY, EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
 import { GoalButton } from "@/components/goal/GoalButton";
@@ -37,24 +36,32 @@ function Plans() {
       <h2 id="goal-pricing-plans" className="text-g-heading text-g-ink">Plans</h2>
       <p className="text-g-meta text-g-ink-2">Founding prices, a month. Each plan includes monthly referrals inside its band.</p>
       <div className="grid gap-3 gdesk:grid-cols-3">
-        {PLAN_FAMILY.map(plan => (
-          <article key={plan.id} className="border border-g-hairline bg-g-surface p-5">
-            <h3 className="text-g-label text-g-ink">{plan.label}</h3>
-            <dl className="mt-3 grid gap-2">
-              <div>
-                <dt className="text-g-meta text-g-ink-3">India</dt>
-                <dd className="font-g-mono text-g-heading text-g-ink">{money(planFeeMinor(plan.id, "INR"), "INR")}</dd>
-              </div>
-              <div>
-                <dt className="text-g-meta text-g-ink-3">Everywhere else</dt>
-                <dd className="font-g-mono text-g-heading text-g-ink">{money(planFeeMinor(plan.id, "USD"), "USD")}</dd>
-              </div>
-            </dl>
-          </article>
-        ))}
+        {PLAN_FAMILY.map(plan => {
+          const featured = plan.id === "mid_to_senior";
+          return (
+            <article key={plan.id} className={`bg-g-surface p-5 ${featured ? "border-2 border-g-ink" : "border border-g-hairline"}`}>
+              {EARLY_BIRD_OFFER_ENABLED ? (
+                <p className="mb-2 text-g-badge font-semibold text-g-ink-2">
+                  {plan.byApplication ? `${EARLY_BIRD_OFFER_COPY.cardBadge} · By application` : EARLY_BIRD_OFFER_COPY.cardBadge}
+                </p>
+              ) : null}
+              <h3 className="text-g-label text-g-ink">{plan.label}</h3>
+              <dl className="mt-3 grid gap-2">
+                <div>
+                  <dt className="text-g-meta text-g-ink-3">India</dt>
+                  <dd className="font-g-mono text-g-heading text-g-ink">{money(planFeeMinor(plan.id, "INR"), "INR")}</dd>
+                </div>
+                <div>
+                  <dt className="text-g-meta text-g-ink-3">Everywhere else</dt>
+                  <dd className="font-g-mono text-g-heading text-g-ink">{money(planFeeMinor(plan.id, "USD"), "USD")}</dd>
+                </div>
+              </dl>
+            </article>
+          );
+        })}
       </div>
       <p className="text-g-meta text-g-ink-2">
-        Extra referrals are priced per referrer level with volume discounts; the full list is on the plans page. Checkout is not switched on yet; the old referral packs are paused, and referral requests already bought still work.
+        Extra referrals are priced per referrer level with volume discounts; the full list and current availability are on the plans page. Legacy referral packs remain paused, and referral requests already bought still work.
       </p>
     </section>
   );
@@ -72,7 +79,7 @@ export default function GoalPricing() {
         <div className="grid gap-6">
           <GoalBreadcrumbs path={PATH} />
           <section>
-            <p className="text-g-meta text-g-ink-3">Pricing</p>
+            {EARLY_BIRD_OFFER_ENABLED ? <p className="text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.heading}</p> : null}
             <h1 className="mt-1 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.</p>
           </section>
@@ -95,7 +102,7 @@ export default function GoalPricing() {
           <section aria-labelledby="goal-pricing-payment" className="grid gap-2">
             <h2 id="goal-pricing-payment" className="text-g-heading text-g-ink">Payment</h2>
             <p className="text-g-meta text-g-ink-2">
-              Payments are processed securely by our payment providers (Razorpay for INR, PayPal for USD) through Chargebee. Everything is delivered digitally: referral requests are added to your account once the payment provider confirms the payment; see <a href="/shipping" className={LINK}>Shipping &amp; delivery</a>.
+              Payments are processed securely by Razorpay through Chargebee for INR and USD. Everything is delivered digitally: referral requests are added to your account once the payment provider confirms the payment; see <a href="/shipping" className={LINK}>Shipping &amp; delivery</a>.
             </p>
           </section>
           <section aria-labelledby="goal-pricing-employers" className="grid gap-2">

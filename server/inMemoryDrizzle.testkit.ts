@@ -14,7 +14,7 @@
 import { Column, DrizzleQueryError, Param, SQL, StringChunk, Table, getTableColumns, getTableName, is, type SQLChunk } from "drizzle-orm";
 import { getTableConfig, type MySqlTable } from "drizzle-orm/mysql-core";
 
-export type Cell = string | number | boolean | Date | null;
+export type Cell = string | number | bigint | boolean | Date | null;
 export type Row = { [column: string]: Cell };
 type Joined = Map<string, Row | null>;
 /** A selected row: cells, or a whole table's row for `select({ request: referralRequests, ... })`. */
@@ -27,7 +27,7 @@ const textOf = (chunk: SQLChunk): string | undefined => (is(chunk, StringChunk) 
 
 function toCell(value: unknown): Cell {
   if (value === null || value === undefined) return null;
-  if (typeof value === "string" || typeof value === "number" || typeof value === "boolean" || value instanceof Date) return value;
+  if (typeof value === "string" || typeof value === "number" || typeof value === "bigint" || typeof value === "boolean" || value instanceof Date) return value;
   return fail("value");
 }
 
@@ -65,7 +65,8 @@ function operandOf(chunk: SQLChunk, joined: Joined): Operand {
   return fail("operand");
 }
 
-const comparable = (value: Cell) => (value instanceof Date ? value.getTime() : value);
+const comparable = (value: Cell) => (value instanceof Date ? value.getTime()
+  : typeof value === "bigint" ? (value <= BigInt(Number.MAX_SAFE_INTEGER) && value >= BigInt(Number.MIN_SAFE_INTEGER) ? Number(value) : value) : value);
 function equal(left: Operand, right: Operand) {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return false;
   return comparable(left) === comparable(right);
@@ -73,7 +74,7 @@ function equal(left: Operand, right: Operand) {
 function order(left: Operand, right: Operand): number | undefined {
   if (Array.isArray(left) || Array.isArray(right) || left === null || right === null) return undefined;
   const a = comparable(left), b = comparable(right);
-  if (typeof a === "number" && typeof b === "number") return a - b;
+  if ((typeof a === "number" || typeof a === "bigint") && (typeof b === "number" || typeof b === "bigint")) return a < b ? -1 : a > b ? 1 : 0;
   if (typeof a === "string" && typeof b === "string") return a < b ? -1 : a > b ? 1 : 0;
   return undefined;
 }
@@ -126,6 +127,13 @@ function setValue(value: Cell | Column | SQL, row: Row, table: string): Cell {
   const sum = /^\s*(-?\d+)\s*\+\s*(-?\d+)\s*$/.exec(expression);
   if (sum) return Number(sum[1]) + Number(sum[2]);
   return /^\s*-?\d+\s*$/.test(expression) ? Number(expression) : fail(`set expression ${expression}`);
+}
+
+/** The column of a MySQL `values(col)` reference in an upsert's SET clause; undefined for any other value. */
+function incomingColumn(value: Cell | Column | SQL): Column | undefined {
+  if (!is(value, SQL)) return undefined;
+  const [open, column, close, ...rest] = significant(value);
+  return textOf(open)?.trim().toLowerCase() === "values(" && is(column, Column) && textOf(close)?.trim() === ")" && rest.length === 0 ? column : undefined;
 }
 
 /** The target of a `count(col)` or `count(*)` field as drizzle renders it; undefined for any other SQL. */
@@ -244,6 +252,7 @@ export function createInMemoryDrizzle(seed: Seed = []) {
       limit: (limit: number) => { max = limit; return query; },
       for: async () => run(),
       then: <A, B = never>(resolve: (rows: Selected[]) => A | PromiseLike<A>, reject?: (error: Error) => B | PromiseLike<B>) => Promise.resolve().then(run).then(resolve, reject),
+      catch: <A = never>(reject?: (error: Error) => A | PromiseLike<A>) => Promise.resolve().then(run).then(undefined, reject),
     };
     return query;
   }
@@ -263,7 +272,11 @@ export function createInMemoryDrizzle(seed: Seed = []) {
           const driverError = Object.assign(new Error(`Duplicate entry for ${name}`), { code: "ER_DUP_ENTRY", errno: 1062, sqlState: "23000" });
           throw new DrizzleQueryError(`insert into \`${name}\``, [], driverError);
         }
-        if (duplicate && set) { for (const [key, cell] of Object.entries(set)) duplicate[key] = setValue(cell, duplicate, name); affectedRows += 2; continue; }
+        if (duplicate && set) {
+          // `values(col)` reads the row this statement tried to insert, so one multi-row upsert updates each duplicate to its own values.
+          for (const [key, cell] of Object.entries(set)) { const from = incomingColumn(cell); duplicate[key] = from ? row[keyOf(from).key] ?? null : setValue(cell, duplicate, name); }
+          affectedRows += 2; continue;
+        }
         rows.push(row); insertId = id; affectedRows += 1;
       }
       return [{ insertId, affectedRows }];

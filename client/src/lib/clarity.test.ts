@@ -3,14 +3,50 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("@microsoft/clarity", () => ({ default: { init: vi.fn(), identify: vi.fn() } }));
 
 import Clarity from "@microsoft/clarity";
-import { identifyClarity, initClarity, isClarityActive, shouldTrackClarityPath } from "./clarity";
+import { identifyClarity, initClarity, isClarityActive, isClarityConfigured, shouldTrackClarityPath } from "./clarity";
 
 describe("Clarity wiring", () => {
   it("stays inactive without VITE_CLARITY_PROJECT_ID and never throws", () => {
-    expect(initClarity()).toBe(false);
-    expect(isClarityActive()).toBe(false);
-    expect(() => identifyClarity("u_1")).not.toThrow();
-    expect(Clarity.init).not.toHaveBeenCalled();
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "");
+    try {
+      expect(isClarityConfigured()).toBe(false);
+      expect(initClarity()).toBe(false);
+      expect(isClarityActive()).toBe(false);
+      expect(() => identifyClarity("u_1")).not.toThrow();
+      expect(Clarity.init).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllEnvs();
+    }
+  });
+
+  it("treats a blank or whitespace-only VITE_CLARITY_PROJECT_ID as not configured (D-490 A5)", async () => {
+    for (const value of ["", "   "]) {
+      vi.stubEnv("VITE_CLARITY_PROJECT_ID", value);
+      vi.resetModules();
+      try {
+        const fresh = await import("./clarity");
+        expect(fresh.isClarityConfigured()).toBe(false);
+        expect(fresh.initClarity()).toBe(false);
+      } finally {
+        vi.unstubAllEnvs();
+      }
+    }
+  });
+
+  it("reports configured only when a project id is built in", async () => {
+    vi.stubEnv("VITE_CLARITY_PROJECT_ID", "  test-project  ");
+    vi.resetModules();
+    try {
+      const fresh = await import("./clarity");
+      expect(fresh.isClarityConfigured()).toBe(true);
+      vi.stubGlobal("window", { location: { pathname: "/", search: "" } });
+      expect(fresh.initClarity()).toBe(true);
+      const MockedClarity = (await import("@microsoft/clarity")).default;
+      expect(MockedClarity.init).toHaveBeenCalledWith("test-project");
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
   });
 
   it("never tracks single-use link routes that carry secrets", () => {

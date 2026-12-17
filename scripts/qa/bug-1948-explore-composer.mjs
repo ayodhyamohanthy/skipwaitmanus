@@ -21,7 +21,8 @@ await mkdir(output, { recursive: true });
 const SEARCH = 'input[role="combobox"][aria-label="Search companies"]';
 const COMPOSER = '[role="dialog"]:has(input[type="url"])';
 const SEND = `${COMPOSER} button[data-g-primary="true"]`;
-const BANNER = '[role="dialog"][aria-label="Cookie choices"]';
+// D-490 A5: "Cookie choices" with an analytics id built in, "Cookie notice" without one.
+const BANNER = '[role="dialog"][aria-label="Cookie choices"], [role="dialog"][aria-label="Cookie notice"]';
 const WIPRO = { slug: "wipro", name: "Wipro", initials: "W", industry: "Technology services", location: "Global", functions: ["Engineering", "Data", "Operations"], blurb: "Explore roles across technology, consulting, and business operations.", domains: ["wipro.com"] };
 const SEARCH_ANSWER = { kind: "company-name", query: "Wipro", companies: [{ ...WIPRO, referrerPresence: "none" }], discovered: [], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" };
 const SEEKER = { id: 1948, openId: "qa_bug_1948", name: "QA Seeker", email: "qa.seeker@example.test", role: "user", loginMethod: "dev" };

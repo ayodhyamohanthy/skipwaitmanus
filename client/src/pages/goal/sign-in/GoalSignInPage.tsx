@@ -11,9 +11,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { Link } from "wouter";
 import { BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalNextStep } from "@/components/goal/GoalNextStep";
-import { ONE_TAP_PAY_SIGNIN } from "@/lib/oneTap";
 import { safeReturnTo } from "@/lib/referrerSignIn";
-import { safeSignInReturnTo } from "@shared/authReturnTo";
 import { cn } from "@/lib/utils";
 import { MONEY_SENTENCE_SHORT, REFERRING_FREE_LINE } from "@shared/moneyCopy";
 import { PASSWORD_AUTH_COPY, USE_PASSWORD_SIGN_IN_COPY, USE_PASSWORD_SIGN_IN_REASON, USE_WORK_EMAIL_CODE_REASON } from "@shared/passwordAuth";
@@ -21,7 +19,10 @@ import { EMAIL_LINK_MARKER, EMAIL_SIGN_IN_LINK_ENABLED, parseEmailSignInHash, ty
 import { GoalEmailLinkConfirm } from "./GoalEmailLinkConfirm";
 import { GoalReferrerCodeForm } from "./GoalReferrerCodeForm";
 import { GoalAuthFrame } from "./GoalAuthFrame";
+import { GoalPostSignInCompletion } from "./GoalPostSignInCompletion";
 import { GoalSeekerForm, SEEKER_EMAIL_FIELD_ID } from "./GoalSeekerForm";
+import { seekerSignInReturnTo } from "./seekerReturnTo";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Sign in to find or give a referral." } as const;
 
@@ -79,6 +80,7 @@ function emailedLink(enabled: boolean): EmailedLinkState {
 }
 
 export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, mobileSignInEnabled = MOBILE_SIGNIN_V2 }: { emailLinkEnabled?: boolean; mobileSignInEnabled?: boolean } = {}) {
+  useGoalPageTitle("signIn");
   const [link, setLink] = useState<EmailedLinkState>(() => emailedLink(emailLinkEnabled));
   const linkPlane = link.status === "valid" ? link.link.plane : link.status === "invalid" ? link.plane : null;
   const requestedIntent = searchParam("intent");
@@ -97,14 +99,29 @@ export default function GoalSignInPage({ emailLinkEnabled = EMAIL_SIGN_IN_LINK_E
   const requestedReturnTo = searchParam("returnTo");
   const referrerReturnTo = safeReturnTo(requestedReturnTo, INTENT_RETURN_TO.referrer);
   const origin = typeof window === "undefined" ? "https://skipwait.me" : window.location.origin;
-  // D-095: a seeker returns to a purchase only with one-tap pay on; /admin and passkey management always return.
-  const seekerReturnTo = ONE_TAP_PAY_SIGNIN || requestedReturnTo?.startsWith("/admin") || requestedReturnTo === "/sign-in?passkeys=manage"
-    ? safeSignInReturnTo(requestedReturnTo, origin) ?? INTENT_RETURN_TO.seeker
-    : INTENT_RETURN_TO.seeker;
+  // D-095: a seeker returns to the page that asked for sign-in (their half-written request included); a purchase only with one-tap pay on.
+  const seekerReturnTo = seekerSignInReturnTo(requestedReturnTo, origin);
   const reason = searchParam("reason");
   const workEmailRefused = intent === "referrer" && reason === USE_WORK_EMAIL_CODE_REASON;
   const passwordElsewhere = intent === "seeker" && reason === USE_PASSWORD_SIGN_IN_REASON;
   const copy = COPY[intent];
+  // D-510: the device prompt reads the live role, including a captured email-link plane r.
+  useEffect(() => {
+    const root = document.documentElement;
+    if (roleChosen || link.status !== "absent") root.dataset.authIntent = intent;
+    else delete root.dataset.authIntent;
+    return () => { delete root.dataset.authIntent; };
+  }, [roleChosen, intent, link.status]);
+
+  // D-495: a completed sign-in (code, link, password or social) arrives here with `completion=passkey` before
+  // its destination. The step owns its own single h1 and continues to the destination, valid attempt or not.
+  if (searchParam("completion") === "passkey") {
+    return (
+      <div className="g-scope min-h-dvh bg-g-canvas px-4 py-8 font-g-sans text-g-ink gdesk:py-14">
+        <GoalPostSignInCompletion search={typeof window === "undefined" ? "" : window.location.search} />
+      </div>
+    );
+  }
 
   if (compact) {
     const choosing = !roleChosen && link.status === "absent";

@@ -157,10 +157,20 @@ Provider-contract evidence decides the supported hosted-page composition; do not
 one consumer subscription. Quote/confirmation must show any separate payment steps before commitment.
 
 Webhook, authenticated return recovery and scheduled reconciliation call one settlement service. Match
-site, buyer's provider customer, immutable component/intent, exact items/quantities, amount, currency, paid
-invoice and term. Subscription `active` or browser success alone is not paid evidence. A recognized group event
-cannot credit the buyer through a legacy path. Unknown/mismatched events create a durable review obligation;
+site, buyer's provider customer, immutable component/intent, exact items/quantities, amount and currency.
+The December 7 technical ruling in [DECISIONS](../DECISIONS.md) separates verified preclaim funding from
+claim-time service evidence: funding proves only money actually received and attributable to an allocation
+and buyer, never a monthly term or grant. Candidate claim must establish independent actual provider
+subscription, paid invoice and current-term evidence bound to that allocation and buyer before grants.
+The buyer remains the recurring payer; no term begins before claim, each term is a full month and no
+proration is introduced. Catalog, discounts, founding caps/price locks and refund rights remain unchanged.
+Subscription `active` or browser success alone is not paid evidence. A recognized group event cannot
+credit the buyer through a legacy path. Unknown/mismatched events create a durable review obligation;
 retryable database failure returns non-2xx and rolls back. Both obligations in a combined event remain recoverable.
+
+Retain explicit partial/uncertain funding and refund recovery independently of term confirmation. Preserve
+applied `0128_group_plan.sql` unchanged; any genuinely new storage obligation needs normal ownership and
+migration-first coordination. This packet clarification changes no shared contract, SQL or runtime itself.
 
 Grant keys include site, allocation, provider invoice/term, level and grant kind. Preserve lot ids through spend,
 withdrawal and provider refund. The same invoice funding different candidates must not collide. Full refunds
@@ -216,7 +226,8 @@ lander merges main and preserves both changes (D-309/D-314). No ACK from a parti
 | GROUP-payments | 1 | GROUP-checkout | Verified-paid group receipts and one settlement service; §6.5 |
 | GROUP-claim | 1 | GROUP-payments | Inbox-proven canonical candidate binding without account creation; §6.6 |
 | GROUP-grants | 1 | GROUP-claim | Per-candidate keyed paid-term/extra grants into existing ledger; §6.6 |
-| GROUP-notifications | 1 | GROUP-payments | Capped paid-activation email outbox and retry, no marketing; §6.7 |
+| GROUP-email-day-claim | 1 | GROUP-migration | Additive atomic recipient/day activation-email claim row before any sender; §4.3, §6.7 |
+| GROUP-notifications | 1 | GROUP-payments, GROUP-email-day-claim | Capped paid-activation email outbox and retry, no marketing; §6.7 |
 | GROUP-recovery | 1 | GROUP-grants, GROUP-notifications | Refund/cancellation, reconcile, daily checks and audited review; §6.7 |
 | GROUP-delegation | 1 | GROUP-claim | Candidate grants/revokes draft/propose access; §6.8 |
 | GROUP-send | 1 | GROUP-delegation, GROUP-grants | Candidate-approved send through existing creator; §6.8 |
@@ -264,6 +275,46 @@ wrong-site refusal and page-loss recovery. Any TEST I/O uses the existing Action
 attempt, captcha workaround, live customer/price modification or settings change. An unsupported API is reported
 with its documented limit and a bounded alternative, not hidden behind a successful fixture.
 
+**December 7 execution ruling (D-200/D-407/D-428/D-475):** continue disabled implementation, keeping
+`GROUP-provider` at `todo`. The recurring `paid` component's subscription/current-term requirement cannot
+represent a preclaim funding receipt; separate the evidence phases under §4.4 without weakening that
+existing validator. The actual provider mapping remains implementation/acceptance work. No indispensable
+unavailable capability, paid setting or account denial is proven, so do not repark the Group chain at `owner`.
+Only a newly evidenced indispensable founder account/capability/settings/spend step is routed separately.
+
+Preserve [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) and
+[source receipt c295df678](https://github.com/ayodhyamohanthy/skipwaitmanus/blob/c295df678c51c793f5c36a5c85d8eab65906dfa3/docs/qa/group-provider-contract.md#2-supported-boundary-and-remaining-provider-contract);
+no unlanded source or QA document is imported by this ruling. Its adapter's pre-HTTP plan refusal remains
+until documented hosted funding, allocation reservation/application, the claim-start first invoice, buyer
+recurring consent/renewal and refund/replay/crash recovery are demonstrated for all three plan order shapes.
+Local deterministic contracts and mocked HTTP may proceed; fixtures never establish provider support.
+Do not invent provider calls, change the approved payment semantics or declare provider acceptance complete.
+
+Official sources checked 2026-12-07: [hosted collection](https://apidocs.chargebee.com/docs/api/hosted_pages/collect-now.md)
+collects due invoices without a documented arbitrary amount; [customer collection](https://apidocs.chargebee.com/docs/api/customers/collect-payment-for-customer.md)
+describes due/unpaid invoices and surplus, while [excess-payment recording](https://apidocs.chargebee.com/docs/api/customers/record-an-excess-payment-for-a-customer.md)
+records offline money. [Subscription creation](https://apidocs.chargebee.com/docs/api/subscriptions/create-subscription-for-items.md)
+starts immediately by default and applies available balances. [Hierarchy](https://www.chargebee.com/docs/billing/2.0/customers/account-hierarchy)
+has separate payment/invoice owners but select-plan/support prerequisites; its necessity/availability here
+is unproven. [Gifts](https://www.chargebee.com/docs/billing/2.0/subscriptions/gift-subscriptions) exclude
+Razorpay and are non-renewing; [advance renewals](https://apidocs.chargebee.com/docs/api/subscriptions/charge-future-renewals.md)
+require an active subscription and enabled feature. These limits narrow options; they neither prove a full
+approved funding-to-claim mapping nor universal provider impossibility. Full lifecycle and TEST proof remain.
+
+Additional sources checked 2026-12-07: the [advance-payment FAQ](https://www.chargebee.com/docs/billing/2.0/kb/billing/can-i-collect-advance-payment-from-customers-for-multiple-months-and-do-the-billing-monthly-or-quarterly)
+does not support online collection for its manual-credit workflow; this is not a universal API prohibition.
+[Apply payments](https://apidocs.chargebee.com/docs/api/invoices/apply-payments-for-an-invoice.md) consumes
+unused transaction money against an existing invoice, not a future allocation reservation. Prove isolation
+from unrelated invoices and earlier seats' renewals before using any shared customer surplus; the
+[Credits Flexibility settings](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/credit-notes#credits-flexibility)
+are not permission to change this site's configuration. [Razorpay Cards](https://www.chargebee.com/docs/payments/2.0/payment-gateways-and-configuration/razorpay-cards)
+requires new payment-method setup for other subscriptions; a funding card alone proves no claim-time mandate.
+The [Advance Invoices guide](https://www.chargebee.com/docs/billing/2.0/invoices-credit-notes-and-quotes/advance-invoices)
+permits basic generation by default; scheduling requires support/dunning, while the API cited above requires
+an active subscription. No unavailable paid feature is inferred. Document the actual provider-resource,
+reservation and consent sequence before adding funding DTOs/storage; the phase split is not a substitute
+for that proof. Preserve the recurring-paid validator and applied 0128 unchanged.
+
 ### 6.3 GROUP-migration and GROUP-schema
 
 Migration owns only next-free `drizzle/deploy/*_group_plan.sql`, `e2e/group-plan-schema.e2e.ts` and this packet;
@@ -276,6 +327,8 @@ to the accepted SQL and keeps all old consumers compatible. No runtime service o
 
 Migration allocation: `drizzle/deploy/0128_group_plan.sql`, reserved November 30 against main `fa74b4eb2` and open PR file lists (0127 belongs to #1594). SHA-256: `6d72eb06c2909a15f2894e3adbe9382b83385adf58fcb0c679555e9a522155dd`. The nine table definitions match the published blueprint; only guarded creation/deferred-FK application and explicit InnoDB are added. Real-MySQL CI and production ledger/checksum acceptance remain unverified. Existing transaction predicates must enforce cross-group/order ownership; foreign-key existence alone is not authorization.
 
+**0161 `group_email_day_claim`** is allocated by `GROUP-email-day-claim` (D-522) on `agent/queue/group-email-day-claim`, December 17 2026, against main `e843b91fa` and all open pull-request deploy paths (main now ends at 0160: 0159 `work_email_recheck` and 0160 `request_share_publications`). `drizzle/deploy/0161_group_email_day_claim.sql` SHA-256 `c2697504a5040445412aa767fcb73e9cb01a64698de27b670841ca121cbf7d3e` adds one empty additive table `groupPlanEmailDayClaims` with primary key (`recipientKey`, `utcDay`), the `group_plan_email_day_claim_day_idx` day index and two enforced shape checks: `recipientKey` is `person:<canonicalPersonId>` or `email:<sha256 lowercase hex of the trimmed, lowercased address>`, and `utcDay` is a `YYYY-MM-DD` shape computed by the application from its own timestamp. It holds no token, token hash, body, address or marketing field, has no foreign key and no historical backfill; the nine 0128 tables are unchanged. `e2e/group-email-day-claim-migration.e2e.ts` proves discovery, a fresh apply and replay over populated claims, 0128 preservation, the exact columns/indexes/checks and a concurrent three-worker race on the same recipient and day on real MySQL 8.0.46 (5/5 pass locally). Exact-head CI, protected landing, production migration apply/checksum and any runtime sender remain unverified.
+
 ### 6.4 GROUP-orders and GROUP-quote
 
 Orders owns `server/groupPlanStore.ts`, `server/groupPlanOrders.ts` and their tests. Export buyer-scoped
@@ -283,6 +336,46 @@ create/read/update-draft, lock-order/allocate and add-seat operations against §
 cannot be edited. Caller-supplied buyer/candidate ids are never trusted. Foreign group/order/allocation is 404.
 Tests use two buyers, two candidates, same-key changed bodies, concurrent additions and failed-addition rollback;
 one paid seat appears once and existing seats never change. No account-existence lookup in buyer responses.
+
+#### GROUP-orders implementation boundary (December 6, 2026)
+
+- `createGroupPlanStore(db)` uses the migrated 0128 Drizzle models, not process-local state. Its
+  `withGroup` boundary resolves the session user to an unsuspended canonical buyer, scopes site/environment,
+  then locks group → order → sorted allocation IDs. Recipients are never looked up as accounts.
+- `createGroupPlanOrders(store)` exports `createDraft`, `updateDraft`, `confirmDraft`, `readOrder` and
+  `readAllocation`. `createDraft` accepts the strict shared initial/addition selection request plus a UUID
+  request key. A later addition needs an existing buyer-owned paid order; one recipient is sufficient.
+  New writes check `GROUP_PLAN_ENABLED`; owned recovery reads remain possible while creation is off.
+- A draft stores explicit `unconfirmed` policy/catalog markers, zero non-payable amounts and no allocation.
+  `draftFingerprint` binds every selected recipient, plan, extra quantity, currency and intent; update requires
+  the current witness. A reused create key with different current selections conflicts, including after an edit.
+- `confirmDraft` takes the buyer's strict quote-id/fingerprint confirmation and a **server-authorized**
+  `GROUP-quote` result as separate arguments. The latter is never an HTTP body: quote eligibility, current
+  policy/catalog and institution approval remain the quote/checkout owners' responsibility. This service
+  revalidates the complete quote digest, then binds scope, order, selections and issue/expiry window under
+  its group lock. A changed selection/policy/catalog needs a new quote and confirmation, not an overwritten order.
+- Confirmation freezes the order and inserts exact per-recipient amount shares in one transaction; allocations
+  remain unbound and `awaiting_payment`. No payment, wallet, founding place, candidate proof or email is created.
+  Same-quote replay returns existing allocation IDs without another insert, including after expiry/payment.
+  A different-key concurrent reservation for the same still-live group recipient refuses before any second seat.
+- Buyer projections omit canonical/alias/payment-component IDs and account state. Paid-seat counts derive only
+  from allocations in paid/claimed/activating/active states with both stored payment witnesses; no client count.
+  Foreign nested IDs return the same 404. Raw store errors must use the existing sanitized API error boundary.
+- `e2e/group-plan-orders.e2e.ts` adds local-MySQL proof to the existing journey collection: buyer/candidate/site
+  isolation, canonical aliases, stale/tampered/expired confirmation, concurrent initial/addition replay,
+  same-recipient races, immutable quoted/paid originals, and rollback after a real allocation insert failure.
+  Its synthetic paid receipts are fixtures, not a provider/payment acceptance claim. No new dependency or SQL.
+- 10/10 precheck: every audience/entry/device/language receives the same ownership and retry guarantees; no
+  account-existence answer or partial addition leaks through. Human: autonomy and uncertainty reduction
+  (`docs/PSYCHOLOGY.md`), preserving candidate control and the buyer's original paid seats. UI accessibility,
+  slow/offline presentation, actual payment/provider recovery and canonical release remain their existing rows.
+
+Local proof on the implementation checkpoint: seven focused suites pass **198 tests**; all **six MySQL
+8.0.46 journeys** pass, including the real insert-failure rollback and simultaneous additions. Focused static
+typechecking of both modules, their unit tests and the journey file passes; `pnpm build` passes. The first
+combined check timed out at repository-wide `pnpm check --incremental false` with no diagnostics; it is not
+recorded as a full typecheck pass. Exact-head required CI and composed Group acceptance remain unverified.
+
 
 Quote owns `server/groupPlanQuote.ts`, its tests and the shared quote schema only. Derive item prices and
 units from `shared/planFamily.ts`, `shared/bandedCatalog.ts` and the parser, not copied amounts. Export
@@ -303,6 +396,49 @@ binding before returning it; response loss reconciles the same component inside 
 never silently open another chargeable page. Tests assert zero provider calls on every refusal, cross-buyer
 recovery 404 before lookup, changed-body conflicts, provider timeout and uncertain-bind recovery.
 
+#### December 7 checkout integration boundary
+
+Read receipt: official takeover `559cba7f3` retains `cf2167a7d` and draft #1646;
+current main `27afc941d`, BRIEF/PRD/instructions, continuity/collaboration/gate,
+the Group packets, payments runbook and decisions through D-480 were inspected.
+The previous claim that all dependency modules are absent is obsolete: orders,
+shared contracts and the provider adapter now exist. No dependency is taken over.
+
+Three current contracts must compose before a payable checkout can be implemented:
+
+- `shared/groupPlanQuote.ts` requires one `banded_plan` line per recipient.
+  `server/groupPlanProvider.ts` `validatedOrder` refuses every `plan`/`recurring`
+  component before HTTP. The existing adapter therefore cannot create a hosted
+  checkout for any valid initial or added-seat plan quote. Keep that refusal;
+  the December 7 provider ruling requires actual claim-start funding, reservation
+  isolation and buyer recurring consent, not a new funding DTO or mocked support.
+- `planGroupCheckout` returns a single page containing all one-time components,
+  and `createGroupCheckoutPages` returns every component ID on that page.
+  `groupPlanPaymentComponents` has a unique `(site, environment, providerPageId)`
+  index and one item/amount per row. Binding that page to multiple rows violates
+  the migrated contract; binding it to only one loses exact component recognition.
+  Do not drop the index, collapse distinct items or silently split payment pages.
+  GROUP-provider must establish its supported page/component mapping; any needed
+  additive storage contract follows the normal migration-first route.
+- `server/groupPlanQuote.ts` currently exports only `priceGroupPlanLine` and
+  `allocateGroupPlanDiscount`, not the §6.4 server-authorized `quoteGroupPlan`
+  policy/catalog/eligibility boundary. The strict quote parser and
+  `confirmDraft` explicitly do not establish that authority. Checkout cannot
+  accept a buyer's parsed snapshot as an approved quote or silently choose the
+  missing eligibility evidence.
+
+These are bounded integration dependencies, not a new founder/settings block or
+permission to park the whole Group chain. GROUP-checkout remains incomplete on
+its existing carrier while the provider/quote owners establish those contracts.
+Independent authorized work proceeds. No runtime, SQL, provider call, payment,
+email, grant, money rule, commercial term or flag is changed by this receipt.
+Human/10-of-10 bar: a buyer gets the exact confirmed bill and recoverable payment
+progress without duplicate pages; a candidate retains a full term starting at
+their own claim. Uncertainty reduction and autonomy (`docs/PSYCHOLOGY.md`) justify
+showing the unsupported boundary rather than inventing activation. Composed
+audience/device/accessibility/offline and canonical proof remain unverified.
+
+
 Payments owns `server/groupPlanPayments.ts`, `server/groupPlanPaymentStore.ts`, their tests and the
 `server/chargebeeRoutes.ts` group dispatch hunk plus tests. Export one typed settlement function for webhook,
 return and reconcile. Preserve existing webhook auth and independent non-group obligations. Group invoice
@@ -310,6 +446,30 @@ recognition is a durable binding, never a prefix from untrusted `pass_thru_conte
 unpaid, wrong customer/site/amount/currency/item/quantity, unknown invoice, delayed/reordered duplicate events,
 subscription-active-but-unpaid, partially paid components and a transaction failure after several allocations.
 Assert no legacy/buyer grant, no email on unpaid, and no partial committed receipt on failure.
+
+#### December 16 unblock ruling (D-522)
+
+Read receipt: official unblock `ZCode · 0374` on the lock branch, main `79632df84`.
+`GROUP-payments` merged PR #1633 with zero files; `server/groupPlanPayments.ts` and
+`server/groupPlanPaymentStore.ts` are absent. `GROUP-checkout` merged only a docs
+handoff (#1646); its runtime files are absent. `GROUP-quote` merged only
+`priceGroupPlanLine`/`allocateGroupPlanDiscount` (#1632), not the `quoteGroupPlan`
+policy boundary. `GROUP-provider` still refuses `plan`/`recurring` components in
+`validatedOrder` (#1631), as the December 7 receipt recorded. `groupPlanEmailOutbox`
+has no recipient/day claim and there is no candidate email-preference store.
+
+The four incomplete upstream rows keep their IDs, order lanes, tiers and `owns` and
+move to absent fresh carriers under D-373 (6): `GROUP-provider` →
+`agent/queue/group-provider-complete`, `GROUP-quote` → `agent/queue/group-quote-complete`
+(back to `todo`), `GROUP-checkout` → `agent/queue/group-checkout-complete`,
+`GROUP-payments` → `agent/queue/group-payments-complete`. New `GROUP-email-day-claim`
+(depends on `GROUP-migration`) adds only the additive atomic per-recipient/day claim
+row before any sender; `GROUP-notifications` depends on `GROUP-payments` and it.
+Claim links reuse `mintClaimToken`/`hashedClaimToken` in `server/groupPlanClaim.ts`.
+The D-060 activation email is transactional, not marketing: no marketing preference
+or new preference store is invented. No paid-email-on-unpaid and no commercial
+answer changes. Group stays off (`GROUP_PLAN_ENABLED = false`); `GROUP-release` stays
+`owner`.
 
 ### 6.6 GROUP-claim and GROUP-grants
 
@@ -463,18 +623,21 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-plan-split: original packet/registry work by GPT-6.1 Sol · 01aa — 2026-11-25 — claim `d16a563a7`, implementation `369f8d1dd`; prior evidence: `pnpm check`, focused `nextTask`/`queueGate`/`decisionIdCheck` 208/208, five registry integration tests, 455-row/20-child order validation and picker simulation passed. PR #1609 merged 2026-11-25T08:55:21Z as `dadc0528975dc4bc7fc6fefb8adc1799fe36acee` from exact head `c0cc452c8c84cb02a1ad937a5a4c55f885e87067`; required CI [run](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/45579946145) passed typecheck, 3 unit shards, aggregate tests, production build and e2e journeys. Reconciled by Codex GPT-6.1 Sol · 721e against main `f7020bb37`, D-398–D-405, sources `BRIEF`, `AGENTS`, `BUILD_CONTINUITY`, `COLLABORATION`, `PRD`, `DECISIONS`, `GROUP-bulk-oct31`, packet, `PRICING`, `DELEGATION`, and actual prior outcome. Fresh standard focused run is blocked by sparse setup: missing `server/_core/testCredentialGuard.ts`; no runtime/payment/email/migration/activation.
 - GROUP-terms: done — Claude Code · 33aa, 2026-11-27 — owner answer recorded as D-413 (4) and in §8 above; Group sales stay off until GROUP-release.
 - GROUP-contracts: in progress — GPT-6.1 Sol · e09c — 2026-11-29 — integrated carrier `55af16a92d` from current main `a71286d89d`; shared strict contracts, pure transitions, default-off flags/config passthrough, and DDL blueprint implemented. Proof: focused contract/config suite 156/156, `pnpm check`, token audit, migration/deploy-trigger checks, and `pnpm build` pass. Required CI, MySQL/apply-twice proof, production migration acceptance, and Group activation remain UNVERIFIED; no provider, payment, email, or runtime switch was enabled.
-- GROUP-provider: todo — §6.2.
+- GROUP-provider: todo — takeover ZCode DeepSeek V4.1 Flash · ca68, 2026-12-16 — added invoice line-item and pagination evidence (item id/type, quantity, amount, tax/discount, 300-item bound, validated offset, `lineItemsNextOffset`) with 10 red-first tests; provider file 140, focused 393 tests, `pnpm check`/build and guards green; plan/recurring refusal unchanged; remaining mapping/TEST lifecycle proof moves to fresh carrier `agent/queue/group-provider-mapping-complete` (D-373 (6)). Previous line: in progress — ZCode DeepSeek V4.1 Flash · ca68 — 2026-12-16 — branch `agent/queue/group-provider-lifecycle-complete`; continuing §6.2 provider evidence/mapping work after #2717. Earlier line: todo — takeover ZCode DeepSeek V4.1 Flash · ca68, 2026-12-16 — added read-only hosted-page/invoice/subscription evidence readers with binding checks and strict response validation; provider file 130 tests (44 new, red first), focused 383 tests, `pnpm check`/build and guards green; plan/recurring refusal and §6.2 acceptance unchanged; remaining mapping/TEST lifecycle proof moves to fresh carrier `agent/queue/group-provider-lifecycle-complete` (D-373 (6)). Earlier line: D-522 unblock, ZCode · 0374, 2026-12-16 — moved to fresh carrier `agent/queue/group-provider-complete`; §6.2 original acceptance unchanged. Earlier line: MAKE GREEN takeover GPT-6.1 Sol · 87e3, 2026-12-07 — branch `agent/queue/group-provider`, HEAD `240157038da382af28d4c5c5ebb5d026b990da9f`, integrating main `6c69b4b7762f16c975f35bf33cd560f3a235c2e4`; [draft #1631](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1631) retains source `c295df678` and the merged [#1677](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1677) December 7 funding/reservation/recurring-consent ruling. Fresh focused proof: five suites, 339/339 tests passed (14.63 s); pre-HTTP recurring-plan refusal retained. Root `pnpm check` timed out (180 s bound; tool returned at 186 s) without returned diagnostics; typecheck remains unverified. Token audit, migration lint and deploy-trigger guard pass. Build, exact required CI, actual provider lifecycle, TEST-payment and release acceptance remain unverified; no Group activation.
 - GROUP-migration: implementation pushed — GPT-6.1 Sol · 27e6 — 2026-11-30 — nine-table migration and five MySQL scenarios in [#1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685), implementation `a78f200ecb`; local typecheck/lint/blueprint parity pass, and CI [46417293605](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46417293605) typecheck/build pass. MySQL execution, merge and production checksum acceptance remain unverified: GitHub API returned 403 rate-limit exceeded at 12:20:38 UTC. Official report/next claim require that API and were not retried; no manual marker, global task block or Group activation.
-- GROUP-schema: unblock disposition — GPT-6.1 Sol · 989d — 2026-11-26 — baseline main `d9c69998f` and decisions through D-407 checked; D-407 clears ENOSPC report `b266cfdcc`; no replacement task block. Preserve builder `9a48`'s published `ac96b032b` and draft PR #1649. Contracts PR #1629 (`8362b0b15`) and migration PR #1630 (`ad1cd1704`) merged preparation docs only; exact shared contracts/DDL, deploy SQL, real MySQL proof and production checksum acceptance remain unfinished dependency work under D-407/D-315, not accepted. Row remains todo, dependent on GROUP-migration; §6.3 model/readiness implementation and migration acceptance UNVERIFIED; no schema-dependent landing before accepted migration. Read receipt: BRIEF, AGENTS, BUILD_CONTINUITY, COLLABORATION, PRD, DECISIONS, packet and prior outcomes.
-- GROUP-orders: todo — §6.4.
-- GROUP-quote: build-ahead checkpoint — Cline GPT-6 · 73d8 — 2026-11-25 — branch `agent/queue/group-quote`, claim `0fd637d10`, main `3a5499212`, decisions through D-402. Read BRIEF, AGENTS, BUILD_CONTINUITY, COLLABORATION, PRD, DECISIONS, PRICING, PAYMENTS_TEST_RUNBOOK, this packet and GROUP-bulk-oct31. Parser #1606 and split #1609 merged; GROUP-contracts draft #1629 has no shared schema yet. Catalog-derived integer pricing and deterministic largest-remainder allocation implemented; red-first missing-module reproduction, then 45/45 focused tests passed. Token audit, migration lint, deploy-trigger check and diff check passed. Typecheck/build pending (BigInt literal target error repaired using constructors). Full `quoteGroupPlan`, approved-policy/fingerprint boundary, recipient and stale-policy/application tests await shared contracts. No commercial default, payable intent, provider call or activation. Local disk exhaustion reproduced; own partial clone removed, sparse checkout retained. Draft only; row remains todo.
-- GROUP-checkout: todo — §6.5; disabled.
-- GROUP-payments: todo — §6.5.
-- GROUP-claim: todo — §6.6.
-- GROUP-grants: todo — §6.6.
-- GROUP-notifications: todo — §6.7; no real recipients.
+- GROUP-schema: in progress — GPT-6.1 Sol · 6383 — 2026-12-06 — [#1649](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1649): nine exact-0128 Drizzle models, SELECT-only definition/key/FK/CHECK readiness and lossless MySQL BIGINT transport; local focused 265/265, all seven MySQL 8.0.46 scenarios, application/static-test typechecks, build and migration lint pass; production 0128 checksum/apply accepted by [46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119). Required CI and canonical runtime acceptance remain unverified; Group switches stay off.
+- GROUP-orders: implemented locally — GPT-6.1 Sol · 5dee — 2026-12-06 — [#1634](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1634), takeover `98a52d669`, integration `e5c03709f`; 198 focused tests, six MySQL journeys, focused source/test typecheck and build pass; full local typecheck timed out without diagnostics, exact-head CI/composed acceptance pending, Group switches off.
+- GROUP-quote: in progress — DeepSeek V4.1 Flash · 1af5 — 2026-12-16 — [PR #2716](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2716) adds `quoteGroupPlan` in `server/groupPlanQuote.ts` with a server-approved policy/catalog witness, explicit institution/volume-basis/application eligibility, `group_terms_unconfirmed` refusals and a fingerprint-bound `GroupPlanQuote`; `pnpm vitest run server/groupPlanQuote.test.ts` 42/42 and `pnpm check` pass; exact CI, composed checkout/QA and release acceptance remain unverified, Group switches off.
+- GROUP-checkout: todo — D-522 unblock, ZCode · 0374, 2026-12-16 — PR #1646 merged only a docs handoff; checkout runtime files remain absent, on fresh carrier `agent/queue/group-checkout-complete`. Previous line: integration checkpoint — GPT-6.1 Sol · 9fd9 — 2026-12-09 — [draft #1646](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1646) retains prior work and integrates main `1d7f4f0ee6`; §6.5 quote-authority/provider/store-binding outputs remain incomplete; checkout and activation unverified.
+- GROUP-payments: todo — D-522 unblock, ZCode · 0374, 2026-12-16 — PR #1633 merged zero files and settlement source is absent; on fresh carrier `agent/queue/group-payments-complete`; §6.5 unchanged.
+- GROUP-claim: in progress — Qoder · d3c4 — 2026-11-25 — branch agent/queue/group-claim. AHEAD build (D-315): GROUP-payments is not done, so this stays a draft and never lands until it is. Claim contract and routes built against an injected store: exact verified alias plus canonical person, payment alone binds nothing, token is a locator never authority, GET resolves without consuming, POST binds once and consumes. 20/20 red-first tests.
+- GROUP-grants: in progress — DeepSeek V4.1 Flash · 14a1 — 2026-12-16 — takeover on `agent/queue/group-grants` (merged current main, head `1b6bc151a`): `server/groupPlanGrants.ts` (pure planner), `server/groupPlanGrantStore.ts` (locked MySQL store with balance snapshot tracking and CAS), `server/groupPlanGrants.test.ts` (15 tests), `server/groupPlanGrantStore.test.ts` (3 tests, in-memory drizzle) and `server/groupPlanLedger.integration.test.ts` (2 tests: real grant -> banded spend -> withdrawal, replay) from the salvaged work; fixed 4 planner failures (key bounds, term order, shared funding, withdrawal cap) and the sibling double-count in the store; 42 focused Group tests pass, `pnpm check` passes; `GROUP_PLAN_ENABLED=false`; still owed: provider refund/cancellation/late-renewal and concurrent claim/refund MySQL concurrency tests per §6.6, required CI on the PR, and the PR #1636 draft body refresh.
+- GROUP-email-day-claim: in progress — DeepSeek V4.1 Flash · 8bb8 — 2026-12-17 — takeover on `agent/queue/group-email-day-claim`, merged current main `e843b91fa`; `drizzle/deploy/0161_group_email_day_claim.sql` (renumbered from 0159 after main took 0159 `work_email_recheck` and 0160 `request_share_publications`; `groupPlanEmailDayClaims`, primary key (`recipientKey`, `utcDay`), day index, two enforced shape checks, no token/body/address/marketing field, no foreign key, no backfill) and `e2e/group-email-day-claim-migration.e2e.ts`; local MySQL proof, migration lint and canonical checks re-run next; exact-head CI, protected landing, production migration apply/checksum and any runtime sender remain unverified; no Group switch flipped.
+- GROUP-notifications: todo — D-522 unblock, ZCode · 0374, 2026-12-16 — depends on GROUP-payments and new GROUP-email-day-claim; claim links reuse `mintClaimToken`/`hashedClaimToken`; §6.7 unchanged; no real recipients.
 - GROUP-recovery: todo — §6.7.
-- GROUP-delegation: todo — §6.8; no permission by default.
+- GROUP-delegation: land takeover — ZCode · 0374 — 2026-12-16 — branch `agent/queue/group-delegation` merged with current origin/main (clean), scope-check clean, delegation tests 20/20, typecheck pass; GROUP-claim now reads done on the board; landing slot held.
+- GROUP-delegation: takeover — Claude Code · 226f — 2026-12-16 — branch `agent/queue/group-delegation`. AHEAD build (D-315) while GROUP-claim is unfinished: draft pull request only, never landed or marked done. Built §6.8/§4.5 candidate-only consent/revoke and buyer draft/propose authorization against an injected store: explicit group/buyer/candidate/scope/expiry/revision binding, default no permission, immediate revocation with regrant at the next revision, denial on missing consent, another group's allocation, suspension, expiry or revoked/old revision, a buyer DTO with no identities, address, documents or private history, and `/api/group-plans` routes that answer 404 before reads while Group Plan is off and require a session and same-origin JSON POST.
+- GROUP-delegation: in progress — GPT-6.1 Sol · c767 — 2026-11-25 — branch `agent/queue/group-delegation`; preflight main `ae57f6cc8`, read D-370 through D-402, BUILD_CONTINUITY/BRIEF/PRD; D-315 build-ahead while GROUP-claim unfinished; default no permission, no landing/completion.
 - GROUP-send: todo — §6.8; disabled.
 - GROUP-api: todo — §6.9; disabled.
 - GROUP-buyer-ui: todo — §6.10; hidden.

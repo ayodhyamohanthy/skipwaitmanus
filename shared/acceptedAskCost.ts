@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { PLAN_FAMILY_IDS, REFERRAL_LEVELS, SPENDING_ORDER, type PlanFamilyId } from "./planFamily";
+import { supplyRewardCycleKeySchema } from "./supplyReward";
 
 export function isBandedPlan(plan: string): plan is PlanFamilyId {
   return PLAN_FAMILY_IDS.some(id => id === plan);
@@ -18,6 +19,9 @@ export const acceptedAskCostSchema = z.strictObject({
   if (value.units !== value.source.length) context.addIssue({ code: "custom", message: "Allocation must match the referral count" });
   for (const source of value.source) {
     if ((source.bucket === "purchased") !== (source.cycleKey === null)) context.addIssue({ code: "custom", message: "Only purchased referrals have no cycle" });
+    if (source.bucket === "supply_reward" && !supplyRewardCycleKeySchema.safeParse(source.cycleKey).success) {
+      context.addIssue({ code: "custom", message: "Supply rewards require a canonical grant cycle" });
+    }
   }
 });
 export type AcceptedAskCost = z.infer<typeof acceptedAskCostSchema>;

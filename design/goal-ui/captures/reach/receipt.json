@@ -1,0 +1,44 @@
+{
+  "syntheticOnly": true,
+  "sourceHashes": {
+    "client/src/pages/goal/admin-ops/GoalReachPanel.tsx": "b85377e855c0194a188ef55dc936f62691dabe084907b162dc79a9e0c62fa13e",
+    "client/src/pages/goal/admin-ops/GoalAdminFlowHealth.tsx": "7df297dc2d2c7b953c30e4f953a2de2dd7db8b93044fb530190a893b4fbcb1a7",
+    "client/src/pages/explore/reachTelemetry.ts": "01dc71544d42b85952a80364c7f40d13c2ac98b15e918122ca3f9122f7e6e32a",
+    "client/src/index.css": "ea062d5432d890f22ffb45aca22862c4b00e8c9ca877d67725b838ba31b0d32c"
+  },
+  "views": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "horizontalOverflowPx": 0,
+      "details": null,
+      "pageErrors": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "horizontalOverflowPx": 0,
+      "details": {
+        "closeHeight": 44,
+        "openedBy": "keyboard Enter"
+      },
+      "pageErrors": []
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "horizontalOverflowPx": 0,
+      "details": {
+        "closeHeight": 44,
+        "openedBy": "keyboard Enter"
+      },
+      "pageErrors": []
+    }
+  ]
+}

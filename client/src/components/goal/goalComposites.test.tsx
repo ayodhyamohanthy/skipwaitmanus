@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 // Goal-UI composite pins (packet §6b). Behaviour only; pixel checks are §6c.
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import type { ReactElement } from "react";
 import { Router } from "wouter";
@@ -89,7 +89,7 @@ describe("GoalShell", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer={false} credits={{ state: "ready", count: 3 }}><p>content</p></GoalShell>);
     expect(screen.getByTestId("goal-shell").className).toContain("max-gdesk:grid-cols-[minmax(0,1fr)]");
     expect(screen.getByTestId("beta-badge").parentElement?.className).toContain("max-gdesk:hidden");
-    expect(screen.getAllByRole("link", { name: /Give a referral/ }).length).toBe(2);
+    expect(screen.getAllByTestId("goal-give-referral").length).toBe(2);
     expect(screen.getByRole("link", { name: "Alerts" })).toBeTruthy();
   });
 
@@ -175,6 +175,45 @@ describe("GoalShell", () => {
   it("root carries g-scope", () => {
     renderInRouter(<GoalShell {...SHELL_PROPS} verifiedReferrer><p>content</p></GoalShell>);
     expect(screen.getByTestId("goal-shell").className).toContain("g-scope");
+  });
+
+  it("D-477: shows Ask, gated Warm Paths/Agents only when enabled, and suppresses Claim offer on referrer surfaces (D-055/D-153)", () => {
+    renderInRouter(
+      <GoalShell
+        {...SHELL_PROPS}
+        active="find"
+        verifiedReferrer={false}
+        currentPath="/ask"
+        claimOfferSlot={<a href="/plans">Claim offer</a>}
+        feedbackSlot={<button type="button">Give Feedback</button>}
+      >
+        <p>content</p>
+      </GoalShell>,
+    );
+    const nav = screen.getAllByRole("navigation", { name: /primary/i })[0];
+    expect(within(nav).getByRole("link", { name: "Ask" }).getAttribute("aria-current")).toBe("page");
+    expect(within(nav).queryByRole("link", { name: "Warm Paths" })).toBeNull();
+    expect(within(nav).queryByRole("link", { name: "Agents" })).toBeNull();
+    expect(within(nav).getByRole("link", { name: "Claim offer" })).toBeTruthy();
+    expect(within(nav).getByRole("button", { name: "Give Feedback" })).toBeTruthy();
+    cleanup();
+
+    renderInRouter(
+      <GoalShell
+        {...SHELL_PROPS}
+        active="queue"
+        verifiedReferrer
+        warmPathsHref="/warm-paths"
+        agentsHref="/agents"
+        claimOfferSlot={<a href="/plans">Claim offer</a>}
+      >
+        <p>content</p>
+      </GoalShell>,
+    );
+    const refNav = screen.getAllByRole("navigation", { name: /primary/i })[0];
+    expect(within(refNav).getByRole("link", { name: "Warm Paths" }).getAttribute("href")).toBe("/warm-paths");
+    expect(within(refNav).getByRole("link", { name: "Agents" }).getAttribute("href")).toBe("/agents");
+    expect(within(refNav).queryByRole("link", { name: "Claim offer" })).toBeNull();
   });
 });
 

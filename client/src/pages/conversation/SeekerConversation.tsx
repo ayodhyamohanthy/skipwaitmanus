@@ -15,10 +15,12 @@ import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 import { askView } from "@/components/requests/askView";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { isUnknownCompany } from "@shared/companies";
 import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageIndex, stageOf } from "@/components/thread/threadModel";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
@@ -182,6 +184,8 @@ export function SeekerConversation(props: Props) {
 
         <div className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Conversation</h2>
+          {/* CLARIFY-ui (D-475): the one anonymous question and reply card before a decision, behind the off switch. */}
+          {request.status === "pending" ? <PreAcceptQuestionPanel requestId={request.id} viewer="seeker" className="mb-3" /> : null}
           {request.pitch ? (
             <div data-testid="conversation-ask" className={`py-3 ${props.messages.length > 0 ? "border-b border-g-hairline" : ""}`}>
               <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">You</span>{sent ? <GoalNum className="text-g-ink-3">{`Request · ${sent}`}</GoalNum> : null}</p>
@@ -195,6 +199,7 @@ export function SeekerConversation(props: Props) {
                 <li key={message.id} className="border-b border-g-hairline py-3">
                   <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : props.referrerLabel}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
                   <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                  {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                 </li>
               );
             })}
@@ -213,6 +218,7 @@ export function SeekerConversation(props: Props) {
                 <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
               </div>
               {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
+              <ChatMoneyReminder draft={props.draft} />
             </form>
           ) : null}
         </div>

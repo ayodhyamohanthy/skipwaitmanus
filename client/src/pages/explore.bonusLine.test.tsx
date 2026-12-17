@@ -11,6 +11,13 @@ import type * as GoalComponents from "@/components/goal";
 
 const state = vi.hoisted(() => ({ enabled: true, signedIn: true, event: vi.fn() }));
 vi.mock("@/lib/flags", () => ({ get BONUS_PAGES() { return state.enabled; } }));
+vi.mock("@/_core/auth", () => ({
+  useAuth: () => ({
+    isLoaded: true, isSignedIn: state.signedIn,
+    userId: state.signedIn ? "bonus-fixture" : null,
+    getToken: async () => null,
+  }),
+}));
 vi.mock("@/components/goal", async importOriginal => ({
   ...await importOriginal<typeof GoalComponents>(),
   GoalAppShell: ({ children }: { children: React.ReactNode }) => <main>{children}</main>,

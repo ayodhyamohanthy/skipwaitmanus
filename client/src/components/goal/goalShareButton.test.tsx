@@ -3,8 +3,8 @@
 // existing copy button, word for word; switch on it opens the phone's share
 // sheet and still copies where there is no sheet.
 import React from "react";
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { setDeviceNativeForTests } from "@/lib/deviceNative";
 import { GoalShareButton } from "./GoalShareButton";
 
@@ -22,15 +22,29 @@ function setNav(key: "share" | "clipboard", value: unknown) {
   Object.defineProperty(navigator, key, { value, configurable: true, writable: true });
 }
 
+function phoneMedia(initial = true) {
+  let phone = initial;
+  const events = new EventTarget();
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    get matches() { return phone && query === "(max-width: 640px)"; },
+    addEventListener: events.addEventListener.bind(events),
+    removeEventListener: events.removeEventListener.bind(events),
+  }));
+  return (value: boolean) => act(() => { phone = value; events.dispatchEvent(new Event("change")); });
+}
+beforeEach(() => { phoneMedia(); });
+
 afterEach(() => {
   cleanup();
   setDeviceNativeForTests(null);
   setNav("share", original.share);
   setNav("clipboard", original.clipboard);
+  vi.unstubAllGlobals();
 });
 
 describe("GoalShareButton", () => {
   it("switch off: the copy label, the copied line, and never the share sheet", async () => {
+    setDeviceNativeForTests(false);
     const share = vi.fn();
     const writeText = vi.fn().mockResolvedValue(undefined);
     setNav("share", share);
@@ -40,6 +54,36 @@ describe("GoalShareButton", () => {
     expect(await screen.findByText("Company link copied.")).toBeTruthy();
     expect(share).not.toHaveBeenCalled();
     expect(writeText).toHaveBeenCalledWith(URL_);
+  });
+
+  it("a capable desktop keeps the exact copy button and notice", async () => {
+    setDeviceNativeForTests(true);
+    phoneMedia(false);
+    const share = vi.fn();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    setNav("share", share);
+    setNav("clipboard", { writeText });
+    const { container } = render(<GoalShareButton {...props} />);
+    const desktop = container.innerHTML;
+    fireEvent.click(screen.getByRole("button", { name: "Copy company link" }));
+    expect(await screen.findByText("Company link copied.")).toBeTruthy();
+    expect(share).not.toHaveBeenCalled();
+    expect(writeText).toHaveBeenCalledWith(URL_);
+    cleanup();
+    setDeviceNativeForTests(false);
+    expect(render(<GoalShareButton {...props} />).container.innerHTML).toBe(desktop);
+  });
+
+  it("updates the share/copy label on resize without reloading", async () => {
+    setDeviceNativeForTests(true);
+    const resize = phoneMedia(false);
+    setNav("share", vi.fn().mockResolvedValue(undefined));
+    render(<GoalShareButton {...props} />);
+    expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
+    resize(true);
+    expect(screen.getByRole("button", { name: "Share company page" })).toBeTruthy();
+    resize(false);
+    expect(screen.getByRole("button", { name: "Copy company link" })).toBeTruthy();
   });
 
   it("copy failure shows the link to copy by hand", async () => {
@@ -73,10 +117,13 @@ describe("GoalShareButton", () => {
 
   it("a dismissed share sheet says nothing", async () => {
     setDeviceNativeForTests(true);
+    const writeText = vi.fn();
+    setNav("clipboard", { writeText });
     setNav("share", vi.fn().mockRejectedValue(new DOMException("dismissed", "AbortError")));
     render(<GoalShareButton {...props} />);
     fireEvent.click(screen.getByRole("button", { name: "Share company page" }));
     await vi.waitFor(() => expect(screen.getByRole("status").textContent).toBe(""));
+    expect(writeText).not.toHaveBeenCalled();
   });
 
   it("a caller can give its own failure line", async () => {

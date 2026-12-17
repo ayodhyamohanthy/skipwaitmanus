@@ -25,12 +25,15 @@ export type ReferrerAvailability = {
 
 export type ReferrerCandidate = ReferrerAvailability & { userId: number };
 
-export function isVerifiedEmployeeOfCompany(profile: { accountType?: string | null; workEmailDomain?: string | null; workEmailVerifiedAt?: Date | null }, companyDomain: string) {
-  return profile.accountType === "referrer" && Boolean(profile.workEmailVerifiedAt) && profile.workEmailDomain?.trim().toLowerCase() === companyDomain.trim().toLowerCase();
+export function isVerifiedEmployeeOfCompany(profile: { accountType?: string | null; workEmailDomain?: string | null; workEmailVerifiedAt?: Date | null }, companyDomain: string | readonly string[]): boolean {
+  if (profile.accountType !== "referrer" || !profile.workEmailVerifiedAt) return false;
+  const workDomain = profile.workEmailDomain?.trim().toLowerCase();
+  const domains = typeof companyDomain === "string" ? [companyDomain] : companyDomain;
+  return domains.some(domain => domain.trim().toLowerCase() === workDomain);
 }
 
 /** D-062: the employee may receive new asks right now. `allocatedSlots` is their current allocated referral availability. */
-export function isOpenReferrer(candidate: ReferrerAvailability, companyDomain: string, allocatedSlots: number): boolean {
+export function isOpenReferrer(candidate: ReferrerAvailability, companyDomain: string | readonly string[], allocatedSlots: number): boolean {
   if (!isVerifiedEmployeeOfCompany(candidate, companyDomain)) return false;
   if (candidate.paused || candidate.userSuspended || candidate.personSuspended === true) return false;
   return allocatedSlots < (candidate.referralCapacity ?? DEFAULT_REFERRAL_CAPACITY);

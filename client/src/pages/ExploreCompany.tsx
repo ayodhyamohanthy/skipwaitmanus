@@ -22,7 +22,8 @@ import {
   GoalSkeletonRows,
 } from "@/components/goal";
 import { CompanyDemandLine } from "@/components/demand/CompanyDemandLine";
-import { CompanyNotFoundError, useCompany, type PublicCompany } from "@/lib/companyDirectory";import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
+import { CompanyNotFoundError, isOpeningOnlyCompany, useCompany, type PublicCompany } from "@/lib/companyDirectory";
+import { useCompanyOpportunities, type PublicOpportunityPost } from "@/lib/companyOpportunities";
 import { useCompanyResponseSignal } from "@/lib/companyResponseSignal";
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import { applySeo } from "@/lib/seo";
@@ -37,6 +38,9 @@ import { COMPANY_JOBS_ENABLED } from "./explore/companyJobsApi";
 import { CompanyJobs } from "./explore/CompanyJobs";
 import { CareersPageLink } from "./explore/CareersPageLink";
 import { CompanyBonusLine } from "./explore/CompanyBonusLine";
+import { COMPANY_SEO_ENABLED, companySeoDemandLine, companySeoMetadata, type CompanySeoJob } from "@shared/companySeo";
+import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { CompanySeoDirectory, CompanySeoSourceState, type DirectorySeoDocument } from "./explore/CompanySeoDirectory";
 
 const EYEBROW = "text-[11px] font-semibold uppercase tracking-[0.14em] text-g-ink-3";
 
@@ -49,6 +53,14 @@ function BackLink() {
 }
 
 export default function ExploreCompany() {
+  const [, params] = useRoute("/explore/:slug");
+  const slug = params?.slug ?? "";
+  return COMPANY_SEO_ENABLED
+    ? <CompanySeoDirectory slug={slug} renderPage={(company, document, retry) => <CompanyPage key={slug} company={company} seoDocument={document} retrySeo={retry} />} />
+    : <LegacyCompanyDoor key={slug} />;
+}
+
+function LegacyCompanyDoor() {
   const [, params] = useRoute("/explore/:slug");
   const [, go] = useLocation();
   const slug = params?.slug ?? "";
@@ -102,7 +114,7 @@ export default function ExploreCompany() {
   );
 }
 
-function CompanyPage({ company }: { company: PublicCompany }) {
+function CompanyPage({ company, seoDocument, retrySeo }: { company: PublicCompany; seoDocument?: DirectorySeoDocument; retrySeo?: () => void }) {
   const [drawerOpen, setDrawerOpen] = useState(() => {
     if (typeof window === "undefined") return false;
     const params = new URLSearchParams(window.location.search);
@@ -110,8 +122,8 @@ function CompanyPage({ company }: { company: PublicCompany }) {
   });
   const composer = useAskComposer(company, { companyDoor: true });
   useEffect(() => {
-    applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
-  }, [company.name, company.slug]);
+    if (!seoDocument) applySeo({ title: `Referrals at ${company.name}`, description: `Request a private introduction to someone at ${company.name}. ${ASK_COST_SENTENCE}`, path: `/explore/${company.slug}` });
+  }, [company.name, company.slug, seoDocument]);
 
   const handleOpenChange = (open: boolean) => {
     setDrawerOpen(open);
@@ -142,6 +154,18 @@ function CompanyPage({ company }: { company: PublicCompany }) {
     setDrawerOpen(true);
   };
 
+  const pickPublicJob = (job: CompanySeoJob) => {
+    // Public snapshot IDs are opaque, not catalog IDs. Keep the existing composer and exact role URL.
+    composer.selectPost(null);
+    composer.selectJob(null);
+    composer.onUrlChange(job.applyUrl);
+    setDrawerOpen(true);
+  };
+  const demand = seoDocument ? companySeoDemandLine(seoDocument) : null;
+  // D-536: an opening-only page (unlisted verified domain) shows only factual values and
+  // live openings; directory sections that would claim company facts stay off.
+  const openingOnly = !seoDocument && isOpeningOnlyCompany(company);
+
   return (
     <GoalAppShell
       active="find"
@@ -152,6 +176,9 @@ function CompanyPage({ company }: { company: PublicCompany }) {
           onOpenChange={handleOpenChange}
           company={company}
           isPostSelected={Boolean(composer.postSelection)}
+          postRules={composer.postRules}
+          postRuleAnswers={composer.postRuleAnswers}
+          onPostRuleChange={composer.onPostRuleChange}
           onChangeRole={() => composer.selectPost(null)}
           jobSelection={composer.jobSelection}
           onChangeJob={() => composer.selectJob(null)}
@@ -201,11 +228,11 @@ function CompanyPage({ company }: { company: PublicCompany }) {
               {company.initials}
             </span>
             <div className="min-w-0">
-              <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p>
-              <h1 className="text-balance text-g-display text-g-ink">{`Get referred at ${company.name}.`}</h1>
+              {company.functions.length > 0 ? <p className="truncate text-g-meta text-g-ink-3">{company.functions.join(" · ")}</p> : null}
+              <h1 className="text-balance text-g-display text-g-ink">{seoDocument ? companySeoMetadata(seoDocument).h1 : `Get referred at ${company.name}.`}</h1>
             </div>
           </div>
-          <CompanyBonusLine company={company} signedIn={composer.signedIn} />
+          {openingOnly ? null : <CompanyBonusLine company={company} signedIn={composer.signedIn} />}
         </header>
 
         <div className="mt-6">
@@ -214,12 +241,12 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             <p className="mt-3 text-g-meta text-g-ink-3">{MONEY_SENTENCE}</p>
           </GoalNextStep>
         </div>
-        {import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
+        {!openingOnly && import.meta.env.VITE_COMPANY_CLAIM === "true" ? <p className="mt-3 text-g-meta text-g-ink-3"><Link href="/company/claim" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Claim this company</Link> if you work here.</p> : null}
 
         {/* D-086.mount: below the hero and outside the next-step block; renders nothing while the switch is off. */}
-        <CompanyDemandLine slug={company.slug} companyName={company.name} />
+        {openingOnly ? null : seoDocument ? demand ? <p className="mt-6 text-g-meta text-g-ink-2">{demand}</p> : null : <CompanyDemandLine slug={company.slug} companyName={company.name} />}
 
-        <Responsiveness slug={company.slug} />
+        {openingOnly ? null : <Responsiveness slug={company.slug} />}
         <CompanyOpenings
           slug={company.slug}
           companyName={company.name}
@@ -233,10 +260,15 @@ function CompanyPage({ company }: { company: PublicCompany }) {
             setDrawerOpen(true);
           }}
         />
-        {COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
-        {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
-        {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
-        <p className="mt-4 text-g-meta text-g-ink-3"><Link href="/post-opportunity" className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? Share a role`}</Link></p>
+        {openingOnly ? null : (
+          <>
+            {seoDocument && seoDocument.state !== "ready" && retrySeo ? <CompanySeoSourceState document={seoDocument} retry={retrySeo} />
+              : COMPANY_JOBS_ENABLED ? <CompanyJobs company={company} bootstrap={seoDocument} onPickPublicJob={pickPublicJob} onPasteJobLink={openHeroAsk} onPickJob={composer.selectJob ? job => { composer.selectJob(job); setDrawerOpen(true); } : undefined} /> : null}
+            {/* D-432 (1): the company's official careers page, once found, with or without jobs we can read. */}
+            {company.domains[0] ? <CareersPageLink company={{ name: company.name, domain: company.domains[0] }} className="mt-4" /> : null}
+          </>
+        )}
+        <p className="mt-4 text-g-meta text-g-ink-3"><Link href={seoDocument ? referrerSignInHref(`/explore/${company.slug}`) : "/post-opportunity"} className="inline-flex min-h-11 items-center text-g-ink-2 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">{`Work at ${company.name}? ${seoDocument ? "Verify your work email" : "Share a role"}`}</Link></p>
 
         <section className="mt-10" aria-label="Before you ask">
           <h2 className={EYEBROW}>Before you ask</h2>

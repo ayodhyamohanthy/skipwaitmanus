@@ -7,9 +7,11 @@ import { useEffect, useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { GoalIconButton } from "./GoalIconButton";
 
+/** True from the goal UI's 641px breakpoint up, and wherever the width cannot be asked (prerender, no matchMedia). */
 export function useIsDesktop(): boolean {
-  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" ? true : window.matchMedia("(min-width: 641px)").matches));
+  const [desktop, setDesktop] = useState(() => (typeof window === "undefined" || typeof window.matchMedia !== "function" ? true : window.matchMedia("(min-width: 641px)").matches));
   useEffect(() => {
+    if (typeof window.matchMedia !== "function") return undefined;
     const query = window.matchMedia("(min-width: 641px)");
     const onChange = () => setDesktop(query.matches);
     onChange();

@@ -1,0 +1,49 @@
+import { Copy, Download } from "lucide-react";
+import { useId, useState } from "react";
+import { GoalButton } from "@/components/goal/GoalButton";
+import { trackClarityEvent } from "@/lib/clarity";
+import type { ReferralPacketData } from "@shared/referralPacket";
+
+/** Private, already-authorized values only. The owning conversation supplies the access-gated packet. */
+export function ReferralPacket({ packet }: { packet: ReferralPacketData | null }) {
+  const headingId = useId();
+  const [announcement, setAnnouncement] = useState<{ text: string; count: number }>({ text: "", count: 0 });
+  if (!packet) return null;
+
+  const copy = async (field: ReferralPacketData["fields"][number]) => {
+    setAnnouncement(current => ({ text: "", count: current.count + 1 }));
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard unavailable");
+      await navigator.clipboard.writeText(field.value);
+      setAnnouncement(current => ({ text: `${field.label} copied.`, count: current.count + 1 }));
+      trackClarityEvent("journey_referral_packet_copied");
+    } catch {
+      setAnnouncement(current => ({ text: "We couldn’t copy that. Select the text and copy it manually.", count: current.count + 1 }));
+    }
+  };
+
+  return (
+    <section aria-labelledby={headingId} className="mt-4 border-t border-g-hairline pt-4" data-clarity-mask="true">
+      <h3 id={headingId} className="text-g-label text-g-ink">Referral packet</h3>
+      <p className="mt-1 text-g-meta text-g-ink-2">Copy the details into your company’s referral form. Only details shared in this request appear here.</p>
+      <ul className="mt-2 divide-y divide-g-hairline">
+        {packet.fields.map(field => (
+          <li key={field.key} className="flex min-w-0 items-start gap-3 py-2">
+            <div className="min-w-0 flex-1">
+              <p className="text-g-meta text-g-ink-2">{field.label}</p>
+              <p className="mt-1 select-text break-words whitespace-pre-line text-g-body text-g-ink [overflow-wrap:anywhere]">{field.value}</p>
+            </div>
+            <GoalButton variant="ghost" size="xs" leadingIcon={Copy} aria-label={`Copy ${field.label.toLocaleLowerCase("en-US")}`} onClick={() => { void copy(field); }}>Copy</GoalButton>
+          </li>
+        ))}
+      </ul>
+      {packet.resume ? (
+        <a href={packet.resume.url} target="_blank" rel="noopener noreferrer" className="mt-2 inline-flex min-h-11 max-w-full items-center gap-2 text-g-meta text-g-ink underline underline-offset-2" onClick={() => trackClarityEvent("journey_referral_packet_resume_opened")}>
+          <Download aria-hidden="true" className="size-4 shrink-0" />
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">Download résumé · {packet.resume.fileName}<span className="sr-only"> (opens in a new tab)</span></span>
+        </a>
+      ) : null}
+      <p role="status" aria-live="polite" aria-atomic="true" className="mt-1 text-g-meta text-g-ink-2"><span key={announcement.count}>{announcement.text}</span></p>
+    </section>
+  );
+}

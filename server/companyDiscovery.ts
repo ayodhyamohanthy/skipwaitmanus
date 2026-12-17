@@ -10,7 +10,12 @@ import { z } from "zod";
 import { workDomainFor } from "./companyWorkDomain";
 import { discoveredCompanySchema, type DiscoveredCompany } from "../shared/companies";
 import { articleCompanyDomain, COMPANY_DISCOVERY_TIMEOUT_MS, normalizeCompanyName, readDiscoveryEntities, searchCompanyEntityIds, type DiscoveryEntity } from "./companyDiscoverySources";
+import {
+  displayCompanyName, isCompanyCandidate, isExactCompany, isRelevantCompany, isTypedCompany, logoUrlOf, officialDomainOf,
+  operatorDomainOf, parentIdsOf, rankAndProject, sitelinkCount, type DiscoveryCandidate,
+} from "./companyDiscoveryRanking";
 export { COMPANY_DISCOVERY_TIMEOUT_MS } from "./companyDiscoverySources";
+export { isCompanyCandidate } from "./companyDiscoveryRanking";
 
 export const COMPANY_DISCOVERY_ENABLED = true;
 export const COMPANY_DISCOVERY_LIMIT = 5;
@@ -18,7 +23,6 @@ export const COMPANY_DISCOVERY_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
 export const COMPANY_DISCOVERY_CACHE_MAX_KEYS = 500;
 const WIKIDATA_API = "https://www.wikidata.org/w/api.php";
 const WIKIPEDIA_OPENSEARCH = "https://en.wikipedia.org/w/api.php";
-const COMMONS_FILE_PATH = "https://commons.wikimedia.org/wiki/Special:FilePath/";
 const USER_AGENT = "SkipWait/1.0 (https://skipwait.me; company discovery)";
 
 type FetchResponse = { ok: boolean; status?: number; json(): Promise<unknown> };
@@ -35,57 +39,6 @@ const searchSchema = z.object({
 const openSearchSchema = z.tuple([z.string(), z.array(z.string()).catch([])]).rest(z.unknown());
 
 const cache = new Map<string, { at: number; results: DiscoveredCompany[] }>();
-
-/** Wikidata instance-of (P31) classes that make an entity a company/business in its own right. */
-const COMPANY_TYPE_QIDS = new Set([
-  "Q783794", // company
-  "Q4830453", // business
-  "Q6881511", // enterprise
-  "Q43229", // organization
-  "Q891723", // public company
-  "Q1589009", // privately held company
-  "Q658255", // subsidiary
-  "Q169196", // holding company
-  "Q161726", // multinational corporation
-  "Q163740", // nonprofit organization
-]);
-const NON_COMPANY_TYPE_QIDS = new Set([
-  "Q532", // village
-  "Q15284", // municipality
-  "Q6784672", // municipality of Slovakia
-  "Q3305213", // knowledge graph
-  "Q7397", // software
-  "Q506240", // office suite
-  "Q620615", // mobile application
-  "Q35127", // website
-  "Q2424752", // product
-  "Q215380", // musical group
-  "Q11424", // film
-  "Q7889", // video game
-  "Q5398426", // television series
-]);
-const COMPANY_DESCRIPTION = /\b(compan(?:y|ies)|corporat\w*|business|enterprise|firm|startup|conglomerate|manufactur\w*|retailer|airline|bank)\b/i;
-
-type EntityTypeEvidence = {
-  descriptions?: Record<string, { value: string }>;
-  claims?: { P31?: { mainsnak: { datavalue?: { value?: { id?: string } } } }[] };
-};
-
-/**
- * A candidate is suggested only with source-backed company evidence: a company/business
- * instance-of class, or a description that says it is one (covers subclasses like
- * "video game developer"), or - for sparse long-tail entries - no type evidence at
- * all. An entity typed as something else (village, knowledge graph, product) is never
- * suggested as a company, however official its domain is.
- */
-export function isCompanyCandidate(entity: EntityTypeEvidence): boolean {
-  const types = (entity.claims?.P31 ?? []).map(claim => claim.mainsnak.datavalue?.value?.id).filter((id): id is string => Boolean(id));
-  if (types.some(id => COMPANY_TYPE_QIDS.has(id))) return true;
-  if (types.some(id => NON_COMPANY_TYPE_QIDS.has(id))) return false;
-  const description = entity.descriptions?.en?.value ?? "";
-  if (COMPANY_DESCRIPTION.test(description)) return true;
-  return types.length === 0 && !description;
-}
 
 /** Host of an official-website URL, lowercase, no leading www.; undefined when the value is not a usable URL. */
 export function domainFromOfficialUrl(value: string): string | undefined {
@@ -210,37 +163,40 @@ export function discoverCompanies(query: string, deps: DiscoveryDeps = {}): Prom
 async function discoverUncached(q: string, key: string, now: number, fetchImpl: DiscoveryFetch): Promise<DiscoveryOutcome> {
   const fresh = cache.get(key);
   let results: DiscoveredCompany[] = [];
-  const exactName = (name: string) => normalizeCompanyName(name) === normalizeCompanyName(q);
+  const candidates: DiscoveryCandidate[] = [];
+  const evidence: Record<string, DiscoveryEntity> = {};
   let articleReads = 0;
   const addEntities = async (hits: { id: string; label?: string }[], exactOnly: boolean) => {
     const boundedHits = hits.slice(0, 8);
     if (!boundedHits.length) return;
     const entities = await readDiscoveryEntities(fetchImpl, boundedHits.map(hit => hit.id));
+    Object.assign(evidence, entities);
     for (const hit of boundedHits) {
       const entity: DiscoveryEntity | undefined = entities[hit.id];
       if (!entity || !isCompanyCandidate(entity)) continue;
-      const name = entity.labels?.en?.value ?? hit.label ?? "";
-      if (!name || (exactOnly && !exactName(name))) continue;
-      const official = entity.claims?.P856?.map(claim => claim.mainsnak.datavalue?.value)
-        .map(value => value ? domainFromOfficialUrl(value) : undefined).find(Boolean);
-      let host = official ? workDomainFor(official) : undefined;
+      const name = displayCompanyName(entity, hit.label);
+      if (!name) continue;
+      const exact = isExactCompany(entity, name, q);
+      if (exactOnly && !exact) continue;
+      if (!isRelevantCompany(entity, name, q)) continue;
+      let host = operatorDomainOf(hit.id, evidence) ?? officialDomainOf(entity);
       const title = entity.sitelinks?.enwiki?.title;
-      const typedCompany = entity.claims?.P31?.some(claim => COMPANY_TYPE_QIDS.has(claim.mainsnak.datavalue?.value?.id ?? ""));
-      if (!host && exactName(name) && typedCompany && title && articleReads < 1) {
+      if (!host && exact && isTypedCompany(entity) && title && articleReads < 1) {
         articleReads += 1;
         const domain = await articleCompanyDomain(fetchImpl, name, title);
         host = domain ? workDomainFor(domain) : undefined;
       }
       if (!host) continue;
-      const logo = entity.claims?.P154?.[0]?.mainsnak.datavalue?.value;
-      const candidate = discoveredCompanySchema.safeParse({ name, domain: host, ...(logo ? { logoUrl: `${COMMONS_FILE_PATH}${encodeURIComponent(logo)}?width=64` } : {}), source: "wikidata" });
+      const logo = logoUrlOf(entity);
+      const candidate = discoveredCompanySchema.safeParse({ name, domain: host, ...(logo ? { logoUrl: logo } : {}), source: "wikidata" });
       if (!candidate.success) continue;
-      const duplicate = results.findIndex(held => held.domain === host || host.endsWith(`.${held.domain}`) || held.domain.endsWith(`.${host}`));
-      if (duplicate === -1) results.push(candidate.data);
-      else if (exactName(name) && !exactName(results[duplicate]?.name ?? "")) results[duplicate] = candidate.data;
+      if (candidates.some(held => held.entityId === hit.id)) continue;
+      candidates.push({
+        entityId: hit.id, company: candidate.data, exact,
+        parentIds: parentIdsOf(entity), sitelinks: sitelinkCount(entity), order: candidates.length,
+      });
     }
-    results.sort((a, b) => Number(exactName(b.name)) - Number(exactName(a.name)));
-    results = results.slice(0, COMPANY_DISCOVERY_LIMIT);
+    results = rankAndProject(candidates, COMPANY_DISCOVERY_LIMIT);
   };
   try {
     let hits = await wikidataSearchIds(fetchImpl, q);
@@ -249,7 +205,7 @@ async function discoverUncached(q: string, key: string, now: number, fetchImpl: 
       if (repaired) hits = await wikidataSearchIds(fetchImpl, repaired);
     }
     await addEntities(hits, false);
-    if (!results.some(candidate => exactName(candidate.name))) {
+    if (!results.some(candidate => normalizeCompanyName(candidate.name) === normalizeCompanyName(q))) {
       await addEntities(await searchCompanyEntityIds(fetchImpl, q), true);
     }
     // Only real answers are cached; failures and empty reads are never remembered (no 6h poison).

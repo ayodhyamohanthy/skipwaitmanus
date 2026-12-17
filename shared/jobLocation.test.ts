@@ -24,10 +24,49 @@ describe("jobMatchesLocation", () => {
     expect(jobMatchesLocation([], "London")).toBe(false);
     expect(foldLocation("  Zürich!! ")).toBe("zurich");
   });
-  it("accepts 1 to 80 characters after trimming", () => {
+  it("accepts qualified location labels up to 200 characters after trimming", () => {
     expect(preferredLocationSchema.safeParse(" Pune ").data).toBe("Pune");
+    expect(preferredLocationSchema.safeParse("x").success).toBe(true);
+    for (const length of [81, 160, 200]) {
+      const label = `City, ${"Region ".repeat(30)}`.slice(0, length - 7) + ", India";
+      expect(preferredLocationSchema.parse(` ${label} `)).toBe(label);
+    }
     expect(preferredLocationSchema.safeParse("").success).toBe(false);
-    expect(preferredLocationSchema.safeParse("x".repeat(81)).success).toBe(false);
+    expect(preferredLocationSchema.safeParse("　 ").success).toBe(false);
+    expect(preferredLocationSchema.safeParse("x".repeat(201)).success).toBe(false);
+  });
+});
+
+describe("foldLocation worldwide text", () => {
+  it.each([
+    ["東京", "東京"],
+    ["　東京、東京都　日本 ", "東京 東京都 日本"],
+    ["Москва １２３", "москва 123"],
+    ["  São\u00a0Paulo\u2003Brasil!! ", "sao paulo brasil"],
+    ["Zürich", "zurich"],
+    ["Zu\u0308rich", "zurich"],
+    ["ＮＥＷ ＹＯＲＫ", "new york"],
+  ])("folds %s to %s without erasing letters or numbers", (value, folded) => {
+    expect(foldLocation(value)).toBe(folded);
+  });
+
+  it.each(["東京", "ಬೆಂಗಳೂರು", "मुंबई", "القاهرة", "Αθήνα", "서울"])(
+    "keeps %s searchable as a nonempty term",
+    place => {
+      expect(foldLocation(place)).not.toBe("");
+      expect(locationTerms(place)).toContain(foldLocation(place));
+      expect(jobMatchesLocation([`${place}, Country`], place)).toBe(true);
+    },
+  );
+
+  it("matches whole Unicode place names, without conflating unrelated names", () => {
+    expect(jobMatchesLocation(["東京, 日本"], "東京")).toBe(true);
+    expect(jobMatchesLocation(["東京都, 日本"], "東京")).toBe(false);
+    expect(jobMatchesLocation(["東京, 日本"], "大阪")).toBe(false);
+    expect(jobMatchesLocation(["Москва, Россия"], "МОСКВА")).toBe(true);
+    expect(jobMatchesLocation(["Ｎｅｗ　Ｙｏｒｋ, US"], "NYC")).toBe(true);
+    expect(foldLocation("　, -- !!!　")).toBe("");
+    expect(jobMatchesLocation(["東京, 日本"], "!!!")).toBe(false);
   });
 });
 

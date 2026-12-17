@@ -10,15 +10,19 @@ import { Link } from "wouter";
 import { GoalButton } from "@/components/goal/GoalButton";
 import { GoalField, GoalTextInput } from "@/components/goal/GoalField";
 import { GoalSheet } from "@/components/goal/GoalSheet";
-import { PasskeyAutofill, PasskeyEnrollmentOffer, PasskeySignInButton, usePasskeyAvailability } from "@/components/goal/GoalPasskeySignIn";
+import { PasskeyAutofill, PasskeySignInButton, usePasskeyAvailability } from "@/components/goal/GoalPasskeySignIn";
 import { useOnlineStatus } from "@/components/goal/useOnlineStatus";
 import { forgetSignInEmail, rememberedSignInEmail, rememberSignInEmail } from "@/lib/rememberedSignInEmail";
 import { passwordStepSchema } from "@shared/passwordAuth";
 import { postPasswordAuth } from "@/lib/passwordAuthClient";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
-import { EMAIL_SIGN_IN_LINK_ENABLED } from "@shared/emailSignIn";
+import { EMAIL_SIGN_IN_LINK_ENABLED, PASSWORD_EVERYONE_ENABLED } from "@shared/emailSignIn";
+import { browserSupportsWebAuthn } from "@simplewebauthn/browser";
+import { shouldLeadWithPasskey } from "./passkeyOfferPolicy";
+import { hasSignedInBefore, markFirstSignInDone } from "./passwordOfferPolicy";
 import { GoalSeekerEmailCode } from "./GoalSeekerEmailCode";
 import { GOAL_SEEKER_SOCIAL, goalSeekerSocialUrl } from "./seekerSocial";
+import { postSignInDestination } from "./signInCompletionNavigation";
 
 export type PasswordMode = "sign_in" | "sign_up";
 export const LOCKED_SIGN_IN_HINT = "You can also use Forgot password, or continue with Google.";
@@ -26,7 +30,12 @@ export const LOCKED_SIGN_IN_HINT = "You can also use Forgot password, or continu
 export const SEEKER_EMAIL_FIELD_ID = "seeker-email";
 const OFFLINE_REASON = "You are offline. Reconnect to sign in.";
 
-type Stage = "credentials" | "check_email" | "enroll";
+type Stage = "credentials" | "check_email";
+
+/** D-495: a provider round trip in a passkey-capable browser returns through the optional biometric step. */
+function socialSignInUrl(provider: string, returnTo: string): string {
+  return goalSeekerSocialUrl(provider, postSignInDestination({ plane: "seeker", method: "social", returnTo }));
+}
 
 function FormError({ text }: { text: string }) {
   return text ? (
@@ -49,13 +58,13 @@ export function GoalPasskeyManageLink() {
  * "More ways to sign in" toggle. Every method stays one tap away (D-030/D-049/D-406/D-408 unchanged);
  * a saved passkey is still offered by the email field's autofill without opening the toggle.
  */
-function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: string; enabled: boolean; onUsePassword?: () => void }) {
+function SeekerAlternatives({ returnTo, enabled, onUsePassword, hidePasskey = false }: { returnTo: string; enabled: boolean; onUsePassword?: () => void; hidePasskey?: boolean }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
   return (
     <>
       <div className="flex items-center gap-3 text-g-meta text-g-ink-3" aria-hidden="true"><span className="h-px flex-1 bg-g-hairline" />or<span className="h-px flex-1 bg-g-hairline" /></div>
-      <GoalButton type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>
+      <GoalButton type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl("google", returnTo))}>
         Continue with Google
       </GoalButton>
       <GoalButton type="button" variant="ghost" className="w-full" aria-expanded={open} aria-controls={panelId} onClick={() => setOpen(value => !value)}>
@@ -63,10 +72,10 @@ function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: st
       </GoalButton>
       {open ? (
         <div id={panelId} role="group" aria-label="More ways to sign in" className="grid gap-2">
-          <PasskeySignInButton enabled={enabled} returnTo={returnTo} />
+          {!hidePasskey ? <PasskeySignInButton enabled={enabled} returnTo={returnTo} /> : null}
           <div className="grid gap-2 gdesk:grid-cols-2">
             {GOAL_SEEKER_SOCIAL.filter(item => item.id !== "google").map(item => (
-              <GoalButton key={item.id} type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl(item.id, returnTo))}>
+              <GoalButton key={item.id} type="button" variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl(item.id, returnTo))}>
                 Continue with {item.label}
               </GoalButton>
             ))}
@@ -79,20 +88,54 @@ function SeekerAlternatives({ returnTo, enabled, onUsePassword }: { returnTo: st
   );
 }
 
-/** D-406: emailed link + code by default when the switch is on; otherwise exactly the password form. */
-export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, compact = false }: { returnTo: string; emailLinkEnabled?: boolean; compact?: boolean }) {
+/** D-406: emailed link + code by default when the switch is on; D-494: a returning sign-in leads with password. */
+export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK_ENABLED, compact = false, passwordEveryoneEnabled = PASSWORD_EVERYONE_ENABLED }: { returnTo: string; emailLinkEnabled?: boolean; compact?: boolean; passwordEveryoneEnabled?: boolean }) {
   const passkeys = usePasskeyAvailability();
-  const [method, setMethod] = useState<"email" | "password">(emailLinkEnabled ? "email" : "password");
+  const passwordFirst = passwordEveryoneEnabled && emailLinkEnabled && hasSignedInBefore(rememberedSignInEmail("seeker"), "seeker");
+  const [method, setMethod] = useState<"email" | "password">(passwordFirst ? "password" : emailLinkEnabled ? "email" : "password");
   const [moreOpen, setMoreOpen] = useState(false);
   const [enteringCode, setEnteringCode] = useState(false);
+  const passkeyPrimary = shouldLeadWithPasskey("seeker") && passkeys.enabled && browserSupportsWebAuthn();
   if (compact) {
+    // D-494: a returning seeker leads with email + password (or the passkey above it); code stays one tap away.
+    if (passwordEveryoneEnabled) {
+      return (
+        <div className="grid gap-3">
+          {passkeyPrimary && !moreOpen && !enteringCode ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
+          {emailLinkEnabled && method === "email"
+            ? <GoalSeekerEmailCode compact returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled && !moreOpen} fallbackPrimary={passkeyPrimary} onUsePassword={() => setMethod("password")} onCodeEntry={setEnteringCode} passwordEveryoneEnabled />
+            : <GoalSeekerPasswordForm compact returnTo={returnTo} fallbackPrimary={passkeyPrimary} onUseEmail={emailLinkEnabled ? () => setMethod("email") : undefined} passwordEveryoneEnabled />}
+          {!enteringCode ? <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl("google", returnTo))}>Continue with Google</GoalButton> : null}
+          <GoalSheet
+            open={moreOpen}
+            onOpenChange={setMoreOpen}
+            title="More ways to sign in"
+            description="Use the same account with another sign-in method."
+            trigger={!enteringCode ? <GoalButton variant="ghost" className="w-full" onClick={() => setMoreOpen(true)}>More ways to sign in</GoalButton> : undefined}
+          >
+            <div className="max-h-[calc(100dvh-120px)] overflow-y-auto overscroll-contain">
+              <div className="mt-4 grid gap-2">
+                <PasskeySignInButton enabled={passkeys.enabled} returnTo={returnTo} />
+                {GOAL_SEEKER_SOCIAL.filter(item => item.id !== "google").map(item => (
+                  <GoalButton key={item.id} variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl(item.id, returnTo))}>Continue with {item.label}</GoalButton>
+                ))}
+                {emailLinkEnabled ? <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => { setMethod(method === "email" ? "password" : "email"); setMoreOpen(false); }}>{method === "email" ? "Use a password instead" : "Email me a code instead"}</GoalButton> : null}
+                <GoalPasskeyManageLink />
+              </div>
+              <GoalButton variant="ghost" className="mt-2 w-full" onClick={() => setMoreOpen(false)}>Back to {method === "email" ? "email" : "password"} sign-in</GoalButton>
+            </div>
+          </GoalSheet>
+        </div>
+      );
+    }
     return (
       <div className="grid gap-3">
+        {passkeyPrimary && !moreOpen && !enteringCode ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
         {emailLinkEnabled
-          ? <GoalSeekerEmailCode compact returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled && !moreOpen} onUsePassword={() => setMethod("password")} onCodeEntry={setEnteringCode} />
-          : <GoalSeekerPasswordForm compact returnTo={returnTo} />}
+          ? <GoalSeekerEmailCode compact returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled && !moreOpen} fallbackPrimary={passkeyPrimary} onUsePassword={() => setMethod("password")} onCodeEntry={setEnteringCode} />
+          : <GoalSeekerPasswordForm compact returnTo={returnTo} fallbackPrimary={passkeyPrimary} />}
         {!enteringCode ? <>
-          <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl("google", returnTo))}>Continue with Google</GoalButton>
+          <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl("google", returnTo))}>Continue with Google</GoalButton>
         </> : null}
         <GoalSheet
           open={moreOpen}
@@ -107,7 +150,7 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
               : <div className="mt-4 grid gap-2">
                   <PasskeySignInButton enabled={passkeys.enabled} returnTo={returnTo} />
                   {GOAL_SEEKER_SOCIAL.filter(item => item.id !== "google").map(item => (
-                    <GoalButton key={item.id} variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(goalSeekerSocialUrl(item.id, returnTo))}>Continue with {item.label}</GoalButton>
+                    <GoalButton key={item.id} variant="outline" className="w-full border-g-control-edge" onClick={() => window.location.assign(socialSignInUrl(item.id, returnTo))}>Continue with {item.label}</GoalButton>
                   ))}
                   {emailLinkEnabled ? <GoalButton variant="outline" className="w-full border-g-control-edge" onClick={() => setMethod("password")}>Use a password instead</GoalButton> : null}
                   <GoalPasskeyManageLink />
@@ -121,15 +164,19 @@ export function GoalSeekerForm({ returnTo, emailLinkEnabled = EMAIL_SIGN_IN_LINK
   if (emailLinkEnabled && method === "email") {
     return (
       <div className="grid gap-3">
-        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} onUsePassword={() => setMethod("password")} passwordLinkInline={false} />
-        <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} onUsePassword={() => setMethod("password")} />
+        {passkeyPrimary && !enteringCode ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
+        <GoalSeekerEmailCode returnTo={returnTo} emailFieldId={SEEKER_EMAIL_FIELD_ID} passkeysEnabled={passkeys.enabled} fallbackPrimary={passkeyPrimary} onCodeEntry={setEnteringCode} onUsePassword={() => setMethod("password")} passwordLinkInline={false} passwordEveryoneEnabled={passwordEveryoneEnabled} />
+        {!enteringCode ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} onUsePassword={() => setMethod("password")} hidePasskey={passkeyPrimary} /> : null}
       </div>
     );
   }
-  return <GoalSeekerPasswordForm returnTo={returnTo} onUseEmail={emailLinkEnabled ? () => setMethod("email") : undefined} />;
+  return <div className="grid gap-3">
+    {passkeyPrimary ? <PasskeySignInButton enabled primary returnTo={returnTo} /> : null}
+    <GoalSeekerPasswordForm returnTo={returnTo} fallbackPrimary={passkeyPrimary} onUseEmail={emailLinkEnabled ? () => setMethod("email") : undefined} passwordEveryoneEnabled={passwordEveryoneEnabled} />
+  </div>;
 }
 
-function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { returnTo: string; onUseEmail?: () => void; compact?: boolean }) {
+function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false, fallbackPrimary = false, passwordEveryoneEnabled = false }: { returnTo: string; onUseEmail?: () => void; compact?: boolean; fallbackPrimary?: boolean; passwordEveryoneEnabled?: boolean }) {
   const passkeys = usePasskeyAvailability();
   const online = useOnlineStatus();
   const [mode, setMode] = useState<PasswordMode>("sign_in");
@@ -166,16 +213,8 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
 
       if (result.data.step === "signed_in") {
         rememberSignInEmail("seeker", email);
-        let alreadyOffered = false;
-        try {
-          alreadyOffered = Boolean(localStorage.getItem(`skipwait_passkey_enrolled_${cleanEmail}`) || localStorage.getItem(`skipwait_passkey_dismissed_${cleanEmail}`));
-        } catch { /* storage restricted: offer again */ }
-        if (passkeys.enabled && typeof window.PublicKeyCredential !== "undefined" && !alreadyOffered) {
-          setStage("enroll");
-          setBusy(false);
-          return;
-        }
-        window.location.assign(result.data.redirectTo || returnTo);
+        if (passwordEveryoneEnabled) markFirstSignInDone(cleanEmail, "seeker");
+        window.location.assign(postSignInDestination({ plane: "seeker", method: "password", returnTo: result.data.redirectTo || returnTo }));
         return;
       }
 
@@ -185,10 +224,6 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
       setError("We could not complete your request. Try again shortly.");
       setBusy(false);
     }
-  }
-
-  if (stage === "enroll") {
-    return <div data-testid="seeker-sign-in" className="mt-4"><PasskeyEnrollmentOffer enabled={passkeys.enabled} email={cleanEmail} returnTo={returnTo} /></div>;
   }
 
   if (stage === "check_email") {
@@ -290,7 +325,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
 
       <GoalButton
         type="submit"
-        variant="primary"
+        variant={fallbackPrimary ? "outline" : "primary"}
         className="w-full"
         busy={busy}
         busyLabel={creating ? "Creating account…" : "Signing in…"}
@@ -316,7 +351,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
           </p>
           {onUseEmail ? (
             <button type="button" className="min-h-11 text-center text-g-meta text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink" onClick={onUseEmail}>
-              Email me a sign-in link instead
+              {passwordEveryoneEnabled ? "Email me a code instead" : "Email me a sign-in link instead"}
             </button>
           ) : (
             <p className="text-center text-g-meta text-g-ink-3">
@@ -326,7 +361,7 @@ function GoalSeekerPasswordForm({ returnTo, onUseEmail, compact = false }: { ret
         </>
       )}
 
-      {!compact ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} /> : null}
+      {!compact ? <SeekerAlternatives returnTo={returnTo} enabled={passkeys.enabled} hidePasskey={fallbackPrimary} /> : null}
     </form>
   );
 }

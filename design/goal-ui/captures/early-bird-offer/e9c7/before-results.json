@@ -1,0 +1,146 @@
+{
+  "kind": "local GoalShell fixture, no live account or provider",
+  "results": [
+    {
+      "width": 320,
+      "height": 568,
+      "box": {
+        "x": 38,
+        "y": 624.640625,
+        "width": 244,
+        "height": 44
+      },
+      "metrics": {
+        "overflow": 0,
+        "top": 0,
+        "elements": [
+          {
+            "name": "Plans",
+            "top": 0,
+            "height": 0
+          },
+          {
+            "name": "Beta early bird offer",
+            "top": 96,
+            "height": 46
+          },
+          {
+            "name": "Choose your referrers.",
+            "top": 158,
+            "height": 29.390625
+          },
+          {
+            "name": "Currency",
+            "top": 331.390625,
+            "height": 50
+          },
+          {
+            "name": "Show planEarly to MidMid to SeniorSenior to Executive",
+            "top": 397.390625,
+            "height": 54
+          },
+          {
+            "name": "Mid to Senior",
+            "top": 463.390625,
+            "height": 696.75
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "width": 390,
+      "height": 664,
+      "box": {
+        "x": 38,
+        "y": 576.890625,
+        "width": 314,
+        "height": 44
+      },
+      "metrics": {
+        "overflow": 0,
+        "top": 0,
+        "elements": [
+          {
+            "name": "Plans",
+            "top": 0,
+            "height": 0
+          },
+          {
+            "name": "Beta early bird offer",
+            "top": 96,
+            "height": 46
+          },
+          {
+            "name": "Choose your referrers.",
+            "top": 158,
+            "height": 29.390625
+          },
+          {
+            "name": "Currency",
+            "top": 307.390625,
+            "height": 50
+          },
+          {
+            "name": "Show planEarly to MidMid to SeniorSenior to Executive",
+            "top": 373.390625,
+            "height": 54
+          },
+          {
+            "name": "Mid to Senior",
+            "top": 439.390625,
+            "height": 625
+          }
+        ]
+      },
+      "errors": []
+    },
+    {
+      "width": 1280,
+      "height": 800,
+      "box": {
+        "x": 794,
+        "y": 1452.6875,
+        "width": 180,
+        "height": 40
+      },
+      "metrics": {
+        "overflow": 0,
+        "top": 0,
+        "elements": [
+          {
+            "name": "Plans",
+            "top": 17.5,
+            "height": 20
+          },
+          {
+            "name": "Beta early bird offer",
+            "top": 150,
+            "height": 46
+          },
+          {
+            "name": "Choose your referrers.",
+            "top": 212,
+            "height": 46.1875
+          },
+          {
+            "name": "Currency",
+            "top": 272.1875,
+            "height": 46
+          },
+          {
+            "name": "Show planEarly to MidMid to SeniorSenior to Executive",
+            "top": 0,
+            "height": 0
+          },
+          {
+            "name": "Mid to Senior",
+            "top": 546.1875,
+            "height": 996.5
+          }
+        ]
+      },
+      "errors": []
+    }
+  ]
+}

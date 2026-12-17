@@ -124,3 +124,10 @@ actual steps. No new feature, policy, source fix, activation or user-outcome
 claim is made here. Remaining acceptance uses
 `agent/queue/journey-seeker-10-acceptance` so merging this evidence does not
 silently complete the row (D-373 (6)).
+
+## December 7, 2026 acceptance continuation
+
+[Retained acceptance checkpoint, GPT-6.1 Sol · 7f47](acceptance-2026-12-07-7f47/PROOF.md)
+preserves this historical audit and the actual red-run summary, records merged
+runner repair #2312 and the bounded next step. This is not a 10/10 verdict;
+full UI, cleanup, quote recovery and truthful live-outcome proof remain unverified.

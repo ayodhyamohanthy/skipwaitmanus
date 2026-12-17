@@ -13,10 +13,14 @@ import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
 import Home from "./pages/Home";
+import { LandingContentProvider } from "@/lib/landingLocale";
+import { landingContentFor } from "@shared/landingLocales";
+import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
+import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -24,6 +28,7 @@ const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
+const ExploreDiscoveredCompany = lazy(() => import("./pages/ExploreDiscoveredCompany"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -47,6 +52,7 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
 const Messages = lazy(() => import("./pages/Messages"));
@@ -60,6 +66,8 @@ const AdminActivity = lazy(() => import("./pages/AdminActivity"));
 const AdminOverview = lazy(() => import("./pages/AdminOverview"));
 const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
+// WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
+const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
@@ -72,6 +80,7 @@ const GoalHowItWorks = lazy(() => import("./pages/goal/how-it-works/GoalHowItWor
 const Contact = lazy(() => import("./pages/Contact"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const SupportRoute = lazy(() => import("./pages/Support").then(module => ({ default: module.SupportRoute })));
+const Status = lazy(() => import("./pages/Status"));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 // One component for all three guides: it reads its own path, so adding a guide
 // is a new Route here and a new entry in @shared/publicRoutes.ts.
@@ -82,6 +91,8 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+// AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
+const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
 const MyCompanyInbox = lazy(() => import("./pages/MyCompanyInbox"));
 const ReferralConversation = lazy(() => import("./pages/ReferralConversation"));
@@ -95,6 +106,8 @@ const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 // ADMIN-support-view (D-393): one person's whole state on one admin page.
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
+// FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
+const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -131,14 +144,26 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 function Router() {
   return (
     <RouteErrorBoundary>
-      <Suspense fallback={<LoadingScreen />}>
+      <Suspense fallback={<CompanySeoRouteLoading fallback={<LoadingScreen />} />}>
         <Switch>
           <Route path="/" component={Home} />
+          {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
+          <Route path="/es">
+            <LandingContentProvider value={landingContentFor("es")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
+          <Route path="/pt-br">
+            <LandingContentProvider value={landingContentFor("pt-BR")}>
+              <Home />
+            </LandingContentProvider>
+          </Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">
             <Redirect to={askRedirectTarget(typeof window === "undefined" ? "" : window.location.search)} />
@@ -151,6 +176,7 @@ function Router() {
           <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
+          <Route path="/companies/:domain" component={ExploreDiscoveredCompany} />
           <Route path="/alerts">
             <AppShell><Alerts /></AppShell>
           </Route>
@@ -174,6 +200,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
           </Route>
@@ -222,6 +249,9 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/warm-paths">
+            {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
           <Route path="/inbox">
             <AppShell><UnifiedInbox /></AppShell>
           </Route>
@@ -252,10 +282,28 @@ function Router() {
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
+          <Route path="/status" component={Status} />
           <Route path="/guidelines" component={Guidelines} />
+          <Route path="/what-is-skipwait" component={GuidePage} />
+          <Route path="/for-employees" component={GuidePage} />
+          <Route path="/how-to-apply-for-jobs" component={GuidePage} />
+          <Route path="/job-applying-platforms" component={GuidePage} />
+          <Route path="/skipwait-vs-job-boards" component={GuidePage} />
           <Route path="/job-referral-platforms" component={GuidePage} />
           <Route path="/choosing-a-job-referral-platform" component={GuidePage} />
           <Route path="/how-employees-refer-candidates" component={GuidePage} />
+          <Route path="/referral-request-message-template" component={GuidePage} />
+          <Route path="/how-to-ask-for-a-referral" component={GuidePage} />
+          <Route path="/how-to-get-a-referral-without-knowing-anyone" component={GuidePage} />
+          <Route path="/linkedin-referral-message-examples" component={GuidePage} />
+          <Route path="/referral-vs-cold-application" component={GuidePage} />
+          <Route path="/job-referral-platform-india" component={GuidePage} />
+          <Route path="/hi/job-referral-kaise-maange" component={GuidePage} />
+          <Route path="/hi/job-referral-platform" component={GuidePage} />
+          <Route path="/es/como-pedir-un-referido" component={GuidePage} />
+          <Route path="/es/elegir-plataforma-de-referidos" component={GuidePage} />
+          <Route path="/pt-br/como-pedir-uma-indicacao" component={GuidePage} />
+          <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
           <Route path="/jobs" component={JobExplorer} />
@@ -281,6 +329,7 @@ function Router() {
           <Route path="/admin/smoke" component={AdminSmoke} />
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
+          <Route path="/admin/feedback" component={AdminFeedback} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>

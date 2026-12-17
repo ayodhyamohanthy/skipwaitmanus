@@ -104,6 +104,7 @@ describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
     const action = within(card).getByText("Checkout not switched on yet").closest("div.mt-auto");
     expect(action?.className).toContain("max-gdesk:order-1");
     expect(within(card).getByTestId("band-mid_to_senior").parentElement?.className).toContain("max-gdesk:order-2");
+    expect(within(card).getByRole("heading", { level: 2 }).className).toContain("max-gdesk:order-2");
   });
 
   it("keeps every explanation line, word for word, behind 'How plans work' on a phone", () => {
@@ -113,7 +114,7 @@ describe("PlansV2 on a phone (BUG-1760, D-414 rules 1 and 5)", () => {
     expect(toggle.getAttribute("aria-expanded")).toBe("false");
     expect(toggle.getAttribute("aria-controls")).toBe(lines.id);
     expect(lines.className).toContain("max-gdesk:hidden");
-    for (const line of ["Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
+    for (const line of ["Every account starts with 3 free referrals every month at any level, with a verified card. Plans add monthly referrals inside a band of referrer levels.", "Founding-member prices for India", "Plan names say which referrers you can reach, not how senior you are.", "Reach sets who you can ask. It never changes your place in a queue.", "Bands overlap at Mid and Senior on purpose.", "they never promise or guarantee an accepted, submitted or completed referral."]) {
       expect(lines.textContent).toContain(line);
     }
     fireEvent.click(toggle);
@@ -156,5 +157,49 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/chargebee/"))).toBe(false);
     expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+  });
+
+  it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {
+    window.history.pushState({}, "", "/plans");
+    render(<PlansV2 book="INR" earlyBirdEnabled />);
+    expect(screen.getByText(/Early bird pricing/)).toBeTruthy();
+    expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("₹0");
+    expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("₹229");
+    fireEvent.click(screen.getByRole("tab", { name: /USD/ }));
+    expect(screen.getByRole("region", { name: "Free" }).textContent).toContain("$0");
+    expect(screen.getByRole("region", { name: "Early to Mid" }).textContent).toContain("$4.49");
+  });
+
+  it("OFFER-early-bird-pricing-ui: shows offer callout strip and Claim CTAs when earlyBirdEnabled is true", () => {
+    render(
+      <PlansV2
+        book="INR"
+        earlyBirdEnabled
+        offerHighlight
+        sales={{
+          offer: { status: "ready", offer },
+          book: "INR",
+          buying: null,
+          failure: null,
+          buyPlan: async () => undefined,
+          buyReferrals: async () => undefined,
+        }}
+      />,
+    );
+    expect(screen.getByRole("region", { name: "Beta early bird offer" })).toBeTruthy();
+    expect(screen.getAllByRole("button", { name: /^Claim / }).length).toBe(2);
+    expect(document.body.textContent).not.toMatch(/most popular/i);
+    const terms = screen.getByRole("region", { name: "Beta early bird offer" }).querySelector("details");
+    expect(terms?.open).toBe(false);
+    expect(screen.getByRole("region", { name: "Beta early bird offer" }).textContent).toContain("A lapse ends the rate lock.");
+    expect(screen.getByRole("region", { name: "Free" }).className).toContain("max-gdesk:order-1");
+  });
+
+  it("keeps all early-bird promotion off when disabled, including a carried offer link", () => {
+    render(<PlansV2 book="INR" earlyBirdEnabled={false} offerHighlight />);
+    expect(screen.queryByRole("region", { name: "Beta early bird offer" })).toBeNull();
+    expect(document.body.textContent).not.toMatch(/early bird|most popular/i);
+    expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
   });
 });

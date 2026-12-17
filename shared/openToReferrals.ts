@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { acceptedAskCostSchema } from "./acceptedAskCost";
+import { ASK_NOTE_MAX_LENGTH } from "./askNote";
 import { companySlugSchema } from "./companies";
 import { jobFunctionSchema } from "./jobFunctions";
 import { REFERRAL_LEVELS } from "./planFamily";
@@ -11,6 +12,8 @@ export const OPEN_REFERRAL_POLICY_VERSION = "open-referrals-v1";
 export const OPEN_REFERRAL_LIMITS = Object.freeze({
   companies: 5, rolesPerCompany: 10, anonymity: 3, interestsPerWeek: 5, interestDays: 14,
 });
+export const OPEN_REFERRAL_SEEKER_INTERESTS_PATH = "/api/open-referrals/seeker/interests";
+export const OPEN_REFERRAL_SEEKER_INBOX_LIMITS = Object.freeze({ interests: 100, resumes: 25 });
 export const OPEN_REFERRAL_TABS = ["Interested in you", "Pending", "Shortlisted", "Closed"] as const;
 export const OPEN_REFERRAL_EVENTS = [
   "open_referrals.consent_granted", "open_referrals.consent_revoked",
@@ -23,6 +26,11 @@ export type OpenReferralEvent = z.infer<typeof openReferralEventSchema>;
 
 const idSchema = z.number().int().min(1).max(2_147_483_647);
 const referenceSchema = z.uuid();
+/** UUID validation prevents an opaque reference from introducing URL path segments. */
+export function openReferralSeekerInterestDecisionPath(interestRef: string): string {
+  const validatedInterestRef = referenceSchema.parse(interestRef);
+  return `${OPEN_REFERRAL_SEEKER_INTERESTS_PATH}/${encodeURIComponent(validatedInterestRef)}/decision`;
+}
 const levelBandSchema = z.enum(REFERRAL_LEVELS);
 const preferenceSchema = z.discriminatedUnion("kind", [
   z.strictObject({ kind: z.literal("remote") }),
@@ -83,14 +91,21 @@ export const openReferralInterestInputSchema = z.strictObject({
 export type OpenReferralInterestInput = z.infer<typeof openReferralInterestInputSchema>;
 /** Existing quote confirmation is mandatory; this creates no price or free path. */
 export const openReferralDecisionInputSchema = z.discriminatedUnion("decision", [
-  z.strictObject({ decision: z.literal("accept"), idempotencyKey: referenceSchema, acceptedCost: acceptedAskCostSchema }),
+  z.strictObject({
+    decision: z.literal("accept"), idempotencyKey: referenceSchema, acceptedCost: acceptedAskCostSchema,
+    attachmentIds: z.array(idSchema).min(1).max(3)
+      .refine(ids => new Set(ids).size === ids.length, "Choose each attachment once"),
+    personalPitch: z.string().trim().min(1).max(ASK_NOTE_MAX_LENGTH),
+  }),
   z.strictObject({ decision: z.literal("decline"), idempotencyKey: referenceSchema }),
 ]);
 export type OpenReferralDecisionInput = z.infer<typeof openReferralDecisionInputSchema>;
 
 /** Seeker-owned inbox; referrers get no close reason. */
 export const openReferralInterestSchema = z.strictObject({
-  interestRef: referenceSchema, companySlug: companySlugSchema, targetRole: targetRoleSchema,
+  interestRef: referenceSchema, companySlug: companySlugSchema,
+  /** Exact directory name from the server; never a slug or domain fallback. */
+  companyName: z.string().trim().min(1).max(160), targetRole: targetRoleSchema,
   state: z.enum(["open", "accepted", "closed"]),
   createdAt: z.iso.datetime(), expiresAt: z.iso.datetime(), referralRequestId: idSchema.nullable(),
 }).superRefine((interest, context) => {
@@ -103,6 +118,28 @@ export const openReferralInterestSchema = z.strictObject({
   }
 });
 export type OpenReferralInterest = z.infer<typeof openReferralInterestSchema>;
+
+/** Owned resume choices expose identifiers and display names only, never storage locations. */
+export const openReferralOwnedResumeSchema = z.strictObject({
+  id: idSchema, fileName: z.string().trim().min(1).max(255),
+});
+export type OpenReferralOwnedResume = z.infer<typeof openReferralOwnedResumeSchema>;
+
+/** Seeker-only inbox payload; each list is bounded and resume storage keys stay server-side. */
+export const openReferralSeekerInboxSchema = z.strictObject({
+  interests: z.array(openReferralInterestSchema).max(OPEN_REFERRAL_SEEKER_INBOX_LIMITS.interests)
+    .refine(interests => new Set(interests.map(interest => interest.interestRef)).size === interests.length, "Interest references must be unique"),
+  resumes: z.array(openReferralOwnedResumeSchema).max(OPEN_REFERRAL_SEEKER_INBOX_LIMITS.resumes)
+    .refine(resumes => new Set(resumes.map(resume => resume.id)).size === resumes.length, "Resume identifiers must be unique"),
+});
+export type OpenReferralSeekerInbox = z.infer<typeof openReferralSeekerInboxSchema>;
+
+/** Only accept returns a request; decline closes the interest without creating one. */
+export const openReferralDecisionResultSchema = z.discriminatedUnion("state", [
+  z.strictObject({ state: z.literal("accepted"), requestId: idSchema, replayed: z.boolean() }),
+  z.strictObject({ state: z.literal("closed"), requestId: z.null() }),
+]);
+export type OpenReferralDecisionResult = z.infer<typeof openReferralDecisionResultSchema>;
 
 /** UTC Monday date for a durable per-person weekly counter. */
 export function openReferralWeekStart(now: Date): string {

@@ -8,7 +8,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page, TestInfo } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
+import { devSignIn, expect, expectCreated, REASONS, resumePdfBuffer, SEEDED_REFERRER_EMAIL, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -57,6 +57,13 @@ async function isolate(context: BrowserContext) {
   });
 }
 
+// LANDING-link-first (D-508): the landing's one bar opens on Job link ("Request a referral"); its second tab
+// is the Beta search. A journey that searches from the landing picks that tab, as a person would.
+async function searchFromLanding(page: Page, words: string): Promise<void> {
+  await page.getByRole("radio", { name: "Search BETA", exact: true }).click();
+  await page.getByRole("textbox", { name: "Job title or company", exact: true }).fill(words);
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+}
 const bottomBar = (page: Page) => page.locator("nav[data-goal-bottom-bar]");
 const tab = (page: Page, name: string) => bottomBar(page).getByRole("link", { name, exact: true });
 const topBack = (page: Page) => page.locator("header").getByRole("link", { name: "Back", exact: true });
@@ -160,7 +167,7 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
   await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
   await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
-  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: resumePdfBuffer() });
   const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
   const { status } = await sendAsk(page);
   expectCreated(status);
@@ -181,9 +188,7 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
       await page.setViewportSize(viewport);
       await isolate(context);
       await page.goto("/");
-      const search = page.getByRole("searchbox").first();
-      await search.fill(companyName);
-      await page.getByRole("button", { name: "Search", exact: true }).click();
+      await searchFromLanding(page, companyName);
       await expect(page).toHaveURL(/\/explore/);
       await expect(page.getByLabel("Search companies", { exact: true })).toBeVisible();
       await phoneScreen(page, info, `signed-out-explore-${viewport.width}`, [tab(page, "Find")]);
@@ -341,6 +346,11 @@ for (const viewport of [{ width: 390, height: 664 }, { width: 320, height: 568 }
         await phoneScreen(referrerPage, info, `referrer-request-${viewport.width}`, [accept], { tabs: false });
         const decision = referrerPage.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === `/api/company-referrals/${requestId}/one-click-review`);
         await accept.click();
+        // FIRSTVISIT-accept-confirm: the button opens the accept step; its ticked Accept decides.
+        const acceptStep = detail.getByRole("group", { name: "Accept this request" });
+        await acceptStep.getByRole("radio", { name: "I know their work" }).check();
+        await acceptStep.getByRole("checkbox").check();
+        await acceptStep.getByRole("button", { name: "Accept", exact: true }).click();
         expect((await decision).status()).toBe(200);
         accepted = true;
         await expect(referrerPage).toHaveURL(new RegExp(`/conversation/${requestId}\\?from=inbox$`));

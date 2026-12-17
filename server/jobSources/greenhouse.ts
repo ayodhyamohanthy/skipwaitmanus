@@ -5,7 +5,8 @@
 
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
-import { fetchGuardedJson, type GuardedFetchFailure } from "./fetch";
+import { fetchGuardedJobBoardJson, type GuardedFetchFailure } from "./fetch";
+import { isSourceAdmitted } from "./sourceAdmission";
 import type { fetch as undiciFetch } from "undici";
 
 export const GREENHOUSE_API_HOST = "boards-api.greenhouse.io";
@@ -18,12 +19,86 @@ const greenhouseBoardResponseSchema = z.object({
       absolute_url: z.string().url(),
       location: z.object({ name: z.string() }).nullable().optional(),
       content: z.string().optional(),
+      first_published: z.string().nullable().optional(),
       updated_at: z.string().optional(),
       departments: z.array(z.object({ name: z.string() })).optional(),
       offices: z.array(z.object({ name: z.string() })).optional(),
+      metadata: z.array(z.object({
+        name: z.string().nullable().optional(),
+        value: z.union([z.string(), z.number(), z.null()]).optional(),
+      })).nullable().optional(),
     })
   ),
 });
+
+/** JOBS-search-scale (section 4.4): the closed employment-type and salary-period sets of 0155. */
+export const CATALOG_EMPLOYMENT_TYPES = ["full_time", "part_time", "contract", "temporary", "internship", "unknown"] as const;
+export type CatalogEmploymentType = (typeof CATALOG_EMPLOYMENT_TYPES)[number];
+export const CATALOG_SALARY_PERIODS = ["year", "month", "day", "hour"] as const;
+export type CatalogSalaryPeriod = (typeof CATALOG_SALARY_PERIODS)[number];
+
+/** Only the posting's own structured employment type maps to the column; anything else stays null, never guessed. */
+export function catalogEmploymentTypeFromSource(value: string | null | undefined): CatalogEmploymentType | null {
+  const text = (value ?? "").toLowerCase().replace(/[^a-z]/g, "");
+  if (!text) return null;
+  if (text === "fulltime") return "full_time";
+  if (text === "parttime") return "part_time";
+  if (text === "contract" || text === "contractor") return "contract";
+  if (text === "temporary") return "temporary";
+  if (text === "internship" || text === "intern") return "internship";
+  if (text === "unknown") return "unknown";
+  return null;
+}
+
+const CATALOG_SALARY_INT_MAX = 2_147_483_647;
+
+/** A posted salary amount as the stored signed INT; missing, negative, non-finite or out-of-range stays null. */
+export function catalogSalaryAmount(value: number | null | undefined): number | null {
+  if (typeof value !== "number" || !Number.isFinite(value) || value < 0) return null;
+  const rounded = Math.round(value);
+  return rounded <= CATALOG_SALARY_INT_MAX ? rounded : null;
+}
+
+/** A posted salary currency as the stored ascii CHAR(3); anything else stays null. */
+export function catalogSalaryCurrency(value: string | null | undefined): string | null {
+  const text = (value ?? "").trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(text) ? text : null;
+}
+
+/** A posted salary interval as the stored period; an unrecognised interval leaves the salary unread, never guessed. */
+export function catalogSalaryPeriodFromSource(value: string | null | undefined): CatalogSalaryPeriod | null {
+  const text = (value ?? "").toLowerCase();
+  if (!text) return null;
+  if (/year|annual|annum/.test(text)) return "year";
+  if (/month/.test(text)) return "month";
+  if (/day|daily/.test(text)) return "day";
+  if (/hour/.test(text)) return "hour";
+  return null;
+}
+
+export type CatalogSalaryFields = {
+  salaryMin: number | null;
+  salaryMax: number | null;
+  salaryCurrency: string | null;
+  salaryPeriod: CatalogSalaryPeriod | null;
+};
+
+/** Structured salary fields: min/max in range and ordered, currency SYNTAX and a known period, else all null. */
+export function catalogSalaryFields(input: {
+  min?: number | null;
+  max?: number | null;
+  currency?: string | null;
+  period?: string | null;
+}): CatalogSalaryFields {
+  const period = catalogSalaryPeriodFromSource(input.period);
+  const currency = catalogSalaryCurrency(input.currency);
+  let min = catalogSalaryAmount(input.min);
+  let max = catalogSalaryAmount(input.max);
+  if (min === null && max === null) return { salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null };
+  if (min !== null && max !== null && min > max) [min, max] = [max, min];
+  // The posting states an amount; an interval or currency it did not state stays null rather than assumed.
+  return { salaryMin: min, salaryMax: max, salaryCurrency: currency, salaryPeriod: period };
+}
 
 export type NormalizedCatalogJob = {
   externalId: string;
@@ -35,32 +110,48 @@ export type NormalizedCatalogJob = {
   applyUrl: string;
   snippet: string;
   publishedAt: string | null;
+  /** JOBS-search-scale: filled only from the posting's own structured data; absent/null when the reader has none. */
+  employmentType?: CatalogEmploymentType | null;
+  salaryMin?: number | null;
+  salaryMax?: number | null;
+  salaryCurrency?: string | null;
+  salaryPeriod?: CatalogSalaryPeriod | null;
 };
 
 export type FetchJobBoardResult =
-  | { ok: true; jobs: NormalizedCatalogJob[]; bytes: number }
+  | { ok: true; notModified: false; jobs: NormalizedCatalogJob[]; bytes: number; etag: string | null }
+  | { ok: true; notModified: true; bytes: 0; etag: string }
   | (GuardedFetchFailure | { ok: false; reason: "invalid_payload" });
 
 export async function fetchGreenhouseJobBoard(
-  source: { provider: string; boardToken: string },
+  source: { provider: string; boardToken: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch } = {}
 ): Promise<FetchJobBoardResult> {
   if (source.provider !== "greenhouse") return { ok: false, reason: "invalid_input" };
   // The token is a board slug, never a URL: reject anything with URL anatomy
   // before a request is made.
   if (!/^[a-z0-9][a-z0-9-]*$/i.test(source.boardToken)) return { ok: false, reason: "invalid_input" };
-  const url = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs?content=true`;
-  const res = await fetchGuardedJson(url, { allowedHost: GREENHOUSE_API_HOST, fetchImpl: opts.fetchImpl });
-  if (!res.ok) return res;
+  const board = `https://${GREENHOUSE_API_HOST}/v1/boards/${encodeURIComponent(source.boardToken)}/jobs`;
+  let res = await fetchGuardedJobBoardJson(`${board}?content=true`, { allowedHost: GREENHOUSE_API_HOST, etag: source.etag, fetchImpl: opts.fetchImpl });
+  // A board whose descriptions push the response past the 25 MB cap still has a readable job list: the same board
+  // without descriptions is a fraction of the size (SpaceX: 40 MB with them, 3.3 MB for the same 3,483 roles). The
+  // fallback is a different representation, so it carries no validator, and it only ever replaces a refusal with a
+  // complete list, never with a truncated one.
+  if (!res.ok && res.reason === "over_cap") {
+    res = await fetchGuardedJobBoardJson(`${board}?content=false`, { allowedHost: GREENHOUSE_API_HOST, etag: null, fetchImpl: opts.fetchImpl });
+  }
+  if (!res.ok || res.notModified) return res;
   const parsed = greenhouseBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };
-  return { ok: true, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes };
+  return { ok: true, notModified: false, jobs: parseGreenhouseJobs(parsed.data), bytes: res.bytes, etag: res.etag };
 }
 
 export async function fetchJobBoard(
-  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string },
+  source: { provider: string; boardToken: string; host?: string; evidenceUrl?: string; etag?: string | null },
   opts: { fetchImpl?: typeof undiciFetch; host?: string; skipCrawlDelay?: boolean } = {}
 ): Promise<FetchJobBoardResult> {
+  // D-524: an unadmitted provider is denied before any provider I/O.
+  if (!isSourceAdmitted(source.provider)) return { ok: false, reason: "invalid_input" };
   if (source.provider === "greenhouse") {
     return fetchGreenhouseJobBoard(source, opts);
   }
@@ -71,6 +162,10 @@ export async function fetchJobBoard(
   if (source.provider === "lever") {
     const { fetchLeverJobBoard } = await import("./lever");
     return fetchLeverJobBoard(source, opts);
+  }
+  if (source.provider === "workable" || source.provider === "personio" || source.provider === "teamtailor" || source.provider === "recruitee") {
+    const { fetchDiscoveryJobBoard } = await import("../boardDiscoveryProviders");
+    return fetchDiscoveryJobBoard(source, opts);
   }
   return { ok: false, reason: "invalid_input" };
 }
@@ -195,7 +290,12 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       ? Array.from(new Set(job.offices.flatMap((office) => parseGreenhouseLocation(office.name).locations)))
       : parsed.locations;
     const workMode = parsed.workMode;
-    const updatedAt = job.updated_at ? new Date(job.updated_at) : null;
+    // "Posted" is the day the employer first published the job; an edit must not make an old job look new (D-503 (5)).
+    const firstPublished = job.first_published ? new Date(job.first_published) : null;
+    const updatedAt = firstPublished && !Number.isNaN(firstPublished.getTime()) ? firstPublished : job.updated_at ? new Date(job.updated_at) : null;
+    // JOBS-search-scale: a structured "Employment Type" metadata field is the posting's own data; no salary field exists here.
+    const employmentValue = job.metadata?.find(field => /employment[\s_-]?type|job[\s_-]?type/i.test(field.name ?? ""))?.value;
+    const employmentType = catalogEmploymentTypeFromSource(typeof employmentValue === "string" || typeof employmentValue === "number" ? String(employmentValue) : null);
     return {
       externalId: String(job.id),
       title: job.title,
@@ -206,6 +306,7 @@ export function parseGreenhouseJobs(payload: unknown): NormalizedCatalogJob[] {
       applyUrl: job.absolute_url,
       snippet: plainTextSnippet(job.content),
       publishedAt: updatedAt && !Number.isNaN(updatedAt.getTime()) ? updatedAt.toISOString() : null,
+      ...(employmentType ? { employmentType } : {}),
     };
   });
 }

@@ -1,8 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
   REQUEST_SHARE_TTL_MS,
+  prepareRequestShare,
   requestShareActiveRequestKey,
   requestShareActivitySchema,
+  requestShareCreateResponseSchema,
+  requestSharePreparedPostSchema,
+  requestSharePublicationSchema,
+  requestSharePublicSchema,
   requestShareQuotaSchema,
   requestShareStoredLinkSchema,
 } from "../shared/requestSharing";
@@ -22,6 +27,68 @@ const active = {
   expiresAt,
   revokedAt: null,
 };
+
+describe("server consumer publication projections", () => {
+  const projection = {
+    kind: "company_request",
+    companyName: "Example Labs",
+    status: "pending",
+    visibility: "waiting",
+    role: { source: "presentation", title: "Platform Engineer" },
+  };
+
+  it.each([
+    ["waiting", "presentation"], ["visible", "presentation"],
+    ["waiting", "catalog"], ["visible", "catalog"],
+  ])("round-trips a %s projection without retagging its %s role witness", (visibility, source) => {
+    const input = { ...projection, visibility, role: { source, title: projection.role.title } };
+    const publication = requestSharePublicationSchema.parse(JSON.parse(JSON.stringify(input)));
+    expect(publication).toEqual(input);
+    expect(publication.role.source).toBe(source);
+    const prepared = prepareRequestShare(publication);
+    const expected = {
+      companyName: projection.companyName,
+      roleTitle: projection.role.title,
+      text: "Anyone at Example Labs who can refer me for Platform Engineer? I'm on SkipWait.",
+    };
+    expect(requestSharePreparedPostSchema.parse(JSON.parse(JSON.stringify(prepared)))).toEqual(expected);
+    expect(requestSharePublicSchema.parse({
+      state: "open", companyName: prepared.companyName, roleTitle: prepared.roleTitle,
+    })).toEqual({ state: "open", companyName: expected.companyName, roleTitle: expected.roleTitle });
+    const created = {
+      state: "created", url: `https://skipwait.me/request-share/${"A".repeat(43)}`, expiresAt, ...prepared,
+    };
+    expect(requestShareCreateResponseSchema.parse(JSON.parse(JSON.stringify(created)))).toEqual(created);
+    expect(requestSharePublicSchema.safeParse({ state: "open", ...publication }).success).toBe(false);
+  });
+
+  it.each([false, true])("rejects a legacy isPrivate:%s consumer projection", isPrivate => {
+    expect(requestSharePublicationSchema.safeParse({
+      companyName: projection.companyName, status: projection.status,
+      visibility: projection.visibility, role: projection.role, isPrivate,
+    }).success).toBe(false);
+    expect(requestSharePublicationSchema.safeParse({ ...projection, isPrivate }).success).toBe(false);
+  });
+
+  it("keeps the explicit missing-role fallback separate from unsupported source claims", () => {
+    const publication = requestSharePublicationSchema.parse({ ...projection, role: { source: "missing" } });
+    expect(publication.role).toEqual({ source: "missing" });
+    expect(prepareRequestShare(publication)).toEqual({
+      companyName: projection.companyName,
+      roleTitle: "an open role",
+      text: "Anyone at Example Labs who can refer me for an open role? I'm on SkipWait.",
+    });
+    for (const source of ["jobs.title", "url", "opportunity", "private"]) {
+      expect(requestSharePublicationSchema.safeParse({
+        ...projection, role: { source, title: projection.role.title },
+      }).success).toBe(false);
+    }
+    expect(requestSharePublicationSchema.safeParse({
+      ...projection, role: { source: "missing", title: "An unproven role" },
+    }).success).toBe(false);
+    expect(requestSharePublicationSchema.safeParse({ kind: "company_request" }).success).toBe(false);
+  });
+});
 
 describe("hash-only request-share persistence contract", () => {
   it("round-trips every legal generation without persisting publication facts or a secret", () => {

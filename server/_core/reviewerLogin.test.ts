@@ -81,3 +81,17 @@ describe("reviewer sign-in events", () => {
     expect(JSON.stringify(events())).not.toContain("not-the-password");
   });
 });
+
+// P0-email-code-server (D-491 (2)): the demo sign-in's per-network limit counts the visitor's own address.
+describe("reviewer sign-in limits per real visitor (P0-email-code-server)", () => {
+  const proxied = () => { const a = express(); a.set("trust proxy", true); a.use(express.json()); registerReviewerLoginRoutes(a); return a; };
+  it("fifteen wrong tries from one visitor leave another visitor's sign-in open", async () => {
+    const server = proxied();
+    const attempt = (ip: string, email: string, password: string) => request(server).post("/api/auth/reviewer/sign-in").set("X-Forwarded-For", ip).send({ email, password });
+    for (let call = 0; call < 15; call += 1) expect((await attempt("198.51.100.1", `x${call}@example.com`, "wrong")).status).toBe(401);
+    expect((await attempt("198.51.100.1", "y@example.com", "wrong")).status).toBe(429);
+    const other = await attempt("198.51.100.2", "seeker@reviewer.skipwait.me", "seeker-pass-1");
+    expect(other.status).toBe(200);
+    expect(other.body).toEqual({ signedIn: true, role: "seeker", redirectTo: "/plans" });
+  });
+});

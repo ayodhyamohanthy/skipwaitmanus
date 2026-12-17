@@ -12,11 +12,15 @@
  *
  * PICKER-auto-land-cloud (D-373 (4), D-376): where the session's proxy refuses GraphQL (HTTP 403, as in Claude Code
  * cloud sessions), marking ready and turning auto-merge on use the proxy's REST routes instead (`graphqlOrRest`,
- * `CLOUD_ROUTES`), always with a merge commit. While the live release is red, only a registered release fix lands.
+ * `CLOUD_ROUTES`), always with a merge commit. While the live release is red, only a registered release fix and a
+ * documentation-only pull request land (D-376, D-520 (5)).
  */
-import { releaseFixTasks, releaseLandingHold } from "./nextTaskCore.mjs";
+import { documentationLanding, releaseFixTasks, releaseLandingHold } from "./nextTaskCore.mjs";
 
 const PR_NUMBER = /\/pull\/([1-9][0-9]*)$/;
+/** PICKER-priority (D-509): a board row's level as a place in the landing order; a row without one comes after. */
+const LEVELS = ["P0", "P1", "P2", "P3"];
+const levelRank = level => (LEVELS.includes(level) ? LEVELS.indexOf(level) : LEVELS.length);
 
 /** A draft says its holder is not finished; it lands only once the claim is free (D-085: 2 hours quiet). */
 export const DRAFT_QUIET_HOURS = 2;
@@ -30,8 +34,10 @@ export function prNumberOf(url) {
 /**
  * Board rows that may land now, with the branch and the CI-green head the board saw.
  * `rows` are statusBoard rows; `tasks` the task list; `prCi` maps a branch to its CI state ({ state, sha }).
+ * `branches` (the loader's branch facts, optional): PICKER-empty-landing, a pull request whose branch carries no
+ * file-changing commit beyond main (only picker markers and merges of main) never qualifies; PR #2418 landed that way.
  */
-export function autoLandCandidates({ rows, tasks, prCi, release = null }) {
+export function autoLandCandidates({ rows, tasks, prCi, release = null, branches = null, prFacts = null }) {
   const byId = new Map((tasks ?? []).map(task => [task.id, task]));
   // D-212/D-376: a red live release holds every landing except its registered fix. Unknown adds no hold.
   const hold = releaseLandingHold(release);
@@ -39,15 +45,18 @@ export function autoLandCandidates({ rows, tasks, prCi, release = null }) {
   const out = [];
   for (const row of rows ?? []) {
     if (row?.state !== "pr-green" || row?.health !== "green") continue;
-    if (fixes && !fixes.has(row.id)) continue;
     const number = prNumberOf(row.pr);
     const task = byId.get(row.id);
+    // D-520 (5): through a red live release, a pull request whose exact tip changes only documentation still lands.
+    if (fixes && !fixes.has(row.id) && !documentationLanding({ work: task?.branch, branches, prFacts })) continue;
     if (!number || !task || task.status === "done" || task.status === "owner") continue;
     const ci = prCi?.get?.(task.branch);
     if (ci?.state !== "green" || !/^[0-9a-f]{40}$/.test(ci.sha ?? "")) continue;
-    out.push({ id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null });
+    if (branches && branches.get(task.branch)?.work !== true) continue;
+    out.push({ rank: levelRank(row.priority), candidate: { id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null } });
   }
-  return out;
+  // PICKER-priority (D-509): the highest level lands first; board order is kept inside a level and for rows with none.
+  return out.map((entry, at) => ({ ...entry, at })).sort((a, b) => a.rank - b.rank || a.at - b.at).map(entry => entry.candidate);
 }
 
 /** Why auto-land must not run at all now, or null. */
@@ -57,10 +66,10 @@ export function autoLandHold({ mainCi, openPrs }) {
   return null;
 }
 
-/** One line for a red live release, or null: only its registered fix may land (D-212, D-376). */
+/** One line for a red live release, or null: only its registered fix and documentation-only pull requests land (D-212, D-376, D-520 (5)). */
 export function releaseHoldLine(release) {
   const hold = releaseLandingHold(release);
-  return hold ? `live release ${hold.sha.slice(0, 8)} is red on light${hold.lights.length > 1 ? "s" : ""} ${hold.lights.join(", ")}; only a registered release fix lands (D-212, D-376)` : null;
+  return hold ? `live release ${hold.sha.slice(0, 8)} is red on light${hold.lights.length > 1 ? "s" : ""} ${hold.lights.join(", ")}; only a registered release fix or a documentation-only pull request lands (D-212, D-376, D-520 (5))` : null;
 }
 
 /** The proxy's REST routes for the two GraphQL-only steps (D-373 (4)); auto-merge always uses a merge commit. */
