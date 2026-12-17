@@ -112,6 +112,7 @@ async function openContext(browser: Browser, width: number, state: State): Promi
     // D-538: the released first-request sheet asks once; this fixture is already verified/not eligible.
     if (url.pathname === "/api/account/both-roles-prompt" && method === "GET") return json(200, { show: false });
     if (url.pathname === "/api/companies") return json(200, { companies: [WIPRO], openCount: 1 });
+    if (url.pathname === "/api/best-bets") return json(200, { profilePrompt: true, bets: [] });
     if (url.pathname === "/api/companies/wipro") return json(200, { company: WIPRO });
     if (url.pathname === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
     if (url.pathname === "/api/company-referrals/quote") return json(200, { level: 1, cost: 1, totalAvailable: 4, shortfall: 0 });
@@ -162,7 +163,7 @@ function expectSendBody(body: Record<string, unknown>, reasons = REASONS) {
   expect(body.targetRoleUrl).toBe("https://careers.wipro.com/jobs/1234567-product-designer");
   expect(body.attachmentIds).toEqual([77]);
   expect(body.candidateMessage).toBe(reasons.join("\n"));
-  expect(Object.keys(body).sort()).toEqual(["attachmentIds", "candidateMessage", "companySlug", "targetRoleUrl"]);
+  expect(Object.keys(body).sort()).toEqual(["attachmentIds", "candidateMessage", "companySlug", "contactEmail", "targetRoleUrl"]);
 }
 
 test("shipped switch off: neither real mount shows a coach control, and Send is unchanged at 1280 and 390", async ({ browser }) => {

@@ -16,6 +16,8 @@ import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
+import { useWallJobMarkers } from "@/lib/wallJobMarkers";
+import { wallJobAskHref } from "@shared/wallJobMarker";
 
 export const GOAL_PAGE = { goalLine: "Browse roles worth a referral." } as const;
 
@@ -74,6 +76,8 @@ export default function JobsResultsPage() {
   });
   const first = results.data?.pages[0];
   const jobs = Array.from(new Map(results.data?.pages.flatMap(page => page.jobs).map(job => [job.id, job]) ?? []).values());
+  // WALL-job-marker (D-568): live verified-employee posts for the listed posting links, matched by link.
+  const jobMarkers = useWallJobMarkers(jobs.map(job => job.applyUrl));
   // A link to one role carries an id the loaded page may not hold: ask for that role directly rather than telling a
   // visitor (or a crawler) the job is not here. 404 keeps the existing "not in these results" message.
   const listedJob = nav.selectedId === null ? undefined : jobs.find(job => job.id === nav.selectedId);
@@ -101,6 +105,9 @@ export default function JobsResultsPage() {
   };
   const request = (job: JobsResultsJob) => {
     if (nav.filters.q.trim()) recordReach({ kind: "directory", slug: job.companySlug });
+    // A job with a live post asks through that post (its first look, or the poster alone with rules).
+    const opportunityId = jobMarkers.get(job.applyUrl);
+    if (opportunityId !== undefined) { go(wallJobAskHref(opportunityId, job.applyUrl)); return; }
     try { prepareJobsResultsReferral(job.applyUrl); go("/start"); }
     catch (error) { setNotice(error instanceof Error ? error.message : "We could not prepare this referral request. Please try again."); }
   };
