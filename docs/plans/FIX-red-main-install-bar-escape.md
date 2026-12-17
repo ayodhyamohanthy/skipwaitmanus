@@ -18,3 +18,4 @@ Acceptance: required CI is green on the PR's exact commit, and main's CI is gree
 ## Status
 
 - FIX-red-main-install-bar-escape: in progress — Claude Code · db76 — 2026-12-17 — PR #2984 (`ae033084d`).
+- FIX-red-main-install-bar-escape: re-opened by CEO review (D-200/D-434: reopening a PR auto-closed by a stray closing keyword in another title needs no owner action) — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6 — 2026-12-18 — merged main `fb8b3057f` into the branch so the registered row is visible to the queue gate and scope check; PR #2984 head `356e608af`, focused installBar 17/17; required CI running.
