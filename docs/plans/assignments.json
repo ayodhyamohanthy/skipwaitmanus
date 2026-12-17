@@ -6219,8 +6219,8 @@
       "tier": 2,
       "lane": "seeker-meanwhile-release",
       "branch": "agent/queue/seeker-meanwhile-release",
-      "status": "todo",
-      "syncedTo": "D-538",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "SEEKER-meanwhile"
       ],
@@ -19883,8 +19883,8 @@
       "tier": 2,
       "lane": "trust-scoring-release",
       "branch": "agent/queue/trust-scoring-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "TRUST-scoring-ui"
       ],
