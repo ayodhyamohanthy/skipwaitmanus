@@ -958,7 +958,10 @@
       "owns": [
         "shared/deviceAutoPrompt.ts",
         "wrangler.jsonc",
-        "docs/plans/AUTH-device-auto-prompt.md"
+        "docs/plans/AUTH-device-auto-prompt.md",
+        "shared/deviceAutoPrompt.test.ts",
+        "client/src/components/auth/devicePromptStorage.test.ts",
+        "server/configContract.test.ts"
       ],
       "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
