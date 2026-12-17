@@ -650,7 +650,13 @@ export function registerGoogleOneTapRoutes(app: Express, options: GoogleOneTapRo
         return res.status(503).json({ error: "Google sign-in is not available right now." });
       }
       event("denied", { reason: "use_another_method" });
-      return res.status(409).json({ error: "Use Continue with Google or another sign-in method.", code: "use_another_method" });
+      // An existing-account conflict continues with the ordinary Google sign-in, email prefilled.
+      const googleSignIn = `/api/auth/workos/sign-in?${new URLSearchParams({
+        returnTo: safeDestination(req, body.data.returnTo),
+        provider: "google",
+        login_hint: proof.email,
+      }).toString()}`;
+      return res.status(409).json({ error: "Continue with Google to sign in to your existing account.", code: "use_another_method", redirectTo: googleSignIn });
     }
     try {
       // D-081 exact-email rule: a seeker's own Google account still signs in; a referrer's
