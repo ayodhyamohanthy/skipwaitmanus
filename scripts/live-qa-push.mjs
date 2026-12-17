@@ -46,7 +46,7 @@ export function completenessProblems(summary) {
   const release = summary?.release ?? {};
   if (!isSha(release.api)) problems.push("API release SHA missing");
   if (!isSha(release.web)) problems.push("web release SHA missing");
-  if (summary?.state?.state !== "available" || typeof summary?.state?.vapidKeyId !== "string" || !summary.state.vapidKeyId) problems.push("push state is not available");
+  if (summary?.state?.state !== "available") problems.push("push state is not available");
   for (const audience of PUSH_QA_AUDIENCES) {
     const signIn = summary?.signIn?.[audience];
     if (!signIn?.ok || !signIn?.identityVerified) problems.push(`${audience} demo sign-in not verified`);
@@ -99,7 +99,7 @@ export async function runPushQa({
     const state = pushStateSchema.safeParse(stateReply?.body);
     if (stateReply?.status !== 200 || !state.success) fail("invalid_live_evidence");
     summary.state = state.data.state === "available"
-      ? { state: "available", vapidKeyId: state.data.vapidKeyId }
+      ? { state: "available" }
       : { state: "unavailable", reason: state.data.reason };
     if (summary.state.state !== "available") fail("push_unavailable");
     // An interrupted browser run still leaves explicitly incomplete, sanitized evidence.

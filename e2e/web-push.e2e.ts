@@ -29,6 +29,7 @@ const CHAIN_B = uuid(902);
 const PERSON_A: PushActor = { canonicalPersonId: 1, recipientUserId: 10, sessionChainId: CHAIN_A };
 const PERSON_B: PushActor = { canonicalPersonId: 2, recipientUserId: 20, sessionChainId: CHAIN_B };
 const NOTE_CANARY = "PRIVATE-REQUEST-NOTE-CANARY";
+const TEST_KEY_ID = "b".repeat(64);
 const FALLBACK = "Open SkipWait to check your updates.";
 
 const PARENTS = `
@@ -59,7 +60,7 @@ async function readyConfig(): Promise<PushReadyConfig> {
   const keys = testKeys();
   const signingKey = await importJWK({ kty: "EC", crv: "P-256", x: keys.x, y: keys.y, d: keys.privateKey, ext: true }, "ES256");
   return {
-    state: "ready", publicKey: keys.publicKey, vapidKeyId: "b".repeat(64), signingKey,
+    state: "ready", publicKey: keys.publicKey, vapidKeyId: TEST_KEY_ID, signingKey,
     encryptionKey: randomBytes(32), encryptionKeyFingerprint: "f".repeat(64),
   };
 }
@@ -208,7 +209,7 @@ test("composed browser, worker, routes and MySQL: safe preview, cross-account de
     const config = await readyConfig();
     const registered = await registerPushSubscription(pushDb, {
       actor: PERSON_A, config, now: AT,
-      input: { version: 1, operationId: uuid(201), installationId: uuid(301), expectedGeneration: 0, endpoint: "https://fcm.googleapis.com/fcm/send/qa-browser-1", vapidKeyId: config.vapidKeyId, timeZone: "UTC" },
+      input: { version: 1, operationId: uuid(201), installationId: uuid(301), expectedGeneration: 0, endpoint: "https://fcm.googleapis.com/fcm/send/qa-browser-1", vapidKeyId: TEST_KEY_ID, timeZone: "UTC" },
     });
     expect(registered).toMatchObject({ version: 1, generation: 1, state: "enabled" });
     const enrolled = await pushDb.transaction(tx => enqueuePushNotificationTx(tx as never, {

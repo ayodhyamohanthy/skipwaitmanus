@@ -15,7 +15,7 @@ function vapidPublicKey() {
 function passingSummary() {
   return {
     origin: "https://skipwait.me", mode: "push", release: { api: API, web: WEB }, stableRelease: true,
-    state: { state: "available", vapidKeyId: "c".repeat(64) },
+    state: { state: "available" },
     signIn: {
       seeker: { ok: true, identityVerified: true, status: 200 },
       referrer: { ok: true, identityVerified: true, status: 200 },
@@ -69,7 +69,7 @@ describe("push live QA completeness", () => {
     expect(completenessProblems(noRelease)).toContain("API release SHA missing");
 
     const offState = passingSummary();
-    offState.state = { state: "unavailable", vapidKeyId: "" } as never;
+    offState.state = { state: "unavailable" } as never;
     expect(completenessProblems(offState)).toContain("push state is not available");
 
     const unverified = passingSummary();
