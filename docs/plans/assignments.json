@@ -23625,6 +23625,28 @@
         "docs/plans/REFER-context-copy.md"
       ],
       "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context."
+    },
+    {
+      "id": "REL-release-verify-starve",
+      "title": "Release verify: verify the release during busy landings instead of superseding itself; the other surface's deploy never supersedes, and one goto timeout retries",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-release-verify-starve.md",
+      "tier": 2,
+      "lane": "rel-release-verify-starve",
+      "branch": "agent/queue/rel-release-verify-starve",
+      "status": "todo",
+      "syncedTo": "D-551",
+      "dependsOn": [],
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/release-smoke.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/REL-release-verify-starve.md",
+        "docs/plans/assignments.json",
+        "docs/DECISIONS.md"
+      ],
+      "note": "Packet docs/plans/REL-release-verify-starve.md. Every workflow_run release-verify run since 16:37 answered superseded (50103151771, 50105892902, 50106027412: a Deploy Web run was pending/in_progress); supersededBy (scripts/releaseSmokeCore.mjs:270-283) lets the other deploy workflow supersede, so release/verified is never set on live web e819e5570 (status pending, no entries) and five incidents stay open (#2835, #2892, #2896, #2925, #2967). Verify only for an active later run of the same surface; one goto timeout retry. Named by D-551.",
+      "epic": "ROADMAP"
     }
   ]
 }
