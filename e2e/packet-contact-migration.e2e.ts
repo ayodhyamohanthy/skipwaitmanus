@@ -1,10 +1,10 @@
-// FIRSTVISIT-packet-contact (§2.8): 0166_referral_request_contacts.sql on real MySQL 8.
+// FIRSTVISIT-packet-contact (§2.8): 0167_referral_request_contacts.sql on real MySQL 8.
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
 import mysql, { type Connection, type RowDataPacket } from "mysql2/promise";
 import { expect, test } from "playwright/test";
 
-const migration = () => readFileSync(new URL("../drizzle/deploy/0166_referral_request_contacts.sql", import.meta.url), "utf8");
+const migration = () => readFileSync(new URL("../drizzle/deploy/0167_referral_request_contacts.sql", import.meta.url), "utf8");
 
 async function isolatedDatabase(run: (db: Connection) => Promise<void>) {
   const url = new URL(process.env.E2E_DATABASE_URL || "mysql://root:e2e@127.0.0.1:3306/skipwait");

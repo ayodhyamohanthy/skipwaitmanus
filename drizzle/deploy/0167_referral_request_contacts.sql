@@ -1,4 +1,4 @@
--- 0166: FIRSTVISIT-packet-contact (§2.8, D-019(e)). Seeker-chosen contact details for the accepted
+-- 0167: FIRSTVISIT-packet-contact (§2.8, D-019(e)). Seeker-chosen contact details for the accepted
 -- referrer's packet: three nullable columns, no backfill, no runtime change on its own. The source
 -- switch REFERRAL_PACKET_ENABLED stays false; erasure clears these fields. Rollback retains the
 -- columns and stored values; repair forward.
