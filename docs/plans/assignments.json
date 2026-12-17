@@ -20597,7 +20597,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
+      "syncedTo": "D-558",
       "status": "todo",
       "epic": "QUALITY-ten",
       "dependsOn": [],
@@ -23685,6 +23685,37 @@
         "design/goal-ui/captures/perf-referrer-home-lcp/**"
       ],
       "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode DeepSeek V4.1 Flash · fe0d): paired slow-4G A/B on production build c932fbff9 did not reproduce the 4076 ms sample (shell LCP mean 3045 ms, primary usable mean 3406 ms, 4/4 GREEN; landing control 3590/4031; LCP element h1; 1280/390 content, privacy and actions pass); no runtime code change; dispatched referrer-journey run 50106717521 measured /referrer-home LCP 3660 ms / usable 3666 ms and the QA filer closed #2960; method and numbers in docs/qa/perf-referrer-home-lcp.md.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "PERF-referrer-routes-lcp",
+      "title": "Signed-in referrer routes at 390/1280 slow 4G: bring LCP under the 4000 ms budget without changing what a referrer sees",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "perf-referrer-routes-lcp",
+      "branch": "agent/queue/perf-referrer-routes-lcp",
+      "status": "todo",
+      "syncedTo": "D-558",
+      "dependsOn": [],
+      "owns": [
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "client/index.html",
+        "client/src/pages/MyCompanyInbox.tsx",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/goal/referrer/GoalReferrerImpact.tsx",
+        "client/src/pages/referrerImpact.stepUp.test.tsx",
+        "client/src/pages/goal/settings/GoalSettings.tsx",
+        "client/src/pages/settingsGoal.test.tsx",
+        "client/src/pages/goal/verify/GoalVerify.tsx",
+        "client/src/pages/verifyGoal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/perf-referrer-routes-lcp/**"
+      ],
+      "note": "Registered by QUALITY-referrer-10-evidence (D-200, D-528). Clean slow-4G probe run 50131142658 on release f7f552a7 measured LCP over the 4000 ms budget on signed-in referrer routes: /queue 4028 ms (390), /settings 4120 ms (390), /verify 4328 ms (390), /referrer/impact 4244 ms (390) and 5476 ms (1280); evidence design/goal-ui/captures/quality-referrer/a11y-20261217/referrer-timing-run1.json and PROOF.md. None has its own shell/preload in scripts/routePreload.ts (only /inbox, /referrer-home, /sign-in and /requests do), so the landing entry and the lazy page graph load in sequence. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what a referrer sees. Acceptance: paired A/B evidence in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
       "epic": "ROADMAP"
     },
     {
