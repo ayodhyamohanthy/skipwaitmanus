@@ -3380,7 +3380,7 @@
       "tier": 1,
       "lane": "safety-sandbox-admin-exclusion",
       "branch": "agent/queue/safety-sandbox-admin-exclusion",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-535",
       "dependsOn": [],
       "owns": [
@@ -5258,6 +5258,8 @@
         "client/src/pages/goal/system/GoalAppStates.tsx",
         "client/src/pages/goal/system/systemParity.goal.test.tsx",
         "client/src/pages/appStates.test.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/goal/goalMoreMenu.test.tsx",
         "design/goal-ui/content.json",
         "client/src/lib/webPush.ts",
         "client/src/lib/webPush.test.ts",
