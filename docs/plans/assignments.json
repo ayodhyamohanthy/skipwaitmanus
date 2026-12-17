@@ -2923,7 +2923,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-company-cls",
       "title": "Company pages stop jumping on phones (CLS 0.275 to under 0.1)",
