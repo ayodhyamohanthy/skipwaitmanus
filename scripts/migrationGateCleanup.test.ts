@@ -583,6 +583,7 @@ test("[DB-2] deploy-owned tables drop after the primary push and before both mig
     "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137
     "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138
     "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143
+    "referralOutcomeReports", // 0145
   ];
   for (const runId of ["R01", "R16"]) {
     const facts = subjectRuns[runId];
