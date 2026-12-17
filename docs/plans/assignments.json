@@ -7031,7 +7031,8 @@
         "server/cspReport.ts",
         "server/cspReport.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
-        "docs/SYSTEM_MAP.md"
+        "docs/SYSTEM_MAP.md",
+        "client/src/pages/goal/admin/openReferralsPanelCopy.ts"
       ],
       "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
       "epic": "OPEN"
@@ -19059,7 +19060,7 @@
       "tier": 1,
       "lane": "d057-continuity-otp-canonical",
       "branch": "agent/queue/d057-continuity-otp-canonical",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-468",
       "dependsOn": [
         "D-057-referrer-continuity.session-provenance",
