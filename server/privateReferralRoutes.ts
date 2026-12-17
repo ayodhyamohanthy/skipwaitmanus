@@ -12,7 +12,8 @@ import { dispatchReferralReviewDeliveries } from "./referralReviewDispatch";
 import type { jobs, User } from "../drizzle/schema";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
-import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
+import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
+import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
 import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
@@ -189,7 +190,9 @@ export type PrivateReferralRouteDeps = {
   prepareReferrerReviewEmailNotifications?: (requestId: number) => Promise<Array<{ referrerId: number; email: string; linkToken: string; companyDomain: string; roleTitle?: string }>>;
   claimReferralReviewDelivery?: (requestId:number,referrerId:number,channel:"email"|"slack",leaseOwner:string)=>Promise<{id:number}|undefined>;
   completeReferralReviewDelivery?: (id:number,leaseOwner:string,result:{status:"sent"|"failed"|"unknown"|"suppressed";providerMessageId?:string;error?:string})=>Promise<{recorded:boolean}>;
-  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number }>;
+  resolveReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<{ requestId: number; ask?: ReferrerReviewAskSummary }>;
+  /** FIRSTVISIT-seeker-email-steps (packet §2.4): default reads the one shared switch from the environment. */
+  emailStepsEnabled?: () => boolean;
   consumeReferrerReviewEmailLink?: (userId: number, linkToken: string) => Promise<void>;
   sendReferrerReviewEmail?: (input: { to: string; companyDomain: string; reviewUrl: string; roleTitle?: string }) => Promise<{ sent: boolean; reason: string }>;
   saveReferrerSlackWebhook?: (userId: number, webhookUrl: string) => Promise<{ connected: boolean }>;
@@ -203,7 +206,7 @@ export type PrivateReferralRouteDeps = {
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
-  updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean }>;
+  updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean; jobSeekerId?: number | null; companyDomain?: string | null; roleTitle?: string | null }>;
   getApprovedReferralProgressStatus?: (userId: number, requestId: number) => Promise<{ status: ReferralStatus; referenceId?: string | null }>;
   listReferralConversation?: (userId: number, requestId: number) => Promise<Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>>;
   sendReferralConversationMessage?: (userId: number, requestId: number, body: string) => Promise<{ id: number }>;
@@ -298,6 +301,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   // switched off they refuse first — before identity, the block check, or any read or write.
   const referredActionsEnabled = deps.referredDeadlineEnabled ?? REFERRED_DEADLINE_ENABLED;
   const refuseReferredAction = (res: ExpressResponse) => res.status(409).json({ code: "not_available_yet", error: "This option is not available yet. Nothing has changed." });
+  const emailStepsOn = deps.emailStepsEnabled ?? defaultEmailStepsEnabled;
   const record = (input: Parameters<NonNullable<typeof deps.recordActivity>>[0]) => { void deps.recordActivity?.(input).catch(() => undefined); };
   // Authorization unavailability (P0-referral-access-availability): a block check
   // that cannot be established never reads as "not blocked". The surface answers
@@ -1702,7 +1706,25 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store"); res.json(decision === "approved" ? { status: result.status, ...acceptanceAnswer(result) } : { status: result.status, declineReason: result.declineReason, ...(result.declineMessage !== undefined ? { declineMessage: result.declineMessage } : {}) });
     } catch (error) { if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res); if (vouchConflict(error, res)) return; const message = error instanceof Error ? error.message : "This referral request can no longer be reviewed"; const currentState = typeof error === "object" && error !== null && "currentState" in error ? (error as { currentState: unknown }).currentState : undefined; res.status(/verify your work email|no longer available|another verified employee|conflicts with the current state/i.test(message) ? 409 : 500).json({ error: message, currentState }); }
   });
-  app.get("/api/referrer-review-links/:linkToken", async (req,res)=>{try{const identity=await deps.resolveIdentity(req);const linkToken=req.params.linkToken;if(!identity)return res.status(401).json({error:"Sign in with your verified company email to use this private review link"});if(!isOpaqueReviewLinkToken(linkToken))return res.status(400).json({error:"This private review link is invalid"});if(!deps.resolveReferrerReviewEmailLink)return res.status(503).json({error:"Email review is unavailable right now"});const link=await deps.resolveReferrerReviewEmailLink(identity.account.id,linkToken);if(await isRequestBlocked(identity.account.id,link.requestId))return blockedThreadDeny(identity.account.id,link.requestId,res);res.set("Cache-Control","private, no-store");res.json({review:{ready:true,decisions:["approved","role_not_a_fit","cannot_support","timing"]}});}catch(error){if(error instanceof BlockCheckUnavailableError) return referralUnavailable(res);const message=error instanceof Error?error.message:"This private review link is unavailable";res.status(409).json({error:message});}});
+  app.get("/api/referrer-review-links/:linkToken", async (req, res) => {
+    try {
+      const identity = await deps.resolveIdentity(req);
+      const linkToken = req.params.linkToken;
+      if (!identity) return res.status(401).json({ error: "Sign in with your verified company email to use this private review link" });
+      if (!isOpaqueReviewLinkToken(linkToken)) return res.status(400).json({ error: "This private review link is invalid" });
+      if (!deps.resolveReferrerReviewEmailLink) return res.status(503).json({ error: "Email review is unavailable right now" });
+      const link = await deps.resolveReferrerReviewEmailLink(identity.account.id, linkToken);
+      if (await isRequestBlocked(identity.account.id, link.requestId)) return blockedThreadDeny(identity.account.id, link.requestId, res);
+      // FIRSTVISIT-seeker-email-steps (§2.4): expose only the parsed allow-listed summary and only while on.
+      const ask = emailStepsOn() && link.ask ? referrerReviewAskSummarySchema.safeParse(link.ask) : null;
+      res.set("Cache-Control", "private, no-store");
+      res.json({ review: { ready: true, decisions: ["approved", "role_not_a_fit", "cannot_support", "timing"], ...(ask?.success ? { ask: ask.data } : {}) } });
+    } catch (error) {
+      if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
+      const message = error instanceof Error ? error.message : "This private review link is unavailable";
+      res.status(409).json({ error: message });
+    }
+  });
   app.post("/api/referrer-review-links/:linkToken/decision", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req); const linkToken = req.params.linkToken; const decision = req.body?.decision; const declineReason = req.body?.declineReason;
@@ -1741,7 +1763,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       if (referenceId === undefined || (referenceId !== null && status !== "intro_made")) return res.status(400).json({ error: REFERENCE_ID_ERROR });
       const result = await deps.updateReferralProgress(actorUserId, { requestId, status, referenceId });
       record({ actorUserId, action: "company_referral.progress_updated", outcome: "success", resourceType: "referral_request", resourceId: requestId, metadata: { status: result.status } });
-      res.json({ progress: result });
+      const { jobSeekerId: referredSeekerId, companyDomain: referredCompanyDomain, roleTitle: referredRoleTitle, ...progress } = result;
+      // FIRSTVISIT-seeker-email-steps (§2.4): one email when a referrer records Referred, with the direct
+      // conversation link (D-060). Switch off, replay, another milestone or the seeker's own update sends nothing.
+      if (emailStepsOn() && result.status === "intro_made" && result.changed === true && referredSeekerId && actorUserId !== referredSeekerId) {
+        try {
+          const origin = publicOutboundOrigin(req);
+          const companyLabel = escapeHtml(referredCompanyDomain ?? "your target company");
+          const roleLine = referredRoleTitle ? `<p>Role: ${escapeHtml(referredRoleTitle)}</p>` : "";
+          const link = `${origin}/conversation/${requestId}`;
+          notifyEmail(referredSeekerId, `You've been referred at ${referredCompanyDomain ?? "your target company"}`, `<p>A verified employee at <strong>${companyLabel}</strong> marked your referral as Referred.</p>${roleLine}<p>Open your private conversation to see the update.</p><p><a href="${escapeHtml(link)}">Open your referral conversation</a></p>`);
+        } catch (error) {
+          captureServerError(error, { area: "referral_referred_email", requestId });
+        }
+      }
+      res.json({ progress });
     } catch (error) {
       if (error instanceof BlockCheckUnavailableError) return referralUnavailable(res);
       const message = error instanceof Error ? error.message : "We could not record this referral progress";
