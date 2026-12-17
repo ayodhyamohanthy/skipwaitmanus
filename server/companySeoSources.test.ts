@@ -1,6 +1,6 @@
 // SEO-company-backend: the public evidence rules for one checked board (bounds, links, sources, names).
 import { describe, expect, it } from "vitest";
-import { COMPANY_SEO_JOB_LIMIT, boardUrlsFor, discoveryQueryOf, evidenceFromBoard } from "./companySeoSources";
+import { COMPANY_SEO_JOB_LIMIT, boardUrlsFor, createCompanySeoSources, discoveryQueryOf, evidenceFromBoard } from "./companySeoSources";
 
 const T0 = Date.parse("2026-12-17T08:00:00.000Z");
 const raw = (index: number, over: Partial<Parameters<typeof evidenceFromBoard>[0]["jobs"][number]> = {}) => ({
@@ -64,5 +64,62 @@ describe("company SEO source evidence", () => {
   it("asks discovery the registrable domain's first label", () => {
     expect(discoveryQueryOf("northwind.com")).toBe("northwind");
     expect(discoveryQueryOf("acme-widgets.co.uk")).toBe("acme widgets");
+  });
+});
+
+const NORMALIZED = (index: number) => ({
+  externalId: `PROVIDER-ID-${index}`, title: `Role ${index}`, rawLocation: "Pune", locations: ["Pune"], workMode: "onsite" as const,
+  department: "Engineering", applyUrl: `https://job-boards.greenhouse.io/cedarlabs/jobs/${index}`, snippet: "",
+  publishedAt: new Date(T0 - index * 60_000).toISOString(),
+});
+const storedSource = (over: Partial<{ lastFetchedAt: Date | null }> = {}) => ({
+  id: 7, companyId: 3, provider: "greenhouse", boardToken: "cedarlabs", evidenceUrl: "",
+  status: "verified" as const, lastFetchedAt: new Date(T0 - 7 * 60 * 60_000), etag: "e1", lastCount: 2, ...over,
+});
+const directoryCompany = { id: 3, name: "Cedar Labs", primaryDomain: "cedar-labs.com" };
+
+function sourcesWith(over: { readFresh?: () => Promise<ReturnType<typeof NORMALIZED>[] | null>; storedJobs?: unknown[] }) {
+  const calls = { readFresh: 0, listJobs: 0 };
+  const sources = createCompanySeoSources({
+    catalog: {
+      getSource: async () => storedSource(),
+      listJobs: async () => { calls.listJobs += 1; return (over.storedJobs ?? []) as never; },
+      readFresh: async () => { calls.readFresh += 1; return (over.readFresh ? await over.readFresh() : null) as never; },
+    },
+    discover: async () => ({ companies: [], degraded: false }),
+    lookupBoard: async () => ({ state: "none" } as never),
+  });
+  return { sources, calls };
+}
+
+describe("company SEO directory read when the stored copy is too old to publish", () => {
+  it("re-reads that one board on the page open and answers with the fresh list (D-452 (8))", async () => {
+    const { sources, calls } = sourcesWith({ readFresh: async () => [NORMALIZED(1), NORMALIZED(2)] });
+    const outcome = await sources.readDirectory(directoryCompany, T0);
+    expect(outcome.status).toBe("healthy");
+    expect(outcome.status === "healthy" && outcome.evidence).toMatchObject({ state: "ready", total: 2, checkedAtMs: T0 });
+    expect(outcome.status === "healthy" && outcome.evidence.jobs).toHaveLength(2);
+    expect(calls).toEqual({ readFresh: 1, listJobs: 0 });
+  });
+
+  it("still fails closed when that read fails", async () => {
+    const { sources } = sourcesWith({ readFresh: async () => null });
+    expect(await sources.readDirectory(directoryCompany, T0)).toEqual({ status: "unavailable", reason: "stale_source" });
+  });
+
+  it("never re-reads a board whose stored copy is still publishable", async () => {
+    const calls = { readFresh: 0, listJobs: 0 };
+    const publishable = createCompanySeoSources({
+      catalog: {
+        getSource: async () => storedSource({ lastFetchedAt: new Date(T0 - 60 * 60_000) }),
+        listJobs: async () => { calls.listJobs += 1; return [] as never; },
+        readFresh: async () => { calls.readFresh += 1; return null as never; },
+      },
+      discover: async () => ({ companies: [], degraded: false }),
+      lookupBoard: async () => ({ state: "none" } as never),
+    });
+    const outcome = await publishable.readDirectory(directoryCompany, T0);
+    expect(outcome).toMatchObject({ status: "healthy", evidence: { state: "empty" } });
+    expect(calls).toEqual({ readFresh: 0, listJobs: 1 });
   });
 });
