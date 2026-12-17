@@ -31,3 +31,4 @@ Pull requests that change only documentation and the queue file (`docs/**`, `*.m
 
 - PICKER-no-catchup-update: todo — Claude Code (cloud session) — 2026-12-17 — registered by D-542 (8).
 - CI-docs-light: todo — Claude Code (cloud session) — 2026-12-17 — registered by D-542 (8).
+- PICKER-no-catchup-update: in review — Claude Code (cloud session) — 2026-12-17 — `UPDATE_BEHIND_BRANCHES = false` in `scripts/autoLand.mjs` (one line to restore); `runAutoLand` takes `{ updateBehind }`; new tests: a behind green pull request gets auto-merge with no update, a dirty one is still reported as a conflict; the three older update tests pass `{ updateBehind: true }`. The new default test fails on the old code; `scripts/autoLand.test.ts` 20/20, `tsc` 0; AGENTS.md D-371 sentence updated.
