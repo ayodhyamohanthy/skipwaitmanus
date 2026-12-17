@@ -72,6 +72,9 @@ describe("PitchBuilder (D-476, D-477)", () => {
     const section = screen.getByTestId("pitch-builder");
     expect(section.textContent).toContain("Peer-level readiness: 3/3 strong signals");
     expect(section.textContent).toContain("Zero-begging check");
+    // The meter announces politely without taking the page's one status role from the sent confirmation.
+    expect(section.querySelector('[role="status"]')).toBeNull();
+    expect(section.querySelector('[aria-live="polite"]')?.textContent).toContain("Peer-level readiness");
     expect(section.querySelector("[data-g-primary]")).toBeNull();
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(0);
     const toggle = within(section).getByRole("button", { name: "Open pitch builder" });
