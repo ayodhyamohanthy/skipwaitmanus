@@ -32,7 +32,7 @@ export const radarInsiderCoverageSchema = z.enum(["present", "none"]);
 export type RadarInsiderCoverage = z.infer<typeof radarInsiderCoverageSchema>;
 
 /** The seeker's own latest request state at this company (status vocabulary from referralRequests). */
-export const radarRequestStateSchema = z.enum(["pending", "approved", "intro_made", "declined", "withdrawn", "closed"]);
+export const radarRequestStateSchema = z.enum(["pending", "approved", "intro_made", "interview", "offer", "declined", "withdrawn", "closed"]);
 export type RadarRequestState = z.infer<typeof radarRequestStateSchema>;
 
 /** One open matching role from the jobs index, newest first within the target. */

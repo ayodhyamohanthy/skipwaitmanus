@@ -23722,9 +23722,16 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/STICKY-homes.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "functions/_middleware.ts",
+        "client/src/components/goal/nav.ts",
+        "client/src/components/goal/GoalShell.tsx",
+        "client/src/components/goal/GoalMoreMenu.tsx",
+        "client/src/components/AppShell.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "server/seekerJobAlertsSweep.ts"
       ],
-      "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed)."
+      "note": "D-552, packet docs/plans/STICKY-homes.md (RADAR). No new schema: target companies from saved alerts, Open to referrals and requested companies; per company new roles since last visit, honest insider coverage (D-439), circle coverage when on, own request states; Warm Path Finder linked, never uploaded (D-475); digest links here. Real dated numbers only (D-086, D-176), empty/error/offline states, agent read under grant (D-443), 1280/390 captures and live check (D-547). Add the shell nav entry in the file the shell uses (add it to owns in the same change if needed). D-552 takeover 2026-12-18: build implemented (server route+mount, /radar goal page, shell nav/More, title, middleware, digest link); captures and live check remain."
     }
   ]
 }
