@@ -20806,7 +20806,8 @@
         "docs/plans/GOAL_UI_COVERAGE.md",
         "AGENTS.md",
         "docs/plans/TOP-ten-ten-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts"
       ],
       "note": "D-179, D-475 (6)(e). Stores only boolean verdict, ATS enum, timestamp and SHA-256 message-id replay digest; never persists raw email text."
     },
