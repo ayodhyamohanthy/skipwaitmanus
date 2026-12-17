@@ -445,3 +445,24 @@ describe("goal /admin/privacy-requests decline action (D-534)", () => {
     expect(screen.getByRole("button", { name: "Decline request" }).getAttribute("aria-disabled")).toBe("true");
   });
 });
+
+describe("goal /admin/privacy-requests recovery view (D-436/D-481)", () => {
+  it("shows the fixed recovery action copy for deleted-but-not-notified work, not a false completion", async () => {
+    const log = "erasure-v1:" + JSON.stringify({ v: 1, s: "ddddddpd", n: 1, at: "2026-12-02T10:00:00.000Z" });
+    const fetchMock = vi.fn(async (url: string) => String(url).includes("/review")
+      ? { ok: true, status: 200, json: async () => ({
+        request: { id: 8, status: "in_review", resolution: log },
+        erasure: { outcome: "incomplete", failedStep: null, reason: null },
+        recovery: { requestId: 8, revision: 12, status: "in_review", deletionConfirmed: true, notification: "uncertain", recipient: "encrypted", legacyNotice: "none", action: "reconcile_notice" },
+      }) }
+      : { ok: true, status: 200, json: async () => ({ requests: REQUESTS }) });
+    vi.stubGlobal("fetch", fetchMock);
+    renderPage(<GoalAdminPrivacyRequests completionEnabled />);
+    fireEvent.click(await screen.findByRole("button", { name: /User 12/ }));
+    fireEvent.click(await screen.findByRole("checkbox"));
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Complete erasure" }));
+    expect(await screen.findByText("The provider may have accepted the notice. Reconcile that attempt; do not send it again.")).toBeTruthy();
+    expect(within(nextStep()).getByRole("button", { name: "Retry erasure" })).toBeTruthy();
+    expect(within(row(/User 12/)).getByText("In review")).toBeTruthy();
+  });
+});
