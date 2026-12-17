@@ -177,13 +177,31 @@ describe("constants", () => {
     });
   });
   it("captures the packet's routes at 1280 and 390 and never /admin", () => {
-    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents"]);
+    expect(ROUTES.seeker).toEqual(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"]);
     expect(ROUTES.referrer).toEqual(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]);
     expect(ROUTES.employer).toEqual(["/employer", "/employer/talent", "/employer/billing"]);
     expect(VIEWPORTS).toEqual([{ width: 1280, height: 900 }, { width: 390, height: 844 }]);
     expect(Object.values(ROUTES).flat().some(r => r.startsWith("/admin"))).toBe(false);
     const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
     for (const route of new Set(Object.values(ROUTES).flat())) expect(app, route).toContain(`path="${route}"`);
+  });
+  it("QA-seeker-routes-live-coverage: visits the remaining safe seeker routes at both widths, static and read-only", async () => {
+    const added = ["/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"];
+    for (const route of added) expect(ROUTES.seeker).toContain(route);
+    // /thread/:requestId needs a numeric request id owned by the run, so no parameterized route is guessed here.
+    expect(Object.values(ROUTES).flat().some(route => route.includes(":"))).toBe(false);
+    const h = harness();
+    const { code, summary } = await run(h, { roles: ["seeker"], passwords: { seeker: SEEKER_PW, referrer: "" } });
+    expect(code).toBe(0);
+    for (const route of added) {
+      for (const { width } of VIEWPORTS) {
+        expect(h.calls).toContain(`GOTO ${ORIGIN}${route} ${width}`);
+        expect(summary.roles[0].routes).toContainEqual(expect.objectContaining({ route, width, status: 200, finalPath: route, fails: [], findings: [] }));
+      }
+    }
+    expect(h.calls.filter(c => /^(POST|PUT|PATCH|DELETE) /.test(c))).toEqual([
+      `POST ${ORIGIN}/api/auth/reviewer/sign-in seeker@reviewer.skipwait.me`,
+    ]);
   });
   it("parses the roles input and refuses anything else", () => {
     expect(parseRoles(undefined)).toEqual(["seeker", "referrer"]);
