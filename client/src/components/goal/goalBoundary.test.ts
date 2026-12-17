@@ -98,6 +98,10 @@ MOVED_SURFACES.add("pages/Appeal.tsx");
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
+// behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
+MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
+MOVED_SURFACES.add("pages/RequestShare.tsx");
 // OUTCOME-ui (D-426): the private independent outcome panel and the company-page count line, new and
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");

@@ -34,6 +34,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/fast/:linkCode` | `pages/FastTrackLink` | `D-048-p3-links` | D-048-p3-links: to be added by its lane packet |
 | `/refer/:companySlug/:vanityAlias` | `pages/VanityFastTrackLink` | `D-048-p3-links` | D-048-p3-links: to be added by its lane packet |
 | `/r/:token` | `pages/AskInviteLink` | `D-090-BYOR` | D-090-BYOR: fix round in progress on #632 |
+| `/request-share/:token` | `pages/RequestShare` | `SHARE-ui` | SHARE-ui: built, `REQUEST_SHARING_ENABLED` off |
 | `/appeal/:token` | `pages/Appeal` | `AUDIT-appeal-path` | AUDIT-appeal-path: built, evidence pending |
 | `/share-card/:token` | `pages/ShareCard` | `D-048-p3-links` | D-048-p3-links: to be added by its lane packet |
 | `/email-review/:linkToken` | `pages/EmailReviewAction` | `D-048-p3-email-review` | D-048-p3-email-review: todo |
@@ -173,6 +174,7 @@ A component is redesigned once, by its owner row; the other rows that use it wai
 | `WorkEmailSignIn.tsx` | `/email-review`, `/referrer` | `D-048-p3-verify` | Work-email code only (D-030) |
 | `ask/PinnedWorkPicker.tsx` | `/ask`, the drawer, the composer | `D-048-p3-live-review-find` | |
 | `ask/PitchBuilder.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (under the Why me reasons) | `PITCH-ui` (D-476) | New and goal-native, behind `PITCH_BUILDER_ENABLED` (off): toggleable 3-slot factual builder, deterministic peer-level readiness meter, non-destructive calm-phrasing hints and explicit Apply-to-reasons tap; never the primary black commit |
+| `requests/RequestShareSheet.tsx` | `/requests` and the explore drawer's sent state | `SHARE-ui` (D-507) | New and goal-native, behind `REQUEST_SHARING_ENABLED` (off): preview-before-create share sheet; no new primary button |
 | `requests/BothRolesSheet.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (the composer's sent state) | `MOBILE-both-prompt` (D-414) | New and goal-native, behind `BOTH_ROLES_PROMPT` (off); the work-email code only through the in-portal routes (D-057), never the referrer code login |
 | `requests/CompanyResponseTime.tsx` | `/ask`, the drawer on `/explore` and `/explore/:slug` (after the cost line), `/requests` (under a pending request) | `SEEKER-wait-ui` (D-438) | New and goal-native, behind `COMPANY_RESPONSE_TIME_ENABLED` (off): one quiet paragraph of answer-time context, never a control the send depends on |
 | `requests/PreAcceptQuestionPanel.tsx` | `/queue` and both sides of `/conversation` | `CLARIFY-ui` (D-475) | New and goal-native, behind `PRE_ACCEPT_QUESTION_ENABLED` (off): one anonymous question before acceptance and one reply; goal tokens only, no primary button |

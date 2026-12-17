@@ -7497,7 +7497,7 @@
       "tier": 1,
       "lane": "share-ui",
       "branch": "agent/queue/share-ui",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-api"
@@ -19374,7 +19374,7 @@
       "tier": 1,
       "lane": "d057-continuity-revocation",
       "branch": "agent/queue/d057-continuity-revocation-runtime-20261208",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-480",
       "dependsOn": [
         "D-057-referrer-continuity.routes",
@@ -19736,8 +19736,8 @@
       "tier": 2,
       "lane": "alerts-referrer-joins",
       "branch": "agent/queue/alerts-referrer-joins",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "ALERTS-backend",
         "ALERTS-ui"
@@ -19746,12 +19746,20 @@
       "owns": [
         "shared/seekerJobAlerts.ts",
         "shared/seekerJobAlerts.test.ts",
+        "server/seekerJobAlerts.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/explore/universalSearch.test.tsx",
+        "e2e/seeker-job-alerts-release.e2e.ts",
         "design/goal-ui/captures/alerts-digest/**",
+        "docs/qa/alerts-digest.md",
+        "docs/qa/board-discovery.md",
         "docs/plans/ROADMAP-versions.md",
         "docs/plans/ALERTS-referrer-joins.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "docs/PRD.md",
+        "AGENTS.md"
       ],
-      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (3) retained release carrier. Flips ALERTS_DIGEST_ENABLED = true after composed proof, 1280/390/320 captures and 24 h Sentry watch. Rollback: ALERTS_DIGEST_ENABLED = false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Released 2026-12-17 (new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · cb6f): ALERTS_DIGEST_ENABLED = true with false rollback; evidence in docs/qa/alerts-digest.md and design/goal-ui/captures/alerts-digest/ (focused 85/85, composed MySQL release e2e 1/1, 9 captures at 1280/390/320 with 0 px overflow, 44 px targets and 0 axe violations); canonical live check and 24 h Sentry watch follow the deploy."
     },
     {
       "id": "TRUST-scoring-contracts",

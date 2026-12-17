@@ -2,8 +2,9 @@ import { z } from "zod";
 import { FREE_ALERT_LIMIT } from "./alerts";
 import { companySlugSchema } from "./companies";
 
-// Contract-only build: the release row owns activation after storage and delivery proof.
-export const ALERTS_DIGEST_ENABLED = false;
+// ALERTS-referrer-joins (D-455, D-475): released after the composed MySQL digest and one-click unsubscribe proof.
+// false is the one-line rollback: every route answers 404 and the hourly sweep does nothing again.
+export const ALERTS_DIGEST_ENABLED = true;
 export const FREE_SAVED_JOB_ALERT_LIMIT = FREE_ALERT_LIMIT;
 export const MAX_DIGEST_JOB_ITEMS = 10;
 export const MAX_DIGESTS_PER_PERSON_UTC_DAY = 1;
