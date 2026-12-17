@@ -8,6 +8,7 @@ import type { FeedbackDiagnostics, FeedbackStatus, FeedbackType } from "../share
 import type { BoardDiscoveryProvider, BoardDiscoverySource } from "../shared/boardDiscovery";
 import { REASONS_COACH_STORAGE, type ReasonsCoachPolicy } from "../shared/reasonsCoachBudget";
 import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "../shared/opportunityAskRules";
+import type { ErasureRecoveryReceipt } from "../shared/privacyErasureRecovery";
 
 
 export const canonicalPeople = mysqlTable("canonicalPeople", {
@@ -1916,6 +1917,73 @@ export const privacyRequests = mysqlTable("privacyRequests", {
   createdAt: timestamp("createdAt").defaultNow().notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("privacy_request_active_key_unique").on(table.activeKey), index("privacy_request_user_kind_status_idx").on(table.userId, table.kind, table.status), index("privacy_request_status_created_idx").on(table.status, table.createdAt), index("privacy_request_user_idx").on(table.userId, table.createdAt)]);
+
+// PRIVACY-erasure-recovery (0142): one empty additive storage row per reviewed erasure request. The strict
+// v2 receipt is validated on every read and before every write; these columns mirror the immutable migration.
+const erasureAsciiVarchar = (name: string, length: number) => customType<{ data: string; driverData: string }>({
+  dataType: () => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+})(name);
+const erasureNoticeState = customType<{ data: ErasureRecoveryReceipt["notice"]["state"]; driverData: string }>({
+  dataType: () => "enum('pending','sending','sent','uncertain','failed','not_needed') CHARACTER SET ascii COLLATE ascii_bin",
+})("noticeState");
+const erasureLegacyNotice = customType<{ data: ErasureRecoveryReceipt["legacyNotice"]; driverData: string }>({
+  dataType: () => "enum('none','uncertain') CHARACTER SET ascii COLLATE ascii_bin",
+})("legacyNotice");
+const erasureRecipientState = customType<{ data: ErasureRecoveryReceipt["recipient"]["state"]; driverData: string }>({
+  dataType: () => "enum('unresolved','unavailable','verified_absent','encrypted','purged') CHARACTER SET ascii COLLATE ascii_bin",
+})("recipientState");
+const erasureRecipientAlgorithm = customType<{ data: "A256GCM"; driverData: string }>({
+  dataType: () => "enum('A256GCM') CHARACTER SET ascii COLLATE ascii_bin",
+})("recipientAlgorithm");
+
+export const privacyErasureRecovery = mysqlTable("privacyErasureRecovery", {
+  requestId: int("requestId").primaryKey(),
+  v: tinyint("v", { unsigned: true }).notNull(),
+  subjectUserId: int("subjectUserId").notNull(),
+  subjectPersonId: int("subjectPersonId"),
+  accountIdsJson: json("accountIdsJson").$type<ErasureRecoveryReceipt["subject"]["accountIds"]>().notNull(),
+  revision: bigint("revision", { mode: "number", unsigned: true }).notNull(),
+  fence: bigint("fence", { mode: "number", unsigned: true }).notNull(),
+  leaseToken: erasureAsciiVarchar("leaseToken", 37),
+  leaseClaimedAt: datetime("leaseClaimedAt", { mode: "string", fsp: 3 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { mode: "string", fsp: 3 }),
+  deletionStepsJson: json("deletionStepsJson").$type<ErasureRecoveryReceipt["deletion"]["steps"]>().notNull(),
+  deletionConfirmedAt: datetime("deletionConfirmedAt", { mode: "string", fsp: 3 }),
+  deletionReason: mysqlEnum("deletionReason", ["waiting_on_referrer", "unreleasable_hold", "storage_unconfirmed", "storage_unsupported", "provider_unavailable", "provider_failed", "step_error"]),
+  noticeKey: erasureAsciiVarchar("noticeKey", 37).notNull(),
+  messageDigest: erasureAsciiVarchar("messageDigest", 65).notNull(),
+  legacyNotice: erasureLegacyNotice.notNull(),
+  noticeState: erasureNoticeState.notNull(),
+  noticeAttempts: tinyint("noticeAttempts", { unsigned: true }).notNull(),
+  noticeProvider: mysqlEnum("noticeProvider", ["zeptomail", "resend"]),
+  noticeAttemptedAt: datetime("noticeAttemptedAt", { mode: "string", fsp: 3 }),
+  noticeRetryAt: datetime("noticeRetryAt", { mode: "string", fsp: 3 }),
+  noticeAcceptedAt: datetime("noticeAcceptedAt", { mode: "string", fsp: 3 }),
+  noticeEvidenceDigest: erasureAsciiVarchar("noticeEvidenceDigest", 65),
+  recipientState: erasureRecipientState.notNull(),
+  recipientCheckedAt: datetime("recipientCheckedAt", { mode: "string", fsp: 3 }),
+  recipientCapturedAt: datetime("recipientCapturedAt", { mode: "string", fsp: 3 }),
+  recipientExpiresAt: datetime("recipientExpiresAt", { mode: "string", fsp: 3 }),
+  recipientPurgedAt: datetime("recipientPurgedAt", { mode: "string", fsp: 3 }),
+  recipientAlgorithm: erasureRecipientAlgorithm,
+  recipientKeyId: erasureAsciiVarchar("recipientKeyId", 65),
+  recipientIv: erasureAsciiVarchar("recipientIv", 25),
+  recipientTag: erasureAsciiVarchar("recipientTag", 33),
+  recipientCiphertext: erasureAsciiVarchar("recipientCiphertext", 2561),
+  createdAt: datetime("createdAt", { mode: "string", fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { mode: "string", fsp: 3 }).notNull(),
+  completedAt: datetime("completedAt", { mode: "string", fsp: 3 }),
+}, table => [
+  uniqueIndex("erasure_recovery_notice_unique").on(table.noticeKey),
+  index("erasure_recovery_due_idx").on(table.noticeState, table.noticeRetryAt, table.requestId),
+  index("erasure_recovery_lease_idx").on(table.leaseExpiresAt, table.requestId),
+  index("erasure_recovery_purge_idx").on(table.recipientState, table.recipientExpiresAt, table.requestId),
+  index("erasure_recovery_user_idx").on(table.subjectUserId),
+  index("erasure_recovery_person_idx").on(table.subjectPersonId),
+  foreignKey({ name: "erasure_recovery_request_fk", columns: [table.requestId], foreignColumns: [privacyRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "erasure_recovery_user_fk", columns: [table.subjectUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "erasure_recovery_person_fk", columns: [table.subjectPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
 
 export type User = typeof users.$inferSelect;
 export type InsertUser = typeof users.$inferInsert;
