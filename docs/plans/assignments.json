@@ -4913,7 +4913,9 @@
         "client/src/lib/deviceNative.ts",
         "client/src/lib/deviceNative.test.ts",
         "docs/plans/MOBILE-app-experience.md",
-        "design/goal-ui/captures/mobile-device-native-release/**"
+        "design/goal-ui/captures/mobile-device-native-release/**",
+        "client/public/manifest.webmanifest",
+        "client/src/pages/shareTarget.test.tsx"
       ],
       "note": "Built behind the switch with fallbacks (MOBILE-device-native done). Agents prove the journeys in phone emulation; the owner's two-minute real-phone check (share a job link from another app into SkipWait; tap Share on a company page) is the one step agents cannot do (D-434 device rule). Rollback: the constant back to false. D-475: PR #2101 merged emulation proof and captures; parked at owner solely for the founder 2-minute real-phone share/paste check before flipping MOBILE_DEVICE_NATIVE = true. D-482: QA-device-cloud runs this on BrowserStack real devices first; only what a device cloud cannot do stays the owner's phone check. D-486 (Dec 9): owner's phone check done but could not cover share-into-SkipWait (switch off, no share_target live). Flip with BrowserStack real Android + iPhone proof in the PR, then 24 h Sentry; no owner gate. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
     },
