@@ -964,7 +964,11 @@
         "server/configContract.test.ts",
         "e2e/mobile-v2-release.e2e.ts",
         "e2e/mobile-app-shell-release.e2e.ts",
-        "e2e/mobile-install-release.e2e.ts"
+        "e2e/mobile-install-release.e2e.ts",
+        "client/src/components/auth/DeviceAutoPrompt.tsx",
+        "client/src/components/auth/deviceAutoPrompt.test.tsx",
+        "server/_core/workosAuth.ts",
+        "server/_core/googleOneTapRoutes.test.ts"
       ],
       "note": "Back to todo by D-525, Dec 16 2026: the owner reports the VITE_GOOGLE_ONE_TAP_CLIENT_ID repository variable set (unverified from the cloud session: Actions variables API refused). First prove it from the next Pages build (a Google client ID in the built bundle), then run the virtual-authenticator and One Tap journeys with it; the owner real-device check (iPhone Face ID, Android fingerprint) is the last step before DEVICE_AUTO_PROMPT_ENABLED turns on, asked once with proof attached. Agent-side build landed in PR #2581; flipping with an empty client ID is a no-op. Packet docs/plans/AUTH-device-auto-prompt.md.",
       "epic": "AUTH-device-auto-prompt"
