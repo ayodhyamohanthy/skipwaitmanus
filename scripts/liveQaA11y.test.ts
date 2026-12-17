@@ -302,7 +302,23 @@ describe("runner failure evidence", () => {
 
   it("records an unknown or moved release as a failure consumed by automatic issue filing", async () => {
     const result = await runA11y({ launch: async () => { throw new Error("no browser"); }, fetchText: async () => "{}", mkdir: async () => {}, writeFile: async () => {} });
-    expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["exact web/API releases were not ready and unchanged throughout the run"] }));
+    expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["Exact ready release identities could not be verified before and after QA"] }));
+  });
+
+  it("records a release change during the run with the final snapshots instead of a product defect", async () => {
+    let calls = 0;
+    const result = await runA11y({
+      launch: async () => { throw new Error("no browser"); },
+      fetchText: async (url: string) => {
+        calls += 1;
+        if (url.endsWith("/api/health/ready")) return JSON.stringify({ ok: true, state: "ready", commitSha: "a".repeat(40) });
+        return `<meta name="git-commit" content="${calls <= 2 ? "b".repeat(40) : "c".repeat(40)}">`;
+      },
+      mkdir: async () => {},
+      writeFile: async () => {},
+    });
+    expect(result.summary.releaseAfter).toEqual({ api: "a".repeat(40), web: "c".repeat(40) });
+    expect(result.summary.roles[0].routes).toContainEqual(expect.objectContaining({ route: "/release", fails: ["Release changed during QA; results are unverified"] }));
   });
 });
 

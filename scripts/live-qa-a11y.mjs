@@ -402,9 +402,14 @@ export async function runA11y({ passwords = {}, launch, fetchText, AxeBuilder, m
   } finally { await browser?.close().catch(() => {}); }
 
   const after = await releaseOf(fetchText);
-  if (!summary.release.api || !summary.release.web || after.api !== summary.release.api || after.web !== summary.release.web) {
+  summary.releaseAfter = after;
+  if (!summary.release.api || !summary.release.web || !after.api || !after.web) {
     const entry = entryOf("/release", 0);
-    entry.fails.push("exact web/API releases were not ready and unchanged throughout the run");
+    entry.fails.push("Exact ready release identities could not be verified before and after QA");
+    summary.roles[0].routes.push(entry);
+  } else if (after.api !== summary.release.api || after.web !== summary.release.web) {
+    const entry = entryOf("/release", 0);
+    entry.fails.push("Release changed during QA; results are unverified");
     summary.roles[0].routes.push(entry);
   }
   for (const role of summary.roles) {
