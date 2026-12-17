@@ -13,7 +13,7 @@ import { configuredPublicOrigin } from "./_core/authPostGuard";
 import { getDb } from "./db";
 import { sendTransactionalEmail, type TransactionalEmailResult } from "./emailDelivery";
 import { JobRunStoreUnavailableError } from "./jobRunStore";
-import { emailStepsEnabled } from "./referrerReviewEmail";
+import { emailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
 import type { JobRunContext, JobRunOutput } from "./scheduledJobRunner";
 

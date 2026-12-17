@@ -11,14 +11,6 @@ export type ReferrerReviewEmailInput = {
 
 export type ReferrerReviewEmailDependencies = { fetchImpl?: typeof fetch };
 
-/**
- * FIRSTVISIT-seeker-email-steps (packet §2.4): one switch starts all three step emails off.
- * Only the exact value "true" enables the referred email, the DM digest and the review summary.
- */
-export function emailStepsEnabled(env: NodeJS.ProcessEnv = process.env): boolean {
-  return env.FIRSTVISIT_EMAIL_STEPS_ENABLED === "true";
-}
-
 
 export function createReferrerReviewEmailSender(dependencies: ReferrerReviewEmailDependencies = {}) {
   const sendTransactionalEmail = createTransactionalEmailSender(dependencies);

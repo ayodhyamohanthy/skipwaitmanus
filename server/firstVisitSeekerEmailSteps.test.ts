@@ -5,8 +5,7 @@ import request from "supertest";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { referrerReviewAskSummarySchema } from "../shared/referrerAskView";
 import { registerPrivateReferralRoutes } from "./privateReferralRoutes";
-import { buildReferrerReviewAskSummary } from "./referrerAskView";
-import { emailStepsEnabled } from "./referrerReviewEmail";
+import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
 
 type Mail = { to: string; subject: string; html: string };
 const identities = new Map([
