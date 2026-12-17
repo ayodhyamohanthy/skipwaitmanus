@@ -1,6 +1,6 @@
-# Packet WARM-sources: college and past-employer matches beside LinkedIn connections, on-device (D-553, D-554)
+# Packet WARM-sources: college and past-employer matches beside LinkedIn connections, on-device (D-553, D-557)
 
-> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-019, D-087, D-090, D-414, D-426, D-453, D-475, D-477, D-497, D-547, D-553, D-554) first. Builds dark behind `WARM_SOURCES_ENABLED = false`; `WARM-sources-release` flips it on after its own proof.
+> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md` and `docs/DECISIONS.md` (D-019, D-087, D-090, D-414, D-426, D-453, D-475, D-477, D-497, D-547, D-553, D-557) first. Builds dark behind `WARM_SOURCES_ENABLED = false`; `WARM-sources-release` flips it on after its own proof.
 
 ## 1. Human moment & 10/10 precheck (D-437, D-442, D-454)
 
@@ -89,4 +89,4 @@ Stop and `--report blocked "WARM-sources: ..."` if a rule conflict appears (pric
 
 ## Status
 
-- Packet written for `WARM-sources` (architect, 2026-12-18, branch `agent/architect/warm-sources`): build row `WARM-sources` set to `todo` with this packet and `syncedTo: D-554`; retained release row `WARM-sources-release` added (`WARM_SOURCES_ENABLED = false` until its proof). No runtime code changed.
+- Packet written for `WARM-sources` (architect, 2026-12-18, branch `agent/architect/warm-sources`): build row `WARM-sources` set to `todo` with this packet and `syncedTo: D-557`; retained release row `WARM-sources-release` added (`WARM_SOURCES_ENABLED = false` until its proof). No runtime code changed.
