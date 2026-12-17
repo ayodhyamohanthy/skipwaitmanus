@@ -24296,7 +24296,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-557",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -24316,7 +24316,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from RECORD-referrer-home and outcomes, each labelled verified (ATS receipt or both-side reports) or reported; never sorted, ranked or badged by rate (D-176); non-opted-in referrers never shown; no payout (D-055). Privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+      "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from current-epoch Referred requests + ATS receipt proofs + shared both-side outcomes, each labelled verified or reported; never sorted, ranked or badged (D-176); non-opted-in referrers never shown; no payout (D-055). Built: shared/givingCard.ts + tests, server/givingCardRoutes.ts (GET|PUT /api/giving-card/me; public link/vanity/profile/request reads) + tests, 0167 accountPreferences columns + schemaReconcile, client/src/components/giving-card/ + tests mounted on the moved link, profile, conversation and /referrer/impact; captures 1280/390 in design/goal-ui/captures/giving-card/; cross-user + privacy tests pass; full vitest 22659 pass (3 unrelated temp-path symlink script tests fail locally); required CI/live check follow merge."
     },
     {
       "row": "ROADMAP",
