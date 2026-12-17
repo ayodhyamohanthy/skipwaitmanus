@@ -2865,18 +2865,16 @@ type PreparedCompanyReferralRequest = {
 };
 
 /** Reads shared by the public wrapper (pool handle) and the OPEN acceptance seam (caller's transaction). */
-async function prepareCompanyReferralRequest(db: any, userId: number, input: CreateCompanyReferralInput): Promise<PreparedCompanyReferralRequest> {
-  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
-  if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
-  const context = await resolveAskJobContext(db, input);
+async function prepareCompanyReferralRequest(
+  db: any, userId: number, input: CreateCompanyReferralInput,
+  providedContext?: Awaited<ReturnType<typeof resolveAskJobContext>>,
+): Promise<PreparedCompanyReferralRequest> {
+  const context = providedContext ?? await resolveAskJobContext(db, input);
   const companyDomain = context.companyDomain;
   const targetRoleUrl = context.targetRoleUrl;
   const jobRow = context.jobRow;
   const level = context.level;
   const fingerprint = companyReferralFingerprint(input, companyDomain);
-  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a request never reaches the requester's own employer. Checked
-  // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
-  await assertNotOwnEmployer(drizzleOwnEmployerStore(db), { userId, companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
   if (input.directReferrerId !== undefined && (input.opportunityId || input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   if (input.opportunityId && (input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   if (input.fastTrackCode && (input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
@@ -2893,7 +2891,6 @@ async function prepareCompanyReferralRequest(db: any, userId: number, input: Cre
       .where(and(eq(referralRequests.jobSeekerId, userId), eq(referralRequests.idempotencyKey, input.idempotencyKey))).limit(1);
     referralRoleTitle = knownRequest.length ? null : await resolveReferralRoleTitle({ targetRoleUrl, companyDomain }, resolveEmployerDomainFromTargetUrl);
   }
-  if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
   return { companyDomain, jobRow, level, fingerprint, fastTrackLink, referralRoleTitle };
 }
 
@@ -2902,15 +2899,27 @@ async function prepareCompanyReferralRequest(db: any, userId: number, input: Cre
  * request, debit, interest linkage and events commit or roll back together.
  */
 export async function createCompanyReferralRequestInTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput) {
+  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
+  if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
   const prepared = await prepareCompanyReferralRequest(tx, userId, input);
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): checked before any wallet read, lock or write.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(tx), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
   return runCompanyReferralRequestTx(tx, userId, input, prepared);
 }
 
 export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
+  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
+  if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
   const db = (input.catalogJobId || input.opportunityId) ? await getDb() : undefined;
+  const context = await resolveAskJobContext(db, input);
   const realDb = db ?? (await getDb());
   if (!realDb) throw new Error("Database unavailable");
-  const prepared = await prepareCompanyReferralRequest(realDb, userId, input);
+  const prepared = await prepareCompanyReferralRequest(realDb, userId, input, context);
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a request never reaches the requester's own employer. Checked
+  // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
   return realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared));
 }
 
