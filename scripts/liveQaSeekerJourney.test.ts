@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { ACCOUNTS } from "./live-qa-signed-in.mjs";
 import { UI_STEPS, VIEWPORTS, allowCreate, allowMutation, canonicalTarget, cleanupOwned, completenessProblems, displayedQuoteProblems, freeQuote, ownedRequests, quotedDebitProblems, stepResult } from "./liveQaSeekerJourney.mjs";
-import { runSeekerJourney } from "./live-qa-seeker-journey.mjs";
+import { runSeekerJourney, shouldRetryJourney } from "./live-qa-seeker-journey.mjs";
 
 const note = "QA-seeker-fixed: synthetic run-owned request";
 const cost = { units: 1, band: "early", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] };
@@ -166,5 +166,79 @@ describe("complete evidence and secret confinement", () => {
       { audience: "seeker", status: 200, identityVerified: false, failureCode: "identity_unverified" },
     ]);
     expect(JSON.stringify(result.summary)).not.toContain("not-the-demo-identity@example.test");
+  });
+});
+
+// Refs #2888: a deploy can land while the manual seeker journey is in flight. Retry the whole journey on one stable
+// release instead of filing a per-run "/release#identity" bug when the web/API identity changes between start and end.
+describe("release stability retry (Refs #2888)", () => {
+  const r = (api: string, web: string) => ({ api: api.repeat(40), web: web.repeat(40) });
+  function releases(list: { api: string; web: string }[]) {
+    let index = 0;
+    return async (url: string) => {
+      const release = list[Math.min(index, list.length - 1)];
+      if (url.endsWith("/api/health/ready")) return JSON.stringify({ ok: true, state: "ready", commitSha: release.api });
+      index += 1;
+      return `<meta name="git-commit" content="${release.web}">`;
+    };
+  }
+  function rejectingJourney() {
+    let launches = 0;
+    const context = { request: { post: vi.fn().mockResolvedValue({ status: () => 401 }) }, close: vi.fn().mockResolvedValue(undefined) };
+    const browser = { newContext: vi.fn().mockResolvedValue(context), close: vi.fn().mockResolvedValue(undefined) };
+    return { launch: vi.fn(async () => { launches += 1; return browser; }), launches: () => launches };
+  }
+  async function runWith(list: { api: string; web: string }[]) {
+    vi.stubEnv("GITHUB_ACTIONS", "true");
+    vi.stubEnv("GITHUB_EVENT_NAME", "workflow_dispatch");
+    const fake = rejectingJourney();
+    const result = await runSeekerJourney({
+      passwords: { seeker: "seeker-secret-canary", referrer: "referrer-secret-canary" },
+      launch: fake.launch, fetchText: releases(list), makeDir: async () => {}, persist: async () => {},
+    });
+    return { result, launches: fake.launches() };
+  }
+
+  it("retries the journey when the live web release changes mid-run", async () => {
+    const oldRelease = r("a", "b"), newRelease = r("a", "c");
+    const { result, launches } = await runWith([oldRelease, newRelease, newRelease]);
+    expect(launches).toBe(2);
+    expect(result.summary.release).toEqual(newRelease);
+    expect(result.summary.stableRelease).toBe(true);
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release#identity")).toBe(false);
+  });
+
+  it("retries the journey when the live API release changes mid-run", async () => {
+    const oldRelease = r("a", "b"), newRelease = r("c", "b");
+    const { result, launches } = await runWith([oldRelease, newRelease, newRelease]);
+    expect(launches).toBe(2);
+    expect(result.summary.release).toEqual(newRelease);
+    expect(result.summary.stableRelease).toBe(true);
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release#identity")).toBe(false);
+  });
+
+  it("keeps the /release#identity failure after bounded retries when every attempt sees a release change", async () => {
+    const { result, launches } = await runWith([r("a", "1"), r("b", "2"), r("c", "3"), r("d", "4"), r("e", "5"), r("f", "6")]);
+    expect(launches).toBe(3);
+    expect(result.summary.stableRelease).toBe(false);
+    expect(result.summary.roles[0].routes.some((entry: { route: string; fails: string[] }) =>
+      entry.route === "/release#identity" && entry.fails.includes("Ready API/web releases were not stable throughout the run"))).toBe(true);
+  });
+
+  it("does not retry when the release stayed stable", async () => {
+    const { result, launches } = await runWith([r("a", "b")]);
+    expect(launches).toBe(1);
+    expect(result.summary.stableRelease).toBe(true);
+    expect(result.summary.roles[0].routes.some((entry: { route: string }) => entry.route === "/release#identity")).toBe(false);
+  });
+
+  it("retries only when the release changed, the attempt cleaned up and attempts remain", () => {
+    const start = r("a", "b");
+    expect(shouldRetryJourney({ start, after: r("a", "c"), cleanup: null, attempt: 1 })).toBe(true);
+    expect(shouldRetryJourney({ start, after: r("c", "b"), cleanup: { ok: true }, attempt: 1 })).toBe(true);
+    expect(shouldRetryJourney({ start, after: start, cleanup: null, attempt: 1 })).toBe(false);
+    expect(shouldRetryJourney({ start, after: r("a", "c"), cleanup: { ok: false }, attempt: 1 })).toBe(false);
+    expect(shouldRetryJourney({ start, after: r("a", "c"), cleanup: null, attempt: 3 })).toBe(false);
+    expect(shouldRetryJourney({ start: { api: null, web: null }, after: r("a", "c"), cleanup: null, attempt: 1 })).toBe(false);
   });
 });

@@ -134,6 +134,9 @@ const jobLevelLabel = (level: number): string | null =>
 export function AskDrawer(props: AskDrawerProps) {
   const { company, sent } = props;
   const isPostSelected = Boolean(props.isPostSelected || props.postSelection?.opportunityId);
+  // FIRSTVISIT-drafts-keep (§2.26): the phone sheet gives the form room by collapsing the long refund
+  // paragraph into one line and a link to the refund policy; desktop keeps the full paragraph.
+  const isRefundDetail = props.cost.detail.startsWith("The charge is refunded");
   const linkId = useId();
   const resumeId = useId();
   const reasonsRef = useRef<HTMLFieldSetElement>(null);
@@ -166,7 +169,15 @@ export function AskDrawer(props: AskDrawerProps) {
     <>
       {/* Polite live line: a screen reader hears the price arrive, or that it could not be priced (BUG-2030). */}
       <p data-testid="goal-ask-cost" aria-live="polite" className="text-g-label text-g-ink">{props.cost.line}</p>
-      <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>
+      {isRefundDetail ? (
+        <>
+          <p className="hidden text-pretty text-g-meta text-g-ink-2 gdesk:block">{props.cost.detail}</p>
+          <p data-testid="goal-refund-collapsed" className="flex min-w-0 items-center gap-1.5 text-g-meta text-g-ink-2 gdesk:hidden">
+            <span className="min-w-0 truncate">Refunded if you withdraw before pickup; after pickup it stays charged.</span>
+            <Link href="/refunds" className="shrink-0 whitespace-nowrap text-g-ink underline decoration-g-control-edge underline-offset-[3px]">Refund policy</Link>
+          </p>
+        </>
+      ) : <p className="text-pretty text-g-meta text-g-ink-2">{props.cost.detail}</p>}
       <AskCostRetryButton retry={props.costRetry} className="mt-1" />
       {/* D-438 (switch off): optional answer-time context after the cost; it never gates Send. */}
       <CompanyResponseTime variant="composer" companySlug={company?.slug ?? null} companyName={company?.name ?? null} />
