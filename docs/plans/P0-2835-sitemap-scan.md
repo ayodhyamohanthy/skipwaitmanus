@@ -98,4 +98,4 @@ keeps both changes (D-314). Never take over its holder.
   verified" incidents (#2835, #2892, #2896, #2925) close; link that run in the pull request and the report.
 
 ## Status
-- P0-2835-sitemap-scan: todo
+- P0-2835-sitemap-scan: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6 — 2026-12-17 — branch agent/queue/p0-2835-sitemap-scan
