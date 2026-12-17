@@ -21,6 +21,8 @@ QA-device-cloud: GPT-6.3 Astra · a1f2 (2026-12-13), takeover after `fe20e45a5` 
 
 QA-test-inbox: done — b28c48216 — Hy4 flash Free · f740 — 2026-12-15 — branch agent/queue/qa-test-inbox. Evidence — §4.2: red-first import failure before the module; 24/24 inbox contract tests pass, 126/126 across five workflow suites; pnpm check 0, token audit OK, migration lint OK, deploy triggers OK, pnpm build 0; full vitest 18469 pass with 5–7 unrelated macOS /private/var path and parallel-load flakes (no failure in owned files). No TESTMAIL secrets locally: the live inbox run is unverified; the owner adds TESTMAIL_API_KEY/TESTMAIL_NAMESPACE and dispatches mode=inbox. No spend, no body or link in logs.
 
+QA-final-safety: done — 6756fd85e — deepseek-v4.1-flash · 09c7 — 2026-12-16 — branch agent/queue/qa-final-safety. Built the manual-dispatch `safety` Live QA mode in `.github/workflows/live-qa.yml`, `scripts/live-qa-safety.mjs`, `scripts/liveQaSafety.mjs` and `scripts/liveQaSafety.test.ts` (20 focused tests): QA-marked demo seeker report, two-way demo block/unblock with blocked-referrer notice suppression through a real withdrawn sandbox request, QA-named company suggestion (idempotent at 1280/390), redacted captures. Administrator dismiss/reject requires the optional `REVIEWER_ADMIN_PASSWORD` admin demo (`.env.example`, `server/configContract.test.ts`, `scripts/ciMarkerSkip.test.ts` 11→12) and fails closed without it; the missing production admin QA credential is the separate owner row `QA-admin-demo-access` registered with QA-final-privacy (D-534, PR #2721). D-535 registered `SAFETY-sandbox-admin-exclusion` (Tier 1, failing-test-first) for sandbox reports/suggestions in admin totals and demand votes; the mode reports `sandbox_suggestion_counted_in_demand` once an admin can read the row. Focused 98 tests and `pnpm check` pass; exact-head required CI, a live dispatch and canonical proof remain unverified.
+
 ## 0. Inventory (main `08083a700`, Dec 9 2026)
 
 | Feature | Code state | Switch | Row that finishes it |
@@ -61,6 +63,8 @@ Add a `safety` mode to Live QA:
 - The seeker suggests a company. The administrator rejects the suggestion.
 
 Sandbox reports and suggestions must not count in admin totals or demand numbers (D-393). Exclude them where they do, with a test.
+
+**D-535 build checkpoint (Dec 16 2026):** the manual-dispatch `safety` mode runs as the fixed demo seeker and referrer (`scripts/live-qa-safety.mjs`, pure contracts/gates in `scripts/liveQaSafety.mjs`, 20 focused tests): the seeker files a QA-marked report at `/report`, both demo accounts block and unblock each other (API plus `/settings` captures at 1280/390), while blocked a real sandbox request makes no notice and appears in no inbox for the blocked referrer (P0-block-delivery), and the seeker suggests a QA-named company through `/suggest-company` (idempotent at both viewports). Administrator dismiss/reject runs only with the optional `REVIEWER_ADMIN_PASSWORD` admin demo and fails closed without it; `QA-admin-demo-access` owns the missing production admin QA credential. Because sandbox suggestions and reports currently count in suggestion demand votes and admin overview totals, D-535 registers `SAFETY-sandbox-admin-exclusion` with the failing-test-first contract in `docs/plans/SAFETY-sandbox-admin-exclusion.md`; the safety mode reports `sandbox_suggestion_counted_in_demand` once an administrator can read the row.
 
 ### 2.3 `QA-final-employer` (Tier 2)
 Add an `employer` mode to Live QA:
