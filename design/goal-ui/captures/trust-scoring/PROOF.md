@@ -10,7 +10,7 @@ Run against the built server (`pnpm build`) on the local MySQL E2E database with
 PATH="$HOME/.local/node22/bin:$PATH" node design/goal-ui/captures/trust-scoring/capture.mjs
 ```
 
-The script visits each page signed in as the right seeded persona at 1280x900, 390x844 and 320x568, waits for the private card where it is mounted, runs axe with WCAG 2 A/AA + 2.1/2.2 tags, checks horizontal overflow, page errors and referrer-surface PII tokens, and saves a full-page PNG. Machine results are in `capture-results.json`.
+The script visits each page signed in as the right seeded persona at 1280x900, 390x844 and 320x568, waits for the private card ("Your private referral score") where it is mounted, runs axe with WCAG 2 A/AA + 2.1/2.2 tags, checks horizontal overflow, page errors and referrer-surface PII tokens, and saves a full-page PNG. Machine results are in `capture-results.json`.
 
 | Page | Persona | 1280 | 390 | 320 | Card |
 |---|---|---|---|---|---|

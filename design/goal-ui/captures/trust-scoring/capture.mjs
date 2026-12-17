@@ -50,7 +50,7 @@ try {
       await page.waitForLoadState("networkidle", { timeout: 15_000 }).catch(() => undefined);
       await page.evaluate(() => document.fonts.ready);
       if (entry.card) {
-        const card = page.getByRole("heading", { name: "Your private referral record", exact: true });
+        const card = page.getByRole("heading", { name: "Your private referral score", exact: true });
         await card.waitFor({ state: "visible", timeout: 15_000 });
       }
       const bodyText = await page.locator("body").innerText();
