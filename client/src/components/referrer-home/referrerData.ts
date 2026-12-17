@@ -41,6 +41,7 @@ const inboxRowSchema = z.object({
   coverageVisibleAt: timestamp.nullish(),
   jobTitle: z.string().nullish(),
   askStrength: z.enum(["strong", "good", "basic"]).nullish().catch(null),
+  differentField: z.boolean().nullish().catch(null),
   // D-089 §4.7: sent to this referrer alone and not yet acted on; absent while REQUEST_INBOX_LINK_ENABLED is off.
   askedYouDirectly: inboxDirectFlagSchema.shape.askedYouDirectly.optional().catch(undefined),
 });
