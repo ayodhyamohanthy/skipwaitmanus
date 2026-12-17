@@ -137,7 +137,7 @@ describe("Ask composer page (goal, W2)", () => {
     expect(screen.getAllByText(/\/ 140|\/140/).length).toBe(3);
     await waitFor(() => expect(screen.getByTestId("goal-ask-cost").textContent).toBe("Uses 1 from your balance when a verified employee can see it"));
     expect(screen.getByText(/The charge is refunded if you withdraw before anyone picks it up/)).toBeTruthy();
-    expect(screen.getByText(/Once picked up, it stays charged, even if they pass\./)).toBeTruthy();
+    expect(screen.getByText(/Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time/)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Send referral request" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Save draft" })).toBeTruthy();
     // No kit composer survives: no strength meter, no function eyebrow, no panels.

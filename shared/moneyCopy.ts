@@ -135,9 +135,10 @@ export function askCostLine(input: { open: boolean | null; balance: number | nul
       blockedReason: null,
     };
   }
-  // D-174: with the clocks off the only way the charge comes back is a withdrawal before pickup.
+  // D-174: with the clocks off the only way the charge comes back is a withdrawal before pickup,
+  // or after an accepted employee steps back or misses the Referred deadline (D-038/D-066, D-411).
   const detail = ASK_NO_EXPIRY_ENABLED
-    ? `The charge is refunded if you withdraw before anyone picks it up, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass.`
+    ? `The charge is refunded if you withdraw before anyone picks it up, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass — unless they step back or don’t confirm the referral in time, when it reopens to other verified employees and you can withdraw it for a refund.`
     : `The charge is refunded if you withdraw before anyone picks it up, or if nobody picks it up within ${ASK_TTL_DAYS} days, ${CREDIT_ENDED_CAVEAT}. Once picked up, it stays charged, even if they pass.`;
   if (input.open === null) return { line: `Uses ${cost} from your balance when a verified employee can see it`, detail, blockedReason: null };
   if (input.balance === null) return { line: `Uses ${cost} from your balance`, detail, blockedReason: null };
