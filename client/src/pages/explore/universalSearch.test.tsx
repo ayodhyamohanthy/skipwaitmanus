@@ -351,7 +351,8 @@ describe("Explore resolved-company reach actions", () => {
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    const field = screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement;
+    // BUG #2661: the ask drawer now loads lazily on first company open, so wait for the composer field.
+    const field = (await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement;
     expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
