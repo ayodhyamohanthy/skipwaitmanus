@@ -31,7 +31,18 @@ async function releaseOf(fetchText) {
   } catch { /* Missing release identity fails closed before sign-in. */ }
   return { api: null, web: null };
 }
-export async function runSeekerJourney({ passwords = {}, launch, fetchText, outDir = "live-qa/seeker-journey", persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} } = {}) {
+/** Refs #2888: a deploy can land while the manual journey is in flight; rerun the whole journey on one stable release. */
+export const JOURNEY_RELEASE_ATTEMPTS = 3;
+export function releaseStable(start, after) {
+  return Boolean(start?.api && start?.web && after?.api === start.api && after?.web === start.web);
+}
+/** Retry only when the release changed, the attempt cleaned up and attempts remain; never stack an unclean teardown. */
+export function shouldRetryJourney({ start, after, cleanup, attempt } = {}) {
+  if (!start?.api || !start?.web || releaseStable(start, after)) return false;
+  if (cleanup && cleanup.ok !== true) return false;
+  return Number.isSafeInteger(attempt) && attempt < JOURNEY_RELEASE_ATTEMPTS;
+}
+async function measureSeekerJourney({ passwords = {}, launch, fetchText, outDir = "live-qa/seeker-journey", persist = writeFile, makeDir = mkdir } = {}) {
   const redact = redactor(Object.values(passwords));
   const role = { role: "seeker-journey", signIn: { ok: false, status: null, attempts: [] }, routes: [] };
   const summary = { origin: ORIGIN, mode: "seeker-journey", release: { api: null, web: null }, stableRelease: false, roles: [role], network: [], cleanup: null, failureCode: null, certification: "Attempted UI proof only; no received-referral or hired outcome is asserted." };
@@ -280,8 +291,18 @@ export async function runSeekerJourney({ passwords = {}, launch, fetchText, outD
     for (const context of contexts) await context.close().catch(() => {});
     await browser?.close().catch(() => {});
   }
-  const after = await releaseOf(fetchText);
-  summary.stableRelease = Boolean(summary.release.api && summary.release.web && after.api === summary.release.api && after.web === summary.release.web);
+  return summary;
+}
+export async function runSeekerJourney({ passwords = {}, launch, fetchText, outDir = "live-qa/seeker-journey", persist = writeFile, makeDir = mkdir, appendSummary = async () => {}, setOutput = async () => {} } = {}) {
+  const redact = redactor(Object.values(passwords));
+  let summary;
+  for (let attempt = 1; attempt <= JOURNEY_RELEASE_ATTEMPTS; attempt += 1) {
+    summary = await measureSeekerJourney({ passwords, launch, fetchText, outDir, persist, makeDir });
+    const after = await releaseOf(fetchText);
+    summary.stableRelease = releaseStable(summary.release, after);
+    if (!shouldRetryJourney({ start: summary.release, after, cleanup: summary.cleanup, attempt })) break;
+  }
+  const role = summary.roles[0];
   role.complete = VIEWPORTS.every(({ width }) => UI_STEPS.every(step => role.routes.some(entry => entry.step === step && entry.width === width && entry.captures.length && entry.snapshots.length)));
   if (summary.cleanup?.ok !== true) role.routes.push({ route: "/teardown#cleanup", width: 0, captures: [], snapshots: [], fails: summary.cleanup?.fails?.length ? summary.cleanup.fails : ["Run-owned cleanup was not proved"] });
   if (!summary.stableRelease) role.routes.push({ route: "/release#identity", width: 0, captures: [], snapshots: [], fails: ["Ready API/web releases were not stable throughout the run"] });
