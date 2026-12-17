@@ -21,6 +21,13 @@ const wireUserSchema = z.object({
 }));
 const proofSchema = z.object({ subject: subjectSchema, email: emailSchema, emailAuthoritative: z.boolean() });
 const messageSchema = z.object({ message: z.string().min(1).max(4096) });
+// Issue #2914: WorkOS's 404 body carries `code` and `entity_id` beside `message`; any other field is still refused.
+const notFoundSchema = messageSchema.extend({
+  code: z.string().min(1).max(128).optional(), entity_id: z.string().min(1).max(255).optional(),
+}).strict();
+const identitiesSchema = z.array(z.object({
+  idp_id: z.string().min(1).max(255), type: z.string().min(1).max(64), provider: z.string().min(1).max(64),
+})).max(32);
 const listSchema = z.object({
   object: z.literal("list"), data: z.array(wireUserSchema).max(2),
   list_metadata: z.object({ before: z.string().nullable(), after: z.string().nullable() }),
@@ -33,6 +40,8 @@ export type GoogleOneTapIdentityBinding = {
   readonly reservedExternalId: string;
 };
 export type GoogleOneTapWorkosClient = {
+  /** Issue #2914: WorkOS has no lookup by provider subject; candidates come from the proven email, binding only by exact GoogleOAuth idp_id. */
+  getUserByGoogleSubject(subject: string, email: string): Promise<GoogleOneTapWorkosUser | null>;
   getUserByExternalId(externalId: string): Promise<GoogleOneTapWorkosUser | null>;
   listUsers(input: { readonly email: string; readonly limit: 2 }): Promise<readonly GoogleOneTapWorkosUser[]>;
   createUser(input: { readonly email: string; readonly emailVerified: true; readonly externalId: string }): Promise<
@@ -61,34 +70,39 @@ export function createGoogleOneTapIdentityResolver({ client }: { readonly client
           }
           return { ...user, emailVerified: true as const };
         };
-        const binding = (user: GoogleOneTapWorkosUser) => ({
-          user: checked(user), googleSubject: verified.subject, reservedExternalId,
-        });
-        // 1. The durable exact binding written by an earlier One Tap sign-in. (WorkOS has no
-        // user-management lookup by OAuth subject; external_id is the supported exact lookup.)
-        const boundValue = await client.getUserByExternalId(reservedExternalId);
-        if (boundValue !== null) {
-          const bound = userSchema.parse(boundValue);
-          if (bound.externalId !== reservedExternalId) throw new GoogleOneTapIdentityError("identity_conflict");
-          return binding(bound);
-        }
-        // 2. An existing WorkOS account with this proved, verified mailbox signs in as itself.
+        const exact = async () => {
+          const nativeValue = await client.getUserByGoogleSubject(verified.subject, verified.email);
+          const native = nativeValue === null ? null : userSchema.parse(nativeValue);
+          const externalValue = await client.getUserByExternalId(reservedExternalId);
+          const external = externalValue === null ? null : userSchema.parse(externalValue);
+          if ((native && external && native.id !== external.id)
+            || (native?.externalId?.startsWith(namespace) && native.externalId !== reservedExternalId)
+            || (external && external.externalId !== reservedExternalId)
+            || (native && external && native.externalId !== external.externalId)) {
+            throw new GoogleOneTapIdentityError("identity_conflict");
+          }
+          // Both responses must agree on mailbox trust, even when the ID agrees.
+          if (external) checked(external);
+          return { native, external };
+        };
+        const initial = await exact();
+        const matched = initial.native ?? initial.external;
+        if (matched) return { user: checked(matched), googleSubject: verified.subject, reservedExternalId };
         const existing = z.array(userSchema).max(2).parse(await client.listUsers({ email: verified.email, limit: 2 }));
-        if (existing.length === 1) {
-          const [only] = existing;
-          if (only) return binding(only);
-        }
-        if (existing.length > 0) throw new GoogleOneTapIdentityError("link_required");
-        // 3. A new mailbox becomes a new WorkOS account with the reserved exact binding.
+        if (existing.length) throw new GoogleOneTapIdentityError("link_required");
         const creation = z.discriminatedUnion("status", [
           z.object({ status: z.literal("created"), user: userSchema }), z.object({ status: z.literal("conflict") }),
         ]).parse(await client.createUser({ email: verified.email, emailVerified: true, externalId: reservedExternalId }));
         if (creation.status === "created") {
           if (creation.user.externalId !== reservedExternalId) throw new GoogleOneTapIdentityError("identity_conflict");
-          return binding(creation.user);
+          checked(creation.user);
         }
-        // A create conflict is an existing-account conflict: continue with Google sign-in.
-        throw new GoogleOneTapIdentityError("link_required");
+        // A conflict is not an email match: recover only a durable exact reserved binding.
+        const after = await exact();
+        if (!after.external || (creation.status === "created" && after.external.id !== creation.user.id)) {
+          throw new GoogleOneTapIdentityError("identity_conflict");
+        }
+        return { user: checked(after.native ?? after.external), googleSubject: verified.subject, reservedExternalId };
       } catch (error) {
         if (error instanceof GoogleOneTapIdentityError) throw error;
         // Do not retain Zod/provider messages, causes, tokens, names or addresses.
@@ -158,7 +172,7 @@ export function createGoogleOneTapWorkosClient(config: { readonly apiKey: string
           return { status: "found", value: schema.parse(JSON.parse(text)) };
         }
         if (response.status === 404 && options.absence) {
-          messageSchema.strict().parse(JSON.parse(text));
+          notFoundSchema.parse(JSON.parse(text));
           return { status: "absent" };
         }
         if ((response.status === 409 || response.status === 422) && options.conflict) {
@@ -179,7 +193,32 @@ export function createGoogleOneTapWorkosClient(config: { readonly apiKey: string
     if (result.status === "absent") return null;
     throw new GoogleOneTapIdentityError("provider_unavailable");
   };
+  async function listByEmail(email: string): Promise<readonly GoogleOneTapWorkosUser[]> {
+    const result = await request(`${usersPath}?email=${encodeURIComponent(email)}&limit=2`, listSchema);
+    if (result.status !== "found" || (!result.value.data.length
+      && (result.value.list_metadata.after !== null || result.value.list_metadata.before !== null))) {
+      throw new GoogleOneTapIdentityError("provider_unavailable");
+    }
+    return result.value.data;
+  }
   return {
+    async getUserByGoogleSubject(subject, email) {
+      if (!subjectSchema.safeParse(subject).success || !emailSchema.safeParse(email).success) {
+        throw new GoogleOneTapIdentityError("provider_unavailable");
+      }
+      // Issue #2914: list the (at most two) users with the proven email, then bind only on an exact GoogleOAuth subject.
+      const candidates = await listByEmail(email);
+      let match: GoogleOneTapWorkosUser | null = null;
+      for (const candidate of candidates) {
+        const result = await request(`${usersPath}/${encodeURIComponent(candidate.id)}/identities`, identitiesSchema);
+        if (result.status !== "found") throw new GoogleOneTapIdentityError("provider_unavailable");
+        if (result.value.some(identity => identity.provider === "GoogleOAuth" && identity.idp_id === subject)) {
+          if (match) throw new GoogleOneTapIdentityError("identity_conflict");
+          match = candidate;
+        }
+      }
+      return match;
+    },
     getUserByExternalId: externalId => {
       if (!externalIdSchema.safeParse(externalId).success) throw new GoogleOneTapIdentityError("provider_unavailable");
       return find(`${usersPath}/external_id/${encodeURIComponent(externalId)}`);
@@ -187,12 +226,7 @@ export function createGoogleOneTapWorkosClient(config: { readonly apiKey: string
     async listUsers(input) {
       const parsed = z.object({ email: emailSchema, limit: z.literal(2) }).safeParse(input);
       if (!parsed.success) throw new GoogleOneTapIdentityError("provider_unavailable");
-      const result = await request(`${usersPath}?email=${encodeURIComponent(parsed.data.email)}&limit=2`, listSchema);
-      if (result.status !== "found" || (!result.value.data.length
-        && (result.value.list_metadata.after !== null || result.value.list_metadata.before !== null))) {
-        throw new GoogleOneTapIdentityError("provider_unavailable");
-      }
-      return result.value.data;
+      return listByEmail(parsed.data.email);
     },
     async createUser(input) {
       const parsed = z.object({ email: emailSchema, emailVerified: z.literal(true), externalId: externalIdSchema }).safeParse(input);
