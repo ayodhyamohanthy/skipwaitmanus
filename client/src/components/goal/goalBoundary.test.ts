@@ -109,6 +109,9 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
+// moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
+MOVED_SURFACES.add("components/ask/AskContactFields.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

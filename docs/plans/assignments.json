@@ -3808,7 +3808,10 @@
         "client/src/pages/explore/ExploreAskDrawer.tsx",
         "client/src/pages/explore/CompanyAskDrawer.tsx",
         "client/src/pages/explore/packetContact.test.tsx",
-        "e2e/packet-contact-migration.e2e.ts"
+        "e2e/packet-contact-migration.e2e.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "server/askNoteProjection.test.ts"
       ],
       "note": "Packet §2.8. Pairs with REFER-packet; D-019(e)."
     },
