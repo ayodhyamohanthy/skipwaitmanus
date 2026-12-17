@@ -38,6 +38,17 @@ describe("SignIn", () => {
     expect(assign).not.toHaveBeenCalled();
   });
 
+  // D-408 (2): with the referrer passkey switch off, Give a referral shows no passkey option
+  // beside the work-email code; personal email, social and password stay absent.
+  it("Give a referral shows no passkey option while the referrer passkey switch is off", () => {
+    render(<SignIn />);
+    fireEvent.click(screen.getByRole("button", { name: /Give a referral/ }));
+    expect(screen.queryByRole("button", { name: /Use a passkey/ })).toBeNull();
+    expect(screen.queryByRole("button", { name: /passkey/i })).toBeNull();
+    expect(screen.queryByLabelText("Password")).toBeNull();
+    expect(screen.getByLabelText("Company email")).toBeTruthy();
+  });
+
   it("keeps Terms and Privacy Policy reachable with persistent underlines and hover decoration", () => {
     render(<SignIn />);
     for (const [name, href] of [["Terms", "/terms"], ["Privacy Policy", "/privacy"]]) {

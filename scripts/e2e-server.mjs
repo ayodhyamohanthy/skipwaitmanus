@@ -101,7 +101,7 @@ export const DEPLOY_OWNED_TABLES = Object.freeze([
   "boardDiscoveryCursors", "boardDiscoveryCandidates", "boardDiscoverySources", "boardDiscoveryMonths", // 0137_board_discovery.sql
   "reasonsCoachReceipts", "reasonsCoachUserDays", "reasonsCoachControl", "reasonsCoachGlobalDays", "reasonsCoachFundingPools", // 0138_reasons_coach_budget.sql
   "webPushDeliveries", "webPushEvents", "webPushSubscriptions", "webPushRecipients", // 0143_browser_push.sql
-  "referralOutcomeReports", // 0145_referral_outcomes.sql (OUTCOME-storage declared it in schema.ts; drizzle push cannot match its exact guarded DDL)
+  "referralOutcomeReports", // 0145_referral_outcomes.sql
 ]);
 
 async function dropDeployOwnedTables(db) {
