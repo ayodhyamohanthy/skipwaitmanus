@@ -12,6 +12,7 @@ import { fetchJobById, fetchJobsResultsPage, JOBS_RESULTS_LOAD_ERROR, prepareJob
 import { useJobsResultsNavigation } from "./useJobsResultsNavigation";
 import { applySeo } from "@/lib/seo";
 import { useReachTelemetry } from "@/pages/explore/reachTelemetry";
+import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocationState } from "@/lib/useLocationDefault";
 import { SaveSearchAlertButton } from "../explore/SaveSearchAlertButton";
@@ -104,6 +105,7 @@ export default function JobsResultsPage() {
         <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">Compare jobs and referral options.</p>
       </header>
+      <BestBets />
       <JobsResultsFilters filters={nav.filters} facets={first?.facets} desktop={desktop} onChange={changeFilters} onPaste={paste} />
       {defaulted && nav.filters.location === defaulted ? <p data-testid="jobs-location-default" className="mt-3 text-g-meta text-g-ink-2">
         Showing jobs in {defaulted}, {preferredSource === "network" ? "from your internet connection's country" : "your saved location"}.{" "}
