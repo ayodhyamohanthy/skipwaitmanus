@@ -334,7 +334,9 @@ for (const width of [1280, 390]) {
     await expect(page).toHaveTitle(new RegExp(`^How to get a referral at ${names.worldwide}`));
     await expect(page.locator('link[rel="canonical"]')).toHaveAttribute("href", `https://skipwait.me/companies/${domains.worldwide}`);
     await expect(page.getByRole("heading", { name: worldwideTitle, exact: true })).toBeVisible();
-    await expect(page.getByRole("link", { name: `Apply on the careers site for ${worldwideTitle}` })).toHaveAttribute("href", worldwideJobUrl);
+    // D-561 (#3031): the job title is the link to the original posting; no separate per-job careers-site link.
+    await expect(page.getByRole("link", { name: worldwideTitle, exact: true })).toHaveAttribute("href", worldwideJobUrl);
+    await expect(page.getByRole("link", { name: /careers site for/ })).toHaveCount(0);
     await capture(page, info, "worldwide-door", width);
     await page.getByRole("button", { name: `Request a referral for ${worldwideTitle}` }).click();
     await expect(page).toHaveURL(/\/ask/);

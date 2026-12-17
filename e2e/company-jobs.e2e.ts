@@ -118,7 +118,8 @@ for (const width of [1280, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`company-jobs-locked-${width}.png`), fullPage: true });
     await drawer.getByRole("button", { name: "Close" }).click();
     await expect(drawer).toHaveCount(0);
-    await expect(section.getByRole("link", { name: "View posting for Senior Platform Engineer" })).toHaveAttribute("href", CATALOG.jobs[0].applyUrl);
+    // D-561 (#3031): the row's title is the link to the original posting.
+    await expect(section.getByRole("link", { name: "Senior Platform Engineer", exact: true })).toHaveAttribute("href", CATALOG.jobs[0].applyUrl);
     await expect(page.getByText("Employee-shared software role", { exact: true })).toBeVisible();
     expect(await page.getByText("Employee-shared software role", { exact: true }).evaluate((element, selector) => {
       const list = document.querySelector(selector);

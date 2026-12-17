@@ -18,7 +18,8 @@ function writeUrl(search: string, replace = false) {
 }
 
 export function focusJobResult(id: number) {
-  document.getElementById(`jobs-result-${id}`)?.closest("button")?.focus({ preventScroll: true });
+  // The row's Details button (D-561): the title is the posting link, so focus returns to the control that opened the panel.
+  document.getElementById(`jobs-result-details-${id}`)?.focus({ preventScroll: true });
 }
 
 /** URL is the single filter/selection source; Query's per-filter cache retains loaded pages. */
