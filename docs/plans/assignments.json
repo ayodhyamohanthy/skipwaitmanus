@@ -18416,9 +18416,11 @@
       "epic": "GROUP",
       "owns": [
         "drizzle/deploy/*_group_email_day_claim.sql",
-        "docs/plans/GROUP-plan-split.md"
+        "e2e/group-email-day-claim-migration.e2e.ts",
+        "docs/plans/GROUP-plan-split.md",
+        "docs/KIT_V4_BUILD_PLAN.md"
       ],
-      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged."
+      "note": "Packet section 4.3 and 6.7; D-522. Migration-first child before GROUP-notifications: allocate the next free migration number against main and open PRs, then add an empty additive table with a unique (recipientKey, utcDay) claim row (UTC day from the application timestamp) so two workers cannot both claim a recipient's one activation email per day, apply-twice and real-MySQL proof, no historical backfill and no runtime code. The recipient key is a canonical person id where one exists, else a normalized-email digest so no address is copied into logs; claim rows retain no token, body or marketing field. Preserve 0128 and all nine tables unchanged. Dec 17 (DeepSeek V4.1 Flash · 8bb8): takeover; 0161_group_email_day_claim.sql allocated against main e843b91fa and all open PRs (renumbered from 0159 after main took 0159 and 0160); owns widened for its real-MySQL proof e2e/group-email-day-claim-migration.e2e.ts and the plan §5 registry entry."
     },
     {
       "id": "GROUP-notifications",
