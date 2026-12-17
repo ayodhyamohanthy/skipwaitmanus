@@ -109,6 +109,8 @@ async function openContext(browser: Browser, width: number, state: State): Promi
       state.sends.push(JSON.parse(request.postData() ?? "{}") as Record<string, unknown>);
       return json(200, CREATED);
     }
+    // D-538: the released first-request sheet asks once; this fixture is already verified/not eligible.
+    if (url.pathname === "/api/account/both-roles-prompt" && method === "GET") return json(200, { show: false });
     if (url.pathname === "/api/companies") return json(200, { companies: [WIPRO], openCount: 1 });
     if (url.pathname === "/api/companies/wipro") return json(200, { company: WIPRO });
     if (url.pathname === "/api/companies/wipro/opportunities") return json(200, { opportunities: [] });
