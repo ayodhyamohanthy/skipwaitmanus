@@ -2,8 +2,6 @@
 // same space its loaded content uses while it waits, so the phone page does not jump:
 // the back link, the company mark (logo tile), the header (functions line + title), the
 // next-step block, the optional facts line and the job list rows.
-import { GoalSkeletonRows } from "@/components/goal";
-
 const BAR = "rounded bg-g-surface-hover";
 
 /** The inner page skeleton, shared by the pre-SEO loading door and the directory SEO wait. */
@@ -30,7 +28,12 @@ export function CompanyPageSkeleton({ rows = 4 }: { rows?: number } = {}) {
       </div>
       <div data-testid="company-loading-jobs" className="mt-6 border-t border-g-hairline pt-4">
         <span aria-hidden="true" className={`block h-7 w-44 ${BAR}`} />
-        <GoalSkeletonRows density="company" count={rows} className="mt-4 px-0" />
+        <div data-testid="goal-skeleton-rows" aria-busy="true" className="mt-4 grid gap-2 px-0">
+          <span className="sr-only">Loading</span>
+          {Array.from({ length: rows }, (_, index) => (
+            <span key={index} aria-hidden="true" className={`block h-[52px] ${BAR}`} />
+          ))}
+        </div>
       </div>
     </div>
   );
