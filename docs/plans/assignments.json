@@ -2131,7 +2131,7 @@
       "tier": 1,
       "lane": "auth-device-referrer",
       "branch": "agent/queue/device-signin-referrer-passkeys-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-495",
       "dependsOn": [
         "DEVICE-SIGNIN-seeker-release"
@@ -20790,8 +20790,6 @@
       "owns": [
         "client/src/components/ask/PitchBuilder.tsx",
         "client/src/components/ask/pitchBuilder.test.tsx",
-        "scripts/e2eServerBase.test.ts",
-        "scripts/e2e-server.mjs",
         "client/src/components/goal/goalBoundary.test.ts",
         "client/src/pages/explore/AskDrawer.tsx",
         "client/src/pages/Ask.tsx",
