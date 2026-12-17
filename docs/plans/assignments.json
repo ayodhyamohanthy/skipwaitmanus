@@ -23553,7 +23553,7 @@
       "tier": 2,
       "lane": "perf-referrer-home-lcp",
       "branch": "agent/queue/perf-referrer-home-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-549",
       "dependsOn": [],
       "owns": [
@@ -23573,7 +23573,7 @@
         "docs/qa/perf-referrer-home-lcp.md",
         "design/goal-ui/captures/perf-referrer-home-lcp/**"
       ],
-      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change.",
+      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode DeepSeek V4.1 Flash · fe0d): paired slow-4G A/B on production build c932fbff9 did not reproduce the 4076 ms sample (shell LCP mean 3045 ms, primary usable mean 3406 ms, 4/4 GREEN; landing control 3590/4031; LCP element h1; 1280/390 content, privacy and actions pass); no runtime code change; dispatched referrer-journey run 50106717521 measured /referrer-home LCP 3660 ms / usable 3666 ms and the QA filer closed #2960; method and numbers in docs/qa/perf-referrer-home-lcp.md.",
       "epic": "ROADMAP"
     }
   ]
