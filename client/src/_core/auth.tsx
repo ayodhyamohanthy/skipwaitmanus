@@ -7,6 +7,7 @@ import { smokeState } from "@/contexts/smokeRuntime";
 import { safeAuthReturnTo, signInPagePath } from "@shared/authReturnTo";
 import { resetSignedInWelcome } from "@/lib/signedInWelcome";
 import { DeviceAutoPrompt } from "@/components/auth/DeviceAutoPrompt";
+import { detachDevicePushOnSignOut } from "@/lib/webPush";
 
 /**
  * WorkOS AuthKit provider exposing the app's auth hook surface.
@@ -120,6 +121,10 @@ function CompatShell({ children, sdkAuth }: { children: React.ReactNode; sdkAuth
       signingOut.current = false;
       throw error;
     }
+    // PUSH-web (D-427/D-435): sign-out/switch-account detaches only this
+    // browser's push bookkeeping and subscription; the server logout already
+    // revoked this session chain's bindings, and other devices stay as they are.
+    await detachDevicePushOnSignOut().catch(() => undefined);
     try { await auth.signOut({ navigate: false }); } catch {}
     setGlobalAccessToken(null);
     try { sessionStorage.removeItem("manus-cookie"); } catch {}
