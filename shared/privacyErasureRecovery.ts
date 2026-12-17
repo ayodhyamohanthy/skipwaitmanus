@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { ERASURE_LOG_PREFIX, ERASURE_STEPS, erasureFailureReasonSchema, erasureLogSchema, erasureStepStateSchema, type ErasureLog } from "./privacyErasure";
+import { ERASURE_LOG_PREFIX, ERASURE_STEPS, erasureCompletionResponseSchema, erasureFailureReasonSchema, erasureLogSchema, erasureStepStateSchema, type ErasureLog } from "./privacyErasure";
 
 // ERASURE_STEPS remains the frozen erasure-v1 wire order, not the v2 execution order.
 export const ERASURE_DELETION_STEPS = [
@@ -192,3 +192,9 @@ export function decodeLegacyErasureRecovery(resolution: string | null): LegacyEr
     return { kind: "legacy", log, requiresReverification: true, noticeMayHaveBeenSent: /^[dn]{6}/.test(log.s) };
   } catch { return { kind: "invalid" }; }
 }
+
+/** The completion response with the optional strict admin recovery view (never scope, envelope or receipts). */
+export const erasureRecoveryCompletionResponseSchema = erasureCompletionResponseSchema.extend({
+  recovery: erasureRecoveryAdminViewSchema.optional(),
+});
+export type ErasureRecoveryAdminView = z.infer<typeof erasureRecoveryAdminViewSchema>;
