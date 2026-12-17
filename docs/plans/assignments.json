@@ -6354,6 +6354,25 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-install-bar-outcomes",
+      "title": "Red main d5799665: install-bar e2e at 320x568 (PR CI built /explore without the typeahead) and the outcome-line test after the SEO door release",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-outcomes.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-outcomes",
+      "branch": "agent/queue/fix-main-d5799665",
+      "status": "todo",
+      "syncedTo": "D-545",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/ci.yml",
+        "e2e/mobile-install-everyone.e2e.ts",
+        "client/src/pages/explore/companyOutcomes.test.tsx"
+      ],
+      "note": "Main CI run 50030177517 (d5799665e) failed e2e (three 320x568 mobile-install-everyone cases, red on every non-docs main run since #2725: pull-request builds leave the company typeahead and its place field off, main and production build it on) and unit shard 3 (nine companyOutcomes cases since #2827, which was tested before #2816 released COMPANY_SEO_ENABLED). Fix on the picker red-main lock branch, PR #2837: the e2e job builds with VITE_COMPANY_TYPEAHEAD=true, the bar captures check the controls at the person scroll, and the outcome suite pins the pre-SEO door as its siblings do. Issue #2823; proof in draft #2832 (run 50028428800). Registered post-hoc because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-test-races was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "MOBILE-install",
       "title": "Install SkipWait on the phone: one-time prompt after the first success (Android beforeinstallprompt, iOS steps), app badge with unread count (Base, D-435 (2))",
       "row": "ROADMAP",
