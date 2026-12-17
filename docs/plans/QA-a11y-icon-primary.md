@@ -50,5 +50,6 @@ still be reported.
 
 ## Status
 
+- in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 782e — 2026-12-17 — branch agent/queue/qa-a11y-icon-primary
 - 17 Dec 2026: registered by CEO review D-543 under D-200 as a docs-only carrier. Script fix,
   tests and live QA closure remain unverified.
