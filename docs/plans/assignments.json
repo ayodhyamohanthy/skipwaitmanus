@@ -4837,7 +4837,7 @@
       "tier": 2,
       "lane": "offer-early-bird-release",
       "branch": "agent/queue/offer-early-bird-release-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [
         "OFFER-claim-button-shell",
