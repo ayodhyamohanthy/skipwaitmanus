@@ -23312,6 +23312,25 @@
         "docs/plans/QA-a11y-icon-primary.md"
       ],
       "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+    },
+    {
+      "row": "TECH-mobile-fill-race",
+      "packet": "docs/plans/TECH-mobile-fill-race.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-mobile-fill-race",
+      "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
+      "tier": 1,
+      "lane": "tech-mobile-fill-race",
+      "branch": "agent/instinct/mobile-fill-race",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-mobile-fill-race.md",
+        "docs/plans/assignments.json",
+        "e2e/mobile-app-shell-release.e2e.ts"
+      ],
+      "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
     }
   ]
 }
