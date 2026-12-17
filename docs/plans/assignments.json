@@ -4229,7 +4229,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-480",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "PROOF-public",
       "title": "Public accept rate, response time, referrals completed and consented stories, each sourced and dated",
@@ -4247,9 +4247,17 @@
         "AGENTS.md",
         "shared/publicProof.ts",
         "server/publicProofRoutes.ts",
-        "client/src/pages/goal/home/"
+        "client/src/pages/goal/home/",
+        "shared/publicProof.test.ts",
+        "server/publicProofRoutes.test.ts",
+        "server/_core/index.ts",
+        "client/src/pages/goal/how-it-works/GoalHowItWorks.tsx",
+        "docs/SYSTEM_MAP.md",
+        "docs/PRD.md",
+        "client/public/llms.txt",
+        "design/goal-ui/captures/public-proof/"
       ],
-      "note": "Packet §2d (5). D-088, D-426 floors."
+      "note": "Packet §2d (5). D-088, D-426 floors. Done 2026-12-18 (new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 9a61): GET /api/public-proof (shared/publicProof.ts, server/publicProofRoutes.ts) serves accept rate and median first answer over the last 90 days, referrals completed, and consented shared company outcome buckets, each with its source and asOf UTC date; floors (3 answered requests, 3 deciding referrers, 3 completed referrals, existing 3-seeker/3-referrer outcome floor) answer insufficient with no number; sandbox/operator/admin/suspended excluded; public, max-age=300; PUBLIC_PROOF_ENABLED=false is the rollback (404, UI hidden). client/src/pages/goal/home/PublicProof.tsx renders four sourced, dated blocks on /how-it-works with loading/error/offline/retry states; the landing fetches nothing (D-508). Proof: 29 focused tests + 39 landing/prerender regressions; full gate check/token audit/migration lint/deploy triggers/build pass; full Vitest 22,378 passed/59 skipped with only the 3 known macOS script flakes (briefContract fixed, passkeyLogin passes alone 120/120). Captures at 1280/390/320 in design/goal-ui/captures/public-proof/PROOF.md. Required CI, landing and live readback follow this PR."
     },
     {
       "row": "ROADMAP",
