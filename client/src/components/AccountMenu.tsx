@@ -9,7 +9,7 @@
 // status hues are audited away outside the goal primitive tree (R3).
 import * as DropdownMenu from "@radix-ui/react-dropdown-menu";
 import * as Popover from "@radix-ui/react-popover";
-import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, UserRound, type LucideIcon } from "lucide-react";
+import { ArrowLeftRight, BarChart3, Bell, Bookmark, BriefcaseBusiness, Building2, FileText, Languages, LogOut, MessageSquare, MessageSquarePlus, Settings, Share2, Sparkles, UserRound, type LucideIcon } from "lucide-react";
 import { useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { useAuth, useUser } from "@/_core/auth";
@@ -17,6 +17,7 @@ import { NotificationBell } from "@/components/NotificationBell";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { accountEmailOf, displayNameOf, roleSwitchFor, signedInRoleOf } from "@/components/goal/SignedInAs";
 import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
+import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
@@ -87,6 +88,18 @@ function ReferrerMenuItems() {
   </>;
 }
 
+/**
+ * SKIPPY-surface (D-539): the seeker assistant entry, shown only when the server says this account
+ * can use Skippy (D-153 zero dead links). Rendered inside the open menu only, so the check runs
+ * when the menu opens (cached per account), not on every page that shows the menu.
+ */
+function SkippyMenuItem() {
+  const [, setLocation] = useLocation();
+  const available = useSkippyAvailable();
+  if (!available) return null;
+  return <MenuItem icon={Sparkles} label="Skippy" onSelect={() => setLocation("/skippy")} />;
+}
+
 export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedbackEnabled?: boolean } = {}) {
   const { isLoaded, isSignedIn, signOut } = useAuth();
   const { user } = useUser();
@@ -145,6 +158,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
                 <MenuItem icon={Bell} label="Notifications" onSelect={() => setLocation("/notifications")} />
                 <MenuItem icon={MessageSquare} label="Direct messages" onSelect={() => setLocation("/messages")} />
                 <MenuItem icon={FileText} label="My requests" onSelect={() => setLocation("/requests")} />
+                <SkippyMenuItem />
                 <MenuItem icon={Bookmark} label="Internal openings" onSelect={() => setLocation("/wall")} />
                 <MenuItem icon={Building2} label="Employer dashboard" onSelect={() => setLocation("/employer")} />
                 <MenuItem icon={Share2} label="Share skipwait.me" onSelect={() => setLocation("/share")} />
