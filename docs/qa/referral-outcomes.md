@@ -1,8 +1,9 @@
 # Referral outcomes QA record (OUTCOME-qa, D-426)
 
-Status: `ZCode DeepSeek V4.1 Flash · 849c` — 2026-12-17. `REFERRAL_OUTCOMES_ENABLED=false`;
-this row proves the built feature without activating it. Packet:
-[OUTCOME-tracking](../plans/OUTCOME-tracking.md) §5/§7/§8.
+Status: released — `ZCode · 58db` — 2026-12-17 — `OUTCOME-tracking` flipped
+`REFERRAL_OUTCOMES_ENABLED = true` in `shared/referralOutcomes.ts`; setting it `false` is the one-line
+rollback (every route answers 404 and the client renders nothing). Child QA and release proof are
+recorded below. Packet: [OUTCOME-tracking](../plans/OUTCOME-tracking.md) §5/§7/§8.
 
 ## Human and 10/10 precheck
 
@@ -58,6 +59,35 @@ component suites; enabled-state pixels remain an open release check while the sw
   `server/referralBlockAvailability.test.ts`, `server/referrerSessionGate.test.ts`, both
   conversation goal suites, login-rule suites and the D-038/banded ledger suites.
 
+## Release proof on the release commit (OUTCOME-tracking)
+
+- **Switch and rollback seams.** `REFERRAL_OUTCOMES_ENABLED = true` in `shared/referralOutcomes.ts`;
+  `.env.example` documents the source-controlled value (not read from the environment and never
+  forwarded to the Worker/container). `shared/referralOutcomes.test.ts` pins the released value and
+  `server/referralOutcomeRoutes.test.ts` proves the shipped production gate admits with no override
+  while the explicit-false rollback gate still answers 404 before parsing, identity or storage work.
+- **Focused tests.** 9 outcome suites (169 tests) pass on the release branch; the conversation and
+  company-page regression cluster (48 files, 632 tests) passes. `pnpm check` and `pnpm build` pass.
+  Full local `LANG=en_US.UTF-8 pnpm vitest run`: 1376 files / 22,220 tests passed; the 4 failures
+  were the 3 known macOS `/private/var` script flakes and a Skippy route timeout that passed
+  12/12 alone.
+- **Composed MySQL release proof.** `e2e/referral-outcomes.e2e.ts` passes 3/3 (5.3 s) on local
+  MySQL 8.0.46 with migration `0145_referral_outcomes.sql` applied as shipped: private actors,
+  aliases, independent revisions, opt-in sharing, exact replay, corrections/removal, 3-seeker AND
+  3-referrer floors across 29 deterministic reports, consent revocation, suspension, block, old
+  epoch, sandbox exclusion, hidden/missing 404, filters 400, sanitized 503 and unchanged lifecycle,
+  ledger, grants and notification rows.
+- **Enabled-state captures.** `design/goal-ui/captures/referral-outcomes/` holds 21 local preview
+  captures at 1280/390/320 from the built bundle with the released switch: company counts,
+  below-threshold company page without the line, seeker panel, seeker update sheet, seeker 503
+  error, referrer panel and referrer sheet (no public consent control). `proof.json` records 0 px
+  horizontal overflow, 0 scoped axe WCAG 2 A/AA/2.2 AA findings, 0 unexpected API calls and 0
+  console/page errors; `PROOF.md` lists the scenarios and the pre-existing page-wide job-link
+  finding outside the outcome region.
+- **Not run here.** Canonical exact-SHA API/web readback, manual `referral-outcomes` Live QA
+  dispatch, a production report journey and the 24-hour Sentry watch follow the protected merge and
+  deploy (D-497); they are monitoring and verification of the flip, not a date hold.
+
 ## How to run
 
 Local composed proof (needs local MySQL; `E2E_DATABASE_URL` defaults to
@@ -89,11 +119,12 @@ the release row's base threshold and no public completion rate is published. Cli
 (`referral_outcome.opened/saved/removed`) carry no IDs, values, company, note or personal data
 and never fire when the switch is off. No baseline or conversion claim is invented here.
 
-## Remaining (release-owned)
+## Post-deploy checks (D-497; monitoring follows the flip)
 
-- Required CI on the exact head and protected merge; main is red on an unrelated pre-existing
-  mobile-install e2e failure, so this row lands only after main recovers (D-324/D-212).
-- Manual `referral-outcomes` live QA dispatch and artifacts.
-- Enabled-state 1280/390/320 browser captures and the D-430 audience journeys after the parent
-  release flips `REFERRAL_OUTCOMES_ENABLED`; the flag stays false now. Rollback is switch off,
-  preserving report receipts and every existing flow.
+- Exact required CI on the release commit and protected merge-commit landing; any live-release
+  incident hold clears before landing (D-212/D-520).
+- Verify canonical `GET /api/companies/:slug/outcomes` answers 200 `no-store` and
+  `GET /api/company-referrals/:id/outcomes` answers 401 signed out on the exact deployed API/web
+  SHAs; dispatch manual Live QA mode `referral-outcomes` and keep its artifacts.
+- Keep the 24-hour Sentry watch as monitoring. Rollback is `REFERRAL_OUTCOMES_ENABLED = false`
+  (routes 404, client renders nothing, reports and existing flows retained).

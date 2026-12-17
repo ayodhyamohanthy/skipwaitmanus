@@ -9,7 +9,7 @@
 | Prior outcome | Roadmap specification only; architect branch had no implementation or PR before this claim |
 | Decisions | D-019(e), D-030/D-057/D-245/D-408, D-034/D-038/D-055, D-060, D-097/D-104, D-153/D-173/D-180, D-200/D-223/D-370, D-323, D-393, D-426–D-431 |
 | Loop / tier | L3: truthful private progress supports the next request; Tier 1 privacy and persistence |
-| Switch | New shared `REFERRAL_OUTCOMES_ENABLED = false`; no dependency, provider, secret or environment variable |
+| Switch | Shared `REFERRAL_OUTCOMES_ENABLED = true` since `OUTCOME-tracking` (D-426/D-497); `false` is the one-line rollback; no dependency, provider, secret or environment variable |
 
 ## 1. Goal and binding rules
 
@@ -338,4 +338,4 @@ OUTCOME-qa: done — ZCode DeepSeek V4.1 Flash · 849c — 2026-12-17 — `a9f6c
 
 - OUTCOME-storage: done — `518de3eb8` — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 4193 — 2026-12-17 — branch `agent/queue/outcome-storage`. Drizzle `referralOutcomeReports` model + exact `schemaReconcile` readiness metadata; `server/referralOutcomeEligibility.ts` (canonical-person aliases, current approval epoch, intro_made/seeker_confirmed_referred proof, either-way blocks, suspension, sandbox crossover, fresh-referrer-session denial); `server/referralOutcomeStore.ts` (request-lock transaction, whole-body SHA-256 operation binding, actor-independent revisions, tombstones clearing sharing, bounded duplicate/deadlock retry, sanitized errors); `server/companyOutcomeCounts.ts` (complete-history latest-before-consent projection, 3-seeker AND 3-referrer floors, sandbox/demo/operator/suspended/blocked/old-epoch/unlisted exclusions, hidden 404 and unavailable 503). Production 0145 was already applied in the deploy-api migrate-db job `149868671131` (log line `skip 0145_referral_outcomes.sql (already applied)`, Dec 11). Local: 45 focused unit tests and 3 real-MySQL 8.0.46 e2e proofs pass, schema/contracts suites 233 pass, `pnpm check`, production build, token/migration/deploy-trigger audits pass; full local vitest 20,944 passed with the 3 known macOS `/private/var` script flakes. Exact-head required CI, protected landing and live acceptance remain; `REFERRAL_OUTCOMES_ENABLED` stays false.
 
-- OUTCOME-tracking: in progress — ZCode · 58db — 2026-12-17 — branch agent/queue/outcome-tracking.
+- OUTCOME-tracking: in progress — ZCode · 58db — 2026-12-17 — branch agent/queue/outcome-tracking: flipped `REFERRAL_OUTCOMES_ENABLED = true` with the explicit-false rollback gate and released production gate tests, updated pins/docs; focused outcome suites 9 files/169 tests, conversation/company regression cluster 48 files/632 tests, `pnpm check`, `pnpm build`, composed MySQL 8.0.46 e2e 3/3 and 21 enabled captures at 1280/390/320 (0 px overflow, 0 scoped axe findings; PROOF.md) pass; exact required CI, protected landing, canonical exact-SHA readback, manual `referral-outcomes` Live QA and the 24 h Sentry watch follow.
