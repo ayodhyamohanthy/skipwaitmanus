@@ -4,9 +4,9 @@
 // or document unlocks. The switch PRE_ACCEPT_QUESTION_ENABLED stays false until
 // CLARIFY-release: with it off this renders nothing and makes no request.
 //
-// Plain goal-token elements only: this file never imports components/goal, so it
-// stays outside the phase-3 goal boundary allow-list, and it never renders a
-// primary black commit (the page keeps its one primary action).
+// Plain goal-token elements only: this file avoids the goal primitive barrel,
+// so it stays outside the phase-3 goal boundary allow-list, and it never renders
+// a primary black commit (the page keeps its one primary action).
 import { useAuth } from "@/_core/auth";
 import { readApiJson } from "@/lib/apiResponse";
 import { formatDayTime } from "@/lib/displayPrefs";
