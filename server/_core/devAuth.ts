@@ -1,7 +1,9 @@
 import { COOKIE_NAME } from "@shared/const";
 import { parse as parseCookieHeader } from "cookie";
+import { and, eq } from "drizzle-orm";
 import type { Express, Request, Response } from "express";
 import { randomUUID } from "node:crypto";
+import { verifiedLoginAliases } from "../../drizzle/schema";
 import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
@@ -88,6 +90,9 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
     // signed out everywhere with zero extra queries — the row is already in
     // hand. Returning undefined maps to the routes' existing 401 handling.
     if (account.suspended) return undefined;
+    // D-057 cutover step 5: a session whose credential is an ended (retired) or malformed work-email alias
+    // signs out neutrally; the canonical account's openId alone cannot tell a live work session from an ended one.
+    if (await retiredWorkCredential(session.credentialOpenId ?? session.openId)) return undefined;
     const primaryEmail = emailField(account.email);
     // D-057: the session's own claim and key, copied from the verified cookie only (never the openId or subject).
     const sessionKey = session.sid ? `workos:${session.sid}` : session.ssid ? `app:${session.ssid}` : undefined;
@@ -103,6 +108,27 @@ export async function resolveDevIdentity(req: Request): Promise<DevIdentity | un
   } catch {
     return undefined;
   }
+}
+
+/** True only when this exact credential is a work-email alias that is retired (all retirement fields consistent or not). */
+async function retiredWorkCredential(credentialOpenId: string): Promise<boolean> {
+  // Test doubles for ../db may omit getDb; without a handle there is no durable alias row to read.
+  let resolveDatabase: typeof db.getDb | undefined;
+  try { resolveDatabase = typeof db.getDb === "function" ? db.getDb : undefined; } catch { resolveDatabase = undefined; }
+  if (!resolveDatabase) return false;
+  // An unavailable store fails closed: an unverifiable credential is not trusted.
+  const database = await resolveDatabase().catch(() => null);
+  if (!database) return true;
+  const row = (await database.select({
+    retiredAt: verifiedLoginAliases.retiredAt,
+    retiredEmploymentVersion: verifiedLoginAliases.retiredEmploymentVersion,
+    retirementReason: verifiedLoginAliases.retirementReason,
+  }).from(verifiedLoginAliases).where(and(
+    eq(verifiedLoginAliases.openId, credentialOpenId),
+    eq(verifiedLoginAliases.provider, "work_email_otp"),
+  )).limit(1))[0];
+  if (!row) return false;
+  return row.retiredAt !== null || row.retiredEmploymentVersion !== null || row.retirementReason !== null;
 }
 
 export function registerDevAuthRoutes(app: Express) {

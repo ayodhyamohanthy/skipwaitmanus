@@ -4,6 +4,8 @@ import express from "express";
 import request from "supertest";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({ verifySession: vi.fn(), revokeSession: vi.fn(), getUserByOpenId: vi.fn(), getDb: vi.fn(), capture: vi.fn() }));
+/** The alias-row query shape used by the retired-credential guard (select().from().where().limit()). */
+const aliasDb = (rows: Array<Record<string, unknown>>) => ({ select: () => ({ from: () => ({ where: () => ({ limit: async () => rows }) }) }) });
 vi.mock("./sdk", () => ({ SESSION_ACCESS_TTL_MS: 1, sdk: { verifySession: mocks.verifySession, revokeSession: mocks.revokeSession } }));
 vi.mock("../sentry", () => ({ captureServerError: mocks.capture }));
 vi.mock("../db", () => ({ getUserByOpenId: mocks.getUserByOpenId, getDb: mocks.getDb }));
@@ -75,5 +77,47 @@ describe("resolveDevIdentity session fields", () => {
     const identity = await resolveDevIdentity(req("app_session_id=t"));
     expect(identity?.sessionKey).toBeUndefined();
     expect(identity?.sessionAmr).toBeUndefined();
+  });
+});
+
+// D-057 cutover step 5 (.otp-canonical): an ended work credential signs out neutrally; a live alias or a legacy
+// session whose credential has no alias row keeps resolving.
+describe("retired work-credential guard", () => {
+  const workRow = (overrides: Record<string, unknown> = {}) => ({
+    retiredAt: null, retiredEmploymentVersion: null, retirementReason: null, ...overrides,
+  });
+  beforeEach(() => {
+    mocks.verifySession.mockResolvedValue({ openId: "user_P", credentialOpenId: "workemail_ref@acme.com", amr: "work_email_otp", appId: "a", name: "" });
+  });
+
+  it("refuses an identity whose signed credential is a retired work alias", async () => {
+    mocks.getDb.mockResolvedValue(aliasDb([workRow({ retiredAt: new Date("2026-12-10T00:00:00.000Z"), retiredEmploymentVersion: 2, retirementReason: "moved" })]));
+    expect(await resolveDevIdentity(req("app_session_id=t"))).toBeUndefined();
+  });
+
+  it("refuses malformed retirement metadata on the credential instead of trusting it", async () => {
+    mocks.getDb.mockResolvedValue(aliasDb([workRow({ retiredAt: null, retiredEmploymentVersion: 2, retirementReason: null })]));
+    expect(await resolveDevIdentity(req("app_session_id=t"))).toBeUndefined();
+  });
+
+  it("resolves a live work alias and a credential with no alias row", async () => {
+    mocks.getDb.mockResolvedValue(aliasDb([workRow()]));
+    expect(await resolveDevIdentity(req("app_session_id=t"))).toMatchObject({ sessionOpenId: "workemail_ref@acme.com", sessionAmr: "work_email_otp" });
+    mocks.getDb.mockResolvedValue(aliasDb([]));
+    expect(await resolveDevIdentity(req("app_session_id=t"))).toMatchObject({ account: { id: 7 } });
+  });
+
+  it("reads the alias by the session's credential, not the canonical account openId", async () => {
+    const { MySqlDialect } = await import("drizzle-orm/mysql-core");
+    const dialect = new MySqlDialect();
+    const whereConditions: unknown[] = [];
+    mocks.getDb.mockResolvedValue({
+      select: () => ({ from: () => ({ where: (condition: unknown) => { whereConditions.push(condition); return { limit: async () => [] }; } }) }),
+    });
+    await resolveDevIdentity(req("app_session_id=t"));
+    expect(whereConditions).toHaveLength(1);
+    const query = dialect.sqlToQuery(whereConditions[0] as never);
+    expect(query.params).toContain("workemail_ref@acme.com");
+    expect(query.params).not.toContain("user_P");
   });
 });

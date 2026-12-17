@@ -1,4 +1,6 @@
 import { COOKIE_NAME } from "@shared/const";
+import { and, eq } from "drizzle-orm";
+import { verifiedLoginAliases } from "../../drizzle/schema";
 import { OTP_RESEND_COOLDOWN_SECONDS, OtpLockedError } from "../otpPolicy";
 import type { Express, Request, Response } from "express";
 import { requestIp } from "./passwordLimits";
@@ -29,6 +31,39 @@ import { passwordEveryoneOn } from "./referrerPassword";
 function normalizeEmail(value: unknown): string {
   return typeof value === "string" ? value.trim().toLowerCase() : "";
 }
+
+type StoredWorkAlias = {
+  openId: string;
+  canonicalPersonId: number;
+  canonicalUserId: number;
+  retiredAt: Date | null;
+  retiredEmploymentVersion: number | null;
+  retirementReason: "moved" | "gap" | null;
+};
+
+/** D-057: the exact work-email alias, whichever openId it was issued under (employment aliases are opaque 64-char keys). */
+async function findWorkAlias(email: string): Promise<StoredWorkAlias | undefined> {
+  // Older test doubles for ../db omit getDb; without a handle there is no durable alias row to read.
+  let resolveDatabase: typeof db.getDb | undefined;
+  try { resolveDatabase = typeof db.getDb === "function" ? db.getDb : undefined; } catch { resolveDatabase = undefined; }
+  if (!resolveDatabase) return undefined;
+  const database = await resolveDatabase();
+  if (!database) return undefined;
+  const rows = await database.select({
+    openId: verifiedLoginAliases.openId,
+    canonicalPersonId: verifiedLoginAliases.canonicalPersonId,
+    canonicalUserId: verifiedLoginAliases.canonicalUserId,
+    retiredAt: verifiedLoginAliases.retiredAt,
+    retiredEmploymentVersion: verifiedLoginAliases.retiredEmploymentVersion,
+    retirementReason: verifiedLoginAliases.retirementReason,
+  }).from(verifiedLoginAliases).where(and(
+    eq(verifiedLoginAliases.provider, "work_email_otp"),
+    eq(verifiedLoginAliases.subject, email),
+  )).limit(1);
+  return rows[0];
+}
+
+const liveWorkAlias = (alias: StoredWorkAlias) => alias.retiredAt === null && alias.retiredEmploymentVersion === null && alias.retirementReason === null;
 
 /** ADMIN-activity-log (D-393): the referrer's work-email code, sent and verified, success or not. */
 function otpEvent(req: Request, action: "auth.work_email_code_sent" | "auth.work_email_code_verified", outcome: "success" | "failure" | "denied", email: string, extra: { reason?: AuthReason; userId?: number } = {}) {
@@ -89,6 +124,13 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_verified", "failure", email, { reason: "wrong_code" });
         return res.status(400).json({ error: "That code could not be verified. Check the latest code and try again." });
       }
+      // D-057 cutover step 5: an ended (retired) or inconsistent work credential never re-enrolls the old
+      // company or restores a former employer; answer exactly as any other refusal, before any write.
+      const alias = await findWorkAlias(email);
+      if (alias && !liveWorkAlias(alias)) {
+        otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "retired" });
+        return res.status(403).json({ error: "We could not complete sign-in." });
+      }
       const openId = `workemail_${email}`;
       // No display name from the address: its local part plus the company rebuilds the work
       // email, and a referrer stays anonymous until they accept. Existing names are untouched.
@@ -100,10 +142,17 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
         otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended", userId: account.id });
         return res.status(403).json({ error: "We could not complete sign-in." });
       }
+      // A stored alias naming a different canonical owner is ambiguous ownership, never permission to re-issue it.
+      if (alias && (alias.canonicalUserId !== account.id || (account.canonicalPersonId != null && alias.canonicalPersonId !== account.canonicalPersonId))) {
+        otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "account_review" });
+        return res.status(403).json({ error: "We could not complete sign-in." });
+      }
       // D-494/D-529: every successful work-email code (including the day-25 one-click confirm link) renews the
       // 30-day window and clears a bounce marker. Fail-soft: profile repair never blocks sign-in.
       try { await db.saveVerifiedWorkEmail(account.id, email); } catch { /* profile repair never blocks sign-in */ }
-      const token = await sdk.createSessionToken(openId, { name: account.name ?? email, amr: "work_email_otp" });
+      // D-057: the session is minted for the canonical account, with the proved work alias as its credential.
+      const credentialOpenId = alias?.openId ?? openId;
+      const token = await sdk.createSessionToken(account.openId, { name: account.name ?? email, amr: "work_email_otp", credentialOpenId });
       res.cookie(COOKIE_NAME, token, { ...getSessionCookieOptions(req), maxAge: SESSION_ACCESS_TTL_MS });
       otpEvent(req, "auth.work_email_code_verified", "success", email, { userId: account.id });
       res.json({ signedIn: true, role: account.role, email, ...(passwordEveryoneOn() ? { savePasswordOffer: true } : {}) });
@@ -111,6 +160,7 @@ export function registerReferrerOtpLoginRoutes(app: Express) {
       const email = normalizeEmail(req.body?.email);
       if (error instanceof OtpLockedError) { otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "locked" }); res.set("Retry-After", String(error.retryAfterSeconds)); return res.status(429).json({ error: "Too many tries. Try again later.", retryAfterSeconds: error.retryAfterSeconds, lockedUntil: error.lockedUntil.toISOString() }); }
       if (error instanceof Error && error.message === "ACCOUNT_NOT_ACTIVE") { otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "suspended" }); return res.status(403).json({ error: "We could not complete sign-in." }); }
+      if (error instanceof Error && error.message === "IDENTITY_REVIEW_REQUIRED") { otpEvent(req, "auth.work_email_code_verified", "denied", email, { reason: "account_review" }); return res.status(403).json({ error: "We could not complete sign-in." }); }
       otpEvent(req, "auth.work_email_code_verified", "failure", email, { reason: "unavailable" });
       res.status(500).json({ error: "We could not verify the code" });
     }
