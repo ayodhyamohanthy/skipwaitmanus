@@ -143,6 +143,37 @@ describe("ROUTE_PAGE_MODULES", () => {
   });
 });
 
+// PERF-explore-lcp (#2566, D-521): Explore's Ask drawer and composer machinery load on first interaction,
+// so explore.html's first-paint graph keeps only what the first paint needs. Red without the lazy import.
+describe("Explore's Ask drawer loads on first interaction (PERF-explore-lcp)", () => {
+  const source = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client/src/pages", file), "utf8");
+
+  it("lazy-loads the drawer and its composer from Explore.tsx instead of preloading them", () => {
+    const explore = source("Explore.tsx");
+    expect(explore).toMatch(/const ExploreAskDrawer = lazy\(\(\) => import\("\.\/explore\/ExploreAskDrawer"\)\)/);
+    expect(explore).not.toMatch(/^import \{ AskDrawer \} from "\.\/explore\/AskDrawer";$/m);
+    expect(explore).not.toMatch(/^import \{ useAskComposer \} from "\.\/explore\/useAskComposer";$/m);
+    expect(explore).toMatch(/<Suspense fallback=\{null\}>\s*<ExploreAskDrawer/);
+    const drawer = source("explore/ExploreAskDrawer.tsx");
+    expect(drawer).toContain('import { AskDrawer } from "./AskDrawer"');
+    expect(drawer).toContain('import { useAskComposer, type AskComposer } from "./useAskComposer"');
+  });
+
+  it("keeps the composer's chunk out of the page preload graph and the page's own modules in it", () => {
+    const manifest: ViteManifest = {
+      "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true },
+      "src/pages/Explore.tsx": { file: "assets/Explore-a.js", src: "src/pages/Explore.tsx", isDynamicEntry: true, imports: ["index.html", "_directory-shared.js"], dynamicImports: ["src/pages/explore/ExploreAskDrawer.tsx"] },
+      "_directory-shared.js": { file: "assets/directory-shared-b.js" },
+      "src/pages/explore/ExploreAskDrawer.tsx": { file: "assets/ExploreAskDrawer-c.js", src: "src/pages/explore/ExploreAskDrawer.tsx", isDynamicEntry: true, imports: ["index.html", "_useAskComposer.js", "_AskDrawer.js"] },
+      "_useAskComposer.js": { file: "assets/useAskComposer-d.js", imports: ["_AskDrawer.js"] },
+      "_AskDrawer.js": { file: "assets/AskDrawer-e.js" },
+    };
+    const files = pagePreloadFiles(manifest, "src/pages/Explore.tsx", new Set(["assets/index-main.js"]));
+    expect(files).toEqual({ modules: ["assets/Explore-a.js", "assets/directory-shared-b.js"], styles: [] });
+    expect(withPagePreloads("<head></head>", files)).toBe('<head><link rel="modulepreload" crossorigin href="/assets/Explore-a.js" /><link rel="modulepreload" crossorigin href="/assets/directory-shared-b.js" /></head>');
+  });
+});
+
 // Refs #2178: /inbox loaded entry -> UnifiedInbox -> GoalInbox one slow-4G round trip after another.
 describe("routePreloadFiles for a route with more than one lazy level", () => {
   const levels: ViteManifest = {
