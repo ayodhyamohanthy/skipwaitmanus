@@ -36,7 +36,8 @@ const vite = await createServer({
       return {
         code: text.replace(
           "export const REASONS_COACH_ENABLED = false;",
-          'export const REASONS_COACH_ENABLED = new URLSearchParams(location.search).get("coach-proof") === "on";',
+          // PERF-explore-lcp: the drawer's chunk loads on first interaction, after the app's own navigation; the proof flag is the page's initial URL.
+          'export const REASONS_COACH_ENABLED = new URL(performance.getEntriesByType("navigation")[0]?.name ?? location.href).searchParams.get("coach-proof") === "on";',
         ),
         map: null,
       };

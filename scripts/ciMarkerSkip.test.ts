@@ -62,7 +62,7 @@ const CLASSIFYING_JOBS = ["typecheck", SHARD_JOB, "production build"] as const;
 /** GATE-release-captures: the non-required planner (job key `capture-plan`) and its capture matrix (job key `capture`). */
 const CAPTURE_PLAN_JOB = "release captures (plan)";
 const CAPTURE_JOB = "release captures (${{ matrix.id }})";
-const CI_JOBS = [...REQUIRED_JOBS, SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
+const CI_JOBS = [...REQUIRED_JOBS, "queue gate (branch naming, D-166)", SHARD_JOB, "e2e journeys", CAPTURE_PLAN_JOB, CAPTURE_JOB] as const;
 /** The one gate every skippable step carries, byte for byte. */
 const FAST_PATH_GATE = "${{ steps.classify.outputs.marker_only != 'true' }}";
 /** The event-count claim, byte for byte: only ever an input to the classifier. */

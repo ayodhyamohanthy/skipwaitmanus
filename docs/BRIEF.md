@@ -56,7 +56,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - **Green before `main` (D-082/D-370).** Integrate main; protected PR auto-merge (merge commit) needs exact required CI + green main CI. Red main: only its fix lands. No independent review/landing slot, direct main push, bypass, weakened tests or `--no-verify`. Docs-only: focused checks + required CI; main moving alone needs no full re-gate.
 - **Release proof.** Target main CI gates path-filtered migrations/uploads; red/missing/skipped/superseded evidence refuses release. Recovery: [`docs/DEPLOY.md`](DEPLOY.md). Verify web/API expected SHA/readiness/active revision; inspect changed UI at 1280/390. After live check: `node scripts/branch-cleanup.mjs --apply --only <id>`. Done needs exact release evidence.
 - Migrations: the next free number on `main` (`drizzle/deploy/`) and in plan §5; never destructive; schema-dependent code lands only after its migration is verified.
-- Actions §6; map `AGENTS.md`; outcomes and resume suggestions off.
+- Actions §6; map `AGENTS.md`; outcomes/resume on.
 - [Landing continuation](plans/LANDING-global-trust.md): #2321/`628ede1f` merged; keep its exact concept. FIFO `todo`, D-478; fresh/uncreated `agent/queue/global-trust-landing-acceptance-20261207`. Pending: packet repairs/canonical demo `/`→own-home proof. Deployment/46 tests prove baseline only; registration grants no runtime pass/approval.
 
 ## Group Plan

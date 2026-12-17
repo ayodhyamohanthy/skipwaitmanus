@@ -4,7 +4,8 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
 const manifest: ViteManifest = {
@@ -56,6 +57,26 @@ describe("pagePreloadFiles", () => {
 
   it.each(["_missing.js", "constructor"])("refuses missing static imports (%s)", imported => {
     expect(() => pagePreloadFiles({ ...manifest, [PAGE]: { ...manifest[PAGE], imports: [imported] } }, PAGE)).toThrow(`${imported}, which is not in the Vite manifest`);
+  });
+
+  it("resolves a facade dynamic entry emitted under its chunk key with an emitted name and no src", () => {
+    const withFacade: ViteManifest = {
+      ...manifest,
+      "_JobExplorer-facade.js": {
+        file: "assets/JobExplorer-facade.js", name: "JobExplorer", isDynamicEntry: true,
+        imports: ["index.html", "_GoalField.js"], css: ["assets/jobs-facade.css"],
+      },
+    };
+    expect(pagePreloadFiles(withFacade, "src/pages/JobExplorer.tsx")).toEqual({
+      modules: ["assets/JobExplorer-facade.js", "assets/GoalField-b.js", "assets/check-d.js"],
+      styles: ["assets/jobs-facade.css", "assets/field.css"],
+    });
+    const ambiguous: ViteManifest = {
+      ...manifest,
+      "_JobExplorer-a.js": { file: "assets/JobExplorer-a.js", name: "JobExplorer", isDynamicEntry: true },
+      "_JobExplorer-b.js": { file: "assets/JobExplorer-b.js", name: "JobExplorer", isDynamicEntry: true },
+    };
+    expect(() => pagePreloadFiles(ambiguous, "src/pages/JobExplorer.tsx")).toThrow("more than one matching lazy page chunk");
   });
 
   it.each(["assets/wrong.css", "assets/font.woff2", "assets/image.png", "https://other.example/x.js", "assets/../outside.js", 'assets/x.js" onload="bad'])("refuses non-module or unsafe static imports (%s)", file => {
@@ -141,6 +162,49 @@ describe("ROUTE_PAGE_MODULES", () => {
       expect(app).toMatch(new RegExp(`<Route path="${route}" component=\\{${page}\\} />`));
     }
   });
+
+  it("gives /jobs both of its lazy levels in load order, matching the router and each page's own lazy import", () => {
+    const jobExplorer = readFileSync(path.resolve(import.meta.dirname, "../client/src/pages/JobExplorer.tsx"), "utf8");
+    expect(ROUTE_PAGE_LEVELS).toEqual({
+      "/jobs": ["src/pages/JobExplorer.tsx", "src/pages/jobs/JobsResultsPage.tsx"],
+    });
+    expect(publicRoute("/jobs")).toBeTruthy();
+    expect(JOBS_RESULTS_V2).toBe(true);
+    expect(app).toMatch(/const JobExplorer = lazy\(\(\) => import\("\.\/pages\/JobExplorer"\)\)/);
+    expect(app).toMatch(/<Route path="\/jobs" component=\{JobExplorer\} \/>/);
+    expect(jobExplorer).toMatch(/const JobsResultsPage = lazy\(\(\) => import\("\.\/jobs\/JobsResultsPage"\)\)/);
+  });
+});
+
+// PERF-explore-lcp (#2566, D-521): Explore's Ask drawer and composer machinery load on first interaction,
+// so explore.html's first-paint graph keeps only what the first paint needs. Red without the lazy import.
+describe("Explore's Ask drawer loads on first interaction (PERF-explore-lcp)", () => {
+  const source = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client/src/pages", file), "utf8");
+
+  it("lazy-loads the drawer and its composer from Explore.tsx instead of preloading them", () => {
+    const explore = source("Explore.tsx");
+    expect(explore).toMatch(/const ExploreAskDrawer = lazy\(\(\) => import\("\.\/explore\/ExploreAskDrawer"\)\)/);
+    expect(explore).not.toMatch(/^import \{ AskDrawer \} from "\.\/explore\/AskDrawer";$/m);
+    expect(explore).not.toMatch(/^import \{ useAskComposer \} from "\.\/explore\/useAskComposer";$/m);
+    expect(explore).toMatch(/<Suspense fallback=\{null\}>\s*<ExploreAskDrawer/);
+    const drawer = source("explore/ExploreAskDrawer.tsx");
+    expect(drawer).toContain('import { AskDrawer } from "./AskDrawer"');
+    expect(drawer).toContain('import { useAskComposer, type AskComposer } from "./useAskComposer"');
+  });
+
+  it("keeps the composer's chunk out of the page preload graph and the page's own modules in it", () => {
+    const manifest: ViteManifest = {
+      "index.html": { file: "assets/index-main.js", src: "index.html", isEntry: true },
+      "src/pages/Explore.tsx": { file: "assets/Explore-a.js", src: "src/pages/Explore.tsx", isDynamicEntry: true, imports: ["index.html", "_directory-shared.js"], dynamicImports: ["src/pages/explore/ExploreAskDrawer.tsx"] },
+      "_directory-shared.js": { file: "assets/directory-shared-b.js" },
+      "src/pages/explore/ExploreAskDrawer.tsx": { file: "assets/ExploreAskDrawer-c.js", src: "src/pages/explore/ExploreAskDrawer.tsx", isDynamicEntry: true, imports: ["index.html", "_useAskComposer.js", "_AskDrawer.js"] },
+      "_useAskComposer.js": { file: "assets/useAskComposer-d.js", imports: ["_AskDrawer.js"] },
+      "_AskDrawer.js": { file: "assets/AskDrawer-e.js" },
+    };
+    const files = pagePreloadFiles(manifest, "src/pages/Explore.tsx", new Set(["assets/index-main.js"]));
+    expect(files).toEqual({ modules: ["assets/Explore-a.js", "assets/directory-shared-b.js"], styles: [] });
+    expect(withPagePreloads("<head></head>", files)).toBe('<head><link rel="modulepreload" crossorigin href="/assets/Explore-a.js" /><link rel="modulepreload" crossorigin href="/assets/directory-shared-b.js" /></head>');
+  });
 });
 
 // Refs #2178: /inbox loaded entry -> UnifiedInbox -> GoalInbox one slow-4G round trip after another.
@@ -174,11 +238,12 @@ describe("ROUTE_SHELL_MODULES", () => {
   const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
   const app = read("src/App.tsx");
 
-  it("names /inbox with both of its lazy levels, /referrer-home and /sign-in, none of them a public route", () => {
+  it("names /inbox with both of its lazy levels, /referrer-home, /sign-in and /requests, none of them a public route", () => {
     expect(ROUTE_SHELL_MODULES).toEqual({
       "/inbox": ["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"],
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
+      "/requests": ["src/pages/MyRequests.tsx"],
     });
     for (const route of Object.keys(ROUTE_SHELL_MODULES)) expect(publicRoute(route), route).toBeFalsy();
   });
@@ -191,6 +256,8 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/referrer-home">\s*<AppShell><ReferrerHome \/><\/AppShell>/);
     expect(app).toMatch(/const SignIn = lazy\(\(\) => import\("\.\/pages\/SignIn"\)\)/);
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
+    expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
+    expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
   });
 });
 
