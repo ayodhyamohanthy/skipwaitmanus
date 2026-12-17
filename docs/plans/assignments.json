@@ -3189,8 +3189,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-549",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-drafts-keep",
       "title": "Drafts keep the résumé choice and private link; the phone request sheet gives the form room",
@@ -3208,7 +3208,7 @@
         "client/src/pages/explore/useAskComposer.tsx",
         "client/src/pages/explore/"
       ],
-      "note": "Packet §2.26."
+      "note": "Packet §2.26. Saved drafts keep selected resume reference and private-link code; phone request sheet collapses refund detail to one line + /refunds link (538px content at 390x844). Tests: draftsKeep 5, refundCollapse 1; existing 135 pass."
     },
     {
       "row": "ROADMAP",
@@ -6426,6 +6426,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-gsi-logger-line.md (checked through D-546). release-verify runs 50065407086 (#2892) and 50070592871 (#2896) also fail /share and /components on \"[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.\", Google’s library logging the same no-account rejection that P0-2835-fedcm-console (#2913) allows. Verification-only: allow that exact line only on a page that also logged the exact Provider line, red-first tests, no product change.",
+      "epic": "ROADMAP"
+    },
+    {
+      "id": "P0-2835-sitemap-scan",
+      "title": "Incident #2835 follow-up: /sitemap.xml re-checks the whole company directory once per published company, so it takes 7-10 s and timed out the release smoke",
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-2835-sitemap-scan.md",
+      "tier": 2,
+      "lane": "release-readiness",
+      "branch": "agent/queue/p0-2835-sitemap-scan",
+      "status": "todo",
+      "syncedTo": "D-549",
+      "dependsOn": [],
+      "owns": [
+        "shared/companySeo.ts",
+        "shared/companySeo.test.ts",
+        "server/sitemapRoutes.ts",
+        "server/sitemapRoutes.test.ts",
+        "server/companySeoDirectory.ts",
+        "server/companySeoDirectory.test.ts",
+        "server/companySeoService.ts",
+        "server/companySeoService.test.ts",
+        "server/companySeoRefresh.ts",
+        "server/companySeoRefresh.test.ts",
+        "docs/plans/P0-2835-sitemap-scan.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Fixes incident: #2835\nPacket docs/plans/P0-2835-sitemap-scan.md (checked through D-549). release-verify run 50101726839 passed all ten pages after P0-2835-gsi-logger-line and failed only /sitemap.xml (TimeoutError at the 15 s smoke limit). Live, the API-served sitemap takes 7-10 s when ready and 40 s or a 500 during a rollout, because it validates the whole company directory once per published company and groups domains with a per-company filter. Behaviour-preserving fix: one validated, indexed resolver per directory read and domains grouped once; same URLs, same identity rules, no cache, switch or migration.",
       "epic": "ROADMAP"
     },
     {
@@ -23560,7 +23588,7 @@
       "tier": 2,
       "lane": "perf-referrer-home-lcp",
       "branch": "agent/queue/perf-referrer-home-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-549",
       "dependsOn": [],
       "owns": [
@@ -23580,7 +23608,54 @@
         "docs/qa/perf-referrer-home-lcp.md",
         "design/goal-ui/captures/perf-referrer-home-lcp/**"
       ],
-      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change.",
+      "note": "D-549. Refs #2960 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): referrer-journey run 50095792632 on API ad248de4 / web 49cf6451 at 390 slow 4G reported /referrer-home LCP 4076 ms > 4000 ms after PERF-signed-in-route-preload landed its shell; earlier runs measured 3756/3968 ms. Reproduce with a paired signed-in local slow-4G A/B first; if not reproducible, record the paired evidence and change no code; no dependency, paid service, copy or visual change. Dec 17 (ZCode DeepSeek V4.1 Flash · fe0d): paired slow-4G A/B on production build c932fbff9 did not reproduce the 4076 ms sample (shell LCP mean 3045 ms, primary usable mean 3406 ms, 4/4 GREEN; landing control 3590/4031; LCP element h1; 1280/390 content, privacy and actions pass); no runtime code change; dispatched referrer-journey run 50106717521 measured /referrer-home LCP 3660 ms / usable 3666 ms and the QA filer closed #2960; method and numbers in docs/qa/perf-referrer-home-lcp.md.",
+      "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-context-copy.md",
+      "syncedTo": "D-550",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "REFER-context-copy",
+      "title": "Referrer sign-in and /referrer How it works promise only what works today: drop ask-for-context while pre-accept questions are switched off",
+      "tier": 3,
+      "lane": "refer-context-copy",
+      "branch": "agent/queue/refer-context-copy",
+      "owns": [
+        "client/src/pages/goal/sign-in/GoalReferrerCodeForm.tsx",
+        "client/src/pages/goal/referrer/GoalOtpSignIn.tsx",
+        "client/src/components/ReferrerOtpSignIn.tsx",
+        "client/src/components/WorkEmailSignIn.tsx",
+        "client/src/components/referrerPrivacyCopy.test.tsx",
+        "docs/plans/REFER-context-copy.md"
+      ],
+      "note": "D-550 (D-085, D-153, D-475). Live web 68417eebc at 1280 renders \"Decline or ask for context.\" on /sign-in?intent=referrer and in /referrer How it works (also 390); the action does not exist while PRE_ACCEPT_QUESTION_ENABLED=false (panel returns null; CLARIFY-backend PR #2838 open; CLARIFY-release not started) and the pending review screen offers only Accept & connect / Pass privately. Replace the sentence in the four copies (GoalReferrerCodeForm, GoalOtpSignIn, ReferrerOtpSignIn, WorkEmailSignIn) with a true decline/pass-with-reason promise, keep hidden-until-acceptance, conditional document access and no-send; update referrerPrivacyCopy.test.tsx expectPreservedPromises red-first so context is required only when the switch is true. No switch, login, money, privacy rule, dependency or legal-text change. Live check: 1280 /sign-in?intent=referrer and /referrer How it works at 1280/390 show no ask-for-context."
+    },
+    {
+      "id": "REL-release-verify-settle",
+      "title": "Release verify runs on the settled live release instead of skipping every run while main is busy, so open 'Release not verified' incidents close and light 7 can go green",
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-release-verify-settle.md",
+      "tier": 2,
+      "lane": "rel-release-verify-settle",
+      "branch": "agent/queue/rel-release-verify-settle",
+      "status": "todo",
+      "syncedTo": "D-551",
+      "dependsOn": [],
+      "owns": [
+        ".github/workflows/release-verify.yml",
+        ".github/workflows/release-verify-catch-up.yml",
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "scripts/releaseVerifyCatchUp.mjs",
+        "scripts/releaseVerifyCatchUp.test.ts",
+        "docs/DEPLOY.md",
+        "docs/plans/REL-release-verify-settle.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-551. Eleven consecutive automatic release-verify runs (50083624645 through 50106027412) from 15:04:58 to 16:50:31 UTC on 17 Dec were superseded while Deploy Web runs overlapped; the only verify runs after 14:41 were manual dispatches that failed (sitemap timeout, now P0-2835-sitemap-scan; /settings timeout), and no verify run was created after Deploy Web 50102551476 completed at 16:52:21 through 17:02 UTC. Five 'Release not verified' incidents (#2835, #2892, #2896, #2925, #2967) stayed open, light 7 stayed red and auto-land held runtime landings (D-212, D-520 (5)). Keep D-240's never-smoke-a-moving-site and failed/partial-deploy semantics; make a verification eventually run on the settled live SHAs (bounded settle wait in release-verify.yml, or a D-388/D-541-style catch-up), set release/verified and close incidents only on a pass; visible failure, no raised smoke timeout, no production write, no new secret or dependency.",
       "epic": "ROADMAP"
     }
   ]
