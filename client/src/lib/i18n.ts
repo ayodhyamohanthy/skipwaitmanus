@@ -6,23 +6,38 @@
 // in storage is ignored. Formatting (dates, numbers, currency) stays on the
 // device locale (device.ts unchanged, packet §4.9).
 import { useCallback, useEffect, useSyncExternalStore } from "react";
-import { isVisibleLanguage, LANGUAGES, type LanguageCode } from "../../../shared/languages";
+import { LANGUAGES, visibleLanguages, type LanguageCode, type LanguageEntry } from "../../../shared/languages";
 import { translate, type TranslateParams } from "../../../shared/i18n/catalog";
 import { loadLanguageFont } from "./languageFont";
 
 export const LANGUAGE_STORAGE_KEY = "sw:language";
 
+/**
+ * FIRSTVISIT-language-switch (packet §2.24, D-153): a reviewed catalogue is not enough — a language is
+ * selectable only once the screens a person uses are actually translated and wired to useT. The es and pt
+ * catalogues are reviewed but the app screens still render English, so offering them would be a setting
+ * that does nothing; hiding them here keeps the picker and consent line closed until they are wired.
+ * The shared D-093 language row stays the owner's; emptying this list offers those languages again.
+ */
+export const UNTRANSLATED_UI_LANGUAGES: readonly LanguageCode[] = Object.freeze(["es", "pt"]);
+
+export function selectableLanguages(source: readonly LanguageEntry[] = visibleLanguages()): readonly LanguageEntry[] {
+  return source.filter(entry => !UNTRANSLATED_UI_LANGUAGES.includes(entry.code));
+}
+
+function isSelectableLanguage(code: unknown): code is LanguageCode {
+  return typeof code === "string"
+    && visibleLanguages().some(entry => entry.code === code)
+    && !UNTRANSLATED_UI_LANGUAGES.includes(code as LanguageCode);
+}
+
 function readLocal(): LanguageCode {
   try {
     const raw = globalThis.localStorage?.getItem(LANGUAGE_STORAGE_KEY);
-    return isVisibleLanguage(raw) ? raw : "en";
+    return isSelectableLanguage(raw) ? raw : "en";
   } catch {
     return "en";
   }
-}
-
-function isVisible(code: unknown): code is LanguageCode {
-  return isVisibleLanguage(code);
 }
 
 let current: LanguageCode = readLocal();
@@ -33,8 +48,8 @@ export function getLanguage(): LanguageCode {
 }
 
 export function setLanguage(code: LanguageCode, { persistLocal = true }: { persistLocal?: boolean } = {}) {
-  if (!isVisible(code) || code === current) {
-    if (isVisible(code) && persistLocal) {
+  if (!isSelectableLanguage(code) || code === current) {
+    if (isSelectableLanguage(code) && persistLocal) {
       try { globalThis.localStorage?.setItem(LANGUAGE_STORAGE_KEY, code); } catch { /* storage unavailable: keep in memory */ }
     }
     return;

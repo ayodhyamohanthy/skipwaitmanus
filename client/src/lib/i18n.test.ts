@@ -2,7 +2,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import React from "react";
 import { renderHook } from "@testing-library/react";
-import { getLanguage, setLanguage, useT } from "./i18n";
+import { getLanguage, selectableLanguages, setLanguage, UNTRANSLATED_UI_LANGUAGES, useT } from "./i18n";
 
 // D-093 packet §5.3 red-first tests. They fail on main because ./i18n does not
 // exist yet.
@@ -43,6 +43,22 @@ describe("D-093 i18n store", () => {
   it("never stores a language that is not visible", () => {
     setLanguage("te", { persistLocal: true });
     expect(getLanguage()).toBe("en");
+    expect(globalThis.localStorage.getItem(STORE_KEY)).toBeNull();
+  });
+
+  it("offers only languages wired to translated app screens (English today; reviewed es/pt hidden)", () => {
+    expect(UNTRANSLATED_UI_LANGUAGES).toEqual(["es", "pt"]);
+    expect(selectableLanguages().map(entry => entry.code)).toEqual(["en"]);
+  });
+
+  it("ignores a reviewed but untranslated stored language and refuses to select it", async () => {
+    globalThis.localStorage.setItem(STORE_KEY, "es");
+    vi.resetModules();
+    const fresh = await import("./i18n");
+    expect(fresh.getLanguage()).toBe("en");
+    globalThis.localStorage.removeItem(STORE_KEY);
+    fresh.setLanguage("es", { persistLocal: true });
+    expect(fresh.getLanguage()).toBe("en");
     expect(globalThis.localStorage.getItem(STORE_KEY)).toBeNull();
   });
 
