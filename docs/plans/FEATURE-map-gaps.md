@@ -78,6 +78,6 @@ It depends on `OUTCOME-tracking`.
 
 ## Status
 
-- OUTCOME-capture: todo, registered by D-558 (Claude Code (cloud session), 2026-12-17).
+- OUTCOME-capture: built — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch `agent/queue/outcome-capture` — `shared/outcomeCapture.ts` (14/30/60-day schedule, stop at the first reported outcome, no-news continues, D-060 one prompt per person per UTC day, durable event key, honest seeker/referrer copy, private one-tap answer write) + `server/outcomeCapture.ts` (sweep over referred requests with injectable deps, idempotent notification claim, one transactional email with the direct link, failure counts) + `client/src/components/outcome-capture/OutcomeCapturePrompt.tsx` (one-tap prompt over the existing outcome API, loading/offline/error/conflict/step-up states, sharing off). Tests: `server/outcomeCapture.test.ts` (11) and `outcomeCapture.test.tsx` (6). Wiring the sweep into the scheduled registry and mounting the prompt in the conversations are outside this row’s owns; 1280/390 captures and the live check remain pending.
 - GIVING-card: todo, registered by D-557 (Claude Code (cloud session), 2026-12-17).
 - PITCH-card, REFER-portal-kit, OUTCOME-referrer-notify, REFER-handoff, COMPANY-reply-signal, REFERRAL-proof-link and EMPLOYER-program-design: todo, registered by D-556 (Claude Code (cloud session), 2026-12-17).
