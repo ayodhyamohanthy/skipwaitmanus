@@ -58,3 +58,7 @@ No switch, migration, schema, provider, price, money, legal, login, identity, ow
 accounts remain fixed D-393 identities; the QA safety mode stays manual-dispatch only. `QA-final-safety` checks the
 live `votes === 0` expectation once an administrator demo is available and fails with
 `sandbox_suggestion_counted_in_demand` until this row lands.
+
+## Status
+
+- SAFETY-sandbox-admin-exclusion: in progress — DeepSeek V4.1 Flash · 5849 — 2026-12-17 — branch agent/queue/safety-sandbox-admin-exclusion
