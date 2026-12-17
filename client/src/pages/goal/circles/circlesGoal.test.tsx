@@ -247,7 +247,7 @@ describe("aggregate-only coverage", () => {
     expect(rows[2]?.textContent).toContain("Verified insiders in this circle: none yet");
     expect(rows[2]?.textContent).toContain("Other members asking here: 5 people");
     expect(within(coverage).getByRole("link", { name: "Cedar Labs" }).getAttribute("href")).toBe("/explore/cedar-labs");
-    expect(screen.getByText("No company coverage yet. It appears when circle members verify their work email or send referral requests.")).toBeTruthy();
+    expect(screen.getByText("No company coverage yet. It shows once 3 or more other people are in the circle and a member has verified a work email or asked for a referral.")).toBeTruthy();
     expect(screen.getByText(/Counts below 3 people show as 1–2/)).toBeTruthy();
     // Only owners see the invite action; a member's circle has none.
     expect(screen.getAllByRole("button", { name: "Share group link" })).toHaveLength(1);

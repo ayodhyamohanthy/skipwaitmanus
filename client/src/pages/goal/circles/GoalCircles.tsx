@@ -141,7 +141,7 @@ function SharePanel({ circleName, invitePath, fresh }: { circleName: string; inv
 
 function CompanyCoverage({ circleName, companies }: { circleName: string; companies: readonly ReferralCircleCompanyAggregate[] }) {
   if (companies.length === 0) {
-    return <p className="mt-2 text-g-meta text-g-ink-2">No company coverage yet. It appears when circle members verify their work email or send referral requests.</p>;
+    return <p className="mt-2 text-g-meta text-g-ink-2">No company coverage yet. It shows once 3 or more other people are in the circle and a member has verified a work email or asked for a referral.</p>;
   }
   return (
     <ul aria-label={`Company coverage in ${circleName}`} className="mt-2">

@@ -253,7 +253,8 @@ const countSortRank = (count: ReferralCircleAggregateCount): number =>
 /**
  * Compute viewer-scoped aggregate circle coverage and demand with canonical-person
  * deduplication, block/suspension filtering, D-414 own-employer exclusion (requests and the
- * viewer's own employer), the viewer left out of every count, k=3 suppression,
+ * viewer's own employer), the viewer left out of every count, no company at all until 3 other
+ * active people are in the circle, k=3 suppression,
  * and order-preserving anonymity (never distinguishing 1 from 2 by list position).
  */
 export function aggregateReferralCircleCompanies(
@@ -292,6 +293,10 @@ export function aggregateReferralCircleCompanies(
   }
   viewerKeys.add(circlePersonKey(input.viewerCanonicalPersonId, input.viewerUserId));
   viewerKeys.forEach(key => memberEmailsByPerson.delete(key));
+
+  // Circle-level floor: with fewer than 3 other active people, any company line ("Contoso · 1–2")
+  // would point at a specific friend, so nothing is shown until the circle is big enough.
+  if (memberEmailsByPerson.size < REFERRAL_CIRCLE_AGGREGATE_MIN_PEOPLE) return [];
 
   const seenSlugs = new Set<string>();
   const aggregates: ReferralCircleCompanyAggregate[] = [];

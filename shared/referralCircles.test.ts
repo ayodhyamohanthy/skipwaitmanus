@@ -318,6 +318,27 @@ describe("referral circle contracts", () => {
     expect(unlinked.map(company => company.companySlug)).not.toContain("zeta");
   });
 
+  it("shows no company until at least 3 other active people are in the circle, so a line never points at one friend", () => {
+    const verifiedAt = new Date("2026-12-01T00:00:00.000Z");
+    const companies = [{ slug: "contoso", name: "Contoso", domains: ["contoso.com"] }];
+    const viewer = { userId: 40, canonicalPersonId: 400, verifiedWorkEmails: [] };
+    const friend = (id: number, extra: object = {}) => ({ userId: id, canonicalPersonId: id * 10, verifiedWorkEmails: [{ workEmailDomain: "contoso.com", workEmailVerifiedAt: verifiedAt }], ...extra });
+    const view = (members: Parameters<typeof aggregateReferralCircleCompanies>[0]["members"], blockedPersonIds = new Set<number>()) =>
+      aggregateReferralCircleCompanies({ viewerUserId: 40, viewerCanonicalPersonId: 400, blockedPersonIds, companies, members, openRequests: [] });
+
+    // Owner plus one friend: "Contoso · 1–2" would name the friend's employer.
+    expect(view([viewer, friend(41)])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42)])).toEqual([]);
+    // Suspended and blocked people do not count toward the three.
+    expect(view([viewer, friend(41), friend(42), friend(43, { personSuspended: true })])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42), friend(44)], new Set([440]))).toEqual([]);
+    // A viewer's own linked accounts are not "other people".
+    expect(view([viewer, { userId: 45, canonicalPersonId: 400, verifiedWorkEmails: [] }, friend(41), friend(42)])).toEqual([]);
+    expect(view([viewer, friend(41), friend(42), friend(46)])).toEqual([
+      { companySlug: "contoso", companyName: "Contoso", verifiedInsiders: { state: "count", people: 3 }, requestingPeople: { state: "none" } },
+    ]);
+  });
+
   it("enforces D-414, mutual membership, blocks and dark flag on Shared circle badges", () => {
     const verifiedAt = new Date("2026-12-01T00:00:00.000Z");
     const base = {
