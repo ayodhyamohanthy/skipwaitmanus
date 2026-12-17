@@ -707,6 +707,25 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
 charging, claim or notification path changes.
 
+## Private referral outcomes API (D-426, OUTCOME-api; off)
+
+`server/referralOutcomeRoutes.ts` mounts `GET|PUT /api/company-referrals/:id/outcomes` and the
+anonymous `GET /api/companies/:slug/outcomes` behind the shared
+`REFERRAL_OUTCOMES_ENABLED = false` switch. Its early gate
+(`referralOutcomeFeatureGateMiddleware`, mounted before the JSON parser in
+`server/_core/index.ts`) answers 404 before identity, schema or store work while off; private
+responses carry `private, no-store` and company counts `no-store`. Every eligibility, replay,
+revision and projection rule stays in `server/referralOutcomeStore.ts` and
+`server/companyOutcomeCounts.ts`; the referrer session proof (`referrerSessionPasses`) runs only
+after the store establishes the actor is the accepted referrer, so seekers keep their own path
+and the outcome routes stay off the blanket `REFERRER_ACTION_ROUTES` gate. Bodies and failures
+come only from the strict contracts in `shared/referralOutcomes.ts` (`400 invalid_input`,
+`401 sign_in_required`, neutral `404 not_available`, `403 work_email_code_required`, `409
+not_referred` / `operation_conflict` / `revision_conflict`, `429 rate_limited` with
+`Retry-After`, sanitized `503 temporarily_unavailable`), with 60/min per-route bounded limits
+and closed-code diagnostics. OUTCOME-ui, OUTCOME-qa and the retained release row remain; the
+switch stays false.
+
 ## Browser push integration (D-427/D-435)
 
 `PUSH-integration` connects real notification producers to the push outbox atomically in `server/db.ts` and `server/poolNudges.ts` (covered request, first visibility, first-look/colleague release and seeker accepted/referred/reopened/held/delivered/reconfirm only), cancels push under the same recipient gate at logout, suspension, block, employment change/gap and erasure, and exports only safe consent/device metadata in `exportUserData`. `WEB_PUSH_ENABLED=false`: PUSH-web is built (Settings device row and quiet hours, D-489 success-moment offer that never stacks or prompts on a first visit, zero-body `/sw.js` safe preview with fixed same-origin click destinations, central sign-out detach); PUSH-qa, legal/key/device readiness and release remain unbuilt/unverified; packet `docs/plans/PUSH-notifications.md`.

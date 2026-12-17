@@ -4062,8 +4062,8 @@
       "tier": 1,
       "lane": "outcome-api",
       "branch": "agent/queue/outcome-api",
-      "status": "todo",
-      "syncedTo": "D-431",
+      "status": "done",
+      "syncedTo": "D-542",
       "dependsOn": [
         "OUTCOME-storage"
       ],
@@ -5268,7 +5268,9 @@
         "AGENTS.md",
         "docs/PRD.md",
         "docs/plans/PUSH-notifications.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Extend only /sw.js and /settings?section=notifications. Benefit then explicit gesture after meaningful action; permission alone is not enrollment. Coordinate existing install offer; central auth detach covers Switch account. Generic-or-safe preview, fixed destinations, denied/unsupported/iOS/offline states, reviewed i18n and narrow/desktop proof. No second worker, manifest identity, badge owner, email toggle or mobile-switch activation. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). Phone-menu entry: add the exact menu file to owns before editing it.",
       "epic": "PUSH-notifications"
@@ -7071,7 +7073,7 @@
       "tier": 2,
       "lane": "open-metrics",
       "branch": "agent/queue/open-metrics-complete",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-538",
       "dependsOn": [
         "OPEN-schema"
@@ -7098,9 +7100,10 @@
         "server/cspReport.test.ts",
         "docs/plans/GOAL_UI_COVERAGE.md",
         "docs/SYSTEM_MAP.md",
-        "client/src/pages/goal/admin/openReferralsPanelCopy.ts"
+        "client/src/pages/goal/admin/openReferralsPanelCopy.ts",
+        "functions/_middleware.ts"
       ],
-      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open.",
+      "note": "Opt-in rate after a sent request, share of opted-in seekers with an interest, interest-to-accept time against the ordinary median, referrer weekly activity, opt-outs after interest, privacy complaints. Counts only, admin-gated, private no-store; consent-respecting Clarity events. GPT-6.1 Sol · d626 takeover 2026-12-05: aggregate contract/calculation step only, supplied-snapshot evidence with missing sources explicit; reader/route/panel remain. Decisions checked through D-473 with no metrics scope effect; expand route/UI owns before their integration. D-531 (Dec 16): the prior carrier merged only partial contracts/helpers; this fresh carrier builds the still-absent runtime, tests and UI the packet names. Missing runtime: the Drizzle reader, admin route and admin panel; the shared/types and pure calculator exist. D-531 carrier owns expanded (D-200 queue edit): the Drizzle reader, admin route, admin panel, registration and route catalogues the packet already names are now listed. D-538 checked: OPEN_TO_REFERRALS_ENABLED stays false while these runtime rows are open. ZCode · 7a9f (Dec 17): Drizzle reader, admin route and /admin/open-referrals panel built with focused tests; OPEN_TO_REFERRALS_ENABLED stays false; required CI, signed-in captures and real-MySQL proof remain with the PR/release acceptance.",
       "epic": "OPEN"
     },
     {
@@ -23311,6 +23314,25 @@
         "docs/plans/QA-a11y-icon-primary.md"
       ],
       "note": "D-543. Refs #2541 (never a closing keyword; only the QA filer closes it on a matching live pass, D-409): a11y-public / at 390 flags the phone landing's icon-only primary (LANDING-link-first, D-508); its sr-only text and aria-label are both 'Request a referral' and getByRole matches it exactly. Accept an icon-only primary with a non-empty accessible name; keep flagging a nameless primary and a real visible-text/aria-label mismatch; red-first tests; no product code change."
+    },
+    {
+      "row": "TECH-mobile-fill-race",
+      "packet": "docs/plans/TECH-mobile-fill-race.md",
+      "syncedTo": "D-513",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "id": "TECH-mobile-fill-race",
+      "title": "The phone referrer journey stops losing the company name it typed, so main goes green and deploys resume",
+      "tier": 1,
+      "lane": "tech-mobile-fill-race",
+      "branch": "agent/instinct/mobile-fill-race",
+      "dependsOn": [],
+      "owns": [
+        "docs/plans/TECH-mobile-fill-race.md",
+        "docs/plans/assignments.json",
+        "e2e/mobile-app-shell-release.e2e.ts"
+      ],
+      "note": "17 Dec: the e2e fills the company search once and waits; the panel re-renders while the directory loads and clears the field, so the button never enables (its own diagnostic prints inputValue:\"\" with reason \"Type a company name to search.\"). Red on main's head, which makes the release gate refuse every API deploy. Live control verified working at 320px. Test-only fix: read the field back, re-fill once, assert the value."
     }
   ]
 }
