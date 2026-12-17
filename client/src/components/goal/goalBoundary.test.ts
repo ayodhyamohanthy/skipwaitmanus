@@ -94,10 +94,16 @@ MOVED_SURFACES.add("components/opportunities/PostRulesReview.tsx");
 // AUDIT-appeal-path (D-490 B9): the single-use notice appeal page, new and goal-native (GoalButton, GoalNextStep,
 // GoalStatus and goal tokens only), opened without a session by the token in the enforcement notice.
 MOVED_SURFACES.add("pages/Appeal.tsx");
+// OPEN-seeker-optin (D-425, D-471): anonymous ceiling preview and explicit opt-in, new and goal-native,
+// mounted only by the moved composer sent state and the goal settings PrivacySection; switch off.
+MOVED_SURFACES.add("components/requests/OpenToReferralsPrompt.tsx");
 // SEO-company-web: new goal-native company SEO doors and loading fallback, mounted by the lazy company routes.
 MOVED_SURFACES.add("pages/ExploreDiscoveredCompany.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoDirectory.tsx");
 MOVED_SURFACES.add("pages/explore/CompanySeoLoading.tsx");
+// MATCH-best-bets (D-456, D-475): new goal-native best bets component (GoalButton, GoalSkeletonRows and
+// goal tokens only), mounted by the moved /explore and /jobs pages; switch off.
+MOVED_SURFACES.add("components/home/BestBets.tsx");
 // SHARE-ui (D-507): new goal-native share sheet and public share landing (GoalButton and goal tokens only),
 // behind REQUEST_SHARING_ENABLED (off); the landing opens without a session by the token in the share URL.
 MOVED_SURFACES.add("components/requests/RequestShareSheet.tsx");
@@ -106,6 +112,16 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// RECORD-referrer-home (D-552): the private record sections, new and goal-native, mounted only by the moved
+// GoalReferrerImpact page.
+MOVED_SURFACES.add("components/referrer-record/ReferrerRecordSections.tsx");
+// FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match, new and goal-native,
+// mounted only by the claimed review card.
+MOVED_SURFACES.add("components/referrer-review/FitPacket.tsx");
+// PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
+// mounted only by the moved Ask page and AskDrawer beside the pitch builder.
+MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
+MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

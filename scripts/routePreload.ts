@@ -14,9 +14,19 @@ export const ROUTE_PAGE_MODULES = Object.freeze({
 });
 
 /**
- * Refs #2178, #2664: these routes have no file of their own, so Cloudflare Pages served them the landing's index.html
- * with no page hint. On slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox one round trip after
- * another before its heading painted, and /sign-in fetched the entry, then SignIn before the sign-in card painted.
+ * Refs #2880: public snapshot routes with more than one lazy page level preload every level in load order.
+ * /jobs answers with jobs.html (the crawler snapshot), then mounts JobExplorer which lazily loads
+ * JobsResultsPage; without hints the heading waited two sequential slow-4G round trips after the entry.
+ */
+export const ROUTE_PAGE_LEVELS: Readonly<Record<string, readonly string[]>> = Object.freeze({
+  "/jobs": Object.freeze(["src/pages/JobExplorer.tsx", "src/pages/jobs/JobsResultsPage.tsx"]),
+});
+
+/**
+ * Refs #2178, #2664, #2665: these routes have no file of their own, so Cloudflare Pages served them the landing's
+ * index.html with no page hint. On slow 4G /inbox fetched the entry, then UnifiedInbox, then GoalInbox one round trip
+ * after another before its heading painted, /sign-in fetched the entry, then SignIn before the sign-in card painted,
+ * and /requests fetched the entry, then MyRequests, then its API data before the next-step action was usable.
  * Each route lists its lazy page modules in load order; App.tsx and each page's own lazy import must match
  * (routePreload.test.ts). None is a public route, so its shell never collides with a snapshot.
  */
@@ -24,6 +34,7 @@ export const ROUTE_SHELL_MODULES: Readonly<Record<string, readonly string[]>> = 
   "/inbox": Object.freeze(["src/pages/UnifiedInbox.tsx", "src/pages/goal/inbox/GoalInbox.tsx"]),
   "/referrer-home": Object.freeze(["src/pages/ReferrerHome.tsx"]),
   "/sign-in": Object.freeze(["src/pages/SignIn.tsx"]),
+  "/requests": Object.freeze(["src/pages/MyRequests.tsx"]),
 });
 
 const assetFile = z.string().regex(/^assets\/[A-Za-z0-9_-][A-Za-z0-9._-]*$/);
@@ -58,11 +69,34 @@ export function parseViteManifest(text: string): ViteManifest {
   }
 }
 
+const pageNameOf = (pageModule: string): string => {
+  const file = pageModule.slice(pageModule.lastIndexOf("/") + 1);
+  return file.endsWith(".tsx") ? file.slice(0, -4) : file;
+};
+
+/**
+ * Vite keys a dynamic entry by its source path, except a facade entry it emits under its chunk
+ * key with only `name` (the /jobs JobExplorer entry does this). Match the emitted name only when
+ * it is unique, so a rename or ambiguity still fails at build time instead of preloading nothing.
+ */
+function pageEntryKey(manifest: ViteManifest, pageModule: string): string {
+  if (Object.hasOwn(manifest, pageModule)) return pageModule;
+  const wanted = pageNameOf(pageModule);
+  const matches = Object.entries(manifest)
+    .filter(([, chunk]) => chunk.src === undefined && chunk.isDynamicEntry === true && chunk.name === wanted)
+    .map(([key]) => key);
+  if (matches.length === 1) return matches[0]!;
+  if (matches.length > 1) throw new Error(`routePreload: ${pageModule} has more than one matching lazy page chunk`);
+  return pageModule;
+}
+
 /** Page first, then transitive static imports, once per asset; the HTML already loads entry chunks. */
 export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alreadyLoaded: ReadonlySet<string> = new Set()): PagePreloadFiles {
-  const page = Object.hasOwn(manifest, pageModule) ? manifest[pageModule] : undefined;
+  const key = pageEntryKey(manifest, pageModule);
+  const page = Object.hasOwn(manifest, key) ? manifest[key] : undefined;
   if (!page) throw new Error(`routePreload: ${pageModule} is not in the Vite manifest`);
-  if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)) {
+  if (!page.isDynamicEntry || page.isEntry || (page.src !== undefined && page.src !== pageModule)
+    || (page.src === undefined && page.name !== pageNameOf(pageModule))) {
     throw new Error(`routePreload: ${pageModule} is not a matching lazy page chunk`);
   }
   const seen = new Set<string>();
@@ -79,7 +113,7 @@ export function pagePreloadFiles(manifest: ViteManifest, pageModule: string, alr
     for (const css of chunk.css ?? []) styles.add(styleAsset.parse(css));
     for (const imported of chunk.imports ?? []) visit(imported);
   };
-  visit(pageModule);
+  visit(key);
   return {
     modules: Array.from(modules).filter(file => !alreadyLoaded.has(file)),
     styles: Array.from(styles).filter(file => !alreadyLoaded.has(file)),

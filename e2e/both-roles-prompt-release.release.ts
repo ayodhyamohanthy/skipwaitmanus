@@ -65,11 +65,13 @@ async function prompt(context: BrowserContext, requestId: number) {
 async function createRequest(context: BrowserContext, page: Page, target: Company, marker: string) {
   await page.goto("/ask");
   await writeAsk(page, `https://careers.${target.domain}/jobs/${marker}-product-designer`);
-  await attachResume(page);
-  await expect(page.getByRole("heading", { level: 1, name: `Get referred at ${target.name}.`, exact: true })).toBeVisible();
+  // AUTOFILL-release (D-475): choosing a PDF starts its upload immediately, so watch for the
+  // upload completion before attaching the file (it can finish before Send).
   const upload = page.waitForResponse(response => response.request().method() === "POST" && /^\/api\/documents\/uploads\/[^/]+\/complete$/.test(new URL(response.url()).pathname));
   const created = page.waitForResponse(response => response.request().method() === "POST" && new URL(response.url()).pathname === "/api/company-referrals");
   const offered = page.waitForResponse(response => response.request().method() === "GET" && new URL(response.url()).pathname === BOTH_ROLES_PROMPT_PATH);
+  await attachResume(page);
+  await expect(page.getByRole("heading", { level: 1, name: `Get referred at ${target.name}.`, exact: true })).toBeVisible();
   const { status } = await sendAsk(page);
   expectCreated(status);
   expect((await upload).status(), "resume uploaded through the real server").toBe(201);

@@ -23,4 +23,10 @@ describe("seekerSignInReturnTo (D-095: keep what the seeker was doing)", () => {
   it("honours passkey management exactly", () => {
     expect(seekerSignInReturnTo("/sign-in?passkeys=manage", ORIGIN, false)).toBe("/sign-in?passkeys=manage");
   });
+  it("never lands on the pricing page or root, defaulting to search", () => {
+    for (const value of ["/pricing", "/pricing/", "/pricing?plan=mid", "/", "/?x=1"]) {
+      expect(seekerSignInReturnTo(value, ORIGIN, false), value).toBe(SEEKER_DEFAULT_RETURN_TO);
+      expect(seekerSignInReturnTo(value, ORIGIN, true), value).toBe(SEEKER_DEFAULT_RETURN_TO);
+    }
+  });
 });

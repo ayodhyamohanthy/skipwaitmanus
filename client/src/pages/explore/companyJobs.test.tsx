@@ -71,7 +71,10 @@ function stubCatalog(body: CompanyJobsResponse = catalog, onJobs?: (url: URL) =>
     if (path === "/api/companies/example-works") return response({ company });
     throw new Error(`Unexpected request ${path}`);
   });
-  vi.stubGlobal("fetch", fetchMock);
+  // WARM-first-routing's circle coverage reads /api/circles on the company page while Referral Circles is on
+  // (D-553). It is not a catalog read: answer it "not found" (no circles) outside the counted catalog mock.
+  vi.stubGlobal("fetch", (input: RequestInfo | URL) =>
+    String(input) === "/api/circles" ? Promise.resolve(new Response(null, { status: 404 })) : fetchMock(input));
   return fetchMock;
 }
 function mount(ui: React.ReactElement) {
@@ -103,8 +106,11 @@ describe("Company door catalog boundary", () => {
     const employee = await screen.findByText("Employee-shared role");
     expect(employee.compareDocumentPosition(title) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0);
     const section = screen.getByRole("region", { name: "Jobs from the company careers site" });
-    expect(within(section).getByRole("link", { name: "View posting for Platform Engineer" }).getAttribute("href")).toBe(job.applyUrl);
-    expect(within(section).getByRole("link", { name: "Apply on the careers site for Platform Engineer" }).getAttribute("href")).toBe(job.applyUrl);
+    // Owner, Dec 17 2026 (#3031): the title is the one link to the original posting; no separate careers-site link.
+    const posting = within(section).getByRole("link", { name: "Platform Engineer" });
+    expect(posting.getAttribute("href")).toBe(job.applyUrl);
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Example Works, opens in a new tab");
+    expect(within(section).queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(within(section).queryByRole("button", { name: "Request a referral" })).toBeNull();
   });
   it("hides an empty employee-role section and puts its share link after careers jobs", async () => {
@@ -120,7 +126,8 @@ describe("Company door catalog boundary", () => {
 });
 
 const jobsList = () => screen.getByRole("list", { name: "Careers-site jobs" });
-const listedTitles = () => within(jobsList()).getAllByRole("heading").map(heading => heading.textContent);
+// The visible title: the heading's posting link (#3031), or its text when the job has no safe link.
+const listedTitles = () => within(jobsList()).getAllByRole("heading").map(heading => (heading.querySelector("a") ?? heading).textContent);
 const renderJobs = (props: Partial<CompanyJobsProps> = {}) => mount(<CompanyJobs company={company} {...props} />);
 const secondJob: CatalogJob = { ...job, id: 702, externalId: "designer-2", title: "Product Designer", level: 4, locations: ["Bengaluru"], jobFunction: "Design", publishedAt: null };
 const teamJob: CatalogJob = { ...secondJob, id: 703, externalId: "trust-role-1", title: "Data Analyst", department: "Trust & Safety", jobFunction: "Engineering" };
@@ -240,13 +247,13 @@ describe("Careers jobs browsing", () => {
     expect(rows[0].textContent).toMatch(/Posted/);
     expect(rows[1].textContent).not.toMatch(/Posted/);
     expect(jobsList().textContent).not.toMatch(/701|702|engineer-1|designer-2/);
-    const posting = within(rows[0]).getByRole("link", { name: `View posting for ${job.title}` });
+    const posting = within(rows[0]).getByRole("link", { name: job.title });
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Example Works, opens in a new tab");
+    expect(posting.getAttribute("href")).toBe(job.applyUrl);
     expect(posting.getAttribute("target")).toBe("_blank");
-    expect(posting.getAttribute("rel")).toContain("noopener");
-    const apply = within(rows[0]).getByRole("link", { name: `Apply on the careers site for ${job.title}` });
-    expect(apply.getAttribute("href")).toBe(job.applyUrl);
-    expect(apply.getAttribute("target")).toBe("_blank");
-    expect(apply.getAttribute("rel")).toContain("noopener");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(within(rows[0]).getAllByRole("link")).toEqual([posting]);
+    expect(within(rows[0]).queryByRole("link", { name: /careers site/ })).toBeNull();
   });
 
   it("offers the supplied paste-link handoff without a catalog selection", async () => {
@@ -415,8 +422,8 @@ describe("Honest catalog read states", () => {
     stubCatalog(catalog, () => response(body));
     renderJobs();
     await screen.findByText("We couldn’t load jobs from the careers site.");
-    expect(screen.queryByRole("link", { name: `View posting for ${job.title}` })).toBeNull();
-    expect(screen.queryByRole("link", { name: `Apply on the careers site for ${job.title}` })).toBeNull();
+    expect(screen.queryByRole("link", { name: job.title })).toBeNull();
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
   });
 
   it("shows offline guidance without a false empty result or request attempt", () => {

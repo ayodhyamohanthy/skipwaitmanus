@@ -1,8 +1,8 @@
 // @vitest-environment jsdom
 // SEARCH-universal (D-394): the client side of GET /api/search. The answer is
 // parsed with the route's own strict schema; the results show the company, the
-// title, the locations, the honest presence label and both actions ("Apply on
-// the careers site", "Ask for a referral").
+// title (the link to the original posting), the locations, the honest presence
+// label and the one action, "Ask for a referral" (owner, Dec 17 2026, #3031).
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, renderHook, screen, waitFor, within } from "@testing-library/react";
@@ -160,14 +160,19 @@ describe("UniversalSearchResults", () => {
     retry: () => undefined, ...over,
   });
 
-  it("lists a job with its company, locations, presence label and both actions", () => {
+  it("lists a job with its company, locations, presence label, its title as the posting link and one action", () => {
     const onOpenJobLink = vi.fn();
     renderResults(<UniversalSearchResults state={ready({ jobs: [job()] })} onOpenJobLink={onOpenJobLink} />);
-    expect(screen.getByText("Product Designer")).toBeTruthy();
+    expect(screen.getByRole("heading", { name: "Product Designer" })).toBeTruthy();
     expect(screen.getByText("Acme · Remote · Bengaluru")).toBeTruthy();
     expect(screen.getByText("Referrers here")).toBeTruthy();
-    const apply = screen.getByRole("link", { name: /Apply on the careers site for Product Designer/ });
-    expect(apply.getAttribute("href")).toBe("https://acme.com/careers/1");
+    const posting = screen.getByRole("link", { name: "Product Designer" });
+    expect(posting.getAttribute("href")).toBe("https://acme.com/careers/1");
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Acme, opens in a new tab");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.getAllByRole("link")).toEqual([posting]);
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://acme.com/careers/1");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
@@ -179,14 +184,17 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByText("Referrers here")).toBeNull();
   });
 
-  it("shows a resolved posting with its role, company and both actions", () => {
+  it("shows a resolved posting with its role and company as the posting link and one action", () => {
     const onOpenJobLink = vi.fn();
     renderResults(<UniversalSearchResults
       state={ready({ kind: "job-link", jobLink: { url: "https://boards.greenhouse.io/acme/jobs/123", companySlug: "acme", companyName: "Acme", roleTitle: "Product Designer", employerConfidence: "direct-domain", status: "fresh" } })}
       onOpenJobLink={onOpenJobLink}
     />);
-    expect(screen.getByText("Product Designer at Acme")).toBeTruthy();
-    expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/123");
+    const posting = screen.getByRole("link", { name: "Product Designer at Acme" });
+    expect(posting.getAttribute("href")).toBe("https://boards.greenhouse.io/acme/jobs/123");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
     expect(onOpenJobLink).toHaveBeenCalledWith("acme", "https://boards.greenhouse.io/acme/jobs/123");
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
@@ -201,7 +209,8 @@ describe("UniversalSearchResults", () => {
     expect(screen.queryByRole("button", { name: "Ask for a referral" })).toBeNull();
     expect(screen.getByText(/We could not match this posting to a company in the directory\./)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Request this company" }).getAttribute("href")).toBe("/invite");
-    expect(screen.getByRole("link", { name: /Apply on the careers site/ }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
+    expect(screen.getByRole("link", { name: "Engineer" }).getAttribute("href")).toBe("https://boards.greenhouse.io/zeta/jobs/1");
+    expect(screen.queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.queryByText(/referral door|open the door|no referrers/i)).toBeNull();
     expect(onOpenJobLink).not.toHaveBeenCalled();
   });
@@ -351,25 +360,26 @@ describe("Explore resolved-company reach actions", () => {
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(screen.getByRole("button", { name: kind === "title" ? "Find a job" : "Find your company" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    const field = screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement;
+    // PERF-explore-lcp: the drawer's chunk loads on first interaction, so its field is awaited.
+    const field = await screen.findByRole("textbox", { name: "Job link" }) as HTMLInputElement;
     expect(field.value).toBe(kind === "link" || kind === "title" ? posting.applyUrl : "");
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0]).toEqual({ version: 1, actionId: expect.any(String), actionAt: expect.any(String), company: { kind: "directory", slug: "wipro" }, distinctAllowed: false });
   });
 
-  it.each(["link", "title"] as const)("a %s result referral action counts once; rendering and Apply never count", async kind => {
+  it.each(["link", "title"] as const)("a %s result referral action counts once; rendering and opening the posting never count", async kind => {
     const resolved = answer({ query: kind === "link" ? posting.applyUrl : "product designer", kind: kind === "link" ? "job-link" : "job-title", jobLink: kind === "link" ? link : null, jobs: kind === "title" ? [posting] : [] });
     const fetchMock = exploreFetch(resolved);
     renderExplore();
     fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: resolved.query } });
     const results = await screen.findByTestId("universal-search-results");
-    const apply = within(results).getByRole("link", { name: /Apply on the careers site/ });
-    apply.addEventListener("click", event => event.preventDefault(), { once: true });
-    fireEvent.click(apply);
+    const postingLink = within(results).getByRole("link", { name: new RegExp(posting.title) });
+    postingLink.addEventListener("click", event => event.preventDefault(), { once: true });
+    fireEvent.click(postingLink);
     expect(recorded(fetchMock)).toEqual([]);
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(recorded(fetchMock)).toHaveLength(1));
     expect(recorded(fetchMock)[0].company).toEqual({ kind: "directory", slug: "wipro" });
   });
@@ -386,7 +396,7 @@ describe("Explore resolved-company reach actions", () => {
     const results = await screen.findByTestId("universal-search-results");
     fireEvent.click(within(results).getByRole("button", { name: "Ask for a referral" }));
     expect(reach.go).toHaveBeenCalledWith("/explore?company=wipro", { replace: true });
-    expect((screen.getByRole("textbox", { name: "Job link" }) as HTMLInputElement).value).toBe(posting.applyUrl);
+    expect(((await screen.findByRole("textbox", { name: "Job link" })) as HTMLInputElement).value).toBe(posting.applyUrl);
     await waitFor(() => expect(attempts).toBe(1));
     pending.resolve();
     await waitFor(() => expect(reach.capture).toHaveBeenCalledTimes(1));

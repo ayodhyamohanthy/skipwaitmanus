@@ -2,9 +2,37 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
-import { companySeoJobSchema, companySeoSourceSchema, type CompanySeoPublication } from "@shared/companySeo";
+import { companySeoJobSchema, companySeoSourceSchema, createCompanySeoResolver, type CompanySeoPublication } from "@shared/companySeo";
 import { SITEMAP_STATIC_ROUTES } from "@shared/sitemap";
+import type { CompanyDomainRecord, CompanyRecord } from "./companyDirectorySource";
+import type { CompanySeoStoredSnapshot } from "./companySeoStore";
 import { companySeoPublicationFromSnapshot, registerSitemapRoutes } from "./sitemapRoutes";
+
+const sitemapStubs = vi.hoisted(() => ({
+  resolverCalls: 0,
+  source: {
+    loadCompanies: async (): Promise<CompanyRecord[]> => [],
+    loadDomains: async (): Promise<CompanyDomainRecord[]> => [],
+  },
+  store: {
+    listCurrent: async (_cursor: string | null, _limit: number, _nowMs: number): Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }> => ({ snapshots: [], nextCursor: null }),
+  } as {
+    listCurrent: (cursor: string | null, limit: number, nowMs: number) => Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }>;
+    listCurrentBatch?: (maxRows: number, nowMs: number) => Promise<CompanySeoStoredSnapshot[] | null>;
+  },
+}));
+vi.mock("../shared/companySeo", async importOriginal => {
+  const actual = await importOriginal<typeof import("../shared/companySeo")>();
+  return {
+    ...actual,
+    createCompanySeoResolver: (...args: Parameters<typeof actual.createCompanySeoResolver>) => {
+      sitemapStubs.resolverCalls += 1;
+      return actual.createCompanySeoResolver(...args);
+    },
+  };
+});
+vi.mock("./companySeoStore", () => ({ createMysqlCompanySeoStore: () => sitemapStubs.store }));
+vi.mock("./companyDirectorySource", () => ({ resolveCompanySource: async () => sitemapStubs.source }));
 
 const appFor = (deps: Parameters<typeof registerSitemapRoutes>[1]) => { const app = express(); registerSitemapRoutes(app, deps); return app; };
 
@@ -78,6 +106,13 @@ describe("company SEO publication conversion from stored snapshots", () => {
     const claimed = snapshot({ kind: "worldwide", domain: "acme.co" }, "/companies/acme.co");
     expect(companySeoPublicationFromSnapshot(claimed, records, NOW)).toBeNull();
     expect(companySeoPublicationFromSnapshot(claimed, [{ ...records[0], status: "hidden" }], NOW)).toBeNull();
+  });
+
+  it("accepts one prepared resolver as well as raw directory records", () => {
+    const resolver = createCompanySeoResolver(records);
+    expect(companySeoPublicationFromSnapshot(snapshot(), resolver, NOW)?.document.state).toBe("ready");
+    expect(companySeoPublicationFromSnapshot(snapshot(), resolver, Date.parse(EXPIRES))).toBeNull();
+    expect(companySeoPublicationFromSnapshot(snapshot({ kind: "directory", slug: "acme", domain: "old.com" }, "/explore/acme"), resolver, NOW)).toBeNull();
   });
 });
 
@@ -167,5 +202,94 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+
+  it("re-checks fresh directory identity, readiness, expiry and lastmod for store-verified snapshots", async () => {
+    const listedCompany: CompanyRecord = {
+      id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: "[]", blurb: "",
+      status: "listed", sortOrder: 1, updatedAt: new Date(NOW),
+    };
+    const listedDomain: CompanyDomainRecord = { companyId: 1, domain: "acme.com", isPrimary: true };
+    const valid = snapshot();
+    const repointed = snapshot({ kind: "directory", slug: "acme", domain: "old.com" }, "/explore/acme");
+    const endedSnapshot = snapshot(); endedSnapshot.payload = { ...endedSnapshot.payload, validUntil: new Date(NOW).toISOString() };
+    const lateLastmod = { ...snapshot(), contentLastmod: "2026-12-16T09:45:00.000Z" };
+    const empty = snapshot(undefined, undefined, "empty");
+    sitemapStubs.source = { loadCompanies: async () => [listedCompany], loadDomains: async () => [listedDomain] };
+    sitemapStubs.store = {
+      listCurrent: async () => ({ snapshots: [valid, repointed, endedSnapshot, lateLastmod, empty], nextCursor: null }),
+    };
+    const app = appFor({ listCompanySlugs: async () => [], enabled: true, now: () => NOW });
+    const shown = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(shown.text).toContain("companies=1 (seo)");
+    expect(shown.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
+    expect(shown.text.match(/<loc>/g)).toHaveLength(SITEMAP_STATIC_ROUTES.length + 1);
+
+    sitemapStubs.store = { listCurrent: async () => ({ snapshots: [valid], nextCursor: null }) };
+    const listedNow = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(listedNow.text).toContain("companies=1 (seo)");
+
+    sitemapStubs.source = { loadCompanies: async () => [{ ...listedCompany, status: "hidden" as const }], loadDomains: async () => [listedDomain] };
+    const hiddenNow = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(hiddenNow.text).toContain("companies=0 (seo)");
+  });
+
+  it("uses one batch store scan when available and never pages", async () => {
+    const calls = { batch: 0, listCurrent: 0 };
+    const acme: CompanyRecord = {
+      id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: "[]", blurb: "",
+      status: "listed", sortOrder: 1, updatedAt: new Date(NOW),
+    };
+    sitemapStubs.source = { loadCompanies: async () => [acme], loadDomains: async () => [{ companyId: 1, domain: "acme.com", isPrimary: true }] };
+    sitemapStubs.store = {
+      listCurrent: async () => { calls.listCurrent += 1; return { snapshots: [], nextCursor: null }; },
+      listCurrentBatch: async () => { calls.batch += 1; return [snapshot()]; },
+    };
+    const app = appFor({ listCompanySlugs: async () => [], enabled: true, now: () => NOW });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.text).toContain("companies=1 (seo)");
+    expect(res.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
+    expect(calls).toEqual({ batch: 1, listCurrent: 0 });
+  });
+
+  it("serves a 30,000-company directory with 200 snapshots using one directory resolver and one domain scan", async () => {
+    const COMPANY_COUNT = 30_000;
+    const SNAPSHOT_COUNT = 200;
+    const DOMAIN_READ_BOUND = COMPANY_COUNT * 2;
+    const pad = (value: number) => String(value).padStart(5, "0");
+    const companies: CompanyRecord[] = Array.from({ length: COMPANY_COUNT }, (_, index) => ({
+      id: index + 1, slug: `company-${pad(index + 1)}`, name: `Company ${pad(index + 1)}`, initials: "CO",
+      industry: "", location: "", functions: "[]", blurb: "", status: "listed", sortOrder: index + 1, updatedAt: new Date(NOW),
+    }));
+    let domainReads = 0;
+    const domains: CompanyDomainRecord[] = companies.map(company => ({
+      get companyId() {
+        domainReads += 1;
+        if (domainReads > DOMAIN_READ_BOUND) throw new Error("directory domains were re-scanned per company");
+        return company.id;
+      },
+      domain: `company-${pad(company.id)}.com`,
+      isPrimary: true,
+    }));
+    const snapshots = companies.slice(0, SNAPSHOT_COUNT).map(company => snapshot(
+      { kind: "directory", slug: company.slug, domain: `company-${pad(company.id)}.com` }, `/explore/${company.slug}`));
+    sitemapStubs.source = { loadCompanies: async () => companies, loadDomains: async () => domains };
+    sitemapStubs.store = {
+      listCurrent: async (cursor, limit) => {
+        const start = cursor === null ? 0 : snapshots.findIndex(item => item.domain > cursor);
+        const from = start < 0 ? snapshots.length : start;
+        const page = snapshots.slice(from, from + limit);
+        return { snapshots: page, nextCursor: page.length === limit ? page[page.length - 1].domain : null };
+      },
+    };
+    sitemapStubs.resolverCalls = 0;
+    domainReads = 0;
+    const app = appFor({ listCompanySlugs: async () => [], enabled: true, now: () => NOW });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.status).toBe(200);
+    expect(res.text).toContain(`companies=${SNAPSHOT_COUNT} (seo)`);
+    expect(res.text.match(/<loc>/g)).toHaveLength(SITEMAP_STATIC_ROUTES.length + SNAPSHOT_COUNT);
+    expect(sitemapStubs.resolverCalls).toBe(1);
+    expect(domainReads).toBeLessThanOrEqual(DOMAIN_READ_BOUND);
   });
 });

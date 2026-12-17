@@ -653,7 +653,7 @@ export async function handshake(deps: CardRunDeps, password: string): Promise<Ha
     await page.setViewportSize({ width: 1280, height: 900 });
     await page.goto(`${PRODUCTION_ORIGIN}/plans`, { waitUntil: "domcontentloaded", timeout: NAV_TIMEOUT_MS });
     const card = page.getByRole("region", { name: HANDSHAKE_PLAN_LABEL });
-    const buy = card.getByRole("button", { name: /^Buy / });
+    const buy = card.getByRole("button", { name: /^(?:Buy|Claim) / });
     const buyLabel = (await buy.textContent())?.trim() ?? "";
     if (!buyLabel) throw new Error(`no Buy button inside the ${HANDSHAKE_PLAN_LABEL} card`);
     await buy.click({ timeout: NAV_TIMEOUT_MS });

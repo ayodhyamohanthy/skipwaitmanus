@@ -119,7 +119,8 @@ export function parseAshbyJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: job.department ?? job.team ?? null,
-      applyUrl: job.applyUrl ?? job.jobUrl ?? "",
+      // The posting page carries the full description; the form is the fallback (issue #3054, D-562).
+      applyUrl: job.jobUrl ?? job.applyUrl ?? "",
       snippet: snippetSource.slice(0, 400),
       publishedAt,
       ...(employmentType ? { employmentType } : {}),
