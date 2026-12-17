@@ -43,7 +43,7 @@ const fetchJson = async (url, init = {}) => {
   return { status: response.status, body: await safeJson(response) };
 };
 const short = sha => (typeof sha === "string" && sha ? sha.slice(0, 8) : "unknown");
-const cell = text => String(text ?? "").replace(/\|/g, "\\|").replace(/\n/g, " ").slice(0, 160);
+const cell = text => String(text ?? "").replace(/\\/g, "\\\\").replace(/\|/g, "\\|").replace(/\n/g, " ").slice(0, 160);
 const pathOf = url => { try { return new URL(url).pathname; } catch { return "/"; } };
 const messageOf = error => (error instanceof Error ? error.message : String(error)).split("\n")[0].slice(0, 300);
 
