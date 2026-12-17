@@ -14,7 +14,7 @@ import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferr
 import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView";
 import { isOpenAskAttachment, toLockedAskAttachment } from "../shared/referrerAskView";
 import { captureServerError } from "./sentry";
-import { ERASURE_COMPLETION_ENABLED } from "../shared/privacyErasure";
+import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
 import { paymentReviewRequestSchema, type PaymentReviewDecision, type PaymentReviewOutcome } from "../shared/paymentReview";
@@ -51,7 +51,8 @@ import { companyReferralRequestBodySchema } from "../shared/companyReferralReque
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
-import { previewBandedAskCost as defaultBandedAskQuote } from "./db";
+import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary } from "./db";
+import { SUPPLY_REWARD_V2_ENABLED, supplyRewardSummarySchema, type SupplyRewardSummary } from "../shared/supplyReward";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { OwnEmployerError } from "./ownEmployerGuard";
 import { ownEmployerRefusalSchema } from "../shared/ownEmployer";
@@ -240,6 +241,8 @@ export type PrivateReferralRouteDeps = {
   /** D-079: provider-truth card-validation re-read on the return path (webhook lag); fail-open, alerts inside. */
   reconcileCardValidation?: (userId: number) => Promise<unknown>;
   listCreditLedger?: (userId: number, role: "job_seeker" | "referrer", limit: number) => Promise<CreditLedgerEntry[]>;
+  /** D-473 §8.4: private aggregate supply-reward summary; 404 while SUPPLY_REWARD_V2_ENABLED is false. */
+  getSupplyRewardSummary?: (userId: number) => Promise<SupplyRewardSummary>;
   getOrCreatePersonalReferralInvite?: (userId: number) => Promise<{ inviteCode: string }>;
   // D-155: locked until the account's first paid invoice; preferred over getOrCreatePersonalReferralInvite.
   getPersonalReferralInviteState?: (userId: number) => Promise<{ status: "locked" } | { status: "unlocked"; inviteCode: string }>;
@@ -251,7 +254,7 @@ export type PrivateReferralRouteDeps = {
   listMyPrivacyRequests?: (userId: number) => Promise<unknown[]>;
   createPrivacyErasureRequest?: (userId: number) => Promise<{ id: number; kind: "erasure"; status: string; createdAt: Date; alreadyRequested: boolean }>;
   listAdminPrivacyRequests?: (limit?: number) => Promise<unknown[]>;
-  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: { status: "in_review"; resolution?: string }) => Promise<unknown>;
+  reviewPrivacyRequest?: (adminUserId: number, requestId: number, input: PrivacyReviewRequest) => Promise<unknown>;
   /** PRIVACY-erasure-workflow (D-436): defaults to ERASURE_COMPLETION_ENABLED (off) and the database-backed run. */
   erasureCompletionEnabled?: boolean;
   completePrivacyErasure?: (input: { requestId: number; adminUserId: number }) => Promise<ErasureRunResult>;
@@ -1151,6 +1154,18 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       res.set("Cache-Control", "private, no-store");
       res.json({ summary: slots && typeof summary === "object" ? { ...summary, slots } : summary });
     } catch { res.status(500).json({ error: "We could not load your referral credits" }); }
+  });
+  // D-473 §8.4: the seeker's private supply-reward summary (aggregate counts only). While the release
+  // switch is off it answers 404 before identity or any read; every response is strict-schema checked.
+  app.get("/api/supply-rewards/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
+    if (!SUPPLY_REWARD_V2_ENABLED) return res.status(404).json({ error: "Supply rewards are not available yet" });
+    try {
+      const identity = await deps.resolveIdentity(req);
+      if (!identity) return res.status(401).json({ error: "Sign in to view your referral rewards" });
+      const summary = await (deps.getSupplyRewardSummary ?? defaultSupplyRewardSummary)(identity.account.id);
+      res.json(supplyRewardSummarySchema.parse(summary));
+    } catch { res.status(500).json({ error: "We could not load your referral rewards" }); }
   });
   // The caller's own credit ledger rows (kit credits panel): owner only, newest first, never cached.
   app.get("/api/credits/ledger", async (req, res) => {
@@ -2122,6 +2137,9 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         if (error.code === "not_found") return res.status(404).json({ error: "Privacy request not found" });
         if (error.code === "not_in_review") return res.status(409).json({ error: "Start the review before completing this request" });
         if (error.code === "identity_review") return res.status(409).json({ error: "This account is held for an identity review. Resolve that review before completing the erasure." });
+        if (error.code === "invalid_state") return res.status(409).json({ error: "This request's saved erasure progress is inconsistent. No step was run; inspect it before retrying." });
+        if (error.code === "clock_untrusted") return res.status(409).json({ error: "The server clock is behind this request's saved progress. No step was run; check the clock before retrying." });
+        if (error.code === "key_unavailable") return res.status(503).json({ error: "Erasure recovery is not configured safely. No notice was sent; check the recovery key ring." });
         return res.status(409).json({ error: "This erasure is already running. Reload the request in a moment." });
       }
       captureServerError(error, { route: "POST /api/admin/privacy-requests/:requestId/review", requestId, status: "completed" });
@@ -2136,10 +2154,27 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const status = req.body?.status; const resolution = typeof req.body?.resolution === "string" ? req.body.resolution.slice(0, 500) : undefined;
       // D-436: completion runs only with its switch on; while off, the earlier refusal stays exactly as it was.
       if (status === "completed" && erasureCompletionEnabled) return await completeErasure(res, identity.account.id, requestId);
+      if (status === "declined") {
+        // D-534: an administrator can decline a requested or in-review request with a required note.
+        const parsed = privacyDeclineRequestSchema.safeParse(req.body ?? {});
+        if (!parsed.success) {
+          const noteIssue = parsed.error.issues.some(issue => issue.path[0] === "resolution");
+          return res.status(400).json({ error: noteIssue ? "Add a resolution note before declining this request." : "This request could not be declined as sent." });
+        }
+        let request: unknown;
+        try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, parsed.data); }
+        catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+        if (!request) return res.status(404).json({ error: "Privacy request not found" });
+        record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status: "declined" } });
+        return res.json(privacyReviewResponseSchema.parse({ request }));
+      }
       if (status !== "in_review") return res.status(409).json({ error: "Completion is blocked until a verified erasure workflow records every resource step and retained-data exception. This endpoint can only start review." });
-      const request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); if (!request) return res.status(404).json({ error: "Privacy request not found" });
+      let request: unknown;
+      try { request = await deps.reviewPrivacyRequest?.(identity.account.id, requestId, { status, resolution }); }
+      catch (error) { if (error instanceof PrivacyReviewConflictError) return res.status(409).json({ error: error.message }); throw error; }
+      if (!request) return res.status(404).json({ error: "Privacy request not found" });
       record({ actorUserId: identity.account.id, action: "admin.privacy_request_reviewed", outcome: "success", resourceType: "privacy_request", resourceId: requestId, metadata: { status } });
-      res.json({ request });
+      res.json(privacyReviewResponseSchema.parse({ request }));
     } catch { res.status(500).json({ error: "We could not update this privacy request" }); }
   });
   app.get("/api/admin/domain-integrity", async (req, res) => {

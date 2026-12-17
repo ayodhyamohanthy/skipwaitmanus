@@ -7,12 +7,14 @@ import {
   completionPercent, emptyOnboarding, readiness, toSetupPatch, type LinkKind, type OnboardingState,
 } from "@/components/onboarding/onboardingState";
 import { uploadResume, validateResumeFile } from "@/lib/resumeUpload";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const RESUME_HINT = "PDF, Word, PNG, JPEG, up to 10 MB";
 
 type Sync = "idle" | "loading" | "saving" | "saved" | "failed";
 
 export default function GoalOnboarding() {
+  useGoalPageTitle("onboarding");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const [{ state, revision }, setDraft] = useState(() => ({ state: emptyOnboarding(), revision: 0 }));
   const [sync, setSync] = useState<Sync>(isSignedIn ? "loading" : "idle");

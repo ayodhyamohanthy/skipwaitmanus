@@ -28,6 +28,7 @@ import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPa
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
@@ -233,6 +234,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
+            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
+            {deciding ? <PreAcceptQuestionPanel requestId={request.id} viewer="referrer" /> : null}
             {!passed && !steppedBack && stage === "Accepted" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("referred")}>Mark as referred</GoalButton>

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { seedJobSourcesIfMissing, type SeedJobSourcesDb } from "./seed";
-import { type JobSourceSeed } from "../../shared/jobSourceSeed";
+import { type JobSourceSeed, getJobSourceForCompany } from "../../shared/jobSourceSeed";
+import { jobCatalogProviderSchema } from "../../shared/jobCatalog";
+import { permittedCareerRead } from "./careerRead";
 import { companies, companyJobSources } from "../../drizzle/schema";
 
 type MockCompany = { id: number; slug: string };
@@ -131,5 +133,39 @@ describe("seedJobSourcesIfMissing (SEARCH-job-sources / D-394)", () => {
     expect(result.inserted).toBe(0);
     expect(result.skipped).toBe(1);
     expect(db.inserted).toHaveLength(0);
+  });
+});
+
+describe("JOBS-neutrinos-board source policy (D-496, D-452)", () => {
+  // The official careers page (https://www.neutrinos.com/careers/) links the tenant
+  // neutrinos.keka.com. Keka is not a supported provider, and its tenant robots
+  // disallow the data-bearing /ats/documents path, so no seed or adapter may be
+  // added. The honest answer is the official careers-page link (row 1 fallback).
+  it("seeds no board for go-neutrinos while Keka is not a supported, permitted provider", () => {
+    expect(getJobSourceForCompany("go-neutrinos")).toBeUndefined();
+  });
+
+  it("keeps Keka out of the catalog provider list", () => {
+    expect(jobCatalogProviderSchema.safeParse("keka").success).toBe(false);
+  });
+
+  it("reads the Keka careers shell politely but refuses the robots-disallowed data document", async () => {
+    const calls: string[] = [];
+    const robots = "User-agent: *\nDisallow: /\nAllow: /careers\nAllow: /careers/";
+    const io = {
+      text: async (url: string) => {
+        calls.push(url);
+        if (url === "https://neutrinos.keka.com/robots.txt") return { ok: true as const, text: robots, bytes: robots.length };
+        return { ok: false as const, reason: "http_error" as const, status: 404 };
+      },
+      json: async () => ({ ok: false as const, reason: "http_error" as const, status: 404 }),
+      leverPace: async () => undefined,
+    };
+    const shell = await permittedCareerRead(io, "https://neutrinos.keka.com/careers/", "text");
+    expect(shell.ok).toBe(false); // the 200 shell names no readable board
+    expect(calls).toContain("https://neutrinos.keka.com/robots.txt");
+    const refused = await permittedCareerRead(io, "https://neutrinos.keka.com/ats/documents/example.html", "text");
+    expect(refused).toEqual({ ok: false, reason: "refused_host" });
+    expect(calls).not.toContain("https://neutrinos.keka.com/ats/documents/example.html");
   });
 });

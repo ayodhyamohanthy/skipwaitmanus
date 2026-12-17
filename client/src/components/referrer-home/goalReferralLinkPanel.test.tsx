@@ -18,14 +18,20 @@ import ReferrerHome from "@/pages/ReferrerHome";
 import { GOAL_PAGE as HOME_GOAL } from "@/pages/goal/referrer-home/GoalReferrerHome";
 import { GoalReferralLinkPanel } from "./GoalReferralLinkPanel";
 
-const { switchState, authState, track } = vi.hoisted(() => ({
+const { switchState, dmKitState, authState, track } = vi.hoisted(() => ({
   switchState: { on: true },
+  // D-538 (DM-KIT-release): the DM kit ships on and reads the same referral link; a test can switch it off.
+  dmKitState: { on: true },
   authState: { isSignedIn: true, userId: "11", getToken: vi.fn().mockResolvedValue("test-token") },
   track: vi.fn(),
 }));
 vi.mock("@shared/requestInboxLink", async importOriginal => {
   const actual = await importOriginal<typeof import("@shared/requestInboxLink")>();
   return { ...actual, get REQUEST_INBOX_LINK_ENABLED() { return switchState.on; } };
+});
+vi.mock("@shared/referrerDmKit", async importOriginal => {
+  const actual = await importOriginal<typeof import("@shared/referrerDmKit")>();
+  return { ...actual, get REFERRER_DM_KIT_ENABLED() { return dmKitState.on; } };
 });
 vi.mock("@/_core/auth", () => ({ useAuth: () => authState }));
 vi.mock("@/lib/clarity", () => ({ trackClarityEvent: (name: string) => track(name) }));
@@ -106,7 +112,7 @@ function phoneMedia(initial = true) {
   return (value: boolean) => act(() => { phone = value; events.dispatchEvent(new Event("change")); });
 }
 
-beforeEach(() => { switchState.on = true; authState.isSignedIn = true; setOnline(true); onlineManager.setOnline(true); track.mockClear(); });
+beforeEach(() => { switchState.on = true; dmKitState.on = true; authState.isSignedIn = true; setOnline(true); onlineManager.setOnline(true); track.mockClear(); });
 afterEach(() => {
   cleanup(); vi.unstubAllGlobals(); setOnline(true); onlineManager.setOnline(true); setDeviceNativeForTests(null);
   Object.defineProperty(navigator, "share", { configurable: true, value: originalNative.share });
@@ -206,6 +212,14 @@ describe("U2: switch on, the panel renders the server payload", () => {
     assertGoalPage(container, HOME_GOAL);
     const invite = screen.getByRole("region", { name: "Invite a colleague" });
     expect(invite.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // D-538 (DM-KIT-release): the DM kit ships on, mounts after the panel on the same verified link and
+    // reuses the panel's cached read, so the page still keeps one black commit (assertGoalPage above).
+    const kit = await screen.findByRole("region", { name: "Referrer DM reply and bio kit" });
+    expect(panel.compareDocumentPosition(kit) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(kit).getByRole("img", { name: `QR code for ${ORIGIN}/refer/wipro/${GENERATED}` })).toBeTruthy();
+    expect(within(kit).getAllByRole("button", { name: "Copy snippet" })).toHaveLength(3);
+    expect(callsTo(fetchMock, "/api/referrer-fast-track/me")).toHaveLength(1);
+    assertGoalPage(container, HOME_GOAL);
     // D-180 wording on the referrer home: referral requests, never "asks" or credits.
     const userCopy = (container.textContent ?? "").replace(REFERRER_MONEY_SENTENCE, "");
     expect(userCopy).not.toMatch(/\basks?\b/i);
@@ -214,6 +228,8 @@ describe("U2: switch on, the panel renders the server payload", () => {
 
   it("is not mounted on /referrer-home while the switch is off", async () => {
     switchState.on = false;
+    // The DM kit (on since D-538) reads the same link; switch it off too so this proves the panel's own rollback.
+    dmKitState.on = false;
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
       if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
