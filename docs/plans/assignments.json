@@ -21195,8 +21195,8 @@
       "tier": 1,
       "lane": "drive-backend",
       "branch": "agent/queue/drive-backend",
-      "status": "todo",
-      "syncedTo": "D-476",
+      "status": "done",
+      "syncedTo": "D-545",
       "dependsOn": [
         "DRIVE-contracts-migration"
       ],
@@ -21211,6 +21211,7 @@
         "server/privacyErasureSteps.test.ts",
         "server/_core/index.ts",
         "AGENTS.md",
+        "docs/SYSTEM_MAP.md",
         "docs/plans/NETWORK-growth-and-zero-begging.md",
         "docs/plans/assignments.json"
       ],
