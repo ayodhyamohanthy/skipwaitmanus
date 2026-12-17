@@ -153,6 +153,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
 | `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
+| `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel behind `OPEN_TO_REFERRALS_ENABLED = false` (D-425, D-531); captures and acceptance owed by `OPEN-release` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
 
 ## 3. Shared components (used by two or more pages) and their owners

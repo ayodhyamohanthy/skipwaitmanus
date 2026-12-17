@@ -113,6 +113,7 @@ import { registerAdminCatalogSyncRoutes } from "../adminCatalogSyncRoutes";
 import { registerPlansCatalogRoutes } from "../plansCatalogRoutes";
 import { registerAdminBillingLedgerRoutes } from "../adminBillingLedger";
 import { registerLanguageFunnelRoutes } from "../languageFunnel";
+import { registerOpenReferralMetricsRoutes } from "../openToReferralsMetricsRoutes";
 import { validateBillingEnvironment } from "../chargebeeEnvironment";
 import { resolveChargebeeHostedPageForPayment } from "../chargebee";
 import { createPaymentRefundAlerter, createPaymentReviewAlerter, createUnmatchedPaymentAlerter, createCardValidationAlerter, createRetiredPlanAlerter, materialErrorAlertMiddleware } from "../errorAlerting";
@@ -472,6 +473,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerAdminBillingLedgerRoutes(app, { resolveIdentity, loadRows: db.listBillingLedgerRows });
   // D-093.metrics: admin-only language funnel (aggregate only; 404 while capture is off).
   registerLanguageFunnelRoutes(app, { resolveIdentity });
+  // OPEN-metrics (D-425, D-531): admin-only pilot metrics; 404 while OPEN_TO_REFERRALS_ENABLED is false.
+  registerOpenReferralMetricsRoutes(app, { resolveIdentity, record: db.recordOperationalActivity });
   registerChargebeeRoutes(app, {
     resolveIdentity,
     recordActivity: db.recordOperationalActivity,
