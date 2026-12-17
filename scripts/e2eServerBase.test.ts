@@ -55,7 +55,7 @@ describe("e2e migration base (BUG-2366, #2371 follow-up)", () => {
     expect(dirs.none).toEqual([]);
   });
 
-  it.each(["drizzle/deploy/0137_board_discovery.sql", "drizzle/deploy/0138_reasons_coach_budget.sql"])(
+  it.each(["drizzle/deploy/0137_board_discovery.sql", "drizzle/deploy/0138_reasons_coach_budget.sql", "drizzle/deploy/0145_referral_outcomes.sql"])(
     "leaves every table %s creates for the migration itself, children before parents",
     file => {
       const { deployOwned } = load({});
