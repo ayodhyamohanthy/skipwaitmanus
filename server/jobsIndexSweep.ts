@@ -22,6 +22,7 @@ import {
   JOBS_INDEX_RUN_ACTION,
   JOBS_INDEX_CAP_CEILING,
   JOBS_INDEX_RECORDED_LANE_LIMIT,
+  JOBS_INDEX_DISCOVERY_LANE_ORIGIN,
   JOBS_INDEX_RUN_BUDGET_MS,
   JOBS_INDEX_RUN_RETENTION_DAYS,
   JOBS_INDEX_SOURCE_ADDED_ACTION,
@@ -265,7 +266,7 @@ export function createPoliteBoardIo(base: BoardIo, robots: RobotsGate, guardOrPa
 export type SweepCandidate = JobsIndexCandidate & { origin: JobsIndexOrigin; nameTrusted: boolean };
 type SweepItem =
   | { kind: "candidate"; candidate: SweepCandidate; lane?: true }
-  | { kind: "discovery"; discovery: DiscoverySweepCandidate };
+  | { kind: "discovery"; discovery: DiscoverySweepCandidate; lane?: true };
 
 /**
  * Curated last-priority candidates (JOBS-index-seed-global): real employers and their official domains only, proven
@@ -278,6 +279,8 @@ export type JobsIndexSweepStore = {
   countDailyAdditions(nowMs: number): Promise<number>;
   /** D-607: today's admissions whose origin is the seed (the recorded lane's and the rest of the seed's). */
   countDailySeedAdditions?(nowMs: number): Promise<number>;
+  /** D-608: today's admissions of the discovery fast lane (a board that already passed the proof), against the ceiling. */
+  countDailyDiscoveryLaneAdditions?(nowMs: number): Promise<number>;
   /** Domains checked recently enough that their cached answer still stands. */
   listRecentlyChecked(nowMs: number): Promise<Set<string>>;
   listReachCandidates(sinceDay: string, limit: number): Promise<SweepCandidate[]>;
@@ -373,10 +376,12 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     // D-465 (5): today's cap is read from the recorded runs, never set by hand.
     const { cap } = jobsIndexDailyCap(await store.listRunRecords(context.nowMs), context.nowMs);
     const additionsToday = await store.countDailyAdditions(context.nowMs);
-    // D-607: seed admissions run against the ceiling, so the ladder counts only the other origins' admissions and
-    // seekers' searched companies keep their whole daily step however many recorded boards the lane admits.
+    // D-607, D-608: the lane's admissions (recorded seed boards and a discovery board that already passed the
+    // proof) run against the ceiling, so the ladder counts only the other origins' admissions and seekers'
+    // searched companies keep their whole daily step however many boards the lane admits.
     const seedToday = Math.min(additionsToday, (await store.countDailySeedAdditions?.(context.nowMs)) ?? 0);
-    const ladderLimit = cap + seedToday;
+    const discoveryLaneToday = Math.min(additionsToday - seedToday, (await store.countDailyDiscoveryLaneAdditions?.(context.nowMs)) ?? 0);
+    const ladderLimit = cap + seedToday + discoveryLaneToday;
     let remaining = ladderLimit - additionsToday;
     let laneRemaining = JOBS_INDEX_CAP_CEILING - additionsToday;
     if (remaining <= 0 && laneRemaining <= 0) return { processed: 0, added: 0, failed: 0, skipped: "daily_cap" };
@@ -406,13 +411,21 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
     await pickSource(() => store.listReachCandidates(sinceDay, JOBS_INDEX_CANDIDATE_LIMIT));
     await pickSource(() => store.listSuggestionCandidates(JOBS_INDEX_CANDIDATE_LIMIT));
     const discovery = discoveryOf();
-    if (discovery !== null && picked.length < checkLimit && remaining > 0) {
+    // D-608: a discovery candidate whose board already passed the D-424 (3) proof in the discovery step is
+    // checked in the D-607 lane below, against the ceiling; an unproven one keeps the ladder.
+    const laneDiscovery: SweepItem[] = [];
+    const ladderRoom = remaining > 0 ? Math.max(0, checkLimit - picked.length) : 0;
+    const dueLimit = Math.min(JOBS_INDEX_CANDIDATE_LIMIT, ladderRoom + (laneRemaining > 0 ? recordedLaneLimit : 0));
+    if (discovery !== null && dueLimit > 0) {
       let due: DiscoverySweepCandidate[] = [];
-      try { due = await discovery.list(context.nowMs, checkLimit - picked.length); }
+      try { due = await discovery.list(context.nowMs, dueLimit); }
       catch { due = []; }
       for (const item of due) {
-        if (picked.length >= checkLimit) break;
-        picked.push({ kind: "discovery", discovery: item });
+        if (item.proofed === true) {
+          if (laneRemaining > 0 && laneDiscovery.length < recordedLaneLimit) laneDiscovery.push({ kind: "discovery", discovery: item, lane: true });
+        } else if (remaining > 0 && picked.length < checkLimit) {
+          picked.push({ kind: "discovery", discovery: item });
+        }
       }
     }
     await pickSource(() => store.listDirectoryGaps(JOBS_INDEX_CANDIDATE_LIMIT));
@@ -429,6 +442,11 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
         seen.add(company.domain);
         if (!covered.has(company.domain)) lane.push({ kind: "candidate", candidate: { ...company, origin: "seed", nameTrusted: true }, lane: true });
       }
+    }
+    // D-608: the proofed discovery boards follow the recorded seed boards in the same lane and its limit.
+    for (const item of laneDiscovery) {
+      if (lane.length >= recordedLaneLimit) break;
+      lane.push(item);
     }
     if (remaining <= 0 && lane.length === 0) return { processed: 0, added: 0, failed: 0, skipped: "daily_cap" };
 
@@ -453,9 +471,13 @@ export function createJobsIndexSweep(deps: JobsIndexSweepDeps = {}) {
       processed += 1;
       try {
         if (item.kind === "discovery") {
-          const status = (await discovery!.index(item.discovery, now, { dailyLimit: cap })).status;
-          if (status === "added") { added += 1; remaining -= 1; }
-          if (status === "daily_cap") remaining = 0;
+          const onLane = item.lane === true;
+          // D-608: a proofed board is re-proven at check time and its admission is against the ceiling, not the ladder.
+          const { status } = await discovery!.index(item.discovery, now, {
+            dailyLimit: onLane ? JOBS_INDEX_CAP_CEILING : Math.min(ladderLimit, JOBS_INDEX_CAP_CEILING),
+          });
+          if (status === "added") { added += 1; laneRemaining -= 1; if (!onLane) remaining -= 1; }
+          if (status === "daily_cap") { if (onLane) laneRemaining = 0; else remaining = 0; }
           return;
         }
         const candidate = await withName(item.candidate);
@@ -566,6 +588,15 @@ export function createDrizzleSweepStore(resolveDb: () => Promise<Db | null> = ge
         eq(operationalActivityLogs.action, JOBS_INDEX_SOURCE_ADDED_ACTION), eq(operationalActivityLogs.outcome, "success"),
         gte(operationalActivityLogs.createdAt, start), lt(operationalActivityLogs.createdAt, end),
         sql`JSON_UNQUOTE(JSON_EXTRACT(${operationalActivityLogs.metadata}, '$.origin')) = 'seed'`));
+      return Number(row?.added ?? 0);
+    },
+    async countDailyDiscoveryLaneAdditions(nowMs) {
+      const db = await requireDb();
+      const { start, end } = utcDayBounds(nowMs);
+      const [row] = await db.select({ added: sql<number>`count(*)` }).from(operationalActivityLogs).where(and(
+        eq(operationalActivityLogs.action, JOBS_INDEX_SOURCE_ADDED_ACTION), eq(operationalActivityLogs.outcome, "success"),
+        gte(operationalActivityLogs.createdAt, start), lt(operationalActivityLogs.createdAt, end),
+        sql`JSON_UNQUOTE(JSON_EXTRACT(${operationalActivityLogs.metadata}, '$.origin')) = ${JOBS_INDEX_DISCOVERY_LANE_ORIGIN}`));
       return Number(row?.added ?? 0);
     },
     async listRecentlyChecked(nowMs) {

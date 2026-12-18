@@ -26,7 +26,9 @@ const greenhouseBoardResponseSchema = z.object({
       offices: z.array(z.object({ name: z.string() })).optional(),
       metadata: z.array(z.object({
         name: z.string().nullable().optional(),
-        value: z.union([z.string(), z.number(), z.null()]).optional(),
+        // P0-greenhouse-metadata-values (issue #2912): live boards carry array and object values
+        // (currency { unit, amount }, currency_range, location lists); only scalar values are read.
+        value: z.json().optional(),
       })).nullable().optional(),
     })
   ),

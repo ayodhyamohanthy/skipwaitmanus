@@ -1,7 +1,11 @@
+import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import {
   COMMON_CRAWL_SCOPES, commonCrawlCollectionSchema, commonCrawlIndexUrl,
   commonCrawlPageCountSchema, latestCommonCrawlCollection, parseCommonCrawlBoardPage,
+  commonCrawlRawBlockUrl, commonCrawlRawBlocksForScope, commonCrawlRawClusterIndexUrl,
+  commonCrawlRawScopePrefixes, createCommonCrawlRawIndexCache, parseCommonCrawlClusterIndex,
+  parseCommonCrawlRawBlock,
 } from "./boardDiscovery";
 
 const descriptor = (id = "CC-MAIN-2026-48") => ({
@@ -238,7 +242,7 @@ describe("Common Crawl NDJSON board pages", () => {
 // ---------------------------------------------------------------- transport composition (runtime row)
 import { createInMemoryDrizzle } from "./inMemoryDrizzle.testkit";
 import { createBoardDiscoveryStore, type BoardDiscoveryDatabase } from "./boardDiscoveryStore";
-import { boardDiscoveryCursors, boardDiscoveryMonths, boardDiscoverySources } from "../drizzle/schema";
+import { boardDiscoveryCandidates, boardDiscoveryCursors, boardDiscoveryMonths, boardDiscoverySources } from "../drizzle/schema";
 import { boardDiscoveryRetryAfter, COMMON_CRAWL_COLLECTION_LIST_URL, harvestBoardDiscoveryStep } from "./boardDiscovery";
 
 const HARVEST_NOW = new Date("2026-12-12T12:00:00.000Z");
@@ -326,5 +330,256 @@ describe("board discovery transport composition (runtime row)", () => {
     });
     expect(result).toEqual({ status: "off" });
     expect(calls).toBe(0);
+  });
+});
+
+
+describe("Common Crawl raw-index fallback boundaries", () => {
+  const rawHostScope = { host: "jobs.ashbyhq.com", matchType: "host" } as const;
+  const rawDomainScope = { host: "jobs.personio.de", matchType: "domain" } as const;
+  const rawCollection = { id: "CC-MAIN-2026-51", endpoint: "https://index.commoncrawl.org/CC-MAIN-2026-51-index" };
+  const rawHostCluster = [
+    "com,acme,alpha)/a 20261214000000\tcdx-00001.gz\t10\t20\t1",
+    "com,ashbyhq,jobs)/alpha/job 20261214000000\tcdx-00002.gz\t30\t40\t1",
+    "com,ashbyhq,jobs)/zeta/job 20261214000000\tcdx-00003.gz\t50\t60\t1",
+    "com,ashbyhq,jobs)/zeta/robots.txt 20261214000000\tcdx-00004.gz\t70\t80\t1",
+    "com,ashbyhq,jobs2)/x 20261214000000\tcdx-00099.gz\t90\t100\t1",
+  ].join("\n");
+  const rawDomainCluster = [
+    "de,personio,jobs)/exact 20261214000000\tcdx-00010.gz\t10\t20\t1",
+    "de,personio,jobs,acme)/job 20261214000000\tcdx-00011.gz\t30\t40\t1",
+    "de,personio,jobs2)/other 20261214000000\tcdx-00012.gz\t50\t60\t1",
+    "de,personio,zeta)/other 20261214000000\tcdx-00013.gz\t70\t80\t1",
+  ].join("\n");
+  const blockOf = (...lines: string[]) => new Uint8Array(gzipSync(Buffer.from(lines.join("\n") + "\n")));
+  const cdxLine = (url: string, status = "200") => `com,ashbyhq,jobs)/x 20261214031204 ${JSON.stringify({ url, status, mime: "text/html" })}`;
+
+  it("derives only bounded exact-host and subdomain SURT prefixes for each declared scope", () => {
+    expect(commonCrawlRawScopePrefixes(rawHostScope)).toEqual({ ok: true, prefixes: ["com,ashbyhq,jobs)/"] });
+    expect(commonCrawlRawScopePrefixes(rawDomainScope)).toEqual({ ok: true, prefixes: ["de,personio,jobs)/", "de,personio,jobs,"] });
+    for (const bad of [
+      { host: "evil.example", matchType: "host" }, { host: "jobs.ashbyhq.com", matchType: "domain" },
+      { host: "jobs.ashbyhq.com", matchType: "host", extra: true }, null,
+    ]) expect(commonCrawlRawScopePrefixes(bad)).toEqual({ ok: false, code: "invalid_scope" });
+  });
+
+  it("selects the predecessor plus every block across a host range without touching its neighbor", () => {
+    const parsed = parseCommonCrawlClusterIndex(rawHostCluster, [rawHostScope]);
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(commonCrawlRawBlocksForScope(parsed.index, rawHostScope)).toEqual([
+      { shard: "cdx-00001.gz", offset: 10, length: 20 },
+      { shard: "cdx-00002.gz", offset: 30, length: 40 },
+      { shard: "cdx-00003.gz", offset: 50, length: 60 },
+      { shard: "cdx-00004.gz", offset: 70, length: 80 },
+    ]);
+    expect(commonCrawlRawBlocksForScope(parsed.index, rawDomainScope)).toEqual([]);
+  });
+
+  it("merges exact-host and subdomain blocks for a domain scope and excludes neighboring hosts", () => {
+    const parsed = parseCommonCrawlClusterIndex(rawDomainCluster, [rawDomainScope]);
+    if (!parsed.ok) throw new Error(parsed.code);
+    expect(commonCrawlRawBlocksForScope(parsed.index, rawDomainScope)).toEqual([
+      { shard: "cdx-00010.gz", offset: 10, length: 20 },
+      { shard: "cdx-00011.gz", offset: 30, length: 40 },
+    ]);
+  });
+
+  it("builds only official raw-index URLs with validated shard and range blocks", () => {
+    expect(commonCrawlRawClusterIndexUrl(rawCollection)).toEqual({
+      ok: true, url: "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-51/indexes/cluster.idx",
+    });
+    expect(commonCrawlRawBlockUrl(rawCollection, { shard: "cdx-00038.gz", offset: 10, length: 20 })).toEqual({
+      ok: true, url: "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-51/indexes/cdx-00038.gz",
+    });
+    expect(commonCrawlRawClusterIndexUrl({ ...rawCollection, endpoint: "https://evil.example/index" }))
+      .toEqual({ ok: false, code: "invalid_collection" });
+    for (const block of [
+      { shard: "../cdx-00001.gz", offset: 0, length: 1 }, { shard: "cdx-00001.gz", offset: -1, length: 1 },
+      { shard: "cdx-00001.gz", offset: 0, length: 0 }, { shard: "cdx-00001.gz", offset: Number.MAX_SAFE_INTEGER, length: 1 },
+      { shard: "cdx-00001.gz", offset: 0, length: 1, extra: true }, null,
+    ]) expect(commonCrawlRawBlockUrl(rawCollection, block)).toEqual({ ok: false, code: "invalid_block" });
+  });
+
+  it("fails closed for malformed or unsafe cluster index lines", () => {
+    for (const line of [
+      "only-two\tfields", "com,acme)/a notadate\tcdx-00001.gz\t0\t10\t1",
+      "com,acme)/a 20261214000000\t../cdx-00001.gz\t0\t10\t1",
+      "com,acme)/a 20261214000000\tcdx-00001.gz\t-1\t10\t1",
+      "com,acme)/a 20261214000000\tcdx-00001.gz\t0\t0\t1",
+      "com,acme)/a 20261214000000\tcdx-00001.gz\t0\t10\t1\textra",
+    ]) expect(parseCommonCrawlClusterIndex(line, [rawHostScope])).toEqual({ ok: false, code: "invalid_cluster" });
+  });
+
+  it("parses a gzipped raw CDX block into scope-filtered 200 candidates and rejects malformed blocks", () => {
+    const bytes = blockOf(
+      cdxLine("https://jobs.ashbyhq.com/acme/job/1"),
+      cdxLine("https://jobs.ashbyhq.com/acme/job/2", "404"),
+      cdxLine("https://jobs.ashbyhq.com/acme/job/3", "200"),
+      `com,ashbyhq,jobs)/acme 20261214031204 ${JSON.stringify({ url: "https://jobs.ashbyhq.com/extra/job/4", status: "200", redirect: "https://jobs.ashbyhq.com/extra", truncated: "length" })}`,
+      cdxLine("https://jobs.lever.co/other/1", "200"),
+      cdxLine("https://boards.greenhouse.io/other/jobs/1", "200"),
+    );
+    const parsed = parseCommonCrawlRawBlock(bytes, rawHostScope);
+    expect(parsed).toEqual({ ok: true, candidates: [
+      { source: "common_crawl", provider: "ashby", token: "acme", boardUrl: "https://jobs.ashbyhq.com/acme" },
+      { source: "common_crawl", provider: "ashby", token: "extra", boardUrl: "https://jobs.ashbyhq.com/extra" },
+    ] });
+    expect(parseCommonCrawlRawBlock(new Uint8Array([1, 2, 3]), rawHostScope)).toEqual({ ok: false, code: "invalid_block" });
+    expect(parseCommonCrawlRawBlock(blockOf('com,ashbyhq,jobs)/x 20261214031204 {"url": 42, "status": "200"}'), rawHostScope))
+      .toEqual({ ok: false, code: "invalid_block" });
+    expect(parseCommonCrawlRawBlock(blockOf('com,ashbyhq,jobs)/x 20261214031204 {"url": "https://jobs.ashbyhq.com/a/1", "status": "200", "extra": true}'), rawHostScope))
+      .toEqual({ ok: false, code: "invalid_block" });
+    const long = `com,ashbyhq,jobs)/x 20261214031204 {"url":"https://jobs.ashbyhq.com/${"a".repeat(9000)}","status":"200"}`;
+    expect(parseCommonCrawlRawBlock(blockOf(long), rawHostScope)).toEqual({ ok: false, code: "line_too_large" });
+    const many = Array.from({ length: 3001 }, (_, i) => cdxLine(`https://jobs.ashbyhq.com/acme/job/${i}`, "404"));
+    expect(parseCommonCrawlRawBlock(blockOf(...many), rawHostScope)).toEqual({ ok: false, code: "too_many_lines" });
+  });
+
+  it("caches a parsed cluster index per collection and remembers raw fallback per scope", () => {
+    const parsed = parseCommonCrawlClusterIndex(rawHostCluster, [rawHostScope]);
+    if (!parsed.ok) throw new Error(parsed.code);
+    const cache = createCommonCrawlRawIndexCache(2);
+    expect(cache.get(rawCollection.id)).toBeUndefined();
+    cache.set(rawCollection.id, parsed.index);
+    expect(cache.get(rawCollection.id)).toBe(parsed.index);
+    expect(cache.prefersRaw(rawCollection.id, rawHostScope)).toBe(false);
+    cache.preferRaw(rawCollection.id, rawHostScope);
+    expect(cache.prefersRaw(rawCollection.id, rawHostScope)).toBe(true);
+    expect(cache.prefersRaw(rawCollection.id, rawDomainScope)).toBe(false);
+    cache.set("CC-MAIN-2026-47", parsed.index);
+    cache.set("CC-MAIN-2026-48", parsed.index);
+    expect(cache.get(rawCollection.id)).toBeUndefined();
+  });
+});
+
+
+describe("board discovery raw-index fallback (D-608)", () => {
+  const rawScope = { host: "jobs.personio.de", matchType: "domain" } as const;
+  const rawCollection = { id: "CC-MAIN-2026-48", endpoint: "https://index.commoncrawl.org/CC-MAIN-2026-48-index" };
+  const clusterText = [
+    "de,personio,jobs)/exact 20261214000000\tcdx-00010.gz\t10\t20\t1",
+    "de,personio,jobs,acme)/job 20261214000000\tcdx-00011.gz\t30\t40\t1",
+  ].join("\n");
+  const blockOf = (...lines: string[]) => new Uint8Array(gzipSync(Buffer.from(lines.join("\n") + "\n")));
+  const block10 = blockOf('de,personio,jobs)/acme 20261214031204 {"url":"https://acme.jobs.personio.de/job/1","status":"200"}');
+  const block11 = blockOf('de,personio,jobs,beta 20261214031204 {"url":"https://beta.jobs.personio.de/job/2","status":"200"}');
+  const clusterUrl = "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cluster.idx";
+  const block10Url = "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cdx-00010.gz";
+  const block11Url = "https://data.commoncrawl.org/cc-index/collections/CC-MAIN-2026-48/indexes/cdx-00011.gz";
+  const navy = { ok: false as const, status: 503, retryAfter: "120" };
+
+  const pinnedSeed = (cursor: Record<string, unknown> = {}) => [
+    [boardDiscoverySources, [{ source: "common_crawl", leaseOwner: null, leaseUntil: null, fence: BigInt(1), nextDispatchAt: HARVEST_NOW, backoffUntil: null, requestSequence: BigInt(1), inflightMonth: null, inflightScope: null, inflightPage: null, inflightKind: null, lastError: null }]],
+    [boardDiscoveryMonths, [{ source: "common_crawl", month: "2026-12", requestsUsed: 1 }]],
+    [boardDiscoveryCursors, [{
+      source: "common_crawl", month: "2026-12", scope: "domain:jobs.personio.de",
+      collectionId: rawCollection.id, collectionEndpoint: rawCollection.endpoint, totalPages: null, nextPage: BigInt(0),
+      dataDispatches: 0, retryCount: 0, version: BigInt(2), state: "pending", ...cursor,
+    }]],
+  ] as const;
+  const pageSeed = () => pinnedSeed({ totalPages: BigInt(2), nextPage: BigInt(0), state: "reading", version: BigInt(4) });
+  const harness = (seed: readonly unknown[]) => {
+    const fixture = createInMemoryDrizzle(seed as never);
+    let at = HARVEST_NOW.getTime();
+    const store = createBoardDiscoveryStore({ database: async () => fixture.db as unknown as BoardDiscoveryDatabase, clock: () => new Date(at), enabled: () => true });
+    return { fixture, store, advance: (ms: number) => { at += ms; }, now: () => new Date(at) };
+  };
+
+  it("reads a throttled count and then its blocks from raw index, caching cluster.idx once and skipping the broken CDX pages", async () => {
+    const h = harness(pinnedSeed());
+    const cache = createCommonCrawlRawIndexCache();
+    const calls: string[] = [];
+    const transport = async (url: string, options?: { range?: { start: number; endInclusive: number } }) => {
+      calls.push(url);
+      if (url.includes("showNumPages=true")) return navy;
+      if (url === clusterUrl) return { ok: true as const, status: 200, text: clusterText };
+      if (url === block10Url) { expect(options?.range).toEqual({ start: 10, endInclusive: 29 }); return { ok: true as const, status: 206, text: "", bytes: block10 }; }
+      if (url === block11Url) { expect(options?.range).toEqual({ start: 30, endInclusive: 69 }); return { ok: true as const, status: 206, text: "", bytes: block11 }; }
+      throw new Error(`unexpected raw-index request: ${url}`);
+    };
+    const step = () => harvestBoardDiscoveryStep({ store: h.store, transport, source: "common_crawl", month: "2026-12", scope: rawScope, owner: HARVEST_OWNER, now: h.now, rawCache: cache });
+    expect(await step()).toEqual({ status: "step", kind: "count", committed: true, next: "page" });
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ collectionId: rawCollection.id, totalPages: BigInt(2), nextPage: BigInt(0), dataDispatches: 0, state: "reading" });
+    h.advance(10_000);
+    expect(await step()).toEqual({ status: "step", kind: "page", committed: true, next: "page" });
+    h.advance(10_000);
+    expect(await step()).toEqual({ status: "step", kind: "page", committed: true, next: "complete" });
+    h.advance(10_000);
+    expect(await step()).toEqual({ status: "complete" });
+    expect(calls).toEqual([
+      expect.stringContaining("showNumPages=true"),
+      clusterUrl, block10Url, block11Url,
+    ]);
+    expect(calls.filter(url => url.includes("page=0") || url.includes("page=1"))).toEqual([]);
+    expect(h.fixture.rows(boardDiscoveryMonths)[0]).toMatchObject({ requestsUsed: 4 });
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ totalPages: BigInt(2), nextPage: BigInt(2), dataDispatches: 2, state: "complete" });
+    expect(h.fixture.rows(boardDiscoveryCandidates).map(row => row.token).sort()).toEqual(["acme", "beta"]);
+  });
+
+  it("falls back to raw ranges when a later CDX page fails and commits the same page result and queue entries", async () => {
+    const h = harness(pageSeed());
+    const cache = createCommonCrawlRawIndexCache();
+    const calls: string[] = [];
+    const transport = async (url: string, options?: { range?: { start: number; endInclusive: number } }) => {
+      calls.push(url);
+      if (url.includes("page=0")) return navy;
+      if (url === clusterUrl) return { ok: true as const, status: 200, text: clusterText };
+      if (url === block10Url) { expect(options?.range).toEqual({ start: 10, endInclusive: 29 }); return { ok: true as const, status: 206, text: "", bytes: block10 }; }
+      throw new Error(`unexpected fallback request: ${url}`);
+    };
+    const result = await harvestBoardDiscoveryStep({ store: h.store, transport, source: "common_crawl", month: "2026-12", scope: rawScope, owner: HARVEST_OWNER, now: h.now, rawCache: cache });
+    expect(result).toEqual({ status: "step", kind: "page", committed: true, next: "page" });
+    expect(calls).toEqual([expect.stringContaining("page=0"), clusterUrl, block10Url]);
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ nextPage: BigInt(1), dataDispatches: 1, state: "reading" });
+    expect(h.fixture.rows(boardDiscoveryCandidates).map(row => row.token)).toEqual(["acme"]);
+  });
+
+  it("records a failed raw range read with the normal cooldown, then retries the same page from the cached raw index", async () => {
+    const h = harness(pageSeed());
+    const cache = createCommonCrawlRawIndexCache();
+    const calls: string[] = [];
+    let blockAttempts = 0;
+    const transport = async (url: string) => {
+      calls.push(url);
+      if (url.includes("page=0")) return navy;
+      if (url === clusterUrl) return { ok: true as const, status: 200, text: clusterText };
+      if (url === block10Url) {
+        blockAttempts += 1;
+        return blockAttempts === 1
+          ? { ok: false as const, status: 503, retryAfter: "7200" }
+          : { ok: true as const, status: 206, text: "", bytes: block10 };
+      }
+      throw new Error(`unexpected retry request: ${url}`);
+    };
+    const step = () => harvestBoardDiscoveryStep({ store: h.store, transport, source: "common_crawl", month: "2026-12", scope: rawScope, owner: HARVEST_OWNER, now: h.now, rawCache: cache });
+    const failed = await step();
+    expect(failed).toMatchObject({ status: "failed", code: "http_503" });
+    if (failed.status !== "failed") throw new Error("expected failed");
+    expect(failed.backoffUntil).toBe("2026-12-12T14:00:00.000Z");
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ nextPage: BigInt(0), state: "source_unavailable" });
+    expect(h.fixture.rows(boardDiscoveryCandidates)).toEqual([]);
+    expect(await step()).toMatchObject({ status: "backoff", retryAt: failed.backoffUntil });
+    h.advance(Date.parse(failed.backoffUntil) - h.now().getTime());
+    expect(await step()).toEqual({ status: "step", kind: "page", committed: true, next: "page" });
+    expect(calls.filter(url => url.includes("page=0"))).toHaveLength(1);
+    expect(calls.filter(url => url === clusterUrl)).toHaveLength(1);
+    expect(calls.filter(url => url === block10Url)).toHaveLength(2);
+    expect(h.fixture.rows(boardDiscoveryCandidates).map(row => row.token)).toEqual(["acme"]);
+  });
+
+  it("records a failed raw cluster read with the same backoff and never fetches a block", async () => {
+    const h = harness(pageSeed());
+    const cache = createCommonCrawlRawIndexCache();
+    const calls: string[] = [];
+    const transport = async (url: string) => {
+      calls.push(url);
+      if (url.includes("page=0")) return navy;
+      if (url === clusterUrl) return { ok: false as const, status: 429, retryAfter: "60" };
+      throw new Error(`unexpected block fetch: ${url}`);
+    };
+    const failed = await harvestBoardDiscoveryStep({ store: h.store, transport, source: "common_crawl", month: "2026-12", scope: rawScope, owner: HARVEST_OWNER, now: h.now, rawCache: cache });
+    expect(failed).toMatchObject({ status: "failed", code: "http_429", backoffUntil: "2026-12-13T12:00:00.000Z" });
+    expect(calls).toEqual([expect.stringContaining("page=0"), clusterUrl]);
+    expect(h.fixture.rows(boardDiscoveryCursors)[0]).toMatchObject({ nextPage: BigInt(0), state: "source_unavailable" });
   });
 });
