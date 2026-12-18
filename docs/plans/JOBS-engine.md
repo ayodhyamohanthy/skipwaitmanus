@@ -200,6 +200,8 @@ Breezy and Pinpoint: run the D-452 (4) review (robots.txt of the feed hosts, pub
 
 Official public-sector job feeds: USAJOBS (the owner registers the free key), Sweden's JobTech (CC0), and India's National Career Service and EU EURES if a permitted feed exists. Jobs are listed under the employing agency as a company; no referral request is offered where no referrer can exist.
 
+USAJOBS notes (read Dec 18 2026, https://developer.usajobs.gov/tutorials/code-list): the code lists are at `https://data.usajobs.gov/api/codelist/<name>`, among them `agencysubelements` (agencies and organization codes, the search's `Organization` filter), `occupationalseries` (job categories, the `JobCategoryCode` filter), `payplans` and `postalcodes`; the tutorial calls them with no key. A request from the sandbox was refused by the site's network filter (Access Denied), so check them from the production server and never work around a refusal. The job search API needs the free key the owner registers at developer.usajobs.gov, sent with the registered email as the API asks; read its Rate Limiting and Terms of Service pages before the first call.
+
 ### 3.18 `JOBS-company-registries` (Tier 2; D-609, P2)
 
 GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
