@@ -26131,7 +26131,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/P0-seeker-optin-sticky-header.md",
       "syncedTo": "D-599",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
