@@ -12,7 +12,10 @@ import {
 import { boardSourceFromUrl, jobsIndexDomainSchema, type JobsIndexStatus } from "../shared/jobsIndex";
 import { fetch as undiciFetch } from "undici";
 import {
-  COMMON_CRAWL_MAX_PAGE_BYTES, COMMON_CRAWL_SCOPES, harvestBoardDiscoveryStep, type BoardDiscoveryTransport, type CommonCrawlScope,
+  COMMON_CRAWL_MAX_PAGE_BYTES, COMMON_CRAWL_MAX_RAW_BLOCK_COMPRESSED_BYTES, COMMON_CRAWL_MAX_RAW_CLUSTER_BYTES,
+  COMMON_CRAWL_RAW_BLOCK_TIMEOUT_MS, COMMON_CRAWL_RAW_CLUSTER_TIMEOUT_MS, COMMON_CRAWL_RAW_INDEX_ORIGIN,
+  COMMON_CRAWL_SCOPES, createCommonCrawlRawIndexCache, harvestBoardDiscoveryStep,
+  type BoardDiscoveryTransport, type CommonCrawlRawIndexCache, type CommonCrawlScope,
 } from "./boardDiscovery";
 import { JOB_SOURCE_USER_AGENT } from "./jobSources/fetch";
 import { pinnedDispatcher } from "./jobLinkPreview";
@@ -121,23 +124,49 @@ export type BoardDiscoverySweepDeps = {
   owner?: string;
   maxSteps?: number;
   scopes?: readonly CommonCrawlScope[];
+  rawCache?: CommonCrawlRawIndexCache;
 };
 
 const defaultSleep = (ms: number) => new Promise<void>(resolve => setTimeout(resolve, ms));
-/** Only the official Common Crawl index origin, DNS-pinned, redirect-free, timed out and byte-capped. */
+/** Only the official Common Crawl index origin and the collection-local raw-index origin,
+ * DNS-pinned, redirect-free, timed out and byte-capped. */
 export const COMMON_CRAWL_ALLOWED_HOST = "index.commoncrawl.org";
 export const BOARD_DISCOVERY_REQUEST_TIMEOUT_MS = 15_000;
-const defaultTransport: BoardDiscoveryTransport = async url => {
+const COMMON_CRAWL_RAW_PATH = /^\/cc-index\/collections\/CC-MAIN-[1-9][0-9]{3}-(?:0[1-9]|[1-4][0-9]|5[0-3])\/indexes\/(cluster\.idx|cdx-[0-9]{5}\.gz)$/;
+export const defaultBoardDiscoveryTransport: BoardDiscoveryTransport = async (url, options = {}) => {
   let parsed: URL;
   try { parsed = new URL(url); } catch { return { ok: false, reason: "network" }; }
-  if (parsed.protocol !== "https:" || parsed.hostname !== COMMON_CRAWL_ALLOWED_HOST) return { ok: false, reason: "network" };
+  const isIndex = parsed.protocol === "https:" && parsed.hostname === COMMON_CRAWL_ALLOWED_HOST
+    && parsed.username === "" && parsed.password === "";
+  const rawMatch = parsed.protocol === "https:" && parsed.origin === COMMON_CRAWL_RAW_INDEX_ORIGIN
+    && parsed.username === "" && parsed.password === "" && parsed.search === "" && parsed.hash === ""
+    ? COMMON_CRAWL_RAW_PATH.exec(parsed.pathname) : null;
+  const rawCluster = rawMatch?.[1] === "cluster.idx";
+  const rawBlock = rawMatch !== null && !rawCluster;
+  if (!isIndex && !rawCluster && !rawBlock) return { ok: false, reason: "network" };
+  if (options.range && !rawBlock) return { ok: false, reason: "network" };
+  let rangeHeader: string | undefined;
+  if (options.range) {
+    const { start, endInclusive } = options.range;
+    if (!Number.isSafeInteger(start) || !Number.isSafeInteger(endInclusive) || start < 0 || endInclusive < start
+      || endInclusive - start + 1 > COMMON_CRAWL_MAX_RAW_BLOCK_COMPRESSED_BYTES) return { ok: false, reason: "over_cap" };
+    rangeHeader = `bytes=${start}-${endInclusive}`;
+  }
   let dispatcher;
   try { dispatcher = await pinnedDispatcher(parsed.hostname); } catch { return { ok: false, reason: "network" }; }
+  const limit = rawCluster ? COMMON_CRAWL_MAX_RAW_CLUSTER_BYTES
+    : rawBlock ? COMMON_CRAWL_MAX_RAW_BLOCK_COMPRESSED_BYTES : COMMON_CRAWL_MAX_PAGE_BYTES;
+  const timeout = rawCluster ? COMMON_CRAWL_RAW_CLUSTER_TIMEOUT_MS
+    : rawBlock ? COMMON_CRAWL_RAW_BLOCK_TIMEOUT_MS : BOARD_DISCOVERY_REQUEST_TIMEOUT_MS;
   let response;
   try {
     response = await undiciFetch(url, {
-      dispatcher, redirect: "manual", signal: AbortSignal.timeout(BOARD_DISCOVERY_REQUEST_TIMEOUT_MS),
-      headers: { accept: "text/plain, application/json", "user-agent": JOB_SOURCE_USER_AGENT },
+      dispatcher, redirect: "manual", signal: AbortSignal.timeout(timeout),
+      headers: {
+        accept: rawBlock ? "application/octet-stream" : rawCluster ? "text/plain" : "text/plain, application/json",
+        "user-agent": JOB_SOURCE_USER_AGENT,
+        ...(rangeHeader === undefined ? {} : { range: rangeHeader }),
+      },
     });
   } catch {
     return { ok: false, reason: "network" };
@@ -148,7 +177,7 @@ const defaultTransport: BoardDiscoveryTransport = async url => {
     return { ok: false, status: response.status, reason: "http_error", retryAfter };
   }
   const declared = Number(response.headers.get("content-length") || 0);
-  if (declared > COMMON_CRAWL_MAX_PAGE_BYTES) {
+  if (declared > limit) {
     await response.body?.cancel().catch(() => undefined);
     return { ok: false, reason: "over_cap" };
   }
@@ -161,7 +190,7 @@ const defaultTransport: BoardDiscoveryTransport = async url => {
       const { done, value } = await reader.read();
       if (done) break;
       total += value.byteLength;
-      if (total > COMMON_CRAWL_MAX_PAGE_BYTES) {
+      if (total > limit) {
         await reader.cancel().catch(() => undefined);
         return { ok: false, reason: "over_cap" };
       }
@@ -171,7 +200,10 @@ const defaultTransport: BoardDiscoveryTransport = async url => {
     await reader.cancel().catch(() => undefined);
     return { ok: false, reason: "network" };
   }
-  return { ok: true, status: response.status, text: Buffer.concat(chunks).toString("utf8"), retryAfter };
+  const combined = Buffer.concat(chunks);
+  return rawBlock
+    ? { ok: true, status: response.status, text: "", bytes: combined, retryAfter }
+    : { ok: true, status: response.status, text: combined.toString("utf8"), retryAfter };
 };
 
 /**
@@ -186,10 +218,11 @@ export function createBoardDiscoverySweepJob(deps: BoardDiscoverySweepDeps = {})
   const owner = deps.owner ?? randomBytes(16).toString("hex");
   const maxSteps = deps.maxSteps ?? BOARD_DISCOVERY_MAX_STEPS_PER_RUN;
   const scopes = deps.scopes ?? COMMON_CRAWL_SCOPES;
+  const rawCache = deps.rawCache ?? createCommonCrawlRawIndexCache();
   let lazyStore: BoardDiscoveryStore | undefined;
   let lazyTransport: BoardDiscoveryTransport | undefined;
   const storeOf = () => (lazyStore ??= deps.store ?? createBoardDiscoveryStore());
-  const transportOf = () => (lazyTransport ??= deps.transport ?? defaultTransport);
+  const transportOf = () => (lazyTransport ??= deps.transport ?? defaultBoardDiscoveryTransport);
 
   return async (context: { nowMs: number; windowKey: string }): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "flag_off" };
@@ -202,7 +235,7 @@ export function createBoardDiscoverySweepJob(deps: BoardDiscoverySweepDeps = {})
     let steps = 0;
     outer: for (const scope of scopes) {
       while (steps < maxSteps) {
-        const result = await harvestBoardDiscoveryStep({ store, transport, source: "common_crawl", month, scope, owner, now: clock });
+        const result = await harvestBoardDiscoveryStep({ store, transport, source: "common_crawl", month, scope, owner, now: clock, rawCache });
         if (result.status === "off" || result.status === "policy_disallowed") {
           return { processed, failed, skipped: result.status };
         }
