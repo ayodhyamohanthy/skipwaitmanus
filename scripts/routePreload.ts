@@ -163,3 +163,34 @@ const LANDING_FONT_PRELOAD = /[ \t]*<link\b[^>]*\brel="preload"[^>]*\bhref="\/br
 export function withoutLandingFontPreloads(html: string): string {
   return html.replace(LANDING_FONT_PRELOAD, "");
 }
+
+/**
+ * PERF-prerender-remount-lcp: prerendered public pages reveal once Instrument Sans is ready, so their
+ * HTML starts the four latin woff2 files with the page instead of waiting for the render-blocking CSS.
+ * Only the entry files Vite lists in its manifest assets are preloaded; the .woff fallback and the
+ * other families are left alone.
+ */
+const BRAND_FONT_ASSET = /^assets\/instrument-sans-latin-(400|500|600|700)-normal-[A-Za-z0-9_-]+\.woff2$/;
+
+const brandFontWeight = (file: string): number => {
+  const match = BRAND_FONT_ASSET.exec(file);
+  return match ? Number(match[1]) : 0;
+};
+
+/** Preload links for the Instrument Sans latin weights, in weight order, skipping files the page already links. */
+export function brandFontPreloadLinks(manifest: ViteManifest | null, html: string): string {
+  const assets = manifest?.["index.html"]?.assets ?? [];
+  const loaded = shellAssetFiles(html);
+  const files = Array.from(new Set(assets))
+    .filter(file => BRAND_FONT_ASSET.test(file) && !loaded.has(file))
+    .sort((a, b) => brandFontWeight(a) - brandFontWeight(b));
+  return files.map(file => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/${assetFile.parse(file)}" />`).join("");
+}
+
+/** Add the brand-font preload links before `</head>`; a page with no matching manifest assets is unchanged. */
+export function withBrandFontPreloads(html: string, manifest: ViteManifest | null): string {
+  const links = brandFontPreloadLinks(manifest, html);
+  if (!links) return html;
+  if (!html.includes("</head>")) throw new Error("routePreload: the page has no </head> to add its font preloads to");
+  return html.replace("</head>", () => `${links}</head>`);
+}

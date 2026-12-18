@@ -43,7 +43,7 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -369,6 +369,9 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // writing any output; manifest-free fixtures retain their plain-shell contract.
   const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
   const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
+  // PERF-prerender-remount-lcp: every prerendered goal page waits for Instrument Sans before its first paint,
+  // so the page's own HTML starts those font files instead of leaving them behind the render-blocking CSS.
+  const brandFontTemplate = withBrandFontPreloads(template, manifest);
   // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
   const companyTemplate = withoutLandingFontPreloads(template);
   const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
@@ -416,12 +419,12 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     const { default: Component } = await load();
     // These components render their own breadcrumb trail (see PolicyPageShell).
     const markup = renderToStaticMarkup(<Router ssrPath={routePath}><Component /></Router>);
-    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
+    write(routePath, renderPublicPage(brandFontTemplate, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
   }
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? template;
+    const snapshotTemplate = withBrandFontPreloads(routeTemplates.get(snapshot.route) ?? template, manifest);
     write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
   }
 
@@ -430,7 +433,7 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // and the public snapshots so /sign-in.html replaces its bare shell.
   for (const snapshot of entrySnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template;
+    const snapshotTemplate = withBrandFontPreloads(routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template, manifest);
     const html = renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) })
       .replace("</head>", '<meta name="robots" content="noindex, follow" /></head>');
     write(snapshot.route, html, snapshot.markup.length);

@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { brandFontPreloadLinks, pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -284,5 +284,39 @@ describe("withoutLandingFontPreloads (Refs #2344)", () => {
     const shell = '<head><link rel="preload" href="/brand/landing/fonts/a.woff2" as="font" crossorigin><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>';
     expect(withoutLandingFontPreloads(shell)).toBe('<head><link rel="preload" as="image" href="/brand/landing/hero.png"><link rel="preload" as="font" href="/assets/other.woff2" crossorigin /></head>');
     expect(withoutLandingFontPreloads("<head><title>x</title></head>")).toBe("<head><title>x</title></head>");
+  });
+});
+
+// PERF-prerender-remount-lcp: the goal public pages reveal once Instrument Sans is ready, so their HEAD
+// starts the four latin woff2 files with the page instead of leaving them behind the render-blocking CSS.
+describe("brand font preloads (PERF-prerender-remount-lcp)", () => {
+  const brandManifest: ViteManifest = {
+    "index.html": {
+      file: "assets/index-main.js", src: "index.html", isEntry: true, css: ["assets/index-main.css"],
+      assets: [
+        "assets/instrument-sans-latin-700-normal-seven.woff2",
+        "assets/instrument-sans-latin-400-normal-four.woff2",
+        "assets/instrument-sans-latin-500-normal-five.woff2",
+        "assets/instrument-sans-latin-600-normal-six.woff2",
+        "assets/instrument-sans-latin-400-normal-four.woff",
+        "assets/instrument-sans-latin-ext-400-normal-ext.woff2",
+        "assets/ibm-plex-mono-latin-400-normal-mono.woff2",
+      ],
+    },
+  };
+  const preload = (file: string, weight: number) => `<link rel="preload" as="font" type="font/woff2" crossorigin href="/assets/instrument-sans-latin-${weight}-normal-${file}.woff2" />`;
+
+  it("adds the four Instrument Sans latin woff2 files in weight order before </head>", () => {
+    const html = withBrandFontPreloads("<html><head><title>x</title></head><body></body></html>", brandManifest);
+    expect(html).toBe(`<html><head><title>x</title>${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}</head><body></body></html>`);
+    expect(brandFontPreloadLinks(brandManifest, "")).toBe(`${preload("four", 400)}${preload("five", 500)}${preload("six", 600)}${preload("seven", 700)}`);
+  });
+
+  it("leaves a page unchanged when the manifest or assets are missing, or the files are already linked", () => {
+    const plain = "<head></head>";
+    expect(withBrandFontPreloads(plain, null)).toBe(plain);
+    expect(withBrandFontPreloads(plain, { "index.html": { file: "assets/index.js", isEntry: true } })).toBe(plain);
+    const once = withBrandFontPreloads(plain, brandManifest);
+    expect(withBrandFontPreloads(once, brandManifest)).toBe(once);
   });
 });
