@@ -50,7 +50,37 @@ Google method attestations, same-account subsequent sign-ins, error/revocation/r
 signed-in 1280/390 captures with the real Find route, exact release verification and the 24-hour watch. A
 partial QA matrix still blocks the flip and is reported through the normal picker.
 
+## Re-sync (D-618, D-619 and D-620, December 19, 2026)
+
+`D-057-referrer-continuity.release` was stamped at D-553 while decisions D-554 through D-620 landed. Each was
+read against this packet (D-202):
+
+- **D-618 changes this row:** the unblock ruling above widens owns with
+  `server/referrerEmploymentAccess.test.ts` and `server/referrerEmploymentCallers.test.ts`; the release PR may
+  update only the `REFERRER_CONTINUITY_ENABLED` pin in each file (assert true and its wording), keeping
+  `REFERRER_EMPLOYMENT_CHANGE_ENABLED` false and every other assertion. The scope block is cleared only:
+  every evidence gate in this packet stays required and unwaived, and a partial QA matrix still blocks the
+  flip. The row returns to normal P0 pick order on `agent/queue/d057-continuity-release` (PR #1836).
+- **D-554 to D-617 do not change this packet:** they cover copy, search/jobs, landing, analytics/admin-ops,
+  other rows' unblock or owns rulings (D-560, D-569, D-574, D-575, D-577, D-579, D-580, D-587, D-596, D-613,
+  D-615), and standing process rules already reflected here (D-555 release rows count done only when the
+  switch is verified live, matching steps 1-3; D-497 removes no required proof; D-520/D-547 leave every
+  evidence gate and the 24-hour watch as written). None changes this release's switch, owns beyond D-618,
+  prerequisites or acceptance gates.
+- **D-619 does not change this packet:** the CEO review registers four unrelated release rows
+  (`FIRSTVISIT-email-steps-release`, `FIRSTVISIT-preference-routing-release`,
+  `ADMIN-unmatched-domains-release`, `ADMIN-skippy-release`) for other dark switches. This row's switch,
+  owns, prerequisites and acceptance gates are unchanged.
+- **D-620 does not change this packet:** the CEO review registers Tier 2 row `AGENT-ACT-withdraw` for the
+  missing withdraw route on the agent grant REST surface (D-443). It touches no switch, owns, prerequisite
+  or acceptance gate of this release.
+
+No code or behaviour change: `REFERRER_CONTINUITY_ENABLED` remains false until the release flip.
+
 ## Status
 
 D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
 - D-057-referrer-continuity.release: unblock ruling — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-19 — D-618 widens owns with server/referrerEmploymentAccess.test.ts and server/referrerEmploymentCallers.test.ts so the release PR can update the two REFERRER_CONTINUITY_ENABLED switch pins; all packet evidence gates unchanged; switch stays false until the flip, CI and live proof.
+- D-057-referrer-continuity.release: re-sync — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — D-554..D-618 reviewed against the packet; D-618 recorded above (owns now includes the two REFERRER_CONTINUITY_ENABLED pin tests, every evidence gate still blocks the flip); syncedTo set to D-618; docs only.
+- D-057-referrer-continuity.release: re-sync — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — D-619 reviewed against the packet (CEO review of four unrelated release rows; no change here); syncedTo set to D-619; docs only, no code or switch change.
+- D-057-referrer-continuity.release: re-sync — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 05a4 — 2026-12-19 — D-620 reviewed against the packet (CEO review registering AGENT-ACT-withdraw; no change here); syncedTo set to D-620; docs only, no code or switch change.
