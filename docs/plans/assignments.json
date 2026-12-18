@@ -26402,7 +26402,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-revenue-banded.md",
       "syncedTo": "D-604",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
