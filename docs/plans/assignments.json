@@ -26772,6 +26772,30 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-617 owner request, Dec 19. Codex is preparing the dedicated implementation PR. Replace the two landing tabs with a single input, preserve the existing search and request destinations, and check localized desktop, phone and prerendered entry. No change to payments, sign-in, employer verification or referral submission."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-withdraw.md",
+      "syncedTo": "D-620",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-withdraw",
+      "title": "An agent acting for a seeker cannot withdraw their referral request: the grant API answers 404 for withdraw while it can send (D-443)",
+      "lane": "agent-act-withdraw",
+      "branch": "agent/queue/agent-act-withdraw",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-withdraw.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-620 CEO review (D-434/D-443): live POST /api/agent/v1/requests/1/withdraw answers 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; AGENT_SCOPES is lookup, draft and send; MCP_TOOLS has no withdraw tool; the person's own route is POST /api/company-referrals/:requestId/withdraw calling withdrawCompanyReferralRequest (server/db.ts:3748). Add POST /api/agent/v1/requests/:requestId/withdraw behind the existing switch and agentGuard, requiring the existing send scope (no new scope, column, migration or consent change) and calling the same withdrawCompanyReferralRequest(grant.userId, requestId) through a new withdrawRequest dep wired in server/seekerAgentDeps.ts. Answers 200 { requestId, status: withdrawn } on success and idempotent retry, 404 for another account's request, 409 with the store's own message and currentState when claimed or closed, 503 when unavailable, with one agent.withdraw audit event carrying only the request id (no MCP tool). Red-first server/seekerAgentRequests.test.ts; client/public/llms.txt lists the route and line 51 becomes truthful, pinned in scripts/llmsTxt.test.ts; live 401 readback and a signed-in sandbox withdraw with one refund before done. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
