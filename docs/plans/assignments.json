@@ -1402,6 +1402,120 @@
       "priorityBy": "D-608"
     },
     {
+      "id": "JOBS-sources-fallback",
+      "title": "P0: every job and company source read has an automatic second route on failure, each permitted by D-452 (4)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-fallback",
+      "branch": "agent/queue/jobs-sources-fallback",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/**",
+        "server/discoveredJobBoards.ts",
+        "server/discoveredJobBoards.test.ts",
+        "server/companyDiscovery.ts",
+        "server/companyDiscovery.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.14 (D-609). Common Crawl's own fallback is JOBS-cc-raw-fallback.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-open-lists",
+      "title": "Monthly: prove the boards in openly licensed board lists (StoreSignal, CC BY 4.0) and record them, with the licence's credit",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-open-lists",
+      "branch": "agent/queue/jobs-sources-open-lists",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-index-seed-boards-5"
+      ],
+      "owns": [
+        "scripts/jobs-discovery/**",
+        "server/jobsIndexSeedBoards.ts",
+        "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609). Lands after JOBS-index-seed-boards-5 (shared file).",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-new-providers",
+      "title": "Breezy and Pinpoint public job feeds: D-452 (4) review first, readers only on a yes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-new-providers",
+      "branch": "agent/queue/jobs-sources-new-providers",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-sources-fallback"
+      ],
+      "owns": [
+        "server/jobSources/**",
+        "shared/boardDiscovery.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.16 (D-609). Lands after JOBS-sources-fallback (shared files).",
+      "epic": "JOBS-engine",
+      "priority": "P1",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-sources-official-feeds",
+      "title": "Official public-sector job feeds (USAJOBS, Sweden JobTech, India NCS, EURES where permitted)",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sources-official-feeds",
+      "branch": "agent/queue/jobs-sources-official-feeds",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [
+        "JOBS-sources-new-providers"
+      ],
+      "owns": [
+        "server/jobSources/**",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.17 (D-609). USAJOBS needs the owner's free key.",
+      "epic": "JOBS-engine",
+      "priority": "P2",
+      "priorityBy": "D-609"
+    },
+    {
+      "id": "JOBS-company-registries",
+      "title": "Open company registries (GLEIF, SEC EDGAR, Companies House) for names, countries and official domains",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-company-registries",
+      "branch": "agent/queue/jobs-company-registries",
+      "status": "todo",
+      "syncedTo": "D-609",
+      "dependsOn": [],
+      "owns": [
+        "server/companyRegistries.ts",
+        "server/companyRegistries.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key.",
+      "epic": "JOBS-engine",
+      "priority": "P2",
+      "priorityBy": "D-609"
+    },
+    {
       "id": "JOBS-filters-company-sort",
       "title": "/jobs has no company filter and no sort; add a multi-select company filter with live counts and a most-relevant or newest sort, both in the URL",
       "row": "ROADMAP",
