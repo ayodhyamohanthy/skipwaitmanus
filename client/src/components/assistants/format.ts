@@ -56,6 +56,7 @@ export type AssistantApproval = {
 const COST_SOURCE_LABEL: Readonly<Record<SpendSource, string>> = {
   included: "your included allowance",
   free: "your monthly free allowance",
+  supply_reward: "your supply rewards",
   purchased: "your purchased referrals",
 };
 
@@ -139,11 +140,11 @@ const TOOL_SUMMARY: Readonly<Record<string, string>> = {
   list_my_requests: "Read your open requests",
   list_my_alerts: "Read your alerts",
   list_my_resumes: "Read your resume list",
-  propose_ask: "Drafted an ask",
+  propose_ask: "Drafted a referral request",
 };
 
 function approvalSummary(kind: unknown): string {
-  if (kind === "ask_send") return "Drafted an ask";
+  if (kind === "ask_send") return "Drafted a referral request";
   if (kind === "credit_spend") return "Asked to use credits";
   return "Asked you to approve an action";
 }

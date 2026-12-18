@@ -9,6 +9,7 @@ import { DEFAULT_THANK_YOU, UNDELIVERED_ERROR, hiresOf, referrerGreeting, sendLa
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { THANK_YOU_MAX_LENGTH, type LandedJourneyRequest, type PayForwardChoice } from "@shared/landedJourney";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 /**
  * Goal /landed (D-048-p3-seeker-small, dark): one task at a time - celebrate,
@@ -16,6 +17,7 @@ import { THANK_YOU_MAX_LENGTH, type LandedJourneyRequest, type PayForwardChoice 
  * Data and delivery stay on the kit's landed model (read-only).
  */
 export default function GoalLanded() {
+  useGoalPageTitle("landed");
   const { isLoaded, isSignedIn, userId, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const requested = Number(new URLSearchParams(useSearch()).get("request"));

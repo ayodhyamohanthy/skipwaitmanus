@@ -1,0 +1,382 @@
+{
+  "origin": "https://skipwait.me",
+  "mode": "journeys",
+  "release": {
+    "api": "ede804342b3d00e76031d0f8791f902431087080",
+    "web": "042d9c1d808664a12dbbc80fee2544895e63baaa"
+  },
+  "steps": [
+    {
+      "name": "release",
+      "ok": true,
+      "detail": "exact ready API and web SHAs required"
+    },
+    {
+      "name": "identity-seeker",
+      "ok": true,
+      "detail": "sign-in answered 200"
+    },
+    {
+      "name": "identity-referrer",
+      "ok": true,
+      "detail": "sign-in answered 200"
+    },
+    {
+      "name": "wallet-before",
+      "ok": true,
+      "detail": "free-only allowance required; no purchase was attempted"
+    },
+    {
+      "name": "route",
+      "ok": true,
+      "detail": "validated sandbox company required"
+    },
+    {
+      "name": "company-1280",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "company-390",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "document-ask",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "create-ask",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "inbox",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "preview-privacy",
+      "ok": true,
+      "detail": "HTTP 200; locked metadata required"
+    },
+    {
+      "name": "queue-1280",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "queue-390",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "document-denied",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "name": "claim",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "claimed-privacy",
+      "ok": true,
+      "detail": "HTTP 200; locked metadata required"
+    },
+    {
+      "name": "claimed-document-denied",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "name": "accept",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "reveal",
+      "ok": true,
+      "detail": "HTTP 200; accepted upload required"
+    },
+    {
+      "name": "document-open",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "accepted-1280",
+      "ok": true,
+      "detail": "HTTP 200; captured; expected /preview probe"
+    },
+    {
+      "name": "accepted-390",
+      "ok": true,
+      "detail": "HTTP 200; captured; expected /preview probe"
+    },
+    {
+      "name": "seeker-accepted-1280",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "seeker-accepted-390",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "cross-role-denied",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "cross-role-denied/preview",
+      "ok": true,
+      "detail": "HTTP 403"
+    },
+    {
+      "name": "nonowner-withdraw-denied",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "name": "step-back",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "released-document-denied",
+      "ok": true,
+      "detail": "HTTP 404"
+    },
+    {
+      "name": "withdraw-accepted",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "document-withdrawn",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "create-withdrawn",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "withdraw-before-pickup",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "document-declined",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "create-declined",
+      "ok": true,
+      "detail": "HTTP 201"
+    },
+    {
+      "name": "claim-decline",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "decline",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "withdraw-declined",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "ledger",
+      "ok": true,
+      "detail": "one cycle debit per request; refunds only after pre-pickup withdrawal or released acceptance"
+    },
+    {
+      "name": "wallet-after",
+      "ok": true,
+      "detail": "consistent free-only wallet required; sandbox top-ups prevent aggregate-delta proof"
+    },
+    {
+      "name": "job-link",
+      "ok": true,
+      "detail": "HTTP 200"
+    },
+    {
+      "name": "landed-1280",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "landed-390",
+      "ok": true,
+      "detail": "HTTP 200; captured"
+    },
+    {
+      "name": "release-stable",
+      "ok": true,
+      "detail": "web/API releases must remain unchanged during the journey"
+    },
+    {
+      "name": "cleanup",
+      "ok": true,
+      "detail": "0 known requests remain; 0 uncertain creates"
+    }
+  ],
+  "captures": [
+    {
+      "role": "seeker",
+      "route": "/explore/wipro",
+      "capture": "live-qa/seeker/explore-wipro-1280.png",
+      "width": 1280,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "seeker",
+      "route": "/explore/wipro",
+      "capture": "live-qa/seeker/explore-wipro-390.png",
+      "width": 390,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "referrer",
+      "route": "/queue",
+      "capture": "live-qa/referrer/queue-1280.png",
+      "width": 1280,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "referrer",
+      "route": "/queue",
+      "capture": "live-qa/referrer/queue-390.png",
+      "width": 390,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "referrer",
+      "route": "/conversation/84",
+      "capture": "live-qa/referrer/conversation-84-1280.png",
+      "width": 1280,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "referrer",
+      "route": "/conversation/84",
+      "capture": "live-qa/referrer/conversation-84-390.png",
+      "width": 390,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "seeker",
+      "route": "/conversation/84",
+      "capture": "live-qa/seeker/conversation-84-1280.png",
+      "width": 1280,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "seeker",
+      "route": "/conversation/84",
+      "capture": "live-qa/seeker/conversation-84-390.png",
+      "width": 390,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "seeker",
+      "route": "/landed",
+      "capture": "live-qa/seeker/landed-1280.png",
+      "width": 1280,
+      "status": 200,
+      "ok": true
+    },
+    {
+      "role": "seeker",
+      "route": "/landed",
+      "capture": "live-qa/seeker/landed-390.png",
+      "width": 390,
+      "status": 200,
+      "ok": true
+    }
+  ],
+  "requests": {
+    "ask": 84,
+    "withdrawn": 85,
+    "declined": 86
+  },
+  "ledger": {
+    "84": [
+      {
+        "id": 257,
+        "kind": "credit_spend",
+        "credits": -1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "84#1"
+        }
+      },
+      {
+        "id": 258,
+        "kind": "withdrawal_refund",
+        "credits": 1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "84#refund#1"
+        }
+      }
+    ],
+    "85": [
+      {
+        "id": 259,
+        "kind": "credit_spend",
+        "credits": -1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "85#1"
+        }
+      },
+      {
+        "id": 260,
+        "kind": "withdrawal_refund",
+        "credits": 1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "85#refund#1"
+        }
+      }
+    ],
+    "86": [
+      {
+        "id": 261,
+        "kind": "credit_spend",
+        "credits": -1,
+        "bucket": "cycle",
+        "reference": {
+          "type": "referral_request",
+          "id": "86#1"
+        }
+      }
+    ]
+  },
+  "remainingRequests": [],
+  "uncertainCreates": 0
+}

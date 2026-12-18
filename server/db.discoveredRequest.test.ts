@@ -2,6 +2,7 @@ import { eq, getTableColumns } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { companies, companyDomains, jobs, notifications, profiles, referralAttachments, referralAvailabilitySlots, referralRequests, tokenBalances, tokenTransactions, users } from "../drizzle/schema";
+import { SANDBOX_REFERRER_EMAIL, SANDBOX_SEEKER_EMAIL } from "../shared/sandboxRequests";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { createCompanyReferralRequest, saveVerifiedWorkEmail, tryDeliverWaitingAsk, type CreateCompanyReferralInput } from "./db";
@@ -75,5 +76,55 @@ describe("a discovery-admitted company request uses the existing waiting lifecyc
     await expect(createCompanyReferralRequest(SEEKER, ordinary)).rejects.toThrow("Target Role URL");
     expect(store.rows(referralRequests)).toEqual([]);
     expect(spends()).toEqual([]);
+  });
+});
+
+// D-393 sandbox (SEARCH-worldwide-request-release): on production the demo referrer exists and covers every
+// demo-seeker request, so a discovered-company send was refused as "coverage opened up" after the company
+// had been admitted. A discovered-company request takes the same free waiting path for the demo seeker as for
+// anyone, and it still reaches nobody: never a real employee, and never the demo referrer.
+describe("D-393 sandbox: the demo seeker's discovered-company request", () => {
+  const DEMO_SEEKER = 30;
+  const DEMO_REFERRER = 31;
+  const demoInput = (): CreateCompanyReferralInput => ({ ...input(), attachmentIds: [78], idempotencyKey: "discovered-sandbox-0001" });
+
+  beforeEach(async () => {
+    await store.db.insert(users).values([
+      full(users, { id: DEMO_SEEKER, openId: "reviewer-seeker", email: SANDBOX_SEEKER_EMAIL, suspended: false }),
+      full(users, { id: DEMO_REFERRER, openId: "reviewer-referrer", email: SANDBOX_REFERRER_EMAIL, suspended: false }),
+    ]);
+    // As on production: the demo referrer is verified at its own sandbox domain, unpaused, with capacity.
+    await store.db.insert(profiles).values(full(profiles, { id: 5, userId: DEMO_REFERRER, accountType: "referrer", workEmailDomain: "reviewer.skipwait.me", workEmailVerifiedAt: NOW, referralCapacity: 3, paused: false, notifyNewAsk: true }));
+    await store.db.insert(tokenBalances).values(full(tokenBalances, { id: 6, userId: DEMO_SEEKER, role: "job_seeker", plan: "free", balance: 0, monthlyAllowance: 3, monthlyCreditsRemaining: 3, monthlyCycleKey: currentMonthlyCycleKey(NOW) }));
+    await store.db.insert(referralAttachments).values([
+      full(referralAttachments, { id: 78, ownerId: DEMO_SEEKER, referralRequestId: null, fileName: "demo-resume.pdf", fileKey: "demo/resume", mimeType: "application/pdf", fileSize: 20 }),
+      full(referralAttachments, { id: 79, ownerId: DEMO_SEEKER, referralRequestId: null, fileName: "demo-resume-2.pdf", fileKey: "demo/resume-2", mimeType: "application/pdf", fileSize: 20 }),
+    ]);
+  });
+
+  const demoSpends = () => spends().filter(row => row.userId === DEMO_SEEKER);
+  const reachedReferrers = () => [...store.rows(notifications).map(row => row.userId), ...store.rows(referralAvailabilitySlots).map(row => row.referrerId)];
+
+  it("waits free with no coverage refusal, and reaches neither the demo referrer nor a real employee who verifies later", async () => {
+    const created = await createCompanyReferralRequest(DEMO_SEEKER, demoInput());
+    expect(created).toMatchObject({ companyDomain: DOMAIN, coverageStatus: "waiting_for_company_coverage", notifiedEmployees: 0 });
+    expect(store.rows(referralRequests)).toEqual([expect.objectContaining({ id: created.requestId, jobSeekerId: DEMO_SEEKER, waitingForCoverage: true, referrerId: null, debitTransactionId: null })]);
+    expect(demoSpends()).toEqual([]);
+    expect(reachedReferrers()).toEqual([]);
+
+    await store.db.update(referralRequests).set({ createdAt: NOW, updatedAt: NOW, revision: 0 }).where(eq(referralRequests.id, created.requestId));
+    await saveVerifiedWorkEmail(REFERRER, `employee@${DOMAIN}`);
+    await tryDeliverWaitingAsk(created.requestId, NOW.getTime());
+    expect(store.rows(referralRequests)).toEqual([expect.objectContaining({ id: created.requestId, waitingForCoverage: true, referrerId: null, debitTransactionId: null })]);
+    expect(demoSpends()).toEqual([]);
+    expect(reachedReferrers()).toEqual([]);
+  });
+
+  it("keeps a demo-seeker request at a directory company covered by the demo referrer alone", async () => {
+    await store.db.update(profiles).set({ workEmailDomain: DOMAIN, workEmailVerifiedAt: NOW }).where(eq(profiles.userId, REFERRER));
+    const created = await createCompanyReferralRequest(DEMO_SEEKER, { selectedCompany: { name: "Worldwide Company", domains: [DOMAIN] }, targetRoleUrl: `https://careers.${DOMAIN}/jobs/platform-engineer`, personalPitch: "I build reliable systems and would like to join your engineering team.", attachmentIds: [79], idempotencyKey: "sandbox-directory-0001" });
+    expect(created).toMatchObject({ companyDomain: DOMAIN, coverageStatus: "covered", notifiedEmployees: 1 });
+    expect(store.rows(notifications)).toEqual([expect.objectContaining({ userId: DEMO_REFERRER, kind: "ask_new" })]);
+    expect(demoSpends()).toEqual([expect.objectContaining({ tokenCount: -1, idempotencyKey: "sandbox-directory-0001#1" })]);
   });
 });

@@ -1,0 +1,13 @@
+{
+  "viewport": {
+    "width": 1280,
+    "height": 800
+  },
+  "released": "export const MOBILE_APP_SHELL = true;",
+  "checked": [
+    "goal shell rail visible",
+    "phone bottom bar hidden",
+    "phone back arrow hidden",
+    "/jobs keeps the website frame"
+  ]
+}

@@ -3,9 +3,11 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { landingSnapshot, PUBLIC_PAGES, publicSnapshots } from "./prerender-public-pages";
 import { breadcrumbsHtml, homeLinks, renderPublicPage } from "./prerenderSeo";
-import { GOAL_LANDING_H1, GOAL_LANDING_HERO_LEAD, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
+import { GLOBAL_LANDING, GOAL_LANDING_FAIR_EMPLOYER_PROCESS, GOAL_LANDING_FAIR_NO_SALE, GOAL_LANDING_H1, LANDING_EXPLORE, LANDING_SUMMARY } from "../shared/landingContent";
 import { breadcrumbsFor, canonicalUrl, PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { LAUNCH_COMPANY_SEED } from "../shared/companyDirectorySeed";
+import { HELP_ANSWERS } from "../client/src/pages/goal/support/supportContent";
+import { escapeHtml } from "./prerenderSeo";
 
 const template =
   '<html><head><title>skipwait.me — Job Referrals</title><meta name="description" content="previous copy" /><link rel="canonical" href="https://skipwait.me/" /><meta property="og:title" content="previous og title" /><meta property="og:description" content="previous og copy" /><meta property="og:url" content="https://skipwait.me/" /><meta name="twitter:title" content="previous twitter title" /><meta name="twitter:description" content="previous twitter copy" /></head><body><div id="root"></div></body></html>';
@@ -25,6 +27,12 @@ describe("static public pages for crawlers (Razorpay website review)", () => {
 
 describe("every public page carries its own title, description and canonical", () => {
   const html = renderPublicPage(template, route("/terms"), "<main>terms text</main>");
+
+  it("uses a route's seoTitle verbatim instead of the suffixed title", () => {
+    const page = renderPublicPage(template, route("/what-is-skipwait"), "<main>what is</main>");
+    expect(page).toContain("<title>What is skipwait.me? A verified job referral website</title>");
+    expect(page).not.toContain("What is skipwait.me — skipwait.me");
+  });
 
   it("replaces the shared shell head instead of inheriting it", () => {
     expect(html).toContain("<title>Terms of Service — skipwait.me</title>");
@@ -67,7 +75,7 @@ describe("structured data reaches crawlers that never run JavaScript", () => {
     const html = renderPublicPage(template, route("/about"), "<main>about</main>");
     expect(html).toContain('"@type":"WebPage"');
     expect(html).toContain('"@type":"BreadcrumbList"');
-    expect(html).toContain('"name":"About skipwait.me"');
+    expect(html).toContain('"name":"About us"');
     expect(html).toMatch(/<script type="application\/ld\+json" data-skipwait-jsonld="prerender">.*<\/script><\/head>/);
   });
 
@@ -119,11 +127,19 @@ describe("breadcrumbs point at real pages", () => {
 describe("crawlable landing and public snapshots", () => {
   it("writes the goal landing's headline, hero, role entry points, and every explore link", () => {
     const html = landingSnapshot(policyLinks);
-    // The h1 carries the goal page's display classes; pin the text, not the bare tag.
-    expect(html).toContain(`>${GOAL_LANDING_H1}</h1>`);
-    expect(html).toContain(GOAL_LANDING_HERO_LEAD);
+    // The concept h1: two light lines plus the visually hidden continuation, then the wordmark slot.
+    expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
+    expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
+    expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
+    // LANDING-link-first (D-508): the bar's commit and the Beta line's tab are in the initial HTML, and so is each mark's line.
+    expect(html).toContain(GLOBAL_LANDING.barCommitLink);
+    expect(html).toContain(GLOBAL_LANDING.rules[0].line);
+    // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
+    expect(html).toContain('href="/explore/stripe"');
+    expect(html).toContain('href="/explore/infosys"');
     expect(html).toContain('href="/explore"');
-    expect(html).toContain('href="/sign-in?intent=referrer"');
+    // REFER-door (D-511): both referral actions now go to the door, which keeps the sign-in unchanged.
+    expect(html).toContain('href="/refer"');
     expect(html).toContain('href="/referrer"');
     for (const link of ["/jobs", "/wall", "/premium", "/pricing", "/plans", "/about", "/contact", "/support"]) expect(html).toContain(`href="${link}"`);
     expect(html).toContain(homeLinks(policyLinks));
@@ -141,13 +157,25 @@ describe("crawlable landing and public snapshots", () => {
 
   it("prepares one snapshot per public screen that needs a session or API data", () => {
     const snapshots = publicSnapshots();
-    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer"]);
+    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer", "/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"]);
     for (const snapshot of snapshots) {
       expect(snapshot.markup).toContain("<h1>");
       expect(snapshot.title).toBe(publicRoute(snapshot.route)!.title);
       expect(snapshot.description).toBe(publicRoute(snapshot.route)!.description);
       expect(snapshot.description.length).toBeLessThanOrEqual(160);
     }
+  });
+
+  // HELP-plan-carryover-truth (D-443): an agent reading /help without JavaScript reads every answer,
+  // not only the first. The first stays open and unchanged (the page's largest paint); the rest sit
+  // in closed <details>, as the page's own accordion shows them, so the first paint does not grow.
+  it("carries every /help question and answer in plain HTML, the first open and the rest closed", () => {
+    const help = publicSnapshots().find(snapshot => snapshot.route === "/help")!;
+    expect(help.markup).toContain(`<h2>${escapeHtml(HELP_ANSWERS[0]!.question)}</h2><p>${escapeHtml(HELP_ANSWERS[0]!.answer)}</p>`);
+    for (const { question, answer } of HELP_ANSWERS.slice(1)) {
+      expect(help.markup).toContain(`<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`);
+    }
+    expect(help.markup).not.toMatch(/credit/i);
   });
 
   it("describes /explore with the launch companies the page lists, and links every company page", () => {
@@ -159,14 +187,30 @@ describe("crawlable landing and public snapshots", () => {
     expect(landingSnapshot(policyLinks)).toContain('href="/explore"');
   });
 
+  // WALL-front (D-568 (3)(d), D-569): the wall snapshot is the curl-readable Referrals offered page.
+  it("serves /wall with its Referrals offered facts, links, public JSON endpoints and matching JSON-LD", () => {
+    const wall = publicSnapshots().find(snapshot => snapshot.route === "/wall")!;
+    expect(wall.title).toBe("Referrals offered by verified employees");
+    expect(wall.markup).toContain("<h1>Referrals offered by verified employees.</h1>");
+    expect(wall.markup).toContain("never an employee name, a candidate name or a resume");
+    expect(wall.markup).toContain("GET /api/opportunities");
+    expect(wall.markup).toContain("GET /api/drives");
+    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/referrer"]) expect(wall.markup).toContain(`href="${link}"`);
+    const html = renderPublicPage(template, route("/wall"), wall.markup);
+    expect(html).toContain('"@type":"WebPage"');
+    expect(html).toContain('"name":"Referrals offered by verified employees"');
+    expect(html).toContain(`"description":"${route("/wall").description}"`);
+    expect(html).toContain('"@type":"BreadcrumbList"');
+  });
+
   it("advertises no employee availability in the landing snapshot or any public route description (D-176)", () => {
     // D-176: availability is backend routing, never a visible status. A public
     // route description is read without the page, so it must not promise that
     // anyone at a company is open to referrals.
-    const availability = /open to referral requests?|available referrers?|availability|people at these companies|open doors? at launch/i;
+    const availability = /open to referral requests?|available referrers?|availability(?! varies)|people at these companies|open doors? at launch/i;
     for (const publicRoute of PUBLIC_ROUTES) expect(publicRoute.description, publicRoute.route).not.toMatch(availability);
     const snapshot = landingSnapshot(policyLinks);
-    expect(snapshot).toContain(`>${GOAL_LANDING_H1}</h1>`);
+    expect(snapshot).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(snapshot).not.toMatch(availability);
     const home = readFileSync(join(__dirname, "..", "client/src/pages/Home.tsx"), "utf8");
     expect(home).not.toMatch(/available referrers/i);
@@ -233,8 +277,15 @@ describe("goal static frame: prerender fetches nothing with every surface on", (
 describe("home snapshot trust and matching copy (D-323)", () => {
   it("contains the new fair rules and none of the retired phrases", () => {
     const html = landingSnapshot(policyLinks);
-    expect(html).toContain("Nobody can buy a referral. You send a request; a verified employee decides on their own, and can always pass.");
-    expect(html).toContain("The employer's process, every time. Before accepting, a referrer confirms they will refer only through their company's official process and accept nothing in return.");
+    // The fair rules as five marks (D-508 (4)), each with its line in the HTML; the detailed rules moved to /how-it-works with the proof sections.
+    // React writes an apostrophe as &#x27; in the static HTML ("Referrers aren't paid").
+    for (const rule of GLOBAL_LANDING.rules) expect(html).toContain(rule.label.replace(/'/g, "&#x27;"));
+    expect(html).toContain("A request is not a guaranteed referral.");
+    // The detailed rules moved to /how-it-works with the proof sections.
+    const howItWorks = readFileSync(join(__dirname, "../client/src/pages/goal/how-it-works/LandingProofSections.tsx"), "utf8");
+    expect(GOAL_LANDING_FAIR_NO_SALE).toContain("Nobody can buy a referral.");
+    expect(GOAL_LANDING_FAIR_EMPLOYER_PROCESS).toContain("The employer's process, every time.");
+    expect(howItWorks).toContain("FAIR");
     for (const retired of ["your ask", "Review asks", "One referral on skipwait.me", "Your odds"]) {
       expect(html).not.toContain(retired);
     }

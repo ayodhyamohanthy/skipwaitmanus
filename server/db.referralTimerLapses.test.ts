@@ -46,7 +46,7 @@ const claimAt = (requestId = REQUEST_ID, id = 39, atMs = T) => ({ ...claimEvent(
 
 const passRows = () => store.rows(referralRequestPasses);
 const slotStatuses = () => store.rows(referralAvailabilitySlots).map(row => row.status);
-const decisionNotices = (userId: number) => noticesFor(userId).filter(row => row.title === "An ask is waiting for your decision");
+const decisionNotices = (userId: number) => noticesFor(userId).filter(row => row.title === "A referral request is waiting for your decision");
 const claimedByOwner = (over: Record<string, unknown> = {}) => askRow({ revision: 1, updatedAt: new Date(T), ...over });
 
 beforeEach(() => {
@@ -74,10 +74,10 @@ describe("D-038-A: a claim lapses after 48 hours", () => {
     expect(passRows().map(row => [row.reason, row.reasonCode])).toEqual([["timing", "lapsed_claim"]]);
     expect(slotStatuses()).toEqual(["released"]);
 
-    const seekerNotice = noticesFor(SEEKER).find(row => String(row.body ?? "").startsWith("The verified employee who picked up your ask"));
+    const seekerNotice = noticesFor(SEEKER).find(row => String(row.body ?? "").startsWith("The verified employee who picked up your referral request"));
     expect(seekerNotice?.body).toContain("didn't decide within 48 hours");
     expect(seekerNotice?.body).toContain("It's open again to other verified employees at acme.com");
-    expect(noticesFor(LINK_OWNER).some(row => row.title === "An ask went back to your colleagues")).toBe(true);
+    expect(noticesFor(LINK_OWNER).some(row => row.title === "A referral request went back to your colleagues")).toBe(true);
 
     // A replay of the same lapse writes nothing at all.
     expect(await lapseClaimTx(store.db as never, REQUEST_ID, LAPSE + HOUR)).toEqual({ lapsed: false });

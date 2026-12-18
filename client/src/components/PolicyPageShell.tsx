@@ -6,6 +6,7 @@ import { applySeo } from "@/lib/seo";
 import { cn } from "@/lib/utils";
 import { breadcrumbsFor, publicRoute } from "@shared/publicRoutes";
 import { GoalPolicyPage, goalPolicyLine } from "@/pages/goal/policy/GoalPolicyPage";
+import { BRAND_LOCKUP_SRC } from "@/lib/brandAssets";
 
 /**
  * Shared reading-page props and SEO. Declared policy routes always use the
@@ -144,7 +145,7 @@ export function PolicyPageShell({ screen, eyebrow, title, intro, description, up
   const Content = embedded ? "div" : "main";
   return <div data-skipwait-screen={screen} className={embedded ? "bg-background" : "min-h-screen bg-background"}>
     {!embedded ? <header className="mx-auto flex max-w-5xl items-center justify-between gap-3 px-5 py-4">
-      <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src="/brand/lockup-horizontal-v2.svg" alt="skipwait.me" className="wordmark-logo" /></Link>
+      <Link href="/" className="wordmark" aria-label="skipwait.me home"><img src={BRAND_LOCKUP_SRC} alt="skipwait.me" className="wordmark-logo" /></Link>
       <nav aria-label="Legal" className="flex gap-4 text-sm">
         {LEGAL_NAV.map(item => {
           const active = item.href === canonicalPath;

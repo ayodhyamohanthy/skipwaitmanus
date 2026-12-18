@@ -197,7 +197,7 @@ export async function runJourneys({ passwords, trigger, clientFor, fetchText, mk
     await claim("claim", ask.id);
     await locked(`/api/company-referrals/${ask.id}`, "claimed-privacy", ask.id);
     await denyDocument(ask.attachmentId, "claimed-document-denied");
-    await transition("accept", "referrer", ask.id, "one-click-review", "accepted", { decision: "approved", ethicsConfirmed: true });
+    await transition("accept", "referrer", ask.id, "one-click-review", "accepted", { decision: "approved", ethicsConfirmed: true, vouchBasis: "profile_match" });
     const detail = await clients.referrer.get(`/api/company-referrals/${ask.id}`);
     const fileMatches = detail.body?.request?.attachments?.some(file => file.id === ask.attachmentId && file.url === `/api/documents/${ask.attachmentId}`);
     requireStep("reveal", detail.status === 200 && detail.body?.request?.id === ask.id && revealProblems(detail.body).length === 0 && fileMatches === true, `HTTP ${detail.status}; accepted upload required`);

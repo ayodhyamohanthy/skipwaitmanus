@@ -25,6 +25,10 @@ export default function GoalEmployerOpportunities() {
   const [opportunities, setOpportunities] = useState<Opportunity[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  // 403 from the employer gate is not a load failure: the account simply has no
+  // employer access yet (an application in review, or none). Saying "check your
+  // connection" for it sends the person to the wrong fix.
+  const [restricted, setRestricted] = useState(false);
   const [sponsorFor, setSponsorFor] = useState<Opportunity | null>(null);
   const [tier, setTier] = useState<SponsorTier["id"]>("featured");
   const [sponsoring, setSponsoring] = useState(false);
@@ -35,10 +39,11 @@ export default function GoalEmployerOpportunities() {
   }, []);
 
   const load = async () => {
-    setLoading(true); setError("");
+    setLoading(true); setError(""); setRestricted(false);
     try {
       const response = await fetch("/api/employer/opportunities", { credentials: "include" });
       const payload = await readApiJson<{ opportunities?: Opportunity[]; error?: string }>(response, "We could not load your opportunities");
+      if (response.status === 403) { setRestricted(true); return; }
       if (!response.ok) throw new Error(payload.error || "We could not load your opportunities");
       setOpportunities(payload.opportunities || []);
     } catch (loadError) { setError(loadError instanceof Error ? loadError.message : "We could not load your opportunities"); }
@@ -75,7 +80,9 @@ export default function GoalEmployerOpportunities() {
           <h1 className="text-g-heading text-g-ink">{GOAL_PAGE.goalLine}</h1>
           <p className="mt-2 text-g-meta text-g-ink-2">A featured listing is labeled as paid and sits in its own slot — never above employee posts, and never inside a referral request.</p>
         </section>
-        {error ? (
+        {restricted ? (
+          <GoalEmptyState title="Employer access is required." body="Sponsoring a role opens once your employer application is approved. Nothing was changed." className="mt-5 px-0" />
+        ) : error ? (
           <GoalErrorState title="We could not load your opportunities" body={`${error} Nothing was changed. Check your connection and try again.`} retry={{ label: "Try again", onClick: () => void load() }} className="mt-5 px-0" />
         ) : loading ? (
           <div className="mt-5"><GoalSkeletonRows density="company" count={3} className="px-0" /></div>

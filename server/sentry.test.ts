@@ -2,6 +2,25 @@ import { describe, expect, it, vi } from "vitest";
 import { captureServerError, initServerSentry, isServerSentryActive, scrubSentryPath, sentryErrorMiddleware } from "./sentry";
 
 describe("server Sentry wiring", () => {
+  it("never traces health probes and keeps the configured rate for everything else (SENTRY-dec3)", async () => {
+    const { serverTraceRate } = await import("./sentry");
+    for (const health of [
+      { name: "GET /api/health/jobs" },
+      { name: "GET", attributes: { "url.path": "/api/health/latency" } },
+      { name: "GET", attributes: { "http.target": "/api/health?x=1" } },
+      { name: "GET", attributes: { "http.route": "/api/health/ready" } },
+      { name: "GET", attributes: { "url.full": "https://skipwait.me/api/health/live" } },
+      { name: "GET", normalizedRequest: { url: "http://127.0.0.1:3000/api/health" } },
+    ]) expect(serverTraceRate(health, 0.1), JSON.stringify(health)).toBe(0);
+    for (const ordinary of [
+      { name: "GET /api/companies" },
+      { name: "GET", attributes: { "url.path": "/api/healthy-companies" } },
+      { name: "GET", attributes: { "http.target": "/api/company-referrals" } },
+      { name: "GET", normalizedRequest: { url: "not a url" } },
+      { name: "middleware" },
+    ]) expect(serverTraceRate(ordinary, 0.25), JSON.stringify(ordinary)).toBe(0.25);
+  });
+
   it("stays inactive without SENTRY_DSN and never throws", () => {
     delete process.env.SENTRY_DSN;
     expect(initServerSentry()).toBe(false);

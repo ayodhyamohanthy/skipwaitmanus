@@ -1,6 +1,7 @@
 import { useSyncExternalStore } from "react";
 import { useAuth } from "@/_core/auth";
 import { MOBILE_LANDING_V2 } from "@shared/landingContent";
+import { landingShownBeforeMount } from "@/lib/signedInHint";
 import GoalLandingV9 from "./GoalLandingV9";
 import GoalMobileLanding from "./goal/home/GoalMobileLanding";
 import HomeSignedIn from "./goal/home/HomeSignedIn";
@@ -27,6 +28,9 @@ export function useIsPhone(): boolean {
  * router so the public landing never flashes first (D-414 rule 2).
  * MOBILE-landing-choice (D-414): with MOBILE_LANDING_V2 on, a signed-out phone visitor gets the
  * one-screen landing; desktop keeps GoalLandingV9. Off, nothing changes.
+ * BUG-1989: on a device with no signed-in mark the prerendered landing is already on screen before
+ * the app mounts; while sign-in state loads, Home keeps that landing instead of swapping it for the
+ * account router's loading frame. A signed-in result still goes straight to the account router.
  */
 export default function Home() {
   return <HomeView mobileLandingEnabled={MOBILE_LANDING_V2} />;
@@ -36,6 +40,7 @@ export default function Home() {
 export function HomeView({ mobileLandingEnabled }: { mobileLandingEnabled: boolean }) {
   const { isLoaded, isSignedIn } = useAuth();
   const phone = useIsPhone();
-  if (isLoaded && !isSignedIn) return mobileLandingEnabled && phone ? <GoalMobileLanding /> : <GoalLandingV9 />;
+  const landingVisible = isLoaded ? !isSignedIn : landingShownBeforeMount();
+  if (landingVisible) return mobileLandingEnabled && phone ? <GoalMobileLanding /> : <GoalLandingV9 />;
   return <HomeSignedIn />;
 }

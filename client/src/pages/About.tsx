@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import { PolicyPageShell, PolicySection } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
 import { FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ABOUT_CATEGORY_SUMMARY } from "@shared/landingContent";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 
 /** /about — who runs skipwait.me and what it sells. Public, no sign-in. */
@@ -12,7 +13,7 @@ export default function About() {
     icon={Info}
     eyebrow="About us"
     title="Private job referrals, made simpler."
-    intro="skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company."
+    intro={ABOUT_CATEGORY_SUMMARY}
     updated="October 18, 2026"
     status="published"
   >
@@ -27,6 +28,9 @@ export default function About() {
     </PolicySection>
     <PolicySection number="03" title="Who runs skipwait.me">
       <p>skipwait.me is owned and operated by {BUSINESS.operator}. Reach us at <a href={`mailto:${BUSINESS.email}`} className="font-semibold text-black">{BUSINESS.email}</a> or see <Link href="/contact" className="font-semibold text-black">Contact us</Link>.</p>
+    </PolicySection>
+    <PolicySection number="04" title="Place data">
+      <p>Place data: <a href="https://www.geonames.org/" className="font-semibold text-black">GeoNames</a>, licensed under <a href="https://creativecommons.org/licenses/by/4.0/" className="font-semibold text-black">CC BY 4.0</a>. Filtered and normalized for location search; coordinates rounded.</p>
     </PolicySection>
   </PolicyPageShell>;
 }

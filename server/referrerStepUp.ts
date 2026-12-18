@@ -6,12 +6,13 @@
 // employer state still allow it. Nothing here identifies, links or merges
 // accounts: every read is scoped to one authenticated account id.
 import { createHash } from "node:crypto";
-import { and, desc, eq, gt, gte, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
-import { referralRequests, referrerStepUps } from "../drizzle/schema";
+import { and, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, ne, sql } from "drizzle-orm";
+import { referralRequests, referrerContinuityIntents, referrerStepUps } from "../drizzle/schema";
 import { REFERRER_STEP_UP_PURPOSE, type ReferrerStepUpPurpose } from "../shared/referrerStepUp";
 import * as db from "./db";
 import { isVerifiedEmployeeOfCompany } from "./referrerAvailability";
 import { captureServerError } from "./sentry";
+import type { CurrentReferrerEmploymentSnapshot } from "./referrerEmploymentAccess";
 
 export type StepUpRevokedReason = "superseded" | "logout";
 export type StepUpRecord = {
@@ -49,7 +50,9 @@ export interface ReferrerStepUpStore {
   latestProof(userId: number, sessionKeyHash: string): Promise<StepUpRecord | undefined>;
   /** The address of record: the fingerprint of the account's newest verified proof at this domain since the enrolment. */
   addressOfRecord(userId: number, workEmailDomain: string, notBefore: Date | null): Promise<string | null>;
-  /** Logout: marks the account's live rows revoked, best effort (the freshness check already ends them). */
+  /** Ordinary logout: revoke live rows for this account and this exact session only. */
+  revokeForSession(userId: number, sessionKeyHash: string, now: Date): Promise<void>;
+  /** Explicit account-wide revocation retains the existing global operation. */
   revokeForUser(userId: number, reason: "logout", now: Date): Promise<void>;
   /** Whether this account is the referrer on this ask (the progress route is gated only for the referrer). */
   isReferrerOfRequest(userId: number, requestId: number): Promise<boolean>;
@@ -73,18 +76,29 @@ export type StepUpProfile = { accountType?: string | null; workEmailDomain?: str
  * check reads the app clock, never MySQL NOW(), at one-second granularity for
  * the revocation stamp exactly as sdk.verifySession does.
  */
-export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: { userId: number; sessionKeyHash: string; account: StepUpAccount | undefined; profile: StepUpProfile; now: number }): boolean {
+export function isFreshStepUpProof(proof: StepUpRecord | undefined, context: {
+  userId: number; sessionKeyHash: string; account: StepUpAccount | undefined; profile: StepUpProfile; now: number;
+  /** D-057 step 6: current employment through the guard. undefined = legacy/no guard; null = unreadable, fail closed. */
+  employment?: CurrentReferrerEmploymentSnapshot | null;
+}): boolean {
   if (!proof || !proof.verifiedAt || !proof.proofExpiresAt || proof.revokedAt) return false;
   if (proof.purpose !== REFERRER_STEP_UP_PURPOSE) return false;
   if (proof.userId !== context.userId || proof.sessionKeyHash !== context.sessionKeyHash) return false;
   if (proof.proofExpiresAt.getTime() <= context.now) return false;
-  const { account, profile } = context;
+  const { account, profile, employment } = context;
   if (!account || account.id !== context.userId || account.suspended) return false;
   const verifiedSecond = Math.floor(proof.verifiedAt.getTime() / 1000);
   if (account.sessionsValidAfter && Math.floor(account.sessionsValidAfter.getTime() / 1000) > verifiedSecond) return false;
   if (!profile?.workEmailDomain || profile.workEmailDomain !== proof.workEmailDomain) return false;
   if (!isVerifiedEmployeeOfCompany(profile, proof.workEmailDomain)) return false;
   if (profile.workEmailVerifiedAt && profile.workEmailVerifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+  // A proof from an ended employment version (or issued for an ended work address) never acts for the current employer.
+  if (employment !== undefined) {
+    if (employment === null || employment.employment !== "verified" || employment.canonicalUserId !== context.userId
+      || employment.companyDomain !== proof.workEmailDomain || employment.workEmailFingerprint === null
+      || employment.workEmailFingerprint !== proof.emailFingerprint) return false;
+    if (employment.verifiedAt && employment.verifiedAt.getTime() > proof.verifiedAt.getTime()) return false;
+  }
   return true;
 }
 
@@ -123,6 +137,7 @@ export function createMemoryStepUpStore(options: { referrerOf?: (userId: number,
       const proofs = rows.filter(row => row.userId === userId && row.workEmailDomain === workEmailDomain && row.verifiedAt !== null && (!notBefore || row.verifiedAt.getTime() >= notBefore.getTime()));
       return proofs.sort((a, b) => (b.verifiedAt?.getTime() ?? 0) - (a.verifiedAt?.getTime() ?? 0) || b.id - a.id)[0]?.emailFingerprint ?? null;
     },
+    async revokeForSession(userId, sessionKeyHash, now) { for (const row of rows) if (row.userId === userId && row.sessionKeyHash === sessionKeyHash && live(row)) Object.assign(row, { revokedAt: now, revokedReason: "logout" }); },
     async revokeForUser(userId, reason, now) { for (const row of rows) if (row.userId === userId && live(row)) Object.assign(row, { revokedAt: now, revokedReason: reason }); },
     async isReferrerOfRequest(userId, requestId) { return options.referrerOf?.(userId, requestId) ?? false; },
   };
@@ -164,6 +179,9 @@ export function createDrizzleStepUpStore(getDatabase: () => Promise<Db | null | 
       const [row] = await (await required()).select({ emailFingerprint: referrerStepUps.emailFingerprint }).from(referrerStepUps).where(and(eq(referrerStepUps.userId, userId), eq(referrerStepUps.workEmailDomain, workEmailDomain), isNotNull(referrerStepUps.verifiedAt), ...(notBefore ? [gte(referrerStepUps.verifiedAt, notBefore)] : []))).orderBy(desc(referrerStepUps.verifiedAt), desc(referrerStepUps.id)).limit(1);
       return row?.emailFingerprint ?? null;
     },
+    async revokeForSession(userId, sessionKeyHash, now) {
+      await (await required()).update(referrerStepUps).set({ revokedAt: now, revokedReason: "logout" }).where(and(eq(referrerStepUps.userId, userId), eq(referrerStepUps.sessionKeyHash, sessionKeyHash), isNull(referrerStepUps.revokedAt)));
+    },
     async revokeForUser(userId, reason, now) {
       await (await required()).update(referrerStepUps).set({ revokedAt: now, revokedReason: reason }).where(and(eq(referrerStepUps.userId, userId), isNull(referrerStepUps.revokedAt)));
     },
@@ -176,19 +194,53 @@ export function createDrizzleStepUpStore(getDatabase: () => Promise<Db | null | 
 }
 
 /**
- * Logout routes: mark the signed-out account's live step-ups `logout`, best
- * effort, for the audit trail. The proof is already dead through the account's
- * moved sessionsValidAfter; a failure here is reported, never thrown.
+ * D-057-referrer-continuity.revocation (packet step 7): a sign-out ends the
+ * selected session's unconsumed continuity intents, exactly as it ends that
+ * session's step-up proof. Scoped to one account and one session digest, so a
+ * committed result, another session's work and another person's rows stay
+ * untouched. Best-effort beside the durable chain receipt: the transaction-local
+ * chain check still refuses the revoked session if this write fails, and the
+ * caller reports only a closed error, never database details.
+ */
+export async function revokeContinuityIntentsForSession(userId: number, sessionKeyHash: string, now: Date): Promise<number> {
+  const database = await db.getDb();
+  if (!database) return 0;
+  const written = await database.update(referrerContinuityIntents)
+    .set({ state: "cancelled", cancelledAt: now })
+    .where(and(
+      eq(referrerContinuityIntents.sourceUserId, userId),
+      eq(referrerContinuityIntents.sessionKeyDigest, sessionKeyHash),
+      inArray(referrerContinuityIntents.state, ["pending", "proven"]),
+      gt(referrerContinuityIntents.expiresAt, now),
+    ));
+  return affected(written);
+}
+
+/**
+ * Logout routes call this before revoking the app chain. Mark only this
+ * verified account/session's live proofs `logout` for the audit trail and end
+ * its pending continuity intents.
+ * Durable app-chain and hosted-session revocation still end access if this
+ * best-effort write fails; report only a closed error, never database details.
  */
 export async function revokeReferrerStepUpsForSessionToken(token: string | undefined, store: ReferrerStepUpStore = createDrizzleStepUpStore()): Promise<void> {
   if (!token) return;
   try {
     const { sdk } = await import("./_core/sdk");
     const session = await sdk.verifySession(token);
-    const account = session ? await db.getUserByOpenId(session.openId) : undefined;
-    if (account) await store.revokeForUser(account.id, "logout", new Date());
-  } catch (error) {
-    captureServerError(error, { route: "logout", step: "referrer_step_up_revoke" });
+    const sessionKey = session?.sid ? `workos:${session.sid}` : session?.ssid ? `app:${session.ssid}` : undefined;
+    if (!session || !sessionKey) return;
+    const account = await db.getUserByOpenId(session.openId);
+    if (!account) return;
+    const sessionKeyHash = sha256Hex(sessionKey), now = new Date();
+    try {
+      await revokeContinuityIntentsForSession(account.id, sessionKeyHash, now);
+    } catch {
+      captureServerError(new Error("REFERRER_CONTINUITY_REVOKE_FAILED"), { route: "logout", step: "referrer_continuity_revoke" });
+    }
+    await store.revokeForSession(account.id, sessionKeyHash, now);
+  } catch {
+    captureServerError(new Error("REFERRER_STEP_UP_REVOKE_FAILED"), { route: "logout", step: "referrer_step_up_revoke" });
   }
 }
 
