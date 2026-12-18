@@ -137,8 +137,10 @@ describe("Goal /verify", () => {
     const link = await screen.findByRole("link", { name: /Sign in with work email/ });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverify");
     assertGoalPage(container, GOAL_PAGE);
-    // The directory may load, but no verification call is made before sign-in.
-    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/companies"]);
+    // The directory and the public passkey availability probe may load, but no verification call is made before sign-in.
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls.filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual(["/api/companies"]);
+    expect(urls).toContain("/api/auth/passkey/referrer/availability");
   });
 
   it("offers no personal email and no social provider on the referrer side", async () => {

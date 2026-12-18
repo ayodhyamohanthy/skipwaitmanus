@@ -116,7 +116,8 @@ export function parseLeverJobs(payload: unknown): NormalizedCatalogJob[] {
       locations,
       workMode,
       department: item.categories?.department || item.categories?.team || null,
-      applyUrl: item.applyUrl || item.hostedUrl,
+      // The hosted posting page carries the full description, not the /apply form (issue #3054, D-562).
+      applyUrl: item.hostedUrl,
       snippet: snippetSource.slice(0, 400),
       publishedAt,
       ...(employmentType ? { employmentType } : {}),

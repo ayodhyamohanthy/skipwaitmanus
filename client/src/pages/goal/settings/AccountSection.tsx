@@ -38,9 +38,11 @@ export default function AccountSection({ getToken, online }: { getToken: TokenSo
       ) : null}
 
       {PASSWORD_EVERYONE_ENABLED ? (
-        <GoalNextStep reason="Save a password so next time is one tap. You can also use Forgot password to set one.">
-          <GoalButton className="mt-4" variant="primary" touch="large" asChild><Link href="/forgot-password">Set or change password</Link></GoalButton>
-        </GoalNextStep>
+        <section className="mt-8">
+          <h3 className="text-g-heading text-g-ink">Password</h3>
+          <p className="mt-2 text-g-meta text-g-ink-2">Save a password so next time is one tap. You can also use Forgot password to set one.</p>
+          <GoalButton className="mt-4" variant="outline" asChild><Link href="/forgot-password">Set or change password</Link></GoalButton>
+        </section>
       ) : null}
 
       <SessionsPanel getToken={getToken} online={online} />

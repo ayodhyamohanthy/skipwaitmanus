@@ -1,0 +1,71 @@
+{
+  "note": "Fictional local fixtures: PITCH-card prefill, device save and request-form prefill (D-556).",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "prefilled": {
+        "skills": true,
+        "currentCompany": true,
+        "targetRoles": true,
+        "location": true
+      },
+      "saved": {
+        "targetRole": "Senior Backend Engineer",
+        "noticePeriodDays": 30,
+        "key": "skipwait:pitch-cards:v1"
+      },
+      "reasonsFilled": true,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-card-1280.png"
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "prefilled": {
+        "skills": true,
+        "currentCompany": true,
+        "targetRoles": true,
+        "location": true
+      },
+      "saved": {
+        "targetRole": "Senior Backend Engineer",
+        "noticePeriodDays": 30,
+        "key": "skipwait:pitch-cards:v1"
+      },
+      "reasonsFilled": true,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-card-390.png"
+    },
+    {
+      "label": "320",
+      "width": 320,
+      "height": 640,
+      "overflow": 0,
+      "prefilled": {
+        "skills": true,
+        "currentCompany": true,
+        "targetRoles": true,
+        "location": true
+      },
+      "saved": {
+        "targetRole": "Senior Backend Engineer",
+        "noticePeriodDays": 30,
+        "key": "skipwait:pitch-cards:v1"
+      },
+      "reasonsFilled": true,
+      "seriousAxe": [],
+      "unmocked": [],
+      "pageErrors": [],
+      "file": "ask-pitch-card-320.png"
+    }
+  ]
+}
