@@ -5439,7 +5439,7 @@
       "tier": 2,
       "lane": "push-qa",
       "branch": "agent/queue/push-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-438",
       "dependsOn": [
         "PUSH-integration",
@@ -5451,6 +5451,9 @@
         "scripts/live-qa-push.mjs",
         "scripts/liveQaPush.test.ts",
         ".github/workflows/live-qa.yml",
+        "scripts/liveQaWorkflows.test.ts",
+        "scripts/liveQaInbox.test.ts",
+        "scripts/ciMarkerSkip.test.ts",
         "design/goal-ui/captures/push/**",
         "docs/qa/push-notifications.md",
         "docs/plans/PUSH-notifications.md",
@@ -20755,7 +20758,7 @@
         "docs/plans/OPS-live-qa-runner.md",
         "docs/plans/QUALITY-ten.md"
       ],
-      "note": "Found by QUALITY-seeker-10-evidence (17-18 Dec 2026). Twelve seeker routes outside JOURNEY-seeker-10 have no signed-in 1280/390 journey capture and no live keyboard/primary-name check: the Live QA navigate ROUTES list stops at 16 routes and the a11y SIGNED_IN list only covers /requests and /ask. Add the safe routes to the signed-in navigate list and the signed-in a11y scan so the scorecard's Journeys and Agent Act cells have live evidence; keep read-only, no form submission, no money, no /admin and no /thread/:requestId without a run-owned id. Verify each new route at 1280/390 on skipwait.me and record the run links. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 6cf1, 18 Dec 2026: scripts/live-qa-signed-in.mjs ROUTES.seeker and scripts/live-qa-a11y.mjs SIGNED_IN.seeker add the 11 safe static routes (/work, /onboarding, /share, /warm-paths, /thread, /premium, /developer-console, /start, /suggest-company, /forgot-password, /reset-password) at 1280/390 with read-only checks, never /admin and never /thread/:requestId (needs a run-owned numeric id); red-first tests in scripts/liveQaSignedIn.test.ts and scripts/liveQaA11y.test.ts (90 focused pass), pnpm check, token audit, migration lint, deploy triggers, build pass, full vitest 22,735 passed with the three known macOS script flakes and one parallel Skippy-route flake that passed alone; branch a11y run 50173494879 on live bb4cc39f6 scanned all 11 added routes (10 pass; /onboarding awaited the deployed QA-onboarding-a11y fix, issue #3107) and filed #3108/#3109 for existing-route failures outside this row; required CI, landing and the main navigate/a11y run links follow in the report."
+      "note": "Found by QUALITY-seeker-10-evidence (17-18 Dec 2026). Twelve seeker routes outside JOURNEY-seeker-10 have no signed-in 1280/390 journey capture and no live keyboard/primary-name check: the Live QA navigate ROUTES list stops at 16 routes and the a11y SIGNED_IN list only covers /requests and /ask. Add the safe routes to the signed-in navigate list and the signed-in a11y scan so the scorecard's Journeys and Agent Act cells have live evidence; keep read-only, no form submission, no money, no /admin and no /thread/:requestId without a run-owned id. Verify each new route at 1280/390 on skipwait.me and record the run links. Done — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 6cf1, 18 Dec 2026: scripts/live-qa-signed-in.mjs ROUTES.seeker and scripts/live-qa-a11y.mjs SIGNED_IN.seeker add the 11 safe static routes (/work, /onboarding, /share, /warm-paths, /thread, /premium, /developer-console, /start, /suggest-company, /forgot-password, /reset-password) at 1280/390 with read-only checks, never /admin and never /thread/:requestId (needs a run-owned numeric id); red-first tests in scripts/liveQaSignedIn.test.ts and scripts/liveQaA11y.test.ts (90 focused pass), pnpm check, token audit, migration lint, deploy triggers, build pass, full vitest 22,735 passed with the three known macOS script flakes and one parallel Skippy-route flake that passed alone; branch a11y run 50173494879 on live bb4cc39f6 scanned all 11 added routes (10 pass; /onboarding awaited the deployed QA-onboarding-a11y fix, issue #3107) and filed #3108/#3109 for existing-route failures outside this row; required CI, landing and the main navigate/a11y run links follow in the report. Follow-up (18 Dec 2026): a11y run 50178173109 on live 7cfe1908 passed all 11 added routes at 1280/390 (remaining run failures are existing routes #3108/#3109); the main navigate run 50180077651 on d127353d9 failed the five added shell-less pages (/share, /premium, /developer-console, /forgot-password, /reset-password) on the Account menu check alone, so NO_ACCOUNT_MENU now exempts those routes from that one interaction while still visiting, capturing and checking them at both widths (red-first test; 91 focused tests pass)."
     },
     {
       "row": "ROADMAP",
