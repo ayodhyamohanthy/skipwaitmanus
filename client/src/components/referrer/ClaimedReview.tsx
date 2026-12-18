@@ -7,7 +7,9 @@ import { Link } from "wouter";
 import { ArrowLeft, ArrowRight, CheckCircle2, Download, ExternalLink, FileText, Send, XCircle } from "lucide-react";
 import { Button } from "@/components/kit/button";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
-import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "./VouchChoice";
+import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
+import { FitPacket } from "@/components/referrer-review/FitPacket";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
@@ -60,6 +62,10 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           <a href={request.targetRoleUrl} target="_blank" rel="noreferrer" className="mt-6 flex min-w-0 items-center gap-2 rounded-[7px] bg-muted p-3.5 text-sm font-semibold">
             <ExternalLink className="size-4 shrink-0 text-primary" /><span className="min-w-0 truncate">{request.targetRoleUrl}</span>
           </a>
+          {/* FIT-packet (D-553): verified versus claimed facts and the deterministic field match. */}
+          <FitPacket requestId={request.id} />
+          {/* VOUCH-ui (D-572): shared evidence section; renders nothing while VOUCH_EVIDENCE_ENABLED is off. */}
+          <VouchEvidence requestId={request.id} />
           <DocumentReview key={request.id} attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
         </article>
         <aside className="queue-guidance h-fit">

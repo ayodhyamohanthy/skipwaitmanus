@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import express from "express";
 import request from "supertest";
+import { readFileSync } from "node:fs";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { canonicalPeople, profiles, referrerContinuityIntents, sessionRevocations, users, verifiedLoginAliases } from "../drizzle/schema";
 import {
@@ -637,4 +638,13 @@ describe("durable admission limit buckets", () => {
     expect(continuityRefusalBody("rate_limited").retryAfterSeconds).toBe(3600);
     expect(continuityRefusalBody("proof_invalid", 10).retryAfterSeconds).toBeNull();
   });
+
+describe("default employment service hand-back wiring (D-433, D-057 employment-access)", () => {
+  it("uses the real transaction-local hand-back adapter and post-commit notice email, not the unavailable stub", () => {
+    const source = readFileSync(new URL("./referrerContinuityRoutes.ts", import.meta.url), "utf8");
+    expect(source).toContain("handBackOldWorkTx,");
+    expect(source).toContain("deliverEmploymentHandBackEmails(");
+    expect(source).not.toContain("handBackUnavailable");
+  });
+});
 });

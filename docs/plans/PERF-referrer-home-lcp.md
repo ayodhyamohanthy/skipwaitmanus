@@ -34,3 +34,4 @@ Do not change code until the A/B identifies a reproducible cause; if it cannot b
 ## Status
 
 - 17 Dec 2026: registered by CEO review D-549 under D-200 as a docs-only carrier. A/B, runtime and live QA closure remain unverified.
+- PERF-referrer-home-lcp: done — b2fa2f4f8 — ZCode DeepSeek V4.1 Flash · fe0d, 2026-12-17 — paired local slow-4G A/B (4 pairs at 390 on production build `c932fbff9`) did not reproduce the 4076 ms live sample: shell LCP mean 3045 ms, primary usable mean 3406 ms (landing control 3590/4031), 4/4 GREEN; LCP element `h1`; 1280/390 content, privacy and actions pass; no runtime code change; dispatched referrer-journey Live QA run 50106717521 measured `/referrer-home` LCP 3660 ms / usable 3666 ms and the QA filer closed #2960 (D-409); method and numbers in `docs/qa/perf-referrer-home-lcp.md`.

@@ -90,11 +90,18 @@ for (const width of [1280, 390]) {
       if (url.pathname === "/api/companies/example-works/jobs") return failJobs ? json({ error: "Synthetic unavailable source" }, 503) : json(catalog);
       // D-538 SEEKER-meanwhile-release: the company page asks for similar covered companies in the waiting state; one synthetic covered company answers.
       if (url.pathname === "/api/companies/example-works/similar") return json(MEANWHILE);
+      // OUTCOME-tracking (D-426): the released company page reads its thresholded self-reported counts; this fictional company has none.
+      if (url.pathname === "/api/companies/example-works/outcomes") return json({ counts: [], asOf: "2026-12-17" });
+      // COMPANY-reply-signal (D-556): the company page's banded, dated reply signal; this fictional company has too few decisions.
+      if (url.pathname === "/api/companies/example-works/reply-signal") return json({ signal: { state: "insufficient", asOf: "2026-12-17" } });
       if (url.pathname === "/api/companies/example-works/opportunities") return json({ opportunities: [{ id: 91, companyDomain: "example.com", kind: "hiring_now", roleTitle: "Employee-shared software role", targetRoleUrl: "https://careers.example.com/employee-role", location: "Remote", compensation: null, walkInAt: null, walkInEndsAt: null, postedAt: "2026-11-19T09:00:00.000Z", expiresAt: "2026-12-19T09:00:00.000Z", poster: { kind: "anonymous" } }] });
       if (url.pathname === "/api/company-demand/example-works") return json({ demand: { state: "none" } });
       // D-514: the visitor's-country lookup; an unknown country keeps every location listed, as this case expects.
       if (url.pathname === "/api/locations/default") return json({ place: null });
       if (url.pathname === "/api/careers-site") return json({ company: { name: COMPANY.name, domain: COMPANY.domains[0] ?? "example.com" }, careersUrl: null, checkedAt: null });
+      // CIRCLE-release (D-565): WARM-first-routing's circle coverage reads the visitor's circles; signed out, the
+      // server answers 401 and the page shows no circle line.
+      if (url.pathname === "/api/circles" && request.method() === "GET") return json({ error: "Sign in to see your circles." }, 401);
       unexpected.push(`${request.method()} ${url.pathname}`);
       return json({ error: "Unregistered synthetic read" }, 501);
     });
@@ -116,7 +123,8 @@ for (const width of [1280, 390]) {
     await page.screenshot({ path: testInfo.outputPath(`company-jobs-locked-${width}.png`), fullPage: true });
     await drawer.getByRole("button", { name: "Close" }).click();
     await expect(drawer).toHaveCount(0);
-    await expect(section.getByRole("link", { name: "View posting for Senior Platform Engineer" })).toHaveAttribute("href", CATALOG.jobs[0].applyUrl);
+    // D-562 (#3031): the row's title is the link to the original posting.
+    await expect(section.getByRole("link", { name: "Senior Platform Engineer", exact: true })).toHaveAttribute("href", CATALOG.jobs[0].applyUrl);
     await expect(page.getByText("Employee-shared software role", { exact: true })).toBeVisible();
     expect(await page.getByText("Employee-shared software role", { exact: true }).evaluate((element, selector) => {
       const list = document.querySelector(selector);

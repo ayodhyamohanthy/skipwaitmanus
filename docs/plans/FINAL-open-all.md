@@ -154,7 +154,7 @@ Reuse the focused sign-in reader/proof, then read the seeker data-export-ready e
 ## 5. Switches with no release row (Dec 9 2026 recount)
 
 A recount of every `*_ENABLED = false` constant on `main` found that each one has an open row that turns it on, except these:
-- `OPEN_TO_REFERRALS_ENABLED` is turned on by `OPEN-release`, and `COMPANY_RESPONSE_TIME_ENABLED` by `SEEKER-wait-expectation`. Both are already queued.
+- `OPEN_TO_REFERRALS_ENABLED` was released by `OPEN-release` on Dec 18 2026 (D-497: `true`, `false` is the rollback; every listed company). `COMPANY_RESPONSE_TIME_ENABLED` is turned on by `SEEKER-wait-expectation` and is already queued.
 - `REFERRER_ACCEPT_REWARDS_ENABLED` stays off for good: referrers are never paid (D-055).
 - `PROVIDER_RECON_ENABLED` had no release row. It gets one below.
 

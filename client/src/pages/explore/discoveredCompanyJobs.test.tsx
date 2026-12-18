@@ -79,7 +79,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("DiscoveredCompanyJobs", () => {
-  it("lists every job with its careers-site link, honest presence label and the board it came from", async () => {
+  it("lists every job with its title linking to the original posting, honest presence label and the board it came from", async () => {
     stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst", workMode: "remote", level: 3, locations: [] }), job(3, { title: "Remote Designer", workMode: "remote", locations: ["Remote"] })])));
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
@@ -88,7 +88,13 @@ describe("DiscoveredCompanyJobs", () => {
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
     expect(list.textContent).not.toContain("Remote · Remote");
     expect(within(list).getAllByText(/Request now · goes to .+ employees as they join/)).toHaveLength(3);
-    expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    const posting = within(list).getByRole("link", { name: "Data Analyst" });
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Zalando, opens in a new tab");
+    expect(posting.getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    // Owner, Dec 17 2026 (#3031): one action per job; the per-job careers-site link is gone.
+    expect(within(list).queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open the careers board/ }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando");

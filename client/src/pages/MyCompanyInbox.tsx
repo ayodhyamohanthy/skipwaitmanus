@@ -35,6 +35,8 @@ import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportuni
 import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { askWorkItemsListSchema, ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import { workKindLabel } from "@/components/profile/workItems";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import { splitWhyMe } from "@shared/whyMe";
 import { formatDay } from "@/lib/displayPrefs";
 import { readApiJson } from "@/lib/apiResponse";
@@ -58,6 +60,7 @@ type QueueItem = {
   jobFunction?: JobFunction | null;
   jobTitle?: string | null;
   askStrength?: "strong" | "good" | "basic" | null;
+  differentField?: boolean | null;
   status: ReferralStatus;
   createdAt: string;
   attachmentCount: number;
@@ -457,7 +460,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
   const company = item.companyName ?? item.companyDomain;
   const fn = displayJobFunction(item.jobFunction);
   const closes = item.expiresAt ?? null;
-  const strengthLabel = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+  const requestComplete = item.askStrength === "strong";
   return (
     <GoalDetailPane
       labelledBy="ask-role"
@@ -551,7 +554,9 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
           </section>
           {/* RULES-referrer-posts (D-517): the poster reads each rule beside the seeker's answer. Plain requests render nothing. */}
           <PostRulesReview rules={preview?.rules ?? null} answers={preview?.ruleAnswers ?? null} rulesStillMatch={preview?.rulesStillMatch !== false} />
-          {pinnedWork.length > 0 ? (
+          {VOUCH_EVIDENCE_ENABLED ? (
+            <VouchEvidence requestId={item.id} />
+          ) : pinnedWork.length > 0 ? (
             <section aria-labelledby="pinned-h" className="mt-5">
               <h3 id="pinned-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">{ASK_WORK_SECTION_TITLE}</h3>
               <p className="mt-1 text-pretty text-g-meta text-g-ink-3">Work the seeker chose to show with this request, from their own portfolio. It is what they sent — a later edit never rewrites it.</p>
@@ -578,7 +583,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <li>{reasons.some(Boolean) ? "✓" : "·"} Specific proof of fit</li>
               <li>{(preview?.attachments.length ?? 0) > 0 ? "✓" : "·"} Resume attached</li>
               <li>{pinnedWork.length > 0 ? "✓" : "·"} Work attached</li>
-              {strengthLabel ? <li>✓ Request strength: {strengthLabel}</li> : null}
+              {requestComplete ? <li>✓ Request complete</li> : null}
+              {item.differentField === true ? <li>Different field</li> : null}
             </ul>
             <p className="mt-1 text-g-meta text-g-ink-3">Checks on the request, never a score of the person.</p>
           </section>

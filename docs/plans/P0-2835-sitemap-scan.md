@@ -84,6 +84,14 @@ re-check (a stored snapshot is never identity authority, D-430/D-537).
 this change small and local to the directory build and the per-snapshot check; whichever lands second merges main and
 keeps both changes (D-314). Never take over its holder.
 
+## Prepared change (offer to the holder)
+Claude Code · db76 built and tested this packet's fix before the row was claimed: commit `06adac4bd` on branch
+`agent/handoff/p0-2835-sitemap-scan-db76` (8 owned files, no others). Evidence: red first (resolver missing; the
+directory build read `companyId` 180,000 times for 600 domains), then 13 company SEO/sitemap test files 377/377,
+`e2e/company-seo.e2e.ts`, `company-seo-store.e2e.ts` and `company-jobs.e2e.ts` 25/25 on MySQL 8, `pnpm check` clean;
+local timing at 30,000 companies 15.7 s → 0.1 s. The holder may cherry-pick it (`git cherry-pick 06adac4bd`), adapt it
+or ignore it; it is not a claim and nobody else lands it.
+
 ## Owns
 `shared/companySeo.ts`, `shared/companySeo.test.ts`, `server/sitemapRoutes.ts`, `server/sitemapRoutes.test.ts`,
 `server/companySeoDirectory.ts`, `server/companySeoDirectory.test.ts`, `server/companySeoService.ts`,
@@ -98,4 +106,4 @@ keeps both changes (D-314). Never take over its holder.
   verified" incidents (#2835, #2892, #2896, #2925) close; link that run in the pull request and the report.
 
 ## Status
-- P0-2835-sitemap-scan: todo
+- P0-2835-sitemap-scan: done — 4efda0128 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · bac6 — 2026-12-17 — branch agent/queue/p0-2835-sitemap-scan, [PR #2980](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2980). `createCompanySeoResolver` validates the complete directory once and indexes slugs/domains in directory order; `resolveCompanySeoIdentity` delegates to it; `companySeoPublicationFromSnapshot` accepts records or a prepared resolver; `loadDirectoryRecords` and `buildCompanySeoDirectory` group domains by company id once; `companySeoService.publications` and `companySeoRefresh` build one resolver per directory read. Red first: resolver equivalence/validation tests and the 30,000-company / 200-snapshot sitemap bound failed before, focused 7 suites 216/216 after. Local 30k benchmark: resolver build 361 ms + 200 lookups 1.5 ms (packet: 9.9 s for 167 resolves). Gate: check 0, token audit OK, migration lint OK, deploy triggers OK, build 0; full vitest 22,224 passed/59 skipped with 3 known macOS env + 1 parallel-load flake (passes alone); required CI and post-deploy live `/sitemap.xml`/release-verify proof pending.

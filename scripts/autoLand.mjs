@@ -96,6 +96,9 @@ export function autoLandCandidates({ rows, tasks, prCi, release = null, branches
     const ci = prCi?.get?.(task.branch);
     if (ci?.state !== "green" || !/^[0-9a-f]{40}$/.test(ci.sha ?? "")) continue;
     if (branches && branches.get(task.branch)?.work !== true) continue;
+    // PICKER-empty-landing (issue #3164): a pull request whose own commits change no file is not built work. The
+    // branch fact above needs commits beyond main; `noFileCommits` says the ones read change no file at all.
+    if (branches && branches.get(task.branch)?.noFileCommits === true) continue;
     out.push({ rank: levelRank(row.priority), candidate: { id: row.id, number, branch: task.branch, sha: ci.sha, quietHours: Number.isFinite(row.quietHours) ? row.quietHours : null } });
   }
   // PICKER-priority (D-509): the highest level lands first; board order is kept inside a level and for rows with none.
@@ -167,8 +170,17 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
+          // BUG-3150: GitHub computes mergeability lazily, so the first read after main moves can say "unknown"
+          // while auto-merge then answers 422 for a PR that is already clean. Read once more before deciding.
+          let current = pr;
+          if (pr.mergeable_state === "unknown") {
+            try {
+              const reread = await io.readPull(c.number);
+              if (reread?.state === "open" && !reread.merged && reread.head?.ref === c.branch && reread.head?.sha === c.sha) current = reread;
+            } catch { /* keep the first read's "unknown": the original error below stands */ }
+          }
           // Where GraphQL is unavailable, a non-draft PR already clean against main merges now over REST, same checks.
-          if (pr.draft || pr.mergeable_state !== "clean" || !io.mergeNow) throw error;
+          if (current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
           await io.mergeNow(c.number, c.sha); steps.push("merged");
         }
       }

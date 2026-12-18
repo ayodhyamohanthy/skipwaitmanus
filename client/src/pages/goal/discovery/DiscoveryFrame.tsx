@@ -51,7 +51,7 @@ export function DiscoveryFrame({ screen, page, current, account, children }: { s
           </div>
         </div>
       </header>
-      <main className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 gdesk:px-5 gdesk:pt-8">{children}</main>
+      <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-5xl px-4 pb-12 pt-6 outline-none gdesk:px-5 gdesk:pt-8">{children}</main>
     </div>
   );
 }

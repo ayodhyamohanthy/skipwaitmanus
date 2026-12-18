@@ -1,0 +1,2216 @@
+{
+  "origin": "https://skipwait.me",
+  "checkedAt": "2026-12-17T19:36:27.515Z",
+  "signedIn": false,
+  "routes": [
+    {
+      "route": "/alerts",
+      "path": "/alerts",
+      "slug": "alerts",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/alerts",
+          "path": "/alerts",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/alerts",
+          "title": "Alerts · skipwait.me",
+          "h1": [
+            "See what needs you."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 7,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/alerts | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-alerts-1280.png"
+        },
+        {
+          "route": "/alerts",
+          "path": "/alerts",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/alerts",
+          "title": "Alerts · skipwait.me",
+          "h1": [
+            "See what needs you."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 9,
+            "counts": {
+              "a": 5,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/alerts | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-alerts-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/profile",
+      "path": "/profile",
+      "slug": "profile",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/profile",
+          "path": "/profile",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/profile",
+          "title": "Profile · skipwait.me",
+          "h1": [
+            "Choose what referrers see."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 7,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/profile | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-profile-1280.png"
+        },
+        {
+          "route": "/profile",
+          "path": "/profile",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/profile",
+          "title": "Profile · skipwait.me",
+          "h1": [
+            "Choose what referrers see."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 9,
+            "counts": {
+              "a": 5,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/profile | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-profile-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/work",
+      "path": "/work",
+      "slug": "work",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/work",
+          "path": "/work",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/work",
+          "title": "Your work · skipwait.me",
+          "h1": [
+            "Choose what referrers see."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 7,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/work | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-work-1280.png"
+        },
+        {
+          "route": "/work",
+          "path": "/work",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/work",
+          "title": "Your work · skipwait.me",
+          "h1": [
+            "Choose what referrers see."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 9,
+            "counts": {
+              "a": 5,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/work | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-work-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/messages",
+      "path": "/messages",
+      "slug": "messages",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/messages",
+          "path": "/messages",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/messages",
+          "title": "Messages · skipwait.me",
+          "h1": [
+            "Your chats."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 1,
+            "counts": {
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-messages-1280.png"
+        },
+        {
+          "route": "/messages",
+          "path": "/messages",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/messages",
+          "title": "Messages · skipwait.me",
+          "h1": [
+            "Your chats."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 1,
+            "counts": {
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-messages-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/settings",
+      "path": "/settings",
+      "slug": "settings",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/settings",
+          "path": "/settings",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/settings",
+          "title": "Settings · skipwait.me",
+          "h1": [
+            "Control your account."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 18,
+            "counts": {
+              "a": 9,
+              "button": 7,
+              "select": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-settings-1280.png"
+        },
+        {
+          "route": "/settings",
+          "path": "/settings",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/settings",
+          "title": "Settings · skipwait.me",
+          "h1": [
+            "Control your account."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 16,
+            "counts": {
+              "a": 7,
+              "button": 7,
+              "select": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": [
+              "label:nth-child(4) > select"
+            ]
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-settings-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/plans",
+      "path": "/plans",
+      "slug": "plans",
+      "plain": {
+        "status": 200,
+        "title": "Plans and credits — skipwait.me",
+        "canonical": "https://skipwait.me/plans",
+        "h1": "Plans and prices.",
+        "jsonLd": 2,
+        "bytes": 10430
+      },
+      "views": [
+        {
+          "route": "/plans",
+          "path": "/plans",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/plans",
+          "title": "Plans · skipwait.me",
+          "h1": [
+            "Choose your referrers."
+          ],
+          "headings": 4,
+          "controls": {
+            "total": 15,
+            "counts": {
+              "a": 9,
+              "button": 4,
+              "tab": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-plans-1280.png"
+        },
+        {
+          "route": "/plans",
+          "path": "/plans",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/plans",
+          "title": "Plans · skipwait.me",
+          "h1": [
+            "Choose your referrers."
+          ],
+          "headings": 4,
+          "controls": {
+            "total": 15,
+            "counts": {
+              "a": 6,
+              "button": 4,
+              "tab": 2,
+              "input": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-plans-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/billing",
+      "path": "/billing",
+      "slug": "billing",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/billing",
+          "path": "/billing",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/billing",
+          "title": "Billing · skipwait.me",
+          "h1": [
+            "Manage your plan and referral requests."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 10,
+            "counts": {
+              "a": 7,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-billing-1280.png"
+        },
+        {
+          "route": "/billing",
+          "path": "/billing",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/billing",
+          "title": "Billing · skipwait.me",
+          "h1": [
+            "Manage your plan and referral requests."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 8,
+            "counts": {
+              "a": 5,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-billing-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/invite",
+      "path": "/invite",
+      "slug": "invite",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/invite",
+          "path": "/invite",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/invite",
+          "title": "Invite · skipwait.me",
+          "h1": [
+            "Tell us where you want to work."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 13,
+            "counts": {
+              "a": 8,
+              "button": 5
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-invite-1280.png"
+        },
+        {
+          "route": "/invite",
+          "path": "/invite",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/invite",
+          "title": "Invite · skipwait.me",
+          "h1": [
+            "Tell us where you want to work."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 6,
+              "button": 5
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-invite-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/assistants",
+      "path": "/assistants",
+      "slug": "assistants",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/assistants",
+          "path": "/assistants",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/assistants",
+          "title": "Assistants · skipwait.me",
+          "h1": [
+            "Let your assistant prepare your next referral"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 13,
+            "counts": {
+              "a": 10,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-assistants-1280.png"
+        },
+        {
+          "route": "/assistants",
+          "path": "/assistants",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/assistants",
+          "title": "Assistants · skipwait.me",
+          "h1": [
+            "Let your assistant prepare your next referral"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 8,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-assistants-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/agents",
+      "path": "/agents",
+      "slug": "agents",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/agents",
+          "path": "/agents",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/agents",
+          "title": "Agent keys · skipwait.me",
+          "h1": [
+            "Let your agent prepare a better referral"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 13,
+            "counts": {
+              "a": 10,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-agents-1280.png"
+        },
+        {
+          "route": "/agents",
+          "path": "/agents",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/agents",
+          "title": "Agent keys · skipwait.me",
+          "h1": [
+            "Let your agent prepare a better referral"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 8,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-agents-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/approve",
+      "path": "/approve",
+      "slug": "approve",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/approve",
+          "path": "/approve",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/approve",
+          "title": "Approvals · skipwait.me",
+          "h1": [
+            "Decide what your assistant can do",
+            "Sign in to review approvals"
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 13,
+            "counts": {
+              "a": 10,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-approve-1280.png"
+        },
+        {
+          "route": "/approve",
+          "path": "/approve",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/approve",
+          "title": "Approvals · skipwait.me",
+          "h1": [
+            "Decide what your assistant can do",
+            "Sign in to review approvals"
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 8,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-approve-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/connect-assistant",
+      "path": "/connect-assistant",
+      "slug": "connect-assistant",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/connect-assistant",
+          "path": "/connect-assistant",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/connect-assistant",
+          "title": "Connect assistant · skipwait.me",
+          "h1": [
+            "Choose what your assistant may do"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 12,
+            "counts": {
+              "a": 10,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-connect-assistant-1280.png"
+        },
+        {
+          "route": "/connect-assistant",
+          "path": "/connect-assistant",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/connect-assistant",
+          "title": "Connect assistant · skipwait.me",
+          "h1": [
+            "Choose what your assistant may do"
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 10,
+            "counts": {
+              "a": 8,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-connect-assistant-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/onboarding",
+      "path": "/onboarding",
+      "slug": "onboarding",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/onboarding",
+          "path": "/onboarding",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/onboarding",
+          "title": "Set up your referral · skipwait.me",
+          "h1": [
+            "Get ready to ask for a referral."
+          ],
+          "headings": 3,
+          "controls": {
+            "total": 32,
+            "counts": {
+              "a": 7,
+              "button": 25
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/onboarding | 1280px | label-content-name-mismatch (serious) | button[aria-label]"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "label-content-name-mismatch",
+                "impact": "serious",
+                "selectors": [
+                  "button[aria-label]"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-onboarding-1280.png"
+        },
+        {
+          "route": "/onboarding",
+          "path": "/onboarding",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/onboarding",
+          "title": "Set up your referral · skipwait.me",
+          "h1": [
+            "Get ready to ask for a referral."
+          ],
+          "headings": 3,
+          "controls": {
+            "total": 30,
+            "counts": {
+              "a": 5,
+              "button": 25
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/onboarding | 390px | label-content-name-mismatch (serious) | button[aria-label]",
+              "/onboarding | 390px | target-size (serious) | .underline.underline-offset-_3px].hover_text-g-ink"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "label-content-name-mismatch",
+                "impact": "serious",
+                "selectors": [
+                  "button[aria-label]"
+                ]
+              },
+              {
+                "rule": "target-size",
+                "impact": "serious",
+                "selectors": [
+                  ".underline.underline-offset-_3px].hover_text-g-ink"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": [
+              "div[data-testid] > .flex-wrap.gap-2 > .g-hit.h-8[data-testid]:nth-child(5)",
+              "div[data-testid] > .flex-wrap.gap-2 > .g-hit.h-8[data-testid]:nth-child(6)"
+            ]
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-onboarding-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/landed",
+      "path": "/landed",
+      "slug": "landed",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/landed",
+          "path": "/landed",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/landed",
+          "title": "Your new role · skipwait.me",
+          "h1": [
+            "Close the loop on your new role."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 7,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/landed | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-landed-1280.png"
+        },
+        {
+          "route": "/landed",
+          "path": "/landed",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/landed",
+          "title": "Your new role · skipwait.me",
+          "h1": [
+            "Close the loop on your new role."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 9,
+            "counts": {
+              "a": 5,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/landed | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-landed-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/suggest-company",
+      "path": "/suggest-company",
+      "slug": "suggest-company",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/suggest-company",
+          "path": "/suggest-company",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/suggest-company",
+          "title": "Suggest a company · skipwait.me",
+          "h1": [
+            "Bring a company onto skipwait."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 11,
+            "counts": {
+              "a": 7,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/suggest-company | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-suggest-company-1280.png"
+        },
+        {
+          "route": "/suggest-company",
+          "path": "/suggest-company",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/suggest-company",
+          "title": "Suggest a company · skipwait.me",
+          "h1": [
+            "Bring a company onto skipwait."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 9,
+            "counts": {
+              "a": 5,
+              "button": 4
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/suggest-company | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-suggest-company-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/share",
+      "path": "/share",
+      "slug": "share",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/share",
+          "path": "/share",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/share",
+          "title": "Share SkipWait · skipwait.me",
+          "h1": [
+            "Help a friend find their next role."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 1,
+            "counts": {
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-share-1280.png"
+        },
+        {
+          "route": "/share",
+          "path": "/share",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/share",
+          "title": "Share SkipWait · skipwait.me",
+          "h1": [
+            "Help a friend find their next role."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 1,
+            "counts": {
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-share-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/warm-paths",
+      "path": "/warm-paths",
+      "slug": "warm-paths",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/warm-paths",
+          "path": "/warm-paths",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/warm-paths",
+          "title": "Warm paths · skipwait.me",
+          "h1": [
+            "See who you already know at companies on SkipWait."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 12,
+            "counts": {
+              "a": 7,
+              "button": 3,
+              "input": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-warm-paths-1280.png"
+        },
+        {
+          "route": "/warm-paths",
+          "path": "/warm-paths",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/warm-paths",
+          "title": "Warm paths · skipwait.me",
+          "h1": [
+            "See who you already know at companies on SkipWait."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 10,
+            "counts": {
+              "a": 5,
+              "button": 3,
+              "input": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED",
+            "[GSI_LOGGER]: FedCM get() rejects with NetworkError: Error retrieving a token."
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-warm-paths-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/thread",
+      "path": "/thread",
+      "slug": "thread",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/thread",
+          "path": "/thread",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/thread",
+          "title": "Inbox · skipwait.me",
+          "h1": [
+            "Keep your referrals moving."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 10,
+            "counts": {
+              "a": 7,
+              "button": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-thread-1280.png"
+        },
+        {
+          "route": "/thread",
+          "path": "/thread",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/thread",
+          "title": "Inbox · skipwait.me",
+          "h1": [
+            "Keep your referrals moving."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 4,
+            "counts": {
+              "a": 2,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-thread-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/thread/:requestId",
+      "path": "/thread/1",
+      "slug": "thread-request",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/thread/:requestId",
+          "path": "/thread/1",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/conversation/1",
+          "title": "Conversation · skipwait.me",
+          "h1": [
+            "Sign in to see this conversation."
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 10,
+            "counts": {
+              "a": 8,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-thread-request-1280.png"
+        },
+        {
+          "route": "/thread/:requestId",
+          "path": "/thread/1",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/conversation/1",
+          "title": "Conversation · skipwait.me",
+          "h1": [
+            "Sign in to see this conversation."
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 8,
+            "counts": {
+              "a": 6,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-thread-request-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/premium",
+      "path": "/premium",
+      "slug": "premium",
+      "plain": {
+        "status": 200,
+        "title": "Get more referral requests — skipwait.me",
+        "canonical": "https://skipwait.me/premium",
+        "h1": "Get more referral requests.",
+        "jsonLd": 2,
+        "bytes": 10697
+      },
+      "views": [
+        {
+          "route": "/premium",
+          "path": "/premium",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/premium",
+          "title": "Get more referral requests · skipwait.me",
+          "h1": [
+            "Get more referral requests."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 5,
+            "counts": {
+              "a": 5
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-premium-1280.png"
+        },
+        {
+          "route": "/premium",
+          "path": "/premium",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/premium",
+          "title": "Get more referral requests · skipwait.me",
+          "h1": [
+            "Get more referral requests."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 5,
+            "counts": {
+              "a": 5
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-premium-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/forgot-password",
+      "path": "/forgot-password",
+      "slug": "forgot-password",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/forgot-password",
+          "path": "/forgot-password",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/forgot-password",
+          "title": "Forgot password · skipwait.me",
+          "h1": [
+            "Get back into your account."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 4,
+            "counts": {
+              "a": 2,
+              "input": 1,
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-forgot-password-1280.png"
+        },
+        {
+          "route": "/forgot-password",
+          "path": "/forgot-password",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/forgot-password",
+          "title": "Forgot password · skipwait.me",
+          "h1": [
+            "Get back into your account."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 4,
+            "counts": {
+              "a": 2,
+              "input": 1,
+              "button": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-forgot-password-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/reset-password",
+      "path": "/reset-password",
+      "slug": "reset-password",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/reset-password",
+          "path": "/reset-password",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/reset-password",
+          "title": "Reset password · skipwait.me",
+          "h1": [
+            "Set a new password and get back in."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "a": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-reset-password-1280.png"
+        },
+        {
+          "route": "/reset-password",
+          "path": "/reset-password",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/reset-password",
+          "title": "Reset password · skipwait.me",
+          "h1": [
+            "Set a new password and get back in."
+          ],
+          "headings": 2,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "a": 3
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-reset-password-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/developer-console",
+      "path": "/developer-console",
+      "slug": "developer-console",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/developer-console",
+          "path": "/developer-console",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/developer-console",
+          "title": "Developer console · skipwait.me",
+          "h1": [
+            "Register your app."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "a": 1,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/developer-console | 1280px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-developer-console-1280.png"
+        },
+        {
+          "route": "/developer-console",
+          "path": "/developer-console",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/developer-console",
+          "title": "Developer console · skipwait.me",
+          "h1": [
+            "Register your app."
+          ],
+          "headings": 1,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "a": 1,
+              "button": 2
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [
+              "/developer-console | 390px | nested-interactive (serious) | .mt-4 > button"
+            ],
+            "findings": [],
+            "violations": [
+              {
+                "rule": "nested-interactive",
+                "impact": "serious",
+                "selectors": [
+                  ".mt-4 > button"
+                ]
+              }
+            ],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [
+            "Provider's accounts list is empty.",
+            "Access to XMLHttpRequest at 'https://accounts.google.com/gsi/style' from origin 'https://skipwait.me' has been blocked by CORS policy: No 'Access-Control-Allow-Origin' header is present on the requested resource.",
+            "Failed to load resource: net::ERR_FAILED"
+          ],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-developer-console-390.png"
+        }
+      ]
+    },
+    {
+      "route": "/start",
+      "path": "/start",
+      "slug": "start",
+      "plain": {
+        "status": 200,
+        "title": "Get referred by a verified employee — skipwait.me",
+        "canonical": "https://skipwait.me/",
+        "h1": "Get referred by people who work at the company you want to join. Company logos below are illustrative.",
+        "jsonLd": 2,
+        "bytes": 75616
+      },
+      "views": [
+        {
+          "route": "/start",
+          "path": "/start",
+          "width": 1280,
+          "status": 200,
+          "finalPath": "/start",
+          "title": "Start a referral request · skipwait.me",
+          "h1": [
+            "Paste the job link."
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "button": 2,
+              "input": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-start-1280.png"
+        },
+        {
+          "route": "/start",
+          "path": "/start",
+          "width": 390,
+          "status": 200,
+          "finalPath": "/start",
+          "title": "Start a referral request · skipwait.me",
+          "h1": [
+            "Paste the job link."
+          ],
+          "headings": 0,
+          "controls": {
+            "total": 3,
+            "counts": {
+              "button": 2,
+              "input": 1
+            },
+            "unnamedCount": 0,
+            "unnamed": []
+          },
+          "axe": {
+            "fails": [],
+            "findings": [],
+            "violations": [],
+            "clearedByBottomBarRemeasure": []
+          },
+          "sideways": false,
+          "consoleErrors": [],
+          "pageErrors": [],
+          "failedRequests": [],
+          "capture": "signed-out-start-390.png"
+        }
+      ]
+    }
+  ]
+}

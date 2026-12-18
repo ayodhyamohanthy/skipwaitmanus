@@ -10,6 +10,7 @@ import { workEmailConfirmMessage } from "./workEmailOtp";
 import { isHardBounceDelivery } from "./emailDelivery";
 import { startPasswordReset } from "./passwordLinks";
 import { createMemoryDurableLimitStore } from "./_core/memoryDurableLimitStore";
+import { PASSWORD_EVERYONE_ENABLED } from "../shared/emailSignIn";
 
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -34,7 +35,7 @@ describe("work-email-reverify-sweep (dry run)", () => {
   it("is registered and only logs: no rows are listed while the grandfathering window is open", async () => {
     expect(SCHEDULED_JOBS.map(job => job.name)).toContain("work-email-reverify-sweep");
     const listDue = vi.fn(async () => []); const log = vi.fn();
-    const out = await createWorkEmailReverifySweep({ listDue, log })({ nowMs: REVERIFY_EPOCH_MS + 30 * DAY, windowKey: "w" });
+    const out = await createWorkEmailReverifySweep({ listDue, log, runDay25: async () => ({ processed: 0, failed: 0 }) })({ nowMs: REVERIFY_EPOCH_MS + 30 * DAY, windowKey: "w" });
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).not.toHaveBeenCalled();
     expect(log).toHaveBeenCalledWith(expect.stringContaining("grandfathering"), { dueCount: 0 });
@@ -42,7 +43,7 @@ describe("work-email-reverify-sweep (dry run)", () => {
   it("after the window it counts due referrers but changes nothing", async () => {
     const now = REVERIFY_EPOCH_MS + 91 * DAY;
     const listDue = vi.fn(async () => [{ userId: 1 }, { userId: 2 }]); const log = vi.fn();
-    const out = await createWorkEmailReverifySweep({ listDue, log })({ nowMs: now, windowKey: "w" });
+    const out = await createWorkEmailReverifySweep({ listDue, log, runDay25: async () => ({ processed: 0, failed: 0 }) })({ nowMs: now, windowKey: "w" });
     expect(out).toEqual({ processed: 0, failed: 0 });
     expect(listDue).toHaveBeenCalledWith(reverifyDueCutoff(now), 500);
     expect(log).toHaveBeenCalledWith(expect.stringContaining("dry run"), { dueCount: 2, enforced: false });
@@ -60,16 +61,15 @@ describe("work-email-reverify-sweep (dry run)", () => {
 });
 
 describe("D-494 password-everyone policy", () => {
-  it("stays off in production unless the test-only exact override is set", () => {
+  it("is on in production and test after AUTH-password-everyone-release; false is the rollback", () => {
+    expect(PASSWORD_EVERYONE_ENABLED).toBe(true);
     vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
     vi.stubEnv("NODE_ENV", "production");
-    expect(passwordEveryoneOn()).toBe(false);
+    expect(passwordEveryoneOn()).toBe(true);
     vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
-    expect(passwordEveryoneOn()).toBe(false);
+    expect(passwordEveryoneOn()).toBe(true);
     vi.stubEnv("NODE_ENV", "test");
     expect(passwordEveryoneOn()).toBe(true);
-    vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "TRUE");
-    expect(passwordEveryoneOn()).toBe(false);
     vi.unstubAllEnvs();
   });
 
@@ -147,7 +147,7 @@ describe("D-494 password-everyone policy", () => {
     expect(isHardBounceDelivery({ sent: true, reason: "sent" })).toBe(false);
   });
 
-  it("D-494 referrer forgot-password emails a reset link only for a work-email password that exists and only with the switch on", async () => {
+  it("D-494 referrer forgot-password emails a reset link only for a work-email password that exists", async () => {
     const originalBase = process.env.PUBLIC_BASE_URL;
     process.env.PUBLIC_BASE_URL = "https://skipwait.me";
     const sent: Array<{ to: string }> = [];
@@ -161,14 +161,10 @@ describe("D-494 password-everyone policy", () => {
     try {
       vi.stubEnv("NODE_ENV", "production");
       vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "");
-      await startPasswordReset(ctx, client([{ email: "ref@acme.com", id: "user_1", emailVerified: true }]) as never, "ref@acme.com");
-      expect(sent).toHaveLength(0);
-
-      vi.stubEnv("NODE_ENV", "test");
-      vi.stubEnv("VITEST_PASSWORD_EVERYONE_ENABLED", "true");
       const existing = client([{ email: "ref@acme.com", id: "user_1", emailVerified: true }]);
       await startPasswordReset(ctx, existing as never, "ref@acme.com");
       expect(existing.createPasswordReset).toHaveBeenCalledWith({ email: "ref@acme.com" });
+      expect(existing.createUser).not.toHaveBeenCalled();
       expect(sent.map(input => input.to)).toEqual(["ref@acme.com"]);
 
       const noPassword = client([]);
