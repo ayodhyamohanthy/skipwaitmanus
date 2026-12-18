@@ -18,11 +18,13 @@
 | `pnpm check` | pass |
 | `shared/referrerSearch.test.ts`, `server/referrerSearch.test.ts`, `server/referrerSearchRoutes.test.ts`, `client/src/pages/trustPrivacy.test.tsx`, `client/src/components/offers/findMe.test.tsx`, `client/src/pages/goal/referrer/findCandidates.test.tsx` | **89/89** passed (shared 38, server service 26, routes 8, Privacy 3, Find-me UI 6, candidate UI 8) |
 | `client/src/pages/verifyGoal.test.tsx` | **30/30** passed |
-| `scripts/goalUiCoverage.test.ts`, `client/src/test/goalPagesBoundary.test.ts`, `server/scheduledJobRegistry.test.ts`, `server/configContract.test.ts` | **117/117** passed |
+| `scripts/goalUiCoverage.test.ts`, `client/src/test/goalPagesBoundary.test.ts`, `server/scheduledJobRegistry.test.ts`, `server/configContract.test.ts`, `scripts/briefContract.test.ts`, `scripts/seoRouteCoverage.test.ts` | **187/187** passed |
 | `node scripts/design-token-audit.mjs` | pass (no legacy/off-brand colors) |
 | `bash scripts/lint-deploy-migrations.sh` | pass |
 | `node scripts/check-deploy-triggers.mjs` | pass (workflow path filters cover build inputs) |
 | `pnpm build` | pass (client PWA, prerender and server bundle) |
+
+The Pages middleware route table (`functions/_middleware.ts`) lists `/referrer/find-candidates` so the signed-in page answers 200 rather than a misleading 404 status; `docs/BRIEF.md` stays under its 10 KB cap (10,239 bytes) with the released line. Full local `pnpm vitest run`: 1,509 files, 23,750 passed, 59 skipped; the brief/route failures found in that run were fixed and pass 70/70, the four server tests that failed under parallel load pass 75/75 alone, and the three process tests (`branchHygiene`, `syncClone`, `syncTidy`) are the known macOS-only local failures.
 
 ## Real-server browser journey (1280 and 390)
 
