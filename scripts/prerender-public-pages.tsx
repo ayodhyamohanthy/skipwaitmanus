@@ -31,7 +31,7 @@ import { LANDING_PT_BR } from "../shared/landingContentPtBr";
 import { LANDING_COMPANIES, MOBILE_LANDING_V2 } from "../shared/landingContent";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
 import { hreflangFor } from "../shared/hreflang";
-import { GUIDES } from "../client/src/content/guides";
+import { GUIDES, guideInlinePlainText } from "../client/src/content/guides";
 import { HELP_ANSWERS, SAFETY_ANSWERS } from "../client/src/pages/goal/support/supportContent";
 import { HI_GUIDES } from "../client/src/content/guidesHi";
 import { ES_GUIDES } from "../client/src/content/guidesEs";
@@ -81,7 +81,7 @@ export const PUBLIC_PAGES: PublicPage[] = [
   ...[...GUIDES, ...HI_GUIDES, ...ES_GUIDES, ...PT_BR_GUIDES].map(guide => ({
     route: guide.route,
     load: () => import("../client/src/pages/GuidePage"),
-    extraJsonLd: () => [faqJsonLd(guide.faq)],
+    extraJsonLd: () => [faqJsonLd(guide.faq.map(entry => ({ ...entry, answer: guideInlinePlainText(entry.answer) })))],
   })),
 ];
 

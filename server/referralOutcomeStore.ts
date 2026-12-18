@@ -8,7 +8,11 @@ import {
   type ReferralOutcomeBinding, type ReferralOutcomeRecord, type ReferralOutcomeReport,
   type ReferralOutcomeState, type ReferralOutcomeWrite, type ReferralOutcomeWriteResult,
 } from "../shared/referralOutcomes";
+import { OUTCOME_REFERRER_NOTIFY_VALUES } from "../shared/outcomeReferrerNotify";
 import { getDb } from "./db";
+import {
+  notifyOutcomeReferrer as notifyOutcomeReferrerDefault, type OutcomeReferrerNotifyResult,
+} from "./outcomeReferrerNotify";
 import {
   decideReferralOutcomeEligibility, loadReferralOutcomeEligibilityFacts, type OutcomeDatabase, type OutcomeEligibilityFailure,
 } from "./referralOutcomeEligibility";
@@ -115,10 +119,45 @@ export type ReferralOutcomeStore = {
   write(input: ReferralOutcomeWriteRequest): Promise<ReferralOutcomeWriteStoreResult>;
 };
 
-export type ReferralOutcomeStoreDeps = { database?: () => Promise<OutcomeDatabase | null> };
+export type ReferralOutcomeStoreDeps = {
+  database?: () => Promise<OutcomeDatabase | null>;
+  notifyOutcomeReferrer?: (input: { reportId: number }) => Promise<OutcomeReferrerNotifyResult>;
+  captureError?: (error: Error, extra: Record<string, unknown>) => void;
+};
+
+/** A new shared seeker interview, offer or hire report is the only write that can notify the referrer. */
+export function shouldNotifyOutcomeReferrer(input: {
+  reporterRole: "seeker" | "referrer";
+  value: string | null;
+  shareWithPartner: boolean;
+}): boolean {
+  return input.reporterRole === "seeker" && input.shareWithPartner && input.value !== null
+    && (OUTCOME_REFERRER_NOTIFY_VALUES as readonly string[]).includes(input.value);
+}
+
+type WriteTransactionOutcome = {
+  result: ReferralOutcomeWriteStoreResult;
+  notifyReportId: number | null;
+};
 
 export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}): ReferralOutcomeStore {
   const database = deps.database ?? (async () => (await getDb()) as unknown as OutcomeDatabase | null);
+  const notifyOutcomeReferrer = deps.notifyOutcomeReferrer ?? notifyOutcomeReferrerDefault;
+  const reportError = deps.captureError ?? ((error: Error, extra: Record<string, unknown>) => captureServerError(error, extra));
+
+  /** Fire-and-forget after commit: the write response never waits for the notice; reconcile catches misses. */
+  function startOutcomeReferrerNotify(reportId: number): void {
+    const reportFailure = (error: unknown): void => {
+      reportError(error instanceof Error ? error : new Error("Outcome referrer notification failed"), {
+        feature: "referral_outcomes", stage: "notify",
+      });
+    };
+    try {
+      void Promise.resolve(notifyOutcomeReferrer({ reportId })).catch(reportFailure);
+    } catch (error) {
+      reportFailure(error);
+    }
+  }
 
   async function readInTransaction(db: OutcomeDatabase, parsed: z.output<typeof readRequestSchema>): Promise<ReferralOutcomeReadStoreResult> {
     return db.transaction(async (tx): Promise<ReferralOutcomeReadStoreResult> => {
@@ -147,15 +186,18 @@ export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}):
   async function writeInTransaction(
     db: OutcomeDatabase,
     parsed: z.output<typeof writeRequestSchema>,
-  ): Promise<ReferralOutcomeWriteStoreResult> {
-    return db.transaction(async (tx): Promise<ReferralOutcomeWriteStoreResult> => {
+  ): Promise<WriteTransactionOutcome> {
+    return db.transaction(async (tx): Promise<WriteTransactionOutcome> => {
+      const fail = (result: Extract<ReferralOutcomeWriteStoreResult, { ok: false }>): WriteTransactionOutcome => ({
+        result, notifyReportId: null,
+      });
       // One transaction: request row lock first, sharing the existing transition lock order.
       const [request] = await tx.select(requestColumns).from(referralRequests)
         .where(eq(referralRequests.id, parsed.requestId)).limit(1).for("update");
-      if (!request) return { ok: false, error: "not_available" };
+      if (!request) return fail({ ok: false, error: "not_available" });
       const facts = await loadReferralOutcomeEligibilityFacts(tx, { request, actorUserId: parsed.actorUserId });
       const decision = decideReferralOutcomeEligibility(facts, { referrerSessionFresh: parsed.referrerSessionFresh, requireReferred: true });
-      if (decision.state !== "authorized") return { ok: false, error: decision.reason };
+      if (decision.state !== "authorized") return fail({ ok: false, error: decision.reason });
       const auth = decision.authorization;
       const binding: ReferralOutcomeBinding = {
         requestId: request.id, acceptEventId: auth.acceptEventId, reporterPersonId: auth.reporterPersonId,
@@ -165,7 +207,7 @@ export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}):
       try {
         canonical = canonicalReferralOutcomeBody(binding);
       } catch {
-        return { ok: false, error: "invalid_input" };
+        return fail({ ok: false, error: "invalid_input" });
       }
       const bodyHash = createHash("sha256").update(canonical, "utf8").digest("hex");
       const [existingRow] = await tx.select().from(referralOutcomeReports).where(and(
@@ -183,20 +225,20 @@ export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}):
         latestRevision = latest?.revision ?? 0;
       }
       const writeDecision = classifyReferralOutcomeWrite({ existingOperation, latestRevision, binding, bodyHash });
-      if (writeDecision.action === "replay") return { ok: true, result: writeDecision.result };
-      if (writeDecision.action === "operation_conflict") return { ok: false, error: "operation_conflict" };
-      if (writeDecision.action === "revision_conflict") return { ok: false, error: "revision_conflict", revision: writeDecision.revision };
-      if (writeDecision.action === "unavailable") return { ok: false, error: "temporarily_unavailable" };
+      if (writeDecision.action === "replay") return { result: { ok: true, result: writeDecision.result }, notifyReportId: null };
+      if (writeDecision.action === "operation_conflict") return fail({ ok: false, error: "operation_conflict" });
+      if (writeDecision.action === "revision_conflict") return fail({ ok: false, error: "revision_conflict", revision: writeDecision.revision });
+      if (writeDecision.action === "unavailable") return fail({ ok: false, error: "temporarily_unavailable" });
       // Recheck current authorization immediately before commit; revocation, blocking or a new epoch wins.
       const recheckFacts = await loadReferralOutcomeEligibilityFacts(tx, { request, actorUserId: parsed.actorUserId });
       const recheck = decideReferralOutcomeEligibility(recheckFacts, {
         referrerSessionFresh: parsed.referrerSessionFresh, requireReferred: true,
       });
-      if (recheck.state !== "authorized") return { ok: false, error: recheck.reason };
+      if (recheck.state !== "authorized") return fail({ ok: false, error: recheck.reason });
       if (recheck.authorization.acceptEventId !== auth.acceptEventId
         || recheck.authorization.reporterPersonId !== auth.reporterPersonId
         || recheck.authorization.actorUserId !== auth.actorUserId
-        || recheck.authorization.reporterRole !== auth.reporterRole) return { ok: false, error: "not_available" };
+        || recheck.authorization.reporterRole !== auth.reporterRole) return fail({ ok: false, error: "not_available" });
       const createdAt = parsed.now ?? new Date();
       const inserted = await tx.insert(referralOutcomeReports).values({
         requestId: binding.requestId, acceptEventId: binding.acceptEventId, reporterPersonId: binding.reporterPersonId,
@@ -215,8 +257,13 @@ export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}):
         createdAt,
       });
       return {
-        ok: true,
-        result: referralOutcomeWriteResultSchema.parse({ report: visibleReport(record), revision: record.revision, replayed: false }),
+        result: {
+          ok: true,
+          result: referralOutcomeWriteResultSchema.parse({ report: visibleReport(record), revision: record.revision, replayed: false }),
+        },
+        notifyReportId: shouldNotifyOutcomeReferrer({
+          reporterRole: binding.reporterRole, value: binding.input.value, shareWithPartner: binding.input.shareWithPartner,
+        }) ? insertId : null,
       };
     });
   }
@@ -251,7 +298,9 @@ export function createReferralOutcomeStore(deps: ReferralOutcomeStoreDeps = {}):
       if (!db) return { ok: false, error: "temporarily_unavailable" };
       for (let attempt = 0; attempt < 3; attempt += 1) {
         try {
-          return await writeInTransaction(db, parsed.data);
+          const outcome = await writeInTransaction(db, parsed.data);
+          if (outcome.notifyReportId !== null) startOutcomeReferrerNotify(outcome.notifyReportId);
+          return outcome.result;
         } catch (error) {
           if (isReferralOutcomeRetryableConflict(error) && attempt < 2) {
             // A unique-operation loser or lock conflict rolls back; the fresh transaction rereads the committed binding.
