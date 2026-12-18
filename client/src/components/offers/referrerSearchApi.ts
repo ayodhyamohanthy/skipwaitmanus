@@ -5,7 +5,7 @@ import { z } from "zod";
 import { companySearchResponseSchema, companySlugSchema } from "@shared/companies";
 import { bandedAskQuoteSchema } from "@shared/acceptedAskCost";
 import {
-  referrerSearchInterestSchema, referrerSearchProfileSchema,
+  referrerSearchAggregateSchema, referrerSearchInterestSchema, referrerSearchProfileSchema,
   type ReferrerSearchDecisionInput, type ReferrerSearchInterest, type ReferrerSearchProfile,
   type ReferrerSearchVisibilityInput,
 } from "@shared/referrerSearch";
@@ -20,10 +20,12 @@ export const INTEREST_ACTION_ERROR = "We could not update this interest. Try aga
 export const QUOTE_LOAD_ERROR = "We could not load the cost. Try again.";
 export const RESUMES_LOAD_ERROR = "We could not load your resumes. Try again.";
 export const COMPANY_SEARCH_ERROR = "We could not search companies. Try again.";
+export const AGGREGATE_LOAD_ERROR = "We could not load the candidate count.";
 export const NETWORK_ERROR = "We couldn’t reach skipwait.me. Check your connection and try again.";
 export const OFFLINE_ACTION = "You're offline. Reconnect to change this.";
 
 export const REFERRER_SEARCH_VISIBILITY_PATH = "/api/referrer-search/visibility";
+export const REFERRER_SEARCH_AGGREGATE_PATH = "/api/referrer-search/aggregate";
 export const REFERRER_SEARCH_INTERESTS_PATH = "/api/referrer-search/interests/mine";
 export const REFERRER_SEARCH_INTEREST_QUOTE_PATH = (interestRef: string) => `/api/referrer-search/interests/${encodeURIComponent(interestRef)}/quote`;
 export const REFERRER_SEARCH_INTEREST_DECISION_PATH = (interestRef: string) => `/api/referrer-search/interests/${encodeURIComponent(interestRef)}/decision`;
@@ -144,6 +146,13 @@ export async function fetchReferrerSearchVisibility(getToken: TokenSource): Prom
 export async function saveReferrerSearchVisibility(input: ReferrerSearchVisibilityInput, getToken: TokenSource): Promise<ReferrerSearchVisibilitySaved> {
   const payload = await send(REFERRER_SEARCH_VISIBILITY_PATH, { method: "PUT", body: JSON.stringify(input) }, getToken, FIND_ME_SAVE_ERROR);
   return parse(referrerSearchVisibilitySavedSchema, payload, FIND_ME_SAVE_ERROR);
+}
+
+export type ReferrerSearchAggregate = z.infer<typeof referrerSearchAggregateSchema>;
+
+export async function fetchReferrerSearchAggregate(getToken: TokenSource): Promise<ReferrerSearchAggregate> {
+  const payload = await send(REFERRER_SEARCH_AGGREGATE_PATH, { method: "GET" }, getToken, AGGREGATE_LOAD_ERROR);
+  return parse(referrerSearchAggregateSchema, payload.aggregate, AGGREGATE_LOAD_ERROR);
 }
 
 export async function fetchReferrerSearchInterests(getToken: TokenSource): Promise<readonly ReferrerSearchInterest[]> {

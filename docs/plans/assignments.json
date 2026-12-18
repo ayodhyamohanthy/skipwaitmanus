@@ -21023,8 +21023,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "todo",
+      "syncedTo": "D-582",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-referrer-ui",
       "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send interest (D-460)",
@@ -21039,7 +21039,7 @@
         "client/src/pages/goal/referrer/findCandidates.test.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. Mount on referrer home and verify done plus 390/1280 captures completed in RSEARCH-release (e2e/referrer-search-release.e2e.ts, design/goal-ui/captures/rsearch-release/PROOF.md)."
     },
     {
       "id": "RSEARCH-privacy-draft",
@@ -21312,7 +21312,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-526",
+      "syncedTo": "D-582",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
@@ -25891,7 +25891,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-review-phone-decision.md",
       "syncedTo": "D-585",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25955,8 +25955,36 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-hero-referrer-presence.md",
+      "syncedTo": "D-592",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LANDING-hero-referrer-presence",
+      "title": "Landing hero names companies with no verified referrer: rotate only wordmarks whose referrerPresence is present and hold the neutral slot text when none are (issue #3325, D-430, D-153)",
+      "lane": "hero-referrer-presence",
+      "branch": "agent/queue/hero-referrer-presence",
+      "owns": [
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "shared/landingContent.ts",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "client/public/llms.txt",
+        "docs/plans/LANDING-hero-referrer-presence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-592 CEO review (issue #3325, D-508, D-430, D-153, D-454): live hero rotates stripe/openai/coinbase/pinterest into \"Get referred by people who work at ...\" while all four answer referrerPresence none. Add GET /api/landing/wordmarks (public, cached, four slugs with present booleans from getCompanyDirectoryEntry presence; no person/count/availability; sanitised 503; documented in llms.txt); rotate only present wordmarks and hold the neutral slot text \"the company you want to join\" when none are present or before the read answers; render the landing snapshot with the neutral slot text; update the pins in GoalLandingV9.test.tsx, landingGlobalTrust.test.ts and home.snapshotParity.test.tsx red-first; live readback before issue #3325 closes. Do not change the owner-approved h1Lines wording; a pasted job link keeps its behaviour. No new dependency, paid service, price, money, login, identity, privacy, switch, schema, migration or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/P0-greenhouse-metadata-values.md",
-      "syncedTo": "D-591",
+      "syncedTo": "D-592",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
