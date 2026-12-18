@@ -1270,17 +1270,136 @@
       "lane": "jobs-index-seed-boards-3",
       "branch": "agent/queue/jobs-index-seed-boards-3",
       "status": "todo",
-      "syncedTo": "D-570",
+      "syncedTo": "D-608",
       "dependsOn": [],
+      "owns": [
+        "docs/plans/JOBS-engine.md",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing. D-606: P0; branch pushed with the data and tests, the polite re-run is what remains.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-4",
+      "title": "P0: prove the public job boards in the December 2026 Common Crawl index (CC-MAIN-2026-51) and add them to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-4",
+      "branch": "agent/queue/jobs-index-seed-boards-4",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-seed-boards-3"
+      ],
+      "owns": [
+        ".gitignore",
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.9 (D-606, D-570). Free source; toolkit and steps in scripts/jobs-discovery/README.md. Lands after -3 (shared file); build ahead on the branch. Lands the discovery toolkit (scripts/jobs-discovery/) and the /.discovery/ ignore line.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-seed-boards-5",
+      "title": "P0: finish the Firecrawl company-by-company board discovery of larger employers on the owner's account and add the proven boards to the jobs index seed",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-seed-boards-5",
+      "branch": "agent/queue/jobs-index-seed-boards-5",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-seed-boards-4"
+      ],
       "owns": [
         "server/jobsIndexSeedBoards.ts",
         "server/jobsIndexSeedBoards.test.ts",
+        "docs/plans/JOBS-engine.md",
+        "scripts/jobs-discovery/**"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.10 (D-606, D-570). Uses the Firecrawl key saved on the cloud environment; one account at a time, never past the balance. Lands after -4.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-recorded-lane",
+      "title": "P0: the hourly sweep admits up to 100 recorded, proven seed boards a run against the daily ceiling, so the D-570 batches go live in about a day",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-recorded-lane",
+      "branch": "agent/queue/jobs-index-recorded-lane",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "shared/jobsIndex.ts",
         "docs/plans/JOBS-engine.md"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.8 (D-570 (5)). Same rules as JOBS-index-seed-boards plus the §3.8 additions; polite proof over every recorded board before landing.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.11 (D-607). Only recorded seed boards skip the ladder step; everything else unchanged.",
       "epic": "JOBS-engine",
-      "priority": "P1",
-      "priorityBy": "D-570"
+      "priority": "P0",
+      "priorityBy": "D-607"
+    },
+    {
+      "id": "JOBS-cc-raw-fallback",
+      "title": "P0: Common Crawl board discovery reads the crawl's raw index files when the index server fails, so a new crawl is never stuck",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-cc-raw-fallback",
+      "branch": "agent/queue/jobs-cc-raw-fallback",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [],
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryIntegration.ts",
+        "server/boardDiscoveryIntegration.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.12 (D-608). Reference implementation scripts/jobs-discovery/cc_raw.py (lands with JOBS-index-seed-boards-4).",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-608"
+    },
+    {
+      "id": "JOBS-discovery-fast-lane",
+      "title": "P0: proven Common Crawl discovery finds are admitted through the D-607 lane, not the slow ladder",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-discovery-fast-lane",
+      "branch": "agent/queue/jobs-discovery-fast-lane",
+      "status": "todo",
+      "syncedTo": "D-608",
+      "dependsOn": [
+        "JOBS-index-recorded-lane"
+      ],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "server/boardDiscoveryIntegration.ts",
+        "shared/jobsIndex.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.13 (D-608). Seekers' searched companies keep their whole ladder step.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-608"
     },
     {
       "id": "JOBS-filters-company-sort",
@@ -26089,7 +26208,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-reparse.md",
       "syncedTo": "D-595",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
