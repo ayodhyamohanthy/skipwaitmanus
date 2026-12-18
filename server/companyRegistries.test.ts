@@ -1,5 +1,6 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
+  COMPANIES_HOUSE_API_KEY_ENV,
   COMPANIES_HOUSE_API_HOST,
   REGISTRY_MAX_RESULTS,
   REGISTRY_USER_AGENT,
@@ -96,6 +97,10 @@ const company = (registry: RegistrySource, registryId: string, legalName: string
 });
 
 describe("open company registries (D-609, JOBS-company-registries)", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
   it("asks no registry for a query shorter than the minimum", async () => {
     const fetchImpl = fakeFetch({});
     const outcome = await lookupCompanyRegistries({ name: " a " }, { fetchImpl, companiesHouseKey: "test-key" });
@@ -246,6 +251,7 @@ describe("open company registries (D-609, JOBS-company-registries)", () => {
   });
 
   it("skips Companies House without a key, reads no UK host and says the answer is incomplete", async () => {
+    vi.stubEnv(COMPANIES_HOUSE_API_KEY_ENV, "");
     const fetchImpl = fakeFetch({
       "api.gleif.org": emptyGleif,
       "company_tickers.json": emptyTickers,
@@ -256,6 +262,20 @@ describe("open company registries (D-609, JOBS-company-registries)", () => {
     expect(outcome.sources).toEqual({ gleif: "ok", "sec-edgar": "ok", "companies-house": "no_key" });
     expect(outcome.degraded).toBe(true);
     expect(outcome.companies).toEqual([]);
+  });
+
+  it("reads the Companies House key from COMPANIES_HOUSE_API_KEY when no key is passed", async () => {
+    vi.stubEnv(COMPANIES_HOUSE_API_KEY_ENV, "env-key");
+    const fetchImpl = fakeFetch({
+      "api.gleif.org": emptyGleif,
+      "company_tickers.json": emptyTickers,
+      [COMPANIES_HOUSE_API_HOST]: () => ok(companiesHouseSearch),
+    });
+    const outcome = await lookupCompanyRegistries({ name: "Example Payments" }, { fetchImpl });
+    expect(outcome.sources["companies-house"]).toBe("ok");
+    expect(outcome.companies.map(item => item.registry)).toEqual(["companies-house", "companies-house"]);
+    const call = callTo(fetchImpl, COMPANIES_HOUSE_API_HOST);
+    expect(call?.[1]?.headers?.Authorization).toBe(`Basic ${Buffer.from("env-key:").toString("base64")}`);
   });
 
   it("reads Companies House with the key as basic auth and maps its UK country and status", async () => {

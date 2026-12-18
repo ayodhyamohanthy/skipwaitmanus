@@ -10,8 +10,8 @@
 //   code means the United States; a foreign filer's mixed state code is never guessed into
 //   a country.
 // - Companies House: the registered company name, company number, registered office
-//   country (mapped to GB) and company status. Without a key this source is skipped and
-//   the answer says so.
+//   country (mapped to GB) and company status. The owner's key comes from the caller or
+//   `COMPANIES_HOUSE_API_KEY`; without one this source is skipped and the answer says so.
 //
 // Honest failure: a source that fails (network, HTTP error, a payload that is not the
 // documented answer) leaves its own companies out and marks only itself "failed"; the other
@@ -31,6 +31,8 @@ export const REGISTRY_TIMEOUT_MS = 5_000;
 export const REGISTRY_MIN_QUERY = 2;
 export const REGISTRY_MAX_RESULTS = 8;
 export const COMPANIES_HOUSE_API_HOST = "api.company-information.service.gov.uk";
+/** The owner's Companies House key on the cloud environment: HTTP Basic username with an empty password. */
+export const COMPANIES_HOUSE_API_KEY_ENV = "COMPANIES_HOUSE_API_KEY";
 
 /** GLEIF holds far more records for a common word than can be useful; one bounded page is read. */
 const GLEIF_PAGE_SIZE = 25;
@@ -334,7 +336,7 @@ export async function lookupCompanyRegistries(query: RegistryQuery, deps: Regist
   };
   if (name.length < REGISTRY_MIN_QUERY || words.length === 0) return { companies: [], degraded: false, sources };
   const fetchImpl = deps.fetchImpl ?? (fetch as unknown as RegistryFetch);
-  const companiesHouseKey = (deps.companiesHouseKey ?? "").trim();
+  const companiesHouseKey = (deps.companiesHouseKey ?? process.env[COMPANIES_HOUSE_API_KEY_ENV] ?? "").trim();
   const [gleif, secEdgar, companiesHouse] = await Promise.all([
     settle(() => lookupGleif(fetchImpl, name)),
     settle(() => lookupSecEdgar(fetchImpl, words, normalizeCompanyName(name))),
