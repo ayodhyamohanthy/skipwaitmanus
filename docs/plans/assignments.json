@@ -25952,6 +25952,34 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-591 CEO review (live QA, D-409): QA-live-deploy-settle (PR #3301, merge b33402b46) added a 15-minute wait (scripts/liveQaWaitForDeploys.mjs WAIT_MAX_MS) inside the live-qa job (timeout-minutes: 20) and the a11y job (25). On 18 Dec three workflow_run live-qa runs were cancelled in Sign in and capture after the wait hit its bound (50307988622 wait 15m04s filed #3304; 50313529921 wait 15m06s; 50331627626 wait 15m05s filed #3322), and the bound log says 'still active after 15 min ...; proceeding' so capture starts during active deploys (the #3278 mixed-rollout race). Successful live-qa runs took 4-7 min total (capture 2-5 min plus ~1 min setup) so 15+1+5=21>20; an a11y scan measured 10 min so 15+1+10=26>25. Raise both job timeouts to at least 30 (or pick a wait bound with the same measured margin), gate Sign in and capture and the a11y scan on a settled result from the wait script and skip capture cleanly when a deploy is still active at the bound (a read failure may proceed), and gate the always() File bugs for failures step on job.status != 'cancelled' so a cancelled job never creates or comments the run:no-summary issue. Red-first workflow pins in scripts/liveQaWaitForDeploys.test.ts; after merge prove a busy-main live QA run completes and no new run:no-summary issue is filed. No product, route, copy, schema, switch, env key, dependency, price, money, login, identity, privacy or legal change; #3322 self-closes on the next passing run."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/LANDING-hero-referrer-presence.md",
+      "syncedTo": "D-592",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "LANDING-hero-referrer-presence",
+      "title": "Landing hero names companies with no verified referrer: rotate only wordmarks whose referrerPresence is present and hold the neutral slot text when none are (issue #3325, D-430, D-153)",
+      "lane": "hero-referrer-presence",
+      "branch": "agent/queue/hero-referrer-presence",
+      "owns": [
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "shared/landingContent.ts",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "client/public/llms.txt",
+        "docs/plans/LANDING-hero-referrer-presence.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-592 CEO review (issue #3325, D-508, D-430, D-153, D-454): live hero rotates stripe/openai/coinbase/pinterest into \"Get referred by people who work at ...\" while all four answer referrerPresence none. Add GET /api/landing/wordmarks (public, cached, four slugs with present booleans from getCompanyDirectoryEntry presence; no person/count/availability; sanitised 503; documented in llms.txt); rotate only present wordmarks and hold the neutral slot text \"the company you want to join\" when none are present or before the read answers; render the landing snapshot with the neutral slot text; update the pins in GoalLandingV9.test.tsx, landingGlobalTrust.test.ts and home.snapshotParity.test.tsx red-first; live readback before issue #3325 closes. Do not change the owner-approved h1Lines wording; a pasted job link keeps its behaviour. No new dependency, paid service, price, money, login, identity, privacy, switch, schema, migration or legal-text change."
     }
   ]
 }
