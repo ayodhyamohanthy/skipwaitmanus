@@ -1,9 +1,10 @@
 #!/usr/bin/env node
-// QA-deploy-settle (D-240, D-409, issue #3278, QA-live-settle-budget D-591): never start live QA while a Deploy API
-// or Deploy Web run on main is still active. A Pages rollout replaces the HTML and its hashed assets; a QA run that
-// overlaps it sees 404 chunks and an unmounted app shell (the Account menu is not visible), filing false bugs. Live QA
-// waits for the same settle, bounded, and only captures when it settled (or a read failed); a bound with an active
-// deploy reports settled=false so the workflow skips capture cleanly instead of racing the rollout.
+// QA-deploy-settle (D-240, D-409, issue #3278, QA-live-settle-budget D-591, BUG-3365): never start live QA while a
+// Deploy API or Deploy Web run on main is still active, or while the live web release's hashed assets are still
+// answering 404 after the deploy workflow finished (Cloudflare Pages propagation: new HTML, lazy chunk missing). A QA
+// run that overlaps either sees 404 chunks and an unmounted app shell (the Account menu is not visible), filing false
+// bugs. Live QA waits for the same settle, bounded, and only captures when it settled (or a read failed); a bound
+// still waiting reports settled=false so the workflow skips capture cleanly instead of racing the rollout.
 import { appendFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
@@ -12,6 +13,9 @@ export const DEPLOY_WORKFLOW_FILES = ["deploy-api.yml", "deploy-pages.yml"];
 export const ACTIVE_STATUSES = new Set(["queued", "in_progress", "waiting", "requested", "pending"]);
 export const WAIT_POLL_MS = 10_000;
 export const WAIT_MAX_MS = 15 * 60_000;
+export const LIVE_ORIGIN = "https://skipwait.me";
+const ASSET_TIMEOUT_MS = 30_000;
+const ASSET_CONCURRENCY = 8;
 
 /** Active deploy runs on main from a list of workflow runs (any other run is ignored). */
 export function activeDeployRuns(runs) {
@@ -24,6 +28,74 @@ export function settleDecision(runs) {
   const active = activeDeployRuns(runs);
   if (!active.length) return { wait: false, reason: "no active deploy run on main" };
   return { wait: true, reason: active.map(run => `${run.name} run ${run.id} is ${run.status}`).join("; ") };
+}
+
+/** Same-origin asset paths (`/assets/*.js` or `.css`) a document or Vite entry bundle names. */
+export function assetPaths(text) {
+  const paths = new Set();
+  for (const match of String(text ?? "").matchAll(/assets\/[A-Za-z0-9._-]+\.(?:js|css)/g)) paths.add(`/${match[0]}`);
+  return [...paths];
+}
+
+async function firstFailure(items, limit, check) {
+  let next = 0, failure = null;
+  const worker = async () => {
+    while (failure === null && next < items.length) {
+      const failed = await check(items[next++]);
+      if (failed && failure === null) failure = failed;
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
+  return failure;
+}
+
+/**
+ * After a Deploy Web workflow finishes, Cloudflare Pages can serve the new HTML while one of its lazily imported
+ * chunks still answers 404 for a short propagation window (BUG-3365: GoalVerifiedMark-CcON_A1a.js on /ask and
+ * /settings). Returns the first asset not answering 200 as "<path> answered <status>", or null when the release is
+ * ready. An unreadable origin or an HTML page naming no assets is treated like a GitHub read failure: proceed.
+ */
+export async function pendingLiveAsset(origin = LIVE_ORIGIN, fetchImpl = fetch, options = {}) {
+  const timeout = () => AbortSignal.timeout(options.timeoutMs ?? ASSET_TIMEOUT_MS);
+  let html;
+  try {
+    const response = await fetchImpl(`${origin}/`, { signal: timeout() });
+    if (!response.ok) return null;
+    html = await response.text();
+  } catch {
+    return null;
+  }
+  const fromHtml = assetPaths(html);
+  if (!fromHtml.length) return null;
+  const entryTexts = [];
+  const entryFailure = await firstFailure(fromHtml, 4, async path => {
+    try {
+      const response = await fetchImpl(`${origin}${path}`, { signal: timeout() });
+      if (!response.ok) return `${path} answered ${response.status}`;
+      if (path.endsWith(".js")) entryTexts.push(await response.text());
+      return null;
+    } catch {
+      return `${path} answered no response`;
+    }
+  });
+  if (entryFailure) return entryFailure;
+  const referenced = new Set(fromHtml);
+  for (const text of entryTexts) for (const path of assetPaths(text)) referenced.add(path);
+  const chunks = [...referenced].filter(path => !fromHtml.includes(path));
+  if (!chunks.length) return null;
+  return firstFailure(chunks, ASSET_CONCURRENCY, async path => {
+    for (const method of ["HEAD", "GET"]) {
+      try {
+        const response = await fetchImpl(`${origin}${path}`, { method, signal: timeout() });
+        if (response.ok) return null;
+        if (method === "HEAD" && (response.status === 405 || response.status === 501)) continue;
+        return `${path} answered ${response.status}`;
+      } catch {
+        return `${path} answered no response`;
+      }
+    }
+    return `${path} answered no response`;
+  });
 }
 
 async function fetchDeployRuns(env, fetchImpl) {
@@ -43,8 +115,9 @@ async function fetchDeployRuns(env, fetchImpl) {
 }
 
 /**
- * Polls the deploy workflows until none is active on main, or the bound elapses. A read failure keeps the run going
- * (settled=true, as before); a bound with an active deploy returns reason "timeout" so the caller skips capture.
+ * Polls the deploy workflows until none is active on main and the live release's referenced assets answer 200, or
+ * the bound elapses. A read failure keeps the run going (settled=true, as before); a bound still waiting on a deploy
+ * or an asset returns reason "timeout" so the caller skips capture.
  */
 export async function waitForDeploys(env = process.env, options = {}) {
   const fetchImpl = options.fetchImpl ?? fetch;
@@ -53,6 +126,7 @@ export async function waitForDeploys(env = process.env, options = {}) {
   const pollMs = options.pollMs ?? WAIT_POLL_MS;
   const maxMs = options.maxMs ?? WAIT_MAX_MS;
   const log = options.log ?? (line => console.log(line));
+  const origin = options.origin ?? LIVE_ORIGIN;
   const started = now();
   for (;;) {
     let runs;
@@ -63,20 +137,22 @@ export async function waitForDeploys(env = process.env, options = {}) {
       return { waited: now() > started, reason: "unreadable" };
     }
     const decision = settleDecision(runs);
-    if (!decision.wait) {
+    const pending = decision.wait ? null : await pendingLiveAsset(origin, fetchImpl, { timeoutMs: options.assetTimeoutMs });
+    if (!decision.wait && !pending) {
       log(`live-qa deploy settle: ${decision.reason}`);
       return { waited: now() > started, reason: decision.reason };
     }
+    const why = decision.wait ? decision.reason : `live ${pending}`;
     if (now() - started >= maxMs) {
-      log(`live-qa deploy settle: still active after ${Math.round(maxMs / 60_000)} min (${decision.reason}); skipping capture`);
+      log(`live-qa deploy settle: still ${decision.wait ? "active" : "not ready"} after ${Math.round(maxMs / 60_000)} min (${why}); skipping capture`);
       return { waited: true, reason: "timeout" };
     }
-    log(`live-qa deploy settle: waiting — ${decision.reason}`);
+    log(`live-qa deploy settle: waiting — ${why}`);
     await sleep(pollMs);
   }
 }
 
-/** GITHUB_OUTPUT line the workflow gates capture and the a11y scan on: false only when a deploy is still active. */
+/** GITHUB_OUTPUT line the workflow gates capture and the a11y scan on: false when a deploy or its assets are not ready. */
 export function settleOutput(result) {
   return `settled=${result?.reason === "timeout" ? "false" : "true"}\n`;
 }
