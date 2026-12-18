@@ -85,6 +85,31 @@ describe("HTTP checks", () => {
     expect(checkSitemap(html(500, "")).ok).toBe(false);
   });
 
+  // D-545 split /sitemap.xml into an index naming /sitemap-pages.xml and /sitemap-jobs.xml;
+  // release verify must accept that valid index (D-598, #3348) and still fail a missing or foreign child.
+  it("sitemap passes on a sitemapindex naming same-origin child sitemaps", () => {
+    const index = [
+      '<?xml version="1.0" encoding="UTF-8"?>',
+      '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+      "  <sitemap><loc>https://skipwait.me/sitemap-pages.xml</loc></sitemap>",
+      "  <sitemap><loc>https://skipwait.me/sitemap-jobs.xml</loc></sitemap>",
+      "</sitemapindex>",
+    ].join("\n");
+    expect(checkSitemap(html(200, index))).toMatchObject({ ok: true, name: "/sitemap.xml answers" });
+  });
+
+  it("sitemap fails a sitemapindex with no child loc, a foreign-origin child or a non-XML child", () => {
+    const empty = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"></sitemapindex>';
+    expect(checkSitemap(html(200, empty))).toMatchObject({ ok: false, detail: "no child sitemap" });
+    const foreign = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://evil.example/sitemap.xml</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, foreign))).toMatchObject({ ok: false, detail: "foreign sitemap child" });
+    const mixed = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://skipwait.me/sitemap-pages.xml</loc></sitemap><sitemap><loc>https://evil.example/sitemap-jobs.xml</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, mixed))).toMatchObject({ ok: false, detail: "foreign sitemap child" });
+    const nonXml = '<sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><sitemap><loc>https://skipwait.me/about</loc></sitemap></sitemapindex>';
+    expect(checkSitemap(html(200, nonXml)).ok).toBe(false);
+    expect(checkSitemap({ error: "timeout" })).toMatchObject({ ok: false, name: "/sitemap.xml answers" });
+  });
+
   it("the signed-out private API must answer 401 JSON: 200 leaks, 5xx is down", () => {
     expect(checkSignedOut(json(401, { error: "Sign in" })).ok).toBe(true);
     expect(checkSignedOut(json(200, { notifications: [] })).ok).toBe(false);
