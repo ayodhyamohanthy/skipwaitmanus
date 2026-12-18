@@ -31,6 +31,7 @@ import { createReachRetention } from "./reachRetention";
 import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
 import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
 import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
+import { createReferrerSearchExpiryJob, createReferrerSearchWeeklyNoteJob } from "./referrerSearchRoutes";
 import type { JobRunContext, JobRunOutput, ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -226,6 +227,23 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createDefaultCompanySeoRefresh(),
+  },
+  {
+    // RSEARCH-api (D-460/D-475): opt-in weekly count-only note for verified referrers with new matching opted-in seekers;
+    // at most once a week per person, D-060 caps and one-click off; inert while REFERRER_SEARCH_ENABLED is false.
+    name: "referrer-search-weekly-note",
+    description: "Sends at most one opted-in weekly count-only note to verified referrers with three or more new matching opted-in seekers; no-op while REFERRER_SEARCH_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerSearchWeeklyNoteJob(),
+  },
+  {
+    // RSEARCH-api (D-460/D-475): unanswered interests expire after seven days; bounded oldest-first; inert while off.
+    name: "referrer-search-expiry",
+    description: "Expires unanswered referrer-search interests after seven days and records the closed state; bounded oldest-first; no-op while REFERRER_SEARCH_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerSearchExpiryJob(),
   },
   {
     // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
