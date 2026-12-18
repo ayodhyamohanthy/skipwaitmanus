@@ -9,8 +9,8 @@ vi.mock("@/lib/sentry", () => ({ captureClientError }));
 
 afterEach(() => { cleanup(); captureClientError.mockReset(); vi.restoreAllMocks(); });
 
-describe("kit Loading skeleton", () => {
-  it("is one labelled status with the kit bars and four motion-safe blocks", () => {
+describe("Loading skeleton", () => {
+  it("is one labelled status with the goal bars and four motion-safe blocks", () => {
     render(<LoadingScreen />);
     const status = screen.getByRole("status", { name: "Loading" });
     expect(status.closest("main")?.className).toBe("page-content");
@@ -19,7 +19,7 @@ describe("kit Loading skeleton", () => {
     expect(bars).toHaveLength(6);
     expect(bars[0].className).toContain("h-8 w-40");
     expect(bars[1].className).toContain("h-4 w-56");
-    for (const block of bars.slice(2)) expect(block.className).toContain("h-20 rounded-2xl bg-muted");
+    for (const block of bars.slice(2)) expect(block.className).toContain("h-20 rounded-g-sheet bg-g-surface-hover");
     // Pulsing is a motion effect: never unconditional.
     for (const bar of bars) {
       expect(bar.className).toContain("motion-safe:animate-pulse");
@@ -28,7 +28,7 @@ describe("kit Loading skeleton", () => {
   });
 });
 
-describe("kit error screen behind the app-wide boundary", () => {
+describe("goal error fallback behind the app-wide boundary", () => {
   let shouldThrow = true;
   function Flaky() {
     if (shouldThrow) throw new Error("secret internal detail");
@@ -39,14 +39,14 @@ describe("kit error screen behind the app-wide boundary", () => {
     vi.spyOn(console, "error").mockImplementation(() => undefined);
     shouldThrow = true;
     render(<ErrorBoundary><Flaky /></ErrorBoundary>);
-    expect(screen.getByRole("heading", { name: "Something went wrong on our side." })).toBeTruthy();
-    expect(screen.getByText("Nothing you did. Your asks and messages are safe.")).toBeTruthy();
-    expect(screen.getByRole("img", { name: "skipwait.me" }).className).toContain("wordmark-logo");
+    expect(screen.getByRole("heading", { name: "Something went wrong." })).toBeTruthy();
+    expect(screen.getByText("Try again, or come back in a moment.")).toBeTruthy();
+    expect(document.querySelector("[data-goal-wrapper='error']")).not.toBeNull();
     expect(screen.queryByText(/secret internal detail/)).toBeNull();
     expect(captureClientError).toHaveBeenCalledWith(expect.objectContaining({ message: "secret internal detail" }), expect.objectContaining({ boundary: "ErrorBoundary" }));
     expect(screen.getByRole("link", { name: "Go home" }).getAttribute("href")).toBe("/");
     const retry = screen.getByRole("button", { name: "Try again" });
-    expect(retry.className).toContain("rounded-full");
+    expect(retry.hasAttribute("data-g-primary")).toBe(true);
     shouldThrow = false;
     act(() => { fireEvent.click(retry); });
     expect(screen.getByText("Recovered content")).toBeTruthy();

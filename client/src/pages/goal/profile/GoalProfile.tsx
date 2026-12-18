@@ -10,6 +10,7 @@ import { GoalButton, GoalFilterChip, GoalNextStep, useOnlineStatus } from "@/com
 import { asProfileVisibility } from "@/components/profile/profileVisibility";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { GoalHeader, GOAL_LINE, InlineError, LoadError, LoadingState, OfflineNotice, ProfileLinkDialog, TextField, discoverability, requestJson, type ProfileRole } from "./profileParts";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type Profile = { headline: string | null; company: string | null; workEmailDomain: string | null; workEmailVerifiedAt: string | null; handle: string | null; profileVisibility: string };
 type ProfilePayload = { displayName?: string; profile?: Profile | null; error?: string };
@@ -44,6 +45,7 @@ function SeekerOrReferrerRow({ role, verifiedCompany }: { role: ProfileRole; ver
 }
 
 export default function GoalProfile() {
+  useGoalPageTitle("profile");
   const { isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

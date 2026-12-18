@@ -61,3 +61,14 @@ describe("sandbox referrer selection", () => {
     expect(sandboxReachableReferrers(false, demo, [realOne, realTwo])).toEqual([realOne, realTwo]);
   });
 });
+
+// QA-sandbox-email-transport (D-516): the Testmail delivery envelope is routing only and grants no sandbox identity.
+describe("sandbox email transport recipients (D-516)", () => {
+  it("a Testmail inbox address is never a sandbox account, seeker or referrer", () => {
+    for (const sink of ["skipwaitqa.qa-seeker@inbox.testmail.app", "skipwaitqa.qa-referrer@inbox.testmail.app", "skipwaitqa.anything@inbox.testmail.app"]) {
+      expect(isSandboxAccount(sink)).toBe(false);
+      expect(isSandboxSeeker(sink)).toBe(false);
+      expect(isSandboxReferrer(sink)).toBe(false);
+    }
+  });
+});

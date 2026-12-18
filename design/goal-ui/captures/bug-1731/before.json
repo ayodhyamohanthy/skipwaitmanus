@@ -1,0 +1,30 @@
+[
+  {
+    "stage": "before",
+    "viewport": {
+      "width": 1280,
+      "height": 800
+    },
+    "text": "Engineer\n\nFrom the posting.\n\nApply on the careers site\n(opens in a new tab)\n\nNo referral door at this company yet. Ask us to open the door.",
+    "dimensions": {
+      "width": 1280,
+      "scrollWidth": 1280
+    },
+    "pageErrors": [],
+    "capture": "design/goal-ui/captures/bug-1731/before-1280.png"
+  },
+  {
+    "stage": "before",
+    "viewport": {
+      "width": 390,
+      "height": 664
+    },
+    "text": "Engineer\n\nFrom the posting.\n\nApply on the careers site\n(opens in a new tab)\n\nNo referral door at this company yet. Ask us to open the door.",
+    "dimensions": {
+      "width": 390,
+      "scrollWidth": 390
+    },
+    "pageErrors": [],
+    "capture": "design/goal-ui/captures/bug-1731/before-390.png"
+  }
+]

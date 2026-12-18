@@ -8,7 +8,9 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalNextStep, GoalSkeletonRows, useOnlineStatus } from "@/components/goal";
-import { failureMessage, parseReceipts, parseSummary, type CreditSummary, type Receipt } from "@/components/plans/billingApi";
+import { failureMessage, parseLedger, parseReceipts, parseSummary, type CreditSummary, type Receipt } from "@/components/plans/billingApi";
+import { HistorySection } from "@/components/plans/BillingHistory";
+import type { CreditLedgerEntry } from "@shared/creditLedger";
 import { kitDate } from "@/components/plans/format";
 import { activePaidPlan } from "@/components/plans/planCatalog";
 import { usePersistFn } from "@/hooks/usePersistFn";
@@ -17,6 +19,7 @@ import { billingPlanLabel } from "@shared/billingCatalog";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 import { GoalCancelDialog } from "./GoalCancelDialog";
 import { BalanceSection, PaymentMethodSection, PlanSection, ReceiptsSection } from "./GoalBillingPanels";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Manage your plan and referral requests." } as const;
 
@@ -43,11 +46,14 @@ function Frame({ status, children }: { status?: string; children: ReactNode }) {
 }
 
 export default function GoalBilling() {
+  useGoalPageTitle("billing");
   const { isLoaded, isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
   const [summary, setSummary] = useState<CreditSummary | null>(null);
   const [receipts, setReceipts] = useState<Receipt[]>([]);
+  // The caller's own per-request ledger rows; null reads as "not loaded", never as no history.
+  const [ledger, setLedger] = useState<CreditLedgerEntry[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [reloadKey, setReloadKey] = useState(0);
@@ -63,18 +69,21 @@ export default function GoalBilling() {
     let active = true;
     // §8: never leave a previous session's amounts on screen as current while the
     // next load runs, so the panels only render what this load returned.
-    setLoading(true); setError(""); setSummary(null); setReceipts([]);
+    setLoading(true); setError(""); setSummary(null); setReceipts([]); setLedger(null);
 
     void (async () => {
       try {
         const token = await fetchToken();
         const headers: Record<string, string> = token ? { Authorization: `Bearer ${token}` } : {};
-        const [summaryResponse, receiptsResponse] = await Promise.all([
+        const [summaryResponse, receiptsResponse, ledgerResponse] = await Promise.all([
           fetch("/api/credits/summary?role=job_seeker", { credentials: "include", headers }),
           fetch("/api/billing/receipts?role=job_seeker", { credentials: "include", headers }),
+          fetch("/api/credits/ledger?role=job_seeker&limit=25", { credentials: "include", headers }),
         ]);
         const summaryPayload = await readApiJson<Record<string, unknown>>(summaryResponse, "We could not load your plan");
         const receiptsPayload = await readApiJson<Record<string, unknown>>(receiptsResponse, "We could not load your receipts");
+        // History rides on its own read: a failure here never fails the plan and balance load.
+        const ledgerPayload: unknown = await ledgerResponse.json().catch(() => null);
         if (!active) return;
         const parsedSummary = parseSummary(summaryPayload);
         const parsedReceipts = parseReceipts(receiptsPayload);
@@ -82,6 +91,7 @@ export default function GoalBilling() {
         if (!receiptsResponse.ok || !parsedReceipts) throw new Error("We could not load your receipts");
         setSummary(parsedSummary);
         setReceipts(parsedReceipts);
+        setLedger(ledgerResponse.ok ? parseLedger(ledgerPayload) : null);
       } catch (reason) { if (active) setError(failureMessage(reason, "We could not load billing")); }
       finally { if (active) setLoading(false); }
     })();
@@ -176,6 +186,7 @@ export default function GoalBilling() {
         <>
           <BalanceSection summary={summary} />
           <PlanSection summary={summary} onCancelRenewal={renewing ? () => { setCancelError(""); setCancelStep("confirm"); } : null} />
+          <HistorySection entries={ledger} onRetry={reload} />
           <PaymentMethodSection />
           <ReceiptsSection receipts={receipts} />
         </>

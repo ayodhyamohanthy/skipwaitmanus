@@ -1,0 +1,59 @@
+// Local-only desktop comparison (not committed): switches on (disk) vs off (in-memory), exact PNG equality.
+import { createHash } from "node:crypto";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { createServer } from "vite";
+import { expect, test } from "./fixtures";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
+const out = process.env.COMPARE_OUT!;
+const flips = [
+  { file: "shared/landingContent.ts", from: "export const MOBILE_LANDING_V2 = true;", to: "export const MOBILE_LANDING_V2 = false;" },
+  { file: "client/src/pages/goal/sign-in/GoalSignInPage.tsx", from: "export const MOBILE_SIGNIN_V2 = true;", to: "export const MOBILE_SIGNIN_V2 = false;" },
+];
+const routes = ["/", "/sign-in", "/sign-in?intent=referrer", "/sign-in?intent=seeker"];
+
+test("desktop 1280 pixels: switches on equal switches off", async ({ browser }) => {
+  test.setTimeout(300_000);
+  const shots: Record<string, Record<string, Buffer>> = { on: {}, off: {} };
+  let port = 4320;
+  for (const mode of ["on", "off"] as const) {
+    port += 1;
+    let flipped = 0;
+    const server = await createServer({
+      configFile: join(root, "vite.config.ts"), mode: "production", envDir: mkdtempSync(join(tmpdir(), "cmp-")),
+      define: { "import.meta.env.VITE_WORKOS_CLIENT_ID": JSON.stringify("") },
+      plugins: [{ name: "cmp", enforce: "pre", load(id) {
+        if (mode === "on") return;
+        const target = flips.find(item => join(root, item.file) === id.split("?")[0]);
+        if (!target) return;
+        const source = readFileSync(join(root, target.file), "utf8");
+        expect(source.split(target.from).length - 1).toBe(1);
+        flipped += 1;
+        return { code: source.replace(target.from, target.to), map: null };
+      } }],
+      server: { host: "127.0.0.1", port, strictPort: true, open: false, hmr: false,
+        proxy: { "/api": { target: `http://127.0.0.1:${process.env.E2E_PORT || 3100}`, changeOrigin: false } } },
+    });
+    await server.listen();
+    try {
+      const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, serviceWorkers: "block" });
+      const page = await context.newPage();
+      for (const route of routes) {
+        await page.goto(`http://127.0.0.1:${port}${route}`, { waitUntil: "networkidle", timeout: 90_000 });
+        await page.evaluate(() => document.fonts.ready);
+        await page.waitForTimeout(500);
+        shots[mode][route] = await page.screenshot({ fullPage: false, animations: "disabled" });
+      }
+      await context.close();
+      if (mode === "off") expect(flipped).toBe(2);
+    } finally { await server.close(); }
+  }
+  const sha = (b: Buffer) => createHash("sha256").update(b).digest("hex");
+  const result = routes.map(route => ({ route, viewport: "1280x800", onSHA256: sha(shots.on[route]), offSHA256: sha(shots.off[route]), equal: shots.on[route].equals(shots.off[route]) }));
+  writeFileSync(join(out, "desktop-unchanged-1280.json"), JSON.stringify({ method: "Exact PNG Buffer.equals; switches on (disk) vs off (in-memory only)", result }, null, 2) + "\n");
+  for (const route of routes) writeFileSync(join(out, `desktop-off${route.replace(/[/?=]/g, "_")}-1280x800.png`), shots.off[route]);
+  for (const r of result) expect(r.equal, r.route).toBe(true);
+});

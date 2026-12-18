@@ -3,8 +3,8 @@
 // browser renders the endonym in its own script. It renders nothing while fewer than two languages are
 // visible ("unreviewed languages stay hidden", D-093), so today it is invisible in production by design.
 import { useAuth } from "@/_core/auth";
-import { useLanguage, setLanguage } from "@/lib/i18n";
-import { visibleLanguages, type LanguageCode } from "@shared/languages";
+import { selectableLanguages, useLanguage, setLanguage } from "@/lib/i18n";
+import type { LanguageCode } from "@shared/languages";
 
 const CONTROL = "min-h-11 rounded-g-tile border border-g-hairline bg-g-surface px-3 text-g-small text-g-ink";
 
@@ -42,7 +42,7 @@ function saveToAccount(code: LanguageCode, signedIn: boolean, getToken: () => Pr
 export function GoalLanguagePicker({ variant = "bar", className }: Props) {
   const active = useLanguage();
   const { isSignedIn, getToken } = useAuth();
-  const languages = visibleLanguages();
+  const languages = selectableLanguages();
   if (languages.length < 2) return null;
   const choose = (value: string) => {
     const code = languages.find(entry => entry.code === value)?.code as LanguageCode | undefined;

@@ -2,6 +2,12 @@ import { getTableColumns } from "drizzle-orm";
 import { eq } from "drizzle-orm";
 import type { MySqlTable } from "drizzle-orm/mysql-core";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+// D-174-no-expiry-release: this suite pins the legacy ask clocks, so it forces the switch off; the
+// no-expiry path is pinned in the *.noExpiry tests and e2e/reconfirm-money.e2e.ts (D-411).
+vi.mock("../shared/askNoExpiry", async importOriginal => ({
+  ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
+  ASK_NO_EXPIRY_ENABLED: false,
+}));
 import { askInviteLinks, canonicalPeople, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequests, referralTransitionEvents, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
@@ -241,7 +247,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
     expect(await expire(CREATED + 17 * DAY_MS + 1)).toMatchObject({ expired: true, status: "closed" });
     expect(askById(REQUEST_ID)).toMatchObject({ status: "closed", referrerId: null });
     expect(reversalsOf(spendId)).toEqual([expect.objectContaining({ kind: "expiry_refund", tokenCount: 1 })]);
-    const notice = noticesFor(SEEKER).find(row => row.title === "Your ask expired — credit returned");
+    const notice = noticesFor(SEEKER).find(row => row.title === "Your referral request expired — charge refunded");
     expect(String(notice?.body)).toMatch(/^No verified employee claimed it within 7 days\./);
     expect(slotStatuses()).toEqual(["released"]);
     expect(releaseRows()).toEqual([{ reason: "expired", creditReturned: true, referrerId: REFERRER }]);
@@ -274,7 +280,7 @@ describe("an ask delivered to a referrer who never picked it up", () => {
   it("an accepted delivered ask never expires", async () => {
     const spendId = await deliver();
     vi.setSystemTime(VISIBLE + DAY_MS);
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     expect(askById(REQUEST_ID)?.status).toBe("approved");
     expect(await expire(VISIBLE + 8 * DAY_MS)).toMatchObject({ expired: false, status: "approved" });
     expect(reversalsOf(spendId)).toEqual([]);

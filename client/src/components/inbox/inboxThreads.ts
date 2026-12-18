@@ -7,6 +7,8 @@ import { z } from "zod";
 import { getJobSeekerReferralState, isPostApprovalReferralStatus, referralStatuses, referralStatusLabels, type ReferralStatus } from "@shared/referral";
 import { companyIdentityFieldsSchema, companyIdentityOf, type CompanyIdentity, type CompanyIdentitySource } from "@shared/companies";
 import { readApiJson } from "@/lib/apiResponse";
+import { isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
+import { setPrefetchHint } from "@/components/referrer-home/referrerData";
 
 const timestamp = z.union([z.string(), z.date()]).transform(value => (typeof value === "string" ? value : value.toISOString()));
 
@@ -19,6 +21,7 @@ const askingRowSchema = z.object({
   referrerId: z.number().int().nullable().optional().transform(value => value ?? null),
   queueStatus: z.enum(["available_for_review", "waiting_for_coverage", "held_for_credit"]).nullish(),
   referrerMessage: z.string().nullish(),
+  passedAt: z.union([z.string(), z.date()]).nullish(),
   unreadMessageCount: z.number().int().nonnegative().optional().transform(value => value ?? 0),
   updatedAt: timestamp,
 });
@@ -103,7 +106,7 @@ export function askingThread(row: AskingRow): InboxThread {
       : !pending && row.referrerMessage
         ? row.referrerMessage
         : pending
-          ? row.queueStatus === "waiting_for_coverage" ? "Waiting for coverage" : row.queueStatus === "held_for_credit" ? `${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send it` : row.queueStatus === "available_for_review" ? "Available for review" : "Waiting for a referrer to accept"
+          ? row.passedAt ? "A verified employee passed; open to other employees" : row.queueStatus === "waiting_for_coverage" ? "Waiting for coverage" : row.queueStatus === "held_for_credit" ? `${addCreditPhrase(ASK_LEVEL_COST_CLIENT)} to send it` : row.queueStatus === "available_for_review" ? "Available for review" : "Waiting for a referrer to accept"
           : getJobSeekerReferralState({ status: row.status, referrerId: row.referrerId }).label;
   return {
     key: `asking-${row.id}`,
@@ -197,4 +200,106 @@ export async function fetchReferringRows(getToken: TokenSource): Promise<{ fresh
     getList("/api/company-referrals/inbox?scope=completed", getToken, referringListSchema, fallback),
   ]);
   return { fresh: fresh.requests, completed: completed.requests };
+}
+
+const referringBundleSchema = z.object({
+  access: referrerAccessResponseSchema,
+  inboxNew: referringListSchema.nullable(),
+  inboxCompleted: referringListSchema.nullable(),
+});
+
+/**
+ * BUG-2077: the same two lists in one call that also carries the server's verified-referrer verdict, so the inbox can ask
+ * for them alongside the access check instead of after it. The server reads no inbox for an unverified account, which
+ * gets no rows here; a list the bundle could not load falls back to the separate reads.
+ */
+export async function fetchReferringRowsWithVerdict(getToken: TokenSource): Promise<{ fresh: ReferringRow[]; completed: ReferringRow[] }> {
+  const started = await startedInboxBundle(getToken, true);
+  const bundle = started ?? await getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, "We could not load your referrer conversations");
+  if (!isVerifiedReferrer(bundle.access)) return { fresh: [], completed: [] };
+  setPrefetchHint(true);
+  if (!bundle.inboxNew || !bundle.inboxCompleted) return fetchReferringRows(getToken);
+  return { fresh: bundle.inboxNew.requests, completed: bundle.inboxCompleted.requests };
+}
+
+type ReferringBundle = z.infer<typeof referringBundleSchema>;
+/** How long the bundle index.html started at page load stays usable; the referrer home uses the same 15 s. */
+export const INBOX_PREFETCH_MAX_AGE_MS = 15_000;
+/** BUG-2975: how long the verdict check waits for a pending page-load bundle before letting the access check answer. */
+const PEEK_BUNDLE_GRACE_MS = 1000;
+const REFERRER_BUNDLE_FALLBACK = "We could not load your referrer conversations";
+type StartedInbox = { at: number; bundle: Promise<ReferringBundle | null>; rowsTaken: boolean; settled: boolean; value: ReferringBundle | null };
+let started: StartedInbox | undefined;
+
+/** The early promise's answer if it settles within the grace; null while it is still pending. */
+async function settledSoon<T>(promise: Promise<T>, graceMs: number): Promise<{ value: T } | null> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      promise.then(value => ({ value })),
+      new Promise<null>(resolve => { timer = setTimeout(() => resolve(null), graceMs); }),
+    ]);
+  } finally { if (timer !== undefined) clearTimeout(timer); }
+}
+
+/**
+ * BUG-2178: index.html starts `/api/referrer/home-bundle?parts=inbox` at page load in a browser that loaded a referrer
+ * bundle before (the home hint), or right after an early access check says a verified, code-free referrer on a device
+ * where someone signed in, so the inbox need not wait for the app, sign-in and the access check one after another.
+ * Only a cookie-only session uses it (no WorkOS token): its cookie is the identity every other inbox read sends. The rows
+ * read it once, so a later refetch asks the server; the access verdict may read it too. Null means "ask normally".
+ * BUG-2975: when the rows are needed and the page-load request is still unanswered, the inbox asks the server directly
+ * and uses whichever answer arrives first, so a stalled early request never holds the inbox.
+ */
+async function startedInboxBundle(getToken: TokenSource, forRows: boolean): Promise<ReferringBundle | null> {
+  const holder = globalThis as unknown as { __swInboxBundle?: { at: number; response: Promise<Response | null> } };
+  const fresh = holder.__swInboxBundle;
+  if (fresh) {
+    holder.__swInboxBundle = undefined;
+    const record: StartedInbox = { at: fresh.at, bundle: Promise.resolve(null), rowsTaken: false, settled: false, value: null };
+    record.bundle = readStartedInboxBundle(fresh.response).then(value => { record.settled = true; record.value = value; return value; });
+    started = record;
+  }
+  const current = started;
+  if (!current || (forRows && current.rowsTaken) || Date.now() - current.at > INBOX_PREFETCH_MAX_AGE_MS) return null;
+  if (forRows) current.rowsTaken = true;
+  if ((await getToken()) !== null) return null;
+  if (!forRows) {
+    const early = await settledSoon(current.bundle, PEEK_BUNDLE_GRACE_MS);
+    return early ? early.value : null;
+  }
+  const immediate = await settledSoon(current.bundle, 0);
+  if (immediate) return immediate.value;
+  const direct = getList("/api/referrer/home-bundle?parts=inbox", getToken, referringBundleSchema, REFERRER_BUNDLE_FALLBACK);
+  const first = await Promise.race([
+    current.bundle.then(value => value ? { ok: true as const, value } : { ok: false as const, empty: true }),
+    direct.then(value => ({ ok: true as const, value }), error => ({ ok: false as const, error })),
+  ]);
+  if (first.ok) return first.value;
+  if ("error" in first) {
+    if (current.settled) { if (current.value) return current.value; throw first.error; }
+    const early = await current.bundle;
+    if (early) return early;
+    throw first.error;
+  }
+  return await direct;
+}
+
+/** The early bundle's verdict for the access check, without using up the rows (BUG-2178). */
+export function peekStartedInboxBundle(getToken: TokenSource): Promise<ReferringBundle | null> {
+  return startedInboxBundle(getToken, false);
+}
+
+async function readStartedInboxBundle(response: Promise<Response | null>): Promise<ReferringBundle | null> {
+  try {
+    const answer = await response;
+    // Null: the early access check said this session is no verified, code-free referrer, so nothing was requested.
+    if (!answer) return null;
+    // Signed out, or refused (a seeker, or a personal login that needs the work-email code): stop starting it early
+    // in this browser until the next verified referrer bundle sets the hint again.
+    if (answer.status === 401 || answer.status === 403) setPrefetchHint(false);
+    if (!answer.ok) return null;
+    const parsed = referringBundleSchema.safeParse(await answer.json());
+    return parsed.success ? parsed.data : null;
+  } catch { return null; }
 }

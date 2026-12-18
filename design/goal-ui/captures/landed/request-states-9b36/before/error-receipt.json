@@ -1,0 +1,29 @@
+{
+  "goal": [
+    "landed"
+  ],
+  "viewports": {
+    "landed/web": {
+      "live": "design/goal-ui/captures/landed/error-1280.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+        "[API Query Error] Error: We could not load your referral requests\n    at O (http://127.0.0.1:3209/assets/requestsApi-Cpn8k7kk.js:1:1711)"
+      ]
+    },
+    "landed/mobile": {
+      "live": "design/goal-ui/captures/landed/error-390.png",
+      "route": "/landed",
+      "horizontalOverflowPx": 0,
+      "unmatchedApi": [],
+      "consoleErrors": [
+        "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth",
+        "Failed to load resource: the server responded with a status of 503 (Service Unavailable)",
+        "[API Query Error] Error: We could not load your referral requests\n    at O (http://127.0.0.1:3209/assets/requestsApi-Cpn8k7kk.js:1:1711)"
+      ]
+    }
+  }
+}
