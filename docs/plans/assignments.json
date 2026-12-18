@@ -20576,7 +20576,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
       "syncedTo": "D-497",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-seeker-ui",
       "title": "Referrer candidate search: the seeker's opt-in toggle with exclusions and an Interests list with the quote before Accept (D-460)",
@@ -20589,7 +20589,13 @@
       "owns": [
         "client/src/components/offers/",
         "client/src/pages/goal/settings/FindMeToggle.tsx",
-        "docs/plans/REFERRER-search.md"
+        "docs/plans/REFERRER-search.md",
+        "client/src/pages/goal/settings/PrivacySection.tsx",
+        "client/src/test/goalPagesBoundary.test.ts",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "scripts/goalUiCoverage.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "design/goal-ui/captures/rsearch-seeker-ui/"
       ],
       "note": "Plain consent text, off by default; captures at 390, 320 and 1280; Human and Gauge lines in the PR. The opt-in is offered where a seeker's target company has no referrer yet: 'Let verified employees find you', the demand hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
     },
@@ -25071,9 +25077,13 @@
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/perf-tokenised-entry/**"
+        "design/goal-ui/captures/perf-tokenised-entry/**",
+        "shared/inviteUnfurlPage.ts",
+        "functions/share-card/[token].ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "scripts/shareCardFunction.test.ts"
       ],
-      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data."
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data. Owner addition: shared/inviteUnfurlPage.ts, functions/share-card/[token].ts and their two script tests, because three of the five tokenised routes have Pages Functions that serve the HTML before static _redirects can apply."
     },
     {
       "id": "APPEAL-offline-message",
