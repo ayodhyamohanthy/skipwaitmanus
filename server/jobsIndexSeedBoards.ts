@@ -536,7 +536,6 @@ const JOBS_INDEX_SEED_BOARD_ENTRIES_BASE: readonly JobsIndexSeedBoardEntry[] = [
   { name: "Exa", domain: "exa.ai", board: { provider: "ashby", token: "exa" } },
   { name: "Gen Digital Inc.", domain: "gendigital.com", board: { provider: "ashby", token: "gen-digital" } },
   { name: "Handshake", domain: "joinhandshake.com", board: { provider: "ashby", token: "handshake" } },
-  { name: "CFGI", domain: "cfgi.com", board: { provider: "lever", token: "cfgi" } },
   { name: "Lingaro", domain: "lingarogroup.com", board: { provider: "lever", token: "lingarogroup" } },
   { name: "OpenGov", domain: "opengov.com", board: { provider: "ashby", token: "opengov" } },
   { name: "Rohlik", domain: "rohlik.group", board: { provider: "ashby", token: "rohlik" } },
