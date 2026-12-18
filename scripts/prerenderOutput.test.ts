@@ -3,8 +3,9 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, 
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { main } from "./prerender-public-pages";
+import { main, protectEmailAddresses, withOrganizationContactPoint } from "./prerender-public-pages";
 import { ROUTE_SHELL_MODULES, TOKEN_ROUTE_SHELLS } from "./routePreload";
+import { BUSINESS } from "../client/src/lib/business";
 import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
@@ -36,6 +37,7 @@ const SHELL = [
   '<meta property="og:url" content="https://skipwait.me/" />',
   '<meta name="twitter:title" content="shell" />',
   '<meta name="twitter:description" content="shell" />',
+  '<script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","@id":"https://skipwait.me/#website","name":"skipwait.me"}]}</script>',
   "</head><body><div id=\"root\"></div></body></html>",
 ].join("");
 
@@ -607,6 +609,77 @@ describe("every public route is reachable from the rest of the site", () => {
       })
       .filter(entry => entry.others < 2);
     expect(deadEnds).toEqual([]);
+  });
+});
+
+describe("the published support address stays readable without JavaScript (AGENT-public-email-readable)", () => {
+  const SUPPORT_EMAIL = BUSINESS.email;
+  const SUPPORT_PAGES = ["/contact", "/support", "/about", "/privacy", "/terms"];
+  const EMAIL_OFF_REGION = /<!--email_off-->[\s\S]*?<!--\/email_off-->/g;
+
+  it("wraps a mailto anchor whole and a bare address's text, leaving ordinary tags alone", () => {
+    const markup = '<p>Write to <a class="x" href="mailto:support@skipwait.me">support@skipwait.me</a> or <span>support@skipwait.me</span>.</p>';
+    expect(protectEmailAddresses(markup)).toBe(
+      '<p>Write to <!--email_off--><a class="x" href="mailto:support@skipwait.me">support@skipwait.me</a><!--/email_off--> or <span><!--email_off-->support@skipwait.me<!--/email_off--></span>.</p>',
+    );
+  });
+
+  it("adds the support contactPoint to the Organization JSON-LD without disturbing its other facts", () => {
+    const template = '<head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","name":"skipwait.me"}]}</script></head>';
+    const once = withOrganizationContactPoint(template);
+    const dom = new JSDOM(once);
+    const script = dom.window.document.querySelector('script[type="application/ld+json"]');
+    const text = script?.textContent ?? "";
+    dom.window.close();
+    expect(script).not.toBeNull();
+    const parsed = JSON.parse(text) as { "@graph": Array<Record<string, unknown>> };
+    expect(parsed["@graph"][0]?.contactPoint).toEqual({
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: SUPPORT_EMAIL,
+      url: "https://skipwait.me/contact",
+    });
+    expect(parsed["@graph"][0]?.name).toBe("skipwait.me");
+    expect(parsed["@graph"][1]).toEqual({ "@type": "WebSite", name: "skipwait.me" });
+    expect(withOrganizationContactPoint(once)).toBe(once);
+  });
+
+  it.each(SUPPORT_PAGES)("serves %s with the address as plain text inside email_off markers", routePath => {
+    const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+    const dom = new JSDOM(html);
+    const text = dom.window.document.getElementById("root")?.textContent ?? "";
+    dom.window.close();
+    expect(text).toContain(SUPPORT_EMAIL);
+    const body = html.slice(html.indexOf('<div id="root">'), html.indexOf("</body>"));
+    expect(body).toMatch(/<!--email_off--><a\b[^>]*href="mailto:support@skipwait\.me/);
+    expect(body.match(/<!--email_off-->/g)?.length ?? 0).toBeGreaterThan(0);
+    const unprotected = body.replace(EMAIL_OFF_REGION, "");
+    expect(unprotected).not.toMatch(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/);
+    expect(html).not.toContain("__cf_email__");
+  });
+
+  it.each(SUPPORT_PAGES)("names the support contactPoint in %s's Organization JSON-LD", routePath => {
+    const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
+    const dom = new JSDOM(html);
+    const blocks = Array.from(dom.window.document.querySelectorAll('script[type="application/ld+json"]')).flatMap(node => {
+      const parsed = JSON.parse(node.textContent ?? "") as Record<string, unknown> | Record<string, unknown>[];
+      return Array.isArray(parsed) ? parsed : [parsed];
+    });
+    dom.window.close();
+    const org = blocks
+      .flatMap(block => (Array.isArray(block["@graph"]) ? block["@graph"] : [block]) as Record<string, unknown>[])
+      .find(node => node["@type"] === "Organization");
+    expect(org?.contactPoint).toEqual({
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: SUPPORT_EMAIL,
+      url: "https://skipwait.me/contact",
+    });
+  });
+
+  it("lists the support address in llms.txt for agents that read it", () => {
+    const text = readFileSync(path.join(__dirname, "../client/public/llms.txt"), "utf8");
+    expect(text).toContain(SUPPORT_EMAIL);
   });
 });
 
