@@ -44,4 +44,4 @@ No other files are in this row.
 
 ## Status
 
-- P0-seo-failing-source-reread: registered — DeepSeek V4.1 Flash · 8698 — 2026-12-19 — registered after live readback of API `f487c305d` showed the 12 slugs still 503 because their catalog source rows are `failing` and `readDirectory` returns `source_failing` before the on-open read; fix, tests and live readback pending.
+- P0-seo-failing-source-reread: in progress — Claude Code · ec9f — 2026-12-19 — branch agent/queue/p0-seo-failing-source-reread. registered after live readback of API `f487c305d` showed the 12 slugs still 503 because their catalog source rows are `failing` and `readDirectory` returns `source_failing` before the on-open read; fix, tests and live readback pending.
