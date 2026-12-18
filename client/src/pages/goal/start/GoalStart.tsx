@@ -29,6 +29,13 @@ function StatusLine({ tone, children }: { tone: "pass" | "warn"; children: React
 
 const COMPANY_DOMAIN_SHAPE = /^[a-z0-9.-]+\.[a-z]{2,}$/i;
 
+/** A preview reason as one sentence ending in punctuation, or empty when there is none. */
+function sentence(value: string | undefined): string {
+  const trimmed = (value ?? "").trim();
+  if (!trimmed) return "";
+  return /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`;
+}
+
 export default function GoalStart() {
   useGoalPageTitle("start");
   const [, go] = useLocation();
@@ -97,6 +104,7 @@ export default function GoalStart() {
   const domainLooksValid = COMPANY_DOMAIN_SHAPE.test(confirmedDomain.trim());
   const previewIsCurrent = Boolean(validTargetUrl && preview && preview.canonicalUrl === normalizeTargetRoleUrl(targetUrl));
   const companySuggestion = previewIsCurrent ? preview?.companySuggestion : undefined;
+  const previewReason = preview ? sentence(preview.reason) : "";
   const previewNeedsDomain = Boolean(previewIsCurrent && (preview?.employerConfidence === "ambiguous" || (preview?.status === "unreachable" && !previewHasSafeEmployer)));
   const previewOk = Boolean(validTargetUrl && !(previewNeedsDomain && !domainLooksValid));
   // The preview service can fail (offline, rate limit, provider outage) while
@@ -170,7 +178,7 @@ export default function GoalStart() {
                 : preview.companyDomain
                   ? <>Company identified: {preview.companyName || preview.companyDomain}{preview.roleTitle && preview.fetched !== false ? <> · {preview.roleTitle}</> : null}</>
                   : companySuggestion
-                    ? <>{/[.!?]$/.test(preview.reason.trim()) ? preview.reason.trim() : `${preview.reason.trim()}.`} Is this {companySuggestion.name}?</>
+                    ? <>{previewReason}{previewReason ? " " : ""}Is this {companySuggestion.name}?</>
                     : <>{preview.reason} {preview.recoveryAction}</>}
             </StatusLine>
           ) : null}
