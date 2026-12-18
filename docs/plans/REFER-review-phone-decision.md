@@ -91,4 +91,4 @@ merges main and keeps both changes.
 
 ## Status
 
-- REFER-review-phone-decision: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a — 2026-12-18 — row registered by D-585; fix, captures and live check pending.
+- REFER-review-phone-decision: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a — 2026-12-18 — branch agent/queue/refer-review-phone-decision
