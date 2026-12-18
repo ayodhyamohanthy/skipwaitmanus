@@ -1,68 +1,19 @@
-// A11Y-public-one-main captures: serves the production build (dist/public) on
-// 127.0.0.1 and records each of the four routes at 1280 and 390: the single
-// <main> landmark, that it holds the page h1, horizontal overflow, page errors
-// and a full-page screenshot. Run after `pnpm build`:
-//   node design/goal-ui/captures/a11y-public-one-main/capture.mjs
+// A11Y-public-one-main captures: drives Chromium (Playwright) against a locally
+// served production build (dist/public) at the base URL given as the first
+// argument (default http://127.0.0.1:4173, served with SPA fallback so /help,
+// /safety and /report answer the app shell). /api/* is intercepted with a local
+// 404 so the public-proof section stays hidden and no backend is needed.
+//   node design/goal-ui/captures/a11y-public-one-main/capture.mjs [baseUrl]
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
-import { existsSync, readFileSync, statSync } from "node:fs";
-import { mkdir, writeFile } from "node:fs/promises";
+import { writeFile } from "node:fs/promises";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const repo = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../../../..");
 const out = path.dirname(fileURLToPath(import.meta.url));
-const root = path.join(repo, "dist/public");
-assert.ok(existsSync(path.join(root, "index.html")), "Run `pnpm build` first (dist/public is missing)");
-
-const MIME = {
-  ".html": "text/html; charset=utf-8",
-  ".js": "text/javascript; charset=utf-8",
-  ".mjs": "text/javascript; charset=utf-8",
-  ".css": "text/css; charset=utf-8",
-  ".json": "application/json; charset=utf-8",
-  ".svg": "image/svg+xml",
-  ".png": "image/png",
-  ".jpg": "image/jpeg",
-  ".webp": "image/webp",
-  ".woff2": "font/woff2",
-  ".woff": "font/woff",
-  ".ico": "image/x-icon",
-  ".txt": "text/plain; charset=utf-8",
-  ".xml": "application/xml; charset=utf-8",
-};
-
-function fileFor(urlPath) {
-  const clean = decodeURIComponent(urlPath.split("?")[0]);
-  const rel = path.normalize(clean).replace(/^([/\\])+/, "");
-  const direct = path.join(root, rel);
-  assert.ok(direct.startsWith(root), "path must stay inside dist/public");
-  if (existsSync(direct) && statSync(direct).isFile()) return direct;
-  if (existsSync(`${direct}.html`)) return `${direct}.html`;
-  return null;
-}
-
-const server = createServer((req, res) => {
-  const urlPath = (req.url ?? "/").split("?")[0];
-  if (urlPath.startsWith("/api/")) {
-    res.writeHead(404, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
-    res.end(JSON.stringify({ error: "not_available" }));
-    return;
-  }
-  const file = fileFor(urlPath) ?? path.join(root, "index.html");
-  if (!existsSync(file)) {
-    res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
-    res.end("not found");
-    return;
-  }
-  res.writeHead(200, { "content-type": MIME[path.extname(file)] ?? "application/octet-stream", "cache-control": "no-store" });
-  res.end(readFileSync(file));
-});
-
-await new Promise(resolve => server.listen(0, "127.0.0.1", resolve));
-const { port } = server.address();
-const origin = `http://127.0.0.1:${port}`;
+const origin = new URL(process.argv[2] ?? process.env.CAPTURE_BASE ?? "http://127.0.0.1:4173").origin;
+assert.match(origin, /^http:\/\/(127\.0\.0\.1|localhost)(:\d+)?$/, "base URL must be a local http origin");
 
 const require = createRequire(path.join(repo, "package.json"));
 const { chromium } = require("playwright");
@@ -88,7 +39,11 @@ try {
     });
     await context.route("**/*", route => {
       const url = new URL(route.request().url());
-      return url.origin === origin ? route.continue() : route.abort("blockedbyclient");
+      if (url.origin !== origin) return route.abort("blockedbyclient");
+      if (url.pathname.startsWith("/api/")) {
+        return route.fulfill({ status: 404, contentType: "application/json", body: JSON.stringify({ error: "not_available" }) });
+      }
+      return route.continue();
     });
     for (const { route, slug } of ROUTES) {
       const page = await context.newPage();
@@ -130,8 +85,6 @@ try {
   }
 } finally {
   await browser.close();
-  await new Promise(resolve => server.close(resolve));
 }
-await mkdir(out, { recursive: true });
 await writeFile(path.join(out, "receipt.json"), `${JSON.stringify(receipt, null, 2)}\n`);
 console.log(`wrote ${receipt.views.length} views to ${out}`);

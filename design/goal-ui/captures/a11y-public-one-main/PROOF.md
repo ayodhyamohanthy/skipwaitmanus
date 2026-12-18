@@ -36,9 +36,10 @@ session `new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ca5e`.
 
 ## Captures at 1280 and 390
 
-`node design/goal-ui/captures/a11y-public-one-main/capture.mjs` serves `dist/public` on `127.0.0.1`
-and loads each route in Chromium (Playwright), cookie choice pre-set to `essential`, external requests
-blocked, `/api/*` answered 404. Every view asserts one `main#main-content` holding the `h1`, zero
+`node design/goal-ui/captures/a11y-public-one-main/capture.mjs http://127.0.0.1:4173` drives Chromium
+(Playwright) against a local static server serving `dist/public` with SPA fallback (the throwaway server
+is not committed); cookie choice pre-set to `essential`, external requests blocked and `/api/*`
+intercepted with a local 404. Every view asserts one `main#main-content` holding the `h1`, zero
 horizontal overflow and zero page errors, then saves a full-page PNG. Data: `receipt.json`.
 
 | Route | Width | `main` count / id | Holds `h1` | Overflow | Page errors | Capture |

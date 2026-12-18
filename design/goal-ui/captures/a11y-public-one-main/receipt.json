@@ -1,6 +1,6 @@
 {
   "source": "dist/public (pnpm build)",
-  "origin": "http://127.0.0.1:57281",
+  "origin": "http://127.0.0.1:4173",
   "views": [
     {
       "route": "/how-it-works",
