@@ -15,6 +15,7 @@ import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView"
 import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
 import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
+import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
 import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
@@ -118,6 +119,8 @@ export type PrivateReferralRouteDeps = {
   completeResumeUploadSession?: (ownerId: number, sessionId: string, finalizationOwner: string, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   saveVerifiedWorkEmail: (userId: number, email: string) => Promise<{ workEmailDomain?: string | null } | undefined>;
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
+  /** BUG-3154: whether a verified work-email domain can use Open to referrals; absent means the real check. */
+  openReferralsViewerAvailable?: (workEmailDomain: string) => Promise<boolean>;
   getMyProfile?: typeof getMyProfile;
   getReferrerPreferences?: typeof getReferrerPreferences;
   /** The monthly capacity read model that GET /api/referrer/home serves (FIRSTVISIT-referrer-settings-truth). */
@@ -1294,15 +1297,24 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
     return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
   };
+  /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
+  const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    try { return await (deps.openReferralsViewerAvailable ?? defaultOpenReferralsViewerAvailable)(access.workEmailDomain); }
+    catch { return false; }
+  };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
       const body = await loadAccess(identity.account.id);
+      // BUG-3154: only the home's separate-endpoint fallback asks for the Open to referrals verdict.
+      const openReferrals = req.query.openReferrals === "1" && body.verifiedCompanyAccess
+        ? { openReferralsAvailable: await openReferralsAvailableFor(body) } : {};
       // D-057 §0b.5: the session gate (installed before this router) leaves its answer for this request.
       const sessionPasses: unknown = res.locals[REFERRER_SESSION_LOCAL];
       res.set("Cache-Control", "private, no-store");
-      res.json(typeof sessionPasses === "boolean" ? { ...body, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : body);
+      res.json(typeof sessionPasses === "boolean" ? { ...body, ...openReferrals, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...openReferrals });
     } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
@@ -1617,7 +1629,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // BUG-2077: the inbox asks with ?parts=inbox for the verdict and its two lists only, in one call that never reads an
       // inbox for an unverified account, so its referring side no longer waits for a separate access check.
       const skipHomeSections = !verified || req.query.parts === "inbox";
-      const [preferences, fresh, completed, profile, impact, thankYous, home] = await Promise.all([
+      // BUG-3154: the home learns whether Open to referrals is available for this referrer in the same
+      // one request, in parallel with the other sections, so an ineligible viewer never requests cards.
+      const openReferrals = verified && !skipHomeSections
+        ? openReferralsAvailableFor(access) : Promise.resolve(null);
+      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
@@ -1627,8 +1643,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // FIRSTVISIT-referrer-settings-truth: the home shows this month's capacity from the same read model as
         // GET /api/referrer/home, inside the page's one request.
         section("home", () => (deps.getReferrerHome ?? getReferrerHome)(userId), skipHomeSections),
+        openReferrals,
       ]);
-      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable });
+      res.json({
+        access: openReferralsAvailable === null ? access : { ...access, openReferralsAvailable },
+        preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
+      });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });
   app.post("/api/company-referrals/availability/open", async (req, res) => {
