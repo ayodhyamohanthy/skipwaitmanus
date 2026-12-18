@@ -27,6 +27,7 @@ import {
   type SendApproval,
 } from "../shared/groupPlan";
 import { acceptedAskCostSchema, type AcceptedAskCost } from "../shared/acceptedAskCost";
+import { resolveAskNote } from "../shared/askNote";
 import { assignJobLevel } from "../shared/jobLevel";
 import { referralLevelForJobLevel } from "../shared/planFamily";
 import {
@@ -313,8 +314,11 @@ export async function decideGroupPlanSend<Prepared>(input: {
       acceptedCost: decision.acceptedCost,
     });
     if (fingerprint !== decision.quoteFingerprint) return refuse("quote_changed", { approvalId });
+    // The same note cleaning as the public composer route, applied to the candidate's own final text.
+    const note = resolveAskNote({ candidateMessage: decision.candidateMessage });
+    if (!note.ok) return refuse("invalid_input", { approvalId });
     const preparedResult = await store.prepareRequest(caller.userId, {
-      targetRoleUrl: head.jobUrl, companySlug: head.companySlug, personalPitch: decision.candidateMessage,
+      targetRoleUrl: head.jobUrl, companySlug: head.companySlug, personalPitch: note.personalPitch,
       attachmentIds: decision.documentIds, idempotencyKey: head.idempotencyKey, expectedCost: decision.acceptedCost,
     });
     if (!preparedResult.ok) return refuse(preparedResult.code, { approvalId });
@@ -400,7 +404,8 @@ export type GroupPlanCandidateQuote = {
 };
 
 export type GroupPlanProposalView =
-  | { role: "candidate"; proposal: SendApproval; expired: boolean; quote: GroupPlanCandidateQuote | null }
+  /** `sendable`: still proposed, unexpired and on an active permission; a quote is offered only then. */
+  | { role: "candidate"; proposal: SendApproval; expired: boolean; sendable: boolean; quote: GroupPlanCandidateQuote | null }
   | { role: "buyer"; proposal: GroupPlanBuyerProposal };
 
 /** The candidate sees their full proposal and a fresh quote while it can be approved; the buyer, coarse progress. */
@@ -418,8 +423,10 @@ export async function readGroupPlanProposal<Prepared>(input: {
   if (!approval) return undefined;
   if (approval.candidateId === caller.canonicalPersonId) {
     const expired = approval.state === "proposed" && now.getTime() >= Date.parse(approval.expiresAt);
+    const sendable = approval.state === "proposed" && !expired
+      && delegationActiveFor(approval, await input.delegationStore.getDelegation(approval.delegationId), now);
     let quote: GroupPlanCandidateQuote | null = null;
-    if (approval.state === "proposed" && !expired && input.quote) {
+    if (sendable && input.quote) {
       try {
         const fresh = await input.quote(caller.userId, approval.jobUrl);
         const acceptedCost = acceptedAskCostSchema.parse(fresh.acceptedCost);
@@ -432,7 +439,7 @@ export async function readGroupPlanProposal<Prepared>(input: {
         };
       } catch { quote = null; }
     }
-    return { role: "candidate", proposal: approval, expired, quote };
+    return { role: "candidate", proposal: approval, expired, sendable, quote };
   }
   if (approval.buyerId === caller.canonicalPersonId) {
     const delegation = await input.delegationStore.getDelegation(approval.delegationId);
