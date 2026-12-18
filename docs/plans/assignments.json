@@ -4554,7 +4554,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "id": "ALERTS-channels-contracts",
       "title": "Alert channels contracts: Slack/Teams webhook and WhatsApp E.164 validation, digest message builders, caps and dark switches",
