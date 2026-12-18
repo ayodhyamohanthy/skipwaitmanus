@@ -44,3 +44,4 @@ Resume source work only after the UI dependency publishes the actual hook state/
 ## Status
 
 D-057-referrer-continuity.find: in progress — GPT-6.1 Sol · 2599 — 2026-12-01 — `agent/queue/d057-continuity-find` — awaiting the UI hook/sheet, session invalidation and safe-return interface.
+D-057-referrer-continuity.find: build-ahead current — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — takeover of GPT-6.1 Sol · 2599; merged origin/main `506413e1a` in `407d10fa2` (clean, no conflicts); UI hook/sheet and real personal-login linking still absent on main (PR #1826 open); docs-only draft kept current, switch off, no source implementation, browser or live proof.
