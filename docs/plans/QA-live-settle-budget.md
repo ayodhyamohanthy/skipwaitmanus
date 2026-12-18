@@ -74,3 +74,7 @@ legal-text change. `#3322` closes itself on the next passing live QA run (D-409)
 - After merge, a workflow_run live QA run on a busy main is not cancelled in "Sign in and capture" after the 15-min
   wait, and no new `run:no-summary` issue is created for a cancelled job; a later matching live QA run passes on
   main (D-409, D-547). No UI captures or Gauge/Agent ten-gate apply (no user surface).
+
+## Status
+
+- QA-live-settle-budget: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · decc — 2026-12-18 — branch agent/queue/qa-live-settle-budget
