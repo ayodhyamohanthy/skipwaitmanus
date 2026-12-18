@@ -1,9 +1,10 @@
 import { z } from "zod";
 import { isPostApprovalReferralStatus, referralStatuses } from "./referral";
 import { readStoredVouchBasis, VOUCH_QUESTION, vouchFormAnswer } from "./referralVouch";
+import { referralContactSchema } from "./referrerAskView";
 
-/** REFER-packet (D-456): a source switch, kept off until its release acceptance. */
-export const REFERRAL_PACKET_ENABLED = false;
+/** REFER-packet (D-456): released by REFER-packet-release (D-497); false is the one-line rollback. */
+export const REFERRAL_PACKET_ENABLED = true;
 
 const sourceSchema = z.object({
   id: z.number().int().positive(),
@@ -14,6 +15,8 @@ const sourceSchema = z.object({
   pitch: z.string().nullish(),
   /** REFER-honest-vouch: the accepting referrer's stored answer; anything outside the contract reads as unanswered. */
   vouchBasis: z.string().nullish(),
+  /** FIRSTVISIT-packet-contact (§2.8): accepted-view allow-listed contact details only. */
+  candidateContact: referralContactSchema.nullish(),
   attachments: z.array(z.object({
     id: z.number().int().positive(), fileName: z.string().min(1), url: z.string().nullish(),
   })),
@@ -21,7 +24,7 @@ const sourceSchema = z.object({
 
 export const referralPacketSchema = z.strictObject({
   fields: z.array(z.strictObject({
-    key: z.enum(["name", "job", "relationship", "reasons"]),
+    key: z.enum(["name", "email", "phone", "linkedin", "job", "relationship", "reasons"]),
     label: z.string().min(1),
     value: z.string().min(1),
   })),
@@ -55,6 +58,12 @@ export function buildReferralPacket(source: object, viewerId: number | null | un
   // Preserve the seeker's words; select at most two non-empty reasons, never generate a pitch.
   const reasons = data.pitch?.split(/\r?\n/).map(line => line.trim()).filter(Boolean).slice(0, 2).join("\n");
   if (name) fields.push({ key: "name", label: "Full name", value: name });
+  const contact = referralContactSchema.safeParse(data.candidateContact);
+  if (contact.success) {
+    if (contact.data.email) fields.push({ key: "email", label: "Email", value: contact.data.email });
+    if (contact.data.phone) fields.push({ key: "phone", label: "Phone", value: contact.data.phone });
+    if (contact.data.linkedin) fields.push({ key: "linkedin", label: "LinkedIn", value: contact.data.linkedin });
+  }
   if (job) fields.push({ key: "job", label: "Job link", value: job });
   // The employer form's own question, answered in the referrer's own words at acceptance (D-511); a legacy
   // acceptance has no answer, and none is invented.

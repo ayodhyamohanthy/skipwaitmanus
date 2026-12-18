@@ -4,6 +4,7 @@ import { companies, companyDomains, companyJobSources, operationalActivityLogs }
 import {
   boardProof,
   createBoardProof,
+  recordedSeedBoard,
   createDrizzleJobsIndexStore,
   createJobsIndex,
   type JobsIndexLookupResult,
@@ -205,6 +206,27 @@ describe("D-424 (3) board proof", () => {
       "https://jobs.ashbyhq.com/acme": { text: { ok: true, bytes: 10, text: '"organization":{"name":"Acme","publicWebsite":"https://acme.com","hostedJobsPageSlug":"acme"}' } },
     });
     await expect(createBoardProof({ io })(company, { nameTrusted: false })).resolves.toEqual({ state: "listed", source: { provider: "ashby", boardUrl: "https://jobs.ashbyhq.com/acme" }, name: "Acme", proof: "domain" });
+  });
+
+  // JOBS-index-seed-boards (D-570): the board the company's own site names is read first; the proof still decides.
+  it("reads a recorded board first and admits it only when the proof holds", async () => {
+    const recordedBoard = () => ({ provider: "greenhouse" as const, token: "acmehq", boardUrl: "https://job-boards.greenhouse.io/acmehq" });
+    const onDomain = fakeIo(greenhouse("acmehq", "Acme", "careers.acme.com"));
+    await expect(createBoardProof({ io: onDomain.io, recordedBoard })(company, { nameTrusted: true })).resolves.toEqual({
+      state: "listed", source: { provider: "greenhouse", boardUrl: "https://job-boards.greenhouse.io/acmehq" }, name: "Acme", proof: "domain",
+    });
+    expect(onDomain.urls[0]).toBe("https://boards-api.greenhouse.io/v1/boards/acmehq");
+    // Same name, another slug and no link to acme.com: a recorded board that fails boardProof is never admitted.
+    const namesake = fakeIo(greenhouse("acmehq", "Acme"));
+    await expect(createBoardProof({ io: namesake.io, recordedBoard })(company, { nameTrusted: true })).resolves.toEqual({ state: "none", source: null });
+    expect(namesake.urls).toContain("https://boards-api.greenhouse.io/v1/boards/acme");
+  });
+
+  it("turns a seed board into its canonical target, and none for an unrecorded company", () => {
+    const boards = new Map([["acme.com", { provider: "lever" as const, token: "acme-inc", region: "eu" as const }], ["beta.io", { provider: "ashby" as const, token: "beta" }]]);
+    expect(recordedSeedBoard(company, boards)).toEqual({ provider: "lever", token: "acme-inc", boardUrl: "https://jobs.eu.lever.co/acme-inc" });
+    expect(recordedSeedBoard({ name: "Beta", domain: "beta.io" }, boards)).toEqual({ provider: "ashby", token: "beta", boardUrl: "https://jobs.ashbyhq.com/beta" });
+    expect(recordedSeedBoard({ name: "Gamma", domain: "gamma.dev" }, boards)).toBeNull();
   });
 
   it("reads a failed board as degraded, never as none", async () => {

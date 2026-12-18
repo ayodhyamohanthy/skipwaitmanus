@@ -6,6 +6,7 @@ import * as db from "../db";
 import { getSessionCookieOptions } from "./cookies";
 import { sdk, SESSION_ACCESS_TTL_MS, type SessionPayload } from "./sdk";
 import { captureServerError } from "../sentry";
+import { revokeReferrerStepUpsForSessionToken } from "../referrerStepUp";
 
 /**
  * Local development authentication.
@@ -149,7 +150,11 @@ export function registerDevAuthRoutes(app: Express) {
 
   app.post("/api/dev-auth/logout", async (req: Request, res: Response) => {
     try {
-      await sdk.revokeSession(readSessionToken(req));
+      const token = readSessionToken(req);
+      // D-057 continuity step 7: end this selected session's pending proof and
+      // continuity intents before the app chain receipt makes the cookie unusable.
+      await revokeReferrerStepUpsForSessionToken(token);
+      await sdk.revokeSession(token);
       res.clearCookie(COOKIE_NAME, getSessionCookieOptions(req));
       res.json({ signedIn: false });
     } catch {

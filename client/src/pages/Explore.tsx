@@ -28,6 +28,7 @@ import {
   useIsDesktop,
 } from "@/components/goal";
 import { LocationPicker } from "@/components/location/LocationPicker";
+import BestBets from "@/components/home/BestBets";
 import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
 import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
 import { NearMeButton } from "@/components/location/NearMeButton";
@@ -314,6 +315,7 @@ export default function Explore() {
       <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
+        <BestBets />
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search for your company, then request a referral.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
@@ -413,7 +415,7 @@ export default function Explore() {
             {[
               ["Find your company", "Search companies where verified employees can review requests."],
               ["Paste the job link and say why you fit", "One link and three short reasons. Your name and resume stay private until an employee accepts."],
-              ["A verified employee accepts and refers", "You see their answer in My asks. No referral is guaranteed."],
+              ["A verified employee accepts and refers", "You see their answer in My referrals. No referral is guaranteed."],
             ].map(([title, body], index) => (
               <li key={title} className="flex gap-4 py-4">
                 <span aria-hidden="true" className="font-g-mono text-g-meta text-g-ink-3">{`0${index + 1}`}</span>

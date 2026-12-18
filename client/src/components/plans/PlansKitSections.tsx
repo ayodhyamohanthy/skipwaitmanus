@@ -106,7 +106,7 @@ export function PacksSection({ catalog, checkout }: { catalog: PlanCatalogRespon
   return <section className="plans-section" id="packs" aria-label="Credit packs">
     <span className="eyebrow">CREDIT PACKS</span>
     <h2>Add credits that never expire<span className="brand-dot">.</span></h2>
-    <p className="plan-grid-note">Pay once per pack. Each ask a verified employee can see uses 1 credit; {CREDIT_RULE_SHORT}.</p>
+    <p className="plan-grid-note">Pay once per pack. Each referral request a verified employee can see uses 1 credit; {CREDIT_RULE_SHORT}.</p>
     <div className="plan-grid">
       {packs.map(pack => {
         const key = `pack:${pack.id}`;
@@ -114,7 +114,7 @@ export function PacksSection({ catalog, checkout }: { catalog: PlanCatalogRespon
           {pack.recommended ? <span className="plan-flag"><Crown />Best value</span> : null}
           <h3>{pack.credits} credits</h3>
           <div className="plan-price"><strong>{pack.price}</strong><span>one time</span></div>
-          <ul><li><Check />{pack.credits} private asks a verified employee can see</li><li><Check />Credits never expire</li></ul>
+          <ul><li><Check />{pack.credits} private referral requests a verified employee can see</li><li><Check />Credits never expire</li></ul>
           <PackBuy pack={pack} itemKey={key} checkout={checkout} />
         </article>;
       })}
@@ -198,7 +198,7 @@ const mineAskSchema = z.object({
 type CoverageRow = { key: string; name: string; mark: string; state: "visible" | "waiting" | "held" };
 
 const COVERAGE_COPY: Record<CoverageRow["state"], string> = {
-  visible: "A verified employee can see this ask.",
+  visible: "A verified employee can see this referral request.",
   waiting: "Waits at no cost until a verified employee is available.",
   held: "On hold until you add a credit.",
 };
@@ -248,9 +248,9 @@ export function CoverageBlock({ isSignedIn, getToken }: { isSignedIn: boolean; g
   }
   if (rows.length === 0) return null;
 
-  return <section className="plans-section" aria-label="Where your asks stand">
+  return <section className="plans-section" aria-label="Where your referral requests stand">
     <span className="eyebrow">COVERAGE</span>
-    <h2>Where your asks stand<span className="brand-dot">.</span></h2>
+    <h2>Where your referral requests stand<span className="brand-dot">.</span></h2>
     <ul className="grid gap-2">
       {rows.map(row => <li key={row.key} className="flex items-center gap-3 rounded-xl border border-border p-3 text-sm">
         <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-muted text-xs font-bold">{row.mark}</span>

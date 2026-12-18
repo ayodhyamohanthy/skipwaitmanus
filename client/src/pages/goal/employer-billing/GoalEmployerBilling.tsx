@@ -79,7 +79,7 @@ export default function GoalEmployerBilling() {
     applySeo({ title: "Employer billing on skipwait.me", description: `${SUBLINE} ${NEVER_FOR_SALE}`, path: "/employer/billing" });
   }, []);
 
-  const billingQuery = useQuery({ queryKey: BILLING_KEY, queryFn: fetchBillingState, enabled: isLoaded && isSignedIn, retry: false });
+  const billingQuery = useQuery({ queryKey: BILLING_KEY, queryFn: fetchBillingState, enabled: true, retry: false });
   const selectedPack = UNLOCK_PACKS.find(pack => pack.id === packId) ?? UNLOCK_PACKS[0];
   const topUp = useMutation({
     mutationFn: async (input: { pack: UnlockPack; idempotencyKey: string }) => {
