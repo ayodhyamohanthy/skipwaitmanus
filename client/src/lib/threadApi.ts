@@ -3,7 +3,7 @@ import { notifyInstallSuccess } from "@/lib/appBadge";
 import { companyIdentityFieldsSchema } from "@shared/companies";
 import { jobFunctionFieldSchema, type JobFunction } from "@shared/jobFunctions";
 import { isPostApprovalReferralStatus, referralStatuses, type ReferralStatus } from "@shared/referral";
-import { isOpenAskAttachment, referrerAskAttachmentSchema, type ReferrerAskAttachment } from "@shared/referrerAskView";
+import { isOpenAskAttachment, referralContactSchema, referrerAskAttachmentSchema, type ReferralContact, type ReferrerAskAttachment } from "@shared/referrerAskView";
 import { vouchBasisSchema, type VouchBasis } from "@shared/referralVouch";
 import { readApiJson } from "@/lib/apiResponse";
 import { isWorkEmailCodeRequired, notifyWorkEmailCodeRequired } from "./referrerStepUpApi";
@@ -81,11 +81,13 @@ const detailSchema = z.object({
     extensionUsed: z.boolean().nullish(),
     // REFER-honest-vouch: the accepting account's own answer, sent only once it accepted; legacy null is unanswered.
     vouchBasis: vouchBasisSchema.nullish(),
+    // FIRSTVISIT-packet-contact (§2.8): accepted-view-only contact details; null/absent before acceptance or when off.
+    candidateContact: referralContactSchema.nullish(),
   }),
 });
 
 const conversationSchema = z.object({
-  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean() })).nullish(),
+  messages: z.array(z.object({ id: z.number().int(), body: z.string(), createdAt: timestampSchema, isMine: z.boolean(), moneyRequest: z.literal(true).nullish() })).nullish(),
   referenceId: z.string().nullish(),
 });
 
@@ -126,8 +128,10 @@ export type ThreadRequest = {
   extensionUsed?: boolean;
   /** Accepting referrer only: their own answer to "How do you know this person?" (D-511); null when unanswered. */
   vouchBasis?: VouchBasis | null;
+  /** Accepting referrer only, packet switch on: seeker-shared contact details. */
+  candidateContact?: ReferralContact | null;
 };
-export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null };
+export type ThreadMessage = { id: number; body: string; isMine: boolean; createdAt?: string | number | null; moneyRequest?: true };
 export type ThreadRole = "seeker" | "referrer-pending" | "referrer-claimed";
 type TokenGetter = () => Promise<string | null>;
 
@@ -200,6 +204,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
       targetRoleUrl: request.targetRoleUrl ?? null, companyDomain: request.companyDomain, companyName: request.companyName ?? null, companyInitials: request.companyInitials ?? null, jobFunction: request.jobFunction ?? null, status: request.status, referrerId: request.referrerId ?? null,
       referrerMessage: null, createdAt: null, attachments: accepted ? attachments : [], attachmentCount: request.attachments?.length ?? 0, decisionDueAt: request.decisionDueAt ?? null, referredDueAt: request.referredDueAt ?? null, extensionUsed: request.extensionUsed ?? false,
       vouchBasis: accepted ? request.vouchBasis ?? null : null,
+      candidateContact: accepted ? request.candidateContact ?? null : null,
     },
   };
 }
@@ -207,7 +212,7 @@ export async function loadThread(requestId: number, getToken: TokenGetter): Prom
 /** `poll` marks the open page's periodic refresh (FIRSTVISIT-chat-live): the same read, not logged as a fresh view. */
 export async function loadConversation(requestId: number, getToken: TokenGetter, options: { poll?: boolean } = {}): Promise<{ messages: ThreadMessage[]; referenceId: string | null }> {
   const payload = parse(conversationSchema, await authedFetch(`/api/company-referrals/${requestId}/conversation${options.poll ? "?poll=1" : ""}`, getToken));
-  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt })), referenceId: payload.referenceId ?? null };
+  return { messages: (payload.messages ?? []).map(message => ({ id: message.id, body: message.body, isMine: message.isMine, createdAt: message.createdAt, ...(message.moneyRequest ? { moneyRequest: true as const } : {}) })), referenceId: payload.referenceId ?? null };
 }
 
 export async function sendConversationMessage(requestId: number, body: string, getToken: TokenGetter) {

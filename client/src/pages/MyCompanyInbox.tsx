@@ -30,6 +30,9 @@ import { useSlowLoad } from "@/hooks/useSlowLoad";
 import { displayJobFunction, parseJobFunction, type JobFunction } from "@shared/jobFunctions";
 import { getAskShelfLifeEndsAtMs, type ReferralStatus } from "@shared/referral";
 import { PASS_REASON_OPTIONS, type PassReasonCode } from "@shared/passReasons";
+import type { OpportunityAskRuleAnswers, OpportunityAskRules } from "@shared/opportunityAskRules";
+import { PostRulesDeclineChoices, PostRulesReview } from "@/components/opportunities/PostRulesReview";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
 import { askWorkItemsListSchema, ASK_WORK_SECTION_TITLE, safeAskWorkUrl } from "@shared/askWorkItems";
 import { workKindLabel } from "@/components/profile/workItems";
 import { splitWhyMe } from "@shared/whyMe";
@@ -55,6 +58,7 @@ type QueueItem = {
   jobFunction?: JobFunction | null;
   jobTitle?: string | null;
   askStrength?: "strong" | "good" | "basic" | null;
+  differentField?: boolean | null;
   status: ReferralStatus;
   createdAt: string;
   attachmentCount: number;
@@ -66,7 +70,7 @@ type QueueItem = {
   /** D-089 §4.7: sent to you alone and not yet acted on; only while REQUEST_INBOX_LINK_ENABLED is on (read through isAskedYouDirectly). */
   askedYouDirectly?: boolean;
 };
-type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean };
+type Preview = { id: number; candidateMessage: string; targetRoleUrl: string | null; attachments: unknown[]; publicRef?: string; /** Task 13: parsed at this boundary (below). */ workItems?: unknown; /** SKIPPY-6 (D-142): true only for an ask a seeker's own agent drafted and the seeker approved. */ sentViaAssistant?: boolean; /** RULES (D-517): the poster's rules, the seeker's answers and whether the rules still match the version answered. */ rules?: OpportunityAskRules | null; ruleAnswers?: OpportunityAskRuleAnswers | null; rulesStillMatch?: boolean };
 type InboxPayload = { requests?: QueueItem[] };
 /** Read model for the honest empty state: paused / active (capacity left) / at_capacity. */
 type RoutingState = "paused" | "active" | "at_capacity";
@@ -194,7 +198,7 @@ export default function MyCompanyInbox() {
     return () => { cancelled = true; };
   }, [selectedId, previewAttempt]);
 
-  const review = async (requestId: number, decision: "approved" | "declined", passReason?: PassReasonCode) => {
+  const review = async (requestId: number, decision: "approved" | "declined", passReason?: PassReasonCode, declineRuleIndex?: number | null) => {
     if (working || !verified || !preview || previewLoading || previewError) return;
     // The server asks for this confirmation; it is sent only when the referrer has given it.
     if (decision === "approved" && !(acceptOpen && attested && vouch)) return;
@@ -208,7 +212,7 @@ export default function MyCompanyInbox() {
     };
     try {
       const option = passReason ? PASS_REASON_OPTIONS.find(entry => entry.code === passReason) : null;
-      const payload = await companyFetch(`/api/company-referrals/${requestId}/one-click-review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision === "approved" ? { decision, ethicsConfirmed: true, vouchBasis: vouch } : { decision, declineReason: option?.legacy, passReason }) });
+      const payload = await companyFetch(`/api/company-referrals/${requestId}/one-click-review`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(decision === "approved" ? { decision, ethicsConfirmed: true, vouchBasis: vouch } : { decision, declineReason: option?.legacy ?? (declineRuleIndex !== undefined ? "role_not_a_fit" : undefined), passReason, ...(declineRuleIndex !== undefined ? { declineRuleIndex } : {}) }) });
       if (decision === "approved") {
         const confirmed = readConfirmedAcceptance(payload);
         if (confirmed) { countConfirmedVouch(confirmed); accepted(confirmed); return; }
@@ -216,12 +220,14 @@ export default function MyCompanyInbox() {
         throw new Error("We could not confirm this acceptance. Open the request again to check before deciding.");
       }
       setPassOpen(false); setSelectedId(null); setPreview(null);
-      setNotice("Passed privately. The job seeker gets a short private note - never your name.");
+      setNotice(declineRuleIndex !== undefined && declineRuleIndex !== null ? "Declined. The job seeker sees the rule you named - never your name." : "Passed privately. The job seeker gets a short private note - never your name.");
       await loadInbox();
     } catch (reason) {
       // A conflict or a lost response may still have committed: reread this account's acceptance before reporting.
       const recovered = decision === "approved" ? await recoverAcceptance(requestId, path => companyFetch(path)) : null;
       if (recovered) { accepted(recovered); return; }
+      // A declined attempt closes the sheet so the poster sees the plain error beside the request.
+      if (decision === "declined") setPassOpen(false);
       const message = reason instanceof Error ? reason.message : "This private request can no longer be reviewed"; setError(message.includes("no longer available") ? "Accept failed - Another employee accepted this request a moment earlier. Nothing was charged to your credits." : message);
     }
     finally { setWorking(false); }
@@ -402,6 +408,7 @@ export default function MyCompanyInbox() {
             onAttest={setAttested}
             onAccept={() => { void review(selected.id, "approved"); }}
             onPass={reason => { void review(selected.id, "declined", reason); }}
+            onDeclineRule={index => { void review(selected.id, "declined", undefined, index); }}
             onBack={() => setSelectedId(null)}
           />
         ) : (
@@ -424,10 +431,10 @@ function DirectMarker() {
   );
 }
 
-function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onBack }: {
+function QueueDetail({ item, index, count, preview, previewLoading, previewError, onRetryPreview, nowMs, working, passOpen, acceptOpen, attested, vouch, onVouch, onMove, onPassOpen, onAcceptOpen, onAttest, onAccept, onPass, onDeclineRule, onBack }: {
   item: QueueItem; index: number; count: number; preview: Preview | null; previewLoading: boolean; nowMs: number;
   previewError: string; onRetryPreview(): void;
-  working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; vouch: VouchBasis | null; onVouch(next: VouchBasis): void; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onBack(): void;
+  working: boolean; passOpen: boolean; acceptOpen: boolean; attested: boolean; vouch: VouchBasis | null; onVouch(next: VouchBasis): void; onMove(step: -1 | 1): void; onPassOpen(open: boolean): void; onAcceptOpen(open: boolean): void; onAttest(checked: boolean): void; onAccept(): void; onPass(reason: PassReasonCode): void; onDeclineRule(index: number | null): void; onBack(): void;
 }) {
   // Opening the accept step moves focus into it, so a keyboard or screen-reader user lands on its first control,
   // and brings the whole step into view: it opens under the buttons, which often sit at the bottom edge of the
@@ -451,7 +458,7 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
   const company = item.companyName ?? item.companyDomain;
   const fn = displayJobFunction(item.jobFunction);
   const closes = item.expiresAt ?? null;
-  const strengthLabel = item.askStrength === "strong" ? "Strong" : item.askStrength === "good" ? "Good" : item.askStrength === "basic" ? "Basic" : null;
+  const requestComplete = item.askStrength === "strong";
   return (
     <GoalDetailPane
       labelledBy="ask-role"
@@ -502,6 +509,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               Accept &amp; connect
             </GoalButton>
           </div>
+          {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
+          <PreAcceptQuestionPanel requestId={item.id} viewer="referrer" />
           {acceptOpen ? (
             // The same step, words and tick as the conversation page (ReferrerConversation), so accepting asks
             // the same thing wherever it starts. Its Accept is an outline: the opener above stays the one black commit.
@@ -541,6 +550,8 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               ))}
             </ol>
           </section>
+          {/* RULES-referrer-posts (D-517): the poster reads each rule beside the seeker's answer. Plain requests render nothing. */}
+          <PostRulesReview rules={preview?.rules ?? null} answers={preview?.ruleAnswers ?? null} rulesStillMatch={preview?.rulesStillMatch !== false} />
           {pinnedWork.length > 0 ? (
             <section aria-labelledby="pinned-h" className="mt-5">
               <h3 id="pinned-h" className="text-g-meta uppercase tracking-[0.12em] text-g-ink-3">{ASK_WORK_SECTION_TITLE}</h3>
@@ -568,13 +579,16 @@ function QueueDetail({ item, index, count, preview, previewLoading, previewError
               <li>{reasons.some(Boolean) ? "✓" : "·"} Specific proof of fit</li>
               <li>{(preview?.attachments.length ?? 0) > 0 ? "✓" : "·"} Resume attached</li>
               <li>{pinnedWork.length > 0 ? "✓" : "·"} Work attached</li>
-              {strengthLabel ? <li>✓ Request strength: {strengthLabel}</li> : null}
+              {requestComplete ? <li>✓ Request complete</li> : null}
+              {item.differentField === true ? <li>Different field</li> : null}
             </ul>
             <p className="mt-1 text-g-meta text-g-ink-3">Checks on the request, never a score of the person.</p>
           </section>
         </div>
       )}
       <GoalSheet open={passOpen} onOpenChange={onPassOpen} title="Pass privately" description="The seeker sees a kind note with your reason. Never your name.">
+        {/* RULES (D-517 (4)): a rules request may be declined naming the rule the seeker did not follow. */}
+        <PostRulesDeclineChoices rules={preview?.rules ?? null} working={working} onDecline={onDeclineRule} />
         <ul className="mt-3 space-y-1" role="radiogroup" aria-label="Pass reason">
           {PASS_REASON_OPTIONS.map((option, optionIndex) => (
             <li key={option.code}>

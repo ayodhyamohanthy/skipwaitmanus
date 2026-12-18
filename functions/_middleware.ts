@@ -18,6 +18,7 @@
  * this file disagree. Keep that test green when adding a route.
  */
 
+import { COMPANY_SEO_ENABLED, companySeoLookupSchema } from "../shared/companySeo";
 import { isProductHost, rewriteOriginForHost } from "../shared/publicOrigin";
 
 /** `:name` matches exactly one path segment; a trailing `/*` matches the rest. */
@@ -32,13 +33,18 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/assistants",
   "/agents",
   "/cancellations",
+  "/circles",
+  "/circles/join/:code",
   "/choosing-a-job-referral-platform",
   "/components",
   "/connect-assistant",
+  "/companies/:domain",
   "/contact",
   "/conversation/:requestId",
   "/developer-console",
   "/developers",
+  "/drive/:driveSlug",
+  "/drives/new",
   "/email-review/:linkToken",
   "/emails",
   "/employer",
@@ -80,12 +86,15 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/billing",
   "/post-opportunity",
   "/premium",
+  "/proof/:token",
   "/pricing",
   "/privacy",
   "/profile",
   "/queue",
   "/appeal/:token",
   "/r/:token",
+  "/radar",
+  "/referral-proof",
   "/refer",
   "/refer/:companySlug/:vanityAlias",
   "/referrer",
@@ -102,17 +111,21 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/settings",
   "/share",
   "/share-card/:token",
+  "/request-share/:token",
   "/share-target",
   "/shipping",
   "/sign-in",
   "/start",
   "/suggest-company",
   "/support",
+  "/status",
   "/terms",
   "/thread",
   "/thread/:requestId",
   "/verify",
   "/wall",
+  "/w/:token",
+  "/referrer/wall-link",
   "/for-employees",
   "/how-to-apply-for-jobs",
   "/job-applying-platforms",
@@ -134,7 +147,9 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/admin/schema",
   "/admin/smoke",
   "/admin/skippie",
+  "/admin/feedback",
   "/admin/money-check",
+  "/admin/open-referrals",
   "/admin/token-recovery",
   "/admin/users",
   "/admin/users/:id/support",
@@ -166,6 +181,10 @@ export function isKnownRoute(pathname: string): boolean {
   // treated as a match here.
   if (pathname.includes("//")) return false;
   const normalized = pathname.length > 1 && pathname.endsWith("/") ? pathname.slice(0, -1) : pathname;
+  if (normalized.startsWith("/companies/")) {
+    const domain = normalized.slice("/companies/".length);
+    return COMPANY_SEO_ENABLED && companySeoLookupSchema.safeParse({ version: 1, kind: "worldwide", domain }).success;
+  }
   return KNOWN_ROUTE_RE.test(normalized);
 }
 
@@ -199,7 +218,7 @@ const CSP_POLICY = [
  * bar; send no Referer at all from it, so the requests made before the app runs never carry the token.
  */
 export function referrerPolicyFor(pathname: string): string {
-  return pathname === "/reset-password" || pathname === "/reset-password/" ? "no-referrer" : "strict-origin-when-cross-origin";
+  return pathname === "/reset-password" || pathname === "/reset-password/" || pathname.startsWith("/request-share/") || pathname.startsWith("/proof/") ? "no-referrer" : "strict-origin-when-cross-origin";
 }
 
 /**
@@ -270,6 +289,10 @@ export const onRequest: PagesFunction = async context => {
   const contentType = headers.get("content-type") || "";
   const isHtml = contentType.includes("text/html");
   if (isHtml) headers.delete("Access-Control-Allow-Origin");
+  if (url.pathname.startsWith("/companies/") && !isKnownRoute(url.pathname)) headers.set("X-Robots-Tag", "noindex, follow");
+  if (url.pathname.startsWith("/request-share/")) headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
+  // REFERRAL-proof-link (D-556, D-569): the public proof token page is never indexed or cached.
+  if (url.pathname.startsWith("/proof/")) { headers.set("X-Robots-Tag", "noindex, nofollow, noarchive"); headers.set("Cache-Control", "private, no-store"); }
 
   // Only a successful HTML page for an unrouted path becomes a 404. Anything
   // already non-200 keeps its own status so real failures stay visible.

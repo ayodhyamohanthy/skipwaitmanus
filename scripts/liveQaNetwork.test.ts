@@ -7,6 +7,14 @@ const row = (refund = false) => ({ id: refund ? 2 : 1, kind: refund ? "withdrawa
 const workflowText = readFileSync(new URL("../.github/workflows/live-qa.yml", import.meta.url), "utf8");
 const proof = () => ({ noteBefore: "A synthetic demo note", noteOffline: "A synthetic demo note", offlineNotice: true, beforeIds: [10], offlineIds: [10], afterIds: [10, 91], offlineCreates: 0, requestId: 91, replayId: 91, entries: [row()], restored: true });
 
+describe("offline /ask job-link locator", () => {
+  it("targets the job link by its label, not the ambiguous input[type=url] that now also matches the LinkedIn contact field", () => {
+    const source = readFileSync(new URL("./live-qa-network.mjs", import.meta.url), "utf8");
+    expect(source).toContain("page.getByLabel(/^Job link/)");
+    expect(source).not.toContain("page.locator('input[type=\"url\"]')");
+  });
+});
+
 describe("slow-network budgets", () => {
   it("accepts the exact inclusive limits", () => {
     expect(evaluateBudget({ lcpMs: 4000, commitMs: 5000 })).toEqual([]);
@@ -92,7 +100,9 @@ describe("network workflow boundary", () => {
   it("has a separate scheduled and dispatchable job with evidence and bug filing", () => {
     const options = workflowText.match(/      mode:\n[\s\S]*?options: \[([^\]\n]+)\]/)?.[1].split(",").map(value => value.trim());
     expect(options).toContain("network");
-    const job = workflowText.slice(workflowText.indexOf("\n  network:"));
+    const start = workflowText.indexOf("\n  network:");
+    const nextJob = start < 0 ? -1 : workflowText.slice(start + 1).search(/\n  [A-Za-z0-9_-]+:\n/);
+    const job = start < 0 ? "" : workflowText.slice(start, nextJob < 0 ? undefined : start + 1 + nextJob);
     expect(job).toContain("github.event_name == 'schedule'");
     expect(job).toContain("inputs.mode == 'network'");
     expect(job).toContain("node scripts/live-qa-network.mjs");

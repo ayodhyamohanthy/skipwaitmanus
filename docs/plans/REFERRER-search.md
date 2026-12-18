@@ -52,7 +52,7 @@ Implementation targets: `shared/referrerSearch.ts`, its tests, source-switch doc
 
 ## RSEARCH-privacy-draft: exact owner-approval handoff
 
-**Draft only; not approved or live.** Official claim `da8badb82`,
+**Approved by the owner on Dec 16 2026 (D-526); not live until `RSEARCH-release`.** The sentence below is the approved wording, word for word. Official claim `da8badb82`,
 `GPT-6.1 Sol · 9369`, December 9, 2026, on main `3bda1dc6c`.
 Read D-345, D-434, D-460 and D-475–D-478/D-480, the current policy,
 `shared/referrerSearch.ts`, the processor sources below and the earlier contract
@@ -222,12 +222,20 @@ required CI and production application/checksum/schema/readiness remain unverifi
 3. `RSEARCH-api` (Tier 2): verified-referrer-only search with exclusions applied server-side, interest send/withdraw with limits, seeker list/accept/decline; acceptance calls the existing request creator under the seeker's idempotency key.
 4. `RSEARCH-seeker-ui` (Tier 2): opt-in toggle with plain consent text, exclusions, and an Interests list with the quote before Accept.
 5. `RSEARCH-referrer-ui` (Tier 2): Find candidates with filters, anonymous cards and Send interest, at 390, 320 and 1280.
-6. `RSEARCH-privacy-draft` (draft prepared, D-475): exact Privacy Policy sentence and processor/visibility check are above; `RSEARCH-privacy-text` (`owner`, D-434) records the owner's yes and applies the approved line to `TrustPrivacy.tsx` before release.
-7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone, the owner's Privacy text, required CI and a 24-hour Sentry watch.
+6. `RSEARCH-privacy-draft` (draft prepared, D-475): exact Privacy Policy sentence and processor/visibility check are above; `RSEARCH-privacy-text` (done, D-526) records the owner's Dec 16 yes on that exact sentence.
+7. `RSEARCH-release` (Tier 1): turns the switch on after signed-in seeker and referrer journeys on desktop and phone and required CI, and in the same pull request publishes the approved Privacy sentence word for word at its §05 placement in `TrustPrivacy.tsx`, pinned in `trustPrivacy.test.tsx`, with the `updated` date set (D-526). The 24-hour Sentry watch follows the flip.
 
 **Metrics:** weekly active seekers and referrers and their 4-week retention, referrers who verify after seeing a candidate count (supply), seekers who opt in (demand), interests sent, interest acceptance rate, and the referral rate of accepted interests compared with seeker-initiated requests.
 
 ## Status
+
+- RSEARCH-seeker-ui: done — 6c484c2b6 — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 5dca — 2026-12-18 — branch agent/queue/rsearch-seeker-ui: FindMeToggle mounted in goal settings PrivacySection behind REFERRER_SEARCH_ENABLED (off): off-by-default switch, approved snapshot preview, matching-only function and notice fields, company exclusions search, anonymous Interests list with exact quote, resume choice and optional note before Accept through the existing decision/creator contract, plus loading/error/empty/offline states; 6 UI tests, 88 focused/boundary tests, typecheck, token audit, migration lint, deploy triggers and build pass; full vitest 23,281 pass / 59 skipped with 3 macOS script flakes and 2 load flakes that pass alone; captures in design/goal-ui/captures/rsearch-seeker-ui/ at 390/320/1280; switch stays off until RSEARCH-release.
+- RSEARCH-referrer-ui: built — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch `agent/queue/rsearch-referrer-ui` — `client/src/pages/goal/referrer/FindCandidates.tsx` + `findCandidates.test.tsx`: renders nothing while `REFERRER_SEARCH_ENABLED` is off; shows the company aggregate count (3+ exact, few, none), job-fact filters (role, function, level, years, skills, location/remote, max notice) sent as the API query, anonymous cards (role, level, years, skills, location, openTo, pitch; no name/photo/email/employer/resume), Send interest with a job link and one-line note (idempotency key, server messages for quota/pair/declined/job errors), sent-interests list with Withdraw and accepted-request link, and loading/empty/error/offline/signed-out states. Captures at 390/320/1280 and the mount on referrer home/verify remain with the release row; switch stays off.
+RSEARCH-api: done — 5111bcf9f — DeepSeek V4.1 Flash · e03e — 2026-12-17 — branch agent/queue/rsearch-api: salvaged ZCode · 674a's uncommitted service/routes/tests/models; wired `registerReferrerSearchRoutes` in server entry (work-email session + D-141/D-443 agent bearer under the agent portal gate), registered `referrer-search-weekly-note` and `referrer-search-expiry` in the scheduled registry, five Drizzle tables added; focused suites 129/129 + build/typecheck/static gates pass; full local suite green except three macOS-only process tests (branchHygiene/syncClone/syncTidy). Landing held while live release is red (D-212); REFERRER_SEARCH_ENABLED stays false.
+
+PRIVACY-azure-processor: Claude Code (cloud session) — 2026-12-16 — D-527: the owner approved the processor clause from the review above; it is added after the Cloudflare clause in `/privacy` §05, `updated` 16 Dec 2026, pinned in `trustPrivacy.test.tsx`. Live text follows the web deploy.
+
+RSEARCH-privacy-text: done — Claude Code (cloud session) — 2026-12-16 — D-526 records the owner's approval of the exact sentence above. Publication moves to `RSEARCH-release` (same pull request as the switch flip). The separate Azure processor clause was not approved and remains an owner question.
 
 RSEARCH-migration: done — DeepSeek V4.1 Flash · 034d — 2026-12-16 — 0153; merged main and resolved DECISION-REVIEW conflict; SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`; local typecheck, build, migration lint, migration/registry tests (98 + 31), shared contracts 38/38 bank; production application/checksum/readiness remain unverified; switch off.
 

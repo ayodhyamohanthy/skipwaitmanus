@@ -28,8 +28,12 @@ import { buildReferralPacket, REFERRAL_PACKET_ENABLED } from "@shared/referralPa
 import { ReferralPacket } from "@/components/referrer/ReferralPacket";
 import { VOUCH_CHOICE_REQUIRED, VouchChoice } from "@/components/referrer/VouchChoice";
 import { VOUCH_QUESTION, vouchLabel, type VouchBasis } from "@shared/referralVouch";
+import { PreAcceptQuestionPanel } from "@/components/requests/PreAcceptQuestionPanel";
+import { OutcomePanel } from "@/components/outcomes/OutcomePanel";
+import { AtsProofBadge } from "@/components/requests/AtsProofBadge";
 import { CareersPageLink } from "@/pages/explore/CareersPageLink";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
+import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
 
 export const GOAL_PAGE = { goalLine: "Would you refer this person?" } as const;
 
@@ -213,6 +217,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           ) : null}
         </p>
         <div className="mt-6"><GoalStatus status={status.status} label={status.label} className="text-g-label" /></div>
+        <AtsProofBadge requestId={request.id} viewer="referrer" reported={accepted && ["intro_made", "interview", "offer", "closed"].includes(request.status)} />
 
         <div className="relative mt-4">
           <GoalNextStep reason={reason}>
@@ -220,7 +225,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
               <p className="mt-2 text-g-meta text-g-ink-2">{VOUCH_QUESTION} <span className="text-g-ink">{vouchLabel(request.vouchBasis)}</span> · only you see this answer.</p>
             ) : null}
             {packet ? <>
-              <ReferralPacket key={request.id} packet={packet} />
+              <ReferralPacket key={request.id} packet={packet} canMessage={props.canMessage} />
               <CareersPageLink company={{ name: company, domain: request.companyDomain }} className="mt-1" />
             </> : null}
             {passed || steppedBack || colleagueHolds || (!deciding && (stage === "Declined" || stage === "Expired" || stage === "Withdrawn")) ? (
@@ -232,6 +237,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                 <GoalButton variant="ghost" size="sm" aria-haspopup="dialog" aria-expanded={confirm === "pass"} disabledReason={offline} onClick={() => open("pass")}>Pass privately</GoalButton>
               </div>
             ) : null}
+            {/* CLARIFY-ui (D-475): one anonymous question before deciding, behind the off switch. */}
+            {deciding ? <PreAcceptQuestionPanel requestId={request.id} viewer="referrer" /> : null}
             {!passed && !steppedBack && stage === "Accepted" ? (
               <div className="mt-3 flex flex-wrap items-center gap-2">
                 <GoalButton variant="primary" size="sm" disabledReason={offline} onClick={() => open("referred")}>Mark as referred</GoalButton>
@@ -258,8 +265,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
             {confirm === "referred" ? (
               <div className="mt-4" role="group" aria-label="Mark as referred">
                 <p className="text-g-label text-g-ink">Mark as referred</p>
-                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Tell the seeker you submitted this through your company’s process. Optional: add your portal’s reference so the seeker can mention it.</p>
-                <label htmlFor="referrer-reference-id" className="mt-3 block text-g-label text-g-ink">Reference ID (optional)</label>
+                <p className="mt-1 text-pretty text-g-meta text-g-ink-2">Tell the seeker you submitted this through your company’s process. Optional: add your portal’s referral confirmation or reference ID so the seeker can mention it.</p>
+                <label htmlFor="referrer-reference-id" className="mt-3 block text-g-label text-g-ink">Reference ID or referral confirmation (optional)</label>
                 <GoalTextInput id="referrer-reference-id" className="mt-2" value={reference} maxLength={40} onChange={event => setReference(event.target.value)} placeholder="e.g. TC-4410" autoComplete="off" />
                 <div className="mt-3 flex items-center gap-2">
                   <GoalButton variant="ghost" flush size="sm" onClick={close}>Cancel</GoalButton>
@@ -339,6 +346,8 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
           ) : null}
         </div>
 
+        {accepted ? <OutcomePanel key={request.id} requestId={request.id} viewer="referrer" companyName={company} /> : null}
+
         <section aria-label="The referral request" className="mt-6 border-t border-g-hairline pt-4">
           <h2 className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">Referral request</h2>
           <p className="mt-3 text-g-meta font-semibold text-g-ink-2">{asker}</p>
@@ -369,6 +378,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <li key={message.id} className="border-b border-g-hairline py-3">
                     <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : asker}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
                     <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                    {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                   </li>
                 );
               })}
@@ -387,6 +397,7 @@ export function ReferrerConversation(props: ReferrerConversationProps) {
                   <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…" disabledReason={offline}>Send</GoalButton>
                 </div>
                 {props.messageError ? <p role="alert" className="mt-2 text-g-meta font-semibold text-g-ink">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
               </form>
             ) : null}
           </section>

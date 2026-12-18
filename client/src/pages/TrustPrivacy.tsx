@@ -12,7 +12,7 @@ export default function TrustPrivacy() {
     eyebrow="PRIVACY POLICY"
     title="Privacy"
     intro="A private handoff, not a public marketplace. skipwait.me is designed to help one Job Seeker and the right verified employee move a referral forward with the least necessary exposure. We do not publish resumes, Referrer identities, or private request conversations."
-    updated="9 Dec 2026"
+    updated="16 Dec 2026"
     summary={[
       "Resumes and identities stay private until a referrer accepts your request.",
       "Requests reach only verified employees of the company behind the role.",
@@ -42,6 +42,7 @@ export default function TrustPrivacy() {
 
     <PolicySection number="03" title="Conversation opens after acceptance">
       <p>Job Seekers and Referrers can message only after the Referrer accepts that specific request. On acceptance, the Job Seeker and the Referrer see each other's names, and the Referrer receives the resume. Before acceptance, neither is shown.</p>
+      <p>{"To help keep money out of SkipWait, chat messages (in an accepted referral conversation and direct messages) are checked automatically for a request for payment, for example asking for an amount of money, sharing a UPI or PayPal payment handle or link, or asking for bank details. The check is rule-based, uses no AI, sends nothing to another company, and never blocks a message or applies a penalty. When a message you receive matches, you see “SkipWait referrers never ask for money” with a one-tap Report option; when a message you are writing matches, your browser shows a reminder before you send it. When a sent message matches, we record in our internal activity log that it happened, with the sender's account, the conversation and the message length but not the message text; admin flow health shows only a count."}</p>
     </PolicySection>
 
     <PolicySection number="04" title="Hosted payment checkout">
@@ -52,7 +53,7 @@ export default function TrustPrivacy() {
       <p>Account details (name, email), referral content you submit (job links, notes, resumes), and transaction records (provider references, amounts, timestamps). Referrers additionally verify a company email address by one-time code.</p>
       <p>Your language choice and, when you sign up, your browser's main language (for example Telugu), used only to decide which languages to offer and to count sign-ups by language.</p>
       <p>{NEAR_ME_PRIVACY_SENTENCE}</p>
-      <p>Service providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.</p>
+      <p>Service providers process information to run skipwait.me: WorkOS runs sign-in (account details and sign-in sessions); ZeptoMail delivers verification and notification emails (your address and message content); Sentry records errors (technical failure details, with redaction for sensitive fields and single-use links); Cloudflare hosts and delivers the site (connection and request information); Microsoft Azure stores account and referral data in our database; Wikipedia and Wikidata (run by the Wikimedia Foundation) look up company names typed into company search (the search text is sent from our server; we do not add your name, email or account details); Microsoft (Azure OpenAI) writes the suggestions our AI helpers offer, such as a draft note or a fit summary (the text you give that helper, for example a role, your note or parts of your résumé; Microsoft does not use it to train its models and may keep it for up to 30 days only to detect abuse); and Chargebee with Razorpay and PayPal handle payments as section 06 describes.</p>
       <p>When configured, Microsoft Clarity records page interactions and session replay to help us understand use and diagnose problems. It can receive an internal account identifier rather than your email address. Your analytics cookie choice controls analytics storage as described below.</p>
     </PolicySection>
 

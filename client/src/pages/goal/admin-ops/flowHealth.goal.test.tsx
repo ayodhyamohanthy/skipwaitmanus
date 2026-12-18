@@ -128,6 +128,32 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(screen.getAllByText("₹2290")).toHaveLength(2);
   });
 
+  // A11Y-admin-ops-scroll-region: at 390 the 520 px tables scroll sideways, so keyboard and
+  // screen-reader users need to reach each scroll wrapper and hear which table it is
+  // (axe scrollable-region-focusable).
+  it("makes every table scroll wrapper keyboard-reachable and named", async () => {
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    const labels = [
+      "Baseline by UTC week",
+      "Verified coverage by company",
+      "Waiting demand by company",
+      "Credit-pack payments by provider",
+      "Company coverage gaps",
+    ];
+    for (const name of labels) {
+      const region = screen.getByRole("region", { name });
+      expect(region.tagName).toBe("DIV");
+      expect(region.getAttribute("tabindex")).toBe("0");
+      expect(region.getAttribute("data-testid")).toBe("ops-table-scroll");
+      expect(region.className).toContain("overflow-x-auto");
+      expect(region.className).toContain("focus-visible:shadow-g-focus");
+      const table = within(region).getByRole("table", { name });
+      expect(table.getAttribute("aria-label")).toBe(name);
+    }
+  });
+
   it("states coverage pressure as dot + text, and refunds the same way", async () => {
     stub();
     const { container } = renderPage(<GoalAdminFlowHealth />);
@@ -211,6 +237,24 @@ describe("goal /admin/flow-health (D-048-p3-admin-ops)", () => {
     expect(authState.openSignIn).toHaveBeenCalledTimes(1);
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  it("shows the sign-in code step counts when the server measured them, and hides the panel when absent", async () => {
+    stub({ health: reply({ health: { ...HEALTH, signInCodes: { windowDays: 30, sent: 20, resent: 3, verified: 9, peopleSent: 14, peopleFinished: 8, completionPct: 57 } }, baseline: BASELINE }) });
+    renderPage(<GoalAdminFlowHealth />);
+    const panel = await screen.findByRole("heading", { level: 2, name: "Sign-in code step" });
+    expect(panel).toBeTruthy();
+    const section = within(panel.closest("section") as HTMLElement);
+    expect(section.getByText("20")).toBeTruthy();
+    expect(section.getByText("3")).toBeTruthy();
+    expect(section.getByText("9")).toBeTruthy();
+    expect(section.getByText("57%")).toBeTruthy();
+    expect(section.getByText("8 of 14 people who were sent a code.")).toBeTruthy();
+    cleanup();
+    stub();
+    renderPage(<GoalAdminFlowHealth />);
+    await screen.findByText("Requests created");
+    expect(screen.queryByRole("heading", { name: "Sign-in code step" })).toBeNull();
+  });
 });
 
 describe("independent search reach report", () => {
@@ -239,6 +283,8 @@ describe("independent search reach report", () => {
     expect(screen.getByText("25%")).toBeTruthy();
     expect(screen.getByRole("alert").textContent).toMatch(/Other report unavailable/);
     expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    const invitations = screen.getByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getAllByText("Unavailable")).toHaveLength(2);
     fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
     await waitFor(() => expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(2));
     fireEvent.click(screen.getByRole("button", { name: "Try again" }));
@@ -257,6 +303,42 @@ describe("independent search reach report", () => {
     await act(async () => pending.resolve(reply(reachReport)));
     await screen.findByText("1 / 4");
     expect(within(nextStep()).getByRole("button", { name: "Re-check the flow" }).getAttribute("aria-busy")).not.toBe("true");
+  });
+
+  it("shows both weekly invitation counts with their coverage and refreshes them with the same re-check", async () => {
+    reachSwitch.enabled = true;
+    let referrers = 2;
+    const fetchMock = vi.fn(async (url: string) => {
+      if (url.includes("/reach?")) return reply({
+        ...reachReport,
+        invitationArrivals: {
+          weekStart: reachReport.weekStart, weekEndExclusive: reachReport.weekEndExclusive, state: "partial",
+          channels: [
+            { channel: "company_coverage_invite", covered: true, coveredFrom: start.toISOString() },
+            { channel: "personal_referral_invite", covered: false, coveredFrom: null },
+          ],
+          verifiedReferrersArrivedThroughInvite: referrers, seekersArrivedThroughInvite: null,
+        },
+      });
+      return reply(url.includes("flow-health") ? { health: HEALTH, baseline: BASELINE } : { revenue: REVENUE });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const { container } = renderPage(<GoalAdminFlowHealth />);
+    const invitations = await screen.findByRole("region", { name: "Weekly invitation arrivals" });
+    expect(within(invitations).getByText("Verified referrers arrived through an invite")).toBeTruthy();
+    expect(within(invitations).getByText("2")).toBeTruthy();
+    expect(within(invitations).getByText("Seekers arrived through an invite")).toBeTruthy();
+    expect(within(invitations).getByText("Unavailable")).toBeTruthy();
+    expect(within(invitations).queryByText("0")).toBeNull();
+    expect(within(invitations).getByText(/Partial coverage/)).toBeTruthy();
+    expect(invitations.textContent).toMatch(/Company coverage invite: covered since /);
+    expect(invitations.textContent).toMatch(/Personal referral invite: not covered/);
+    expect(container.querySelectorAll("[data-g-primary]")).toHaveLength(1);
+    referrers = 5;
+    fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
+    await waitFor(() => expect(within(invitations).getByText("5")).toBeTruthy());
+    expect(fetchMock.mock.calls.filter(([url]) => url.includes("/reach?"))).toHaveLength(2);
+    expect(screen.getByText("1 / 4")).toBeTruthy();
   });
 });
 
@@ -285,6 +367,7 @@ describe("goal /admin/flow-health first answers after delivery (D-438, switch of
     renderPage(<GoalAdminFlowHealth />);
     await screen.findByText("Requests created");
     expect(screen.queryByRole("heading", { name: TITLE })).toBeNull();
+    expect(screen.queryByRole("region", { name: "Weekly invitation arrivals" })).toBeNull();
     fireEvent.click(within(nextStep()).getByRole("button", { name: "Re-check the flow" }));
     await waitFor(() => expect(calls(fetchMock, "flow-health").length).toBe(2));
     expect(calls(fetchMock, "company-response-time")).toHaveLength(0);

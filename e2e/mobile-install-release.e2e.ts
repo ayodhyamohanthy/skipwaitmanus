@@ -9,7 +9,7 @@ import { fileURLToPath } from "node:url";
 import type { BrowserContext, Locator, Page } from "playwright/test";
 import { z } from "zod";
 import { adminCompanyListResponseSchema, adminCompanyResponseSchema } from "../shared/companies";
-import { devSignIn, expect, expectCreated, REASONS, sendAsk, test } from "./fixtures";
+import { devSignIn, dismissBothRolesPromptIfShown, expect, expectCreated, REASONS, resumePdfBuffer, sendAsk, test } from "./fixtures";
 import { capture } from "./mobileV2Capture";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
@@ -53,6 +53,8 @@ async function isolate(context: BrowserContext) {
   await context.route("**/*", async route => {
     const url = new URL(route.request().url());
     if (url.origin !== ORIGIN) return route.abort("blockedbyclient");
+    // D-510/D-538 arrival prompt: this POST only issues a local One Tap nonce and cookie; it contacts no provider and signs nobody in (/one-tap/verify stays refused).
+    if (route.request().method() === "POST" && url.pathname === "/api/auth/one-tap/ceremony") return route.continue();
     // Never contact an email provider or payment endpoint accidentally.
     if (route.request().method() !== "GET" && /^\/api\/(?:auth\/|chargebee\/|payments?\/)/.test(url.pathname) && url.pathname !== "/api/auth/passkey/login/options") {
       throw new Error(`Unexpected provider mutation: ${url.pathname}`);
@@ -139,12 +141,14 @@ async function sendRequestFromFind(context: BrowserContext, page: Page, marker: 
   await drawer.getByPlaceholder(/One result/).fill(`${marker}: Built an accessible onboarding flow used by forty teams.`);
   await drawer.getByPlaceholder(/Another result/).fill(REASONS[1]);
   await drawer.getByPlaceholder(/A third reason/).fill(REASONS[2]);
-  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4\n% skipwait e2e resume\n%%EOF\n") });
+  await drawer.locator('input[type="file"]').setInputFiles({ name: `${marker}-resume.pdf`, mimeType: "application/pdf", buffer: resumePdfBuffer() });
   const response = page.waitForResponse(result => result.request().method() === "POST" && new URL(result.url()).pathname === "/api/company-referrals");
   const { status } = await sendAsk(page);
   expectCreated(status);
   const requestId = z.object({ requestId: z.number().int().positive() }).parse(await (await response).json()).requestId;
   await expect(drawer.getByText(`Referral request sent to ${companyName}.`, { exact: true })).toBeVisible();
+  // The released first-request sheet sits above the drawer; dismiss it before closing.
+  await dismissBothRolesPromptIfShown(page);
   // The request drawer is still open, so the offer waits behind it.
   await settled(page);
   await expect(installSheet(page)).toHaveCount(0);

@@ -31,17 +31,18 @@ const iso = (ms: number) => new Date(ms).toISOString();
 // Server contract: rows and the access check carry the company directory's name and initials.
 const ask = (id: number, createdMs: number, extra: Record<string, unknown> = {}) => ({ id, companyDomain: "wipro.com", companyName: "Wipro", companyInitials: "W", status: "pending", savedAt: null, createdAt: iso(createdMs), updatedAt: iso(createdMs), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1, ...extra });
 
-type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; completed?: unknown[]; wall?: unknown };
+type HomeStub = { verified?: boolean; capacity?: number; paused?: boolean; verifiedAt?: string; reviewed?: number; replied?: number | null; fresh?: unknown[]; completed?: unknown[]; wall?: unknown; serverHome?: { total: number; allocated: number; usedThisMonth: number; left: number; state: string } | "down"; impactDown?: boolean; thankYousDown?: boolean };
 function stubHome(options: HomeStub = {}) {
   const now = Date.now();
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
-    if (path.endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
-    if (path.endsWith("/referrer/thank-yous")) return ok(options.wall ?? { thankYous: [], total: 0 });
+    if (path.endsWith("/referrer/home")) return options.serverHome === "down" ? fail(500, { error: "down" }) : ok({ home: { capacity: { total: options.serverHome?.total ?? 3, allocated: options.serverHome?.allocated ?? 0, usedThisMonth: options.serverHome?.usedThisMonth ?? 0, left: options.serverHome?.left ?? 3 }, routing: { state: options.serverHome?.state ?? "active" }, waiting: 0, expiringSoon: 0 } });
+    if (path.split("?")[0].endsWith("/access")) return ok(options.verified === false ? { verifiedCompanyAccess: false, workEmailDomain: null, companyName: null, companyInitials: null } : { verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.endsWith("/referrer/thank-yous")) return options.thankYousDown ? fail(500, { error: "We could not load your thank-yous" }) : ok(options.wall ?? { thankYous: [], total: 0 });
     if (path.endsWith("/referrer-preferences") && init?.method === "PUT") return ok({ preferences: { referralCapacity: options.capacity ?? 3, paused: JSON.parse(String(init.body)).paused } });
     if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: options.capacity ?? 3, preferAreas: ["Design"], referrerVisibility: "anon", notifyNewAsk: true, paused: options.paused ?? false } });
     if (path.endsWith("/profile/me")) return ok({ profile: { workEmailVerifiedAt: options.verifiedAt ?? iso(now - 20 * DAY), referralCapacity: options.capacity ?? 3 } });
-    if (path.endsWith("/referrer-impact/me")) return ok({ summary: { reviewed: options.reviewed ?? 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: options.replied ?? null } });
+    if (path.endsWith("/referrer-impact/me")) return options.impactDown ? fail(500, { error: "down" }) : ok({ summary: { reviewed: options.reviewed ?? 2, approved: 1, introductions: 1, interviews: 0, offers: 0, repliedWithin3DaysPct: options.replied ?? null } });
     if (path.includes("scope=new")) return ok({ requests: options.fresh ?? [ask(31, now - 2 * DAY), ask(32, now - 2 * DAY)] });
     if (path.includes("scope=completed")) return ok({ requests: options.completed ?? [] });
     return ok({});
@@ -81,12 +82,13 @@ describe("ReferrerHome", () => {
     ]);
   });
 
-  it("flags at-capacity from real review load and links to open referrals", async () => {
-    stubHome({ capacity: 1, completed: [{ id: 40, companyDomain: "wipro.com", status: "approved", isClaimedByYou: true, unreadMessageCount: 0, createdAt: "2026-09-01T08:00:00Z" }] });
+  it("says the capacity is full and links to settings, never to an empty queue, when all slots are allocated", async () => {
+    stubHome({ fresh: [], serverHome: { total: 1, allocated: 1, usedThisMonth: 0, left: 0, state: "at_capacity" } });
     renderWithQuery(<ReferrerHome />);
-    expect(await screen.findByText("You have reached your referral capacity.")).toBeTruthy();
-    expect(screen.getByRole("link", { name: "Review open referrals" }).getAttribute("href")).toBe("/queue");
-    expect(screen.getByRole("progressbar", { name: "0 of 1 monthly referral capacity remaining" }).getAttribute("aria-valuenow")).toBe("0");
+    expect(await screen.findByText("Your referral capacity is full.")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "Review referral settings" }).getAttribute("href")).toBe("/referrer-setup");
+    expect(screen.queryByRole("link", { name: "Review open referrals" })).toBeNull();
+    expect(screen.getByRole("progressbar", { name: "0 of 1 referral capacity remaining" }).getAttribute("aria-valuenow")).toBe("0");
   });
 
   it("counts only referrals expiring within a day and labels both real deadlines", async () => {
@@ -125,20 +127,13 @@ describe("ReferrerHome", () => {
     expect(screen.queryByText(/Asha|Rahul|example/i)).toBeNull();
   });
 
-  it("shows no thank-you count when the wall did not load", async () => {
-    stubHome({ fresh: [] });
-    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      const path = String(url);
-      if (path.endsWith("/referrer/thank-yous")) return fail(500, { error: "We could not load your thank-yous" });
-      if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
-      if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, preferAreas: [], referrerVisibility: "anon", notifyNewAsk: true, paused: false } });
-      if (path.includes("scope=new") || path.includes("scope=completed")) return ok({ requests: [] });
-      return fail(404, {});
-    }));
+  it("shows no thank-you count and an error instead of zero when the wall did not load", async () => {
+    stubHome({ fresh: [], thankYousDown: true });
     renderWithQuery(<ReferrerHome />);
     const record = await screen.findByRole("region", { name: "Your private referral record" });
     expect(within(record).getByText("Thank-yous").nextElementSibling?.textContent).toBe("—");
-    expect(screen.getByText("Notes from people you help will appear here. Only you can see them.")).toBeTruthy();
+    expect(await screen.findByText("We could not load your thank-you notes.")).toBeTruthy();
+    expect(screen.queryByText("Notes from people you help will appear here. Only you can see them.")).toBeNull();
   });
 
   it("shows an honest first-referral empty state for a brand-new referrer", async () => {
@@ -185,7 +180,7 @@ describe("ReferrerHome", () => {
   it("keeps the paused state and says so when the pause change fails", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (String(url).endsWith("/referrer-preferences") && init?.method === "PUT") return fail(500, { error: "We could not save your referrer settings" });
-      if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (String(url).split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (String(url).endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: true } });
       return ok({ requests: [], summary: { reviewed: 1, approved: 0, introductions: 0, interviews: 0, offers: 0 } });
     }));
@@ -198,7 +193,7 @@ describe("ReferrerHome", () => {
   it("shows a retryable error instead of the verify gate when loading fails", async () => {
     let failing = true;
     vi.stubGlobal("fetch", vi.fn(async (url: string) => {
-      if (String(url).endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (String(url).split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (String(url).includes("/inbox") && failing) throw new TypeError("Failed to fetch");
       if (String(url).endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3 } });
       return ok({ requests: [] });
@@ -211,18 +206,18 @@ describe("ReferrerHome", () => {
     expect(await screen.findByText("Referral requests waiting")).toBeTruthy();
   });
 
-  it("asks signed-out visitors to sign in without calling referrer APIs", () => {
+  it("asks signed-out visitors to sign in without calling referrer APIs; only the public passkey availability probe runs", () => {
     authState.isSignedIn = false;
-    const fetchMock = vi.fn();
+    const fetchMock = vi.fn(async (..._args: unknown[]) => ({ ok: true, status: 200, json: async () => ({ enabled: false }) }));
     vi.stubGlobal("fetch", fetchMock);
     renderWithQuery(<ReferrerHome />);
     expect(screen.getByRole("link", { name: "Sign in with work email" }).getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Freferrer-home");
-    expect(fetchMock).not.toHaveBeenCalled();
+    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/auth/passkey/referrer/availability"]);
   });
 });
 
 describe("referrer home derivation", () => {
-  it("counts only pending asks and active claimed load", () => {
+  it("counts only pending asks and keeps capacity unknown without the server read model", () => {
     const now = Date.parse("2026-10-08T04:30:00Z");
     const data: ReferrerHomeData = {
       access: { verified: true, domain: "wipro.com", companyName: "Wipro", companyInitials: "W" },
@@ -236,7 +231,7 @@ describe("referrer home derivation", () => {
     const view = deriveReferrerHome(data, now);
     expect(view.waiting.map(row => row.id)).toEqual([1]);
     expect(view.expiringSoon).toBe(1);
-    expect([view.used, view.left, view.atCapacity]).toEqual([1, 2, false]);
+    expect([view.capacity, view.used, view.left, view.atCapacity]).toEqual([null, null, null, false]);
     expect(view.company).toEqual({ name: "Wipro", mark: "W" });
     expect(view.reverifyDue).toBe(false);
   });

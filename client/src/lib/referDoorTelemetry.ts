@@ -13,9 +13,9 @@
  * helpers add no transport of their own, so the consent gate and the
  * sensitive-path guard stay the only gates.
  *
- * Not built here: "a work-email sign-in finished" is known on the code-entry
- * screen, whose files belong to `REFER-fears-signin` (D-511); a finish counter
- * lands there rather than reading a completion this page cannot see.
+ * A work-email sign-in finished is known only after the verify call accepts
+ * the code (REFER-fears-signin, D-511): the finish counter lives beside this
+ * one and fires once per successful verify, never on send, selection or error.
  */
 import { trackClarityEvent } from "./clarity";
 import type { ReferDoorAnswer } from "@shared/referDoorContent";
@@ -26,6 +26,7 @@ export const REFER_DOOR_EVENTS = {
   answerUnsure: "refer_door_answer_unsure",
   answerNo: "refer_door_answer_no",
   signInStart: "refer_door_signin_start",
+  signInFinish: "refer_door_signin_finish",
 } as const;
 
 const ANSWER_EVENT: Record<ReferDoorAnswer, string> = {
@@ -42,4 +43,9 @@ export function recordReferDoorAnswer(answer: ReferDoorAnswer): void {
 /** A person pressed the work-email commit on /refer. Not a sign-in, and not a success. */
 export function recordReferDoorSignInStart(): void {
   trackClarityEvent(REFER_DOOR_EVENTS.signInStart);
+}
+
+/** A work-email sign-in finished: only after the verify call accepted the code. No identity, no attributes. */
+export function recordReferDoorSignInFinish(): void {
+  trackClarityEvent(REFER_DOOR_EVENTS.signInFinish);
 }

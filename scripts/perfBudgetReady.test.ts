@@ -15,7 +15,7 @@ const content: Record<PerfRouteId, string> = {
   home: renderToStaticMarkup(createElement(GoalMobileLanding)),
   explore: '<main data-skipwait-screen="find-a-referral"><p data-testid="goal-directory-summary">1 company</p><ul aria-label="Companies"><li data-testid="goal-company-acme">Acme</li></ul></main>',
   requests: '<main data-skipwait-screen="my-requests"><section aria-labelledby="requests-next-step"><button data-g-primary="true">Explore</button></section></main>',
-  "referrer-home": '<main data-skipwait-screen="referrer-home"><div role="progressbar" aria-label="3 of 3 monthly referral capacity remaining"></div><section aria-labelledby="referrer-requests-heading"><h2 id="referrer-requests-heading">Requests waiting</h2></section></main>',
+  "referrer-home": '<main data-skipwait-screen="referrer-home"><div role="progressbar" aria-label="3 of 3 referral capacity remaining"></div><section aria-labelledby="referrer-requests-heading"><h2 id="referrer-requests-heading">Requests waiting</h2></section></main>',
   queue: `<main><section aria-labelledby="queue-h">${row}</section></main>`,
   inbox: `<main data-skipwait-screen="inbox">${row}</main>`,
 };

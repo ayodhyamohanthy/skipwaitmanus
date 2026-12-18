@@ -8,7 +8,7 @@ import { demandLine, toPublicDemand } from "./companyDemand";
 import { LANDING_REFERRAL_COST, REFERRER_MONEY_SENTENCE } from "./moneyCopy";
 import { noReferrerYetExplainer, referrerPresenceLabel } from "./referrerPresenceCopy";
 import { referrerSignInHref } from "../client/src/lib/referrerSignIn";
-import { renderCompanySeoHtml } from "./companySeoHtml";
+import { renderCompanySeoHeadHtml, renderCompanySeoHtml } from "./companySeoHtml";
 
 const NOW = Date.parse("2026-12-06T12:00:00.000Z");
 const CHECKED = "2026-12-06T11:50:00.000Z";
@@ -48,7 +48,7 @@ describe("renderCompanySeoHtml", () => {
     expect(dom.querySelector('time[datetime="2026-12-05T09:00:00.000Z"]')?.textContent).toBe("2026-12-05");
     expect(dom.body.textContent).toContain("checked sources");
     expect(JSON.parse(rendered.bootstrapJson)).toEqual(input);
-    expect(COMPANY_SEO_ENABLED).toBe(false);
+    expect(COMPANY_SEO_ENABLED).toBe(true);
   });
 
   it("has one primary next step, the existing drawer link and one subordinate work-email invitation", () => {
@@ -214,5 +214,27 @@ describe("renderCompanySeoHtml", () => {
       { ...base, identity: { kind: "worldwide" as const, domain: "cedarworks.com" }, canonicalPath: "/companies/cedarworks.com", demand: toPublicDemand(3) },
     ];
     for (const invalid of invalidDocuments) expect(() => renderCompanySeoHtml(invalid, NOW)).toThrow();
+  });
+
+  it("renders one escaped head metadata set plus the non-executable bootstrap and JSON-LD", () => {
+    const hostile = 'Cedar </script><img src=x onerror="alert(1)"> & \'q\'';
+    const rendered = renderCompanySeoHtml(ready({ name: hostile }), NOW);
+    const head = renderCompanySeoHeadHtml(rendered);
+    const dom = parse(`<html><head>${head}</head><body></body></html>`);
+    expect(dom.querySelectorAll("title")).toHaveLength(1);
+    expect(dom.querySelector("title")?.textContent).toBe(rendered.metadata.title);
+    expect(dom.querySelectorAll('meta[name="description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="robots"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('link[rel="canonical"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:title"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[property="og:url"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="twitter:title"]')).toHaveLength(1);
+    expect(dom.querySelectorAll('meta[name="twitter:description"]')).toHaveLength(1);
+    expect(dom.querySelectorAll("img")).toHaveLength(0);
+    expect(JSON.parse(dom.querySelector("script#skipwait-company-seo-data")?.textContent ?? "")).toEqual(JSON.parse(rendered.bootstrapJson));
+    expect(dom.querySelector("script#skipwait-company-seo-data")?.getAttribute("type")).toBe("application/json");
+    expect(dom.querySelectorAll("script[data-skipwait-jsonld]")).toHaveLength(1);
+    expect(head).not.toContain("</script><img");
   });
 });

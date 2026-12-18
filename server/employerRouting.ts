@@ -1,4 +1,5 @@
 import { getDomain } from "tldts";
+import { forbiddenJobHostEmployerToken, isForbiddenJobLinkHost } from "../shared/jobLinkHosts";
 import { HOSTED_JOB_PLATFORMS as hostedJobPlatforms, reviewedEmployerFromTargetRoleUrl } from "../shared/referralUrl";
 import { jobCatalogProviderSchema, type JobCatalogProvider } from "../shared/jobCatalog";
 import { boardOf } from "./careersSiteDetect";
@@ -189,12 +190,18 @@ export function verifiedRedirectEmployerDomain(targetRoleUrl: string, canonicalU
   return domain && verifiedEmployerDomainFromCandidates(candidates, [domain]) === domain ? domain : undefined;
 }
 
+/** One normalized employer handle from a forbidden host's own link text; a fetch is never made (JOBS-url-any). */
+export function forbiddenHostEmployerCandidatesFromTargetUrl(targetRoleUrl: string) {
+  const token = forbiddenJobHostEmployerToken(targetRoleUrl);
+  const key = token ? normalizedEmployerKey(token) : "";
+  return key ? [key] : [];
+}
+
 export function publicEmployerPageUrls(targetRoleUrl: string) {
   try {
     const url = new URL(targetRoleUrl);
-    const host = normalizedHost(url.hostname);
-    const linkedInJobId = isHostOrSubdomain(host, "linkedin.com") ? url.pathname.match(/\/jobs\/view\/(\d+)/)?.[1] : undefined;
-    if (linkedInJobId) return [`https://www.linkedin.com/jobs-guest/jobs/api/jobPosting/${linkedInJobId}`];
+    // A host we may not read is never fetched to "check" (D-452 (4), JOBS-url-any).
+    if (isForbiddenJobLinkHost(normalizedHost(url.hostname))) return [];
     return [url.toString()];
   } catch {
     return [];

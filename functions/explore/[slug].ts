@@ -2,7 +2,7 @@
 // facts (name, blurb, whether verified employees have joined, open jobs, request link, JSON-LD) instead of
 // the home page's HTML, so search engines, AI assistants and agents can read it. The app still mounts over
 // it for people. Every failure falls back to exactly today's response; nothing here can break the page.
-import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, renderCompanyPage, type CompanyPageJob } from "../../shared/companyPageHtml";
+import { COMPANY_PAGE_SLUG, companyPageCompanySchema, companyPageJobsSchema, companyPageOpeningsSchema, renderCompanyPage, type CompanyPageJob, type CompanyPageOpening } from "../../shared/companyPageHtml";
 import { companyDetailResponseSchema } from "../../shared/companies";
 import { z } from "zod";
 
@@ -43,10 +43,11 @@ export const onRequest: PagesFunction<Env> = async context => {
   const apiOrigin = context.env.API ? DEFAULT_API_ORIGIN : context.env.API_ORIGIN || DEFAULT_API_ORIGIN;
   const base = `${apiOrigin}/api/companies/${encodeURIComponent(slug)}`;
 
-  const [shellResponse, companyRead, jobsRead] = await Promise.all([
+  const [shellResponse, companyRead, jobsRead, openingsRead] = await Promise.all([
     context.env.ASSETS.fetch(new URL(APP_SHELL_PATH, context.request.url)).catch(() => null),
     readJson(context.env.API, base),
     readJson(context.env.API, `${base}/jobs`),
+    readJson(context.env.API, `${base}/opportunities`),
   ]);
 
   // Never trust a non-success answer enough to change the page's status: on Dec 2 an unreachable API answered 404
@@ -68,12 +69,15 @@ export const onRequest: PagesFunction<Env> = async context => {
   }
   const jobsParsed = jobsRead?.status === 200 ? companyPageJobsSchema.safeParse(jobsRead.body) : null;
   const jobs: CompanyPageJob[] | null = jobsParsed?.success ? jobsParsed.data : null;
+  // RULES-ask (D-517): employee-posted roles and their rules, readable without JavaScript.
+  const openingsParsed = openingsRead?.status === 200 ? companyPageOpeningsSchema.safeParse(openingsRead.body) : null;
+  const openings: CompanyPageOpening[] | null = openingsParsed?.success ? openingsParsed.data : null;
 
   // Reuse only the existing public response, never request cookies or personalized data. Incomplete
   // details still produce the established readable HTML, but cannot become a client placeholder.
   const detail = companyDetailResponseSchema.safeParse(companyRead?.body);
   const snapshot = detail.success && detail.data.company.slug === slug ? detail.data : undefined;
-  const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot);
+  const html = renderCompanyPage(await shellResponse.text(), company.data.company, jobs, snapshot, openings);
   if (!html) {
     console.error(`[company-page] fell back for ${slug}: app shell is not the expected template`);
     return context.next();

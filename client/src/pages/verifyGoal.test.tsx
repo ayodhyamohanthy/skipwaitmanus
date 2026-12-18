@@ -137,8 +137,10 @@ describe("Goal /verify", () => {
     const link = await screen.findByRole("link", { name: /Sign in with work email/ });
     expect(link.getAttribute("href")).toBe("/sign-in?intent=referrer&returnTo=%2Fverify");
     assertGoalPage(container, GOAL_PAGE);
-    // The directory may load, but no verification call is made before sign-in.
-    expect(fetchMock.mock.calls.map(call => String(call[0]))).toEqual(["/api/companies"]);
+    // The directory and the public passkey availability probe may load, but no verification call is made before sign-in.
+    const urls = fetchMock.mock.calls.map(call => String(call[0]));
+    expect(urls.filter(url => url !== "/api/auth/passkey/referrer/availability")).toEqual(["/api/companies"]);
+    expect(urls).toContain("/api/auth/passkey/referrer/availability");
   });
 
   it("offers no personal email and no social provider on the referrer side", async () => {
@@ -274,6 +276,31 @@ describe("Goal /verify", () => {
     expect(screen.queryByRole("button", { name: /Resend code/ })).toBeNull();
     for (let second = 0; second < 31; second++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
     expect(screen.getByRole("button", { name: /Resend code/ })).toBeTruthy();
+  });
+
+  it("keeps the code and shows the sent-again line on resend, then the server's 429 words with plain seconds", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const calls = stubApi({ send: [ok({ sent: true }), ok({ sent: true }), reply(429, { error: "Too many code requests. Wait before trying again.", retryAfterSeconds: 120 })] });
+    renderVerify();
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    fireEvent.click(screen.getByRole("button", { name: /Continue/ }));
+    fireEvent.change(screen.getByLabelText(/Work email/), { target: { value: "name@wipro.com" } });
+    fireEvent.click(screen.getByRole("button", { name: /Send code/ }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    enterCode("123456");
+    for (let second = 0; second < 31; second++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    fireEvent.click(screen.getByRole("button", { name: /Resend code/ }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.getByRole("status").textContent).toBe("We sent a new email to name@wipro.com. Codes from earlier emails still work for 10 minutes.");
+    expect((screen.getByLabelText("Digit 1") as HTMLInputElement).value).toBe("1");
+    for (let second = 0; second < 31; second++) await act(async () => { await vi.advanceTimersByTimeAsync(1000); });
+    fireEvent.click(screen.getByRole("button", { name: /Resend code/ }));
+    await act(async () => { await vi.advanceTimersByTimeAsync(100); });
+    const alert = screen.getByRole("alert");
+    expect(alert.textContent).toContain("Too many code requests. Wait before trying again.");
+    expect(alert.textContent).toContain("Try again in 120 seconds.");
+    expect(screen.getByText(/Resend in 2:00/)).toBeTruthy();
+    expect(calls.filter(call => call.path === "/api/work-email/otp/send")).toHaveLength(3);
   });
 
   it("distributes a pasted six-digit code across every box", async () => {

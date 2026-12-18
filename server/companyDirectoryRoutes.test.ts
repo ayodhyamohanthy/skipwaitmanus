@@ -2,7 +2,9 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
+import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
+import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
 import { registerCompanyDirectoryRoutes, type CompanyDirectoryRouteDeps } from "./companyDirectoryRoutes";
 import { CompanyDirectoryUnavailableError } from "./companyDirectorySource";
 import { createReachSigner, createReachWitnessIssuer } from "./reachTelemetry";
@@ -440,5 +442,138 @@ describe("EXPLORE-clean-slugs retired company addresses", () => {
     });
     const response = await request(app).get(`/api/companies/${retired}`).expect(200);
     expect(response.body.company.slug).toBe("wipro");
+  });
+});
+
+
+describe("GET /api/companies/:slug/opportunities rules (D-517)", () => {
+  const post = {
+    id: 12, companyDomain: "wipro.com", kind: "hiring_now", roleTitle: "Backend Engineer",
+    targetRoleUrl: "https://careers.wipro.com/jobs/12", location: null, compensation: null,
+    walkInAt: null, walkInEndsAt: null, postedAt: "2026-12-15T10:00:00.000Z",
+    expiresAt: "2027-01-14T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+  const rules = [{ kind: "check" as const, text: "Meet every must-have in the job post" }];
+  const version = computeOpportunityRulesVersion(rules);
+
+  it("returns validated rules and version, never the raw askRules columns", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: version }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRulesVersion");
+  });
+
+  it("fails closed when a stored rules version does not match its rules", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [{ ...post, askRules: rules, askRulesVersion: "0000000000000000" }],
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(500);
+  });
+
+  it("reads a post's stored rules by id for the public company JSON", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async ids => (ids.includes(12) ? { 12: { rules, rulesVersion: version } } : {}),
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toMatchObject({ id: 12, rules, rulesVersion: version });
+    expect(response.body.opportunities[0]).not.toHaveProperty("askRules");
+  });
+
+  it("keeps the openings list when the rules read fails", async () => {
+    const { app } = appWith({
+      getCompanyDirectoryEntry: async () => wipro,
+      listCompanyOpportunities: async () => [post],
+      listOpportunityAskRules: async () => { throw new Error("rules read failed"); },
+    });
+    const response = await request(app).get("/api/companies/wipro/opportunities");
+    expect(response.status).toBe(200);
+    expect(response.body.opportunities[0]).toEqual(post);
+  });
+});
+
+describe("D-536 unlisted-domain opening company pages", () => {
+  const reviewerPost = {
+    id: 501, companyDomain: "reviewer.skipwait.me", kind: "walk_in", roleTitle: "QA Walk-in Role",
+    targetRoleUrl: null, location: "Pune", compensation: null,
+    walkInAt: "2026-12-17T09:00:00.000Z", walkInEndsAt: "2026-12-17T13:00:00.000Z",
+    postedAt: "2026-12-16T10:00:00.000Z", expiresAt: "2027-01-15T10:00:00.000Z", poster: { kind: "anonymous" },
+  };
+
+  it("serves the live opening and minimal factual company for an unlisted verified domain", async () => {
+    const { app } = appWith({
+      listCompanyDirectory: async () => ({ companies: [wipro] }),
+      getCompanyDirectoryEntry: async () => undefined,
+      listUnlistedOpeningPosts: async () => [reviewerPost],
+      getDomainReferrerPresence: async domain => (domain === "reviewer.skipwait.me" ? "present" : "none"),
+    });
+    const list = await request(app).get("/api/companies/reviewer/opportunities");
+    expect(list.status).toBe(200);
+    expect(list.headers["cache-control"]).toBe("public, max-age=60");
+    expect(companyOpportunitiesResponseSchema.parse(list.body)).toEqual({ opportunities: [reviewerPost] });
+    expect(JSON.stringify(list.body)).not.toMatch(/ownerId|ownerEmail|workEmail/i);
+
+    const detail = await request(app).get("/api/companies/reviewer");
+    expect(detail.status).toBe(200);
+    expect(detail.headers["cache-control"]).toBe("public, max-age=60");
+    expect(companyDetailResponseSchema.parse(detail.body).company).toEqual({
+      slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+      industry: "", location: "", functions: [], blurb: "",
+      domains: ["reviewer.skipwait.me"], referrerPresence: "present",
+    });
+    expect(JSON.stringify(detail.body)).not.toMatch(/ownerId|ownerEmail|workEmail/i);
+  });
+
+  it("a listed company slug always wins and never shows the unlisted post", async () => {
+    const listedReviewer: PublicCompany = { ...wipro, slug: "reviewer", name: "Reviewer Corp", initials: "RC", domains: ["reviewer.com"] };
+    const listOpportunities = vi.fn(async () => []);
+    const listUnlistedOpeningPosts = vi.fn(async () => [reviewerPost]);
+    const { app } = appWith({
+      listCompanyDirectory: async () => ({ companies: [listedReviewer] }),
+      getCompanyDirectoryEntry: async slug => (slug === "reviewer" ? listedReviewer : undefined),
+      listCompanyOpportunities: listOpportunities,
+      listUnlistedOpeningPosts,
+    });
+    const list = await request(app).get("/api/companies/reviewer/opportunities");
+    expect(list.status).toBe(200);
+    expect(list.body.opportunities).toEqual([]);
+    expect(listOpportunities).toHaveBeenCalledWith(["reviewer.com"], expect.any(Number));
+    expect(listUnlistedOpeningPosts).not.toHaveBeenCalled();
+    const detail = await request(app).get("/api/companies/reviewer");
+    expect(detail.status).toBe(200);
+    expect(detail.body.company.name).toBe("Reviewer Corp");
+  });
+
+  it("excludes a domain owned by a listed company from an unlisted slug", async () => {
+    const listedAcme: PublicCompany = { ...wipro, slug: "go-acme", name: "Acme", initials: "A", domains: ["acme.com"] };
+    const listedPost = { ...reviewerPost, companyDomain: "acme.com" };
+    const { app } = appWith({
+      listCompanyDirectory: async () => ({ companies: [listedAcme] }),
+      getCompanyDirectoryEntry: async () => undefined,
+      listUnlistedOpeningPosts: async () => [listedPost],
+    });
+    expect((await request(app).get("/api/companies/acme/opportunities")).status).toBe(404);
+    expect((await request(app).get("/api/companies/acme")).status).toBe(404);
+  });
+
+  it("keeps unknown, malformed and closed/expired slugs away from the page", async () => {
+    const { app } = appWith({
+      listCompanyDirectory: async () => ({ companies: [wipro] }),
+      getCompanyDirectoryEntry: async () => undefined,
+      listUnlistedOpeningPosts: async () => [],
+    });
+    expect((await request(app).get("/api/companies/unknown/opportunities")).status).toBe(404);
+    expect((await request(app).get("/api/companies/unknown")).status).toBe(404);
+    expect((await request(app).get("/api/companies/Bad_Slug")).status).toBe(400);
+    expect((await request(app).get("/api/companies/Bad_Slug/opportunities")).status).toBe(400);
   });
 });

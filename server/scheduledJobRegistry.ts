@@ -1,6 +1,10 @@
 import { runBillingReviewOutbox } from "./billingReviewOutbox";
 import { createJobCatalogSync } from "./jobSources/sync";
+import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
+import { createPushNotificationSweep } from "./pushNotificationSweep";
+import { createOpenReferralsSweep } from "./openToReferralsSweep";
+import { reconcileOutcomeReferrerNotifications } from "./outcomeReferrerNotify";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -20,12 +24,32 @@ import { createWorkEmailOtpPurgeJob } from "./workEmailOtpPurge";
 import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
+import { createDmNotificationDigest } from "./dmNotificationDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
-import type { ScheduledJobDefinition } from "./scheduledJobRunner";
+import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
+import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
+import { createReferrerSearchExpiryJob, createReferrerSearchWeeklyNoteJob } from "./referrerSearchRoutes";
+import type { JobRunContext, JobRunOutput, ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
+
+/** OUTCOME-referrer-notify-wire (D-556): bounded reconcile batch for missed outcome referrer notices. */
+export const OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT = 100;
+
+export function createOutcomeReferrerNotifyReconcileJob(
+  reconcile: typeof reconcileOutcomeReferrerNotifications = reconcileOutcomeReferrerNotifications,
+): (context: JobRunContext) => Promise<JobRunOutput> {
+  return async () => {
+    const result = await reconcile({ limit: OUTCOME_REFERRER_NOTIFY_RECONCILE_LIMIT });
+    if (!result.ok) {
+      return { processed: 0, failed: 1, firstError: new Error(`outcome referrer notify reconcile ${result.error}`) };
+    }
+    return { processed: result.processed, failed: result.failed };
+  };
+}
 
 export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   {
@@ -75,7 +99,7 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
   },
   {
     name: "work-email-reverify-sweep",
-    description: "DRY RUN: counts verified referrers past the 90-day work-email re-check (grandfathered to 16 Oct 2026 + 90 days); changes nothing",
+    description: "DRY RUN: counts verified referrers past the 90-day re-check; with the password-everyone switch on also sends the D-494 day-25 one-click confirm, once a day",
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createWorkEmailReverifySweep(),
@@ -153,6 +177,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAgentAutoSendDigest(),
   },
   {
+    // FIRSTVISIT-seeker-email-steps (§2.4, D-060): daily digest of unread direct messages from the outbox.
+    // Inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false.
+    name: "dm-notification-digest",
+    description: "Emails each member at most one daily digest of unread direct messages from the outbox; inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createDmNotificationDigest(),
+  },
+  {
     // D-174-pool-nudges part 2 (D-384): the review email for a request delivered from the waiting pool, through
     // the existing claim, at most one per referrer per UTC day (D-060). Does nothing while POOL_NUDGES_ENABLED is false.
     name: "pool-review-email",
@@ -185,6 +218,86 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 10 * MINUTE,
     run: createCareersSiteRefresh(),
+  },
+  {
+    // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
+    // COMPANY_SEO_ENABLED is false.
+    name: "company-seo-refresh",
+    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createDefaultCompanySeoRefresh(),
+  },
+  {
+    // RSEARCH-api (D-460/D-475): opt-in weekly count-only note for verified referrers with new matching opted-in seekers;
+    // at most once a week per person, D-060 caps and one-click off; inert while REFERRER_SEARCH_ENABLED is false.
+    name: "referrer-search-weekly-note",
+    description: "Sends at most one opted-in weekly count-only note to verified referrers with three or more new matching opted-in seekers; no-op while REFERRER_SEARCH_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerSearchWeeklyNoteJob(),
+  },
+  {
+    // RSEARCH-api (D-460/D-475): unanswered interests expire after seven days; bounded oldest-first; inert while off.
+    name: "referrer-search-expiry",
+    description: "Expires unanswered referrer-search interests after seven days and records the closed state; bounded oldest-first; no-op while REFERRER_SEARCH_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createReferrerSearchExpiryJob(),
+  },
+  {
+    // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
+    // sits before the two top-tier search sweeps so those remain last. Inert while ALERTS_DIGEST_ENABLED is false.
+    name: "seeker-alerts-digest",
+    description: "Emails seekers at most one daily digest of newly reachable insiders at watched companies and up to 10 new jobs matching their saved searches; inert while ALERTS_DIGEST_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSeekerAlertsDigestSweep(),
+  },
+  {
+    // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "push-notification-sweep",
+    description: "Recovers due browser push handoffs, expires stale events and subscriptions and purges receipts in bounded batches; runs while the switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPushNotificationSweep(),
+  },
+  {
+    // PRIVACY-erasure-recovery (D-436/D-481): purges expired temporary completion addresses (24 h fixed
+    // expiry) with a database readback and turns expired sending leases uncertain. Runs while creation is off.
+    name: "privacy-erasure-recovery-tick",
+    description: "Purges expired temporary erasure completion addresses with a readback and recovers expired dispatch leases as uncertain; bounded oldest-first, runs while erasure completion is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPrivacyErasureRecoveryTick(),
+  },
+  {
+    // OUTCOME-referrer-notify-wire (D-556): hourly reconcile of missed outcome referrer notifications.
+    // Sits before the two top-tier search sweeps so those remain last.
+    name: "outcome-referrer-notify-reconcile",
+    description: "Reconciles missed outcome referrer notifications: re-runs the consent-gated, once-per-event notice for recent shared interview, offer and hire reports, bounded to 100 a run",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createOutcomeReferrerNotifyReconcileJob(),
+  },
+  {
+    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
+    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
+    name: "open-referrals-sweep",
+    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createOpenReferralsSweep(),
+  },
+  {
+    // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within
+    // bounded monthly/per-scope caps. Does nothing while BOARD_DISCOVERY_ENABLED is false.
+    name: "board-discovery-sweep",
+    description: "Resumes the current UTC month's Common Crawl board discovery within its monthly request budget, one request at a time and with source backoff",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createBoardDiscoverySweepJob(),
   },
   {
     // SEARCH-jobs-index (D-432 (3)): grows the job catalog worldwide in the background, last in the tick so it

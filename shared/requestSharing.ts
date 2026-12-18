@@ -1,7 +1,7 @@
 import { z } from "zod";
 
-/** Release only after the migration, native-flow integration and composed QA. */
-export const REQUEST_SHARING_ENABLED = false;
+/** Released by SHARE-waiting-request (D-427, D-497); setting it false is the one-line rollback. */
+export const REQUEST_SHARING_ENABLED = true;
 export const REQUEST_SHARE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 export const REQUEST_SHARE_WEEKLY_WINDOW_MS = REQUEST_SHARE_TTL_MS;
 export const REQUEST_SHARE_WEEKLY_CAP = 5;
@@ -28,9 +28,11 @@ const safeLabelSchema = z.string().min(1).max(200)
   .refine(value => !unsafeLabelPattern.test(value), "Use a plain-text label")
   .refine(value => !/(?:[a-z][a-z0-9+.-]*:\/\/|www\.|mailto:|[^\s@]+@[^\s@]+\.[^\s@]+)/i.test(value), "Do not publish an address");
 
+const genericRoleTitles = new Set(["open referral request", "role from shared job link", "an open role"]);
+const roleLabelSchema = safeLabelSchema.refine(value => !genericRoleTitles.has(value.toLowerCase()), "Use the explicit missing role");
 const roleWitnessSchema = z.discriminatedUnion("source", [
-  z.strictObject({ source: z.literal("catalog"), title: safeLabelSchema }),
-  z.strictObject({ source: z.literal("presentation"), title: safeLabelSchema }),
+  z.strictObject({ source: z.literal("catalog"), title: roleLabelSchema }),
+  z.strictObject({ source: z.literal("presentation"), title: roleLabelSchema }),
   z.strictObject({ source: z.literal("missing") }),
 ]);
 
@@ -43,6 +45,13 @@ export const requestSharePublicationSchema = z.strictObject({
   role: roleWitnessSchema,
 });
 export type RequestSharePublication = z.infer<typeof requestSharePublicationSchema>;
+
+/** Only a safe, non-placeholder server-owned snapshot may become a public role label; anything else is the explicit fallback. */
+export function requestShareRoleWitness(value: string | null | undefined): { source: "presentation"; title: string } | { source: "missing" } {
+  if (value === null || value === undefined) return { source: "missing" };
+  const parsed = roleLabelSchema.safeParse(value);
+  return parsed.success ? { source: "presentation", title: parsed.data } : { source: "missing" };
+}
 
 export const requestShareFactsSchema = z.strictObject({ companyName: safeLabelSchema, roleTitle: safeLabelSchema });
 export const requestSharePreparedPostSchema = z.strictObject({
@@ -61,7 +70,14 @@ export function prepareRequestShare(input: RequestSharePublication): RequestShar
   };
 }
 
-export const requestShareCreateInputSchema = z.strictObject({ operationId: requestShareOperationIdSchema });
+export const requestSharePublicationDigestSchema = z.string().regex(/^[a-f0-9]{64}$/);
+export type RequestSharePublicationDigest = z.infer<typeof requestSharePublicationDigestSchema>;
+/** The owner's exact server projection (D-507); the client echoes the digest on create and never computes it. */
+export const requestSharePreviewSchema = requestSharePreparedPostSchema.safeExtend({ publicationDigest: requestSharePublicationDigestSchema });
+export type RequestSharePreview = z.infer<typeof requestSharePreviewSchema>;
+export const requestShareCreateInputSchema = z.strictObject({
+  operationId: requestShareOperationIdSchema, publicationDigest: requestSharePublicationDigestSchema,
+});
 export type RequestShareCreateInput = z.infer<typeof requestShareCreateInputSchema>;
 export const requestShareCreateResponseSchema = z.discriminatedUnion("state", [
   requestSharePreparedPostSchema.safeExtend({
@@ -73,7 +89,7 @@ export type RequestShareCreateResponse = z.infer<typeof requestShareCreateRespon
 
 export const requestShareOwnerMetadataSchema = z.discriminatedUnion("state", [
   z.strictObject({ state: z.literal("none"), expiresAt: z.null(), canCreate: z.boolean() }),
-  z.strictObject({ state: z.literal("active"), expiresAt: requestShareUtcTimestampSchema, canCreate: z.literal(false) }),
+  z.strictObject({ state: z.literal("active"), expiresAt: requestShareUtcTimestampSchema, canCreate: z.literal(false), publicationCurrent: z.boolean() }),
   z.strictObject({ state: z.enum(["revoked", "expired"]), expiresAt: requestShareUtcTimestampSchema, canCreate: z.boolean() }),
 ]);
 export type RequestShareOwnerMetadata = z.infer<typeof requestShareOwnerMetadataSchema>;
@@ -93,7 +109,7 @@ export type RequestShareResolveResponse = z.infer<typeof requestShareResolveResp
 
 export const requestShareErrorSchema = z.discriminatedUnion("error", [
   z.strictObject({ error: z.enum([
-    "not_available", "not_shareable", "link_active", "invalid_input", "sign_in_required",
+    "not_available", "not_shareable", "link_active", "invalid_input", "preview_changed", "sign_in_required",
     "work_email_code_required", "temporarily_unavailable", "rate_limited",
   ]) }),
   z.strictObject({ error: z.literal("weekly_link_cap"), nextSlotAt: requestShareUtcTimestampSchema }),
@@ -134,6 +150,15 @@ export const requestShareStoredLinkSchema = z.strictObject({
   if (!coherent) ctx.addIssue({ code: "custom", message: "Invalid link lifecycle" });
 });
 export type RequestShareStoredLink = z.infer<typeof requestShareStoredLinkSchema>;
+
+/** D-507 publication receipt row parser; bound one-to-one to its link and compared on every read. */
+export const requestShareStoredPublicationSchema = z.strictObject({
+  linkId: shareIdSchema,
+  companyId: signedIdSchema,
+  publicationDigest: requestSharePublicationDigestSchema,
+  createdAt: requestShareUtcTimestampSchema,
+});
+export type RequestShareStoredPublication = z.infer<typeof requestShareStoredPublicationSchema>;
 
 /** Best-effort repeatable occurrences; never publication or unique conversion claims. */
 export const requestShareActivitySchema = z.discriminatedUnion("action", [

@@ -126,7 +126,7 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
     }
     case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);
     case "requests": return has('section[aria-labelledby="requests-next-step"] [data-g-primary="true"]');
-    case "referrer-home": return has('section[aria-labelledby="referrer-requests-heading"]') && has('[role="progressbar"][aria-label$="monthly referral capacity remaining"]');
+    case "referrer-home": return has('section[aria-labelledby="referrer-requests-heading"]') && has('[role="progressbar"][aria-label$="referral capacity remaining"]');
     case "queue": return has('section[aria-labelledby="queue-h"] [data-testid="goal-list-row"]') || emptyTitle(["New requests are paused", "No requests right now.", "Ready to help?"]);
     case "inbox": return has('[data-testid="goal-list-row"]') || exactParagraph('section[aria-labelledby="goal-next-step-heading"] p', "No conversations yet.");
   }

@@ -9,6 +9,7 @@ import type { Request } from "playwright/test";
 import {
   attachResume,
   devSignIn,
+  dismissBothRolesPromptIfShown,
   expect,
   expectCreated,
   REFERRER_COMPANY,
@@ -34,6 +35,7 @@ test("seeker on accepted conversation reports with ask id, admin reads evidence,
   const { status } = await sendAsk(seekerPage);
   expectCreated(status);
   await expect(seekerPage.getByText(`Ask sent to ${REFERRER_COMPANY}.`)).toBeVisible();
+  await dismissBothRolesPromptIfShown(seekerPage);
 
   // Seeker opens a referral request from My referrals -> /conversation/<id>
   await seekerPage.getByRole("link", { name: "See my asks" }).click();

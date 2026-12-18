@@ -65,14 +65,23 @@ describe("invite unfurl Pages handlers", () => {
     expect(await (await createInviteUnfurlPage("invite", { enabled: true })(context)).text()).toBe(LANDING);
     expect(next).toHaveBeenCalledTimes(1);
   });
-  it("all three public entry points stay completely dark before release", async () => {
-    for (const handler of [refer, fast, invite]) {
-      const { context, api, assets, next } = setup();
+  it("all three public entry points are live after release", async () => {
+    const entries = [
+      [refer, { companySlug: "example", vanityAlias: "helper" }],
+      [fast, { linkCode: "public-code" }],
+      [invite, { token: TOKEN }],
+    ] as const;
+    for (const [handler, params] of entries) {
+      const { context, api, next } = setup();
+      context.params = params as never;
       const response = await handler(context as never);
-      expect(await response.text()).toBe(LANDING);
-      expect(next).toHaveBeenCalledTimes(1);
-      expect(api).not.toHaveBeenCalled();
-      expect(assets).not.toHaveBeenCalled();
+      const body = await response.text();
+      expect(body).toContain("at Example");
+      expect(body).toContain('content="noindex, nofollow, noarchive"');
+      expect(response.headers.get("cache-control")).toContain("private, no-store");
+      expect(response.headers.get("referrer-policy")).toBe("no-referrer");
+      expect(next).not.toHaveBeenCalled();
+      expect(api).toHaveBeenCalledTimes(1);
     }
   });
 
@@ -103,7 +112,7 @@ describe("invite unfurl Pages handlers", () => {
     expect(call.headers.has("referer")).toBe(false);
     expect(call.headers.get("x-forwarded-for")).toBe("192.0.2.8");
     expect(call.signal).toBeDefined();
-    expect(String(assets.mock.calls[0]?.[0])).toBe("https://skipwait.me/app-shell");
+    expect(String(assets.mock.calls[0]?.[0])).toBe(`https://skipwait.me${kind === "fast" ? "/token-fast" : kind === "refer" ? "/token-refer" : "/app-shell"}`);
   });
 
   it("renders a neutral unavailable preview without exposing a former company", async () => {

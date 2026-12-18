@@ -86,8 +86,8 @@ describe("/fast/:linkCode", () => {
 
   it("says an expired link is unavailable, changes nothing, and recovers through Try again", async () => {
     let attempts = 0;
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      attempts += 1;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (!String(url).startsWith("/api/giving-card/")) attempts += 1;
       return attempts === 1 ? fail(410, { error: "This private referral link has expired" }) : ok(ACTIVE_LINK);
     }));
     const { container } = render(<FastTrackLink />);
@@ -140,8 +140,8 @@ describe("/refer/:companySlug/:vanityAlias", () => {
 
   it("says an invalid link is unavailable and recovers through Try again", async () => {
     let attempts = 0;
-    vi.stubGlobal("fetch", vi.fn(async () => {
-      attempts += 1;
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+      if (!String(url).startsWith("/api/giving-card/")) attempts += 1;
       return attempts === 1 ? fail(404, {}) : ok(ACTIVE_LINK);
     }));
     const { container } = render(<VanityFastTrackLink />);

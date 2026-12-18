@@ -6,17 +6,20 @@
 // hook, verifyApi's three calls, referrerData's two reads and
 // referrerSignInHref. Nothing here changes who may sign in or what a code
 // proves (D-030, D-049, D-057).
-import { ArrowLeft, ArrowRight, BadgeCheck, Check, Clock3, LockKeyhole, Mail, RefreshCw, ShieldCheck } from "lucide-react";
-import { useEffect, useRef, useState, type ClipboardEvent, type ReactNode } from "react";
+import { ArrowLeft, ArrowRight, BadgeCheck, Check, LockKeyhole, Mail, ShieldCheck } from "lucide-react";
+import { useRef, useState, type ClipboardEvent, type ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
-import { GoalButton, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
+import { GoalButton, GoalCodeHelp, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, CODE_RESEND_SECONDS, codeResentMessage, resendRefusalText, resendWaitSeconds, useOnlineStatus, useCodeResendCountdown } from "@/components/goal";
+import { ReferrerFears } from "@/components/refer/ReferrerFears";
 import { checkWorkEmailCode, enrollWorkEmail, sendWorkEmailCode, VerifyRequestError } from "@/components/verify/verifyApi";
 import { fetchProfileHandle, fetchReferrerPreferences, hasReferrerPreferences, type TokenSource } from "@/components/referrer-home/referrerData";
 import { usePersistFn } from "@/hooks/usePersistFn";
 import { referrerSignInHref } from "@/lib/referrerSignIn";
+import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 import { useCompanyDirectory, type PublicCompany } from "@/lib/companyDirectory";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const;
 
@@ -25,8 +28,6 @@ export const GOAL_PAGE = { goalLine: "Refer someone at your company." } as const
 // them, and every server answer is shown in the server's words.
 const PERSONAL_DOMAINS = ["gmail.com", "yahoo.com", "outlook.com", "hotmail.com", "icloud.com", "proton.me"];
 const MAX_ATTEMPTS = 5;
-/** The server accepts one code request per email per 30 seconds. */
-const RESEND_SECONDS = 30;
 const EMPTY_CODE = ["", "", "", "", "", ""];
 const LOCKED_MESSAGE = "Too many tries. For your safety, wait 15 minutes, then send a new code.";
 const DEFAULT_COMPANY = "wipro";
@@ -36,7 +37,6 @@ const STEP_ORDER: Step[] = ["company", "email", "code", "done"];
 const STAGES = ["Company", "Work email", "Code", "Verified"] as const;
 
 const messageOf = (reason: unknown, fallback: string) => (reason instanceof Error && reason.message ? reason.message : fallback);
-const countdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
 
 /** Where "View my profile" goes: the public page when a handle exists, else the handle field. */
 const profileHref = (handle: string | null | undefined) => (handle ? `/p/${encodeURIComponent(handle)}` : "/profile?focus=handle");
@@ -130,6 +130,7 @@ function VerifiedResult({ company, fetchToken }: { company: Pick<PublicCompany, 
 }
 
 export default function GoalVerify() {
+  useGoalPageTitle("verify");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();
@@ -142,7 +143,8 @@ export default function GoalVerify() {
   const [codeError, setCodeError] = useState("");
   const [verifying, setVerifying] = useState(false);
   const [attempts, setAttempts] = useState(0);
-  const [resendIn, setResendIn] = useState(0);
+  const { resendIn, setResendIn } = useCodeResendCountdown();
+  const [sentAgain, setSentAgain] = useState("");
   // A correct code yields a single-use receipt; keep it in memory only, so a
   // failed enrolment retries without spending a new code.
   const [receipt, setReceipt] = useState("");
@@ -154,13 +156,7 @@ export default function GoalVerify() {
   const locked = attempts >= MAX_ATTEMPTS;
   const entered = code.join("");
 
-  useEffect(() => {
-    if (step !== "code" || resendIn <= 0) return;
-    const timer = setTimeout(() => setResendIn(value => value - 1), 1000);
-    return () => clearTimeout(timer);
-  }, [step, resendIn]);
-
-  const backToEmail = () => { setReceipt(""); setCodeError(""); setStep("email"); };
+  const backToEmail = () => { setReceipt(""); setCodeError(""); setSentAgain(""); setResendIn(0); setStep("email"); };
 
   const sendCode = async (from: "email" | "code") => {
     const showError = from === "email" ? setEmailError : setCodeError;
@@ -173,9 +169,15 @@ export default function GoalVerify() {
     showError(""); setSending(true);
     try {
       await sendWorkEmailCode(email.trim(), fetchToken);
-      setCode(EMPTY_CODE); setCodeError(""); setAttempts(0); setReceipt(""); setResendIn(RESEND_SECONDS); setStep("code");
+      if (from === "code") { setCodeError(""); setSentAgain(codeResentMessage(email.trim())); }
+      else { setCode(EMPTY_CODE); setCodeError(""); setSentAgain(""); }
+      setAttempts(0); setReceipt(""); setResendIn(CODE_RESEND_SECONDS); setStep("code");
       setTimeout(() => inputs.current[0]?.focus(), 50);
-    } catch (reason) { showError(messageOf(reason, "We could not send the verification code")); }
+    } catch (reason) {
+      const refused = reason instanceof VerifyRequestError && reason.status === 429;
+      showError(refused ? resendRefusalText(messageOf(reason, "We could not send the verification code"), reason.retryAfterSeconds) : messageOf(reason, "We could not send the verification code"));
+      if (refused) setResendIn(resendWaitSeconds(reason.retryAfterSeconds));
+    }
     finally { setSending(false); }
   };
 
@@ -251,10 +253,11 @@ export default function GoalVerify() {
         <GoalNextStep reason="A work-email sign-in comes first, then the one-time code that proves where you work today.">
           <Stage title="Sign in to verify">
             <p className="mt-2 flex items-start gap-2 text-g-meta leading-[1.6] text-g-ink-2"><LockKeyhole aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />Work email only. Never a personal address, never a social login.</p>
-            <div className="mt-5">
+            <div className="mt-5 flex flex-wrap items-center gap-3">
               <GoalButton variant="primary" touch="large" asChild>
                 <Link href={referrerSignInHref(typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify")}>Sign in with work email<ArrowRight className="size-4" aria-hidden="true" /></Link>
               </GoalButton>
+              <ReferrerPasskeySignInLink returnTo={typeof window !== "undefined" ? `${window.location.pathname}${window.location.search}` : "/verify"} />
             </div>
           </Stage>
         </GoalNextStep>
@@ -324,6 +327,7 @@ export default function GoalVerify() {
               </GoalField>
               {emailError ? <p role="alert" className="mt-2 text-g-meta text-g-crimson">{emailError}</p> : null}
             </div>
+            <ReferrerFears />
             <div className="mt-5 flex items-center justify-between gap-3">
               <GoalButton variant="ghost" onClick={() => setStep("company")}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
               <GoalButton variant="primary" touch="large" busy={sending} busyLabel="Sending…" disabledReason={!online ? "Reconnect to send the code." : undefined} onClick={() => { void sendCode("email"); }}>Send code<ArrowRight className="size-4" aria-hidden="true" /></GoalButton>
@@ -357,12 +361,8 @@ export default function GoalVerify() {
             ))}
           </div>
           {codeError ? <p role="alert" className="mt-3 flex items-start gap-2 text-g-meta text-g-crimson"><ShieldCheck aria-hidden="true" className="mt-0.5 size-4 shrink-0" strokeWidth={1.75} />{codeError}</p> : null}
-          <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-g-meta text-g-ink-3">
-            {resendIn > 0
-              ? <span className="flex items-center gap-1"><Clock3 aria-hidden="true" className="size-4" />Resend in {countdown(resendIn)}</span>
-              : <button type="button" className="flex items-center gap-1 underline underline-offset-2 hover:no-underline" disabled={sending} onClick={() => { void sendCode("code"); }}><RefreshCw aria-hidden="true" className="size-4" />{sending ? "Sending…" : "Resend code"}</button>}
-            <span>Check spam or quarantine — some company filters hold codes.</span>
-          </div>
+          {sentAgain ? <p role="status" className="mt-3 text-g-meta text-g-emerald">{sentAgain}</p> : null}
+          <GoalCodeHelp resendIn={resendIn} resending={sending} onResend={() => { void sendCode("code"); }} />
           <div className="mt-5 flex items-center justify-between gap-3">
             <GoalButton variant="ghost" onClick={backToEmail}><ArrowLeft className="size-4" aria-hidden="true" />Back</GoalButton>
             <GoalButton variant="primary" touch="large" busy={verifying} busyLabel="Verifying…" disabledReason={!online ? "Reconnect to verify the code." : locked ? LOCKED_MESSAGE : !receipt && entered.length < 6 ? "Enter all six digits first" : undefined} onClick={() => { void check(); }}>Verify<Check className="size-4" aria-hidden="true" /></GoalButton>

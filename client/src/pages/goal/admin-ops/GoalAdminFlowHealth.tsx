@@ -17,11 +17,13 @@ import { GoalResponseTimePanel } from "./GoalResponseTimePanel";
 import { UnmatchedCompanyDomains } from "./UnmatchedCompanyDomains";
 import { AdminGoalFrame, AdminGoalHeading } from "../admin/AdminGoalFrame";
 import { GoalReachPanel, useReachReport } from "./GoalReachPanel";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "See where the referral flow needs work." } as const;
 const BODY = "Requests, claims, decisions and company corridors without verified coverage. No candidate documents, request text, OTPs, or employee identities appear here.";
 
 export default function GoalAdminFlowHealth() {
+  useGoalPageTitle("adminFlowHealth");
   const { isSignedIn, userId, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const report = useQuery({ queryKey: ["admin-flow-health", userId], enabled: Boolean(isSignedIn), retry: false, queryFn: () => loadFlowHealth(fetchToken) });
@@ -75,6 +77,25 @@ export default function GoalAdminFlowHealth() {
               : <GoalStatus status="accepted" label="No request waiting for coverage" />}
           </p>
 
+          {health.signInCodes ? (
+            <OpsPanel
+              className="mt-5"
+              title="Sign-in code step"
+              subtitle={`Last ${health.signInCodes.windowDays} days, counted from the auth events already recorded. Counts only — no address, code or link.`}
+            >
+              <div className="mt-4 grid gap-4 gdesk:grid-cols-4">
+                <OpsMetric label="Codes sent" value={String(health.signInCodes.sent)} detail="Every successful code email." />
+                <OpsMetric label="Resends" value={String(health.signInCodes.resent)} detail="Another send while the last code was live." />
+                <OpsMetric label="Codes verified" value={String(health.signInCodes.verified)} detail="Successful code checks." />
+                <OpsMetric
+                  label="Finished the step"
+                  value={health.signInCodes.completionPct === null ? "—" : `${health.signInCodes.completionPct}%`}
+                  detail={`${health.signInCodes.peopleFinished} of ${health.signInCodes.peopleSent} people who were sent a code.`}
+                />
+              </div>
+            </OpsPanel>
+          ) : null}
+
           <UnmatchedCompanyDomains key={userId} />
 
           <GoalFlowBaselinePanel baseline={report.data?.baseline ?? null} />
@@ -92,6 +113,7 @@ export default function GoalAdminFlowHealth() {
             {revenue.byProvider.length ? (
               <OpsTable
                 className="mt-6"
+                label="Credit-pack payments by provider"
                 head={["Provider", "Currency", "Settled", "Payments"]}
                 rows={revenue.byProvider.map(row => [row.provider, row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
               />
@@ -108,7 +130,7 @@ export default function GoalAdminFlowHealth() {
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
-                <OpsTable head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
               ) : (
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
@@ -117,6 +139,7 @@ export default function GoalAdminFlowHealth() {
               <div className="mt-4 grid gap-3">
                 <OpsMetric label="Secure document uploads recorded" value={String(health.instrumentation.uploadedDocuments)} />
                 <OpsMetric label="Recent denied or failed metadata events" value={String(health.instrumentation.recordedFailures)} />
+                {health.instrumentation.moneyRequestsDetected !== undefined ? <OpsMetric label="Chat money requests flagged" value={String(health.instrumentation.moneyRequestsDetected)} /> : null}
               </div>
               <GoalButton asChild variant="outline" className="mt-4 w-full">
                 <a href="/admin/activity">Inspect activity metadata</a>

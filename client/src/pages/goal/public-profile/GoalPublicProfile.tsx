@@ -14,6 +14,8 @@ import { readApiJson } from "@/lib/apiResponse";
 import { LoadError, LoadingState, NETWORK_ERROR, OfflineNotice } from "@/pages/goal/profile/profileParts";
 import { PublicProfileFrame } from "./PublicProfileFrame";
 import { ProfileFooter, ProfileIdentity, ViewAsToggle, VisibilityPanel, WorkList, type PublicProfileData } from "./publicProfileParts";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
+import { GivingCardPublic } from "@/components/giving-card";
 
 /** "See Asha R.'s work." - the page's h1 once the name is known. */
 export const goalLineFor = (name: string) => `See ${name}'s work.`;
@@ -31,6 +33,7 @@ const LOAD_FAILED = "We couldn't load this profile.";
 const SAVE_FAILED = "We couldn't update who can see this page.";
 
 export default function GoalPublicProfile() {
+  useGoalPageTitle("publicProfile");
   const [, params] = useRoute("/p/:handle");
   const handle = params?.handle ?? "";
   const { getToken } = useAuth();
@@ -172,6 +175,7 @@ export default function GoalPublicProfile() {
       {!online ? <OfflineNotice /> : null}
       <h1 className="text-balance text-g-display text-g-ink">{line}</h1>
       <ProfileIdentity profile={shown} />
+      {shown.handle ? <GivingCardPublic source={{ kind: "handle", handle: shown.handle }} className="mt-4 max-w-[620px]" /> : null}
 
       {asOwner ? (
         <VisibilityPanel current={asProfileVisibility(shown.visibility)} saving={saving} offline={!online} error={visibilityError}

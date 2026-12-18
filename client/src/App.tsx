@@ -12,14 +12,16 @@ import { SmokeProvider } from "./contexts/SmokeContext";
 import { markSecureSessionVerified } from "./lib/pwaContinuity";
 import { askRedirectTarget } from "./lib/fastTrackHandoff";
 import { PLAN_FAMILY_V2_CLIENT } from "@/lib/planFamilyFlag";
-import Home from "./pages/Home";
-import { LandingContentProvider } from "@/lib/landingLocale";
-import { landingContentFor } from "@shared/landingLocales";
 import { WARM_PATH_FINDER_ENABLED } from "@shared/warmPathFinder";
+import { REFERRAL_CIRCLES_ENABLED } from "@shared/referralCircles";
+import { REFERRAL_DRIVES_ENABLED } from "@shared/referralDrives";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SlowConnectionNotice } from "./components/PwaStatus";
 import { useLanguageSync } from "@/lib/useLanguageSync";
 import { ErrorScreen, LoadingScreen, needsReload } from "./components/app-states/SystemStates";
 import { AppShell } from "./components/AppShell";
+import { CompanySeoRouteLoading } from "./pages/explore/CompanySeoLoading";
+const Home = lazy(() => import("./pages/Home"));
+const LocalizedLanding = lazy(() => import("./pages/LocalizedLanding"));
 const CompanyClaim = lazy(() => import("./pages/CompanyClaim"));
 const Verify = lazy(() => import("./pages/Verify"));
 const Ask = lazy(() => import("./pages/Ask"));
@@ -27,6 +29,7 @@ const ShareTarget = lazy(() => import("./pages/ShareTarget"));
 const Skippy = lazy(() => import("./pages/Skippy"));
 const Explore = lazy(() => import("./pages/Explore"));
 const ExploreCompany = lazy(() => import("./pages/ExploreCompany"));
+const ExploreDiscoveredCompany = lazy(() => import("./pages/ExploreDiscoveredCompany"));
 const Alerts = lazy(() => import("./pages/Alerts"));
 const ProfileSetup = lazy(() => import("./pages/ProfileSetup"));
 const Profile = lazy(() => import("./pages/Profile"));
@@ -50,6 +53,8 @@ const Developers = lazy(() => import("./pages/Developers"));
 const Onboarding = lazy(() => import("./pages/Onboarding"));
 const Referrer = lazy(() => import("./pages/Referrer"));
 const ReferrerImpact = lazy(() => import("./pages/ReferrerImpact"));
+const WallLink = lazy(() => import("./pages/goal/wall-link/GoalWallLink"));
+const WallReferrerLinkPublic = lazy(() => import("./pages/goal/wall-link/GoalWallReferrerLinkPublic"));
 const ReferDoor = lazy(() => import("./pages/ReferDoor"));
 const Premium = lazy(() => import("./pages/Premium"));
 const Billing = lazy(() => import("./pages/Billing"));
@@ -66,6 +71,15 @@ const Settings = lazy(() => import("./pages/Settings"));
 const ShareHub = lazy(() => import("./pages/ShareHub"));
 // WARM-ui (D-475): the in-browser LinkedIn matcher; the app's 404 until WARM_PATH_FINDER_ENABLED.
 const GoalWarmPaths = lazy(() => import("./pages/goal/warm-paths/GoalWarmPaths"));
+const GoalRadar = lazy(() => import("./pages/goal/radar/GoalRadar"));
+// REFERRAL-proof-link (D-556, D-558, D-569): participant proof-link management and the public token page.
+const GoalReferralProof = lazy(() => import("./pages/goal/referral-proof/GoalReferralProof"));
+const GoalReferralProofPublic = lazy(() => import("./pages/goal/referral-proof/GoalReferralProofPublic"));
+// CIRCLE-ui (D-476): Trusted Referral Circles; the app's 404 until REFERRAL_CIRCLES_ENABLED.
+const GoalCircles = lazy(() => import("./pages/goal/circles/GoalCircles"));
+// DRIVE-ui (D-177, D-476): shareable team referral drives; dark until REFERRAL_DRIVES_ENABLED.
+const GoalReferralDrive = lazy(() => import("./pages/goal/drives/GoalReferralDrive"));
+const GoalCreateDrive = lazy(() => import("./pages/goal/drives/GoalCreateDrive"));
 const TrustPrivacy = lazy(() => import("./pages/TrustPrivacy"));
 const Terms = lazy(() => import("./pages/Terms"));
 const RefundPolicy = lazy(() => import("./pages/RefundPolicy"));
@@ -78,6 +92,7 @@ const GoalHowItWorks = lazy(() => import("./pages/goal/how-it-works/GoalHowItWor
 const Contact = lazy(() => import("./pages/Contact"));
 const Pricing = lazy(() => import("./pages/Pricing"));
 const SupportRoute = lazy(() => import("./pages/Support").then(module => ({ default: module.SupportRoute })));
+const Status = lazy(() => import("./pages/Status"));
 const Guidelines = lazy(() => import("./pages/Guidelines"));
 // One component for all three guides: it reads its own path, so adding a guide
 // is a new Route here and a new entry in @shared/publicRoutes.ts.
@@ -88,6 +103,7 @@ const VanityFastTrackLink = lazy(() => import("./pages/VanityFastTrackLink"));
 const ShareCard = lazy(() => import("./pages/ShareCard"));
 const EmailReviewAction = lazy(() => import("./pages/EmailReviewAction"));
 const AskInviteLink = lazy(() => import("./pages/AskInviteLink"));
+const RequestShare = lazy(() => import("./pages/RequestShare"));
 // AUDIT-appeal-path (D-490 B9): the single-use appeal link from an enforcement notice.
 const Appeal = lazy(() => import("./pages/Appeal"));
 const MyRequests = lazy(() => import("./pages/MyRequests"));
@@ -103,6 +119,10 @@ const AdminApprovalRecord = lazy(() => import("./pages/AdminApprovalRecord"));
 const AdminUsers = lazy(() => import("./pages/AdminUsers"));
 // ADMIN-support-view (D-393): one person's whole state on one admin page.
 const AdminSupport = lazy(() => import("./pages/goal/admin/GoalAdminSupport"));
+// FEEDBACK-admin-ui (D-472): private Give Feedback inbox, hidden while GIVE_FEEDBACK_ENABLED is false.
+const AdminFeedback = lazy(() => import("./pages/goal/admin/GoalAdminFeedback"));
+// OPEN-metrics (D-425, D-531): private Open to referrals pilot metrics, dark while OPEN_TO_REFERRALS_ENABLED is false.
+const AdminOpenReferrals = lazy(() => import("./pages/goal/admin/GoalAdminOpenReferrals"));
 const EmployerDashboard = lazy(() => import("./pages/EmployerDashboard"));
 const TalentDiscovery = lazy(() => import("./pages/TalentDiscovery"));
 const EmployerBilling = lazy(() => import("./pages/EmployerBilling"));
@@ -139,25 +159,18 @@ class RouteErrorBoundary extends React.Component<{ children: React.ReactNode }, 
 function Router() {
   return (
     <RouteErrorBoundary>
-      <Suspense fallback={<LoadingScreen />}>
+      <Suspense fallback={<CompanySeoRouteLoading fallback={<LoadingScreen />} />}>
         <Switch>
           <Route path="/" component={Home} />
           {/* I18N-es-pt-landing (waves B + C): the locale landing renders Home's landing with the twin copy. Signed-in visitors keep the account router, as on /. */}
-          <Route path="/es">
-            <LandingContentProvider value={landingContentFor("es")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
-          <Route path="/pt-br">
-            <LandingContentProvider value={landingContentFor("pt-BR")}>
-              <Home />
-            </LandingContentProvider>
-          </Route>
+          <Route path="/es"><LocalizedLanding locale="es" /></Route>
+          <Route path="/pt-br"><LocalizedLanding locale="pt-BR" /></Route>
           <Route path="/fast/:linkCode" component={FastTrackLink} />
           <Route path="/refer/:companySlug/:vanityAlias" component={VanityFastTrackLink} />
           <Route path="/share-card/:token" component={ShareCard} />
           <Route path="/email-review/:linkToken" component={EmailReviewAction} />
           <Route path="/r/:token" component={AskInviteLink} />
+          <Route path="/request-share/:token" component={RequestShare} />
           <Route path="/appeal/:token" component={Appeal} />
           <Route path="/start" component={Onboarding} />
           <Route path="/request">
@@ -171,6 +184,7 @@ function Router() {
           <Route path="/share-target" component={ShareTarget} />
           <Route path="/explore" component={Explore} />
           <Route path="/explore/:slug" component={ExploreCompany} />
+          <Route path="/companies/:domain" component={ExploreDiscoveredCompany} />
           <Route path="/alerts">
             <AppShell><Alerts /></AppShell>
           </Route>
@@ -194,6 +208,7 @@ function Router() {
           <Route path="/referrer-setup">
             <AppShell><ReferrerSetup /></AppShell>
           </Route>
+          <Route path="/referrer/wall-link" component={WallLink} />
           <Route path="/refer" component={ReferDoor} />
           <Route path="/safety">
             <AppShell><Safety /></AppShell>
@@ -243,8 +258,26 @@ function Router() {
           </Route>
           <Route path="/messages" component={Messages} />
           <Route path="/share" component={ShareHub} />
+          <Route path="/radar">
+            <AppShell><GoalRadar /></AppShell>
+          </Route>
+          <Route path="/referral-proof">
+            <AppShell><GoalReferralProof /></AppShell>
+          </Route>
           <Route path="/warm-paths">
             {WARM_PATH_FINDER_ENABLED ? <AppShell><GoalWarmPaths /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles/join/:code">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/circles">
+            {REFERRAL_CIRCLES_ENABLED ? <AppShell><GoalCircles /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/drive/:driveSlug">
+            {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalReferralDrive /></AppShell> : <NotFound />}
+          </Route>
+          <Route path="/drives/new">
+            {REFERRAL_DRIVES_ENABLED ? <AppShell><GoalCreateDrive /></AppShell> : <NotFound />}
           </Route>
           <Route path="/inbox">
             <AppShell><UnifiedInbox /></AppShell>
@@ -273,9 +306,11 @@ function Router() {
           <Route path="/cancellations" component={CancellationPolicy} />
           <Route path="/about" component={About} />
           <Route path="/how-it-works" component={GoalHowItWorks} />
+          <Route path="/proof/:token" component={GoalReferralProofPublic} />
           <Route path="/contact" component={Contact} />
           <Route path="/pricing" component={Pricing} />
           <Route path="/support" component={SupportRoute} />
+          <Route path="/status" component={Status} />
           <Route path="/guidelines" component={Guidelines} />
           <Route path="/what-is-skipwait" component={GuidePage} />
           <Route path="/for-employees" component={GuidePage} />
@@ -299,6 +334,7 @@ function Router() {
           <Route path="/pt-br/como-escolher-plataforma-de-indicacoes" component={GuidePage} />
           <Route path="/offline" component={Offline} />
           <Route path="/wall" component={OpportunityWall} />
+          <Route path="/w/:token" component={WallReferrerLinkPublic} />
           <Route path="/jobs" component={JobExplorer} />
           <Route path="/employer" component={EmployerDashboard} />
           <Route path="/employer/talent" component={TalentDiscovery} />
@@ -322,6 +358,8 @@ function Router() {
           <Route path="/admin/smoke" component={AdminSmoke} />
           <Route path="/admin/money-check" component={AdminMoneyCheck} />
           <Route path="/admin/skippie" component={AdminSkippie} />
+          <Route path="/admin/feedback" component={AdminFeedback} />
+          <Route path="/admin/open-referrals" component={AdminOpenReferrals} />
           {import.meta.env.DEV ? <Route path="/components" component={ComponentShowcase} /> : null}
           <Route component={NotFound} />
         </Switch>
@@ -331,4 +369,4 @@ function Router() {
 }
 function PwaSessionContinuity(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(isLoaded&&isSignedIn)markSecureSessionVerified()},[isLoaded,isSignedIn]);return null}const personalInviteStorageKey="skipwait:personal-invite-code";
 function PersonalInviteAttribution(){const {isLoaded,isSignedIn}=useAuth();useEffect(()=>{if(typeof window==="undefined")return;const inviteCode=new URLSearchParams(window.location.search).get("invite")?.trim()??"";if(/^r\d+-[a-f0-9]{8}$/i.test(inviteCode))sessionStorage.setItem(personalInviteStorageKey,inviteCode)},[]);useEffect(()=>{if(!isLoaded||!isSignedIn)return;const inviteCode=sessionStorage.getItem(personalInviteStorageKey);if(!inviteCode)return;void fetch("/api/personal-invites/claim",{method:"POST",headers:{"Content-Type":"application/json"},credentials:"include",body:JSON.stringify({inviteCode})}).finally(()=>sessionStorage.removeItem(personalInviteStorageKey))},[isLoaded,isSignedIn]);return null}
-export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light"><SmokeProvider><TooltipProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><AppToaster/><Router/></TooltipProvider></SmokeProvider></ThemeProvider></ErrorBoundary>}
+export default function App(){useLanguageSync();return <ErrorBoundary><ThemeProvider defaultTheme="light"><SmokeProvider><TooltipProvider><PwaSessionContinuity/><PersonalInviteAttribution/><OfflineNotice/><SlowConnectionNotice/><PwaUpdatePrompt/><Router/><AppToaster/></TooltipProvider></SmokeProvider></ThemeProvider></ErrorBoundary>}
