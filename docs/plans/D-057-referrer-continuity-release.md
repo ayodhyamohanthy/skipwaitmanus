@@ -36,24 +36,27 @@ Every listed prerequisite has an inspected run/capture/provider result; no other
 
 ## Pre-activation evidence checklist
 
-Read-only published-evidence audit inspected December 1, 2026: main snapshot `82c990073079013111ec8a5d5cbbfc6f0486609d`. This is **not release proof**. Planning PR #1812 merged; registration does not establish implementation or acceptance.
+Read-only published-evidence audit re-inspected December 19, 2026: main snapshot `17bb8ddf0`. This is **not release proof**. Planning PR #1812 merged; registration does not establish implementation or acceptance.
 
 | Required evidence | Inspected artifact | State |
 |---|---|---|
-| Implemented activation contract | `shared/referrerContinuity.ts` is absent on inspected main; do not manufacture or flip a switch. | **Missing** |
-| Published contracts | Contracts head `def72bcbc5189aa2200bf7b60d9e5220bf78b96b` adds no files. | **Not proof** |
-| Migration/checksum and production schema | Migration head `9608428140f10eedd1faffbbed38925a01af46d7` changes only its packet; no SQL, checksum or production proof. | **Missing** |
-| Linking service and UI | Linking #1824 at `82c6c12ac89d6355465d3ebde9e80b91afa512af` and UI #1826 at `6d528b61a0f7ee8e8ce0020a19054683d504d6b4` are packet/status-only. | **Not proof** |
-| Real Find route/destination at 1280/390 | Find #1833 at `5c302dc869087de5a3b0e29375da908825891e73` is doc-only; no real Find captures or preserved-destination proof. | **Missing** |
-| Executed composed QA and artifacts | QA #1835 head `932295b4444360134f9a1ce78ba92c14fccbb143`; CI run `46548083249`, job `142304007921`: docs-only exit green; schema replay, Journeys, browser install and capture upload skipped; zero artifacts. | **Not proof** |
-| Actual continuity password-setter/inbox attestation | Existing `server/passwordWitness.ts` handles an already-owned WorkOS alias, never links a new one; it is not continuity setter/inbox attestation. | **Missing** |
-| Configured-integration Google attestation and later sign-ins | No actual Google attestation or same-person subsequent password/Google/email-code ceremony published in inspected artifacts. | **Missing** |
-| Composed privacy, MySQL races, revocation and response-loss recovery | No composed proof published in inspected artifacts for these prerequisite paths. | **Missing** |
+| Implemented activation contract | `shared/referrerContinuity.ts` exists on main `17bb8ddf0` with `REFERRER_CONTINUITY_ENABLED = false` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED = false`; routes, personal-login service, UI and Find nudge are built behind the switch (rows contracts, migration, storage, linking, employment, routes, ui, find, integration done). | **Present, switch off** |
+| Published contracts | Contracts row done; `shared/referrerContinuity.ts` and `server/referrerContinuityRoutes.ts` are on main. | **Present** |
+| Migration/checksum and production schema | `drizzle/deploy/0129_referrer_continuity.sql` is on main; migration row done locally, but its packet Status says exact-head CI, production checksum/schema and runtime cutover remain unverified. | **Partial** |
+| Linking service and UI | Linking, UI and Find rows done; account captures in `design/goal-ui/captures/d057-continuity/account/` and Find captures in `design/goal-ui/captures/d057-continuity/find/` (23 local 1280/390/320 captures). | **Built behind switch off** |
+| Real Find route/destination at 1280/390 | Find row done with local captures; release-owned `design/goal-ui/captures/d057-continuity/release/**` is absent. | **Partial** |
+| Executed composed QA and artifacts | PR #1835 merged (`9bfd0cffb`); `e2e/referrer-continuity.e2e.ts` 3/3 local pass on real MySQL (personal password link, refusals, Google link with simulated provider); `design/goal-ui/captures/d057-continuity/qa/PROOF.md`. Matrix is partial: real provider/callback framing, two-connection races, crash/rollback, response-loss recovery, employment move/gap/policy, own-employer, founder protection, Find/UI browser journeys at 1280/390/320, D-433 hand-back and captures remain unverified. | **Partial, not proof** |
+| Actual continuity password-setter/inbox attestation | QA uses simulated WorkOS password client and mail capture at the dependency boundary; no real inbox/provider attestation. | **Missing** |
+| Configured-integration Google attestation and later sign-ins | QA uses simulated `GoogleOAuth` attestation; no real Google attestation or same-person subsequent password/Google/email-code ceremony. | **Missing** |
+| Composed privacy, MySQL races, revocation and response-loss recovery | Revoked-session refusal is tested; two-connection races, crash/rollback, response-loss beyond committed replay, employment move/gap/policy, own-employer, founder protection and D-433 hand-back are unverified. | **Partial, not proof** |
 | Canonical exact-release verification and 24-hour watch | No canonical continuity release or 24-hour watch proof published in inspected artifacts. | **Missing** |
 
 Implementation/dependency owners supply their own outputs; this release branch must not edit dependency implementations or set them done. Reinspect their exact published outputs and all existing prerequisites before activation. Future activation is limited to `REFERRER_CONTINUITY_ENABLED` only after all prerequisites pass; `REFERRER_EMPLOYMENT_CHANGE_ENABLED` stays untouched. No activation is authorized by this audit.
+
+**Switch-flip blocker (December 19, 2026):** flipping `REFERRER_CONTINUITY_ENABLED` to `true` on this branch would fail two existing tests outside this row's `owns`: `server/referrerEmploymentAccess.test.ts:98` and `server/referrerEmploymentCallers.test.ts:188` each assert `expect(REFERRER_CONTINUITY_ENABLED).toBe(false)`. The packet says not to rewrite tests into literal switch pins, and this row owns only `shared/referrerContinuity.ts` (switch only), so the flip cannot pass required CI until those tests stop pinning the literal value (their owning rows are `D-057-referrer-continuity.employment-access.guard` and `.employment-access.callers`, both `todo` in `docs/plans/assignments.json`).
 
 ## Status
 
 D-057-referrer-continuity.release: evidence audit recorded — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; draft handoff pending QA/provider/dependency outputs; not released or done, no activation.
 D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash · 098b — 2026-12-18 — merged current `origin/main` into the draft branch (`597ffc92f`, clean merge, both packet sides kept); the pre-activation evidence audit above still stands, no prerequisite is met and no activation is authorized. `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` untouched; draft only, never landed or marked done.
+D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash 1214 · 247a — 2026-12-19 — merged current `origin/main` (`17bb8ddf0`) into the draft branch; refreshed the evidence checklist to the current state (implementation built behind the off switch, QA PR #1835 merged with a partial 3/3 real-MySQL slice, real provider attestations and most matrix cells still unverified). Blocked, not flipped: the switch flip would fail `server/referrerEmploymentAccess.test.ts:98` and `server/referrerEmploymentCallers.test.ts:188` (outside owns, both pin `REFERRER_CONTINUITY_ENABLED` false) and the packet's provider/QA prerequisites are unmet; no activation, no switch or legal change, draft only.
