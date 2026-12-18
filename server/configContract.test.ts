@@ -470,6 +470,23 @@ describe("reasons coach provider config contract", () => {
   });
 });
 
+// ATS-EMPLOYER-store (D-179/D-553): the credential vault key stays blank locally, reaches the
+// API container only, and is never a client build input or Wrangler var.
+describe("employer ATS credential vault config contract", () => {
+  it("declares the vault key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^ATS_CREDENTIALS_KEY=$/m);
+  });
+  it("forwards the vault key to the API container only", () => {
+    const key = "ATS_CREDENTIALS_KEY";
+    expect(workerPassthroughKeys()).toContain(key);
+    expect(key.startsWith("VITE_")).toBe(false);
+    for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+      expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+    }
+  });
+});
+
 // FIRSTVISIT-seeker-email-steps (packet §2.4): the one email-steps switch starts off in the local example and
 // production manifest; it is forwarded to the API container so its release row can flip one reviewed value.
 describe("first-visit email steps switch stays off by default and reaches the container", () => {
