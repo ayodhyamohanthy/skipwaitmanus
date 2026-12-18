@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-614",
+      "syncedTo": "D-616",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -1546,7 +1546,7 @@
       "lane": "jobs-sync-busy-first",
       "branch": "agent/queue/jobs-sync-busy-first",
       "status": "todo",
-      "syncedTo": "D-614",
+      "syncedTo": "D-616",
       "dependsOn": [],
       "owns": [
         "server/jobSources/catalogSyncStore.ts",
@@ -1561,6 +1561,31 @@
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-614"
+    },
+    {
+      "id": "JOBS-cc-older-crawls",
+      "title": "P0: board discovery walks back through older Common Crawl crawls, newest first, after the newest crawl is read",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-cc-older-crawls",
+      "branch": "agent/queue/jobs-cc-older-crawls",
+      "status": "todo",
+      "syncedTo": "D-616",
+      "dependsOn": [],
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryStore.ts",
+        "server/boardDiscoveryStore.test.ts",
+        "server/boardDiscoveryStoreContracts.ts",
+        "server/boardDiscoveryStoreContracts.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.24 (D-616). Inside the existing monthly request budget; no new cost.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-616"
     },
     {
       "id": "JOBS-newest-first",
@@ -3310,8 +3335,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
-      "syncedTo": "D-480",
-      "status": "todo",
+      "syncedTo": "D-548",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "FIRSTVISIT-pricing-consistency",
       "title": "/plans, /pricing, /premium, the free tier and /developers say the same true thing about what is on sale",
@@ -26248,6 +26273,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "Post-landing live readback of SEO-company-fresh-reread (PR #3312, API 443e9dbf5): all 12 issue #2912 slugs still 503 unavailable because catalog.readFresh returns null with invalid_payload. greenhouseBoardResponseSchema allows only string|number|null for metadata[].value; live Greenhouse boards return arrays (cloudflare, databricks) and currency/currency_range objects (deliveroo, datadog, godaddy, verkada). Widening metadata[].value parses all 12 by probe; parseGreenhouseJobs already reads only scalar employment-type metadata. Widen the schema, red-first tests in greenhouse.test.ts, live 200 readback before issue #2912 closes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/P0-seo-failing-source-reread.md",
+      "syncedTo": "D-615",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "P0-seo-failing-source-reread",
+      "title": "P0: failing catalog sources still answer 503 on page open — allow the one guarded on-open readFresh for a failing source (issue #2912)",
+      "lane": "p0-seo-failing-source-reread",
+      "branch": "agent/queue/p0-seo-failing-source-reread",
+      "owns": [
+        "server/companySeoSources.ts",
+        "server/companySeoSources.test.ts",
+        "docs/plans/P0-seo-failing-source-reread.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-615 follow-up, issue #2912: after SEO-company-fresh-reread (PR #3312) and P0-greenhouse-metadata-values (PR #3350, deployed API f487c305d ready) all 12 slugs still 503 unavailable because their catalog source row status is 'failing' (syncedAt 2026-12-17 06:00-07:00Z) and readDirectory returns source_failing before the on-open guarded catalog.readFresh. Allow that one guarded read for a failing supported source on page open (fresh success -> healthy evidence; null/throw -> existing source_failing 503), red-first tests in server/companySeoSources.test.ts, live 200 readback before issue #2912 closes. No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     },
     {
       "row": "ROADMAP",
