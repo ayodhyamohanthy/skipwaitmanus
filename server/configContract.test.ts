@@ -511,15 +511,16 @@ describe("employer ATS credential vault config contract", () => {
   });
 });
 
-// FIRSTVISIT-seeker-email-steps (packet §2.4): the one email-steps switch starts off in the local example and
-// production manifest; it is forwarded to the API container so its release row can flip one reviewed value.
-describe("first-visit email steps switch stays off by default and reaches the container", () => {
-  it("declares the switch false locally and in production and forwards it to the container", () => {
+// FIRSTVISIT-email-steps-release (D-619, packet docs/plans/FINAL-dark-releases.md §1): the release flips the one
+// email-steps switch on in the production manifest while the local example stays false; it is forwarded to the API
+// container so setting the production value back to false is the one-line rollback.
+describe("first-visit email steps switch is released in production and reaches the container", () => {
+  it("keeps the local example false, declares the production switch true and forwards it to the container", () => {
     const example = readFileSync(join(ROOT, ".env.example"), "utf8");
     expect(example).toMatch(/^FIRSTVISIT_EMAIL_STEPS_ENABLED=false$/m);
     const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
     const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
-    expect(vars).toMatch(/"FIRSTVISIT_EMAIL_STEPS_ENABLED"\s*:\s*"false"/);
+    expect(vars).toMatch(/"FIRSTVISIT_EMAIL_STEPS_ENABLED"\s*:\s*"true"/);
     expect(workerPassthroughKeys()).toContain("FIRSTVISIT_EMAIL_STEPS_ENABLED");
   });
 });
