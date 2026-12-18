@@ -3,10 +3,10 @@
 // administrator session. Read-only: navigates every audited admin route at
 // 1280 and 390, records screenshots, axe WCAG 2.2 AA, primary-name checks,
 // document/h1/landmark/overflow facts and read-only network failures.
-// Repro:
+// Repro (export ADMIN_SMOKE_SECRET to a local e2e fixture value first):
 //   E2E_DATABASE_URL=mysql://root:e2e@127.0.0.1:3306/skipwait_adminqa \
 //   E2E_PORT=3106 BONUS_PAGES_ENABLED=true ENABLE_ADMIN_SMOKE_FIXTURE=true \
-//   ADMIN_SMOKE_SECRET=<local e2e fixture value> \
+//   ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET \
 //     node scripts/e2e-server.mjs start
 //   node design/goal-ui/captures/quality-admin/capture.mjs
 import { chromium } from "playwright";

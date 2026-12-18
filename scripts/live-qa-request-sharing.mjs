@@ -209,8 +209,10 @@ export async function runRequestSharingQa({
     return { response, body: await response.json().catch(() => null) };
   };
   const offError = (body) => body !== null && typeof body === "object" && body.error === "not_available";
-  // The public token route tells which side of the release this deployment is on: off answers the early 404 gate.
-  const probe = await json(`/api/request-shares/${TOKEN}`, { method: "GET" });
+  // The owner preview route tells which side of the release this deployment is on: off answers the early 404
+  // gate; on answers 401 sign_in_required (the public token route answers 404 not_available for an unknown token
+  // on both sides, so it cannot tell them apart).
+  const probe = await json("/api/company-referrals/1/share-link/preview", { method: "GET" });
   if (!(probe.response.status === 404 && offError(probe.body))) {
     summary.enabledLiveJourney = "running";
     await runEnabledJourney({ passwords, playwright, log, summary, step });

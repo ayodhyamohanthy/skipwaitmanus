@@ -55,7 +55,10 @@ import { hasReferralContactInput, referralContactErrors } from "../shared/referr
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
-import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, resolveAskJobContext } from "./db";
+import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
+import { readCurrentReferrerEmploymentTx } from "./referrerEmploymentAccess";
+import type { ContinuityTx } from "./identityEmailOwnership";
+import { REFERRER_EMPLOYMENT_CHANGE_ENABLED } from "../shared/referrerContinuity";
 import { SUPPLY_REWARD_V2_ENABLED, supplyRewardSummarySchema, type SupplyRewardSummary } from "../shared/supplyReward";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { OwnEmployerError } from "./ownEmployerGuard";
@@ -211,6 +214,9 @@ export type PrivateReferralRouteDeps = {
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
+  /** D-057 enrollment cutover (packet step 4): after activation the old endpoint cannot move a managed referrer. */
+  employmentChangeEnabled?: () => boolean;
+  readEmploymentChangeGate?: (userId: number) => Promise<{ managed: boolean; currentCompanyDomain: string | null } | undefined>;
   updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean; jobSeekerId?: number | null; companyDomain?: string | null; roleTitle?: string | null }>;
   getApprovedReferralProgressStatus?: (userId: number, requestId: number) => Promise<{ status: ReferralStatus; referenceId?: string | null }>;
   listReferralConversation?: (userId: number, requestId: number) => Promise<Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>>;
@@ -287,6 +293,16 @@ export function isDriverErrorMessage(message: unknown): boolean {
   return typeof message === "string" && /^Failed query:|\bparams:|\bER_[A-Z_]{3,}\b|\bsql(?:State|Message)\b|You have an error in your SQL syntax/i.test(message);
 }
 export const GENERIC_SERVER_ERROR = "Something went wrong on our side. Please try again in a moment.";
+
+/** D-057 cutover step 4: the authenticated account's current continuity employment, read without a client claim. */
+async function defaultEmploymentChangeGate(userId: number): Promise<{ managed: boolean; currentCompanyDomain: string | null } | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  return db.transaction(async tx => {
+    const snapshot = await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now: new Date() });
+    return { managed: snapshot.authority === "managed", currentCompanyDomain: snapshot.employment === "verified" ? snapshot.companyDomain : null };
+  });
+}
 
 export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferralRouteDeps) {
   app.use("/api", (_req, res, next) => {
@@ -917,6 +933,23 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       if (!identity) return res.status(401).json({ error: "Sign in to verify a work email" });
       if (!email) return res.status(400).json({ error: "Enter the work email address that received your code" });
+      // D-057 enrollment cutover (step 4): while the employment-change switch is off this endpoint behaves as
+      // today; once on, a managed referrer cannot change employer or leave a gap through this older path —
+      // only the intent-bound, versioned employment flow commits a move. Rechecking the same current employer
+      // stays authorized here (not a move or an account merge).
+      const requestedDomain = email.split("@")[1] ?? "";
+      const changeEnabled = deps.employmentChangeEnabled?.() ?? REFERRER_EMPLOYMENT_CHANGE_ENABLED;
+      if (changeEnabled && isWorkEmailDomain(requestedDomain)) {
+        const gate = await (deps.readEmploymentChangeGate ?? defaultEmploymentChangeGate)(identity.account.id);
+        if (gate === undefined) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
+        if (gate.managed && gate.currentCompanyDomain !== requestedDomain) {
+          res.set("Cache-Control", "private, no-store");
+          return res.status(409).json({
+            error: "Your work email is already linked to your current company. To change your company, use the work email change option in Settings.",
+            code: "employment_change_required",
+          });
+        }
+      }
       // OTP proof is a single-use bearer receipt scoped to this authenticated
       // account, canonical email, and enrollment purpose. Login OTP challenges
       // never mint this receipt and therefore cannot cross into this flow.
