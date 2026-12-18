@@ -4482,8 +4482,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
-      "syncedTo": "D-572",
-      "status": "todo",
+      "syncedTo": "D-582",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-evidence",
       "title": "Evidence for vouching for a stranger: verified past employers, work samples, an AI résumé-vs-job brief, an optional intro call",
@@ -4506,7 +4506,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release after VOUCH-contracts, VOUCH-storage, VOUCH-backend and VOUCH-ui (D-572, packet docs/plans/VOUCH-evidence.md). Flip VOUCH_EVIDENCE_ENABLED = true only after the composed seeker-referrer journey on the real server path, 1280/390/320 captures with 0 overflow, 0 console errors and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI, then live readback; false is the one-line rollback and the 24 h Sentry watch is monitoring only (D-497). No money, login, legal, pricing, dependency, env key or provider change."
+      "note": "Done — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0ebf (takeover from new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436), 2026-12-18 (PR #3240): released VOUCH_EVIDENCE_ENABLED = true in shared/vouchEvidence.ts (false is the one-line rollback) after the composed seeker→referrer journey on the real server/built client/MySQL at 1280/390/320 — 24 captures in design/goal-ui/captures/vouch-evidence/ with 0 overflow, 0 axe WCAG 2.2 AA findings, 0 page errors/5xx and one AI provider call per request; fixed two client/server schema mismatches the proof caught (VerifiedEmployersSection code-send reply parser; EvidenceChoices employer-list createdAt) with regressions; docs synced. Proof: design/goal-ui/captures/vouch-evidence/PROOF.md and results.json; exact-head CI, landing and live readback follow."
     },
     {
       "row": "ROADMAP",
