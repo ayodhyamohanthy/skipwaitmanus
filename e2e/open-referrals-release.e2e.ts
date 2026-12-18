@@ -22,6 +22,12 @@ const CAPTURE_DIR = process.env.OPEN_REFERRAL_CAPTURE_DIR ? join(ROOT, process.e
 const WIDTHS = [{ label: "1280", width: 1280, height: 900 }, { label: "390", width: 390, height: 844 }] as const;
 const DAY_MS = 86_400_000;
 const E2E_JWT_SECRET = process.env.E2E_JWT_SECRET || "e2e-only-session-secret-not-used-anywhere-else";
+// A person row linked after dev-auth sign-in must not carry a revocation epoch later than the
+// freshly issued JWT's iat: the TIMESTAMP default is CURRENT_TIMESTAMP, so a login that completes
+// near a second boundary can be linked by a row stamped in the next second and verifySession
+// (account.sessionsValidAfter > JWT iat) would treat the valid session as revoked. Seed the
+// linkable person well before any session, as the other e2e suites do.
+const SEEDED_SESSION_EPOCH = "2000-01-01 00:00:00";
 
 function freePort(): Promise<number> {
   return new Promise((resolve, reject) => {
@@ -187,7 +193,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
       expect(adaLogin.ok()).toBeTruthy();
       const adaBody = (await adaLogin.json()) as { account?: { id?: number } };
       const adaUserId = Number(adaBody.account?.id);
-      const adaPersonId = await insert(pool, "INSERT INTO canonicalPeople (suspended) VALUES (0)", []);
+      const adaPersonId = await insert(pool, "INSERT INTO canonicalPeople (suspended, sessionsValidAfter) VALUES (0, ?)", [SEEDED_SESSION_EPOCH]);
       await pool.execute("UPDATE users SET canonicalPersonId = ? WHERE id = ?", [adaPersonId, adaUserId]);
       const ada = { userId: adaUserId, personId: adaPersonId, email: `ada.${suffix}.${key}@example.com` };
       // One unattached résumé for the later accept (the inbox lists only the seeker's own unattached files).
@@ -232,7 +238,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
         expect(signIn.ok()).toBeTruthy();
         const body = (await signIn.json()) as { account?: { id?: number } };
         const userId = Number(body.account?.id);
-        const personId = await insert(pool, "INSERT INTO canonicalPeople (suspended) VALUES (0)", []);
+        const personId = await insert(pool, "INSERT INTO canonicalPeople (suspended, sessionsValidAfter) VALUES (0, ?)", [SEEDED_SESSION_EPOCH]);
         await pool.execute("UPDATE users SET canonicalPersonId = ? WHERE id = ?", [personId, userId]);
         await grantViaApi(context, origin, source, company.slug, company.roleId);
         await context.close();
@@ -245,7 +251,7 @@ test("OPEN-release: real-server seeker opt-in, anonymous referrer card, interest
       expect(referrerLogin.ok()).toBeTruthy();
       const referrerBody = (await referrerLogin.json()) as { account?: { id?: number } };
       const referrerUserId = Number(referrerBody.account?.id);
-      const referrerPersonId = await insert(pool, "INSERT INTO canonicalPeople (suspended) VALUES (0)", []);
+      const referrerPersonId = await insert(pool, "INSERT INTO canonicalPeople (suspended, sessionsValidAfter) VALUES (0, ?)", [SEEDED_SESSION_EPOCH]);
       await pool.execute("UPDATE users SET canonicalPersonId = ? WHERE id = ?", [referrerPersonId, referrerUserId]);
       await pool.execute(
         "INSERT INTO profiles (userId, accountType, company, workEmailDomain, workEmailVerifiedAt, isOnboarded, referralCapacity, paused) VALUES (?, 'referrer', ?, ?, ?, 1, 3, 0)",

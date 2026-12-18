@@ -341,6 +341,18 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
   });
 
+  it("removes pre-accept question exchanges and their outbox rows when either canonical owner is erased", async () => {
+    selects.preAcceptQuestions = [[{ questionId: "11111111-1111-4111-8111-111111111111" }]];
+    const db = await port();
+    await db.removeProfileData(subject);
+    const outboxDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestionOutbox");
+    const exchangeDelete = writes().find(op => op.kind === "delete" && op.table === "preAcceptQuestions");
+    expect(outboxDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(exchangeDelete?.params).toEqual(["11111111-1111-4111-8111-111111111111"]);
+    expect(outboxDelete?.sql).toContain("questionId");
+    expect(exchangeDelete?.sql).toContain("questionId");
+  });
+
   it("deletes database-stored files and confirms they are gone", async () => {
     const db = await port();
     await db.deleteStoredObject("resumes/a.pdf");

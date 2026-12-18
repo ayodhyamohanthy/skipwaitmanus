@@ -347,10 +347,11 @@ export default function GoalReferrerHome() {
             </div>
 
             {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch.
-                OPEN-release: it follows the requests waiting for review, the referrer's time-bound next step. */}
-            {OPEN_TO_REFERRALS_ENABLED ? (
+                BUG-3154: the server also says whether this referrer's company is admitted to Open to referrals; the
+                card routes answer 403 for everyone else (sandbox, operator, unlisted company), so no request is sent. */}
+            {OPEN_TO_REFERRALS_ENABLED && home.data?.access.openReferralsAvailable === true ? (
               <div className="mt-6">
-                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+                <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
               </div>
             ) : null}
           </>

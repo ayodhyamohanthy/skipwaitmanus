@@ -161,7 +161,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/admin/schema` | `pages/AdminSchema` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/smoke` | `pages/AdminSmoke` | `D-048-p3-admin-ops` | D-048-p3-admin-ops: to be added by its lane packet |
 | `/admin/money-check` | `pages/AdminMoneyCheck` | `D-048-p3-admin-money` (D-167) | D-048-p3-admin-money: to be added by its lane packet |
-| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | D-048-p3-admin-ops: to be added by its lane packet |
+| `/admin/skippie` | `pages/AdminSkippie` | `D-048-p3-admin-ops` (D-167) | ADMIN-skippie-goal: goal page built (D-528); captures and exact-SHA acceptance owed |
 | `/admin/feedback` | `pages/goal/admin/GoalAdminFeedback` | `FEEDBACK-admin-ui` | FEEDBACK-admin-ui: goal page built behind `GIVE_FEEDBACK_ENABLED = false` (D-472); captures and exact-SHA acceptance owed by `FEEDBACK-release` |
 | `/admin/open-referrals` | `pages/goal/admin/GoalAdminOpenReferrals` | `OPEN-metrics` | OPEN-metrics: private supplied-snapshot admin panel, released by `OPEN-release` (D-425, D-497, `OPEN_TO_REFERRALS_ENABLED = true`; false is the rollback); 1280/390 captures in `design/goal-ui/captures/open-to-referrals/` |
 | `/components` | — | none: DEV-only showcase, never shipped | — |
@@ -257,6 +257,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/ReferrerHome.tsx` (row `DM-KIT-contracts-ui`, Goal-native; `REFERRER_DM_KIT_ENABLED` on since D-538, PR #2755; 3 copyable snippets + a real scannable QR code (ISO/IEC 18004, encoded on the device, PNG save) bound to active alias link): `referrer-home/ReferrerDmKit.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` (row `OPEN-referrer-cards`, D-425/D-471; `OPEN_TO_REFERRALS_ENABLED` on since `OPEN-release` D-497; goal-native anonymous cards and role-tied interest step): `referrer-home/OpenCandidates.tsx`, `referrer-home/OpenCandidateInterest.tsx`
 - `pages/goal/referrer-home/GoalReferrerHome.tsx` and `pages/goal/referrer-home/GoalReferrerSetup.tsx` (row `WALL-refer-from-careers`, D-568; goal-native "Roles you refer for" panel): `wall-picks/WallCareersPicksPanel.tsx`, `wall-picks/WallPolicyGate.tsx`, `wall-picks/WallCareerJobRow.tsx`
+- `pages/goal/discovery/GoalWall.tsx` (row `WALL-front`, D-568; goal-native public wall filters and live referral drive cards): `wall-front/WallFilterBar.tsx`, `wall-front/WallDrivesSection.tsx`
 - `pages/ReferrerSetup.tsx`: `referrer-home/SetupWizard.tsx`
 - `pages/goal/referrer/GoalReferrerImpact.tsx` (row `RECORD-referrer-home`, D-552; goal-native record sections): `referrer-record/ReferrerRecordSections.tsx`
 - `pages/conversation/SeekerConversation.tsx` and `pages/conversation/ReferrerConversation.tsx` (row `OUTCOME-capture`, D-558; goal-native one-tap any-news prompt over the existing outcome API, sharing off): `outcome-capture/OutcomeCapturePrompt.tsx`
@@ -269,6 +270,7 @@ Each listed component is redesigned by the row that owns its page (§2), in the 
 - `pages/UnifiedInbox.tsx`: `inbox/InboxThreadList.tsx`
 - `pages/Verify.tsx`: `verify/VerifyPanels.tsx`
 - `pages/Work.tsx`: `profile/AddWorkSheet.tsx`, `profile/WorkCard.tsx`
+- `pages/goal/settings/PrivacySection.tsx` (row `RSEARCH-seeker-ui`, D-460/D-475; goal-native find-me opt-in, exclusions and anonymous Interests list mounted only while the shared switch is on): `offers/FindMeOptIn.tsx`, `offers/FindMeInterests.tsx`
 
 ## 5. Components nothing imports (retire, do not redesign)
 `DisplayPrefsSync.tsx`, `ReferrerCreditsCard.tsx`, `ReferrerFastTrackCard.tsx`, `RequestStatusTimeline.tsx`, `requests/RequestRow.tsx` and `requests/RequestSummary.tsx` had no importer under `client/src/pages/` on `dd849c48`. `D-048-K-kit` re-checks each with `git grep`, including imports from `App.tsx`, `main.tsx` and tests, and deletes it only if it is still unused.

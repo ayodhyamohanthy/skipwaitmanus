@@ -1,0 +1,13 @@
+{
+  "capturedAt": "2026-12-18",
+  "branchHead": "0cbedd935",
+  "method": "pnpm build on the task branch; curl -sS http://127.0.0.1:4299/<page>.html against dist/public",
+  "pages": {
+    "contact": { "bytes": 19056, "email_off_regions": 1, "support_address_occurrences": 3, "organization_contact_point": true, "cf_email_occurrences": 0 },
+    "support": { "bytes": 24795, "email_off_regions": 2, "support_address_occurrences": 4, "organization_contact_point": true, "cf_email_occurrences": 0 },
+    "about": { "bytes": 19712, "email_off_regions": 1, "support_address_occurrences": 3, "organization_contact_point": true, "cf_email_occurrences": 0 },
+    "privacy": { "bytes": 27368, "email_off_regions": 2, "support_address_occurrences": 5, "organization_contact_point": true, "cf_email_occurrences": 0 },
+    "terms": { "bytes": 28250, "email_off_regions": 4, "support_address_occurrences": 9, "organization_contact_point": true, "cf_email_occurrences": 0 }
+  },
+  "llmsTxt": "support@skipwait.me listed under ## Contact"
+}
