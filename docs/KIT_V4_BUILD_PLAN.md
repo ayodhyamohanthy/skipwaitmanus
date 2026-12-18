@@ -504,6 +504,11 @@ no backfill, emitter, runtime reader or switch; replay is `IF NOT EXISTS`. SHA-2
 `e2e/reach-invite-migration.e2e.ts`. Production apply, checksum, schema/readiness and any runtime sender remain
 unverified.
 
+**0169 `add_giving_card_preferences`** — GIVING-card (D-557), `agent/queue/giving-card`, Dec 18 2026. Built as 0167;
+renumbered before landing because `main` took 0167 (`0167_referral_request_contacts.sql`) and open #3135 holds
+`0168_wall_referrer_links.sql`. Additive, information_schema-guarded opt-in columns on the existing per-user
+`accountPreferences` row, all off by default; SQL bytes unchanged apart from the header number. Production apply unverified.
+
 ## 6. Owner actions outstanding
 - **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).

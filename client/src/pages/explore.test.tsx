@@ -423,7 +423,7 @@ describe("Explore company door (goal, W2)", () => {
     // No kit chrome survives.
     expect(document.querySelector(".company-page, .company-hero, .privacy-preview")).toBeNull();
     // D-394 release: the door also reads the company's careers-site jobs (COMPANY_JOBS_ENABLED).
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 
   it("a company the directory marks closed gets the same door: no Not open yet, no Alert me, the same one primary commit (D-176, D-174 door-neutral)", async () => {
@@ -569,7 +569,7 @@ describe("D-536 opening-only company page for an unlisted verified domain", () =
     const fetchMock = stubDirectory();
     renderWithQuery(<ExploreCompany />);
     expect(await screen.findByRole("heading", { level: 1, name: "Get referred at Wipro." })).toBeTruthy();
-    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
+    expect(companyPaths(fetchMock)).toEqual(["/api/companies/wipro", "/api/companies/wipro/outcomes", "/api/companies/wipro/reply-signal", "/api/companies/wipro/opportunities", "/api/companies/wipro/jobs"]);
   });
 });
 
@@ -703,7 +703,8 @@ describe("Goal redesign of the find surfaces", () => {
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
     expect(how.textContent).toContain("Search companies where verified employees can review requests.");
-    expect(how.textContent).toContain("You see their answer in My asks.");
+    expect(how.textContent).toContain("You see their answer in My referrals.");
+    expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
   });
 

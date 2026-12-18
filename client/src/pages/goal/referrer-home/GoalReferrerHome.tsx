@@ -305,13 +305,6 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
 
-            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
-            {OPEN_TO_REFERRALS_ENABLED ? (
-              <div className="mt-6">
-                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
-              </div>
-            ) : null}
-
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
@@ -352,6 +345,15 @@ export default function GoalReferrerHome() {
                 </GoalButton>
               </aside>
             </div>
+
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch.
+                BUG-3154: the server also says whether this referrer's company is admitted to Open to referrals; the
+                card routes answer 403 for everyone else (sandbox, operator, unlisted company), so no request is sent. */}
+            {OPEN_TO_REFERRALS_ENABLED && home.data?.access.openReferralsAvailable === true ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data.access.domain} companyName={company?.name ?? home.data.access.companyName ?? ""} />
+              </div>
+            ) : null}
           </>
         )}
       </div>

@@ -62,10 +62,12 @@ import { registerOpenToReferralsInterestRoutes } from "../openToReferralsInteres
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
 import { referralOutcomeFeatureGateMiddleware, registerReferralOutcomeRoutes } from "../referralOutcomeRoutes";
+import { preAcceptQuestionFeatureGateMiddleware, registerPreAcceptQuestionRoutes } from "../preAcceptQuestionRoutes";
 import { registerPublicProofRoutes } from "../publicProofRoutes";
 import { referralDrivesFeatureGateMiddleware, registerReferralDrivesRoutes } from "../referralDrivesRoutes";
 import { referralCirclesFeatureGateMiddleware, registerReferralCirclesRoutes } from "../referralCirclesRoutes";
@@ -80,6 +82,7 @@ import { registerOpenToReferralsReferrerRoutes } from "../openToReferralsReferre
 import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
+import { registerWallReferrerLinkRoutes } from "../wallReferrerLinkRoutes";
 import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -115,6 +118,7 @@ import { createOAuthAgentGrant, createSeekerAgentSourceDeps, createSeekerAgentSt
 import { registerOAuthRoutes } from "../oauthRoutes";
 import { consumeAuthCode, getOAuthClient, issueAuthCode, registerOAuthClient } from "../oauthStore";
 import { registerMcpRoutes } from "../mcpRoutes";
+import { registerReferrerSearchRoutes } from "../referrerSearchRoutes";
 import { agentPortalAllowed, agentPortalEnabled } from "../agentPortalAccess";
 import { resolveAgentBearer } from "../agentGrantAuth";
 import { registerProfileRoutes } from "../profileRoutes";
@@ -155,6 +159,7 @@ import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
+import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
@@ -258,6 +263,8 @@ async function startServer() {
   app.use(requestShareFeatureGateMiddleware);
   // OUTCOME-api (D-426): outcomes off answers 404 before body parsers, session renewal or identity work.
   app.use(referralOutcomeFeatureGateMiddleware);
+  // CLARIFY-backend (D-475): pre-accept clarification off answers 404 before body parsers, session renewal or identity work.
+  app.use(preAcceptQuestionFeatureGateMiddleware);
   // DRIVE-backend (D-177/D-476): drives off answers 404 before body parsers, session renewal or identity work.
   app.use(referralDrivesFeatureGateMiddleware);
   // CIRCLE-backend (D-476): circles off answers 404 before body parsers, session renewal or identity work.
@@ -330,6 +337,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // GIVING-card (D-557): the referrer's opt-in public giving card, off by default and revocable.
+  registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.
@@ -355,11 +364,16 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
   registerReferralOutcomeRoutes(app, { resolveIdentity });
+  // CLARIFY-backend (D-475): anonymous pre-accept question/reply behind PRE_ACCEPT_QUESTION_ENABLED=false.
+  registerPreAcceptQuestionRoutes(app, { resolveIdentity });
   // PROOF-public (D-088, D-426 floors): one public, cached, aggregate-only GET with its source
   // and UTC date. PUBLIC_PROOF_ENABLED=false is the one-line rollback (404, UI renders nothing).
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
+  // token-only public proof read; the token is never proof and every read re-checks eligibility.
+  registerReferralProofRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.
@@ -379,6 +393,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerCompanyDirectoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity, reachWitness });
   // WALL-job-marker (D-568): public batch read of which job posting links have a live verified-employee post.
   registerWallJobMarkerRoutes(app);
+  // WALL-referrer-link (D-568 (3)(c), (4)): opt-in revocable public link per referrer and its public read.
+  registerWallReferrerLinkRoutes(app, { resolveIdentity });
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
@@ -503,6 +519,24 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
     listAlerts: userId => db.listSeekerAlerts(userId),
     listResumes: userId => db.listMyUnattachedResumes(userId),
     proposeAsk: (userId, input, grant) => db.proposeAssistantAsk(userId, input, grant),
+  });
+  // RSEARCH-api (D-460): referrer candidate search and seeker interests; every route answers 404 while REFERRER_SEARCH_ENABLED is false.
+  // Seeker routes accept the D-141/D-443 agent grant bearer under the same agent portal gate; referrers use their work-email session.
+  registerReferrerSearchRoutes(app, {
+    resolveIdentity,
+    resolveAgentBearer: async req => {
+      if (!agentPortalEnabled()) return undefined;
+      const match = /^Bearer (\S+)$/.exec(req.header("authorization") ?? "");
+      if (!match) return undefined;
+      const result = await resolveAgentBearer(match[1] ?? "", { store: { findGrantByKeyHash: agentGrantStore.findGrantByKeyHash, isPaused: agentGrantStore.isPaused, touchGrantLastUsed: agentGrantStore.touchLastUsed, verifyLegacyBearer: db.verifyAssistantBearer }, allowed: db.hasAssistantAccess }).catch(() => undefined);
+      if (!result) return undefined;
+      if (!result.ok) return { ok: false, status: result.status, error: result.error };
+      const principal = result.principal;
+      return principal.kind === "grant"
+        ? { ok: true, userId: principal.userId, grant: { grantId: principal.grantId, canDraft: principal.canDraft } }
+        : { ok: true, userId: principal.userId, grant: { grantId: 0, canDraft: false } };
+    },
+    recordActivity: db.recordOperationalActivity,
   });
   // OAuth (authorization code + PKCE) so ChatGPT/Claude can connect without pasting a token.
   registerOAuthRoutes(app, {

@@ -1,0 +1,107 @@
+{
+  "route": "/admin/bonuses",
+  "base": "http://localhost:3117",
+  "capturedAt": "2026-12-18T08:34:23.405Z",
+  "viewports": [
+    {
+      "width": 1280,
+      "httpStatus": 200,
+      "facts": {
+        "status": "Admin bonuses · skipwait.me",
+        "h1": "Keep every published referral bonus sourced and current.",
+        "goalPage": "admin",
+        "nextStepCount": 1,
+        "nextStepText": "Your next stepStart with skipwait.me: enter the figure from the company's own careers page.Edit skipwait.me figure",
+        "primaryCount": 1,
+        "primaryTag": "button",
+        "primaryText": "Edit skipwait.me figure",
+        "primaryAccessibleName": "Edit skipwait.me figure",
+        "primaryInNextStep": true,
+        "neverPaysCopy": true,
+        "firstRow": "skipwait.me",
+        "overflowPx": 0,
+        "documentHeight": 3572
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "keyboard": {
+        "tabsToPrimary": 7,
+        "focused": true,
+        "focusVisible": true,
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px"
+      },
+      "edit": {
+        "formOpen": true,
+        "amountFocused": true,
+        "amountValue": ""
+      },
+      "pageErrors": [],
+      "writeRequests": [
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/account/signup-language"
+      ]
+    },
+    {
+      "width": 390,
+      "httpStatus": 200,
+      "facts": {
+        "status": "Admin bonuses · skipwait.me",
+        "h1": "Keep every published referral bonus sourced and current.",
+        "goalPage": "admin",
+        "nextStepCount": 1,
+        "nextStepText": "Your next stepStart with skipwait.me: enter the figure from the company's own careers page.Edit skipwait.me figure",
+        "primaryCount": 1,
+        "primaryTag": "button",
+        "primaryText": "Edit skipwait.me figure",
+        "primaryAccessibleName": "Edit skipwait.me figure",
+        "primaryInNextStep": true,
+        "neverPaysCopy": true,
+        "firstRow": "skipwait.me",
+        "overflowPx": 0,
+        "documentHeight": 3806
+      },
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "keyboard": {
+        "tabsToPrimary": 7,
+        "focused": true,
+        "focusVisible": true,
+        "boxShadow": "rgb(255, 255, 255) 0px 0px 0px 2px, rgb(10, 10, 10) 0px 0px 0px 4px"
+      },
+      "edit": {
+        "formOpen": true,
+        "amountFocused": true,
+        "amountValue": ""
+      },
+      "pageErrors": [],
+      "writeRequests": [
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/csp-report",
+        "POST /api/account/signup-language"
+      ]
+    }
+  ]
+}

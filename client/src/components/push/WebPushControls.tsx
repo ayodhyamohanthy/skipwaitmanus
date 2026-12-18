@@ -110,10 +110,21 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
   const [quietEnd, setQuietEnd] = useState(timeLabel(DEFAULT_QUIET_END_MINUTE));
   const [timeZone, setTimeZone] = useState(browserTimeZone());
 
+  // The device's saved quiet hours reach the fields in the same render that shows its controls.
+  // A later effect could land after the person's first edit and silently overwrite it.
+  const showReady = useCallback((binding: DevicePushBinding | null) => {
+    setView({ phase: "ready", binding });
+    if (binding?.state === "enabled") {
+      setQuietStart(timeLabel(binding.quietStartMinute));
+      setQuietEnd(timeLabel(binding.quietEndMinute));
+      setTimeZone(binding.timeZone);
+    }
+  }, []);
+
   const load = useCallback(async () => {
     if (!online) {
       const binding = readDevicePushBinding();
-      if (binding) { setView({ phase: "ready", binding }); return; }
+      if (binding) { showReady(binding); return; }
     }
     setView({ phase: "loading" });
     const result = await loadPushState({ getToken });
@@ -132,23 +143,16 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     if (permissionNow() === "denied") {
       const binding = readDevicePushBinding();
       // One-tap off must stay reachable even after the browser permission is blocked.
-      if (binding?.state === "enabled") { setView({ phase: "ready", binding }); return; }
+      if (binding?.state === "enabled") { showReady(binding); return; }
       setView({ phase: "unavailable", message: BLOCKED_MESSAGE });
       return;
     }
-    setView({ phase: "ready", binding: readDevicePushBinding() });
-  }, [getToken, online]);
+    showReady(readDevicePushBinding());
+  }, [getToken, online, showReady]);
 
   useEffect(() => { void load(); }, [load]);
 
   const binding = view.phase === "ready" ? view.binding : null;
-  useEffect(() => {
-    if (binding?.state === "enabled") {
-      setQuietStart(timeLabel(binding.quietStartMinute));
-      setQuietEnd(timeLabel(binding.quietEndMinute));
-      setTimeZone(binding.timeZone);
-    }
-  }, [binding?.state, binding?.quietStartMinute, binding?.quietEndMinute, binding?.timeZone]);
 
   async function enable() {
     if (busy || !online) return;
@@ -158,7 +162,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     setBusy(false);
     if (result.ok) {
       trackClarityEvent(`push_browser_granted_settings_${deviceKind()}`);
-      setView({ phase: "ready", binding: result.binding });
+      showReady(result.binding);
       setMessage(result.previewReady ? "Notifications are on for this device." : "Notifications are on for this device. This browser can only show a general update.");
       return;
     }
@@ -182,7 +186,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     const result = await turnOffDevicePush({ getToken });
     setBusy(false);
     if (!result.ok) { setError(result.message); return; }
-    setView({ phase: "ready", binding: readDevicePushBinding() });
+    showReady(readDevicePushBinding());
     setMessage(result.browserCleared ? "Updates are off for this device." : result.message ?? "Updates are off for this device.");
   }
 
@@ -195,7 +199,7 @@ export function WebPushSettings({ getToken, online }: { getToken: TokenSource; o
     setBusy(true);
     const result = await savePushPreferences({ timeZone, quietStartMinute: start, quietEndMinute: end }, { getToken });
     setBusy(false);
-    if (result.ok) { setView({ phase: "ready", binding: result.binding }); setMessage("Quiet hours saved."); }
+    if (result.ok) { showReady(result.binding); setMessage("Quiet hours saved."); }
     else setQuietError(result.message);
   }
 

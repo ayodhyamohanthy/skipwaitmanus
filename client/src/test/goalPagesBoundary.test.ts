@@ -59,6 +59,10 @@ const AUDITED: AuditEntry[] = [
   { file: "components/referrer-home/OpenCandidates.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off anonymous card list; Goal primitives/tokens only, no kit/ui imports; mounted by the goal /referrer-home while OPEN_TO_REFERRALS_ENABLED is on" },
   { file: "components/referrer-home/OpenCandidateInterest.tsx", kind: "goal-styled", reason: "OPEN-referrer-cards (D-425/D-471) default-off role-tied interest step; Goal primitives and goal tokens only, no kit/ui imports, one idempotent send" },
   { file: "components/referrer/ReferralPacket.tsx", kind: "goal-styled", reason: "D-456 REFER-packet accepted-view component, mounted by the moved goal conversation; goal tokens and GoalButton only, no kit/ui imports" },
+  { file: "components/referrer-review/PortalKit.tsx", kind: "goal-styled", reason: "REFER-portal-kit (D-556) copy-all block and honest email line inside the accepted referral packet; GoalButton and goal tokens only, no kit/ui imports, reads only the access-gated packet" },
+  { file: "components/referrer-review/VouchEvidence.tsx", kind: "goal-styled", reason: "VOUCH-ui (D-572) shared referrer evidence section: Goal primitives and goal tokens only, no kit/ui imports; hidden while VOUCH_EVIDENCE_ENABLED is off" },
+  { file: "components/ask/EvidenceChoices.tsx", kind: "goal-styled", reason: "VOUCH-ui (D-572) send-step verified employer choices and AI consent: goal tokens only, no kit/ui imports; hidden while VOUCH_EVIDENCE_ENABLED is off" },
+  { file: "components/thread/introCallDraft.ts", kind: "goal-styled", reason: "VOUCH-ui (D-572) Suggest a 15-min call draft button built with createElement, goal tokens only, no kit/ui imports; hidden while VOUCH_EVIDENCE_ENABLED is off" },
   { file: "pages/conversation/ChatMoneyGuard.tsx", kind: "goal-styled", reason: "D-490 B4-5 chat money-request notice and sender reminder, mounted by the moved goal conversations and messages page; GoalButton and goal tokens only, no kit/ui imports, switch off until release" },
   { file: "components/referrer/VouchChoice.tsx", kind: "goal-styled", reason: "REFER-honest-vouch (D-511) acceptance question: two native radios with goal tokens only, no kit/ui imports; mounted by the moved goal conversation and email-review pages" },
   { file: "components/refer/ReferrerFears.tsx", kind: "goal-styled", reason: "REFER-fears-signin (D-511) work-email step: the two true lines and the five employer-rules marks with goal tokens and native details only, no kit/ui imports; mounted by the moved goal referrer sign-in forms" },
@@ -112,11 +116,35 @@ const AUDITED: AuditEntry[] = [
   // PUSH-web (D-427/D-435/D-489): the goal Settings device row and success-moment offer,
   // mounted only by the moved goal NotificationsSection (goal settings) and main.tsx.
   { file: "components/push/WebPushControls.tsx", kind: "goal-styled", reason: "PUSH-web (D-427/D-435/D-489) Settings device push row, quiet hours and success-moment offer; goal tokens and settingsParts only, no kit/ui imports; mounted only by the moved goal NotificationsSection" },
+  // GIVING-card (D-557): the opt-in public giving card, owner settings, public fetch and LinkedIn
+  // line; goal primitives and goal tokens only, no kit/ui imports; mounted by the moved link,
+  // profile, conversation and referrer-impact pages.
+  { file: "components/giving-card/index.ts", kind: "behavior-only", reason: "GIVING-card barrel exports only, no JSX or className" },
+  { file: "components/giving-card/GivingCard.tsx", kind: "goal-styled", reason: "GIVING-card public card: goal tokens only, every count labelled verified or reported, never ranked" },
+  { file: "components/giving-card/GivingCardPublic.tsx", kind: "goal-styled", reason: "GIVING-card read-only public fetch and beside-name wrapper: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/giving-card/GivingCardSettings.tsx", kind: "goal-styled", reason: "GIVING-card owner opt-in controls and preview: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/giving-card/GivingCardShareLine.tsx", kind: "goal-styled", reason: "GIVING-card LinkedIn share line and copy action: GoalButton and goal tokens only, no kit/ui imports" },
   // WALL-refer-from-careers (D-568): the referrer's "Roles you refer for" panel on the goal setup and home.
   { file: "components/wall-picks/WallCareersPicksPanel.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) verified employer catalog job ticks and untick controls; Goal primitives and goal tokens only, no kit/ui imports; mounted by the goal referrer setup and home" },
   { file: "components/wall-picks/WallPolicyGate.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) /refer employer-policy step before the first tick; GoalFilterChip and goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/WallCareerJobRow.tsx", kind: "goal-styled", reason: "WALL-refer-from-careers (D-568) one catalog job row with its native tick checkbox; goal tokens only, no kit/ui imports" },
   { file: "components/wall-picks/wallPicksApi.ts", kind: "behavior-only", reason: "WALL-refer-from-careers (D-568) strict REST calls parsed with shared/wallCareersPicks, no JSX or className" },
+  // D-057-referrer-continuity.ui: private record and continuity controls behind the two off switches.
+  { file: "components/continuity/PrivateReferrerHistory.tsx", kind: "goal-styled", reason: "D-057 private aggregate history: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/PersonalLoginSheet.tsx", kind: "goal-styled", reason: "D-057 personal-login sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/EmploymentSheet.tsx", kind: "goal-styled", reason: "D-057 employment/gap sheet: Goal primitives and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/ReferrerContinuityPanel.tsx", kind: "goal-styled", reason: "D-057 settings continuity block: GoalButton and goal tokens only, no kit/ui imports" },
+  { file: "components/continuity/LinkPersonalPassword.tsx", kind: "goal-styled", reason: "D-057 purpose-bound password setter: Goal primitives and goal tokens only, no kit/ui imports" },
+  // RSEARCH-seeker-ui (D-460/D-475): the seeker's find-me opt-in, exclusions and interests list,
+  // new and goal-native, mounted only by the moved goal settings PrivacySection while the switch is off.
+  { file: "components/offers/referrerSearchApi.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui strict REST calls parsed with shared/referrerSearch, no JSX or className" },
+  { file: "components/offers/referrerSearchModel.ts", kind: "behavior-only", reason: "RSEARCH-seeker-ui pure profile draft and snapshot model, no JSX or className" },
+  { file: "components/offers/FindMeOptIn.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui seeker opt-in, approved snapshot and exclusions: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
+  { file: "components/offers/FindMeInterests.tsx", kind: "goal-styled", reason: "RSEARCH-seeker-ui anonymous interests list with quote and resume choice: Goal primitives and goal tokens only, no kit/ui imports; mounted by FindMeToggle in goal settings" },
+  // WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drives.
+  { file: "components/wall-front/wallFront.ts", kind: "behavior-only", reason: "WALL-front (D-568) public wall contracts, filters, JSON-LD and read helpers, no JSX or className" },
+  { file: "components/wall-front/WallFilterBar.tsx", kind: "goal-styled", reason: "WALL-front (D-568) company, role and location filters; GoalField, GoalTextInput and GoalButton with goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
+  { file: "components/wall-front/WallDrivesSection.tsx", kind: "goal-styled", reason: "WALL-front (D-568/D-569) live referral drive cards linking to /drive/:driveSlug; GoalButton, GoalVerifiedMark and goal tokens only, no kit/ui imports; mounted only by the moved goal /wall" },
 ];
 
 type Read = (file: string) => string | null;

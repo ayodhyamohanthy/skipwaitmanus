@@ -13,7 +13,11 @@ import { referrerSignInHref } from "@/lib/referrerSignIn";
 import { GoalWorkspaceNav } from "./GoalReferrer";
 import { GoalWorkEmailStepUp } from "@/components/goal/GoalWorkEmailStepUp";
 import { ReferrerRecordSections } from "@/components/referrer-record/ReferrerRecordSections";
+import { GivingCardSettings } from "@/components/giving-card";
+import { PrivateReferrerHistory } from "@/components/continuity/PrivateReferrerHistory";
+import { REFERRER_CONTINUITY_ENABLED } from "@shared/referrerContinuity";
 import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
+import { useReferrerContinuityState } from "@/hooks/useReferrerContinuity";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 type ReferrerImpactSummary = { acceptedReferrals: number; introductions: number; activeConversations: number; outcomesShared: number; pendingRequests: number; declinedRequests: number; unreadMessages: number; recentAccepted: Array<{ id: number; companyDomain: string; acceptedAt: string }> };
@@ -53,6 +57,16 @@ export default function GoalReferrerImpact() {
   const [error, setError] = useState("");
   const access = useReferrerAccess();
   const hasVerifiedWorkEmail = access.status === "verified";
+  const continuity = useReferrerContinuityState();
+  const privateHistory = REFERRER_CONTINUITY_ENABLED && isSignedIn &&
+    (continuity.status === "ready" || continuity.status === "checking" || continuity.status === "error" || continuity.status === "offline")
+    ? (
+      <PrivateReferrerHistory heading="h2"
+        status={continuity.status}
+        state={continuity.status === "ready" ? continuity.state : null}
+        {...(continuity.status === "error" || continuity.status === "ready" ? { onRetry: continuity.retry } : {})} />
+    )
+    : null;
   const loadSummary = async () => {
     if (!isSignedIn) return;
     setLoading(true); setError("");
@@ -82,15 +96,16 @@ export default function GoalReferrerImpact() {
     );
   }
 
-  if (access.status === "error") return <Frame screen="referrer-impact-access-error"><GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></Frame>;
+  if (access.status === "error") return <Frame screen="referrer-impact-access-error">{privateHistory}<GoalErrorState title="We could not check your verification." body={access.error.message || "Check your connection and try again."} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></Frame>;
 
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
-  if (access.status === "code_required") return <Frame screen="referrer-impact-step-up"><GoalWorkEmailStepUp access={access.access} /></Frame>;
+  if (access.status === "code_required") return <Frame screen="referrer-impact-step-up">{privateHistory}<GoalWorkEmailStepUp access={access.access} /></Frame>;
 
   if (!hasVerifiedWorkEmail) {
     return (
       <Frame screen="referrer-impact-setup">
-        <div className="rounded-[10px] border border-g-hairline p-5 gdesk:p-6">
+        {privateHistory}
+        <div className={`${privateHistory ? "mt-4 " : ""}rounded-[10px] border border-g-hairline p-5 gdesk:p-6`}>
           <Kicker>PRIVATE BY DEFAULT</Kicker>
           <h2 className="mt-3 text-[22px] font-semibold leading-[1.15] tracking-[-0.02em]">Verify your work email.</h2>
           <p className="mt-2 text-g-small leading-[1.6] text-g-ink-2">Confirm a company email with a one-time code to unlock your private referral impact.</p>
@@ -115,6 +130,7 @@ export default function GoalReferrerImpact() {
           <div className="mt-5"><GoalButton variant="primary" asChild><Link href="/queue">See how a request looks<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></GoalButton></div>
         </div>
         <ReferrerRecordSections />
+        <GivingCardSettings />
       </Frame>
     );
   }
@@ -148,6 +164,7 @@ export default function GoalReferrerImpact() {
         <p className="mt-5 flex items-start gap-2 text-g-meta leading-[1.5] text-g-ink-3"><ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />Your identity stays hidden unless you accept a request. Job seekers never see your work email.</p>
       </div>
       <ReferrerRecordSections />
+      <GivingCardSettings />
     </Frame>
   );
 }

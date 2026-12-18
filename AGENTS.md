@@ -665,6 +665,16 @@ built-in deterministic fallback text (features never hard-fail).
 
 P0 refund repair authorization (parent, Oct 16): four behavioral regressions reproduced (actual claim/pass/withdraw and expiry, historical claim controls); never-claimed refunds/retries pass. Extend exact scope to `@server/db.ts` only in addition to existing test/plan/summary. No pickedUpAt or claimedAt column exists in declared referral schema; claimCompanyReferralRequest records durable action=claim in referralTransitionEvents in the same request-lock transaction, and pass preserves it. Use that authoritative history under the already-held request lock with a locking read; never infer pickup from pass rows. Preserve eligible reopened withdrawal: transition to withdrawn successfully without refund after historical pickup; expiry closes reopened ask without refund and with truthful notice. Preserve never-claimed and legacy debit refunds and reversal idempotency. No new schema, migration, env, UI or dependencies. First reproduce red, repair, focused suites + full quality gate after latest-main integration, normal main push only, exact deployment pending.
 
+## Pre-accept anonymous clarification (CLARIFY, D-475)
+
+`PRE_ACCEPT_QUESTION_ENABLED = false`: one anonymous question (max 280 chars) and one reply (max 500)
+per claim before acceptance, behind `GET/POST /api/company-referrals/:requestId/pre-accept-question`
+and `POST .../reply`. The store (`server/preAcceptQuestionStore.ts`) locks the request then exchange,
+rechecks the current claim, both canonical participants, two-way blocks, own-employer exclusion and
+current work-email proof, moves no credits or documents and extends no claim deadline. One durable
+outbox row per operation delivers at most one D-060 email per person per UTC day and a transactional
+in-app notice; erasure removes every exchange where either owner is erased.
+
 ## Skippy (in-product assistant)
 The build brief, rules, step-by-step tests and proof, name decision and pre-launch checklist live in `docs/SKIPPY.md` (decisions D-136 to D-143, D-201 and D-540 in `docs/DECISIONS.md`, product summary in `docs/PRD.md`). Read it before touching anything named Skippy or Skippie. Code name Skippie; user-facing name Skippy. **D-540 (Dec 17 2026, SKIPPY-surface):** the D-201 gates passed (`OPS-ai-model-on` set `AI_MODEL=gpt-5.4-mini`, `OPS-ai-durable-caps`, `SKIPPY-fix`, and the `skippy` goal surface is released), so seeker Skippy is open to every signed-in seeker: `SKIPPIE_SEEKER_ENABLED=true` and `SKIPPIE_SEEKER_USER_IDS=all` in `wrangler.jsonc` vars, with `.env.example` blank and setting the switch false or removing it as the rollback (the API answers 404 and every entry hides). Explore, Ask, My referrals and the account menu show a real `/skippy` link only when `GET /api/skippie/access` returns `{ "available": true }` (D-153 zero dead links). `SKIPPIE_PURCHASE_ENABLED` stays off; money, privacy, identity, the sign-in rule and D-201's red-team rules are unchanged. Skippy work comes only from the picker; packets `docs/plans/SKIPPY-fix.md`, `docs/plans/SKIPPY-next.md` and `docs/plans/FIRSTVISIT-fixes.md` §2.29.
 
@@ -672,6 +682,10 @@ The build brief, rules, step-by-step tests and proof, name decision and pre-laun
 Free aggregate-only company dashboard, live behind `COMPANY_CLAIM_ENABLED` and `VITE_COMPANY_CLAIM`: `"true"` in `wrangler.jsonc` vars and the Pages build env (`COMPANY-claim-release`, D-481); `.env.example` keeps both false, and setting both back to false is the rollback. No per-person data or account-role changes. Same-account, single-use email link. Current-month aggregates hidden below 3 referrers or answered asks. See docs/DECISIONS.md D-107. Sandbox proof, 1280/390 captures and the contract pin are in `design/goal-ui/captures/claim-company/release-20261216/PROOF.md` and `server/configContract.test.ts`.
 
 Under D-332, the three existing company-claim seeker-auth components now use Goal primitives in place with exports, auth behavior and copy retained ([full execution evidence, §5d](docs/plans/D-048-retire.md#5d-d-048-k-kit-company-claim-signin-design-and-acceptance-checkpoint-december-7-2026)).
+
+## Open to referrals (D-425, released by OPEN-release)
+
+Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
 
 ## Company SEO doors (D-430, released by SEO-company-pages)
 
@@ -694,10 +708,11 @@ captures in `design/goal-ui/captures/seo-company-pages/`, and local origin smoke
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
-## Request sharing API (D-507, SHARE-api; off)
+## Request sharing API (D-427/D-507, released by SHARE-waiting-request)
 
 `server/requestShareRoutes.ts` exposes six routes behind the shared
-`REQUEST_SHARING_ENABLED = false` switch: owner `GET /api/company-referrals/:id/share-link/preview`,
+`REQUEST_SHARING_ENABLED` switch (`true` since `SHARE-waiting-request`; setting it `false` is the
+one-line rollback): owner `GET /api/company-referrals/:id/share-link/preview`,
 `POST /api/company-referrals/:id/share-link` (`{operationId, publicationDigest}`),
 `GET /api/company-referrals/:id/share-link`, `POST /api/company-referrals/:id/share-link/revoke`,
 the minimal public landing `GET /api/request-shares/:token` and the
@@ -707,8 +722,9 @@ SHARE-storage eligibility chain and store (`server/requestShareEligibility.ts`,
 and resolve paths carry the 60/min bounded per-IP rail, and token routes always answer
 `private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`.
 Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
-logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
-charging, claim or notification path changes.
+logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled journey (share ->
+public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
+no delivery, charging, claim or notification path changes.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 
