@@ -2,6 +2,10 @@
 
 Status: registered by the D-619 CEO review (focus: the D-481 final-version list) on main `5c3641178`, Dec 19 2026. Four built features have a done build row and a switch that is off, but no row and no open pull request to prove and release them. Each row below flips only its own switch after sandbox proof on D-393, records the 24 h Sentry watch and keeps the switch false or removed as the rollback. D-497: no date or waiting period gates a flip. No money, price, legal text, login rule or dependency changes.
 
+## Status
+
+- FIRSTVISIT-email-steps-release: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — branch agent/queue/firstvisit-email-steps-release
+
 ## Checked and deliberately not registered
 
 - `COMPANY_RESPONSE_SIGNAL_ENABLED` (D-104) — D-176 and D-193 (5)-(6) superseded its "verified referrers inside" figure (no availability status user-facing; the public company payload drops openToReferrals/openCount), so a plain flip is not valid.
