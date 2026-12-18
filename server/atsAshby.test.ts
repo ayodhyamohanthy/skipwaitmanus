@@ -186,8 +186,9 @@ describe("Ashby referralForm.info field paths", () => {
 
   it("maps a 200 ErrorResponse and HTTP permission errors to closed codes without leaking provider text", async () => {
     const denied = clientWith([{ body: { success: false, errors: [{ message: "Missing permission hiringProcessMetadataRead for jane@acme.test" }] } }]);
-    expect(await denied.client.getReferralForm()).toEqual({ ok: false, errorCode: "scope_missing", retryable: false, uncertain: false, retryAfterSeconds: null, fieldPath: null });
-    expect(JSON.stringify(await denied.client.getReferralForm())).not.toContain("jane@acme.test");
+    const deniedResult = await denied.client.getReferralForm();
+    expect(deniedResult).toEqual({ ok: false, errorCode: "scope_missing", retryable: false, uncertain: false, retryAfterSeconds: null, fieldPath: null });
+    expect(JSON.stringify(deniedResult)).not.toContain("jane@acme.test");
 
     const forbidden = clientWith([{ status: 403, body: { success: false, errors: [{ message: "Forbidden" }] } }]);
     expect(failure(await forbidden.client.getReferralForm())).toMatchObject({ errorCode: "scope_missing" });
@@ -198,7 +199,10 @@ describe("Ashby referralForm.info field paths", () => {
 
   it("rejects malformed, duplicate-path and incomplete responses without returning partial fields", async () => {
     const duplicate = structuredClone(formInfoSuccess);
-    duplicate.results.formDefinition.sections[0]!.fields.push(structuredClone(duplicate.results.formDefinition.sections[0]!.fields[0]!));
+    const section = duplicate.results.formDefinition.sections[0];
+    const firstField = section?.fields[0];
+    if (!section || !firstField) throw new Error("Fixture is missing a form field");
+    section.fields.push(structuredClone(firstField));
     expect(failure(await clientWith([{ body: duplicate }]).client.getReferralForm())).toMatchObject({ errorCode: "provider_unavailable", uncertain: false });
 
     const malformed = structuredClone(formInfoSuccess) as { results?: { id?: string } };
@@ -297,8 +301,10 @@ describe("Ashby referral.create", () => {
     expect(withTime.calls[0]?.body).toMatchObject({ createdAt });
 
     const bad = clientWith([]);
+    const firstField = input.fieldSubmissions[0];
+    if (!firstField) throw new Error("Fixture is missing a field submission");
     expect(failure(await bad.client.createReferral({ ...input, fieldSubmissions: [] }))).toMatchObject({ errorCode: "validation_failed" });
-    expect(failure(await bad.client.createReferral({ ...input, fieldSubmissions: [...input.fieldSubmissions, input.fieldSubmissions[0]!] }))).toMatchObject({ errorCode: "validation_failed" });
+    expect(failure(await bad.client.createReferral({ ...input, fieldSubmissions: [...input.fieldSubmissions, firstField] }))).toMatchObject({ errorCode: "validation_failed" });
     expect(bad.calls).toHaveLength(0);
   });
 
