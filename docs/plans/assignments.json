@@ -25891,7 +25891,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/REFER-review-phone-decision.md",
       "syncedTo": "D-585",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25955,23 +25955,31 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/JOBS-1930-location-fragments.md",
-      "syncedTo": "D-594",
+      "packet": "docs/plans/LANDING-hero-referrer-presence.md",
+      "syncedTo": "D-592",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
-      "id": "JOBS-1930-location-fragments",
-      "title": "Finish the Location filter cleanup: split pipe lists, keep Remote-Friendly, drop bracket lists (issue #1930, D-153)",
-      "lane": "jobs-1930-location-fragments",
-      "branch": "agent/queue/jobs-1930-location-fragments",
+      "id": "LANDING-hero-referrer-presence",
+      "title": "Landing hero names companies with no verified referrer: rotate only wordmarks whose referrerPresence is present and hold the neutral slot text when none are (issue #3325, D-430, D-153)",
+      "lane": "hero-referrer-presence",
+      "branch": "agent/queue/hero-referrer-presence",
       "owns": [
-        "server/jobSources/greenhouse.ts",
-        "server/jobSources/greenhouse.test.ts",
-        "docs/plans/JOBS-1930-location-fragments.md",
+        "server/companyDirectoryRoutes.ts",
+        "server/companyDirectoryRoutes.test.ts",
+        "shared/landingContent.ts",
+        "client/src/pages/goal/home/HeroLogoSlot.tsx",
+        "client/src/pages/goal/home/GlobalLandingHero.tsx",
+        "client/src/pages/GoalLandingV9.test.tsx",
+        "shared/landingGlobalTrust.test.ts",
+        "client/src/pages/home.snapshotParity.test.tsx",
+        "scripts/prerender-public-pages.tsx",
+        "client/public/llms.txt",
+        "docs/plans/LANDING-hero-referrer-presence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-594 CEO review (issue #1930): after PR #3318 fixed only the in/from qualifier, live GET /api/jobs/results (19,927 jobs) facets.locations still has 1,345 labels including CA | New York City (280), CA | Seattle (61), (United States | Canada) (37), WA | New York City (36), NS Only) (36), Friendly (Travel-Required) | San Francisco (28), AU: Melbourne: (260 Burwood Rd) (25); Anthropic's 41 facets carry 8 broken labels; 250 sampled jobs across offsets 0/500/5000/10000/15000 had 16 (6.4%) with a broken label; Xero splits UK: Manchester (Landmark, St Peter's Square, 1 Oxford St) into three fragments and turns UK: London Remote Worker into UK: London   Worker. Fix server/jobSources/greenhouse.ts parseGreenhouseLocation per the packet: treat | as a location-list separator (top level and inside parentheses), treat a Remote-Friendly phrase (with any adjoining parenthesised qualifier) as the work-mode phrase instead of stripping remote inside the compound, never split commas inside parentheses, drop a parenthesised region-code list after a place; keep every current fixture unchanged; red-first server/jobSources/greenhouse.test.ts with the live strings; live readback of Anthropic company jobs and global facets after deploy and the affected boards' next sync (D-547; PR body Refs #1930, never a closing keyword). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+      "note": "D-592 CEO review (issue #3325, D-508, D-430, D-153, D-454): live hero rotates stripe/openai/coinbase/pinterest into \"Get referred by people who work at ...\" while all four answer referrerPresence none. Add GET /api/landing/wordmarks (public, cached, four slugs with present booleans from getCompanyDirectoryEntry presence; no person/count/availability; sanitised 503; documented in llms.txt); rotate only present wordmarks and hold the neutral slot text \"the company you want to join\" when none are present or before the read answers; render the landing snapshot with the neutral slot text; update the pins in GoalLandingV9.test.tsx, landingGlobalTrust.test.ts and home.snapshotParity.test.tsx red-first; live readback before issue #3325 closes. Do not change the owner-approved h1Lines wording; a pasted job link keeps its behaviour. No new dependency, paid service, price, money, login, identity, privacy, switch, schema, migration or legal-text change."
     }
   ]
 }

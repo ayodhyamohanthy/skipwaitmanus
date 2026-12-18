@@ -255,3 +255,29 @@ describe("REFER-handoff mount on the claimed review", () => {
     expect(JSON.stringify(body)).not.toContain("candidateId");
   });
 });
+
+// D-414 / D-585 (REFER-review-phone-decision): on a phone the claimed review puts the referrer's
+// decision first, in one goal "Your next step" block, so the vouch choice and approve/decline
+// controls are reachable before the evidence card; desktop keeps the two-column placement.
+describe("goal next step for the claimed decision", () => {
+  it("puts the decision, vouch choice and approve in one Your next step block before the evidence", () => {
+    const { onDecide } = renderReview({ ...base, attachments: [{ mimeType: "application/pdf", fileSize: 10 }] });
+    const heading = screen.getByRole("heading", { name: "Your next step" });
+    const block = heading.closest("section");
+    expect(block).toBeTruthy();
+    const approve = screen.getByRole("button", { name: /Approve referral/ });
+    expect(block?.contains(approve)).toBe(true);
+    expect(block?.contains(screen.getByRole("radio", { name: "I know their work" }))).toBe(true);
+    expect(block?.contains(screen.getByRole("button", { name: "Decline respectfully" }))).toBe(true);
+    expect(block?.contains(screen.getByLabelText(/Note for the Job Seeker/))).toBe(true);
+    expect(document.querySelectorAll("[data-g-primary]").length).toBe(1);
+    const evidence = screen.getByRole("heading", { name: "Role and documents" });
+    expect(block!.compareDocumentPosition(evidence) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // Approving still waits for the referrer's own answer; the evidence stays below the decision.
+    fireEvent.click(approve);
+    expect(onDecide).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("radio", { name: "I know their work" }));
+    fireEvent.click(screen.getByRole("button", { name: /Approve referral/ }));
+    expect(onDecide).toHaveBeenCalledWith(true);
+  });
+});
