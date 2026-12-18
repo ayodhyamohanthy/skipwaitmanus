@@ -25563,6 +25563,25 @@
       ],
       "note": "Registered by DeepSeek V4.1 Flash 1214 · e3ce on 18 Dec 2026 under D-200 (D-570), from the failed Deploy API run 50264428360 at a989429cb: scripts/assert-smoke-secret-hygiene.sh fails on design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs:7, whose repro comment carries the admin smoke secret name followed by an equals sign and a literal fixture value, read as a literal secret assignment. Change only the repro comment to read the value from the caller environment (ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET) and say to export it first; bash scripts/assert-smoke-secret-hygiene.sh must pass on the branch. No product, price, money, login, identity, legal, schema, check-script or dependency change.",
       "epic": "ROADMAP"
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-location-default-timeout.md",
+      "syncedTo": "D-573",
+      "status": "todo",
+      "tier": 2,
+      "id": "EXPLORE-location-default-timeout",
+      "title": "`/explore` signed-in QA console error: the optional country-default lookup settles a timeout or failed response as no default, never a React Query error (D-514, D-409)",
+      "lane": "explore-location-default-timeout",
+      "branch": "agent/queue/explore-location-default-timeout",
+      "dependsOn": [],
+      "owns": [
+        "client/src/lib/useLocationDefault.ts",
+        "client/src/lib/useLocationDefault.test.tsx",
+        "docs/plans/EXPLORE-location-default-timeout.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
     }
   ]
 }
