@@ -4622,7 +4622,7 @@
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
       "epic": "FIRSTVISIT-fixes",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [
         "ALERTS-channels",
         "ALERTS-channels-ui"
@@ -4643,7 +4643,7 @@
         "docs/PRD.md",
         "docs/SYSTEM_MAP.md"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: ALERTS_CHANNELS_ENABLED = true in shared/alertChannels.ts (false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false). e2e/alert-channels-release.e2e.ts proves on the real Express server, real client bundle and real MySQL 8 with 0172 applied twice: Slack and Teams connect/replace/disconnect through the real routes with masked hints only, validation error, WhatsApp hidden and 404, 12 captures at 1280/390/320 with 0 overflow and 0 axe WCAG 2.2 AA findings in design/goal-ui/captures/alert-channels/, and real store + delivery with a fake transport sending one message per person per UTC day, zero on empty, no same-day retry after failure and WhatsApp skipped before HTTP. Focused contract/route/store/UI/WhatsApp/sweep tests pass with the released pins; docs/qa/alert-channels.md records the runbook and sanitized receipt; AGENTS.md, docs/PRD.md and docs/SYSTEM_MAP.md synced. No price, plan, login, identity, legal or dependency change; canonical deploy and live readback follow the merge; 24 h Sentry watch is monitoring only (D-497)."
     },
     {
       "row": "ROADMAP",
