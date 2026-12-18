@@ -1,11 +1,30 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
+const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
+
+const SEEKER_ROUTES_COVERED = ["/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"];
+
+describe("signed-in route coverage (QA-seeker-routes-live-coverage)", () => {
+  it("scans the safe seeker routes signed in at 1280 and 390, keeping /requests and /ask", () => {
+    for (const route of ["/requests", "/ask", ...SEEKER_ROUTES_COVERED]) expect(SIGNED_IN.seeker).toContain(route);
+  });
+
+  it("lists only static safe routes: never /admin and never a parameterized path that needs a run-owned id", () => {
+    const routes = [...PUBLIC, ...Object.values(SIGNED_IN).flat()];
+    expect(routes.some(route => route.startsWith("/admin"))).toBe(false);
+    expect(routes.some(route => /(?:^|\/):/.test(route))).toBe(false);
+    const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
+    for (const route of [...SIGNED_IN.seeker, ...SIGNED_IN.referrer]) expect(app, route).toContain(`path="${route}"`);
+  });
+});
 
 describe("accessibility scan admission", () => {
   it("fails serious and critical rules with route, width and actionable selectors", () => {
@@ -603,5 +622,16 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
     expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+  });
+
+  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280 and 390 with no failure and no write beyond the run-owned demo request", async () => {
+    const server = sandbox();
+    const { events, run } = runnerFixture(server);
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    const seeker = summary.roles.find((role: { role: string }) => role.role === "a11y-seeker");
+    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
+    expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
+      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+    ]);
   });
 });

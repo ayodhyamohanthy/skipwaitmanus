@@ -19,8 +19,8 @@ const publicDrive = () => ({
 });
 
 describe("referral drive contracts (D-177 / D-476)", () => {
-  it("stays dark without an environment read", () => {
-    expect(REFERRAL_DRIVES_ENABLED).toBe(false);
+  it("ships on without an environment read (rollback: false)", () => {
+    expect(REFERRAL_DRIVES_ENABLED).toBe(true);
     const source = readFileSync(new URL("./referralDrives.ts", import.meta.url), "utf8");
     expect(source).not.toMatch(/process\.env|import\.meta\.env/);
   });

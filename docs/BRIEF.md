@@ -8,7 +8,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 
 ## Rules you must not break
 - **Frozen (D-059; P0s, new data or newer owner rulings only):** D-004, D-005, D-006, D-010, D-012(3), D-019, D-023, D-026, D-030 with D-049/D-057, D-031, D-039, D-041, D-042, D-044, D-055.
-- **Login (D-030, D-049, D-057, D-406).** Seekers: email link+code (D-406, switch off until released), Google, Microsoft, GitHub, LinkedIn, Slack, email + password; skipwait.me only. Referrers: work-email code (+link, D-406) only, every visit/surface; never password/social (D-081); use `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: seekers; referrers: work-email account only (D-408); no Apple (D-333). Pins: `client/src/pages/loginRule.test.tsx` and `signIn.test.tsx`.
+- **Login (D-030, D-049, D-057, D-406, D-494).** Seekers: email link+code (D-406), Google, Microsoft, GitHub, LinkedIn, Slack, email + password from second sign-in (D-494 on; false rolls back); skipwait.me only. Referrers: work-email code (+link) first/fallback, or D-494 work-email password / D-408 passkey under 30 days; never personal email/social (D-081); `referrerSignInHref()` (`client/src/lib/referrerSignIn.ts`), never `SignInButton`/`openSignIn`. Passkeys: D-408; no Apple (D-333). Pins: `client/src/pages/loginRule.test.tsx`, `signIn.test.tsx`.
 - **Identity.** One canonical person plus verified login aliases: match exact alias first; never link/merge on unverified email or combine two people's credits, asks or referrals; suspension/sign-out covers every alias.
 - **Money.**
   - Never spend the owner's money (D-031). Referrers are never paid; basic referring is free (D-055). Referrer priority plans (D-219 (7)) charge nothing until routing is designed and tested.
@@ -42,7 +42,7 @@ Read all (they win): `docs/DECISIONS.md` (frozen, D-225), `AGENTS.md`, `docs/KIT
 - [Board discovery](plans/SEARCH-board-discovery.md): released (`BOARD_DISCOVERY_ENABLED=true`; false=rollback).
 - [Descriptions](plans/SEARCH-every-company.md): off/unverified.
 - [Job coverage](plans/JOBS-global-search.md) (D-501, L1) uses dated catalog counts for admins and the Monday ops email. Search collection off; live verification pending.
-- [Best bets](plans/TOP-features.md) (D-456/D-475, L6): dark build, switch off; unverified.
+- [Best bets](plans/TOP-features.md) (D-456): on (`BEST_BETS_ENABLED=true`; false=rollback).
 - [Prep](plans/NETWORK-growth-and-zero-begging.md) off.
 - [Reach](plans/REACH-dashboard.md): client off; proof pending.
 - D-074/D-235: push commits; preflight/pick next. D-370/D-373: auto-merge on green CI; no review/model gate. QA secrets: Actions.

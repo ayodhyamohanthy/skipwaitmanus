@@ -155,7 +155,7 @@ describe("crawlable landing and public snapshots", () => {
 
   it("prepares one snapshot per public screen that needs a session or API data", () => {
     const snapshots = publicSnapshots();
-    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer"]);
+    expect(snapshots.map(snapshot => snapshot.route)).toEqual(["/jobs", "/explore", "/wall", "/premium", "/plans", "/referrer", "/employer", "/help", "/guidelines", "/safety", "/report", "/suggest-company", "/for-companies", "/developers", "/app-states", "/emails"]);
     for (const snapshot of snapshots) {
       expect(snapshot.markup).toContain("<h1>");
       expect(snapshot.title).toBe(publicRoute(snapshot.route)!.title);

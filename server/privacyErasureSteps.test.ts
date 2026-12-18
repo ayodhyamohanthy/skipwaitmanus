@@ -239,8 +239,11 @@ describe("database erasure port", () => {
 
   it("replaces written messages and the person's notes, and deletes profile data", async () => {
     const db = await port();
-    expect(await db.replaceWrittenText(subject)).toBe(3);
+    expect(await db.replaceWrittenText(subject)).toBe(6);
     expect(writes().find(op => op.table === "messages")?.set).toEqual({ body: "Deleted message" });
+    expect(writes().filter(op => op.table === "referralRequests").map(op => op.set)).toEqual(expect.arrayContaining([
+      { personalPitch: "" }, { referrerMessage: null }, { contactEmail: null }, { contactPhone: null }, { contactLinkedIn: null },
+    ]));
     expect(await db.removeProfileData(subject)).toBeGreaterThan(0);
     expect(writes().filter(op => op.kind === "delete").map(op => op.table)).toEqual(expect.arrayContaining(["profiles", "accountPreferences", "notifications", "seekerAlerts", "askDrafts", "savedRoles", "userFollows", "referrerSlackWebhooks", "workEmailOtpReceipts", "supplyRewardGrants", "webPushEvents", "webPushSubscriptions", "webPushRecipients"]));
     const supplyDeletes = writes().filter(op => op.kind === "delete" && op.table === "supplyRewardGrants");

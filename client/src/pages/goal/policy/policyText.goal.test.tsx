@@ -79,8 +79,9 @@ describe("policy pages on the goal frame (D-048-p3-policy)", () => {
       expect(body.length).toBeGreaterThan(100);
       expect(page.container.querySelectorAll("h1")).toHaveLength(1);
       expect(norm(page.container.querySelector("h1")?.textContent)).toBe(goalLine);
-      // Guidelines has no public-route breadcrumb in either existing frame.
-      expect(page.container.querySelector('nav[aria-label="Breadcrumb"]') !== null).toBe(route !== "/guidelines");
+      // Every policy route is in the public registry, so each carries its Home > Page breadcrumb;
+      // QUALITY-public-agent-read added /guidelines to PUBLIC_ROUTES.
+      expect(page.container.querySelector('nav[aria-label="Breadcrumb"]') !== null, `${route} breadcrumb`).toBe(true);
       const props = supplied.props;
       expect(props).not.toBeNull();
       if (!props) throw new Error("The page must supply its legal content to the shell");

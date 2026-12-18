@@ -449,6 +449,11 @@ export const accountPreferences = mysqlTable("accountPreferences", {
   // signup subtag. Both stay null until capture is enabled by the release row.
   language: varchar("language", { length: 16 }),
   signupLanguage: varchar("signupLanguage", { length: 16 }),
+  // GIVING-card (0169, D-557): opt-in public giving record; off by default, placement flags expose nothing while off.
+  givingCardEnabled: boolean("givingCardEnabled").default(false).notNull(),
+  givingCardShowOnLink: boolean("givingCardShowOnLink").default(true).notNull(),
+  givingCardShowOnLinkedIn: boolean("givingCardShowOnLinkedIn").default(true).notNull(),
+  givingCardShowBesideName: boolean("givingCardShowBesideName").default(true).notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("account_preferences_user_unique").on(table.userId)]);
 
@@ -1260,6 +1265,11 @@ export const referralRequests = mysqlTable("referralRequests", {
   askRulesVersion: varchar("askRulesVersion", { length: 64 }),
   askRuleAnswers: json("askRuleAnswers").$type<OpportunityAskRuleAnswers>(),
   declineRuleIndex: tinyint("declineRuleIndex"),
+  // FIRSTVISIT-packet-contact (§2.8, 0167): seeker-chosen contact details, nullable and revealed only to the
+  // accepting referrer's accepted view. Erasure clears them; the switch starts off.
+  contactEmail: varchar("contactEmail", { length: 320 }),
+  contactPhone: varchar("contactPhone", { length: 40 }),
+  contactLinkedIn: varchar("contactLinkedIn", { length: 500 }),
   // D-034/D-047/D-061 (migration 0095): when an available referrer could first
   // see the ask (starts the 7-day clock; null while it waits for coverage), and
   // when coverage opened but the seeker had no credit, so the ask is held
@@ -1650,6 +1660,21 @@ export const referrerFastTrackLinks = mysqlTable("referrerFastTrackLinks", {
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
   deactivatedAt: timestamp("deactivatedAt"),
 }, table => [uniqueIndex("referrer_fast_track_referrer_unique").on(table.referrerId), uniqueIndex("referrer_fast_track_code_unique").on(table.linkCode), uniqueIndex("referrer_fast_track_alias_unique").on(table.vanityAlias), index("referrer_fast_track_public_idx").on(table.linkCode, table.isActive), index("referrer_fast_track_alias_public_idx").on(table.vanityAlias, table.isActive), index("referrer_fast_track_company_idx").on(table.companyDomain, table.isActive)]);
+
+// WALL-referrer-link (D-568 (3)(c), (4)): one opt-in, revocable public link per referrer listing their
+// open posts. Off by default (`isActive` false); the token is a random 32-hex bearer and a revoke followed
+// by a new opt-in mints a fresh one. Never holds an email, name or count; privacy erasure deletes the row.
+export const wallReferrerLinks = mysqlTable("wallReferrerLinks", {
+  id: int("id").autoincrement().primaryKey(),
+  referrerId: int("referrerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: varchar("token", { length: 64 }).notNull(),
+  isActive: boolean("isActive").default(false).notNull(),
+  showFirstName: boolean("showFirstName").default(false).notNull(),
+  shareLine: varchar("shareLine", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  revokedAt: timestamp("revokedAt"),
+}, table => [uniqueIndex("wall_referrer_links_referrer_unique").on(table.referrerId), uniqueIndex("wall_referrer_links_token_unique").on(table.token), index("wall_referrer_links_public_idx").on(table.token, table.isActive)]);
 
 export const userFollows = mysqlTable("userFollows", {
   id: int("id").autoincrement().primaryKey(),

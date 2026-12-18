@@ -222,7 +222,7 @@ describe("the same pre-send state for every company (D-176)", () => {
     expect(body).toContain("Only verified Wipro employees can see it");
     expect(body).not.toContain("Goes to verified Wipro employees");
     for (const phrase of FORBIDDEN) expect(body, String(phrase)).not.toMatch(phrase);
-    expect(body).toContain("Your name and resume are shared only if one accepts.");
+    expect(body).toContain("Your name, resume and the contact details you share are visible only to a referrer who accepts.");
   });
 
   it.each([true, false])("states who can see the /ask request without promising delivery when availability is %s (D-176)", async openToReferrals => {
