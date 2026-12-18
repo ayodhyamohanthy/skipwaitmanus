@@ -20701,7 +20701,7 @@
       "lane": "d057-continuity-release",
       "branch": "agent/queue/d057-continuity-release",
       "status": "todo",
-      "syncedTo": "D-553",
+      "syncedTo": "D-618",
       "dependsOn": [
         "D-057-referrer-continuity.qa"
       ],
