@@ -52,4 +52,4 @@ two endpoints' timings after the merge.
 
 ## Status
 
-- PERF-jobs-results-latency: todo — registered by the 18 Dec 2026 CEO review (D-589).
+- PERF-jobs-results-latency: in progress — DeepSeek V4.1 Flash · 40cc — 2026-12-18 — branch agent/queue/perf-jobs-results-latency
