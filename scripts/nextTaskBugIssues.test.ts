@@ -9,13 +9,17 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import {
   bugIssueBranch,
+  bugIssueFixEvidence,
   bugIssueTask,
   bugIssueTasks,
   collectOpenIssues,
   pickNextTask,
+  postFixFailureProven,
+  qaStillFailingRelease,
+  statusBoard,
 } from "./nextTaskCore.mjs";
 import { queueGateViolation } from "./queue-gate.mjs";
-import { renderPick } from "./nextTaskText.mjs";
+import { renderBoard, renderPick } from "./nextTaskText.mjs";
 import { findGateRow } from "./review-gate.mjs";
 
 const issue = (number: number, title: string, labels: string[], createdAt: string, extra: Record<string, unknown> = {}) => ({
@@ -159,6 +163,53 @@ describe("PICKER-bug-issues: assignment text", () => {
     expect(rendered).toContain("FIX BUG #123");
     expect(rendered).toContain("Refs #123");
     expect(rendered).toContain("Keep the issue open");
+  });
+});
+
+describe("PICKER-bug-issues: superseded carrier and post-fix round (D-548)", () => {
+  const live = issue(2661, "Live QA: network-public /explore — LCP over 4000 ms", ["bug", "automated"], "2026-12-17T03:00:00Z");
+  const bug = bugIssueTask(live)!;
+  const NOW = Date.parse("2026-12-17T16:00:00Z");
+  const pick = (tasks: unknown[], extra: Record<string, unknown> = {}) => pickNextTask({
+    tasks, mainCi, branches: new Map(), openPrs: new Map(), mergedHeads: new Map(), reports: [], now: NOW, claimant: "Kimi · test", register: [], ...extra,
+  });
+  const merged = { number: 2877, headRef: "agent/queue/perf-explore-lcp", mergeSha: "c".repeat(40), body: "PERF-explore-lcp (D-521, Refs #2566)" };
+
+  it("counts a merged PR from another branch only when it names the issue or the superseded note names it", () => {
+    expect(bugIssueFixEvidence({ issueNumber: 2661, branch: bug.branch, mergedPulls: [merged], supersededBy: null })).toBeNull();
+    expect(bugIssueFixEvidence({ issueNumber: 2661, branch: bug.branch, mergedPulls: [merged], supersededBy: 2877 })).toEqual({ state: "merged", number: 2877, mergeSha: "c".repeat(40) });
+    expect(bugIssueFixEvidence({ issueNumber: 2661, branch: bug.branch, mergedPulls: [{ ...merged, body: "Refs #2661" }], supersededBy: null })).toEqual({ state: "merged", number: 2877, mergeSha: "c".repeat(40) });
+  });
+
+  it("does not reopen or pick a closed superseded carrier, and an open superseded PR is never the carrier", () => {
+    const fix = { state: "merged", number: 2877, mergeSha: "c".repeat(40) };
+    const closed = new Map([[bug.branch, { prState: "closed", superseded: true, fix }]]);
+    expect(pick([bug], { prFacts: closed })).toMatchObject({ kind: "none" });
+    const open = new Map([[bug.branch, { prState: "open", superseded: true, fix }]]);
+    const board = statusBoard({ tasks: [bug], branches: new Map(), openPrs: new Map([[bug.branch, "https://github.com/example/repo/pull/2887"]]), prFacts: open, reports: [], now: NOW });
+    expect(board[0].pr).toBeNull();
+    expect(board[0].state).toBe("done");
+  });
+
+  it("hands a proven post-fix QA failure the fresh round branch agent/bug/<n>-r1-<slug>", () => {
+    const comments = [{ user: { login: "github-actions[bot]" }, created_at: "2026-12-17T14:18:55Z", body: "Still failing in https://github.com/example/repo/actions/runs/50073538696\n\nRelease: API `73162b3b` · web `c3254be3`" }];
+    expect(qaStillFailingRelease(comments)).toEqual({ api: "73162b3b", web: "c3254be3" });
+    expect(postFixFailureProven({ comments, changedPaths: ["client/src/pages/Explore.tsx"], mergeSha: "c".repeat(40), descends: release => release === "c3254be3" })).toBe(true);
+    expect(postFixFailureProven({ comments, changedPaths: ["client/src/pages/Explore.tsx"], mergeSha: "c".repeat(40), descends: () => false })).toBe(false);
+    expect(postFixFailureProven({ comments: [...comments, { user: { login: "github-actions[bot]" }, created_at: "2026-12-17T15:00:00Z", body: "Passed in run; closing (D-409)." }], changedPaths: ["client/src/pages/Explore.tsx"], mergeSha: "c".repeat(40), descends: () => true })).toBe(false);
+    const fresh = bugIssueTask(live, { round: 1 });
+    expect(fresh.branch).toBe(bug.branch.replace(/^agent\/bug\/2661-/, "agent/bug/2661-r1-"));
+    expect(pick([fresh])).toMatchObject({ kind: "build", task: { branch: fresh.branch } });
+  });
+
+  it("prints the open state of an open PR even when the latest report says closed", () => {
+    const rows = statusBoard({
+      tasks: [bug], branches: new Map(), prFacts: new Map([[bug.branch, { prState: "open", superseded: false }]]),
+      openPrs: new Map([[bug.branch, "https://github.com/example/repo/pull/2887"]]),
+      reports: [{ id: bug.id, status: "green", who: "X · s1", at: NOW - 60_000, note: "Superseded and closed PR #2887; no duplicate carrier left" }], now: NOW,
+    });
+    expect(rows[0].prState).toBe("open");
+    expect(renderBoard(rows)).toContain("pr open");
   });
 });
 

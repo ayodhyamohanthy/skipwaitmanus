@@ -120,6 +120,8 @@ function stubFetch(
     ? new Promise<void>(() => {})
     : null;
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return response({ state: "unavailable" });
     if (url.includes("/one-click-review") && init?.method === "POST") {
       if (options.reviewPromise) return options.reviewPromise;
       if (

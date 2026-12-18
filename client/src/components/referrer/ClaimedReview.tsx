@@ -9,6 +9,7 @@ import { Button } from "@/components/kit/button";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
+import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
 import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
@@ -63,6 +64,8 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           </a>
           {/* FIT-packet (D-553): verified versus claimed facts and the deterministic field match. */}
           <FitPacket requestId={request.id} />
+          {/* VOUCH-ui (D-572): shared evidence section; renders nothing while VOUCH_EVIDENCE_ENABLED is off. */}
+          <VouchEvidence requestId={request.id} />
           <DocumentReview key={request.id} attachments={attachments} active={activeDocument} setActive={setActiveDocument} />
         </article>
         <aside className="queue-guidance h-fit">
