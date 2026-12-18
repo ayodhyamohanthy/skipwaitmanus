@@ -151,6 +151,17 @@ export type AgentRequestView = {
   updatedAt: string;
 };
 
+/**
+ * D-443 (2), D-620: what `POST /api/agent/v1/requests/<id>/withdraw` answers. A
+ * field whitelist: the request id and the withdrawn state only, never a credit
+ * summary, referrer, account or payment field.
+ */
+export const agentWithdrawResultSchema = z.strictObject({
+  requestId: z.number().int().positive(),
+  status: z.literal("withdrawn"),
+});
+export type AgentWithdrawResultView = z.infer<typeof agentWithdrawResultSchema>;
+
 export type AgentEventView = {
   id: number;
   agentName: string;
@@ -171,6 +182,8 @@ export const AGENT_ERROR = {
   creditLimit: "That ask would cost more credits than this agent's per-ask limit",
   /** SKIPPY-6: the grant has no `send` scope, so it may not even ask. */
   sendScope: "This agent cannot request sends",
+  /** D-443 (2), D-620: withdrawing needs the same `send` scope that allowed the send. */
+  withdrawScope: "This agent cannot withdraw requests",
   /** SKIPPY-7: the grant has no `send` scope, so it cannot turn on auto-send. */
   autoSendScope: "This agent cannot send on its own",
   sendLimit: "This agent reached its send limit. Your seeker can approve more later.",
