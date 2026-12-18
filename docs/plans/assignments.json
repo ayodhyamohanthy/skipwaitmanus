@@ -26173,6 +26173,26 @@
     },
     {
       "row": "ROADMAP",
+      "packet": "docs/plans/EXPLORE-location-url.md",
+      "syncedTo": "D-602",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "EXPLORE-location-url",
+      "title": "A shared /explore search link loses the city: carry the chosen location in the URL as location and apply it on load",
+      "lane": "explore-location-url",
+      "branch": "agent/queue/explore-location-url",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "docs/plans/EXPLORE-location-url.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-602 CEO review (D-360/D-441/D-508/D-434): live /explore?q=Engineer&location=Bengaluru shows 'in India' and 'Matching jobs in India' (location param ignored); clicking the 'Engineer in Bengaluru' chip sets URL /explore?q=Engineer with the city only in localStorage; /jobs?q=frontend+developer&location=Bengaluru keeps location in the URL. exploreSearchHref (Explore.tsx:62-66) only sets/deletes q; location comes only from useDefaultedPreferredLocation(). Fix: carry location in the URL, apply a location param on load (wins over saved preference and saves it), update on typed/chip/Use my location, remove on Clear, preserve q/company/hash; keep the country default when no param and no saved preference. Red-first explore.test.tsx pins. Shares Explore.tsx and explore.test.tsx with LOC-typeahead and SEARCH-universal. No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
       "packet": "docs/plans/ADMIN-north-star-pct.md",
       "syncedTo": "D-601",
       "status": "todo",
