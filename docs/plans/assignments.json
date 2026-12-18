@@ -25648,6 +25648,9 @@
       "dependsOn": [],
       "owns": [
         "client/src/components/install/installBar.test.tsx",
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
         "docs/plans/FIX-red-main-install-bar-shown.md"
       ],
       "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
