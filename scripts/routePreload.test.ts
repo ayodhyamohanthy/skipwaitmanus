@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { PUBLIC_ROUTES, publicRoute } from "../shared/publicRoutes";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, ROUTE_SHELL_MODULES, routePreloadFiles, shellAssetFiles, TOKEN_ROUTE_SHELLS, withoutLandingFontPreloads, withPagePreloads, type ViteManifest } from "./routePreload";
 import { JOBS_RESULTS_V2 } from "../shared/jobsResults";
 
 const PAGE = ROUTE_PAGE_MODULES["/explore"];
@@ -231,6 +231,28 @@ describe("routePreloadFiles for a route with more than one lazy level", () => {
     expect(() => routePreloadFiles(levels, [], shell)).toThrow("names no page module");
     expect(() => routePreloadFiles(levels, ["src/pages/Outer.tsx", "src/pages/Missing.tsx"], shell)).toThrow("not in the Vite manifest");
     expect(() => routePreloadFiles(levels, ["_shared.js"], shell)).toThrow("not a matching lazy page chunk");
+  });
+});
+
+describe("TOKEN_ROUTE_SHELLS", () => {
+  const read = (file: string) => readFileSync(path.resolve(import.meta.dirname, "../client", file), "utf8");
+  const app = read("src/App.tsx");
+
+  it("names only the three confirmed tokenised routes, each with both lazy levels and its own bare shell", () => {
+    expect(TOKEN_ROUTE_SHELLS).toEqual({
+      fast: { file: "token-fast.html", modules: ["src/pages/FastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"] },
+      refer: { file: "token-refer.html", modules: ["src/pages/VanityFastTrackLink.tsx", "src/pages/goal/links/GoalPrivateLinkLanding.tsx"] },
+      "share-card": { file: "token-share-card.html", modules: ["src/pages/ShareCard.tsx", "src/pages/goal/links/GoalShareCard.tsx"] },
+    });
+  });
+
+  it("matches the router and each page's own lazy import, so a rename fails here instead of preloading the wrong file", () => {
+    expect(app).toMatch(/const FastTrackLink = lazy\(\(\) => import\("\.\/pages\/FastTrackLink"\)\)/);
+    expect(read("src/pages/FastTrackLink.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalPrivateLinkLanding"\)\.then/);
+    expect(app).toMatch(/const VanityFastTrackLink = lazy\(\(\) => import\("\.\/pages\/VanityFastTrackLink"\)\)/);
+    expect(read("src/pages/VanityFastTrackLink.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalPrivateLinkLanding"\)\.then/);
+    expect(app).toMatch(/const ShareCard = lazy\(\(\) => import\("\.\/pages\/ShareCard"\)\)/);
+    expect(read("src/pages/ShareCard.tsx")).toMatch(/lazy\(\(\) => import\("\.\/goal\/links\/GoalShareCard"\)\)/);
   });
 });
 

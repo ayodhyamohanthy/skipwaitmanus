@@ -125,7 +125,7 @@ The queue now follows this order after the fix-now rows. Existing rows were move
 4. **Surface the AI already built.** `SKIPPY-surface`: link Skippy from the seeker's main screens and turn assistant access on, after its release gates pass (D-201) and `OPS-ai-model-on`.
 5. **Public proof.** `OUTCOME-*` moved up, then `PROOF-public`: accept rate, response time, referrals completed and consented stories, each with its live source and date (D-088) and k-anonymity floors (D-426).
 6. **Evidence for vouching.** `VOUCH-evidence` (architect): verified past employers (D-057), work samples (existing pinned work), an AI brief of résumé against job, an optional short intro call.
-7. **Alerts beyond email.** `PUSH-*` stays; `ALERTS-channels` (architect): Slack/Teams and WhatsApp. WhatsApp's business API is paid, so its spend goes to the owner (D-031, D-428).
+7. **Alerts beyond email.** `PUSH-*` stays; `ALERTS-channels` (architect): Slack/Teams and WhatsApp. WhatsApp's business API is paid, so its spend goes to the owner (D-031, D-428). Packet: [`ALERTS-channels.md`](ALERTS-channels.md) (rows `ALERTS-channels-contracts`, `ALERTS-channels-migration`, `ALERTS-channels`, `ALERTS-channels-ui`, `ALERTS-channels-release`, owner-gated `ALERTS-whatsapp-release`; D-571).
 8. **Employers pay, seekers don't.** Not a row: it reverses frozen seeker pricing (D-219) and sells to employers, both owner-reserved. Owner question below.
 
 ## 2e. Round 3: hands-on flow test (owner, Dec 9 2026; demo seeker and referrer, desktop and phone)
