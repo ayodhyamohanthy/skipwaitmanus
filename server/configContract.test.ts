@@ -445,6 +445,30 @@ describe("browser push config contract", () => {
   });
 });
 
+// ALERTS-channels (D-571): the WhatsApp Business Cloud API provider keys are blank server contracts
+// forwarded to the container; every one stays out of client builds and Wrangler vars until the
+// owner-gated release provisions them.
+describe("alert channels WhatsApp config contract", () => {
+  const keys = [
+    "WHATSAPP_CLOUD_API_TOKEN", "WHATSAPP_PHONE_NUMBER_ID", "WHATSAPP_APP_SECRET", "WHATSAPP_WEBHOOK_VERIFY_TOKEN",
+    "WHATSAPP_ALERT_TEMPLATE_NAME", "WHATSAPP_VERIFY_TEMPLATE_NAME", "WHATSAPP_MONTHLY_MESSAGE_CAP",
+  ];
+  it("declares each WhatsApp key blank in .env.example", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    for (const key of keys) expect(example).toMatch(new RegExp(`^${key}=$`, "m"));
+  });
+  it("forwards each WhatsApp key to the API container only", () => {
+    const forwarded = workerPassthroughKeys();
+    for (const key of keys) {
+      expect(forwarded).toContain(key);
+      expect(key.startsWith("VITE_")).toBe(false);
+      for (const file of ["wrangler.jsonc", "wrangler.toml"]) {
+        expect(readFileSync(join(ROOT, file), "utf8")).not.toContain(key);
+      }
+    }
+  });
+});
+
 // REASONS-coach-provider-route (packet §4.3): coach-only private keys stay blank by default and
 // reach the API container; no coach provider config is a VITE_* key or a free-funding boolean.
 describe("reasons coach provider config contract", () => {
