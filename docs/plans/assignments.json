@@ -26085,6 +26085,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-595 CEO review (issue #1930, D-583, D-594): live GET /api/companies/stripe/jobs syncedAt 2026-12-18T17:00:26Z (after the parser fix merged 16:40 UTC) still returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2; catalogSyncStore.ts applyFetch skips re-parsing stored rows when the board answers 304 Not Modified (if (!publication.notModified)), so the parser fix only heals rows when the board content changes. Re-parse stored open rows from rawLocation with the current parseGreenhouseLocation on a not-modified sync, write only changed locations/workMode rows and recompute dedupeKey where locations change; keep the 304 fast path (no board re-read, no close, no dedupe re-plan, lastCount/etag/status unchanged), write chunking and transaction boundary; red-first tests in catalogSyncStore.test.ts and sync.test.ts; live readback of Stripe facets (no \"in the\" label, US and Canada present, ?location=US finds the jobs) before issue #1930 closes. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy, legal, matching, ranking, filter or API-shape change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REL-release-verify-sitemap-index.md",
+      "syncedTo": "D-597",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REL-release-verify-sitemap-index",
+      "title": "Release verify fails \"no <urlset>\" on /sitemap.xml since the sitemap is a <sitemapindex>: accept a valid index and fail only a missing or foreign child (issue #3348, D-240, D-545)",
+      "lane": "rel-release-verify-sitemap-index",
+      "branch": "agent/queue/rel-release-verify-sitemap-index",
+      "owns": [
+        "scripts/releaseSmokeCore.mjs",
+        "scripts/releaseSmoke.test.ts",
+        "docs/plans/REL-release-verify-sitemap-index.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-597 CEO review (release verification truth, issue #3348, D-212, D-240, D-409): after PR #2939 (SEARCH-job-pages-pages, D-545, d6ec58745 merged 15:38:42Z) and the deploy-api run 50343618842 for ccdd7b18f completing 17:21:40Z, live GET /sitemap.xml answers a <sitemapindex> listing /sitemap-pages.xml and /sitemap-jobs.xml (both 200 <urlset>, 226 and 19,916 urls) with no <urlset>, while scripts/releaseSmokeCore.mjs checkSitemap (line 132, called from scripts/release-smoke.mjs:96,106) requires /<urlset[\\s>]/ and fails \"no <urlset>\". Release verify runs 50349048050 (17:24:54Z) and 50349767274 (17:28:46Z) failed only that check on web b575df0a3 / API ccdd7b18f, and incident #3348 is open. Accept a <urlset> 200 or a <sitemapindex> 200 listing at least one same-origin child sitemap (<loc> http(s):// ending .xml); fail an index with no child (no child sitemap) or a foreign-host child (foreign sitemap child); keep transport, non-200 handling and the check name /sitemap.xml answers unchanged; keep the single /sitemap.xml fetch (no jobs sitemap fetch). Red-first scripts/releaseSmoke.test.ts cases; after merge the next matching live verify passes and closes #3348 (D-409, D-547; Refs #3348, never a closing keyword). No schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal-text change; the release-verify workflow and settle wait are unchanged."
     }
   ]
 }
