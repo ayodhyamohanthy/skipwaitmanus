@@ -99,4 +99,4 @@ for the answer-time context) must apply the same exclusion before flipping, and 
 
 ## Status
 
-- COMPANY-reply-signal-sandbox-exclusion: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-582 (CEO review); live readback shows Wipro 65 and Stripe 5 sandbox decisions; fix, tests and live readback pending.
+- COMPANY-reply-signal-sandbox-exclusion: in progress — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — branch agent/queue/company-reply-signal-sandbox-exclusion — red-first tests written (2 failing on the old loader), loader exclusion and llms.txt line in progress; live readback pending.
