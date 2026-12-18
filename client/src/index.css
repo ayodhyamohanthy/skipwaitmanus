@@ -195,14 +195,9 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-company-name.sw-fit-sm { font-size: calc(var(--sw-heading-size) * .56); }
 @keyframes sw-settle { from { opacity: 0; transform: translateY(calc(-50% + 4px)); } to { opacity: 1; transform: translateY(-50%); } }
 
-/* The bar: two tabs, one field, one black commit, one quiet line under it. */
+/* The bar: one field, one primary action, one quiet line under it. */
 .sw-landing .sw-bar { max-width: 560px; margin-top: 30px; }
-.sw-landing .sw-bar-tabs { display: flex; gap: 4px; }
-.sw-landing .sw-bar-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--sw-body); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
-.sw-landing .sw-bar-tab:hover { color: var(--sw-ink); }
-.sw-landing .sw-bar-tab[aria-checked="true"] { background: var(--g-surface-hover); color: var(--sw-ink); }
-.sw-landing .sw-bar-beta { border: 1px solid var(--sw-control-line); border-radius: 4px; padding: 0 5px; font-size: 10px; line-height: 14px; letter-spacing: .9px; font-weight: 500; color: var(--sw-body); }
-.sw-landing .sw-bar .sw-search-form { margin: 8px 0 0; max-width: none; }
+.sw-landing .sw-bar .sw-search-form { margin: 0; max-width: none; }
 .sw-landing .sw-bar .sw-search-bar { gap: 4px; padding: 5px 5px 5px 16px; transition: border-color 150ms ease; }
 .sw-landing .sw-bar .sw-search-bar[data-drop] { border-color: var(--sw-ink); }
 .sw-landing .sw-bar .sw-search-bar[data-invalid] { border-color: var(--g-crimson); }
@@ -224,7 +219,6 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-bar-line { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--sw-body); }
 .sw-landing .sw-bar-line svg { flex-shrink: 0; }
 .sw-landing .sw-bar-error { color: var(--g-crimson); }
-.sw-landing .sw-bar-link { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--sw-ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .sw-landing .sw-bar .sw-referrer-link { flex-shrink: 0; margin-left: auto; }
 
 /* The globe: each drawn card is a link, and a pasted link's company comes to the middle while the six step back. */
@@ -307,7 +301,6 @@ input, textarea { caret-color: var(--g-ink); }
   .sw-landing .sw-hero-grid .sw-globe-stage { width: min(100%, max(190px, calc(100vh - 416px))); width: min(100%, max(190px, calc(100svh - 416px))); margin-inline: auto; }
   .sw-landing .sw-heading { margin-top: 0; }
   .sw-landing .sw-bar { margin-top: 14px; }
-  .sw-landing .sw-bar .sw-search-form { margin-top: 6px; }
   .sw-landing .sw-bar .sw-search-bar { padding-left: 12px; }
   /* A phone: the commit is the arrow; its words stay as its name. */
   .sw-landing .sw-bar .sw-primary, .sw-landing .sw-bar[data-mode="search"] .sw-primary { width: 44px; min-width: 44px; padding: 0; }
@@ -327,12 +320,16 @@ input, textarea { caret-color: var(--g-ink); }
   .sw-landing .sw-mark-line { height: 72px; }
 }
 @media (max-width: 419px) {
+  /* Leave the full hint visible beside the two 44px touch targets, even at 320px. */
+  .sw-landing .sw-bar .sw-search-bar { padding-left: 5px; }
+  .sw-landing .sw-bar .sw-search-input { padding-inline: 6px; }
+  .sw-landing .sw-search-bar:has(.sw-search-input:placeholder-shown):has(.sw-bar-icon) .sw-bar-glyph { display: none; }
   .sw-landing .sw-marks { grid-template-columns: minmax(0, 1fr); padding-bottom: 104px; }
   .sw-landing .sw-mark-line { height: 88px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .sw-landing .sw-company-name, .sw-landing .sw-globe-pick-card { animation: none !important; }
-  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar-tab, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
+  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
 }
 
 
