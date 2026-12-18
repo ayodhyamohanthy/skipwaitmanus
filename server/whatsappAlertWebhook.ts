@@ -6,6 +6,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import type { Express, NextFunction, Request, Response } from "express";
 import express from "express";
+import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import { ALERTS_CHANNELS_ENABLED, WHATSAPP_ALERTS_ENABLED, WHATSAPP_WEBHOOK_PATH } from "../shared/alertChannels";
 import { ALERT_CHANNEL_ACTIVITIES, getAlertChannelsStore, type AlertChannelActivity } from "./alertChannelsStore";
@@ -13,6 +14,8 @@ import { captureServerError } from "./sentry";
 import { readWhatsAppProviderConfig } from "./whatsappAlertDelivery";
 
 export const MAX_WHATSAPP_WEBHOOK_BYTES = 64 * 1024;
+export const WHATSAPP_WEBHOOK_RATE_LIMIT_PER_MINUTE = 300;
+const CHALLENGE_PATTERN = /^[A-Za-z0-9._-]{1,256}$/;
 
 const metaMessageSchema = z.object({
   from: z.string().max(64).optional(),
@@ -109,6 +112,16 @@ export type WhatsAppWebhookDeps = {
 
 export function registerWhatsAppWebhookRoutes(app: Express, deps: WhatsAppWebhookDeps = {}): void {
   const envOf = deps.env ?? (() => process.env);
+  const limiter = rateLimit({
+    windowMs: 60_000,
+    limit: WHATSAPP_WEBHOOK_RATE_LIMIT_PER_MINUTE,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    handler: (_req: Request, res: Response) => {
+      res.set("Retry-After", "60");
+      res.status(429).json({ error: "Too many requests. Try again in a moment." });
+    },
+  });
   const enabled = deps.enabled ?? (() => ALERTS_CHANNELS_ENABLED);
   const whatsappEnabled = deps.whatsappEnabled ?? (() => WHATSAPP_ALERTS_ENABLED);
   const nowOf = deps.now ?? Date.now;
@@ -123,7 +136,7 @@ export function registerWhatsAppWebhookRoutes(app: Express, deps: WhatsAppWebhoo
     }
   };
 
-  app.get(WHATSAPP_WEBHOOK_PATH, (req: Request, res: Response) => {
+  app.get(WHATSAPP_WEBHOOK_PATH, limiter, (req: Request, res: Response) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled() || !whatsappEnabled()) return res.status(404).json({ error: "WhatsApp webhook is not available." });
     const config = readWhatsAppProviderConfig(envOf());
@@ -131,13 +144,15 @@ export function registerWhatsAppWebhookRoutes(app: Express, deps: WhatsAppWebhoo
     const mode = queryValue(req, "hub.mode");
     const token = queryValue(req, "hub.verify_token");
     const challenge = queryValue(req, "hub.challenge");
-    if (mode !== "subscribe" || !token || !equalTokens(token, config.webhookVerifyToken) || !challenge) {
+    if (mode !== "subscribe" || !token || !equalTokens(token, config.webhookVerifyToken)
+      || !challenge || !CHALLENGE_PATTERN.test(challenge)) {
       return res.status(403).json({ error: "Verification failed." });
     }
-    return res.status(200).type("text/plain").send(challenge);
+    // Plain text only: the challenge charset is URL-unreserved, so encoding is a byte-for-byte no-op.
+    return res.status(200).set("Content-Type", "text/plain; charset=utf-8").send(encodeURIComponent(challenge));
   });
 
-  app.post(WHATSAPP_WEBHOOK_PATH, whatsAppWebhookRawBody, async (req: Request, res: Response) => {
+  app.post(WHATSAPP_WEBHOOK_PATH, limiter, whatsAppWebhookRawBody, async (req: Request, res: Response) => {
     res.set("Cache-Control", "private, no-store");
     if (!enabled() || !whatsappEnabled()) return res.status(404).json({ error: "WhatsApp webhook is not available." });
     const config = readWhatsAppProviderConfig(envOf());

@@ -10,8 +10,8 @@ import { describe, expect, it } from "vitest";
 import { WHATSAPP_WEBHOOK_PATH } from "../shared/alertChannels";
 import { ALERT_CHANNEL_ACTIVITIES } from "./alertChannelsStore";
 import {
-  MAX_WHATSAPP_WEBHOOK_BYTES, extractWhatsAppStopPhones, registerWhatsAppWebhookRoutes,
-  verifyWhatsAppWebhookSignature, type WhatsAppWebhookDeps,
+  MAX_WHATSAPP_WEBHOOK_BYTES, WHATSAPP_WEBHOOK_RATE_LIMIT_PER_MINUTE, extractWhatsAppStopPhones,
+  registerWhatsAppWebhookRoutes, verifyWhatsAppWebhookSignature, type WhatsAppWebhookDeps,
 } from "./whatsappAlertWebhook";
 
 const NOW = Date.parse("2026-12-18T10:00:00.000Z");
@@ -116,6 +116,12 @@ describe("WhatsApp webhook routes", () => {
       "hub.mode": "subscribe", "hub.verify_token": VERIFY_TOKEN,
     });
     expect(noChallenge.status).toBe(403);
+    const unsafeChallenge = await request(f.app).get(WHATSAPP_WEBHOOK_PATH).query({
+      "hub.mode": "subscribe", "hub.verify_token": VERIFY_TOKEN, "hub.challenge": "<script>alert(1)</script>",
+    });
+    expect(unsafeChallenge.status).toBe(403);
+    expect(WHATSAPP_WEBHOOK_RATE_LIMIT_PER_MINUTE).toBe(300);
+    expect(f.app._router.stack.filter((layer: { route?: { path?: string } }) => layer.route?.path === WHATSAPP_WEBHOOK_PATH).length).toBe(2);
   });
 
   it("answers 404 while either switch is off, for GET and POST", async () => {
