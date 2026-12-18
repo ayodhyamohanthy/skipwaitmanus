@@ -1,0 +1,230 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; continuity switches temporarily true for capture only (committed values stay false); no account, provider or production write.",
+  "sourceCommit": "d02801a6b3df0c442e2c4f1adb117be06aec5ed3",
+  "browser": "151.0.7922.34",
+  "captures": [
+    {
+      "name": "account-absent-1280.png",
+      "width": 1280,
+      "height": 1402,
+      "horizontalOverflow": 0,
+      "sha256": "58f6bb5006fee0219f8d45cc247c3ab390945ebccfef4e494df551014fb2aad1"
+    },
+    {
+      "name": "personal-sheet-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "ef7d907cace9d1b1f3762f608252cbda8920fd015c5e644035bd5c2e92b6521e"
+    },
+    {
+      "name": "account-absent-390.png",
+      "width": 390,
+      "height": 1824,
+      "horizontalOverflow": 0,
+      "sha256": "786621d2bb5d3d5c961c85671e1c90b3fbaed0676d227cb6acd5e480aceef38f"
+    },
+    {
+      "name": "personal-sheet-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "bf348f05b2ace8b6bc3251888a733f299c2e5c3ff32606e6167c2e10e8912909"
+    },
+    {
+      "name": "account-absent-320.png",
+      "width": 320,
+      "height": 1904,
+      "horizontalOverflow": 0,
+      "sha256": "a04806b30ca38640eda75e61a8e44598833a4f9478f93180052c99a630d583de"
+    },
+    {
+      "name": "personal-sheet-320.png",
+      "width": 320,
+      "height": 640,
+      "horizontalOverflow": 0,
+      "sha256": "2044e385a873dc15d05885d765525065c3384a2a79862d6749b9d3c0648b632e"
+    },
+    {
+      "name": "personal-sent-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "e8440b45178ec4e3a54379e096b8e2e2c84c5d04b2473b0d249386b33bada93f"
+    },
+    {
+      "name": "personal-sent-320.png",
+      "width": 320,
+      "height": 640,
+      "horizontalOverflow": 0,
+      "sha256": "1323eb03e05a8d86ae4b38401eb85a3fb3c0180adbc95d725ce5ad17e30a4653"
+    },
+    {
+      "name": "account-linked-employer-1280.png",
+      "width": 1280,
+      "height": 1402,
+      "horizontalOverflow": 0,
+      "sha256": "9d319caea8e62eb1ac530665744ad6afbe18ef3d96f2211d04000dde73bb3974"
+    },
+    {
+      "name": "account-linked-employer-390.png",
+      "width": 390,
+      "height": 1804,
+      "horizontalOverflow": 0,
+      "sha256": "61e991252a319fc30c2b7c622cbff4d5397ac7da6106f568bf7e04ecc2f9aa39"
+    },
+    {
+      "name": "employment-sheet-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "c85e3ae5e42067ae0d346680f683c8b3a9fcaf72ac5aef9c92478bcb32f3fe0d"
+    },
+    {
+      "name": "employment-sheet-320.png",
+      "width": 320,
+      "height": 640,
+      "horizontalOverflow": 0,
+      "sha256": "1e21c8574d54db04816965198f66342de19c8941a202e269a7e62edb26ee0759"
+    },
+    {
+      "name": "google-return-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "635cce41fb61197696b2de37e96ec82ba4143f917642d24d75cdead0dc987145"
+    },
+    {
+      "name": "google-return-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "5c59fcd9e0b8660cf4e8859e2409400a546025bd55e9bf4a8d098b6ad2dbe3f3"
+    },
+    {
+      "name": "google-return-320.png",
+      "width": 320,
+      "height": 640,
+      "horizontalOverflow": 0,
+      "sha256": "7e96e2f8afd3a0622c99e860a0fa0136e748d4b013e3d41771802e9be34f35d6"
+    },
+    {
+      "name": "password-link-1280.png",
+      "width": 1280,
+      "height": 800,
+      "horizontalOverflow": 0,
+      "sha256": "3dc370b2ddf2d688a8f7544a91a21f0b829c1527e4e4264934cb85ce5e154abe"
+    },
+    {
+      "name": "password-link-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "354f6564e76489a273e13a0a5473d7e86b0ab714a23a0b4c41d99154cc108212"
+    },
+    {
+      "name": "password-link-320.png",
+      "width": 320,
+      "height": 743,
+      "horizontalOverflow": 0,
+      "sha256": "0d11cfde1ff880cd252dae8d2eff90d5b3bad38735ad3c82947d60b2a90259cf"
+    },
+    {
+      "name": "password-link-done-390.png",
+      "width": 390,
+      "height": 844,
+      "horizontalOverflow": 0,
+      "sha256": "362fe32aad3cd4f071140c5b6f0301ae39567f95fdb3db2dfc071aa0f64d7b94"
+    },
+    {
+      "name": "impact-gap-1280.png",
+      "width": 1280,
+      "height": 843,
+      "horizontalOverflow": 0,
+      "sha256": "b31c5d1421ca111c60b49e0390594212a2daf987f312f70a1bc25740604374ed"
+    },
+    {
+      "name": "impact-gap-390.png",
+      "width": 390,
+      "height": 1093,
+      "horizontalOverflow": 0,
+      "sha256": "a25b33748d33d1265e2f8c64a975ebd15700efe4e7084868117a7dd7a367f8e6"
+    }
+  ],
+  "cases": [
+    {
+      "label": "account-absent-1280",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "personal-sheet-1280"
+    },
+    {
+      "label": "account-absent-390",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "personal-sheet-390"
+    },
+    {
+      "label": "account-absent-320",
+      "seriousAxe": [],
+      "overflow": 0
+    },
+    {
+      "label": "personal-sheet-320"
+    },
+    {
+      "label": "personal-sent-390"
+    },
+    {
+      "label": "personal-sent-320"
+    },
+    {
+      "label": "account-linked-employer-1280"
+    },
+    {
+      "label": "account-linked-employer-390"
+    },
+    {
+      "label": "employment-sheet-390"
+    },
+    {
+      "label": "employment-sheet-320"
+    },
+    {
+      "label": "google-return-1280"
+    },
+    {
+      "label": "google-return-390"
+    },
+    {
+      "label": "google-return-320"
+    },
+    {
+      "label": "password-link-1280",
+      "seriousAxe": []
+    },
+    {
+      "label": "password-link-390",
+      "seriousAxe": []
+    },
+    {
+      "label": "password-link-320",
+      "seriousAxe": []
+    },
+    {
+      "label": "password-link-done-390"
+    },
+    {
+      "label": "impact-gap-1280",
+      "seriousAxe": []
+    },
+    {
+      "label": "impact-gap-390",
+      "seriousAxe": []
+    }
+  ]
+}
