@@ -18,3 +18,7 @@ Registered 18 Dec 2026 by `OFFER-early-bird-release` live verification (run [501
 
 - Focused `scripts/bandedTestCardQa.test.ts` passes; required CI green on the exact head.
 - A dispatched `Banded TEST-card QA` workflow (`mode=handshake`) on `main` succeeds on the live site: the plan CTA opens `billing.skipwait.me` with the hosted page title and the run records `paid:false`; no card is charged.
+
+## Status
+
+- QA-banded-handshake-host: in progress — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/qa-banded-handshake-host
