@@ -5,7 +5,8 @@ import {
   commonCrawlPageCountSchema, latestCommonCrawlCollection, parseCommonCrawlBoardPage,
   commonCrawlRawBlockUrl, commonCrawlRawBlocksForScope, commonCrawlRawClusterIndexUrl,
   commonCrawlRawScopePrefixes, createCommonCrawlRawIndexCache, parseCommonCrawlClusterIndex,
-  parseCommonCrawlRawBlock,
+  parseCommonCrawlRawBlock, commonCrawlWalkCollections, nextCommonCrawlWalkCollection,
+  commonCrawlWalkYieldStopped,
 } from "./boardDiscovery";
 
 const descriptor = (id = "CC-MAIN-2026-48") => ({
@@ -119,6 +120,77 @@ describe("Common Crawl collection boundary", () => {
     expect(latestCommonCrawlCollection([{ ...descriptor(), "cdx-api": endpoint }]).ok).toBe(false);
     expect(commonCrawlIndexUrl({ ...collection, endpoint }, hostScope, null))
       .toEqual({ ok: false, code: "invalid_collection" });
+  });
+});
+
+describe("Common Crawl older-collection walk (D-616)", () => {
+  const walkCollections = (payload: unknown) => {
+    const result = commonCrawlWalkCollections(payload);
+    if (!result.ok) throw new Error(result.code);
+    return result.collections;
+  };
+  const walkIds = (payload: unknown) => walkCollections(payload).map(collection => collection.id);
+
+  it("orders collections newest first by ordinal and skips legacy and pre-2023 ids", () => {
+    expect(walkIds([descriptor("CC-MAIN-2023-06"), descriptor("CC-MAIN-2026-48"), descriptor("CC-MAIN-2026-09"),
+      descriptor("CC-MAIN-2024-51"), descriptor("CC-MAIN-2022-51"), ...archives])).toEqual([
+      "CC-MAIN-2026-48", "CC-MAIN-2026-09", "CC-MAIN-2024-51", "CC-MAIN-2023-06",
+    ]);
+    // The ordinal is the year and week, so 2026-01 is newer than 2025-53.
+    expect(walkIds([descriptor("CC-MAIN-2025-53"), descriptor("CC-MAIN-2026-01")])).toEqual(["CC-MAIN-2026-01", "CC-MAIN-2025-53"]);
+    // Exact duplicates collapse; conflicting optional metadata fails the whole list.
+    expect(walkIds([descriptor(), descriptor()])).toEqual([descriptor().id]);
+    expect(commonCrawlWalkCollections([descriptor(), { ...descriptor(), name: "Contradiction" }]))
+      .toEqual({ ok: false, code: "conflicting_collections" });
+    // Nothing from 2023 on: only archives and older weekly crawls.
+    expect(commonCrawlWalkCollections(archives)).toEqual({ ok: false, code: "no_collections" });
+    expect(commonCrawlWalkCollections([descriptor("CC-MAIN-2022-51")])).toEqual({ ok: false, code: "no_collections" });
+    // Whatever is wrong with the payload still fails it whole, exactly as the latest pick does.
+    expect(commonCrawlWalkCollections([descriptor(), descriptor("CC-MAIN-2013")])).toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections([descriptor(), { ...descriptor(), extra: true }])).toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections(Array.from({ length: 513 }, () => descriptor("CC-MAIN-2026-48"))))
+      .toEqual({ ok: false, code: "invalid_collections" });
+    expect(commonCrawlWalkCollections([])).toEqual({ ok: false, code: "no_collections" });
+    expect(commonCrawlWalkCollections(null)).toEqual({ ok: false, code: "invalid_collections" });
+  });
+
+  it("walks newest, then older by ordinal; a newer crawl pre-empts and legacy ids are never chosen", () => {
+    const payload = [descriptor("CC-MAIN-2023-06"), descriptor("CC-MAIN-2026-48"),
+      descriptor("CC-MAIN-2026-09"), descriptor("CC-MAIN-2024-51")];
+    const ordered = walkCollections(payload);
+    const nextId = (walked: readonly number[], list = ordered) => {
+      const next = nextCommonCrawlWalkCollection(list, walked);
+      if (!next.ok) throw new Error(next.code);
+      return next.collection === null ? null : next.collection.id;
+    };
+    expect(nextId([])).toBe("CC-MAIN-2026-48");
+    expect(nextId([202648])).toBe("CC-MAIN-2026-09");
+    expect(nextId([202648, 202609])).toBe("CC-MAIN-2024-51");
+    expect(nextId([202648, 202609, 202451])).toBe("CC-MAIN-2023-06");
+    expect(nextId([202648, 202609, 202451, 202306])).toBeNull();
+    // A newer crawl in collinfo pre-empts the walk, then the walk resumes below the floor it reached.
+    const preempted = walkCollections([...payload, descriptor("CC-MAIN-2026-52")]);
+    expect(nextId([202648, 202609], preempted)).toBe("CC-MAIN-2026-52");
+    expect(nextId([202652, 202648, 202609], preempted)).toBe("CC-MAIN-2024-51");
+    // Any collection newer than the newest one walked pre-empts, not only the leader of the list.
+    expect(nextId([202609], ordered)).toBe("CC-MAIN-2026-48");
+    for (const bad of [[-1], [202648, Number.MAX_SAFE_INTEGER], [1.5], ["202648"], null, {}]) {
+      expect(nextCommonCrawlWalkCollection(ordered, bad)).toEqual({ ok: false, code: "invalid_input" });
+    }
+    const old = [{ id: "CC-MAIN-2022-51", endpoint: "https://index.commoncrawl.org/CC-MAIN-2022-51-index" }];
+    expect(nextCommonCrawlWalkCollection(old, [202648])).toEqual({ ok: false, code: "invalid_input" });
+    expect(nextCommonCrawlWalkCollection(ordered, [])).toEqual({ ok: true, collection: ordered[0] });
+  });
+
+  it("stops a collection whose proven boards are under 1 % after its first 500 candidates", () => {
+    expect(commonCrawlWalkYieldStopped(499, 0)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(500, 0)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(500, 4)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(500, 5)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(1000, 9)).toBe(true);
+    expect(commonCrawlWalkYieldStopped(1000, 10)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(600, 6)).toBe(false);
+    expect(commonCrawlWalkYieldStopped(5, 5)).toBe(false);
   });
 });
 
