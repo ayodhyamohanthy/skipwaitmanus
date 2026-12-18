@@ -156,6 +156,7 @@ import { registerPasskeyLoginRoutes } from "./passkeyLogin";
 import { registerReferrerPasskeyLoginRoutes } from "./passkeyReferrer";
 import { registerReferrerStepUpRoutes } from "../referrerStepUpRoutes";
 import { registerReferrerRecordRoutes } from "../referrerRecordRoutes";
+import { registerGivingCardRoutes } from "../givingCardRoutes";
 import { registerFitPacketRoutes } from "../fitPacket";
 import { registerPitchCardRoutes } from "../pitchCardRoutes";
 import { createContinuityGoogleDispatch, registerReferrerContinuityRoutes } from "../referrerContinuityRoutes";
@@ -331,6 +332,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerReferrerStepUpRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // RECORD-referrer-home (D-552): the referrer's private record, guarded by the session gate above.
   registerReferrerRecordRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // GIVING-card (D-557): the referrer's opt-in public giving card, off by default and revocable.
+  registerGivingCardRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   registerFitPacketRoutes(app, { resolveIdentity });
   // PITCH-card (D-556): the signed-in seeker's real profile facts for prefilling their pitch card.

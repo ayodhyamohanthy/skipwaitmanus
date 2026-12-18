@@ -449,6 +449,11 @@ export const accountPreferences = mysqlTable("accountPreferences", {
   // signup subtag. Both stay null until capture is enabled by the release row.
   language: varchar("language", { length: 16 }),
   signupLanguage: varchar("signupLanguage", { length: 16 }),
+  // GIVING-card (0169, D-557): opt-in public giving record; off by default, placement flags expose nothing while off.
+  givingCardEnabled: boolean("givingCardEnabled").default(false).notNull(),
+  givingCardShowOnLink: boolean("givingCardShowOnLink").default(true).notNull(),
+  givingCardShowOnLinkedIn: boolean("givingCardShowOnLinkedIn").default(true).notNull(),
+  givingCardShowBesideName: boolean("givingCardShowBesideName").default(true).notNull(),
   updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
 }, table => [uniqueIndex("account_preferences_user_unique").on(table.userId)]);
 

@@ -34,6 +34,9 @@ const RULES: Rule[] = [
   // API routes (server/privateReferralRoutes.ts, server/_core/storageProxy.ts)
   ruleKeepingOne("/api/referrer-fast-track/vanity"),
   rule("/api/referrer-fast-track", 1, true),
+  // GIVING-card (D-557): the giving card is read by the same private link code and vanity alias.
+  ruleKeepingOne("/api/giving-card/vanity"),
+  rule("/api/giving-card/link", 1, true),
   rule("/api/referral-share-cards/public", 1, true),
   rule("/api/referrer-review-links", 1, true),
   // D-090-BYOR: the one-time bring-your-own-referrer link, raw token and claim suffix.
