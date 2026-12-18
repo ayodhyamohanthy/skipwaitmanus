@@ -127,8 +127,17 @@ export async function runAutoLand(candidates, io, { updateBehind = UPDATE_BEHIND
       if (!pr.auto_merge) {
         try { await io.enableAutoMerge(pr.node_id, c.number); steps.push("auto-merge on"); }
         catch (error) {
+          // BUG-3150: GitHub computes mergeability lazily, so the first read after main moves can say "unknown"
+          // while auto-merge then answers 422 for a PR that is already clean. Read once more before deciding.
+          let current = pr;
+          if (pr.mergeable_state === "unknown") {
+            try {
+              const reread = await io.readPull(c.number);
+              if (reread?.state === "open" && !reread.merged && reread.head?.ref === c.branch && reread.head?.sha === c.sha) current = reread;
+            } catch { /* keep the first read's "unknown": the original error below stands */ }
+          }
           // Where GraphQL is unavailable, a non-draft PR already clean against main merges now over REST, same checks.
-          if (pr.draft || pr.mergeable_state !== "clean" || !io.mergeNow) throw error;
+          if (current.draft || current.mergeable_state !== "clean" || !io.mergeNow) throw error;
           await io.mergeNow(c.number, c.sha); steps.push("merged");
         }
       }
