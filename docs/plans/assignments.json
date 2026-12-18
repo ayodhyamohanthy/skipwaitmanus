@@ -24433,9 +24433,10 @@
         "shared/telemetryScrub.ts",
         "shared/telemetryScrub.test.ts",
         "docs/SYSTEM_MAP.md",
-        "functions/_middleware.ts"
+        "functions/_middleware.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup. D-569 implementation owns addition: functions/_middleware.ts for the /referral-proof and /proof/:token route list (seoRouteCoverage pins App.tsx routes against it)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup. D-569 implementation owns addition: functions/_middleware.ts for the /referral-proof and /proof/:token route list (seoRouteCoverage pins App.tsx routes against it). D-569 implementation owns addition: docs/plans/GOAL_UI_COVERAGE.md for the two new App.tsx routes' section 2 coverage lines (goalUiCoverage.test.ts)."
     },
     {
       "row": "ROADMAP",
