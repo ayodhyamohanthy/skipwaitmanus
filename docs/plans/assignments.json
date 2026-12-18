@@ -21385,8 +21385,8 @@
       "tier": 1,
       "lane": "clarify-release",
       "branch": "agent/queue/clarify-release",
-      "status": "todo",
-      "syncedTo": "D-497",
+      "status": "done",
+      "syncedTo": "D-573",
       "dependsOn": [
         "CLARIFY-backend",
         "CLARIFY-ui"
@@ -21398,9 +21398,16 @@
         "design/goal-ui/captures/pre-accept-question/**",
         "docs/plans/TOP-ten-ten-gaps.md",
         "docs/plans/assignments.json",
-        "AGENTS.md"
+        "AGENTS.md",
+        "server/preAcceptQuestion.test.ts",
+        "e2e/pre-accept-question.e2e.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "client/src/pages/myCompanyInbox.goalReview.test.tsx",
+        "client/src/pages/myCompanyInbox.pendingStates.test.tsx",
+        "client/src/pages/myCompanyInbox.postRules.test.tsx",
+        "client/src/pages/referralConversation.test.tsx"
       ],
-      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open."
+      "note": "D-475 (6)(a). Flips PRE_ACCEPT_QUESTION_ENABLED = true after composed privacy/anonymity proof, captures and 24 h Sentry watch. Rollback: false. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. CLARIFY-release (new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03): flipped PRE_ACCEPT_QUESTION_ENABLED = true (false is the rollback) after the composed real-server/MySQL journey e2e/pre-accept-question.e2e.ts and 18 captures at 1280/390/320 with 0 overflow and 0 axe WCAG 2.2 AA findings (design/goal-ui/captures/pre-accept-question/PROOF.md)."
     },
     {
       "id": "AUTOFILL-contracts-backend",
