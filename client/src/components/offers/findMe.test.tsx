@@ -40,7 +40,8 @@ function renderToggle(props: { online?: boolean; enabled?: boolean; navigate?: (
   );
 }
 
-const EMPTY = { consent: false, policyVersion: null, profile: null, excludedCompanySlugs: [], effectiveAt: null };
+type VisibilityMock = { consent: boolean; policyVersion: string | null; profile: ReferrerSearchProfile | null; excludedCompanySlugs: string[]; effectiveAt: string | null };
+const EMPTY: VisibilityMock = { consent: false, policyVersion: null, profile: null, excludedCompanySlugs: [], effectiveAt: null };
 const profileFor = (body: Record<string, unknown>) => (body.profile ?? null) as ReferrerSearchProfile | null;
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); });
@@ -54,7 +55,7 @@ describe("RSEARCH seeker opt-in", () => {
   });
 
   it("previews the approved snapshot, adds exclusions and saves consent through the shared contract", async () => {
-    let saved = EMPTY;
+    let saved: VisibilityMock = EMPTY;
     const { calls } = stubFetch((url, method, body) => {
       if (url === "/api/referrer-search/visibility" && method === "GET") return { status: 200, body: { visibility: saved, policyVersion: "referrer-search-v1" } };
       if (url === "/api/referrer-search/visibility" && method === "PUT") {
@@ -83,7 +84,7 @@ describe("RSEARCH seeker opt-in", () => {
     expect(put.body).toMatchObject({ consent: true, policyVersion: "referrer-search-v1", excludedCompanySlugs: ["acme"], profile: { role: "Product Designer", skills: ["Figma", "Research"], openTo: ["Product Designer", "Design Lead"], jobFunction: null, levelBand: null, yearsExperience: null, location: null, pitch: null, noticePeriodDays: null } });
     expect(String(put.body?.idempotencyKey)).toMatch(UUID);
     await waitFor(() => expect(screen.getByRole("switch", { name: "Let verified employees find me" }).getAttribute("aria-checked")).toBe("true"));
-    expect(profileFor(put.body!).role).toBe("Product Designer");
+    expect(profileFor(put.body!)?.role).toBe("Product Designer");
     fireEvent.click(screen.getByRole("switch", { name: "Let verified employees find me" }));
     await waitFor(() => expect(calls.filter(call => call.method === "PUT")).toHaveLength(2));
     const off = calls.filter(call => call.method === "PUT")[1]!;
