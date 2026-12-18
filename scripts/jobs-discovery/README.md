@@ -39,9 +39,13 @@ send `Authorization: Bearer proxy-injected` and the proxy adds the key. Never pu
 2. Boards that come without a company (Exa, Common Crawl): `verify_exa.mts` reads each board's own evidence, takes the
    official domain it names (website or a non-board job host) and proves it by that domain with an untrusted name.
    For Common Crawl, write the tokens in the same shape `verify_exa.mts` reads (`exa-results.jsonl` lines with a
-   `boards` array of `[site, token]`), or adapt its input step.
+   `boards` array of `[site, token]`; sites are `greenhouse.io`, `ashbyhq.com`, `lever.co` and `eu.lever.co` for
+   `jobs.eu.lever.co` boards), or adapt its input step. Set `CONC` and `PACE_MS` to pace requests: a burst of
+   Greenhouse reads answers `http_error` (429), so a paced retry of the failed rows recovers them.
 3. `gen3.py` writes `seed-boards-body3.ts`: one entry per proven board with open jobs, most jobs first, skipping
-   companies already listed, aggregators, staffing firms, test boards, shared hosts and boards over 1,500 jobs.
+   companies already listed, aggregators, staffing firms, test boards, shared hosts and boards over 1,500 jobs. Set
+   `EXTRA_SEED` to a seed file whose names and domains are skipped too (for example the earlier batch's branch while
+   building ahead of it).
 4. Append the entries to `server/jobsIndexSeedBoards.ts`, run `pnpm exec tsx scripts/jobs-discovery/polite.mts` (the
    sweep's own polite reader over every recorded board) and drop any entry that is not listed through its recorded
    board. Record the totals in `docs/plans/JOBS-engine.md` and land through the batch's queue row.
@@ -49,4 +53,4 @@ send `Authorization: Bearer proxy-injected` and the proxy adds the key. Never pu
 The sandbox reaches the board APIs through the agent proxy; `verify.mts`, `verify_exa.mts` and `polite.mts` use a
 proxy-aware fetch for that reason (the production guarded fetch resolves DNS itself). Allowed hosts needed:
 `boards-api.greenhouse.io`, `api.ashbyhq.com`, `jobs.ashbyhq.com`, `api.lever.co`, `jobs.lever.co`,
-`api.eu.lever.co`, `jobs.eu.lever.co`, and for Common Crawl `index.commoncrawl.org`.
+`api.eu.lever.co`, `jobs.eu.lever.co`, and for Common Crawl `index.commoncrawl.org` and `data.commoncrawl.org`.

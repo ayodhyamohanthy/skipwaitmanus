@@ -35,8 +35,8 @@ const { readDiscoveryBoard } = await import(`${WT}/server/boardDiscoveryProvider
 const { createBoardProof } = await import(`${WT}/server/jobsIndex.ts`);
 const { registrableDomain } = await import(`${WT}/server/discoveredCompanyJobs.ts`);
 const ATS = /(greenhouse\.io|ashbyhq\.com|lever\.co|workable\.com|myworkdayjobs\.com|smartrecruiters\.com|icims\.com|bamboohr\.com|recruitee\.com|personio\.(de|com)|teamtailor\.com|rippling\.com|linkedin\.com|indeed\.com)$/;
-const hostMap: Record<string, string> = { "greenhouse.io": "job-boards.greenhouse.io", "ashbyhq.com": "jobs.ashbyhq.com", "lever.co": "jobs.lever.co" };
-const prov: Record<string, "greenhouse" | "ashby" | "lever"> = { "greenhouse.io": "greenhouse", "ashbyhq.com": "ashby", "lever.co": "lever" };
+const hostMap: Record<string, string> = { "greenhouse.io": "job-boards.greenhouse.io", "ashbyhq.com": "jobs.ashbyhq.com", "lever.co": "jobs.lever.co", "eu.lever.co": "jobs.eu.lever.co" };
+const prov: Record<string, "greenhouse" | "ashby" | "lever"> = { "greenhouse.io": "greenhouse", "ashbyhq.com": "ashby", "lever.co": "lever", "eu.lever.co": "lever" };
 const boards = new Set<string>();
 for (const line of readFileSync(`${FC}/exa-results.jsonl`, "utf8").split("\n")) {
   if (!line) continue;
