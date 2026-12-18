@@ -111,4 +111,11 @@ describe("role title from the job link", () => {
     expect(roleTitleFromUrl("not a url")).toBeNull();
     expect(roleTitleFromUrl("")).toBeNull();
   });
+
+  it("treats Ashby and Lever UUIDs and opaque long hex ids as job ids, never role titles", () => {
+    expect(roleTitleFromUrl("https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2")).toBeNull();
+    expect(roleTitleFromUrl("https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0")).toBeNull();
+    expect(roleTitleFromUrl("https://jobs.ashbyhq.com/openai/9a625bed-2432-43c2-a31e-05e862633819")).toBeNull();
+    expect(roleTitleFromUrl("https://acme.com/jobs/9a625bed243243c2a31e05e862633819")).toBeNull();
+  });
 });
