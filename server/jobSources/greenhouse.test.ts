@@ -372,3 +372,58 @@ describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
     expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
   });
 });
+
+describe("Greenhouse second route: the public board page (D-609)", () => {
+  const pageJob = (id: number, title: string, location: string, page: number, total: number, totalPages: number) => ({
+    id, title, internal_job_id: id, updated_at: "2026-12-18T15:33:22-05:00", requisition_id: "",
+    location, absolute_url: `https://job-boards.greenhouse.io/acme/jobs/${id}`,
+    published_at: "2026-04-09T20:28:23-04:00", department: { name: "Engineering", id: 1, path: [] },
+    is_featured: false, total, totalPages, page,
+  });
+  const page = (jobs: ReturnType<typeof pageJob>[], total: number, totalPages: number, pageNumber = 1) => {
+    const data = jobs.map(({ total: _total, totalPages: _totalPages, page: _page, ...job }) => job);
+    const jobPosts = { count: data.length, page: pageNumber, total, total_pages: totalPages, data };
+    return `<html><script>window.__remixContext = ${JSON.stringify({ state: { loaderData: { "routes/$url_token": { jobPosts } } } })};</script></html>`;
+  };
+  const routingFetch = (pageFor: (pageNumber: number) => string | null, apiStatus = 503) => {
+    const calls: string[] = [];
+    const fetchImpl: NonNullable<NonNullable<Parameters<typeof fetchJobBoard>[1]>["fetchImpl"]> = async url => {
+      const parsed = new URL(String(url));
+      calls.push(parsed.href);
+      if (parsed.hostname === "boards-api.greenhouse.io") return new Response("api down", { status: apiStatus });
+      if (parsed.pathname === "/robots.txt") return new Response("User-agent: *\nAllow: /\n");
+      if (parsed.hostname === "job-boards.greenhouse.io" && parsed.pathname === "/acme") {
+        const html = pageFor(Number(parsed.searchParams.get("page") ?? 1));
+        return html === null ? new Response("page missing", { status: 404 }) : new Response(html);
+      }
+      return new Response("missing", { status: 404 });
+    };
+    return { fetchImpl, calls };
+  };
+
+  it("reads the complete public board page JobPosting data when the board API fails", async () => {
+    const { fetchImpl, calls } = routingFetch(() => page([pageJob(5183044008, "Engineer", "Remote in the US", 1, 1, 1)], 1, 1));
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl });
+    expect(result).toMatchObject({
+      ok: true, notModified: false, etag: null,
+      jobs: [{ externalId: "5183044008", title: "Engineer", locations: ["US"], workMode: "remote", department: "Engineering",
+        applyUrl: "https://job-boards.greenhouse.io/acme/jobs/5183044008" }],
+    });
+    expect(calls.some(url => url.startsWith("https://job-boards.greenhouse.io/acme"))).toBe(true);
+  });
+
+  it("reads every page and rejects a partial page set instead of replacing the list", async () => {
+    const complete = routingFetch(pageNumber => pageNumber === 1
+      ? page([pageJob(1, "Engineer", "San Francisco, CA", 1, 3, 2), pageJob(2, "Designer", "New York, NY", 1, 3, 2)], 3, 2, 1)
+      : page([pageJob(3, "Analyst", "London, UK", 2, 3, 2)], 3, 2, 2));
+    const result = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl: complete.fetchImpl });
+    expect(result.ok).toBe(true);
+    if (result.ok && !result.notModified) expect(result.jobs.map(job => job.externalId)).toEqual(["1", "2", "3"]);
+
+    const partial = routingFetch(pageNumber => pageNumber === 1
+      ? page([pageJob(1, "Engineer", "San Francisco, CA", 1, 3, 2)], 3, 2, 1)
+      : null);
+    const failed = await fetchJobBoard({ provider: "greenhouse", boardToken: "acme" }, { fetchImpl: partial.fetchImpl });
+    expect(failed).toMatchObject({ ok: false, reason: "http_error", status: 503 });
+  });
+});
