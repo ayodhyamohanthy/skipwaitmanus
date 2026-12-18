@@ -10,7 +10,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ThemeProvider, useTheme } from "./ThemeContext";
 
 const html = readFileSync("client/index.html", "utf8");
-const prePaintScript = Array.from(html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi), match => match[1])
+const parsedHtml = new DOMParser().parseFromString(html, "text/html");
+const prePaintScript = Array.from(parsedHtml.querySelectorAll("script"), script => script.textContent ?? "")
   .find(source => source.includes('"sw-theme"'));
 const DARK_ROUTES = ["/", "/explore", "/ask", "/requests", "/request"];
 const LIGHT_ROUTES = [
