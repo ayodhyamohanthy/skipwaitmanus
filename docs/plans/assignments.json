@@ -1274,7 +1274,6 @@
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-engine.md",
-        "scripts/jobs-discovery/polite.mts",
         "server/jobsIndexSeedBoards.test.ts",
         "server/jobsIndexSeedBoards.ts"
       ],
@@ -1297,12 +1296,13 @@
         "JOBS-index-seed-boards-3"
       ],
       "owns": [
-        "server/jobsIndexSeedBoards.ts",
-        "server/jobsIndexSeedBoards.test.ts",
+        ".gitignore",
         "docs/plans/JOBS-engine.md",
-        "scripts/jobs-discovery/**"
+        "scripts/jobs-discovery/**",
+        "server/jobsIndexSeedBoards.test.ts",
+        "server/jobsIndexSeedBoards.ts"
       ],
-      "note": "Packet docs/plans/JOBS-engine.md §3.9 (D-606, D-570). Free source; toolkit and steps in scripts/jobs-discovery/README.md. Lands after -3 (shared file); build ahead on the branch.",
+      "note": "Packet docs/plans/JOBS-engine.md §3.9 (D-606, D-570). Free source; toolkit and steps in scripts/jobs-discovery/README.md. Lands after -3 (shared file); build ahead on the branch. Lands the discovery toolkit (scripts/jobs-discovery/) and the /.discovery/ ignore line.",
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-606"
