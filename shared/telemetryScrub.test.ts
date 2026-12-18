@@ -21,6 +21,9 @@ describe("scrubTelemetryPath (FND-4)", () => {
   it("replaces the token segment of every token-bearing API route and keeps the rest of the path", () => {
     expect(scrubTelemetryPath(`/api/referrer-fast-track/${SECRET}`)).toBe("/api/referrer-fast-track/:token");
     expect(scrubTelemetryPath(`/api/referrer-fast-track/vanity/acme/${SECRET}`)).toBe("/api/referrer-fast-track/vanity/acme/:token");
+    // GIVING-card (D-557): the giving card is read by the same private link code and vanity alias.
+    expect(scrubTelemetryPath(`/api/giving-card/link/${SECRET}`)).toBe("/api/giving-card/link/:token");
+    expect(scrubTelemetryPath(`/api/giving-card/vanity/acme/${SECRET}`)).toBe("/api/giving-card/vanity/acme/:token");
     expect(scrubTelemetryPath(`/api/referral-share-cards/public/${SECRET}`)).toBe("/api/referral-share-cards/public/:token");
     expect(scrubTelemetryPath(`/api/referral-share-cards/public/${SECRET}/image.png`)).toBe("/api/referral-share-cards/public/:token/image.png");
     expect(scrubTelemetryPath(`/api/referrer-review-links/${SECRET}`)).toBe("/api/referrer-review-links/:token");
@@ -89,6 +92,7 @@ describe("telemetry scrub completeness (FND-4)", () => {
     ["server/privateReferralRoutes.ts", SERVER_ROUTE, 7],
     ["server/_core/storageProxy.ts", SERVER_ROUTE, 1],
     ["server/requestShareRoutes.ts", SERVER_ROUTE, 2],
+    ["server/givingCardRoutes.ts", SERVER_ROUTE, 2],
     ["client/src/App.tsx", CLIENT_ROUTE, 4],
   ];
 
