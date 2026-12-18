@@ -206,6 +206,18 @@ USAJOBS notes (read Dec 18 2026, https://developer.usajobs.gov/tutorials/code-li
 
 GLEIF LEI (CC0), SEC EDGAR and UK Companies House (free key, the owner's action) as sources of legal names, countries and official domains for directory companies and discovery candidates; never a source of jobs.
 
+### 3.19 `JOBS-freshness-watchdog` (Tier 2; D-611, P0)
+
+**Owns:** new `server/jobFreshnessWatchdog.ts` and its test, `server/scheduledJobRegistry.ts`, this packet.
+
+An hourly scheduled job: read the newest `catalogJobs` posting time and each source's consecutive failed syncs; when the newest job is over 3 hours old, or any source has failed 3 syncs in a row, send one alert to both administrator addresses through the existing operational-alert path (the one `server/reviewDeliveryRetry.ts` uses), naming the sources and the last good sync time; at most one alert per condition per UTC day, and none while the catalog is switched off. Proof: unit tests for the three cases (fresh, stale catalog, failing source) and the once-a-day limit; then the first live run's record.
+
+### 3.20 `JOBS-newest-first` (Tier 2; D-611, P0)
+
+**Owns:** `shared/jobsResults.ts`, `shared/jobsResults.test.ts`, `server/jobExplorerStore.ts`, `server/jobExplorerStore.test.ts`, `server/jobExplorerRoutes.ts`, `client/src/pages/jobs/`, this packet.
+
+Default `sort` is `newest`; "Most relevant" stays an option and stays in the URL. Every job card shows its posting age from the board's own date ("Posted today", "Posted 2 days ago", "Posted 3 weeks ago"), in the visitor's language; a job with no board date shows none. A search that names a company keeps that company's own jobs first (D-500 follow-up). User surface: Gauge 8/8 and Agent 4/4 with captures at 1280 and 390 (D-528), and the public MCP and `/api/jobs/results` default documented in `client/public/llms.txt`.
+
 ## Status
 
 - `JOBS-index-recorded-lane`: pr — Claude Code · serene — 2026-12-18 — branch `agent/queue/jobs-index-recorded-lane` (D-607). After the usual picks, each sweep run checks up to `JOBS_INDEX_RECORDED_LANE_LIMIT` (100) seed companies with a recorded board, against `JOBS_INDEX_CAP_CEILING`, with its own run budget and the same robots/pacing/back-off; recorded seed companies leave the ladder's seed pick. The ladder now counts only non-seed admissions (`countDailySeedAdditions`, the admission log's `origin`), so seekers' searched companies keep their whole step; a full ladder reads no ladder source. Tests: three new lane cases in `server/jobsIndexSweep.test.ts` fail on the old code and pass; the existing cap test keeps its guarantee with an empty lane; sweep, index and scheduler suites pass; `tsc` clean. Unverified until the deploy: admissions per run in the run records.
