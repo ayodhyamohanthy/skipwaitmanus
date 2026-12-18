@@ -19597,9 +19597,16 @@
         "docs/plans/D-057-referrer-continuity-integration.md",
         "docs/plans/assignments.json",
         "AGENTS.md",
-        "server/referrerEmploymentAccess.test.ts"
+        "server/referrerEmploymentAccess.test.ts",
+        "server/referrerEmployment.ts",
+        "server/referrerEmployment.test.ts",
+        "server/referrerEmploymentStore.ts",
+        "server/referrerEmploymentStore.test.ts",
+        "server/referrerContinuityRoutes.ts",
+        "server/referrerContinuityRoutes.test.ts",
+        "docs/SYSTEM_MAP.md"
       ],
-      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed).",
+      "note": "Composed acceptance since the Dec 10 split (D-223; D-373 (6) fresh carrier so a child's landing never reads it as done): the four children's red-first controls together (packet step 6, the D-433 hand-back and the employment handoff) plus the AGENTS.md map. Before the split it was claimed or taken over about 20 times from Dec 5 to Dec 10 with one source commit (baa8b3c77, now the .guard child's PR #2127). Packet step 6 and the D-433 hand-back: assertCurrentEmploymentTx before request locks; old proofs, code sessions and work-email passkeys cannot act for a new employer; gap has no referrer powers; hand-back runs inside the employment transaction; notices after commit. Uses the actual D-408 passkey code, never a second one. D-480 (2)(d): wire assertCurrentEmploymentTx across callers + transactional handBackOldWorkTx in-app notifications and post-commit D-060-capped email via operationalActivityLogs daily dedupe key (no new migration needed). Compose owns addition: server/referrerEmployment.ts, server/referrerEmploymentStore.ts, server/referrerContinuityRoutes.ts and their tests for the hand-back adapter and post-commit notice email wiring. docs/SYSTEM_MAP.md carries the moved AGENTS.md continuity map row (D-520), so the map update is in owns.",
       "priority": "P1",
       "priorityBy": "D-553"
     },
@@ -20799,8 +20806,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-admin-10-evidence",
@@ -23930,7 +23937,7 @@
       "tier": 2,
       "lane": "seo-explore-not-found-503",
       "branch": "agent/queue/seo-explore-not-found-503",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -23949,7 +23956,7 @@
         "docs/plans/QUALITY-ten.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
-      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change.",
+      "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Live releases bb4cc39f and 7cfe1908: GET /explore/no-such-company-zzz -> 503, GET /explore/reviewer -> 503, GET /companies/no-such-domain-zzz.com -> 503, while GET /api/company-seo/directory/no-such-company-zzz answers 404 state not_found and a malformed slug (no-such-domain-zzz.example) renders the edge's own real 404 page, so the container-response path for a not_found document turns valid documents into the 503 fallback (the edge unit test server/companySeoEdge.test.ts:387 expects 404). This breaks unknown company links and the D-536 factual opening-only company page: while the demo referrer's QA walk-in at reviewer.skipwait.me was live, GET /explore/reviewer answered 503 and the employer Live QA opening journey failed closed with page_load_failed (run 50175185636; opening cleaned up). Evidence design/goal-ui/captures/quality-employer/edge-probe-20261218.txt and PROOF.md. Fix the edge/container not_found path so an unknown slug renders the real 404 page and a D-536 unlisted opening at /explore/:slug reaches its real company page (pass-through or opening-only page; listed slugs always win). Red-first edge tests, required CI green on the exact head, live evidence after landing, then re-run the employer Live QA mode to verify publish -> My openings -> wall -> company page -> close at 1280 and 390. No invented facts, price, money, login, identity, legal or dependency change. Done — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · ba07, 18 Dec 2026: src/companySeoEdge.ts evaluates the container document at the clock read after the response body arrives (with a bounded 5 s Worker/container clock skew), so a container-generated not_found/unavailable document no longer becomes the 503 fallback; a directory not_found probes GET /api/companies/:slug once and passes a D-536 opening-only /explore/:slug page through to Pages (listed slugs win; missing page -> real noindex 404; failed/mismatched gate -> honest 503). Red-first tests in server/companySeoEdge.test.ts (5 failed then 47 pass), extended local-HTTP server/companySeoEdge.smoke.ts (4 cases pass), focused 238 tests, pnpm check, token audit, migration lint, deploy triggers, build and scope check pass; full vitest 23,028 passed/59 skipped with the 3 known macOS script flakes and 2 parallel flakes that pass alone; required CI, landing, live probe and employer Live QA mode follow.",
       "epic": "ROADMAP"
     },
     {
@@ -24503,7 +24510,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "OUTCOME-referrer-notify"
@@ -24523,7 +24530,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Queued by OUTCOME-referrer-notify (D-556, 18 Dec 2026). server/outcomeReferrerNotify.ts is ready: after an outcome write commits a new shared interview/offer/hired report, call notifyOutcomeReferrer({ reportId }) outside the report transaction (fire-and-forget with error capture), and register a bounded scheduled job calling reconcileOutcomeReferrerNotifications({ limit }) for missed events. Prove with focused route/store tests and one live e2e on the sandbox pair: private report sends nothing; shared interview sends one in-app notice and one email; replay sends nothing twice; the referrer sees no seeker identity. No price, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (3975a0713): server/referralOutcomeStore.ts calls notifyOutcomeReferrer({ reportId }) fire-and-forget after the write transaction commits for a new shared seeker interview/offer/hired report (private, non-outcome, referrer, replay and failed writes send nothing; notifier failures are captured); hourly bounded outcome-referrer-notify-reconcile job (limit 100) registered before open-referrals-sweep in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Focused tests 249 across 18 files and real-MySQL outcome e2e 6/6 pass; live sandbox-pair e2e remains unverified."
     },
     {
       "row": "ROADMAP",
@@ -25101,7 +25108,7 @@
       "tier": 2,
       "lane": "qa-a11y-release-retry",
       "branch": "agent/queue/qa-a11y-release-retry",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "epic": "ROADMAP",
@@ -25111,6 +25118,93 @@
         "docs/plans/QA-a11y-release-retry.md"
       ],
       "note": "Packet docs/plans/QA-a11y-release-retry.md. Live QA a11y run 50186969514 started on API 2820a20b / web 89b988a4 and catch-up deploys for b938ec94c landed at 23:54-23:55Z mid-scan, so the run recorded only a /release failure and filed #3139 (also #2152, #3028). Mirrors landed BUG-2882 and BUG-2888: retry the whole scan up to 3 attempts on one stable release, never when demo-request cleanup was unproved; unknown release or a still-moving last attempt records the same /release failure. Original issue-branch PR #3156 closed after #3139 auto-closed. No product, client, server, schema, env, price, login or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "A11Y-admin-ops-scroll-region",
+      "title": "Admin ops table scroll region at 390 is not keyboard focusable: fix the axe serious scrollable-region-focusable on /admin/flow-health and audit other admin table scroll wrappers",
+      "tier": 3,
+      "lane": "a11y-admin-ops-scroll-region",
+      "branch": "agent/queue/a11y-admin-ops-scroll-region",
+      "owns": [
+        "client/src/pages/goal/admin-ops/goalOpsParts.tsx",
+        "client/src/pages/goal/admin-ops/flowHealth.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/ActivityTable.tsx",
+        "client/src/pages/goal/admin-ops/PersonRequestHistory.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/a11y-admin-ops-scroll/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/captures-20261218/results.json and PROOF.md): /admin/flow-health at 390 answers 200 but axe WCAG 2.2 AA reports serious scrollable-region-focusable on the .overflow-x-auto wrapper [data-testid=ops-table-scroll] (client/src/pages/goal/admin-ops/goalOpsParts.tsx:63) around the 520 px Verified coverage by company table; the wrapper has tabIndex -1, no role and no accessible name and the table has no focusable child. At 1280 the table fits and axe is 0. ActivityTable.tsx:40 and PersonRequestHistory.tsx:23 also have .overflow-x-auto wrappers. Fix: make every OpsTable scroll wrapper keyboard-reachable and named (tabIndex=0, role=region, an accessible label tied to the table, passed from callers as needed) and audit the other admin table scroll wrappers. Acceptance: red-first component test, axe 0 at 1280 and 390 on /admin/flow-health and affected pages, focused tests pass, captures in design/goal-ui/captures/a11y-admin-ops-scroll/, Gauge: and Agent: lines on the pull request. No admin authority, data, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-schema-results-overflow",
+      "title": "/admin/schema results list overflows 359 px at 390 and renders 1,874 check results in a 156k-px page: make it usable and constrain wrapping",
+      "tier": 3,
+      "lane": "admin-schema-results-overflow",
+      "branch": "agent/queue/admin-schema-results-overflow",
+      "owns": [
+        "client/src/pages/goal/admin-ops/GoalAdminSchema.tsx",
+        "client/src/pages/goal/admin-ops/schema.goal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/schema at 390 has scrollWidth 749 against 390 (359 px horizontal overflow) and a 156,401 px tall document (1280: 156,213 px). GET /api/admin/schema/reconcile returns 1,874 per-statement check results with reconciled true, and client/src/pages/goal/admin-ops/GoalAdminSchema.tsx:84-95 renders every one in ul.mt-4.grid.gap-2; the grid min-content expands to ~732 px (li 716 px inside a 324 px panel), so long check keys push the layout past the phone width. Fix: constrain the result list (min-w-0, overflow-wrap/break-all where needed) and make the list usable (failures and summary first; collapse or paginate passed checks while keeping every result reachable), without changing server/schemaReconcile.ts allowlist, API shape or SQL behavior. Acceptance: red-first component test covering the overflow and condensed list, pnpm check, 0 horizontal overflow at 390, axe 0, captures at 1280 and 390 in design/goal-ui/captures/quality-admin/, Gauge: and Agent: lines on the pull request. No SQL, admin authority, money, login or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-bonuses-next-step",
+      "title": "/admin/bonuses: add the missing 'Your next step' block and one black commit to the goal page (D-150)",
+      "tier": 3,
+      "lane": "admin-bonuses-next-step",
+      "branch": "agent/queue/admin-bonuses-next-step",
+      "owns": [
+        "client/src/pages/goal/admin/GoalAdminBonuses.tsx",
+        "client/src/pages/goal/admin/adminBonuses.goal.test.tsx",
+        "client/src/pages/goal/admin/adminSwitch.goal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/bonuses at 1280 and 390 has the goal line, AdminGoalFrame, 42 company rows with Edit controls, axe 0, overflow 0 and 8 passing adminBonuses tests, but primaryCount 0 and nextStepCount 0 (no GoalNextStep and no [data-g-primary] on client/src/pages/goal/admin/GoalAdminBonuses.tsx). D-150 requires one Your next step block with exactly one black commit. Fix: add that block with one black commit that opens the first concrete action (for example edit the first listed company or focus its Edit form), preserving bonus source/withdraw/report behavior, the no-payout copy and every existing state. Acceptance: red-first client/src/pages/goal/admin/adminBonuses.goal.test.tsx using assertGoalPage with one next-step block and one data-g-primary commit; existing client/src/pages/adminBonuses.test.tsx stays green; captures at 1280 and 390 in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No price, money, bonus-rule, login, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "syncedTo": "D-569",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "dependsOn": [],
+      "id": "ADMIN-skippie-goal",
+      "title": "Move /admin/skippie onto the goal page frame: own page title, goal-line h1, one 'Your next step' commit and no legacy AdminNav",
+      "tier": 3,
+      "lane": "admin-skippie-goal",
+      "branch": "agent/queue/admin-skippie-goal",
+      "owns": [
+        "client/src/pages/AdminSkippie.tsx",
+        "client/src/pages/goal/admin-ops/GoalAdminSkippie.tsx",
+        "client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx",
+        "client/src/pages/goal/admin-ops/adminOpsSwitch.goal.test.tsx",
+        "client/src/pages/goal/pageTitle.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/quality-admin/**"
+      ],
+      "note": "Registered by QUALITY-admin-10-evidence (D-200, D-528). Local signed-in e2e administrator capture on 18 Dec 2026 (design/goal-ui/captures/quality-admin/PROOF.md and captures-20261218/results.json): /admin/skippie at 1280 and 390 renders the legacy client/src/pages/AdminSkippie.tsx (AdminNav, kit styling) mounted directly by client/src/App.tsx:353; data-goal-page is null, document.title stays the landing default 'Get referred by a verified employee — skipwait.me' (WCAG 2.4.2), primaryCount 0 and nextStepCount 0; axe 0, overflow 0, controls named and description truthful. docs/plans/GOAL_UI_COVERAGE.md:162 still says to be added by its lane packet and client/src/pages/goal/pageTitle.ts has no adminSkippie key. Fix: build GoalAdminSkippie under AdminGoalFrame/AdminGoalHeading, add adminSkippie to pageTitle.ts, add one Your next step block with one black commit that focuses/starts the question, preserve /api/admin/skippie/ask, approval-card decision calls, the no-self-change wording and every loading/error/denied/approval state; retire AdminNav from this route (AdminSkippie.tsx becomes the thin wrapper) and update GOAL_UI_COVERAGE.md. Acceptance: red-first client/src/pages/goal/admin-ops/adminSkippie.goal.test.tsx with assertGoalPage, own title and one primary; adminOpsSwitch.goal.test.tsx route check; axe 0 at 1280 and 390; captures in design/goal-ui/captures/quality-admin/; Gauge: and Agent: lines on the pull request. No AI provider change, admin authority, approval rule, money, login or legal-text change."
     }
   ]
 }

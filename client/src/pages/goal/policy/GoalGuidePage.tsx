@@ -4,7 +4,7 @@
 // route's declared title so the head, the sitemap and the page agree.
 // Prerendered and fetch-free (GoalStaticFrame only).
 import { GoalStaticFrame } from "@/components/goal/GoalStaticFrame";
-import { relatedGuides, type Guide } from "@/content/guides";
+import { guideInlineSegments, relatedGuides, type Guide } from "@/content/guides";
 import { HI_GUIDES, HI_LABELS } from "@/content/guidesHi";
 import { ES_GUIDES, ES_LABELS } from "@/content/guidesEs";
 import { PT_BR_GUIDES, PT_BR_LABELS } from "@/content/guidesPtBr";
@@ -13,6 +13,13 @@ import { publicRoute, type PublicRoute } from "@shared/publicRoutes";
 import { GoalBreadcrumbs } from "./GoalPolicyPage";
 
 const EN_LABELS = { faqHeading: "Questions people ask", relatedHeading: "Related reading", relatedLabel: "Other guides" } as const;
+
+/** Renders guide prose with its named page links as real anchors (GUIDES-inline-page-links). */
+function GuideInlineText({ text }: { text: string }) {
+  return <>{guideInlineSegments(text).map((segment, index) => segment.kind === "link"
+    ? <a key={index} href={segment.href} className="text-g-ink underline decoration-g-control-edge underline-offset-4 hover:decoration-g-ink">{segment.text}</a>
+    : <span key={index}>{segment.text}</span>)}</>;
+}
 
 type Locale = "en" | "hi" | "es" | "pt-BR";
 
@@ -59,8 +66,8 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
           <section key={section.heading} className="mt-8 border-t border-g-hairline pt-6">
             <h2 className="text-g-heading text-g-ink">{section.heading}</h2>
             <div className="mt-3 space-y-3 text-g-body text-g-ink-2">
-              {section.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}
-              {section.points ? <ul className="list-disc space-y-2 pl-5">{section.points.map(point => <li key={point}>{point}</li>)}</ul> : null}
+              {section.paragraphs.map(paragraph => <p key={paragraph}><GuideInlineText text={paragraph} /></p>)}
+              {section.points ? <ul className="list-disc space-y-2 pl-5">{section.points.map(point => <li key={point}><GuideInlineText text={point} /></li>)}</ul> : null}
             </div>
           </section>
         ))}
@@ -70,7 +77,7 @@ export function GoalGuidePage({ guide, route }: { guide: Guide; route: PublicRou
             {guide.faq.map(entry => (
               <div key={entry.question}>
                 <dt className="text-g-label text-g-ink">{entry.question}</dt>
-                <dd className="mt-1 text-g-body text-g-ink-2">{entry.answer}</dd>
+                <dd className="mt-1 text-g-body text-g-ink-2"><GuideInlineText text={entry.answer} /></dd>
               </div>
             ))}
           </dl>
