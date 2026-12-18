@@ -471,6 +471,17 @@ describe("the guides are pages, not link stubs", () => {
     }
   });
 
+  it("prerenders every guide prose link as a real anchor and keeps FAQ JSON-LD plain (GUIDES-inline-page-links)", () => {
+    for (const guide of GUIDES) {
+      const html = readFileSync(path.join(dist, fileFor(guide.route)), "utf8");
+      const prose = [guide.intro, ...guide.sections.flatMap(section => [...section.paragraphs, ...(section.points ?? [])]), ...guide.faq.map(entry => entry.answer)].join("\n");
+      const hrefs = [...prose.matchAll(/\[[^\]\n]+\]\((\/[a-z0-9-]+(?:\/[a-z0-9-]+)*)\)/g)].map(match => match[1]);
+      for (const href of hrefs) expect(html, `${guide.route} has no anchor for ${href}`).toContain(`<a href="${href}"`);
+      expect(html, `${guide.route} still prints a bare path`).not.toMatch(/>[^<]*\s\/[a-z0-9-]+\s[^<]*</);
+      expect(html, `${guide.route} FAQ JSON-LD carries markdown`).not.toMatch(/\]\(\/[a-z0-9-]+/);
+    }
+  });
+
   it("prerenders the employer-rules section on /how-employees-refer-candidates (D-323)", () => {
     const html = readFileSync(path.join(dist, "how-employees-refer-candidates.html"), "utf8");
     expect(html).toMatch(/Does this fit my employer(&#x27;|&#39;|')s referral rules\?/);

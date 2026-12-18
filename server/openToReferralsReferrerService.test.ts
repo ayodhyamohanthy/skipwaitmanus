@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { OPEN_REFERRAL_POLICY_VERSION, openReferralWeekStart } from "../shared/openToReferrals";
 import { createOpenReferralCursorCodec } from "./openToReferralsCursor";
 import {
-  createOpenToReferralsReferrerService, OPEN_REFERRAL_CARD_GRANT_LIFETIME_MS,
+  createOpenToReferralsReferrerService, OPEN_REFERRAL_CARD_GRANT_LIFETIME_MS, openReferralsViewerAvailable,
   type OpenReferralReferrerService, type OpenReferralReferrerServiceOptions,
 } from "./openToReferralsReferrerService";
 import type {
@@ -623,5 +623,31 @@ describe("OPEN referrer interest: role-tied, capped, replayable and rollback-saf
     expect(pair.state).toBe("pair_exists");
     expect(pairHarness.h.state.counters).toEqual([]);
     expect(pairHarness.h.state.interests).toHaveLength(1);
+  });
+});
+
+// BUG-3154: the home asks this before it mounts (or requests) the card list for a verified referrer.
+describe("openReferralsViewerAvailable (BUG-3154)", () => {
+  const lookup = (slug: string | null) => async () => slug;
+  const base = { enabled: () => true, operatorDomains: () => ["skipwait.me"], pilotCompanies: () => [] as readonly string[] };
+
+  it("admits only a verified domain owned by a listed company", async () => {
+    expect(await openReferralsViewerAvailable("acme.test", { ...base, listedCompanySlugForDomain: lookup("acme") })).toBe(true);
+    expect(await openReferralsViewerAvailable("acme.test", { ...base, listedCompanySlugForDomain: lookup(null) })).toBe(false);
+  });
+
+  it("refuses the switch off, a blank domain, the sandbox domain, operator domains and companies outside the pilot", async () => {
+    expect(await openReferralsViewerAvailable("acme.test", { ...base, enabled: () => false, listedCompanySlugForDomain: lookup("acme") })).toBe(false);
+    expect(await openReferralsViewerAvailable("  ", { ...base, listedCompanySlugForDomain: lookup("acme") })).toBe(false);
+    expect(await openReferralsViewerAvailable("reviewer.skipwait.me", { ...base, operatorDomains: () => [], listedCompanySlugForDomain: lookup("reviewer") })).toBe(false);
+    expect(await openReferralsViewerAvailable("skipwait.me", { ...base, listedCompanySlugForDomain: lookup("skipwait") })).toBe(false);
+    expect(await openReferralsViewerAvailable("acme.test", { ...base, pilotCompanies: () => ["other"], listedCompanySlugForDomain: lookup("acme") })).toBe(false);
+    expect(await openReferralsViewerAvailable("acme.test", { ...base, pilotCompanies: () => ["acme"], listedCompanySlugForDomain: lookup("acme") })).toBe(true);
+  });
+
+  it("fails closed when the directory read throws", async () => {
+    expect(await openReferralsViewerAvailable("acme.test", {
+      ...base, listedCompanySlugForDomain: async () => { throw new Error("db down"); },
+    })).toBe(false);
   });
 });
