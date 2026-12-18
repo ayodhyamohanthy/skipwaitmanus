@@ -11,7 +11,7 @@ import {
   sessionRevocations, tokenBalances, tokenTransactions, users, verifiedLoginAliases,
 } from "../drizzle/schema";
 import {
-  cleanupContinuitySource, parsePasswordLink, passwordLinkDoubles, seedContinuitySource, unusedGoogleDoubles,
+  cleanupContinuitySource, googleLinkDoubles, parsePasswordLink, passwordLinkDoubles, seedContinuitySource,
   useLocalContinuityDatabase,
 } from "./fixtures/referrerContinuity";
 
@@ -39,7 +39,7 @@ test("personal password link keeps one canonical owner, wallet and result across
     const sent: { to: string; subject: string; text: string }[] = [];
     const service = createReferrerPersonalLoginService({
       enabled: () => true, now: () => now, emailStanding: async () => "unknown", password: password.client,
-      google: unusedGoogleDoubles, origin: () => "https://skipwait.me",
+      google: googleLinkDoubles(seeded.workosSubject, seeded.personalEmail), origin: () => "https://skipwait.me",
       sendEmail: async input => { sent.push({ to: input.to, subject: input.subject, text: input.text }); return { sent: true, reason: "sent" }; },
     });
     const walletBefore = (await db.select().from(tokenBalances).where(eq(tokenBalances.userId, seeded.userId)))[0];
@@ -119,7 +119,7 @@ test("wrong proof, revoked session and the closed switch refuse without changing
     const sent: { to: string; subject: string; text: string }[] = [];
     const service = createReferrerPersonalLoginService({
       enabled: () => true, now: () => now, emailStanding: async () => "unknown", password: password.client,
-      google: unusedGoogleDoubles, origin: () => "https://skipwait.me",
+      google: googleLinkDoubles(seeded.workosSubject, seeded.personalEmail), origin: () => "https://skipwait.me",
       sendEmail: async input => { sent.push({ to: input.to, subject: input.subject, text: input.text }); return { sent: true, reason: "sent" }; },
     });
     const before = {
@@ -152,11 +152,65 @@ test("wrong proof, revoked session and the closed switch refuse without changing
 
     const off = createReferrerPersonalLoginService({
       enabled: () => false, now: () => now, emailStanding: async () => "unknown", password: password.client,
-      google: unusedGoogleDoubles, origin: () => "https://skipwait.me",
+      google: googleLinkDoubles(seeded.workosSubject, seeded.personalEmail), origin: () => "https://skipwait.me",
       sendEmail: async () => { throw new Error("A closed switch must not send mail"); },
     });
     await expect(off.startPersonalLoginLink(source, { operationId: randomUUID(), method: "password", email: seeded.personalEmail }))
       .rejects.toMatchObject({ code: "not_available" });
+  } finally {
+    await cleanupContinuitySource(db, seeded);
+  }
+});
+
+test("Google link proves the exact callback state and attaches a second method; missing source and wrong state refuse", async () => {
+  const dbModule = await import("../server/db");
+  const { createContinuitySourceResolver } = await import("../server/referrerContinuitySource");
+  const { createReferrerPersonalLoginService } = await import("../server/referrerPersonalLogin");
+  const db = await dbModule.getDb();
+  if (!db) throw new Error("Local e2e MySQL is unavailable");
+
+  const now = new Date();
+  const seeded = await seedContinuitySource(db, now);
+  try {
+    const resolver = createContinuitySourceResolver({ resolveIdentity: async () => seeded.identity, now: () => now });
+    const source = await resolver.resolveSource(fakeRequest);
+    if (!source) throw new Error("Expected an active continuity source");
+    const password = passwordLinkDoubles(seeded.workosSubject, seeded.personalEmail);
+    const google = googleLinkDoubles(seeded.workosSubject, seeded.personalEmail);
+    const sent: { to: string; subject: string; text: string }[] = [];
+    const service = createReferrerPersonalLoginService({
+      enabled: () => true, now: () => now, emailStanding: async () => "unknown", password: password.client,
+      google, origin: () => "https://skipwait.me",
+      sendEmail: async input => { sent.push({ to: input.to, subject: input.subject, text: input.text }); return { sent: true, reason: "sent" }; },
+    });
+
+    const started = await service.startPersonalLoginLink(source, { operationId: randomUUID(), method: "google", email: seeded.personalEmail });
+    expect(started.response).toMatchObject({ state: "pending" });
+    const state = new URL(started.authorizationUrl ?? "https://invalid.test").searchParams.get("state") ?? "";
+    expect(state.length).toBeGreaterThan(20);
+    expect(sent).toHaveLength(0);
+
+    await expect(service.completeGoogleLinkProof(null, { state, code: "qa-google-code" }))
+      .rejects.toMatchObject({ code: "reauth_required" });
+    await expect(service.completeGoogleLinkProof(source, { state: state.slice(0, -2) + "xx", code: "qa-google-code" }))
+      .rejects.toMatchObject({ code: "proof_invalid" });
+    expect(google.calls.authenticate).toBe(0);
+
+    const proven = await service.completeGoogleLinkProof(source, { state, code: "qa-google-code" });
+    expect(proven).toMatchObject({ state: "proven" });
+    expect(google.calls.authenticate).toBe(1);
+    const attached = await service.attachPersonalLogin(source, { intentId: proven.intentId });
+    expect(attached).toMatchObject({ state: "committed", result: { kind: "personal_linked", state: { personalLogin: "linked" } } });
+    const alias = (await db.select().from(verifiedLoginAliases).where(eq(verifiedLoginAliases.canonicalUserId, seeded.userId)))
+      .find(row => row.provider === "workos" && row.subject === seeded.workosSubject);
+    if (!alias) throw new Error("Expected the Google-linked alias");
+    const login = await dbModule.resolveLoginIdentity({
+      provider: "workos", subject: seeded.workosSubject, openId: alias.openId, email: seeded.personalEmail,
+      emailVerified: true, name: null, loginMethod: "workos",
+    });
+    expect({ id: login.id, personId: login.canonicalPersonId }).toEqual({ id: seeded.userId, personId: seeded.personId });
+    const replay = await service.attachPersonalLogin(source, { intentId: proven.intentId });
+    expect(replay).toEqual(attached);
   } finally {
     await cleanupContinuitySource(db, seeded);
   }

@@ -134,14 +134,33 @@ export function passwordLinkDoubles(subject: string, email: string): PasswordLin
   };
 }
 
-export const unusedGoogleDoubles: { readonly client: LinkGoogleClient; readonly clientId: string; readonly redirectUri: string } = {
-  clientId: "continuity-qa-client",
-  redirectUri: "https://skipwait.me/api/auth/workos/callback",
-  client: {
-    getAuthorizationUrl: () => "https://api.workos.test/user_management/authorize?state=unused",
-    authenticateWithCode: async () => { throw new Error("Google link is not exercised by this QA slice"); },
-  },
+export type GoogleLinkDoubles = {
+  readonly client: LinkGoogleClient;
+  readonly clientId: string;
+  readonly redirectUri: string;
+  readonly calls: { authorize: number; authenticate: number; lastCode: string | null };
 };
+
+/** Simulated WorkOS Google client: no network; the authorization URL carries the service's state. */
+export function googleLinkDoubles(subject: string, email: string): GoogleLinkDoubles {
+  const calls = { authorize: 0, authenticate: 0, lastCode: null as string | null };
+  return {
+    clientId: "continuity-qa-client",
+    redirectUri: "https://skipwait.me/api/auth/workos/callback",
+    calls,
+    client: {
+      getAuthorizationUrl: options => {
+        calls.authorize += 1;
+        return `https://api.workos.test/user_management/authorize?state=${encodeURIComponent(options.state)}`;
+      },
+      authenticateWithCode: async options => {
+        calls.authenticate += 1;
+        calls.lastCode = options.code;
+        return { user: { id: subject, email, emailVerified: true }, authenticationMethod: "GoogleOAuth", accessToken: "qa-simulated-access", refreshToken: "qa-simulated-refresh" };
+      },
+    },
+  };
+}
 
 /** Reads the one-use reset link the service mailed; the fragment carries the intent and reset token. */
 export function parsePasswordLink(mailText: string): { intentId: string; resetToken: string; purpose: string | null } {
