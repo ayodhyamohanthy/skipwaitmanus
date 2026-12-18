@@ -1285,6 +1285,28 @@
       "epic": "JOBS-engine"
     },
     {
+      "id": "PERF-jobs-results-latency",
+      "title": "Live /jobs search and job detail APIs take 4-7 seconds: measure the query plans and bring /api/jobs/results p95 under 1 s and /api/jobs/:id under 500 ms",
+      "row": "ROADMAP",
+      "packet": "docs/plans/PERF-jobs-results-latency.md",
+      "tier": 2,
+      "lane": "perf-jobs-results-latency",
+      "branch": "agent/queue/perf-jobs-results-latency",
+      "status": "todo",
+      "syncedTo": "D-589",
+      "dependsOn": [],
+      "owns": [
+        "server/jobExplorerStore.ts",
+        "server/jobExplorerStore.test.ts",
+        "server/jobExplorerRoutes.ts",
+        "server/jobExplorerRoutes.test.ts",
+        "docs/plans/PERF-jobs-results-latency.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "Registered 18 Dec 2026 by the CEO review (D-589, D-200, D-503). Live API 443e9dbf5: GET /api/jobs/results?q=engineer 18.9 s first then 3.8-5.0 s repeated; q=designer&location=Remote 3.8-7.9 s; q=frontend developer&location=Bengaluru 2.8-4.8 s; GET /api/jobs/404175 2.7-9.5 s (5.5-7.6 s repeated); Playwright /jobs?job=404175 showed the description at 6.2 s (1280) and 6.9 s (390). JOBS-search-scale set the 400 ms facet p95 target on a synthetic 1M-row catalog; the live catalog is ~10x slower. Measure EXPLAIN and timings per facet aggregate, presentCompanyIds, page query and job endpoint; fix the slow paths without changing results, filters, counts, sort, copy, routes or response schema; target /api/jobs/results p95 <= 1 s and /api/jobs/:id p95 <= 500 ms, local slow-4G 390/1280 detail-panel check, exact-head CI and live readback. No new dependency, paid service, price, money, login, identity, privacy or legal change.",
+      "epic": "ROADMAP"
+    },
+    {
       "row": "ROADMAP",
       "packet": "docs/plans/FIRSTVISIT-fixes.md",
       "syncedTo": "D-503",
@@ -25849,7 +25871,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/JOBS-1930-location-labels.md",
       "syncedTo": "D-583",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
