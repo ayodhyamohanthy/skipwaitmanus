@@ -10,7 +10,7 @@ import { DeleteObjectCommand, HeadObjectCommand, S3Client } from "@aws-sdk/clien
 import { WorkOS } from "@workos-inc/node";
 import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
-  accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
+  accountPreferences, askDrafts, assistantConnections, assistantTokens, atsEmployerConnections, atsEmployerSubmissions, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
   preAcceptQuestionOutbox, preAcceptQuestions, referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts, referralProofLinks, wallReferrerLinks,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
@@ -405,11 +405,27 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           })() : []),
           // D-179/D-475: proof receipts are bound to the erased person's referral requests; remove them
           // with the profile data. No ledger, transition or request row is touched.
+          // ATS-EMPLOYER-store (D-179/D-553): submission receipts and their consent records follow the request.
           ...(await (async () => {
             const ownedRequests = await tx.select({ id: referralRequests.id }).from(referralRequests)
               .where(or(inArray(referralRequests.jobSeekerId, owned), inArray(referralRequests.referrerId, owned)));
             const requestIds = ownedRequests.map((row: { id: number }) => row.id).filter((id: number) => Number.isInteger(id) && id > 0);
-            return requestIds.length ? [await tx.delete(atsReferralProofs).where(inArray(atsReferralProofs.referralRequestId, requestIds))] : [];
+            if (!requestIds.length) return [];
+            return [
+              await tx.delete(atsReferralProofs).where(inArray(atsReferralProofs.referralRequestId, requestIds)),
+              await tx.delete(atsEmployerSubmissions).where(inArray(atsEmployerSubmissions.referralRequestId, requestIds)),
+            ];
+          })()),
+          // ATS-EMPLOYER-store (D-179/D-553): a connection the erased person created carries their
+          // consent record and sealed credential; remove its submissions first, then the connection.
+          ...(await (async () => {
+            const ownedConnections = await tx.select({ id: atsEmployerConnections.id }).from(atsEmployerConnections)
+              .where(inArray(atsEmployerConnections.connectedByUserId, owned));
+            const connectionIds = ownedConnections.map((row: { id: number }) => row.id).filter((id: number) => Number.isInteger(id) && id > 0);
+            const results = [];
+            if (connectionIds.length) results.push(await tx.delete(atsEmployerSubmissions).where(inArray(atsEmployerSubmissions.connectionId, connectionIds)));
+            results.push(await tx.delete(atsEmployerConnections).where(inArray(atsEmployerConnections.connectedByUserId, owned)));
+            return results;
           })()),
           // D-472: feedback without a screenshot upload has no provider cleanup; delete it now.
           // Owned feedback with an upload is removed in forgetStoredDocuments after §7 settlement.
