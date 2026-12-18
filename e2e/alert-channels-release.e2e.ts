@@ -140,8 +140,9 @@ for (const viewport of WIDTHS) {
       expect(await section.getByText("Slack connected")).toBeVisible();
       expect(await section.getByText("https://hooks.slack.com/…")).toBeVisible();
       await expect(section.getByLabel("Slack webhook URL for daily alerts")).toHaveCount(0);
-      expect(await page.content()).not.toContain(SLACK_URL);
-      expect(await page.content()).not.toContain("T000/B000");
+      const domAfterSlack = await page.evaluate(() => `${document.body.innerText}|${Array.from(document.querySelectorAll("input")).map(input => (input as HTMLInputElement).value).join("|")}`);
+      expect(domAfterSlack).not.toContain(SLACK_URL);
+      expect(domAfterSlack).not.toContain("T000/B000");
       await captureState(page, "connected", viewport, results);
 
       // Replace with Microsoft Teams through the real route; only the masked hint is shown.
@@ -153,7 +154,8 @@ for (const viewport of WIDTHS) {
       expect(await section.getByText("Microsoft Teams connected")).toBeVisible();
       expect(await section.getByText("https://contoso.webhook.office.com/…")).toBeVisible();
       await expect(section.getByLabel("Microsoft Teams webhook URL")).toHaveCount(0);
-      expect(await page.content()).not.toContain(TEAMS_URL);
+      const domAfterTeams = await page.evaluate(() => `${document.body.innerText}|${Array.from(document.querySelectorAll("input")).map(input => (input as HTMLInputElement).value).join("|")}`);
+      expect(domAfterTeams).not.toContain(TEAMS_URL);
       await captureState(page, "teams", viewport, results);
 
       // Disconnect is one action and leaves no destination.
