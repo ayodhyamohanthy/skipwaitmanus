@@ -313,12 +313,10 @@ export default function GoalWall() {
           <ul aria-label="Referrals offered" className="grid grid-cols-[minmax(0,1fr)] gap-1">
             {items.map(item => item.kind === "partner"
               ? <PartnerRow key={`partner-${item.module.id}-${item.module.headline}`} module={item.module} />
-              : <div key={item.opportunity.id} id={`opening-${item.opportunity.id}`} className="min-w-0">
-                  <GoalListRow density="ask" selected={item.opportunity.id === selected.id} onSelect={() => setSelectedId(item.opportunity.id)}
-                    title={item.opportunity.roleTitle}
-                    meta={`${placementLabel(item.opportunity)} · ${companyNameOf(item.opportunity.companyDomain) ?? item.opportunity.companyDomain}${item.opportunity.rules?.length ? ` · ${postRulesCountLabel(item.opportunity.rules.length)}` : ""}`}
-                    footer={[item.opportunity.location, whenLabel(item.opportunity)].filter(Boolean).join(" · ")} />
-                </div>)}
+              : <GoalListRow key={`opening-${item.opportunity.id}`} id={`opening-${item.opportunity.id}`} density="ask" selected={item.opportunity.id === selected.id} onSelect={() => setSelectedId(item.opportunity.id)}
+                  title={item.opportunity.roleTitle}
+                  meta={`${placementLabel(item.opportunity)} · ${companyNameOf(item.opportunity.companyDomain) ?? item.opportunity.companyDomain}${item.opportunity.rules?.length ? ` · ${postRulesCountLabel(item.opportunity.rules.length)}` : ""}`}
+                  footer={[item.opportunity.location, whenLabel(item.opportunity)].filter(Boolean).join(" · ")} />)}
           </ul>
         </div>
       </div>
