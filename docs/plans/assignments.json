@@ -26882,6 +26882,30 @@
         "AGENTS.md"
       ],
       "note": "D-619 CEO review (D-481, D-136, D-143, D-201, D-540): /admin/skippie is built and mounted but SKIPPIE_ADMIN_ENABLED is unset, so POST /api/admin/skippie/ask and card decisions answer 404 and no row finishes it. Prove on the D-393 sandbox as admin at 1280/390: read-only tools return real data (Sentry issues, money-check findings, deploy/health, job runs, parked payments); no tool outside the read list; text in tool output cannot trigger a tool; the daily cap is enforced; names and emails are hidden by default; an audit row per question and answer; low-risk card decisions are one-use, expire, refuse a non-admin and write an audit row; no money card or purchase (SKIPPIE_PURCHASE_ENABLED stays off). 1280/390 captures and exact required CI. Flip only SKIPPIE_ADMIN_ENABLED=true in wrangler.jsonc vars (worker forward unchanged; .env.example stays blank), verify live and record the 24 h Sentry watch (D-497). Rollback: false or removed. No date gate, money, price, legal, login or dependency change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/AGENT-ACT-withdraw.md",
+      "syncedTo": "D-620",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "AGENT-ACT-withdraw",
+      "title": "An agent acting for a seeker cannot withdraw their referral request: the grant API answers 404 for withdraw while it can send (D-443)",
+      "lane": "agent-act-withdraw",
+      "branch": "agent/queue/agent-act-withdraw",
+      "owns": [
+        "shared/seekerAgents.ts",
+        "server/seekerAgentRoutes.ts",
+        "server/seekerAgentDeps.ts",
+        "server/seekerAgentRequests.test.ts",
+        "client/public/llms.txt",
+        "scripts/llmsTxt.test.ts",
+        "docs/plans/AGENT-ACT-withdraw.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-620 CEO review (D-434/D-443): live POST /api/agent/v1/requests/1/withdraw answers 404 Not found while GET /api/agent/v1/requests answers 401 This agent key is not valid; AGENT_SCOPES is lookup, draft and send; MCP_TOOLS has no withdraw tool; the person's own route is POST /api/company-referrals/:requestId/withdraw calling withdrawCompanyReferralRequest (server/db.ts:3748). Add POST /api/agent/v1/requests/:requestId/withdraw behind the existing switch and agentGuard, requiring the existing send scope (no new scope, column, migration or consent change) and calling the same withdrawCompanyReferralRequest(grant.userId, requestId) through a new withdrawRequest dep wired in server/seekerAgentDeps.ts. Answers 200 { requestId, status: withdrawn } on success and idempotent retry, 404 for another account's request, 409 with the store's own message and currentState when claimed or closed, 503 when unavailable, with one agent.withdraw audit event carrying only the request id (no MCP tool). Red-first server/seekerAgentRequests.test.ts; client/public/llms.txt lists the route and line 51 becomes truthful, pinned in scripts/llmsTxt.test.ts; live 401 readback and a signed-in sandbox withdraw with one refund before done. No schema, migration, switch, environment key, dependency, price, money, refund, login, identity, privacy or legal-text change."
     }
   ]
 }
