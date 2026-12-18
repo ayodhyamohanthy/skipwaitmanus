@@ -1,7 +1,7 @@
 # ATS-employer-submit: a SkipWait referral lands in the employer's own applicant-tracking system
 
-Status: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d880 — 2026-12-18 — branch
-`agent/queue/ats-employer-submit`
+Status: done — 7b1348e4e — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d880 — 2026-12-18 — branch
+`agent/queue/ats-employer-submit` — design only, no code, live ATS call, outreach or spend; required CI and the live check remain pending.
 
 Design packet for row `ATS-employer-submit`, registered by D-553 (3b) and grounded in D-179 ("We should connect to
 every ats to technically validate whether referral is done", owner, Oct 24 2026). **Design and spike only:** no code,
