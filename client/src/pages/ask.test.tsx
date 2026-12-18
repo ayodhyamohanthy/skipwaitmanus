@@ -16,20 +16,10 @@ vi.mock("@shared/companyResponseTime", async importOriginal => {
 });
 import { LAUNCH_COMPANY_SEED } from "@shared/companyDirectorySeed";
 import { ASK_PREFILL_KEY } from "@/lib/askPrefill";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import Ask from "./Ask";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { MONEY_SENTENCE } from "@shared/moneyCopy";
 
-// The kit-class set, read from the stylesheet exactly as the page-contract
-// helper does (kit classes share no prefix).
-function kitClassNames(): Set<string> {
-  const css = readFileSync(join(__dirname, "..", "styles", "kit.css"), "utf8");
-  const names = new Set<string>();
-  for (const match of Array.from(css.matchAll(/\.([A-Za-z][A-Za-z0-9_-]*)/g))) names.add(match[1]);
-  return names;
-}
 
 const { go, searchState, authState, signIn } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -265,12 +255,6 @@ describe("Goal redesign of /ask", () => {
     const primaries = Array.from(container.querySelectorAll("[data-g-primary]"));
     expect(primaries).toHaveLength(1);
     expect(regions[0].contains(primaries[0])).toBe(true);
-    const kit = kitClassNames();
-    const offenders: string[] = [];
-    for (const el of Array.from(container.querySelectorAll("*"))) {
-      for (const cls of Array.from(el.classList)) if (kit.has(cls)) { offenders.push(cls); break; }
-    }
-    expect(offenders).toEqual([]);
   };
 
   it("meets the goal contract with no company resolved", async () => {

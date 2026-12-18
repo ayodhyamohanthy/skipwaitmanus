@@ -12,13 +12,10 @@ import Onboarding from "./Onboarding";
 import { saveReferralDraft, clearReferralDraft, readReferralDraft } from "@/lib/pwaContinuity";
 import { TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
 
-const { authState, flags, go } = vi.hoisted(() => ({
+const { authState, go } = vi.hoisted(() => ({
   authState: { isSignedIn: true },
-  flags: { start: true, asked: [] as string[] },
   go: vi.fn(),
 }));
-
-vi.mock("@/lib/goalSurfaces", () => ({ goalSurfaceOn: (id: string) => { flags.asked.push(id); return flags.start; } }));
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: authState.isSignedIn, getToken: vi.fn().mockResolvedValue("t"), openSignIn: vi.fn() }),
   useUser: () => ({ user: { id: "u1" } }),
@@ -46,7 +43,7 @@ function typeUrl(value: string) {
 }
 
 beforeEach(() => {
-  authState.isSignedIn = true; flags.start = true; flags.asked = []; go.mockClear();
+  authState.isSignedIn = true; go.mockClear();
   window.history.replaceState({}, "", "/start");
   clearReferralDraft();
   localStorage.removeItem("bridge-target-url");
@@ -164,11 +161,9 @@ describe("goal start", () => {
     expect(go).toHaveBeenCalledWith("/request?fast=FAST123");
   });
 
-  it("renders the released goal page without consulting the legacy surface switch", async () => {
-    flags.start = false;
+  it("renders the released goal page without any surface switch", async () => {
     stubFetch(() => ({}));
     render(<Onboarding />);
     expect(await screen.findByTestId("goal-start")).toBeTruthy();
-    expect(flags.asked).toEqual([]);
   });
 });
