@@ -21,18 +21,17 @@ afterEach(() => {
 });
 
 describe("global landing hero", () => {
-  it("shows both actions on the mounted page: one black Request a referral commit and the work-email referrer link", () => {
+  it("shows both actions on the mounted page: one primary search action and the work-email referrer link", () => {
     const { container } = render(<GoalLandingV9 />);
     const primaries = container.querySelectorAll('[data-g-primary="true"]');
     expect(primaries).toHaveLength(1);
-    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
+    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
     const link = container.querySelector('[data-testid="landing-referrer-link"]');
     // REFER-door (D-511): "Give a referral" now meets the policy question and the five
     // employer-rules points before the work email; /refer keeps the sign-in itself unchanged.
     expect(link?.getAttribute("href")).toBe(REFER_DOOR_ROUTE);
     expect(link?.textContent).toContain(GLOBAL_LANDING.referrerLink);
-    // LANDING-link-first (D-508 (1)): the bar opens on Job link, a real GET to the request form.
-    expect(container.querySelector("form[action='/ask'][method='get'] input[name='jobUrl']")).not.toBeNull();
+    expect(container.querySelector("form[action='/explore'][method='get'] input[name='q']")).not.toBeNull();
   });
 
   it("serves the same referrer destination, globe and trust block in the initial HTML", () => {

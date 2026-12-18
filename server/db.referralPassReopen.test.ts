@@ -21,7 +21,7 @@ import {
   referralTransitionEvents,
   referrerReviewEmailLinks,
 } from "../drizzle/schema";
-import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest } from "./db";
+import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest, listNotifications } from "./db";
 import { referralDisplayTitle } from "./referralTitle";
 
 /*
@@ -519,4 +519,40 @@ describe("pickup permanently spends the ask credit", () => {
       expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);
     });
   }
+});
+
+describe("a withdrawn request resolves the referrer's alerts (FIRSTVISIT-inbox-alerts)", () => {
+  beforeEach(() => {
+    ask().referrerId = null;
+    ask().debitTransactionId = null;
+    ask().waitingForCoverage = false;
+    rows.referralDocumentAccessGrants = [];
+    rows.referralAvailabilitySlots = [];
+    rows.referrerReviewEmailLinks = [];
+    rows.notifications = [
+      { id: 1, userId: 9, category: "referral", kind: "ask_new", refId: 501, title: "A private referral request is available", body: "Review it", readAt: null, createdAt: NOW, eventKey: "n1" },
+      { id: 2, userId: 9, category: "referral", kind: "ask_new", refId: 501, title: "Already read", body: "Read", readAt: new Date("2026-10-15T11:00:00.000Z"), createdAt: NOW, eventKey: "n2" },
+      { id: 3, userId: 9, category: "referral", kind: "ask_new", refId: 502, title: "Another request", body: "Still open", readAt: null, createdAt: NOW, eventKey: "n3" },
+      { id: 4, userId: 7, category: "status", kind: "ask_update", refId: 501, title: "Seeker notice", body: "Yours", readAt: null, createdAt: NOW, eventKey: "n4" },
+    ];
+    sequence.notifications = 10;
+  });
+
+  it("marks the referrer's alerts for the withdrawn request read, leaving other requests and the seeker's own alert alone", async () => {
+    await withdrawCompanyReferralRequest(7, 501);
+    expect(ask().status).toBe("withdrawn");
+    expect(rows.notifications.find(row => row.id === 1)?.readAt).toBeInstanceOf(Date);
+    expect(rows.notifications.find(row => row.id === 2)?.readAt).toEqual(new Date("2026-10-15T11:00:00.000Z"));
+    expect(rows.notifications.find(row => row.id === 3)?.readAt).toBeNull();
+    expect(rows.notifications.find(row => row.id === 4)?.readAt).toBeNull();
+  });
+
+  it("marks a referrer's alert as a withdrawn-request state for the reader, never the seeker's own notice", async () => {
+    ask().status = "withdrawn";
+    const referrerAlerts = await listNotifications(9);
+    expect(referrerAlerts.find(row => row.id === 1)).toMatchObject({ requestWithdrawn: true });
+    expect(referrerAlerts.find(row => row.id === 3)).toMatchObject({ requestWithdrawn: false });
+    const seekerAlerts = await listNotifications(7);
+    expect(seekerAlerts.find(row => row.id === 4)).toMatchObject({ requestWithdrawn: false });
+  });
 });

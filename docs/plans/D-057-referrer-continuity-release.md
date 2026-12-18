@@ -36,7 +36,7 @@ Every listed prerequisite has an inspected run/capture/provider result; no other
 
 ## Pre-activation evidence checklist
 
-Read-only published-evidence audit re-inspected December 19, 2026: main snapshot `17bb8ddf0`. This is **not release proof**. Planning PR #1812 merged; registration does not establish implementation or acceptance.
+Read-only published-evidence audit re-inspected December 19, 2026: main snapshot `17bb8ddf0`, re-checked at `b1cb1983b` (switch still `false`, QA proof still the partial 3/3 slice, `design/goal-ui/captures/d057-continuity/release/**` still absent). This is **not release proof**. Planning PR #1812 merged; registration does not establish implementation or acceptance.
 
 | Required evidence | Inspected artifact | State |
 |---|---|---|
@@ -53,10 +53,58 @@ Read-only published-evidence audit re-inspected December 19, 2026: main snapshot
 
 Implementation/dependency owners supply their own outputs; this release branch must not edit dependency implementations or set them done. Reinspect their exact published outputs and all existing prerequisites before activation. Future activation is limited to `REFERRER_CONTINUITY_ENABLED` only after all prerequisites pass; `REFERRER_EMPLOYMENT_CHANGE_ENABLED` stays untouched. No activation is authorized by this audit.
 
-**Switch-flip blocker (December 19, 2026):** flipping `REFERRER_CONTINUITY_ENABLED` to `true` on this branch would fail two existing tests outside this row's `owns`: `server/referrerEmploymentAccess.test.ts:98` and `server/referrerEmploymentCallers.test.ts:188` each assert `expect(REFERRER_CONTINUITY_ENABLED).toBe(false)`. The packet says not to rewrite tests into literal switch pins, and this row owns only `shared/referrerContinuity.ts` (switch only), so the flip cannot pass required CI until those tests stop pinning the literal value (their owning rows are `D-057-referrer-continuity.employment-access.guard` and `.employment-access.callers`, both `todo` in `docs/plans/assignments.json`).
+**Switch-flip blocker (updated with D-618, December 19, 2026):** the scope block is cleared — D-618 widens this row's owns with `server/referrerEmploymentAccess.test.ts` and `server/referrerEmploymentCallers.test.ts` so the release PR may update only the `REFERRER_CONTINUITY_ENABLED` pin in each file (assert true and its wording), keeping `REFERRER_EMPLOYMENT_CHANGE_ENABLED` false and every other assertion (see the Unblock ruling below). The flip is still held by the evidence gates in the table above: every cell marked Partial or Missing must be an inspected published result before `REFERRER_CONTINUITY_ENABLED` is set true. No activation is authorized by this audit.
+
+## Unblock ruling (D-618, December 19, 2026)
+
+The P0 release row's blocked report (`DeepSeek V4.1 Flash 1214 · 247a`) names a scope block: flipping
+`REFERRER_CONTINUITY_ENABLED=true` fails `server/referrerEmploymentAccess.test.ts:98` and
+`server/referrerEmploymentCallers.test.ts:188`, both outside owns and both pinning the switch false. The
+CEO review (D-618, under D-200/D-378) widens this row's owns with those two test files so the release PR can
+update only the `REFERRER_CONTINUITY_ENABLED` pin in each file (assert true and its wording), keeping
+`REFERRER_EMPLOYMENT_CHANGE_ENABLED` false and every other assertion; no production source change.
+
+This clears the scope block only. Every evidence gate above stays required and unwaived: the migration
+checksum/schema proof, the composed QA/MySQL race and privacy results, both real WorkOS password/inbox and
+Google method attestations, same-account subsequent sign-ins, error/revocation/response-loss recovery, the
+signed-in 1280/390 captures with the real Find route, exact release verification and the 24-hour watch. A
+partial QA matrix still blocks the flip and is reported through the normal picker.
+
+## Re-sync (D-618, D-619 and D-620, December 19, 2026)
+
+`D-057-referrer-continuity.release` was stamped at D-553 while decisions D-554 through D-620 landed. Each was
+read against this packet (D-202):
+
+- **D-618 changes this row:** the unblock ruling above widens owns with
+  `server/referrerEmploymentAccess.test.ts` and `server/referrerEmploymentCallers.test.ts`; the release PR may
+  update only the `REFERRER_CONTINUITY_ENABLED` pin in each file (assert true and its wording), keeping
+  `REFERRER_EMPLOYMENT_CHANGE_ENABLED` false and every other assertion. The scope block is cleared only:
+  every evidence gate in this packet stays required and unwaived, and a partial QA matrix still blocks the
+  flip. The row returns to normal P0 pick order on `agent/queue/d057-continuity-release` (PR #1836).
+- **D-554 to D-617 do not change this packet:** they cover copy, search/jobs, landing, analytics/admin-ops,
+  other rows' unblock or owns rulings (D-560, D-569, D-574, D-575, D-577, D-579, D-580, D-587, D-596, D-613,
+  D-615), and standing process rules already reflected here (D-555 release rows count done only when the
+  switch is verified live, matching steps 1-3; D-497 removes no required proof; D-520/D-547 leave every
+  evidence gate and the 24-hour watch as written). None changes this release's switch, owns beyond D-618,
+  prerequisites or acceptance gates.
+- **D-619 does not change this packet:** the CEO review registers four unrelated release rows
+  (`FIRSTVISIT-email-steps-release`, `FIRSTVISIT-preference-routing-release`,
+  `ADMIN-unmatched-domains-release`, `ADMIN-skippy-release`) for other dark switches. This row's switch,
+  owns, prerequisites and acceptance gates are unchanged.
+- **D-620 does not change this packet:** the CEO review registers Tier 2 row `AGENT-ACT-withdraw` for the
+  missing withdraw route on the agent grant REST surface (D-443). It touches no switch, owns, prerequisite
+  or acceptance gate of this release.
+
+No code or behaviour change: `REFERRER_CONTINUITY_ENABLED` remains false until the release flip.
 
 ## Status
 
+D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
 D-057-referrer-continuity.release: evidence audit recorded — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; draft handoff pending QA/provider/dependency outputs; not released or done, no activation.
 D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash · 098b — 2026-12-18 — merged current `origin/main` into the draft branch (`597ffc92f`, clean merge, both packet sides kept); the pre-activation evidence audit above still stands, no prerequisite is met and no activation is authorized. `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` untouched; draft only, never landed or marked done.
 D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash 1214 · 247a — 2026-12-19 — merged current `origin/main` (`17bb8ddf0`) into the draft branch; refreshed the evidence checklist to the current state (implementation built behind the off switch, QA PR #1835 merged with a partial 3/3 real-MySQL slice, real provider attestations and most matrix cells still unverified). Blocked, not flipped: the switch flip would fail `server/referrerEmploymentAccess.test.ts:98` and `server/referrerEmploymentCallers.test.ts:188` (outside owns, both pin `REFERRER_CONTINUITY_ENABLED` false) and the packet's provider/QA prerequisites are unmet; no activation, no switch or legal change, draft only.
+- D-057-referrer-continuity.release: unblock ruling — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-19 — D-618 widens owns with server/referrerEmploymentAccess.test.ts and server/referrerEmploymentCallers.test.ts so the release PR can update the two REFERRER_CONTINUITY_ENABLED switch pins; all packet evidence gates unchanged; switch stays false until the flip, CI and live proof.
+- D-057-referrer-continuity.release: re-sync — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — D-554..D-618 reviewed against the packet; D-618 recorded above (owns now includes the two REFERRER_CONTINUITY_ENABLED pin tests, every evidence gate still blocks the flip); syncedTo set to D-618; docs only.
+- D-057-referrer-continuity.release: re-sync — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 8260 — 2026-12-19 — D-619 reviewed against the packet (CEO review of four unrelated release rows; no change here); syncedTo set to D-619; docs only, no code or switch change.
+- D-057-referrer-continuity.release: re-sync — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 05a4 — 2026-12-19 — D-620 reviewed against the packet (CEO review registering AGENT-ACT-withdraw; no change here); syncedTo set to D-620; docs only, no code or switch change.
+- D-057-referrer-continuity.release: takeover — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 05a4 — 2026-12-19 — merged current `origin/main` (`b1cb1983b`) into the draft branch; applied D-618 in the packet (owns now includes the two switch-pin tests; scope block cleared) and re-inspected the prerequisites: switch still `false`, QA proof still the partial 3/3 real-MySQL slice, real WorkOS password/inbox and Google attestations, composed races/recovery, release 1280/390 captures and exact-release/24 h watch proof still missing or partial. Blocked, not flipped: no switch or code change; draft only.
