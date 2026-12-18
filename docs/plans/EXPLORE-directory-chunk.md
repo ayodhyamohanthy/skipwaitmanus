@@ -103,5 +103,6 @@ and whoever lands second merges main and keeps both changes.
 
 ## Status
 
-- EXPLORE-directory-chunk: registered — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 53fb —
-  2026-12-18 — row registered by D-590; fix, captures and live check pending.
+- EXPLORE-directory-chunk: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · a69c —
+  2026-12-18 — branch `agent/queue/explore-directory-chunk`; red-first tests, chunked directory, captures and
+  live check pending.
