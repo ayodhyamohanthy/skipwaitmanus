@@ -1,0 +1,192 @@
+{
+  "task": "VOUCH-evidence",
+  "generatedAt": "2026-12-18T14:53:10.967Z",
+  "switch": "VOUCH_EVIDENCE_ENABLED = true",
+  "session": "new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0ebf",
+  "widths": [
+    "1280",
+    "390",
+    "320"
+  ],
+  "captures": [
+    {
+      "state": "seeker-settings-empty",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-code",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-verified",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-ask-evidence",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-queue-evidence",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-claimed-review",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-conversation-intro-call",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-conversation-intro-call",
+      "width": "1280",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-empty",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-code",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-verified",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-ask-evidence",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-queue-evidence",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-claimed-review",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-conversation-intro-call",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-conversation-intro-call",
+      "width": "390",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-empty",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-code",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-settings-verified",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-ask-evidence",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-queue-evidence",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-claimed-review",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "referrer-conversation-intro-call",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    },
+    {
+      "state": "seeker-conversation-intro-call",
+      "width": "320",
+      "overflow": 0,
+      "a11y": [],
+      "consoleErrors": []
+    }
+  ],
+  "aiProviderCalls": 3,
+  "auditedExpected404Probes": [
+    "referrer 404 GET /api/company-referrals/31/preview",
+    "seeker 404 GET /api/giving-card/request/31",
+    "referrer 404 GET /api/company-referrals/32/preview",
+    "seeker 404 GET /api/giving-card/request/32",
+    "referrer 404 GET /api/company-referrals/33/preview",
+    "seeker 404 GET /api/giving-card/request/33"
+  ],
+  "ignoredLocalEnvironmentMessages": 504,
+  "pageErrorsOr5xx": []
+}
