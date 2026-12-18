@@ -79,4 +79,4 @@ Prices, charge point and decline outcome (D-219, D-034, D-147); timers (D-038); 
 
 ## Status
 
-- WALL-front: blocked — DeepSeek V4.1 Flash 1214 · e3ce — 2026-12-18 — branch agent/queue/wall-front — question: the row’s owns cover only GoalWall.tsx, wall-front components, middleware and llms.txt, but the acceptance needs the main navigation entry (client/src/components/goal/nav.ts, GoalShell.tsx), the homepage strip (client/src/pages/goal/home/**), prerendering (scripts/prerender-public-pages.tsx) and live drives (drives public read/route); widen owns or split the row.
+- WALL-front: in progress — new-provider-10/deepseek/deepseek-v4.1-flash-1214-fre · 0094 — 2026-12-18 — branch agent/queue/wall-front — D-569 owns ruling applied; GET /api/drives live-drive listing under the existing visibility predicate and REFERRAL_DRIVES_ENABLED switch added with strict response schema; nav entry, /wall filters, public JSON/JSON-LD, prerender facts and homepage strip next.
