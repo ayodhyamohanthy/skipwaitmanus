@@ -182,6 +182,21 @@ export function GoalClaimOfferButton({
     );
   }
 
+  if (variant === "compact") {
+    // Phone top bar: the gift-icon outline pill keeps the bar inside 390 px; the
+    // accessible name still says what it is (BUG-3090).
+    return (
+      <a
+        href={CLAIM_OFFER_HREF}
+        data-testid="goal-claim-offer-button"
+        aria-label="Claim offer"
+        className={cn(VARIANT_CLASSES.compact, "min-w-11 justify-center px-2.5", className)}
+      >
+        <Gift aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+      </a>
+    );
+  }
+
   return (
     <a
       href={CLAIM_OFFER_HREF}

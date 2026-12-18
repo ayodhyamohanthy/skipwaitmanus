@@ -1,8 +1,14 @@
 // @vitest-environment jsdom
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { readFileSync } from "node:fs";
+import { render } from "@testing-library/react";
 import { DEVICE_AUTO_PROMPT_QUIET_MS } from "@shared/deviceAutoPrompt";
 import { createDevicePromptStorage, type DevicePromptStorageLike } from "./devicePromptStorage";
-import { GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_NETWORK_FAILED, devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt } from "./DeviceAutoPrompt";
+import {
+  GOOGLE_ONE_TAP_SCRIPT_SRC, ONE_TAP_FAILED_FALLBACK, ONE_TAP_LOAD_FAILED, ONE_TAP_NETWORK_FAILED,
+  devicePromptReturnTo, isRequestInProgress, maybeRunDeviceAutoPrompt, pageOffersPasskeyAutofill, requestInProgress,
+} from "./DeviceAutoPrompt";
+import { PasskeyAutofill } from "@/components/goal/GoalPasskeySignIn";
 
 const NOW = Date.UTC(2026, 11, 15, 10, 0, 0);
 
@@ -31,6 +37,7 @@ const base = {
 afterEach(() => {
   delete (window as unknown as { google?: unknown }).google;
   delete document.documentElement.dataset.authIntent;
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = "";
   localStorage.clear();
@@ -63,7 +70,19 @@ describe("D-510 device prompt destination", () => {
   });
 });
 
-describe("D-510 device prompt request-in-progress detection", () => {
+describe("D-510 prompt suppression source", () => {
+  it("does not let the cookie notice count as a request in progress, while a real dialog still does", () => {
+    const consent = document.createElement("div");
+    consent.setAttribute("role", "dialog");
+    consent.setAttribute("data-cookie-consent", "true");
+    document.body.appendChild(consent);
+    expect(requestInProgress()).toBe(false);
+    const request = document.createElement("div");
+    request.setAttribute("role", "dialog");
+    document.body.appendChild(request);
+    expect(requestInProgress()).toBe(true);
+  });
+
   it("treats the first-visit cookie notice as no request, but any other dialog or open composer as one (issue #2890)", () => {
     const root = document.createElement("div");
     root.innerHTML = '<div role="dialog" aria-label="Cookie notice">Cookies, honestly.</div><div role="dialog" aria-label="Cookie choices"></div>';
@@ -74,6 +93,13 @@ describe("D-510 device prompt request-in-progress detection", () => {
     composer.innerHTML = '<section data-request-composer-open="true"></section>';
     expect(isRequestInProgress(composer)).toBe(true);
     expect(isRequestInProgress(null)).toBe(false);
+  });
+
+  it("marks every cookie notice dialog as consent, never as a request dialog", () => {
+    const source = readFileSync("client/src/components/CookieConsent.tsx", "utf8");
+    const dialogLines = source.split("\n").filter(line => line.includes('role="dialog"'));
+    expect(dialogLines.length).toBe(3);
+    expect(dialogLines.every(line => line.includes("data-cookie-consent"))).toBe(true);
   });
 });
 
@@ -135,7 +161,7 @@ describe("D-510 device prompt orchestration", () => {
     expect(runGoogle).toHaveBeenCalledTimes(1);
   });
 
-  it("never runs Google One Tap on a referrer route or a live referrer role", async () => {
+  it("never runs Google One Tap on a referrer route or a live referrer role; the referrer passkey runner is used once", async () => {
     for (const input of [
       { pathname: "/refer", search: "" },
       { pathname: "/referrer-home", search: "" },
@@ -148,8 +174,8 @@ describe("D-510 device prompt orchestration", () => {
       const result = await maybeRunDeviceAutoPrompt({ ...base, ...input, storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle });
       expect(result).toBe("attempted");
       expect(runGoogle).not.toHaveBeenCalled();
-      // Referrer passkeys are behind their own unbuilt release switch.
-      expect(runPasskey).not.toHaveBeenCalled();
+      expect(runPasskey).toHaveBeenCalledTimes(1);
+      expect(runPasskey).toHaveBeenCalledWith(expect.any(String), storage, expect.any(Function));
     }
   });
 
@@ -167,14 +193,62 @@ describe("D-510 device prompt orchestration", () => {
     expect(runGoogle).not.toHaveBeenCalled();
   });
 
-  it("records a passkey dismissal for 14 days", async () => {
+  it("waits for a sign-in email field that renders just after the prompt starts, and never starts Google (issue #3148)", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const pending = maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", search: "?intent=seeker",
+      storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle,
+    });
+    window.setTimeout(addEmailField, 120);
+    expect(await pending).toBe("attempted");
+    expect(runPasskey).toHaveBeenCalledTimes(1);
+    expect(runGoogle).not.toHaveBeenCalled();
+  });
+
+  it("leaves a sign-in form that runs its own passkey autofill alone: no second passkey request, no Google (issue #3148)", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const view = render(<form><PasskeyAutofill returnTo="/explore" /></form>);
+    view.container.querySelector("form")?.appendChild(addEmailField());
+    expect(pageOffersPasskeyAutofill()).toBe(true);
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, pathname: "/sign-in", search: "?intent=seeker",
+      storage, enabled: async () => true, oneTapReady: () => true,
+      passkeyHint: () => true, passkeySupported: () => true, runPasskey, runGoogle,
+    });
+    expect(result).toBe("attempted");
+    expect(runPasskey).not.toHaveBeenCalled();
+    expect(runGoogle).not.toHaveBeenCalled();
+    view.unmount();
+    expect(pageOffersPasskeyAutofill()).toBe(false);
+  });
+
+  it("still offers Google One Tap to a passkey device when no email field appears within the wait", async () => {
+    const { storage } = fixture();
+    const runPasskey = vi.fn(async () => "signed-in" as const);
+    const runGoogle = vi.fn(async () => {});
+    const result = await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, oneTapReady: () => true,
+      passkeyHint: () => true, passkeySupported: () => true, emailFieldWaitMs: 100, runPasskey, runGoogle,
+    });
+    expect(result).toBe("attempted");
+    expect(runGoogle).toHaveBeenCalledTimes(1);
+    expect(runPasskey).not.toHaveBeenCalled();
+  });
+
+  it("does not start the 14-day quiet when conditional passkey is cancelled", async () => {
     addEmailField();
     const { storage, localStorage } = fixture();
+    const runPasskey = vi.fn(async () => "cancelled" as const);
     await maybeRunDeviceAutoPrompt({
       ...base, storage, enabled: async () => true, passkeyHint: () => true, passkeySupported: () => true,
-      runPasskey: async () => "cancelled", runGoogle: async () => {},
+      runPasskey, runGoogle: async () => {},
     });
-    await vi.waitFor(() => expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW)));
+    await vi.waitFor(() => expect(runPasskey).toHaveBeenCalledTimes(1));
+    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
   });
 
   it("initializes Google One Tap with the nonce, verifies the credential and navigates", async () => {
@@ -204,6 +278,7 @@ describe("D-510 device prompt orchestration", () => {
       client_id: "test-client.apps.googleusercontent.com",
       nonce: "nonce-1",
       use_fedcm_for_prompt: true,
+      itp_support: true,
       auto_select: false,
     }));
     const config = initialize.mock.calls[0]?.[0] as { callback: (response: { credential?: string }) => void };
@@ -241,6 +316,63 @@ describe("D-510 device prompt orchestration", () => {
     expect(navigate).not.toHaveBeenCalled();
   });
 
+  it("continues to Google sign-in with the existing account's email prefilled", async () => {
+    const target = "/api/auth/workos/sign-in?provider=google&login_hint=seeker%40gmail.com&returnTo=%2F";
+    const { navigate, notify } = await oneTapVerifyWith(async () => ({ ok: false, status: 409, json: async () => ({ error: "Continue with Google to sign in to your existing account.", code: "use_another_method", redirectTo: target }) }) as Response);
+    await vi.waitFor(() => expect(navigate).toHaveBeenCalledWith(target));
+    expect(notify).not.toHaveBeenCalled();
+  });
+
+  it("shows the server's reason when the One Tap ceremony cannot start", async () => {
+    const { storage } = fixture();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 503, json: async () => ({ error: "Google sign-in is not available right now." }) }) as Response));
+    const notify = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    expect(notify).toHaveBeenCalledWith("Google sign-in is not available right now.");
+  });
+
+  it("shows why when the One Tap ceremony request cannot reach SkipWait", async () => {
+    const { storage } = fixture();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    const notify = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED);
+  });
+
+  it("shows why when the Google One Tap script cannot load", async () => {
+    const { storage } = fixture();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) }) as Response));
+    vi.spyOn(document.head, "appendChild").mockImplementation(node => {
+      const script = node as HTMLScriptElement;
+      queueMicrotask(() => script.dispatchEvent(new Event("error")));
+      return node;
+    });
+    const notify = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    expect(notify).toHaveBeenCalledWith(ONE_TAP_LOAD_FAILED);
+  });
+
+  it("shows why when Google One Tap cannot initialize", async () => {
+    const { storage } = fixture();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) }) as Response));
+    (window as unknown as { google: unknown }).google = { accounts: { id: { initialize: () => { throw new Error("blocked"); }, prompt: vi.fn() } } };
+    const notify = vi.fn();
+    await maybeRunDeviceAutoPrompt({
+      ...base, storage, enabled: async () => true, googleClientId: "test-client.apps.googleusercontent.com",
+      navigate: vi.fn(), notify, oneTapReady: () => true, passkeyHint: () => false, passkeySupported: () => false,
+    });
+    expect(notify).toHaveBeenCalledWith(ONE_TAP_FAILED_FALLBACK);
+  });
+
   it("shows a plain message when the One Tap verify request cannot reach SkipWait", async () => {
     const { notify } = await oneTapVerifyWith(async () => { throw new TypeError("Failed to fetch"); });
     await vi.waitFor(() => expect(notify).toHaveBeenCalledWith(ONE_TAP_NETWORK_FAILED));
@@ -263,10 +395,11 @@ describe("D-510 device prompt orchestration", () => {
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
   });
 
-  it("records a Google One Tap dismissal only on a user dismissal moment", async () => {
+  it("records a Google One Tap dismissal only on an explicit user close", async () => {
     const { storage, localStorage } = fixture();
     const initialize = vi.fn();
-    let listener: ((moment: { isDismissedMoment?: () => boolean; isSkippedMoment?: () => boolean }) => void) | undefined;
+    type Moment = { isDismissedMoment?: () => boolean; isSkippedMoment?: () => boolean; getDismissedReason?: () => string };
+    let listener: ((moment: Moment) => void) | undefined;
     (window as unknown as { google: unknown }).google = { accounts: { id: { initialize, prompt: (given?: typeof listener) => { listener = given; } } } };
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ nonce: "nonce-1" }) }) as Response));
     await maybeRunDeviceAutoPrompt({
@@ -276,7 +409,11 @@ describe("D-510 device prompt orchestration", () => {
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
     listener?.({ isDismissedMoment: () => false, isSkippedMoment: () => false });
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
-    listener?.({ isDismissedMoment: () => true });
+    listener?.({ isSkippedMoment: () => true });
+    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
+    listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "credential_returned" });
+    expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBeNull();
+    listener?.({ isDismissedMoment: () => true, getDismissedReason: () => "cancel_called" });
     expect(localStorage.getItem("skipwait-device-prompt-dismissed-v1")).toBe(String(NOW));
   });
 });

@@ -15,6 +15,8 @@ import { buildClaimedAskDetailView, claimResponseView } from "./referrerAskView"
 import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachment, type ReferrerReviewAskSummary } from "../shared/referrerAskView";
 import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
+import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
+import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
 import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
@@ -48,11 +50,18 @@ import { askWorkItemIdsSchema, dedupeAskWorkItemIds } from "../shared/askWorkIte
 import { AskPriceChangedError, CompanyCapReachedError, CoverageOpenedUpError, OpenAskSlotCapError, PlanLimitError, ReferralPricingUnavailableError } from "./planGates";
 import { InsufficientCreditsError } from "./creditLedger";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type AcceptedAskCost, type BandedAskQuote } from "../shared/acceptedAskCost";
-import { companyReferralRequestBodySchema } from "../shared/companyReferralRequest";
+import { companyReferralRequestBodySchema, vouchEvidenceSendSchema } from "../shared/companyReferralRequest";
+import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
+import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
 import { addDiscoveredCompany, DiscoveredCompanyAddError } from "./discoveredCompanyAdd";
 import { bandedSalesEnabled } from "./billingSettings";
-import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary } from "./db";
+import { previewBandedAskCost as defaultBandedAskQuote, getSupplyRewardSummary as defaultSupplyRewardSummary, getDb, isWorkEmailDomain, resolveAskJobContext } from "./db";
+import { readCurrentReferrerEmploymentTx } from "./referrerEmploymentAccess";
+import type { ContinuityTx } from "./identityEmailOwnership";
+import { REFERRER_EMPLOYMENT_CHANGE_ENABLED } from "../shared/referrerContinuity";
 import { SUPPLY_REWARD_V2_ENABLED, supplyRewardSummarySchema, type SupplyRewardSummary } from "../shared/supplyReward";
 import { BlockedPersonalLinkError } from "./blockedPairs";
 import { OwnEmployerError } from "./ownEmployerGuard";
@@ -113,6 +122,10 @@ export type PrivateReferralRouteDeps = {
   completeResumeUploadSession?: (ownerId: number, sessionId: string, finalizationOwner: string, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) => Promise<Attachment>;
   saveVerifiedWorkEmail: (userId: number, email: string) => Promise<{ workEmailDomain?: string | null } | undefined>;
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
+  /** BUG-3154: whether a verified work-email domain can use Open to referrals; absent means the real check. */
+  openReferralsViewerAvailable?: (workEmailDomain: string) => Promise<boolean>;
+  /** BUG-3347: whether this signed-in referrer can use candidate search; absent means the real viewer gate. */
+  referrerSearchViewerAvailable?: (userId: number) => Promise<boolean>;
   getMyProfile?: typeof getMyProfile;
   getReferrerPreferences?: typeof getReferrerPreferences;
   /** The monthly capacity read model that GET /api/referrer/home serves (FIRSTVISIT-referrer-settings-truth). */
@@ -206,6 +219,9 @@ export type PrivateReferralRouteDeps = {
   registerWorkEmailOtpFailure?: (input: { email: string; code: string }) => Promise<void>;
   issueWorkEmailEnrollmentReceipt?: (input: { email: string; userId: number }) => Promise<{ receipt: string; expiresAt: Date }>;
   completeWorkEmailOtpEnrollment?: (input: { receipt: string; email: string; userId: number; inviteCode?: string }) => Promise<{ workEmailDomain: string; reward: { rewarded: boolean; tokenCount?: number }; replayed: boolean }>;
+  /** D-057 enrollment cutover (packet step 4): after activation the old endpoint cannot move a managed referrer. */
+  employmentChangeEnabled?: () => boolean;
+  readEmploymentChangeGate?: (userId: number) => Promise<{ managed: boolean; currentCompanyDomain: string | null } | undefined>;
   updateReferralProgress?: (userId: number, input: { requestId: number; status: ReferralProgressUpdateStatus; referenceId?: string | null }) => Promise<{ status: ReferralProgressUpdateStatus; changed: boolean; jobSeekerId?: number | null; companyDomain?: string | null; roleTitle?: string | null }>;
   getApprovedReferralProgressStatus?: (userId: number, requestId: number) => Promise<{ status: ReferralStatus; referenceId?: string | null }>;
   listReferralConversation?: (userId: number, requestId: number) => Promise<Array<{ id: number; body: string; createdAt: Date; isMine: boolean }>>;
@@ -241,14 +257,14 @@ export type PrivateReferralRouteDeps = {
   grantAdminTokenAdjustment?: (adminUserId: number, input: { recipientUserId: number; role: "job_seeker" | "referrer"; tokenCount: number; caseReference: string; reason: string }) => Promise<{ adjustmentId: number; recipientUserId: number; role: "job_seeker" | "referrer"; tokenCount: number; newBalance: number }>;
   getCreditSummary?: (userId: number, role: "job_seeker" | "referrer") => Promise<unknown>;
   previewBandedAskCost?: (userId: number, input: string | { targetRoleUrl?: string; catalogJobId?: number; opportunityId?: number }) => Promise<BandedAskQuote>;
+  /** Legacy quote path (banded sales off): the job level resolved for a catalog job or opening. */
+  quoteCatalogJobLevel?: (input: { catalogJobId?: number; opportunityId?: number }) => Promise<JobLevel>;
   /** D-079: provider-truth card-validation re-read on the return path (webhook lag); fail-open, alerts inside. */
   reconcileCardValidation?: (userId: number) => Promise<unknown>;
   listCreditLedger?: (userId: number, role: "job_seeker" | "referrer", limit: number) => Promise<CreditLedgerEntry[]>;
   /** D-473 §8.4: private aggregate supply-reward summary; 404 while SUPPLY_REWARD_V2_ENABLED is false. */
   getSupplyRewardSummary?: (userId: number) => Promise<SupplyRewardSummary>;
   getOrCreatePersonalReferralInvite?: (userId: number) => Promise<{ inviteCode: string }>;
-  // D-155: locked until the account's first paid invoice; preferred over getOrCreatePersonalReferralInvite.
-  getPersonalReferralInviteState?: (userId: number) => Promise<{ status: "locked" } | { status: "unlocked"; inviteCode: string }>;
   claimPersonalReferralInvite?: (joinerUserId: number, input: { inviteCode: string; verifiedEmail: string }) => Promise<{ rewarded: boolean; tokenCount?: number; reason?: string }>;
   exportUserData?: (userId: number) => Promise<unknown>;
   requestDataExport?: (userId: number) => Promise<{ kind: "created" | "active" | "cooldown"; id: number; retryAfterSeconds?: number }>;
@@ -282,6 +298,16 @@ export function isDriverErrorMessage(message: unknown): boolean {
   return typeof message === "string" && /^Failed query:|\bparams:|\bER_[A-Z_]{3,}\b|\bsql(?:State|Message)\b|You have an error in your SQL syntax/i.test(message);
 }
 export const GENERIC_SERVER_ERROR = "Something went wrong on our side. Please try again in a moment.";
+
+/** D-057 cutover step 4: the authenticated account's current continuity employment, read without a client claim. */
+async function defaultEmploymentChangeGate(userId: number): Promise<{ managed: boolean; currentCompanyDomain: string | null } | undefined> {
+  const db = await getDb();
+  if (!db) return undefined;
+  return db.transaction(async tx => {
+    const snapshot = await readCurrentReferrerEmploymentTx(tx as unknown as ContinuityTx, { userId, now: new Date() });
+    return { managed: snapshot.authority === "managed", currentCompanyDomain: snapshot.employment === "verified" ? snapshot.companyDomain : null };
+  });
+}
 
 export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferralRouteDeps) {
   app.use("/api", (_req, res, next) => {
@@ -912,6 +938,23 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const email = typeof req.body?.email === "string" ? req.body.email.trim().toLowerCase() : "";
       if (!identity) return res.status(401).json({ error: "Sign in to verify a work email" });
       if (!email) return res.status(400).json({ error: "Enter the work email address that received your code" });
+      // D-057 enrollment cutover (step 4): while the employment-change switch is off this endpoint behaves as
+      // today; once on, a managed referrer cannot change employer or leave a gap through this older path —
+      // only the intent-bound, versioned employment flow commits a move. Rechecking the same current employer
+      // stays authorized here (not a move or an account merge).
+      const requestedDomain = email.split("@")[1] ?? "";
+      const changeEnabled = deps.employmentChangeEnabled?.() ?? REFERRER_EMPLOYMENT_CHANGE_ENABLED;
+      if (changeEnabled && isWorkEmailDomain(requestedDomain)) {
+        const gate = await (deps.readEmploymentChangeGate ?? defaultEmploymentChangeGate)(identity.account.id);
+        if (gate === undefined) return res.status(503).json({ error: "Work-email verification is unavailable right now" });
+        if (gate.managed && gate.currentCompanyDomain !== requestedDomain) {
+          res.set("Cache-Control", "private, no-store");
+          return res.status(409).json({
+            error: "Your work email is already linked to your current company. To change your company, use the work email change option in Settings.",
+            code: "employment_change_required",
+          });
+        }
+      }
       // OTP proof is a single-use bearer receipt scoped to this authenticated
       // account, canonical email, and enrollment purpose. Login OTP challenges
       // never mint this receipt and therefore cannot cross into this flow.
@@ -966,7 +1009,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         res.set("Cache-Control", "private, no-store");
         return res.json(quote);
       }
-      const level = assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
+      const level: JobLevel = catalogJobId || opportunityId
+        ? await (deps.quoteCatalogJobLevel ?? (async input => {
+            const database = await getDb();
+            if (!database) throw new Error("Database unavailable");
+            return (await resolveAskJobContext(database, input)).level as JobLevel;
+          }))({ ...(catalogJobId ? { catalogJobId } : {}), ...(opportunityId ? { opportunityId } : {}) })
+        : assignJobLevel({ url: normalizeTargetRoleUrl(url) }).level;
       const cost = askLevelCostEnabled() ? creditsForLevel(level) : 1;
       const summary = (await deps.getCreditSummary?.(identity.account.id, "job_seeker")) as { totalAvailable?: unknown } | undefined;
       const totalAvailable = typeof summary?.totalAvailable === "number" ? summary.totalAvailable : null;
@@ -985,6 +1034,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in before sending a private company request" });
       actorUserId = identity.account.id;
+      // VOUCH-backend (D-572 §3.7): any provided evidence is refused while the switch is off, before any side effect.
+      if (req.body?.evidence !== undefined && !VOUCH_EVIDENCE_ENABLED) {
+        return res.status(400).json({ error: "Evidence is not available yet.", code: "evidence_unavailable" });
+      }
       // The note is read from candidateMessage (the app) or personalPitch; any other key is ignored.
       const note = resolveAskNote(req.body);
       if (!note.ok) return res.status(400).json({ error: note.error });
@@ -1003,9 +1056,21 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         if (req.body?.workItemIds !== undefined && !askWorkItemIdsSchema.safeParse(req.body.workItemIds).success) {
           return res.status(400).json({ error: "Pin work from your showcase, or send the ask without it." });
         }
+        if (req.body?.evidence !== undefined && !vouchEvidenceSendSchema.safeParse(req.body.evidence).success) {
+          return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
+        }
         return res.status(400).json({ error: "Invalid referral request" });
       }
       const body = parsedBody.data;
+      const evidenceInput = body.evidence
+        ? { pastEmployerIds: body.evidence.pastEmployerIds ?? [], aiBriefConsent: body.evidence.aiBriefConsent === true }
+        : undefined;
+      const contactInput = { contactEmail: body.contactEmail, contactPhone: body.contactPhone, contactLinkedIn: body.contactLinkedIn };
+      const contactProvided = hasReferralContactInput(contactInput);
+      if (contactProvided && !REFERRAL_PACKET_ENABLED) return res.status(400).json({ error: "Contact details are not available yet." });
+      const contactErrors = referralContactErrors(contactInput);
+      const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
+      if (contactError) return res.status(400).json({ error: contactError });
       if (body.discoveredCompany) {
         if (!(deps.discoveredRequestEnabled ?? (() => DISCOVERED_REQUEST_ENABLED))()) return res.status(404).json({ error: "Not found" });
         if (body.companySlug || body.catalogJobId || body.opportunityId || body.fastTrackCode || body.fastTrackCompanySlug || body.fastTrackAlias || body.confirmedCompanyDomain) {
@@ -1071,6 +1136,8 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // RULES (D-517 (3)): carry the seeker's answers and the exact rules version they read, on a rules post only.
         ...(body.askRulesVersion !== undefined && body.askRulesVersion !== null ? { askRulesVersion: body.askRulesVersion } : {}),
         ...(body.askRuleAnswers !== undefined && body.askRuleAnswers !== null ? { askRuleAnswers: body.askRuleAnswers } : {}),
+        ...(contactProvided ? { contact: contactInput } : {}),
+        ...(evidenceInput ? { evidence: evidenceInput } : {}),
       });
       // Referrer email + Slack delivery runs after the response (shared dispatcher, D-137):
       // the ask is already committed, each send has a durable claim/lease row, and every
@@ -1085,6 +1152,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       }
       res.status(result.replayed ? 200 : 201).json({ ...withParsedJobFunction(result), ...(lifetimeRequestCount ? { lifetimeRequestCount } : {}) });
     } catch (error) {
+      // VOUCH-backend (D-572 §3.7): foreign/duplicate evidence refused inside the creation transaction
+      // rolls that transaction back, so nothing was created, charged or snapshotted.
+      if (error instanceof VouchEvidenceStoreError) {
+        if (error.code === "employer_invalid" || error.code === "invalid_input") {
+          record({ actorUserId, action: "company_referral.evidence_refused", outcome: "denied", resourceType: "referral_request", metadata: { reason: error.code } });
+          return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
+        }
+        return res.status(503).json({ error: "We could not save your request right now. Try again." });
+      }
       if (error instanceof DiscoveredCompanyAddError) {
         if (error.retryAfterSeconds !== undefined) setRetryAfter(res, error.retryAfterSeconds);
         record({ actorUserId, action: "company_referral.company_discovery_refused", outcome: error.status === 503 ? "failure" : "denied", resourceType: "company", metadata: { reason: error.code } });
@@ -1246,15 +1322,36 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     const [named] = access ? await attachCompanyIdentities([access], row => row.workEmailDomain, lookupCompanies) : [];
     return { verifiedCompanyAccess: Boolean(access), workEmailDomain: access?.workEmailDomain ?? null, companyName: named?.companyName ?? null, companyInitials: named?.companyInitials ?? null } satisfies ReferrerAccessResponse;
   };
+  /** BUG-3154: Open to referrals availability for a verified referrer's work domain; fail closed. */
+  const openReferralsAvailableFor = async (access: ReferrerAccessResponse): Promise<boolean> => {
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    try { return await (deps.openReferralsViewerAvailable ?? defaultOpenReferralsViewerAvailable)(access.workEmailDomain); }
+    catch { return false; }
+  };
+  /** BUG-3347: candidate-search availability for a verified referrer; fail closed. */
+  const referrerSearchAvailableFor = async (userId: number, access: ReferrerAccessResponse): Promise<boolean> => {
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    try { return await (deps.referrerSearchViewerAvailable ?? defaultReferrerSearchViewerAvailable)(userId); }
+    catch { return false; }
+  };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
       const body = await loadAccess(identity.account.id);
+      // BUG-3154/BUG-3347: only the home's separate-endpoint fallback asks for the availability verdicts.
+      const [openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
+        req.query.openReferrals === "1" && body.verifiedCompanyAccess ? openReferralsAvailableFor(body) : Promise.resolve(undefined),
+        req.query.referrerSearch === "1" && body.verifiedCompanyAccess ? referrerSearchAvailableFor(identity.account.id, body) : Promise.resolve(undefined),
+      ]);
       // D-057 §0b.5: the session gate (installed before this router) leaves its answer for this request.
       const sessionPasses: unknown = res.locals[REFERRER_SESSION_LOCAL];
+      const extras = {
+        ...(openReferralsAvailable === undefined ? {} : { openReferralsAvailable }),
+        ...(referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: referrerSearchAvailable && sessionPasses !== false }),
+      };
       res.set("Cache-Control", "private, no-store");
-      res.json(typeof sessionPasses === "boolean" ? { ...body, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : body);
+      res.json(typeof sessionPasses === "boolean" ? { ...body, ...extras, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...extras });
     } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
@@ -1436,15 +1533,12 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     } catch { res.status(500).type("html").send("<!doctype html><title>Share card unavailable</title>"); }
   });
   app.get("/api/personal-invites/me", async (req, res) => {
+    res.set("Cache-Control", "private, no-store");
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in to create your personal invite link" });
-      // D-155: the link unlocks after the first paid invoice; locked accounts
-      // get no invite row and a 200 with locked: true, never an error.
-      if (deps.getPersonalReferralInviteState) {
-        const state = await deps.getPersonalReferralInviteState(identity.account.id);
-        return res.json({ invite: state.status === "unlocked" ? { inviteCode: state.inviteCode } : null, locked: state.status === "locked" });
-      }
+      // FIRSTVISIT-invite-links (D-561): every signed-in account gets its attributed personal link.
+      // The D-194 paid-invoice issuance lock is gone; claim and reward rules are unchanged.
       if (!deps.getOrCreatePersonalReferralInvite) return res.status(503).json({ error: "Personal invites are not available yet" });
       const invite = await deps.getOrCreatePersonalReferralInvite(identity.account.id);
       res.json({ invite, locked: false });
@@ -1572,7 +1666,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // BUG-2077: the inbox asks with ?parts=inbox for the verdict and its two lists only, in one call that never reads an
       // inbox for an unverified account, so its referring side no longer waits for a separate access check.
       const skipHomeSections = !verified || req.query.parts === "inbox";
-      const [preferences, fresh, completed, profile, impact, thankYous, home] = await Promise.all([
+      // BUG-3154: the home learns whether Open to referrals is available for this referrer in the same
+      // one request, in parallel with the other sections, so an ineligible viewer never requests cards.
+      const openReferrals = verified && !skipHomeSections
+        ? openReferralsAvailableFor(access) : Promise.resolve(null);
+      // BUG-3347: the same one request carries the candidate-search viewer verdict, so an ineligible
+      // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
+      const referrerSearch = verified && !skipHomeSections
+        ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
+      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
@@ -1582,8 +1684,17 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // FIRSTVISIT-referrer-settings-truth: the home shows this month's capacity from the same read model as
         // GET /api/referrer/home, inside the page's one request.
         section("home", () => (deps.getReferrerHome ?? getReferrerHome)(userId), skipHomeSections),
+        openReferrals,
+        referrerSearch,
       ]);
-      res.json({ access, preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable });
+      res.json({
+        access: openReferralsAvailable === null && referrerSearchAvailable === null ? access : {
+          ...access,
+          ...(openReferralsAvailable === null ? {} : { openReferralsAvailable }),
+          ...(referrerSearchAvailable === null ? {} : { referrerSearchAvailable }),
+        },
+        preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
+      });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
   });
   app.post("/api/company-referrals/availability/open", async (req, res) => {
@@ -2309,5 +2420,5 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
   });
 }
 import { isValidTargetRoleUrl, normalizeTargetRoleUrl, TARGET_ROLE_URL_ERROR } from "@shared/referralUrl";
-import { assignJobLevel, creditsForLevel } from "../shared/jobLevel";
+import { assignJobLevel, creditsForLevel, type JobLevel } from "../shared/jobLevel";
 import { askLevelCostEnabled } from "./db";

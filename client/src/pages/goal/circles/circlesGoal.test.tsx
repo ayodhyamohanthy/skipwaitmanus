@@ -139,7 +139,10 @@ describe("create, invite sharing and join", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create circle" }));
 
     const link = await screen.findByTestId("circle-invite-link");
-    expect(link.textContent).toMatch(new RegExp(`/circles/join/${CODE}$`));
+    // The recipient opens what is pasted into WhatsApp, Slack or LinkedIn: a full address, never a bare path.
+    const absolute = `${window.location.origin}${INVITE_PATH}`;
+    expect(absolute).toMatch(/^https?:\/\/[^/]+\/circles\/join\//);
+    expect(link.textContent).toBe(absolute);
     expect(screen.getByRole("heading", { name: "Batch of 2019" })).toBeTruthy();
     expect(screen.getByText(/This is a new link/)).toBeTruthy();
     expect(postBodies("/api/circles")).toHaveLength(1);
@@ -148,14 +151,15 @@ describe("create, invite sharing and join", () => {
 
     const whatsapp = screen.getByRole("link", { name: "Share on WhatsApp" });
     expect(whatsapp.getAttribute("href")).toMatch(/^https:\/\/wa\.me\/\?text=/);
-    expect(whatsapp.getAttribute("href")).toContain(encodeURIComponent(INVITE_PATH));
+    expect(whatsapp.getAttribute("href")).toContain(encodeURIComponent(absolute));
     expect(whatsapp.getAttribute("target")).toBe("_blank");
 
     const writeText = navigator.clipboard.writeText as ReturnType<typeof vi.fn>;
     fireEvent.click(screen.getByRole("button", { name: "Copy for Slack" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(1));
     expect(String(writeText.mock.calls[0]?.[0])).toContain("Batch of 2019");
-    expect(String(writeText.mock.calls[0]?.[0])).toContain(INVITE_PATH);
+    expect(String(writeText.mock.calls[0]?.[0])).toContain(absolute);
+    expect(String(writeText.mock.calls[0]?.[0])).not.toMatch(/: \/circles\/join\//);
     expect(toast).toHaveBeenCalledWith("Message copied for Slack. Paste it and send it yourself.");
 
     fireEvent.click(screen.getByRole("button", { name: "Copy for LinkedIn" }));
@@ -164,7 +168,7 @@ describe("create, invite sharing and join", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Copy link" }));
     await waitFor(() => expect(writeText).toHaveBeenCalledTimes(3));
-    expect(String(writeText.mock.calls[2]?.[0])).toMatch(new RegExp(`/circles/join/${CODE}$`));
+    expect(String(writeText.mock.calls[2]?.[0])).toBe(absolute);
     expect(toast).toHaveBeenCalledWith("Invite link copied.");
 
     assertGoalPage(container, pageContract());
@@ -218,7 +222,7 @@ describe("create, invite sharing and join", () => {
     expect(screen.queryByRole("button", { name: "Share group link" })).not.toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Share group link" }));
     const link = await screen.findByTestId("circle-invite-link");
-    expect(link.textContent).toMatch(new RegExp(`/circles/join/${ROTATED_CODE}$`));
+    expect(link.textContent).toBe(`${window.location.origin}${ROTATED_PATH}`);
     expect(postBodies("/api/circles/12/invite/revoke")).toEqual([{ circleId: 12, idempotencyKey: expect.stringMatching(UUID) }]);
     expect(screen.getByRole("button", { name: "Hide group link" })).toBeTruthy();
     assertGoalPage(container, pageContract());
@@ -235,15 +239,15 @@ describe("aggregate-only coverage", () => {
     expect(rows).toHaveLength(3);
     expect(rows[0]?.textContent).toContain("Cedar Labs");
     expect(rows[0]?.textContent).toContain("Verified insiders in this circle: 4");
-    expect(rows[0]?.textContent).toContain("Circle members asking here: 1–2 people");
+    expect(rows[0]?.textContent).toContain("Other members asking here: 1–2 people");
     expect(rows[1]?.textContent).toContain("Northwind Traders");
     expect(rows[1]?.textContent).toContain("Verified insiders in this circle: 1–2");
-    expect(rows[1]?.textContent).toContain("Circle members asking here: none yet");
+    expect(rows[1]?.textContent).toContain("Other members asking here: none yet");
     expect(rows[2]?.textContent).toContain("Kestrel Pay");
     expect(rows[2]?.textContent).toContain("Verified insiders in this circle: none yet");
-    expect(rows[2]?.textContent).toContain("Circle members asking here: 5 people");
+    expect(rows[2]?.textContent).toContain("Other members asking here: 5 people");
     expect(within(coverage).getByRole("link", { name: "Cedar Labs" }).getAttribute("href")).toBe("/explore/cedar-labs");
-    expect(screen.getByText("No company coverage yet. It appears when circle members verify their work email or send referral requests.")).toBeTruthy();
+    expect(screen.getByText("No company coverage yet. It shows once 3 or more other people are in the circle and a member has verified a work email or asked for a referral.")).toBeTruthy();
     expect(screen.getByText(/Counts below 3 people show as 1–2/)).toBeTruthy();
     // Only owners see the invite action; a member's circle has none.
     expect(screen.getAllByRole("button", { name: "Share group link" })).toHaveLength(1);

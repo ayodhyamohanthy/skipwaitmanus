@@ -1,0 +1,16 @@
+{
+  "signedIn": false,
+  "routes": [
+    { "method": "GET", "path": "/api/referrer-fast-track/vanity/acme/asia", "match": "exact", "status": 200, "body": { "link": { "companyDomain": "acme.com", "isActive": true } } },
+    { "method": "GET", "path": "/api/giving-card/vanity/acme/asia", "match": "exact", "status": 200, "body": {
+      "card": {
+        "counts": {
+          "referred": { "total": 30, "verified": 12, "reported": 18 },
+          "interviews": { "total": 12, "verified": 4, "reported": 8 },
+          "hired": { "total": 5, "verified": 2, "reported": 3 }
+        },
+        "asOf": "2026-12-18"
+      }
+    } }
+  ]
+}

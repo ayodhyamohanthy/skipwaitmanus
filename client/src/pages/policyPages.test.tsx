@@ -206,7 +206,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="support"]')).toBeTruthy();
     const email = screen.getByRole("link", { name: /Email support@skipwait.me/ });
     expect(email.getAttribute("href")).toMatch(/^mailto:support@skipwait\.me\?subject=/);
-    expect(screen.getByRole("link", { name: /Re-check payment/ }).getAttribute("href")).toBe("/premium");
+    // HELP-plan-carryover-truth: the link is named after the page it opens (/premium's heading).
+    expect(screen.getAllByRole("link", { name: /Get more referral requests/ }).every(link => link.getAttribute("href") === "/premium")).toBe(true);
     expect(screen.getByRole("link", { name: /Open My requests/ }).getAttribute("href")).toBe("/requests");
     expect(screen.getAllByRole("link", { name: /Open Settings|Privacy controls/ }).every(link => link.getAttribute("href") === "/settings")).toBe(true);
     expect(screen.queryByText("Draft · pending legal review")).toBeNull();
@@ -310,6 +311,16 @@ describe("paused credit packs copy guard (D-044, D-153, D-219, PR666 F2)", () =>
     expect(document.title).not.toMatch(/Buy referral credits/i);
     const metaDesc = document.querySelector('meta[name="description"]')?.getAttribute("content") ?? "";
     expect(metaDesc).not.toMatch(/Extra credits are sold in packs/i);
+    cleanup();
+  });
+
+  // D-588 / D-173 / D-180: the buyer-facing unit is a referral request, so the
+  // About page's paused-pack sentence never says "credit"/"credits".
+  it("About states the paused packs as extra referral requests and never says credit", () => {
+    const { container: about } = render(<About />);
+    const text = about.textContent ?? "";
+    expect(text).toContain("one-off extra referral requests are currently paused");
+    expect(text).not.toMatch(/\bcredits?\b/i);
     cleanup();
   });
 });

@@ -1,7 +1,7 @@
 // SEARCH-universal (D-394): the one search answer. One box takes a job title,
 // a job link, a company name or a company website and answers with careers job
-// links, referrer presence, "Apply on the careers site" and "Ask for a
-// referral". Classification and ranking are pure; the route
+// links (each job's applyUrl, the original posting), referrer presence and
+// "Ask for a referral". Classification and ranking are pure; the route
 // (server/searchRoutes.ts) owns HTTP and the default wiring reads the same
 // directory, discovery, preview and catalog sources the existing surfaces use.
 //
@@ -19,7 +19,7 @@ import { buildTitleFulltext } from "./jobTitleFulltext";
 import { splitTrailingLocation } from "./locationSearch";
 import { SEARCH_COMPANY_LIMIT, SEARCH_JOB_LIMIT, searchJobLinkSchema, searchResponseSchema, type SearchCompanyHit, type SearchInputKind, type SearchJobHit, type SearchJobLink, type SearchResponse } from "../shared/search";
 import { completeTargetRoleUrl, isValidTargetRoleUrl } from "../shared/referralUrl";
-import { canonicalJobApplyUrl, isForbiddenJobLinkHost, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
+import { canonicalJobApplyUrl, isForbiddenJobLinkHost, jobApplyUrlCounterpart, permittedJobBoardFromUrl } from "../shared/jobLinkHosts";
 import type { NormalizedCatalogJob } from "./jobSources/greenhouse";
 import { parseCareerPage } from "./jobSources/careerPage";
 import { careerIo, permittedCareerRead } from "./jobSources/careerRead";
@@ -27,7 +27,7 @@ import { catalogJobs, companies as companiesTable, companyJobSources } from "../
 import { COMPANY_DISCOVERY_ENABLED, COMPANY_DISCOVERY_LIMIT, COMPANY_DISCOVERY_MIN_QUERY, discoverCompanies, type DiscoveryOutcome } from "./companyDiscovery";
 import { assembleCompanies, computePresentCompanyIds } from "./companyDirectory";
 import { resolveCompanySource } from "./companyDirectorySource";
-import { normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
+import { namesDiscoveredCompany, normalizeCompanyName, searchCompanies, searchCompaniesForgiving } from "./companySearch";
 import { workDomainFor } from "./companyWorkDomain";
 import { directEmployerDomainFromTargetUrl, forbiddenHostEmployerCandidatesFromTargetUrl, normalizedEmployerKey, verifiedEmployerDomainFromProtectedHostedListing } from "./employerRouting";
 import { getDb, likeSearchPattern } from "./db";
@@ -478,10 +478,17 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // candidate; the jobs read for that check is reused when nothing is corrected.
   let typo: Pick<SearchResponse, "correctedQuery" | "suggestions"> = {};
   let uncorrectedJobs: CatalogJobRow[] | undefined;
+  let typedDiscovery: Awaited<ReturnType<typeof discoverSafely>> | undefined;
   if (correctTypos && matched.length === 0 && !queryHasJobTitleWords(searchText)) {
     uncorrectedJobs = await readJobs(searchText);
     if (uncorrectedJobs.length === 0) {
       const forgiven = searchCompaniesForgiving(snapshot.companies, searchText);
+      // #3328: a real company of exactly the typed name is never corrected into a different listed one.
+      if (forgiven.correctedQuery) {
+        typedDiscovery = await discoverSafely(deps, searchText, clientKey);
+        if (namesDiscoveredCompany(searchText, typedDiscovery.discovered)) forgiven.correctedQuery = undefined;
+        else typedDiscovery = undefined;
+      }
       if (forgiven.correctedQuery) {
         matched = forgiven.companies.slice(0, SEARCH_COMPANY_LIMIT);
         searchText = forgiven.correctedQuery;
@@ -498,7 +505,7 @@ export async function runUniversalSearch(rawQuery: string, deps: UniversalSearch
   // take seconds while the catalog answer is ready (JOBS-search-scale section 4.4: universal search p95
   // <= 300 ms). Company-name searches keep discovery exactly as before.
   const titleSearch = queryHasJobTitleWords(searchText);
-  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : await discoverSafely(deps, searchText, clientKey);
+  const outcome = titleSearch ? { discovered: [], state: "ok" as const } : typedDiscovery ?? await discoverSafely(deps, searchText, clientKey);
   const discovered = discoveredOnly(snapshot, { companies: outcome.discovered, degraded: outcome.state === "degraded" });
   // D-500 follow-up: a search that names a directory company lists that company's own open jobs first.
   const own = companiesNamedBy(matched, searchText).map(company => company.id);
@@ -696,10 +703,13 @@ async function readCatalogJobRows(db: NonNullable<Awaited<ReturnType<typeof getD
   return rowsFrom().where(and(...[eligibility, ...(placeFilter ? [placeFilter] : [])])).orderBy(...order).limit(limit);
 }
 
-const APPLY_URL_VARIANTS = 8;
+/** Raw spellings read per link: canonical, without and with a trailing slash, each with and without `www.`. */
+const APPLY_URL_SPELLINGS = 8;
+/** The pasted link and, for an Ashby or Lever job, its posting page or application form (issue #3054). */
+const APPLY_URL_VARIANTS = APPLY_URL_SPELLINGS * 2;
 
 /** Raw apply URL spellings that share one canonical form, so the exact lookup stays an indexed equality read. */
-function applyUrlQueryForms(canonicalUrl: string): string[] {
+function applyUrlSpellings(canonicalUrl: string): string[] {
   const forms = new Set<string>([canonicalUrl]);
   try {
     const url = new URL(canonicalUrl);
@@ -723,6 +733,17 @@ function applyUrlQueryForms(canonicalUrl: string): string[] {
       }
     }
   } catch { /* canonicalUrl is already a parsed URL */ }
+  return Array.from(forms).slice(0, APPLY_URL_SPELLINGS);
+}
+
+/**
+ * Every raw spelling of the pasted link and of its Ashby or Lever counterpart. The catalog stores the posting
+ * page, while a row synced before issue #3054 holds the application form until the next hourly sync, and a
+ * seeker may paste either one.
+ */
+function applyUrlQueryForms(canonicalUrl: string): string[] {
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  const forms = new Set([...applyUrlSpellings(canonicalUrl), ...(counterpart ? applyUrlSpellings(counterpart) : [])]);
   return Array.from(forms).slice(0, APPLY_URL_VARIANTS);
 }
 
@@ -753,7 +774,11 @@ async function findCatalogJobByApplyUrl(canonicalUrl: string): Promise<CatalogJo
     ))
     .orderBy(desc(catalogJobs.publishedAt), desc(catalogJobs.id))
     .limit(APPLY_URL_VARIANTS));
-  return createCatalogRowValidator().validate(rows).find(row => canonicalJobApplyUrl(row.applyUrl) === canonicalUrl);
+  const valid = createCatalogRowValidator().validate(rows);
+  const counterpart = jobApplyUrlCounterpart(canonicalUrl);
+  // The row holding the exact pasted link wins; the same job's other page (posting or form) answers otherwise.
+  return valid.find(row => canonicalJobApplyUrl(row.applyUrl) === canonicalUrl)
+    ?? (counterpart ? valid.find(row => canonicalJobApplyUrl(row.applyUrl) === counterpart) : undefined);
 }
 
 /**
