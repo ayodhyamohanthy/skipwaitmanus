@@ -26152,8 +26152,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/ASK-role-title-uuid.md",
-      "syncedTo": "D-600",
-      "status": "todo",
+      "syncedTo": "D-601",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26169,7 +26169,7 @@
         "docs/plans/ASK-role-title-uuid.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key. Outcome: roleTitleFromUrl rejects UUID and opaque long hex segments; useAskComposer prefers jobSelection.title; red-first findModel.test.ts 16/16 and jobAsk.test.tsx 9/9 pass; scope-check clean; full gate, CI and live verification recorded in PR/report."
     },
     {
       "row": "ROADMAP",
