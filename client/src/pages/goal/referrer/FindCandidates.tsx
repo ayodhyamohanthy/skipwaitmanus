@@ -18,7 +18,7 @@ import {
 
 type ReferrerSearchAggregate = z.infer<typeof referrerSearchAggregateSchema>;
 
-export const GOAL_PAGE = { goalLine: "Find people who want a referral at your company." } as const;
+const GOAL_LINE = "Find people who want a referral at your company.";
 
 const SEARCH_PATH = "/api/referrer-search/candidates";
 const AGGREGATE_PATH = "/api/referrer-search/aggregate";
@@ -277,7 +277,7 @@ function SignedInFindCandidates() {
   if (!signedIn) {
     return (
       <main data-skipwait-screen="find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6">
-        <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <div className="mt-6"><GoalNextStep reason="Sign in with your work email to find opted-in candidates at your company."><GoalButton variant="primary" onClick={() => { window.location.assign("/sign-in"); }}>Sign in</GoalButton></GoalNextStep></div>
       </main>
     );
@@ -286,7 +286,7 @@ function SignedInFindCandidates() {
   return (
     <main data-skipwait-screen="find-candidates" data-testid="goal-find-candidates" className="g-scope mx-auto w-full max-w-2xl px-4 py-6 gdesk:px-5">
       <header>
-        <h1 className="text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
+        <h1 className="text-g-display text-g-ink">{GOAL_LINE}</h1>
         <p className="mt-2 text-g-body text-g-ink-2">People who chose to be found by verified employees. Cards show job facts only: no name, photo, email, current employer or resume. Free text can still identify someone. Searching is private; candidates never see who viewed them.</p>
         {aggregateText ? <p data-testid="candidate-aggregate" className="mt-2 text-g-label text-g-ink">{aggregateText}</p> : null}
       </header>
