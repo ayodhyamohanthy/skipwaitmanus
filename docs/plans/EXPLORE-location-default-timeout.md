@@ -28,4 +28,4 @@ Root cause: `/explore` mounts the optional country-default lookup (`useDefaulted
 
 ## Status
 
-- EXPLORE-location-default-timeout: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7c02 — 2026-12-18 — branch agent/queue/explore-location-default-timeout
+- EXPLORE-location-default-timeout: done — cdcb712a8 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7c02, 2026-12-18 — branch agent/queue/explore-location-default-timeout. `fetchLocationDefault` settles timeout, abort, non-ok response and malformed body as `{ place: null }`, so the optional lookup is a successful query with no default and no `[API Query Error]` is logged; 2,500 ms timeout, query options and callers unchanged. Red first: 2 new tests failed with `expected 'error' to be 'success'` in `useLocationDefault.test.tsx`, then 7/7 pass; focused 58/58 (`useLocationDefault`, `jobsLocationDefault`, `explore`); `pnpm check`, token audit, migration lint, deploy triggers and build pass; full vitest 23,398 passed / 59 skipped with the 3 known macOS script flakes. Required CI, landing and live readback pending.
