@@ -24968,7 +24968,7 @@
       "title": "/how-it-works has no main landmark and /help, /safety and /report have two nested ones, so 'Skip to main content' does nothing on one and screen readers announce two mains on three",
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-566",
       "dependsOn": [],
       "epic": "ROADMAP",
