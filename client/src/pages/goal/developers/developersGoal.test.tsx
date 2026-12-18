@@ -103,6 +103,7 @@ describe("goal /developers", () => {
     const code = await screen.findByRole("region", { name: "Quick start code" });
     expect(code.tagName).toBe("PRE");
     expect(code.getAttribute("tabindex")).toBe("0");
+    expect(code.className).toContain("focus-visible:shadow-g-focus");
     expect(code.textContent).toContain("curl");
     expect(code.textContent).toContain("tools/list");
   });
