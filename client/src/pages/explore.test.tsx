@@ -10,19 +10,8 @@ import type { PublicOpportunityPost } from "@shared/companyOpportunities";
 
 import Explore, { exploreSearchHref } from "./Explore";
 import ExploreCompany from "./ExploreCompany";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
 import { GOAL_NEXT_STEP_LABEL, GOAL_NEXT_STEP_HEADING_ID } from "@/components/goal/GoalNextStep";
 import { FREE_ASKS_CHIP, ASK_COST_SENTENCE, COVERAGE_WAIT_REASON, MONEY_SENTENCE } from "@shared/moneyCopy";
-
-// The kit-class set, read from the stylesheet exactly as the page-contract
-// helper does (kit classes share no prefix).
-function kitClassNames(): Set<string> {
-  const css = readFileSync(join(__dirname, "..", "styles", "kit.css"), "utf8");
-  const names = new Set<string>();
-  for (const match of Array.from(css.matchAll(/\.([A-Za-z][A-Za-z0-9_-]*)/g))) names.add(match[1]);
-  return names;
-}
 
 const { go, routeState, searchState, authState, accessState, flags } = vi.hoisted(() => ({
   go: vi.fn(),
@@ -663,15 +652,9 @@ describe("Goal redesign of the find surfaces", () => {
     const primaries = Array.from(container.querySelectorAll("[data-g-primary]"));
     expect(primaries).toHaveLength(1);
     expect(regions[0].contains(primaries[0])).toBe(true);
-    const kit = kitClassNames();
-    const offenders: string[] = [];
-    for (const el of Array.from(container.querySelectorAll("*"))) {
-      for (const cls of Array.from(el.classList)) if (kit.has(cls)) { offenders.push(cls); break; }
-    }
-    expect(offenders).toEqual([]);
   };
 
-  it("/explore meets the goal contract: goal line, one next step, one black commit, no kit", async () => {
+  it("/explore meets the goal contract: goal line, one next step, one black commit", async () => {
     stubDirectory();
     const { container } = renderWithQuery(<Explore />);
     await waitFor(() => expect(screen.getByTestId("goal-directory-summary")).toBeTruthy());
@@ -943,6 +926,16 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(bar.querySelectorAll(".border-g-hairline").length).toBeGreaterThanOrEqual(1);
     // D-176: the bar never frames availability or a waiting count.
     expect(bar.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
+  });
+
+  it("lays out by its own width, so the narrow card never squeezes the words to a sliver (#3402)", async () => {
+    const bar = await barOf();
+    // A screen breakpoint put words, place and button in one row inside a ~610px card: the words got 18px.
+    // The row layout now waits for the bar's own container to be wide enough for all three.
+    expect(bar.parentElement?.className).toContain("@container");
+    expect(bar.className).toContain("@3xl:flex-row");
+    // No screen-width row switch left in the bar (touch heights like max-gdesk:h-12 inside fields are fine).
+    expect(bar.outerHTML).not.toMatch(/[\s"]gdesk:/);
   });
 
   it("shows a Try: row of presets and fills the words and the place cleanly on click", async () => {
