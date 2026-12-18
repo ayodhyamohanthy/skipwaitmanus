@@ -25818,6 +25818,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-582 CEO review: live /api/companies/wipro/reply-signal shows band 1, 65 decisions and /api/companies/stripe/reply-signal shows band 1, 5 decisions while /api/public-proof is insufficient for every block; Wipro is the live-QA sandbox company and the demo seeker/referrer accounts made those decisions. loadCompanyReplySignal filters only company domain and approve/pass, with no sandbox/operator/admin/suspended exclusion that companyOutcomeCounts.ts and publicProofRoutes.ts already apply. Exclude a decision when the request seeker or deciding actor is a sandbox account (isSandboxAccount), admin role, suspended, or an operator domain (skipwait.me, reviewer.skipwait.me, admin email domain), reusing the companyOutcomeCounts predicate; keep the response contract, 90-day window, earliest approve/pass per request and 3-decision floor; red-first tests in server/companyReplySignal.test.ts; add the exclusion to the reply-signal line in client/public/llms.txt; live readback of Wipro and Stripe before done. The switched-off siblings companyResponseSignal.ts and companyResponseTime.ts carry the same query shape and their release rows must apply the same exclusion before flipping; this row changes neither. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-1930-location-labels.md",
+      "syncedTo": "D-583",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "JOBS-1930-location-labels",
+      "title": "Drop the leftover \"in the US\" location labels from the public company jobs Location filter (issue #1930, D-153)",
+      "lane": "jobs-1930-location-labels",
+      "branch": "agent/queue/jobs-1930-location-labels",
+      "owns": [
+        "server/jobSources/greenhouse.ts",
+        "server/jobSources/greenhouse.test.ts",
+        "docs/plans/JOBS-1930-location-labels.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-583 CEO review (issue #1930): live GET /api/companies/stripe/jobs returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2 because parseGreenhouseLocation removes the mode word but only strips a leading from/the, leaving in the US and joining in the US, Canada. Fix parseGreenhouseLocation so Remote in the US/Canada yields whole places (US, Canada) and keeps every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts; PR #2052 is not a landable carrier (D-166; conflicting, typecheck red, branch ccr-*) so reuse its greenhouse diff only and do not land it; live readback of Stripe facets before issue closes (D-547, Refs #1930 never a closing keyword). No schema, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }
