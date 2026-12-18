@@ -244,6 +244,7 @@ describe("ROUTE_SHELL_MODULES", () => {
       "/referrer-home": ["src/pages/ReferrerHome.tsx"],
       "/sign-in": ["src/pages/SignIn.tsx"],
       "/requests": ["src/pages/MyRequests.tsx"],
+      "/referrer/impact": ["src/pages/ReferrerImpact.tsx", "src/pages/goal/referrer/GoalReferrerImpact.tsx"],
     });
     // QUALITY-public-agent-read: /sign-in has an entry-side route entry now, but it is never listed
     // in the indexable PUBLIC_ROUTES (nor in the sitemap), so a shell route still has no snapshot to collide with.
@@ -261,6 +262,9 @@ describe("ROUTE_SHELL_MODULES", () => {
     expect(app).toMatch(/<Route path="\/sign-in" component=\{SignIn\} \/>/);
     expect(app).toMatch(/const MyRequests = lazy\(\(\) => import\("\.\/pages\/MyRequests"\)\)/);
     expect(app).toMatch(/<Route path="\/requests" component=\{MyRequests\} \/>/);
+    expect(app).toMatch(/const ReferrerImpact = lazy\(\(\) => import\("\.\/pages\/ReferrerImpact"\)\)/);
+    expect(app).toMatch(/<Route path="\/referrer\/impact">\s*<AppShell><ReferrerImpact \/><\/AppShell>/);
+    expect(read("src/pages/ReferrerImpact.tsx")).toMatch(/const GoalReferrerImpact = lazy\(\(\) => import\("\.\/goal\/referrer\/GoalReferrerImpact"\)\)/);
   });
 });
 
