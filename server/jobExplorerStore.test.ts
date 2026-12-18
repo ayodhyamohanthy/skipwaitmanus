@@ -202,7 +202,7 @@ describe("job explorer SQL plan", () => {
       function: jobFunction, posted: "week", employmentType: "full_time", postedSalary: "posted",
       referrer: "verified", industry: "Technology",
     }), now, sql`j.locations = ${"London"}`, presentIds);
-    const qParam = "+(engineer* dev*)";
+    const qParam = "+(engineer* developer* dev devops* \"dev ops\")";
     const summary = render(plan.summary);
     // Every filtered scalar column is NULL in the summary; its facet arrives from the union instead.
     for (const column of ["posted_day", "posted_week", "posted_month", "posted_salary", "referrer_count", "work_onsite", "work_hybrid", "work_remote", "work_unknown", "employment_full_time", "employment_part_time", "employment_contract", "employment_temporary", "employment_internship"]) {
@@ -310,7 +310,7 @@ describe("job explorer SQL plan", () => {
   it("JOBS-search-scale (section 4.4): indexed title queries use FULLTEXT MATCH AGAINST in boolean mode, phrase matches first", () => {
     const fe = render(buildJobExplorerQueries(query({ q: "frontend developer" }), now).summary);
     expect(fe.sql).toContain("MATCH(j.title) AGAINST (? IN BOOLEAN MODE)");
-    expect(fe.params).toContain('+(frontend* "front end") +(engineer* dev*)');
+    expect(fe.params).toContain('+(frontend* "front end") +(developer* engineer* dev devops* "dev ops")');
     expect(fe.params).not.toContain("%frontend%");
 
     const relevant = render(buildJobExplorerQueries(query({ q: "frontend developer", sort: "relevant" }), now).page);
