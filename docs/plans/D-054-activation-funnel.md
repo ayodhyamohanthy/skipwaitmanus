@@ -104,4 +104,4 @@ client tracking SDK (D-204 (3), D-087); no third-party dependency; no owner acti
 
 ## Status
 
-- D-054-activation-funnel: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-601); build, tests and live admin readback pending.
+- D-054-activation-funnel: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-603); build, tests and live admin readback pending.
