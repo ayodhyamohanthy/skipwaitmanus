@@ -47,6 +47,13 @@ attempts), 50 passed. With the fix all 53 pass:
 
 ## Status
 
-- in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1 — 2026-12-18 — branch
-  agent/queue/qa-a11y-release-retry — synced to D-569. Registered under D-200/D-324 after issue
-  #3139 auto-closed on a passing run. Reverting the commit is the rollback.
+- done — c705c8c89 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · cef1 — 2026-12-18 — branch
+  agent/queue/qa-a11y-release-retry, merged with origin/main dcf229808; synced to D-569. Red first: 3
+  failing before the fix in scripts/liveQaA11y.test.ts (web drift retried, API drift retried, bounded
+  attempts), 50 passed; fixed file 53 pass; a11y + qaFileBugs + liveQaSignedIn 106 pass. Gate: check 0 ·
+  token audit OK · migration lint OK · deploy triggers OK · build 0 · required CI green on 506dc4452
+  (typecheck, unit shards 1-3, e2e journeys, production build, queue gate, evidence gate); local full
+  vitest on the same code 22979 passed / 59 skipped / 4 failed (3 macOS script-harness failures reproduce
+  on clean main; reachRoutes rate-limit test passes in isolation). Live: none (QA runner script only, no
+  deployed surface). Left out / follow-ups: issue-branch PR #3156 closed after #3139 auto-closed; this row
+  carries the same fix. Reverting the commit is the rollback.
