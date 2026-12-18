@@ -178,6 +178,19 @@ describe("UniversalSearchResults", () => {
     expect(onOpenJobLink).toHaveBeenCalledTimes(1);
   });
 
+  it("WALL-job-marker (D-568): shows the plain sentence for a job with a live post and opens that post's ask link", async () => {
+    const onOpenJobLink = vi.fn();
+    const hit = job();
+    vi.stubGlobal("fetch", vi.fn(async (input: string) => input.startsWith("/api/wall/job-markers?")
+      ? json(200, { markers: [{ url: hit.applyUrl, opportunityId: 42 }] })
+      : input === "/api/seeker-job-alerts" ? json(200, { alerts: [] }) : json(404, {})));
+    render(<UniversalSearchResults state={ready({ jobs: [hit] })} onOpenJobLink={onOpenJobLink} />, { wrapper });
+    await waitFor(() => expect(screen.getByTestId("wall-job-marker").textContent).toBe("A verified employee refers for this role"));
+    fireEvent.click(screen.getByRole("button", { name: "Ask for a referral" }));
+    expect(reach.go).toHaveBeenCalledWith(`/ask?post=42&job=${encodeURIComponent(hit.applyUrl)}`);
+    expect(onOpenJobLink).not.toHaveBeenCalled();
+  });
+
   it("says a request goes to the company's employees as they join when it has none (D-439)", () => {
     renderResults(<UniversalSearchResults state={ready({ jobs: [job({ referrerPresence: "none" })] })} onOpenJobLink={vi.fn()} />);
     expect(screen.getByText(/Request now · goes to .+ employees as they join/)).toBeTruthy();

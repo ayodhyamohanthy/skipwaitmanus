@@ -5,7 +5,7 @@ import React from "react";
 import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests, { answerTimePhase } from "./MyRequests";
+import { answerTimePhase, MyRequestsView } from "./MyRequests";
 
 // SEEKER-wait-ui (D-438): the answer-time switch ships off; these suites turn it on per test only.
 const waitTime = vi.hoisted(() => ({ on: false }));
@@ -38,7 +38,7 @@ vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="bu
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 const day = 24 * 60 * 60 * 1000;

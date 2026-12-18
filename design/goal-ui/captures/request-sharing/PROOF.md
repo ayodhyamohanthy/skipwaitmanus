@@ -14,4 +14,4 @@ Packet: `docs/plans/SHARE-waiting-request.md` §4-§6. Switch: `REQUEST_SHARING_
 ## Status
 
 - Focused Vitest suites green locally; `pnpm check` green.
-- Real 1280/390 pixel captures and a signed-in live journey are **unverified**: no browser session with the D-393 demo accounts was run in this build. SHARE-qa owns the composed end-to-end and pixel proof.
+- SHARE-qa followed with composed real-MySQL/browser proof and fresh pixel captures in this folder; see `docs/qa/request-sharing.md` for the five passing journeys, D-507 publication-binding cases, live dark probe and remaining release-owned enabled journey. Sharing remains off.

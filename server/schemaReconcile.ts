@@ -1367,6 +1367,10 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   { table: "resumeUploadSessions", column: "permanentStorageKey", definition: "VARCHAR(1024) NULL" },
   { table: "referralAttachments", column: "uploadSessionId", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "idempotencyKey", definition: "VARCHAR(64) NULL" },
+  // 0167 (FIRSTVISIT-packet-contact): accepted-view-only seeker contact fields, nullable.
+  { table: "referralRequests", column: "contactEmail", definition: "VARCHAR(320) NULL" },
+  { table: "referralRequests", column: "contactPhone", definition: "VARCHAR(40) NULL" },
+  { table: "referralRequests", column: "contactLinkedIn", definition: "VARCHAR(500) NULL" },
   { table: "referralRequests", column: "requestFingerprint", definition: "VARCHAR(64) NULL" },
   { table: "referralRequests", column: "debitTransactionId", definition: "INT NULL" },
   { table: "tokenTransactions", column: "source", definition: "VARCHAR(40) NULL" },
@@ -1439,6 +1443,11 @@ export const DESIRED_COLUMNS: Array<{ table: string; column: string; definition:
   // subtag. Both nullable; null means behaviour exactly as before.
   { table: "accountPreferences", column: "language", definition: "VARCHAR(16) NULL" },
   { table: "accountPreferences", column: "signupLanguage", definition: "VARCHAR(16) NULL" },
+  // GIVING-card (0169, D-557): opt-in public giving record, off by default; flags retained on rollback.
+  { table: "accountPreferences", column: "givingCardEnabled", definition: "TINYINT(1) NOT NULL DEFAULT 0" },
+  { table: "accountPreferences", column: "givingCardShowOnLink", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowOnLinkedIn", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
+  { table: "accountPreferences", column: "givingCardShowBesideName", definition: "TINYINT(1) NOT NULL DEFAULT 1" },
   { table: "bandedReferralBalances", column: "userId", definition: "INT NOT NULL" },
   { table: "bandedReferralBalances", column: "level", definition: "ENUM('early','mid','senior','executive') NOT NULL" },
   { table: "bandedReferralBalances", column: "includedRemaining", definition: "INT UNSIGNED NOT NULL DEFAULT 0" },

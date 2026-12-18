@@ -15,8 +15,8 @@ const job = (jobId: number, extra: Partial<BestBetsJob> = {}): BestBetsJob => ({
 });
 
 describe("best bets contract (D-456, D-475, D-539)", () => {
-  it("stays dark behind its shared source switch with the packet's limits", () => {
-    expect(BEST_BETS_ENABLED).toBe(false);
+  it("is on since MATCH-best-bets-release (one-line rollback: the shared source switch) with the packet's limits", () => {
+    expect(BEST_BETS_ENABLED).toBe(true);
     expect(BEST_BETS_PATH).toBe("/api/best-bets");
     expect(BEST_BETS_LIMIT).toBe(10);
     expect(BEST_BETS_WEIGHTS).toEqual({ title: 4, function: 3, level: 2, location: 1 });
