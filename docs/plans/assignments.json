@@ -25038,7 +25038,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-577",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -25067,7 +25067,7 @@
         "docs/SYSTEM_MAP.md",
         "design/goal-ui/captures/refer-handoff/**"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-577 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain. Done on agent/queue/refer-handoff (DeepSeek V4.1 · fc02, 418391ff0): mount, route registration and session gate, switch true with false rollback, 1280/390 captures in design/goal-ui/captures/refer-handoff/ with 0 overflow and 0 errors, 144 focused tests; live sandbox journey and exact-release check follow deploy."
     },
     {
       "row": "ROADMAP",

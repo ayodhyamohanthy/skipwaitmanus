@@ -11,7 +11,9 @@ import { GoalButton, GoalCompanyMark } from "@/components/goal";
 import { ReferralCoverageInviteBanner } from "./CoverageInviteBanner";
 import { VouchChoice, VOUCH_CHOICE_REQUIRED } from "./VouchChoice";
 import { FitPacket } from "@/components/referrer-review/FitPacket";
+import { Handoff } from "@/components/referrer-review/Handoff";
 import { VouchEvidence } from "@/components/referrer-review/VouchEvidence";
+import { REFER_HANDOFF_ENABLED } from "@shared/referHandoff";
 import type { VouchBasis } from "@shared/referralVouch";
 
 // Before acceptance the server sends files locked: no name, id or link (D-019(e), shared/referrerAskView.ts). After
@@ -44,7 +46,7 @@ export function ReviewFrame({ screen, eyebrow, title, backHref, children }: { sc
   );
 }
 
-export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide }: {
+export function ClaimedReview({ request, activeDocument, setActiveDocument, message, setMessage, deciding, error, vouch, setVouch, onDecide, handoffEnabled = REFER_HANDOFF_ENABLED }: {
   request: ClaimedCompanyRequest;
   activeDocument: number;
   setActiveDocument: (index: number) => void;
@@ -56,12 +58,19 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
   vouch: VouchBasis | null;
   setVouch: (next: VouchBasis) => void;
   onDecide: (approved: boolean) => void;
+  /** REFER-handoff (D-556, D-577): REFER_HANDOFF_ENABLED; tests and the rollback can pass false. */
+  handoffEnabled?: boolean;
 }) {
   const candidate = request.candidateName || "Candidate";
   const attachments = request.attachments;
-  const approveBlocked = !attachments.length
-    ? "A document is needed before approving this request."
-    : !vouch ? VOUCH_CHOICE_REQUIRED : undefined;
+  const [handoffOpen, setHandoffOpen] = useState(false);
+  const [handedOff, setHandedOff] = useState(false);
+  useEffect(() => { setHandoffOpen(false); setHandedOff(false); }, [request.id]);
+  const approveBlocked = handedOff
+    ? "This request was handed to a colleague."
+    : !attachments.length
+      ? "A document is needed before approving this request."
+      : !vouch ? VOUCH_CHOICE_REQUIRED : undefined;
   return (
     <ReviewFrame screen="referrer-review" eyebrow="PRIVATE REVIEW" title={`${candidate} is requesting your referral`} backHref="/inbox">
       {error ? <p role="alert" className="mt-6 max-w-[680px] rounded-g-tile border border-g-hairline p-3 text-g-meta text-g-ink">{error}</p> : null}
@@ -92,7 +101,15 @@ export function ClaimedReview({ request, activeDocument, setActiveDocument, mess
           <GoalButton variant="primary" className="mt-5 w-full" busy={deciding} busyLabel="Recording decision…" disabledReason={approveBlocked} onClick={() => onDecide(true)}>
             Approve referral <Send className="size-4" aria-hidden="true" strokeWidth={1.75} />
           </GoalButton>
-          <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+          <GoalButton variant="outline" className="mt-3 w-full" disabledReason={deciding ? "Recording your decision…" : handedOff ? "This request was handed to a colleague." : undefined} onClick={() => onDecide(false)}>Decline respectfully</GoalButton>
+          {handedOff ? <p role="status" className="mt-3 text-g-meta text-g-ink-2">Handed off to your colleague. They decide freely.</p> : null}
+          {handoffEnabled ? (
+            handoffOpen ? (
+              <Handoff requestId={request.id} onCancel={() => setHandoffOpen(false)} onHandedOff={() => setHandedOff(true)} />
+            ) : !handedOff ? (
+              <GoalButton variant="outline" className="mt-5 w-full" onClick={() => setHandoffOpen(true)}>Hand off to a colleague</GoalButton>
+            ) : null
+          ) : null}
         </aside>
       </section>
     </ReviewFrame>

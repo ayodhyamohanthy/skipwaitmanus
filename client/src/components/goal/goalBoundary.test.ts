@@ -138,6 +138,9 @@ MOVED_SURFACES.add("components/giving-card/GivingCardShareLine.tsx");
 // REFER-portal-kit (D-556): the accepted packet's copy-all block and honest email line, new and goal-native,
 // mounted only by the referral packet in the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer-review/PortalKit.tsx");
+// REFER-handoff (D-556, D-577): the one-line hand-off panel, new and goal-native (goal tokens only),
+// mounted only by the claimed review card while REFER_HANDOFF_ENABLED is on.
+MOVED_SURFACES.add("components/referrer-review/Handoff.tsx");
 // PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
 // mounted only by the moved Ask page and AskDrawer beside the pitch builder.
 MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
