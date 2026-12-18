@@ -28,4 +28,4 @@ Root cause: `/explore` mounts the optional country-default lookup (`useDefaulted
 
 ## Status
 
-- EXPLORE-location-default-timeout: registered by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — fix and red-first tests are on branch agent/bug/3227-live-qa-seeker-explore-console-error-api-query-error-timeouterror-signal-timed-o (PR #3234, queue-gate refused after issue #3227 auto-closed); no code, CI or live proof on this row yet.
+- EXPLORE-location-default-timeout: in progress — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 7c02 — 2026-12-18 — branch agent/queue/explore-location-default-timeout
