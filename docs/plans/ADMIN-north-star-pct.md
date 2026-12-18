@@ -120,4 +120,4 @@ metric stays an admin-only aggregate count; no person, email, hash or request te
 
 ## Status
 
-- ADMIN-north-star-pct: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — branch agent/queue/admin-north-star-pct
+- ADMIN-north-star-pct: done — 370f85848 — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — branch agent/queue/admin-north-star-pct — `referredWithin7DaysPct` now divides the window's asks first Referred within 7 days of first visibility by all window asks (out-of-window asks excluded), matching the weekly table and the panel copy; red-first 4 new cases failed on the old formula (67/20, 100/20, 100/20, 100/50) and flowBaseline 22/22 plus flow-health route/panel 47/47 pass; pnpm check, token audit, migration lint, deploy triggers and build pass; full vitest 24,048 passed / 59 skipped (5 unrelated flakes pass 46/46 alone, 3 known macOS script failures); exact-head CI, landing and live admin readback remain pending.
