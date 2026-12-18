@@ -120,4 +120,4 @@ sweep re-reads the boards); live readback happens after the affected boards re-s
 
 ## Status
 
-- JOBS-1930-location-fragments: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-18 — row registered by D-594 (CEO review); the remaining live broken location labels of issue #1930 are unfixed; parser fix, red-first tests and live readback pending.
+- JOBS-1930-location-fragments: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 66fb — 2026-12-18 — branch agent/queue/jobs-1930-location-fragments
