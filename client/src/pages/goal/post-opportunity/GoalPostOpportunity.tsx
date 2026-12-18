@@ -27,6 +27,7 @@ function Kicker({ children }: { children: string }) {
 }
 
 const inputClass = "h-(--g-control-h) w-full rounded-g-control border border-g-control-edge bg-white px-3 text-g-body text-g-ink outline-none focus:border-g-ink";
+const accessHeading = <h1 className="sr-only">Post an opportunity</h1>;
 
 function GoalPostOpportunityBody() {
   const [, go] = useLocation();
@@ -88,16 +89,16 @@ function GoalPostOpportunityBody() {
   };
   const continueFlow = () => { if (!canProceed) return; if (step < totalSteps) setStep(current => current + 1); else void publish(); };
 
-  if (access.status === "checking") return <div data-skipwait-screen="post-opportunity-loading" className="px-5 py-6"><p className="mb-4 text-g-meta text-g-ink-3">Checking your company access…</p><GoalSkeletonRows density="company" count={3} /></div>;
-  if (access.status === "error") return <div data-skipwait-screen="post-opportunity-access-error"><GoalErrorState title="We couldn’t check your company access" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account.`} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
+  if (access.status === "checking") return <div data-skipwait-screen="post-opportunity-loading" className="px-5 py-6">{accessHeading}<p className="mb-4 text-g-meta text-g-ink-3">Checking your company access…</p><GoalSkeletonRows density="company" count={3} /></div>;
+  if (access.status === "error") return <div data-skipwait-screen="post-opportunity-access-error">{accessHeading}<GoalErrorState title="We couldn’t check your company access" body={`${access.error.message || "Check your connection and try again."} Nothing changed on your account.`} retry={{ label: access.retrying ? "Trying again…" : "Try again", onClick: access.retry }} /></div>;
   // D-057: a personal-login session confirms the work email in place, never through the code sign-in.
-  if (access.status === "code_required") return <div data-skipwait-screen="post-opportunity-step-up"><GoalWorkEmailStepUp access={access.access} /></div>;
+  if (access.status === "code_required") return <div data-skipwait-screen="post-opportunity-step-up">{accessHeading}<GoalWorkEmailStepUp access={access.access} /></div>;
   if (access.status === "signed-out" || access.status === "unverified") {
     return (
       <div data-skipwait-screen="post-opportunity-access" className="max-w-[560px] px-5 py-8 max-gdesk:px-4">
         <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-g-hairline text-g-ink"><Lock className="h-5 w-5" aria-hidden="true" /></span>
         <div className="mt-5"><Kicker>YOUR NEXT STEP</Kicker></div>
-        <h2 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Verify your work email first.</h2>
+        <h1 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Verify your work email first.</h1>
         <p className="mt-3 text-g-body leading-[1.6] text-g-ink-2">Company opportunities are shared only by verified employees. Your name and work email remain private.</p>
         {/* Packet guardrail 2: the referrer sign-in is the canonical helper href, never a
             hand-written URL and never a seeker sign-in control. */}
@@ -111,7 +112,7 @@ function GoalPostOpportunityBody() {
       <div data-skipwait-screen="opportunity-published" className="max-w-[560px] px-5 py-8 max-gdesk:px-4">
         <div role="status">
           <p className="flex items-center gap-2 font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink"><Check className="h-4 w-4" aria-hidden="true" />Live</p>
-          <h2 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Your opportunity is live.</h2>
+          <h1 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Your opportunity is live.</h1>
           <p className="mt-3 text-g-body leading-[1.6] text-g-ink-2"><strong className="font-semibold text-g-ink">{published.roleTitle}</strong> is visible to job seekers at <strong className="font-semibold text-g-ink">{published.companyDomain}</strong>. {showPosterFirstName ? "Your first name is shown on the card. Your last name and work email never appear." : "Your identity is never shown."}</p>
           <div className="mt-6"><GoalButton variant="primary" onClick={() => go("/wall")}>View Opportunity Wall</GoalButton></div>
         </div>
@@ -129,14 +130,15 @@ function GoalPostOpportunityBody() {
         <Kicker>{`STEP ${step} OF ${totalSteps} · VERIFIED COMPANY OPPORTUNITY`}</Kicker>
         {step === 1 ? (
           <>
-            <h2 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Share one useful signal.</h2>
+            <h1 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Share one useful signal.</h1>
             <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Just the useful company signal. You choose what appears on the card.</p>
             <div className="mt-5 grid grid-cols-2 gap-3" role="group" aria-label="Opportunity kind">
               {([["hiring_now", "Hiring now", "A role open to referrals.", BadgeCheck], ["walk_in", "Walk-in", "A public event.", CalendarDays]] as const).map(([id, title, sub, Icon]) => (
-                <button key={id} type="button" aria-label={title} aria-pressed={mode === id} onClick={() => { setMode(id); setStep(1); }} className={`rounded-[10px] border p-4 text-left transition-colors ${mode === id ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
+                <button key={id} type="button" aria-describedby={`goal-opp-${id}-description`} aria-pressed={mode === id} onClick={() => { setMode(id); setStep(1); }} className={`rounded-[10px] border p-4 text-left transition-colors ${mode === id ? "border-g-ink" : "border-g-hairline hover:border-g-control-edge"}`}>
                   <Icon className="h-4 w-4 text-g-ink-2" aria-hidden="true" />
                   <span className="mt-2 block text-g-small font-semibold">{title}</span>
-                  <span className="mt-0.5 block text-[13px] leading-[1.5] text-g-ink-3">{sub}</span>
+                  {/* aria-hidden keeps the subline out of the name; the direct reference reads it once as the description. */}
+                  <span id={`goal-opp-${id}-description`} aria-hidden="true" className="mt-0.5 block text-[13px] leading-[1.5] text-g-ink-3">{sub}</span>
                   {mode === id ? <Check className="mt-2 h-4 w-4" aria-hidden="true" /> : null}
                 </button>
               ))}
@@ -145,7 +147,7 @@ function GoalPostOpportunityBody() {
           </>
         ) : step === 2 ? (
           <>
-            <h2 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Add useful details.</h2>
+            <h1 className="mt-3 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Add useful details.</h1>
             <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">A link and location help candidates act without exposing you.</p>
             <div className="mt-5 grid gap-4">
               <GoalField label={mode === "hiring_now" ? "Public job link" : "Public job link (optional)"} htmlFor="goal-opp-link" help={mode === "hiring_now" ? "Required for hiring-now posts. We check the link before publishing." : undefined}><GoalTextInput id="goal-opp-link" aria-label="Public job link" type="url" required={mode === "hiring_now"} value={targetRoleUrl} onChange={event => setTargetRoleUrl((event.nativeEvent as InputEvent).inputType === "insertFromPaste" ? completeTargetRoleUrl(event.target.value) : event.target.value)} onBlur={() => setTargetRoleUrl(current => completeTargetRoleUrl(current))} placeholder="https://careers.company.com/role" /></GoalField>
@@ -172,7 +174,7 @@ function GoalPostOpportunityBody() {
         ) : (
           <>
             <span className="grid h-11 w-11 place-items-center rounded-[10px] border border-g-hairline text-g-ink"><Clock3 className="h-5 w-5" aria-hidden="true" /></span>
-            <h2 className="mt-4 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Confirm the timing.</h2>
+            <h1 className="mt-4 text-[28px] font-semibold leading-[1.08] tracking-[-0.02em]">Confirm the timing.</h1>
             <p className="mt-2 text-g-body leading-[1.6] text-g-ink-2">Share only public walk-in information.</p>
             <div className="mt-5"><GoalField label="Ends at" htmlFor="goal-opp-end" help="Required - the walk-in must have a valid start and end time."><input id="goal-opp-end" type="datetime-local" value={walkInEndsAt} onChange={event => setWalkInEndsAt(event.target.value)} className={inputClass} /></GoalField></div>
           </>

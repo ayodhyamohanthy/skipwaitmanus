@@ -68,3 +68,7 @@ first-paint waterfall `PERF-signed-in-route-preload` fixed for `/inbox` and `/re
   GREEN, content parity at 390 and 1280; `docs/qa/perf-requests-usable.md`, harness and raw results
   in `design/goal-ui/captures/perf-requests-usable/`. Required CI, deploy and live QA closure
   (#2665, D-409) remain unverified.
+- 18 Dec 2026: matching post-fix live QA still fails `/requests` at 390 on releases containing the
+  merged fix (`4461798d`, `127a2977`, API `d5e4f71d` · web `53298aa8`, run 50233007217; D-576), so
+  issue #2665 returns to normal bug ownership on `agent/bug/2665-…`; this row stays done and its live
+  acceptance remains open through #2665.

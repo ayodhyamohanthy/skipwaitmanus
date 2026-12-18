@@ -22,6 +22,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { Router } from "wouter";
 import { ASK_COST_SENTENCE, CREDIT_RULE, FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "../shared/moneyCopy";
 import { CREDIT_PACKS_ON_SALE, FREE_PLAN } from "../shared/planCatalog";
+import { BUSINESS } from "../client/src/lib/business";
 import { HOME_FAQ, LandingFaq } from "../client/src/pages/goal/home/LandingFaq";
 import { LandingContentProvider } from "../client/src/lib/landingLocale";
 import { landingContentFor } from "../shared/landingLocales";
@@ -43,7 +44,66 @@ import { breadcrumbsHtml, escapeHtml, faqJsonLd, homeLinks, renderPublicPage } f
 import GoalMobileLanding from "../client/src/pages/goal/home/GoalMobileLanding";
 import { SIGNED_IN_HINT_KEY } from "../client/src/lib/signedInHint";
 import { companyPagePreloads } from "./companyPagePreloads";
-import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+import { pagePreloadFiles, parseViteManifest, ROUTE_PAGE_LEVELS, ROUTE_PAGE_MODULES, routePreloadFiles, ROUTE_SHELL_MODULES, shellAssetFiles, TOKEN_ROUTE_SHELLS, VITE_MANIFEST_PATH, withBrandFontPreloads, withoutLandingFontPreloads, withPagePreloads } from "./routePreload";
+
+// AGENT-public-email-readable (D-443, D-528): Cloudflare's Email Address Obfuscation rewrites
+// every address in an HTML response into __cf_email__ markup unless it sits between these
+// comments. A browser without JavaScript and a plain fetch then show the address as written.
+export const EMAIL_OFF_OPEN = "<!--email_off-->";
+export const EMAIL_OFF_CLOSE = "<!--/email_off-->";
+const EMAIL_ADDRESS = /[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+/g;
+// One mailto anchor whole, one HTML tag, or one run of text. Anchors first so the address
+// in href and the visible label share a single marker pair instead of nesting them.
+const EMAIL_TOKEN = /<a\b[^>]*\bhref="mailto:[^"]*"[^>]*>[\s\S]*?<\/a>|<[^>]+>|[^<]+/gi;
+
+/** Wrap each rendered email address in Cloudflare's email_off comments; attributes stay untouched. */
+export function protectEmailAddresses(markup: string): string {
+  return markup.replace(EMAIL_TOKEN, token => {
+    if (token.startsWith("<")) {
+      if (/^<a\b/i.test(token) && /\bhref="mailto:/i.test(token)) return `${EMAIL_OFF_OPEN}${token}${EMAIL_OFF_CLOSE}`;
+      return token;
+    }
+    return token.replace(EMAIL_ADDRESS, address => `${EMAIL_OFF_OPEN}${address}${EMAIL_OFF_CLOSE}`);
+  });
+}
+
+/** The published support point in schema.org Organization markup. */
+export const SUPPORT_CONTACT_POINT = {
+  "@type": "ContactPoint",
+  contactType: "customer support",
+  email: BUSINESS.email,
+  url: "https://skipwait.me/contact",
+} as const;
+
+function isJsonObject(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+/**
+ * AGENT-public-email-readable (D-443): put the support address in the Organization
+ * JSON-LD the shell already carries. Cloudflare's obfuscation leaves <script> blocks
+ * alone, so a JSON-LD reader finds the contact even when the body markup is rewritten.
+ */
+export function withOrganizationContactPoint(html: string): string {
+  return html.replace(/(<script\b[^>]*type="application\/ld\+json"[^>]*>)([\s\S]*?)(<\/script>)/gi, (whole, open: string, body: string, close: string) => {
+    let parsed: unknown;
+    try {
+      parsed = JSON.parse(body);
+    } catch {
+      return whole;
+    }
+    if (!isJsonObject(parsed)) return whole;
+    const graph = parsed["@graph"];
+    const nodes: unknown[] = Array.isArray(graph) ? graph : [parsed];
+    let changed = false;
+    for (const node of nodes) {
+      if (!isJsonObject(node) || node["@type"] !== "Organization" || node["contactPoint"] !== undefined) continue;
+      node["contactPoint"] = { ...SUPPORT_CONTACT_POINT };
+      changed = true;
+    }
+    return changed ? `${open}${JSON.stringify(parsed)}${close}` : whole;
+  });
+}
 
 /** Route is declared here; its title and description come from @shared/publicRoutes. */
 export type PublicPage = {
@@ -228,7 +288,7 @@ export function publicSnapshots(): PublicSnapshot[] {
     },
     {
       route: "/wall",
-      markup: `<main data-skipwait-snapshot="wall"><h1>Internal openings shared by verified employees.</h1><p>Employees who verified a company email can publish a hiring signal for their own company: hiring now, or a walk-in event. Each opening shows the company domain, the role, and any shared details — never an employee name, a candidate name, or a resume.</p><p><a href="/wall">Open the Opportunity Wall</a> · <a href="/referrer">Verify a work email to publish one</a> · <a href="/jobs">Browse roles posted through a normal job board</a> · <a href="/explore">Explore companies</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="wall"><h1>Referrals offered by verified employees.</h1><p>Employees who verified a company email offer referrals here for roles at their own company: hiring-now roles, walk-in events and 30-day referral drives. Filter by company, role or location. Each listing shows the company, the role, any rules the poster set, and whether it is employee-shared or a labelled paid placement — never an employee name, a candidate name or a resume unless the poster chose to show a first name.</p><p>Public, read-only JSON: <code>GET /api/opportunities</code> lists live posts newest first; <code>GET /api/drives</code> lists live referral drives while referral drives are on. Neither carries a person, a request, an outcome or a per-referrer count.</p><p><a href="/wall">See referrals offered</a> · <a href="/jobs">Browse roles worth a referral</a> · <a href="/explore">Explore companies</a> · <a href="/post-opportunity">Share a role you can refer for</a> · <a href="/referrer">Verify a work email to offer referrals</a></p></main>`,
     },
     {
       route: "/premium",
@@ -365,12 +425,17 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   (globalThis as { React?: typeof React }).React = React;
   const template = readFileSync(path.join(dist, "index.html"), "utf8");
   if (!/<div id="root">\s*<\/div>/.test(template)) throw new Error("prerender: #root placeholder not found in index.html");
+  // Bare route shells keep the untouched template (D-443); only the rendered pages add the support contact.
+  const contactTemplate = withOrganizationContactPoint(template);
   // D-443 / Refs #2088: the company function fills this shell with live public facts. Its static route
   // graph starts downloading with the HTML; the landing and other pages keep the original template.
   // Refs #2087, #2326: Explore gets its own static graph in explore.html only. Validate both graphs before
   // writing any output; manifest-free fixtures retain their plain-shell contract.
   const manifestFile = path.join(dist, VITE_MANIFEST_PATH);
   const manifest = existsSync(manifestFile) ? parseViteManifest(readFileSync(manifestFile, "utf8")) : null;
+  // PERF-prerender-remount-lcp: every prerendered goal page waits for Instrument Sans before its first paint,
+  // so the page's own HTML starts those font files instead of leaving them behind the render-blocking CSS.
+  const brandFontTemplate = withBrandFontPreloads(contactTemplate, manifest);
   // Refs #2344: the company shell does not download the landing's headline font, which company pages never use.
   const companyTemplate = withoutLandingFontPreloads(template);
   const preloads = manifest ? companyPagePreloads(manifest, companyTemplate) : "";
@@ -427,14 +492,16 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     const route = require(routePath);
     const { default: Component } = await load();
     // These components render their own breadcrumb trail (see PolicyPageShell).
-    const markup = renderToStaticMarkup(<Router ssrPath={routePath}><Component /></Router>);
-    write(routePath, renderPublicPage(template, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
+    const rendered = renderToStaticMarkup(<Router ssrPath={routePath}><Component /></Router>);
+    const markup = protectEmailAddresses(rendered);
+    write(routePath, renderPublicPage(brandFontTemplate, route, markup, { extraJsonLd: extraJsonLd?.(), prependBody: routePath === "/how-it-works" ? breadcrumbsHtml(route) : undefined }), markup.length);
   }
 
   for (const snapshot of publicSnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? template;
-    write(snapshot.route, renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) }), snapshot.markup.length);
+    const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? template), manifest);
+    const markup = protectEmailAddresses(snapshot.markup);
+    write(snapshot.route, renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) }), markup.length);
   }
 
   // QUALITY-public-agent-read: entry pages keep their route shell's preloads (so /sign-in still starts
@@ -442,27 +509,28 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
   // and the public snapshots so /sign-in.html replaces its bare shell.
   for (const snapshot of entrySnapshots()) {
     const route = require(snapshot.route);
-    const snapshotTemplate = routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template;
-    const html = renderPublicPage(snapshotTemplate, route, snapshot.markup, { prependBody: breadcrumbsHtml(route) })
+    const snapshotTemplate = withBrandFontPreloads(withOrganizationContactPoint(routeTemplates.get(snapshot.route) ?? shellTemplates.get(snapshot.route) ?? template), manifest);
+    const markup = protectEmailAddresses(snapshot.markup);
+    const html = renderPublicPage(snapshotTemplate, route, markup, { prependBody: breadcrumbsHtml(route) })
       .replace("</head>", '<meta name="robots" content="noindex, follow" /></head>');
-    write(snapshot.route, html, snapshot.markup.length);
+    write(snapshot.route, html, markup.length);
   }
 
   const policyLinks = PUBLIC_PAGES.map(page => ({ route: page.route, title: require(page.route).title }));
   const home = require("/");
   const landing = landingSnapshot(policyLinks);
   // The landing prints HOME_FAQ (desktop and phone), so the FAQPage markup below describes visible text only.
-  write("/", renderPublicPage(template, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
+  write("/", renderPublicPage(contactTemplate, home, landing, { extraJsonLd: [faqJsonLd(HOME_FAQ)] }), landing.length);
 
   // I18N-es-pt-landing (wave B): the Spanish landing twin. FAQPage markup mirrors the visible home FAQ.
   const homeEs = require("/es");
   const landingEs = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "es");
-  write("/es", renderPublicPage(template, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
+  write("/es", renderPublicPage(contactTemplate, homeEs, landingEs, { extraJsonLd: [faqJsonLd(LANDING_ES.homeFaq)] }), landingEs.length);
 
   // I18N-es-pt-landing (wave C): the Brazilian Portuguese landing twin.
   const homePtBr = require("/pt-br");
   const landingPtBr = landingSnapshot(policyLinks, MOBILE_LANDING_V2, "pt-BR");
-  write("/pt-br", renderPublicPage(template, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
+  write("/pt-br", renderPublicPage(contactTemplate, homePtBr, landingPtBr, { extraJsonLd: [faqJsonLd(LANDING_PT_BR.homeFaq)] }), landingPtBr.length);
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === path.resolve(import.meta.filename)) main().catch(error => { console.error(error); process.exit(1); });
