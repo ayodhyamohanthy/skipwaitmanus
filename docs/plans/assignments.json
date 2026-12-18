@@ -4445,7 +4445,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-ui",
       "title": "VOUCH-evidence UI: Settings verified-employers verify/list/remove, send-step evidence choices with honest AI consent, shared VouchEvidence section on queue detail and claimed review, Suggest a 15-min call draft button in accepted conversations (D-572)",
@@ -5793,7 +5793,7 @@
       "tier": 2,
       "lane": "push-composed-proof",
       "branch": "agent/queue/push-composed-proof",
-      "status": "todo",
+      "status": "done",
       "dependsOn": [],
       "epic": "PUSH-notifications",
       "owns": [
@@ -5804,7 +5804,7 @@
         "docs/plans/assignments.json"
       ],
       "syncedTo": "D-575",
-      "note": "Registered by D-575 (unblock of PUSH-notifications, D-200). §7 keeps sandbox accounts excluded from push (server/db.ts:3148 unchanged) and the live manual mode=push checks release identity, /api/push/state and Settings consent only. This row proves the composed journey on an isolated local stack (real Express producers/routes/store/worker, real MySQL 8 with 0143, seeded non-sandbox fixture accounts, synthetic VAPID transport): covered request creation/first visibility/release enqueues exactly one outbox event atomically; worker handoff; shipped sw.js preview/click opens only fixed same-origin /queue or /alerts; seeker status return; blocked/cross-company denial and quiet/offline behaviour; one-tap off/revoke; 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: e2e/push-composed.e2e.ts + e2e/push-composed.fixture.ts prove the isolated composed journey on the local stack (real Express push routes, real server producers/store/worker, real MySQL 8 with 0143, fictional non-sandbox accounts, synthetic VAPID transport, shipped sw.js in a real Chromium service worker): covered request creation writes one notice and one referrer_request event atomically and replay emits none; worker handoff sends one zero-body VAPID POST; sw.js preview/click shows the safe company label and opens only fixed same-origin /queue or /alerts; seeker status return lands on /alerts showing approved; declined-claim release notifies the colleague and quiet hours defer the handoff to the exact quiet end; blocked/cross-company/hidden-company denial and offline generic fallback hold; one-tap off and all-device revoke clear the endpoint and stop sends. 1280/390/320 captures and sanitized receipt in docs/qa/push-composed.md. No production code, switch, schema, env key, real provider call or sandbox push obligation; WEB_PUSH_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
