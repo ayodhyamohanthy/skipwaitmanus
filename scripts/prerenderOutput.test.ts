@@ -548,9 +548,12 @@ describe("the published support address stays readable without JavaScript (AGENT
   it("adds the support contactPoint to the Organization JSON-LD without disturbing its other facts", () => {
     const template = '<head><script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://skipwait.me/#organization","name":"skipwait.me"},{"@type":"WebSite","name":"skipwait.me"}]}</script></head>';
     const once = withOrganizationContactPoint(template);
-    const script = once.match(/<script[^>]*>([\s\S]*?)<\/script>/i);
+    const dom = new JSDOM(once);
+    const script = dom.window.document.querySelector('script[type="application/ld+json"]');
+    const text = script?.textContent ?? "";
+    dom.window.close();
     expect(script).not.toBeNull();
-    const parsed = JSON.parse(script![1]!) as { "@graph": Array<Record<string, unknown>> };
+    const parsed = JSON.parse(text) as { "@graph": Array<Record<string, unknown>> };
     expect(parsed["@graph"][0]?.contactPoint).toEqual({
       "@type": "ContactPoint",
       contactType: "customer support",
@@ -578,10 +581,12 @@ describe("the published support address stays readable without JavaScript (AGENT
 
   it.each(SUPPORT_PAGES)("names the support contactPoint in %s's Organization JSON-LD", routePath => {
     const html = readFileSync(path.join(dist, fileFor(routePath)), "utf8");
-    const blocks = [...html.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/gi)].flatMap(match => {
-      const parsed = JSON.parse(match[1]!) as Record<string, unknown> | Record<string, unknown>[];
+    const dom = new JSDOM(html);
+    const blocks = Array.from(dom.window.document.querySelectorAll('script[type="application/ld+json"]')).flatMap(node => {
+      const parsed = JSON.parse(node.textContent ?? "") as Record<string, unknown> | Record<string, unknown>[];
       return Array.isArray(parsed) ? parsed : [parsed];
     });
+    dom.window.close();
     const org = blocks
       .flatMap(block => (Array.isArray(block["@graph"]) ? block["@graph"] : [block]) as Record<string, unknown>[])
       .find(node => node["@type"] === "Organization");
