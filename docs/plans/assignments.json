@@ -5788,9 +5788,9 @@
       "packet": "docs/plans/PUSH-notifications.md",
       "tier": 1,
       "lane": "push-notifications",
-      "branch": "agent/queue/push-notifications",
-      "status": "todo",
-      "syncedTo": "D-575",
+      "branch": "agent/queue/push-notifications-release-20261218",
+      "status": "owner",
+      "syncedTo": "D-586",
       "dependsOn": [
         "PUSH-backend",
         "PUSH-integration",
@@ -5809,7 +5809,7 @@
         "docs/plans/PUSH-notifications.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass.",
+      "note": "Retained v1 parent after six file-owned children. WEB_PUSH_ENABLED stays false until source/MySQL/worker and real browser consent-delivery-click-off proof, declared secure key readiness, any founder-approved Privacy wording, D-430/D-437 journeys/captures, canonical readiness/seven lights and exact green required CI. Enable only this switch; preserve D-060 email. Record 24-hour scoped Sentry/recovery watch; no planning merge is feature acceptance. D-489: build packet §8a (offer at each success moment and first home-screen open, Settings and phone-menu entry, one second chance after 14 days). D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-575 unblock: block cleared; §7 sandbox exclusion stands, the composed source-to-worker proof is isolated row PUSH-composed-proof (new dependency); WEB_PUSH_ENABLED stays false until it and the retained key/Privacy/device proof pass. D-586 CEO review (18 Dec): PR #3297 from the old branch was docs-only yet made the picker count this release row done while WEB_PUSH_ENABLED=false; re-carriered for D-373 (6) to agent/queue/push-notifications-release-20261218 and parked at owner. Release condition: founder attests the three protected keys (names only), decides the §6 Privacy wording and completes real-device proof on a supported desktop browser, Android Chrome and installed iOS PWA; then the row returns to todo to run canonical mode=push, flip only WEB_PUSH_ENABLED=true after proof/CI/seven lights and run the 24 h Sentry watch. Exact questions in packet Status.",
       "epic": "ROADMAP"
     },
     {
