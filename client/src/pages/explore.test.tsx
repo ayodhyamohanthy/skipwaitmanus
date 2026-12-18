@@ -928,6 +928,16 @@ describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
     expect(bar.textContent).not.toMatch(/verified insiders|pool \+ meanwhile|insiders|open pool|\d+ waiting/i);
   });
 
+  it("lays out by its own width, so the narrow card never squeezes the words to a sliver (#3402)", async () => {
+    const bar = await barOf();
+    // A screen breakpoint put words, place and button in one row inside a ~610px card: the words got 18px.
+    // The row layout now waits for the bar's own container to be wide enough for all three.
+    expect(bar.parentElement?.className).toContain("@container");
+    expect(bar.className).toContain("@3xl:flex-row");
+    // No screen-width row switch left in the bar (touch heights like max-gdesk:h-12 inside fields are fine).
+    expect(bar.outerHTML).not.toMatch(/[\s"]gdesk:/);
+  });
+
   it("shows a Try: row of presets and fills the words and the place cleanly on click", async () => {
     await barOf();
     const tries = screen.getByRole("group", { name: "Try a search" });
