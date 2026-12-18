@@ -86,4 +86,4 @@ land #2915; reuse its work on the new row branch.
 
 ## Status
 
-- SEO-company-fresh-reread: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — row registered by D-581; issue #2912 open; fix, tests and live readback pending.
+- SEO-company-fresh-reread: in progress — DeepSeek V4.1 Flash · 2f58 — 2026-12-18 — branch agent/queue/seo-company-fresh-reread
