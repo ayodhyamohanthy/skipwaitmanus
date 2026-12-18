@@ -1,0 +1,70 @@
+{
+  "syntheticOnly": true,
+  "sourceHashes": {
+    "client/src/pages/goal/seeker-small/GoalLanded.tsx": "bdf90d9af6c9427c16c3d7b58674bef5e5e91e1d27279db1cece6f70a0cbafe7",
+    "client/src/pages/goal/seeker-small/PayForwardInsiderCard.tsx": "d7c447985bf20e7b42500e13ccee5dfc6ea758bfde44aa92341d15723621b6e6",
+    "shared/payForwardInsider.ts": "2d86fd67e0e3833f5e0e98dd452c7d2d2e1926302bcd9111933dfd7b0b9343a3",
+    "client/src/index.css": "a1a7c605094eea8d079e3e88f8cc7c75d4a431045421dacbbded4b70b6897f90"
+  },
+  "views": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "horizontalOverflowPx": 0,
+      "pageErrors": [],
+      "copiedMilestone": true,
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "screenshot": "eligible-1280.png"
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 664
+      },
+      "horizontalOverflowPx": 0,
+      "pageErrors": [],
+      "copiedMilestone": true,
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "screenshot": "eligible-390.png"
+    },
+    {
+      "viewport": {
+        "width": 320,
+        "height": 568
+      },
+      "horizontalOverflowPx": 0,
+      "pageErrors": [],
+      "copiedMilestone": true,
+      "axe": {
+        "fails": [],
+        "findings": [],
+        "violations": []
+      },
+      "screenshot": "eligible-320.png"
+    }
+  ],
+  "errorViews": [
+    {
+      "width": 1280,
+      "horizontalOverflowPx": 0,
+      "alert": "We could not load your insider card. Try again.",
+      "screenshot": "error-1280.png"
+    },
+    {
+      "width": 390,
+      "horizontalOverflowPx": 0,
+      "alert": "We could not load your insider card. Try again.",
+      "screenshot": "error-390.png"
+    }
+  ]
+}
