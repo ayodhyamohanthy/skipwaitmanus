@@ -1270,7 +1270,7 @@
       "lane": "jobs-index-seed-boards-3",
       "branch": "agent/queue/jobs-index-seed-boards-3",
       "status": "todo",
-      "syncedTo": "D-606",
+      "syncedTo": "D-607",
       "dependsOn": [],
       "owns": [
         "docs/plans/JOBS-engine.md",
@@ -1292,7 +1292,7 @@
       "lane": "jobs-index-seed-boards-4",
       "branch": "agent/queue/jobs-index-seed-boards-4",
       "status": "todo",
-      "syncedTo": "D-606",
+      "syncedTo": "D-607",
       "dependsOn": [
         "JOBS-index-seed-boards-3"
       ],
@@ -1316,7 +1316,7 @@
       "lane": "jobs-index-seed-boards-5",
       "branch": "agent/queue/jobs-index-seed-boards-5",
       "status": "todo",
-      "syncedTo": "D-606",
+      "syncedTo": "D-607",
       "dependsOn": [
         "JOBS-index-seed-boards-4"
       ],
@@ -1330,6 +1330,28 @@
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-606"
+    },
+    {
+      "id": "JOBS-index-recorded-lane",
+      "title": "P0: the hourly sweep admits up to 100 recorded, proven seed boards a run against the daily ceiling, so the D-570 batches go live in about a day",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-index-recorded-lane",
+      "branch": "agent/queue/jobs-index-recorded-lane",
+      "status": "todo",
+      "syncedTo": "D-607",
+      "dependsOn": [],
+      "owns": [
+        "server/jobsIndexSweep.ts",
+        "server/jobsIndexSweep.test.ts",
+        "shared/jobsIndex.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.11 (D-607). Only recorded seed boards skip the ladder step; everything else unchanged.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-607"
     },
     {
       "id": "JOBS-filters-company-sort",
