@@ -267,7 +267,8 @@ describe("MOBILE_INSTALL_BAR", () => {
     beginSecondVisit();
     const { prompt } = installEvent();
     await screen.findByRole("region", { name: BAR_NAME });
-    expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_shown");
+    // The shown event is tracked from a passive effect, after the bar's first painted frame.
+    await waitFor(() => expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_shown"));
     fireEvent.click(screen.getByRole("button", { name: "Add to home screen" }));
     await waitFor(() => expect(prompt).toHaveBeenCalledTimes(1));
     expect(vi.mocked(trackClarityEvent)).toHaveBeenCalledWith("install_bar_add_tapped");
