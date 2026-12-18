@@ -8596,7 +8596,7 @@
       "lane": "reasons-coach-release",
       "branch": "agent/queue/reasons-coach-release",
       "status": "owner",
-      "syncedTo": "D-583",
+      "syncedTo": "D-608",
       "dependsOn": [
         "REASONS-coach-contracts",
         "REASONS-coach-migration",
