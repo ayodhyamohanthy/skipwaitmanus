@@ -20,6 +20,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import { createBandedPlanPage } from "../server/bandedCheckoutProvider";
 import { chargebeeRequest, idPath } from "../server/chargebeeApi";
+import { chargebeePublicHost } from "../server/chargebeeCheckoutHost";
 import { applyCatalogSync, buildCatalogSyncDryRun } from "../server/catalogSyncApply";
 import { createChargebeeCatalogApi } from "../server/chargebeeCatalogApi";
 import { bandedPlanItemPriceId } from "../shared/bandedCatalog";
@@ -661,7 +662,10 @@ export async function handshake(deps: CardRunDeps, password: string): Promise<Ha
     await deps.screenshot(page, "hosted-page-handshake");
     const checkoutUrl = page.url();
     const hostedPageHost = new URL(checkoutUrl).hostname;
-    if (!/\.chargebee\.com$/.test(hostedPageHost)) throw new Error(`Buy opened ${hostedPageHost}, not a Chargebee hosted page`);
+    const expectedHost = chargebeePublicHost();
+    const isPublicHost = hostedPageHost.toLowerCase() === expectedHost.toLowerCase();
+    const isRawChargebee = /\.chargebee\.com$/i.test(hostedPageHost);
+    if (!isPublicHost && !isRawChargebee) throw new Error(`Buy opened ${hostedPageHost}, not a Chargebee hosted page (expected ${expectedHost} or a *.chargebee.com host)`);
     return {
       offerOnSale: true, plansCaptured, sidewaysAt390, buyLabel, checkoutUrl, hostedPageHost,
       hostedPageTitle: await page.title(), paid: false,

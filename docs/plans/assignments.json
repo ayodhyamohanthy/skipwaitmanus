@@ -6535,7 +6535,7 @@
       "tier": 2,
       "lane": "fix-red-main-install-bar-escape",
       "branch": "agent/queue/fix-main-20ab0012",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-551",
       "dependsOn": [],
       "owns": [
@@ -6543,7 +6543,7 @@
         "client/src/components/install/installBar.test.tsx",
         "docs/plans/FIX-red-main-install-bar-escape.md"
       ],
-      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass.",
+      "note": "Main CI 50109520525 (c7f60ca90) and 50112132534 (20ab0012e), both docs-only merges, failed installBar.test.tsx 'Escape closes the bar like Close': the bar commits outside act after the paint wait and the Escape listener was a passive effect attached a task later. Fix on the picker red-main lock branch, PR #2984: the listener moves to useLayoutEffect; a red-first MutationObserver test fails before and passes after. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-install-bar-outcomes was; no owner-direct label or bypass. Done 2026-12-18 by supersession: PR #3050 (issue #3049, merge 5185fbe48) landed the same useLayoutEffect Escape-listener fix with an equivalent red-first MutationObserver test, so PR #2984 was closed unmerged; main CI has passed on later commits.",
       "epic": "ROADMAP"
     },
     {
@@ -7385,8 +7385,8 @@
       "tier": 1,
       "lane": "open-release",
       "branch": "agent/queue/open-release",
-      "status": "todo",
-      "syncedTo": "D-531",
+      "status": "done",
+      "syncedTo": "D-568",
       "dependsOn": [
         "OPEN-interest-inbox",
         "OPEN-metrics"
@@ -7783,7 +7783,7 @@
       "tier": 1,
       "lane": "share-qa",
       "branch": "agent/queue/share-qa",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-507",
       "dependsOn": [
         "SHARE-ui"
@@ -20817,8 +20817,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/QUALITY-ten.md",
-      "syncedTo": "D-537",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "QUALITY-ten",
       "dependsOn": [],
       "id": "QUALITY-tokenised-10-evidence",
@@ -23816,8 +23816,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PROCESS-scorecard-d370.md",
-      "syncedTo": "D-546",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "PROCESS-scorecard-d370",
       "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
@@ -23831,7 +23831,7 @@
         "docs/plans/PROCESS-scorecard-d370.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
+      "note": "D-370: removed obsolete review metrics. Replay of #2921's five PRs: 0 missing rows, 3 numbered bug branches, 1 nonstandard (#2832). The first parent matched #2748's repointed row; the path outside declared owns is a notice, not a gate failure."
     },
     {
       "id": "PICKER-superseded-bug-pr",
@@ -24434,9 +24434,10 @@
         "shared/telemetryScrub.ts",
         "shared/telemetryScrub.test.ts",
         "docs/SYSTEM_MAP.md",
-        "functions/_middleware.ts"
+        "functions/_middleware.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup. D-569 implementation owns addition: functions/_middleware.ts for the /referral-proof and /proof/:token route list (seoRouteCoverage pins App.tsx routes against it)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Consent of both sides, minimal data, revocable, signed; contract, privacy and cross-user tests; base of the 'Is this person really at X?' check (VISION). D-569: owns widened for durable state (drizzle schema + guarded additive migration with the next free number, schema reconcile, privacy erasure, telemetry scrub, SYSTEM_MAP); referrer and seeker consent, stored token hash, immediate revocation, eligibility re-check on every read, privacy headers and erasure cleanup. D-569 implementation owns addition: functions/_middleware.ts for the /referral-proof and /proof/:token route list (seoRouteCoverage pins App.tsx routes against it). D-569 implementation owns addition: docs/plans/GOAL_UI_COVERAGE.md for the two new App.tsx routes' section 2 coverage lines (goalUiCoverage.test.ts)."
     },
     {
       "row": "ROADMAP",
@@ -24463,7 +24464,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-557",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -24483,7 +24484,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from RECORD-referrer-home and outcomes, each labelled verified (ATS receipt or both-side reports) or reported; never sorted, ranked or badged by rate (D-176); non-opted-in referrers never shown; no payout (D-055). Privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+      "note": "D-557, amends D-556 (2)(c). Opt-in and off by default, revocable; counts from current-epoch Referred requests + ATS receipt proofs + shared both-side outcomes, each labelled verified or reported; never sorted, ranked or badged (D-176); non-opted-in referrers never shown; no payout (D-055). Built: shared/givingCard.ts + tests, server/givingCardRoutes.ts (GET|PUT /api/giving-card/me; public link/vanity/profile/request reads) + tests, 0169 accountPreferences columns + schemaReconcile, client/src/components/giving-card/ + tests mounted on the moved link, profile, conversation and /referrer/impact; captures 1280/390 in design/goal-ui/captures/giving-card/; cross-user + privacy tests pass; full vitest 22659 pass (3 unrelated temp-path symlink script tests fail locally); required CI/live check follow merge."
     },
     {
       "row": "ROADMAP",
@@ -24550,7 +24551,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24572,7 +24573,7 @@
         "docs/plans/WALL-common.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-568 (3)(c), (4). Off by default; revoking breaks the link at once; \"a verified employee at <Company>\" unless a first name is chosen; no counts unless the D-557 giving card is on; nothing posted for the referrer. Privacy and cross-user tests, revocation test, plain curl of the public page (D-443), captures."
+      "note": "D-568 (3)(c), (4). Off by default; revoking breaks the link at once; \"a verified employee at <Company>\" unless a first name is chosen; no counts unless the D-557 giving card is on; nothing posted for the referrer. Privacy and cross-user tests, revocation test, plain curl of the public page (D-443), captures. Dec 18 (ZCode DeepSeek V4.1 Flash · fe0d): shared/wallReferrerLink.ts contract + server/wallReferrerLinkRoutes.ts + additive table wallReferrerLinks (0168 migration) and privacy erasure. GET/PUT /api/wall/referrer-link/me | /api/wall/referrer-link | POST revoke (signed-in verified work-email referrer only, same-origin JSON writes, rate limited) and public GET /api/wall/referrer-link/public/:token (no-store, noindex) returning company, verified-employee or chosen first name poster, and only live own-company posts (never referrerId/email/counts/seeker/outcome). Off by default; revoking breaks the link at once and a later opt-in mints a new token; a lapsed verification returns 404. Client pages /referrer/wall-link (opt-in, copy link, editable LinkedIn share line, show-first-name, revoke; work-email-only signed-out/verify states) and /w/:token (public list, ask links /ask?post=<id>&job=<link>, empty/unavailable states) mounted in App.tsx; functions/_middleware.ts and GOAL_UI_COVERAGE.md updated. 16 shared/server tests (cross-user, revocation, privacy, live-posts, origin guard), privacyErasureSteps/goalPagesBoundary/goalBoundary/seoRouteCoverage/goalUiCoverage/schemaReconcile tests pass, check+build pass, 1280/390 public-page captures in design/goal-ui/captures/wall-referrer-link/. Outside-owns edits (D-370 notice): drizzle/schema.ts + 0168 migration, server/privacyErasureSteps.ts, server/_core/index.ts mount, functions/_middleware.ts, docs/plans/GOAL_UI_COVERAGE.md. Live deploy acceptance unverified."
     },
     {
       "row": "ROADMAP",
@@ -24824,6 +24825,97 @@
         "docs/plans/QA-automated-testers.md"
       ],
       "note": "Packet docs/plans/PICKER-bug-issue-claim-reread.md. D-324/D-409 zero dead ends: on 18 Dec 2026 22:07Z a picker run claimed issue #3070 for agent/bug/3070-... 49 s after the passing live QA run 50168613750 closed it, so the claim could be neither worked, reported nor opened as a PR (closed issue: no dispatch; queue gate refuses it). Re-read GET /issues/<n> before claiming a bug issue; when it is no longer open and eligible, re-pick inside the six-claim loop and push nothing. No product, runtime, money, login, legal, schema or env change."
+    },
+    {
+      "id": "PERF-tokenised-entry",
+      "title": "Measure fresh private links on slow 4G and fix only confirmed LCP or first usable control delays",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 2,
+      "lane": "perf-tokenised-entry",
+      "branch": "agent/queue/perf-tokenised-entry",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/index.html",
+        "scripts/routePreload.ts",
+        "scripts/routePreload.test.ts",
+        "scripts/prerender-public-pages.tsx",
+        "scripts/prerenderOutput.test.ts",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/perf-tokenised-entry/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data."
+    },
+    {
+      "id": "APPEAL-offline-message",
+      "title": "Appeal: replace raw connection errors with honest submission status and retry guidance without losing the draft",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 3,
+      "lane": "appeal-offline-message",
+      "branch": "agent/queue/appeal-offline-message",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/Appeal.tsx",
+        "client/src/pages/Appeal.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/appeal-offline-message/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §APPEAL-offline-message. The offline banner is present but the form says 'Failed to fetch'. Explain how to reconnect and retry without claiming an uncertain submission failed. Keep the draft, one submission, terminal states and genuine errors. Red-first component tests and 1280/390 recovery captures; no sign-in, privacy, money or API change."
+    },
+    {
+      "id": "INVITE-entry-clarity",
+      "title": "Request invite: tell offline readers to reconnect and show identical location and work mode only once",
+      "row": "ROADMAP",
+      "packet": "docs/plans/QUALITY-ten.md",
+      "tier": 3,
+      "lane": "invite-entry-clarity",
+      "branch": "agent/queue/invite-entry-clarity",
+      "status": "todo",
+      "syncedTo": "D-569",
+      "dependsOn": [],
+      "epic": "ROADMAP",
+      "owns": [
+        "client/src/pages/AskInviteLink.tsx",
+        "client/src/pages/AskInviteLink.test.tsx",
+        "docs/plans/QUALITY-ten.md",
+        "design/goal-ui/captures/invite-entry-clarity/**"
+      ],
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §INVITE-entry-clarity. On /r the offline banner is present but the inline message says 'Try again in a moment.' Give reconnect-specific guidance without treating permanent states as retryable. Show 'Remote' instead of 'Remote · Remote' and preserve distinct location and work mode. Red-first component tests and 1280/390 captures; no sign-in, privacy, money or API change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/COPY-referral-words.md",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "syncedTo": "D-569",
+      "status": "todo",
+      "dependsOn": [],
+      "id": "COPY-referral-words",
+      "title": "Referral-only words on the live seeker request screens: replace the noun 'ask' and 'My asks' with 'referral request' and 'My referrals' (D-173, D-180, D-153)",
+      "lane": "copy-referral-words",
+      "branch": "agent/queue/copy-referral-words",
+      "owns": [
+        "client/src/pages/Explore.tsx",
+        "client/src/pages/explore.test.tsx",
+        "client/src/components/ask/PinnedWorkPicker.tsx",
+        "client/src/pages/goal/skippy/GoalSkippy.tsx",
+        "client/src/pages/Skippy.test.tsx",
+        "client/src/components/plans/PlansKitSections.tsx",
+        "client/src/components/plans/coverageBlock.test.tsx",
+        "client/src/components/assistants/format.ts",
+        "client/src/components/assistants/format.test.ts",
+        "client/src/components/developers/mcpTools.ts",
+        "client/src/components/developers/mcpTools.test.ts",
+        "docs/plans/COPY-referral-words.md"
+      ],
+      "note": "D-554 (D-173, D-180, D-153; synced to D-569). Live phone 393x852 on 17 Dec 2026: /explore 'You see their answer in My asks.' against its 'My referrals' nav; /ask 'this ask'/'travel with this ask'/'your next ask' before pay; /skippy 'Use it for this ask' and 'Track it under My asks'; plans coverage block 'see this ask'; assistant/MCP 'Drafted an ask'/'attach to an ask'. Replace the noun ask with referral request and My asks with My referrals; keep asking verbs (D-562 makes 'Ask for a referral' the one job-row action), internal identifiers and the Ask.tsx sent copy (owned by FIRSTVISIT-polish, shared file D-309/D-314). Update copy pins red-first; no money/price/legal/login/privacy/identity/route/switch/dependency change and no referral promise (D-323). Live proof after deploy."
     }
   ]
 }

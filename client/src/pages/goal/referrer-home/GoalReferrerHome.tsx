@@ -305,13 +305,6 @@ export default function GoalReferrerHome() {
               </div>
             ) : null}
 
-            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
-            {OPEN_TO_REFERRALS_ENABLED ? (
-              <div className="mt-6">
-                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
-              </div>
-            ) : null}
-
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />
               <aside className="grid content-start gap-4">
@@ -352,6 +345,14 @@ export default function GoalReferrerHome() {
                 </GoalButton>
               </aside>
             </div>
+
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch.
+                OPEN-release: it follows the requests waiting for review, the referrer's time-bound next step. */}
+            {OPEN_TO_REFERRALS_ENABLED ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+              </div>
+            ) : null}
           </>
         )}
       </div>

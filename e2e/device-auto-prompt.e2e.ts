@@ -106,7 +106,8 @@ test("D-510: the prompt still initializes while the cookie notice is up", async 
   const page = await context.newPage();
   await page.goto(`${baseURL}/`);
   await waitForOneTapConfig(page);
-  expect(await page.locator("[data-cookie-consent]").count()).toBeGreaterThan(0);
+  // Issue #3148: the notice belongs to the landing page, which can render after One Tap has its config.
+  await expect(page.locator("[data-cookie-consent]").first()).toBeVisible();
   expect(scriptRequests()).toBe(1);
   expect(await page.evaluate(() => (window as unknown as { __swOneTap: { config: { nonce: string } } }).__swOneTap.config))
     .toMatchObject({ nonce: "e2e-nonce-cookie" });
@@ -146,6 +147,13 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
   await consentToEssentialCookies(context);
   await routeAvailability(context);
   const googleScriptRequests = await routeGoogleScript(context, STORE_CONFIG_SCRIPT);
+  // Issue #3148: a device with a saved passkey never asks for a Google nonce. Answering it as production
+  // would (rather than the e2e server's unconfigured 503) makes a wrong choice show as a loaded script.
+  let ceremonyRequests = 0;
+  await context.route(CEREMONY, route => {
+    ceremonyRequests += 1;
+    return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ nonce: "e2e-nonce-passkey" }) });
+  });
   let optionsRequests = 0;
   await context.route(PASSKEY_OPTIONS, route => {
     optionsRequests += 1;
@@ -160,7 +168,9 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
     return route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ signedIn: true }) });
   });
   const page = await context.newPage();
-  await page.goto(`${localOrigin}/`);
+  // Issue #3148: save the credential on a same-origin page that runs none of the app, so this setup
+  // visit can never start a sign-in prompt of its own before the sign-in page opens.
+  await page.goto(`${localOrigin}/api/health`);
   const client = await context.newCDPSession(page);
   await client.send("WebAuthn.enable");
   await client.send("WebAuthn.addVirtualAuthenticator", {
@@ -203,5 +213,6 @@ test("D-510: a virtual-authenticator passkey signs the seeker in on arrival", as
   expect((assertion as Record<string, unknown>).id).toEqual(expect.stringMatching(/\S/));
   expect((assertion as { response?: { signature?: string } }).response?.signature).toEqual(expect.stringMatching(/\S/));
   await page.waitForURL("**/explore", { timeout: 20_000 });
+  expect(ceremonyRequests).toBe(0);
   expect(googleScriptRequests()).toBe(0);
 });

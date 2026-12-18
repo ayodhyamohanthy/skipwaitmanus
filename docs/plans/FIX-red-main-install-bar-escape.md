@@ -17,4 +17,4 @@ Acceptance: required CI is green on the PR's exact commit, and main's CI is gree
 
 ## Status
 
-- FIX-red-main-install-bar-escape: in progress — Claude Code · db76 — 2026-12-17 — PR #2984 (`ae033084d`).
+- FIX-red-main-install-bar-escape: done (superseded) — Claude Code · db76 — 2026-12-18 — PR #3050 (issue #3049, merge `5185fbe48`) landed the same `useLayoutEffect` fix and red-first test; PR #2984 closed unmerged, nothing else to land.
