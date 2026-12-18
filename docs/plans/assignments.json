@@ -24549,7 +24549,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/WALL-common.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "priority": "P1",
@@ -24571,7 +24571,7 @@
         "docs/plans/WALL-common.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-568 (3)(c), (4). Off by default; revoking breaks the link at once; \"a verified employee at <Company>\" unless a first name is chosen; no counts unless the D-557 giving card is on; nothing posted for the referrer. Privacy and cross-user tests, revocation test, plain curl of the public page (D-443), captures."
+      "note": "D-568 (3)(c), (4). Off by default; revoking breaks the link at once; \"a verified employee at <Company>\" unless a first name is chosen; no counts unless the D-557 giving card is on; nothing posted for the referrer. Privacy and cross-user tests, revocation test, plain curl of the public page (D-443), captures. Dec 18 (ZCode DeepSeek V4.1 Flash · fe0d): shared/wallReferrerLink.ts contract + server/wallReferrerLinkRoutes.ts + additive table wallReferrerLinks (0168 migration) and privacy erasure. GET/PUT /api/wall/referrer-link/me | /api/wall/referrer-link | POST revoke (signed-in verified work-email referrer only, same-origin JSON writes, rate limited) and public GET /api/wall/referrer-link/public/:token (no-store, noindex) returning company, verified-employee or chosen first name poster, and only live own-company posts (never referrerId/email/counts/seeker/outcome). Off by default; revoking breaks the link at once and a later opt-in mints a new token; a lapsed verification returns 404. Client pages /referrer/wall-link (opt-in, copy link, editable LinkedIn share line, show-first-name, revoke; work-email-only signed-out/verify states) and /w/:token (public list, ask links /ask?post=<id>&job=<link>, empty/unavailable states) mounted in App.tsx; functions/_middleware.ts and GOAL_UI_COVERAGE.md updated. 16 shared/server tests (cross-user, revocation, privacy, live-posts, origin guard), privacyErasureSteps/goalPagesBoundary/goalBoundary/seoRouteCoverage/goalUiCoverage/schemaReconcile tests pass, check+build pass, 1280/390 public-page captures in design/goal-ui/captures/wall-referrer-link/. Outside-owns edits (D-370 notice): drizzle/schema.ts + 0168 migration, server/privacyErasureSteps.ts, server/_core/index.ts mount, functions/_middleware.ts, docs/plans/GOAL_UI_COVERAGE.md. Live deploy acceptance unverified."
     },
     {
       "row": "ROADMAP",

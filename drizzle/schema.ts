@@ -1656,6 +1656,21 @@ export const referrerFastTrackLinks = mysqlTable("referrerFastTrackLinks", {
   deactivatedAt: timestamp("deactivatedAt"),
 }, table => [uniqueIndex("referrer_fast_track_referrer_unique").on(table.referrerId), uniqueIndex("referrer_fast_track_code_unique").on(table.linkCode), uniqueIndex("referrer_fast_track_alias_unique").on(table.vanityAlias), index("referrer_fast_track_public_idx").on(table.linkCode, table.isActive), index("referrer_fast_track_alias_public_idx").on(table.vanityAlias, table.isActive), index("referrer_fast_track_company_idx").on(table.companyDomain, table.isActive)]);
 
+// WALL-referrer-link (D-568 (3)(c), (4)): one opt-in, revocable public link per referrer listing their
+// open posts. Off by default (`isActive` false); the token is a random 32-hex bearer and a revoke followed
+// by a new opt-in mints a fresh one. Never holds an email, name or count; privacy erasure deletes the row.
+export const wallReferrerLinks = mysqlTable("wallReferrerLinks", {
+  id: int("id").autoincrement().primaryKey(),
+  referrerId: int("referrerId").notNull().references(() => users.id, { onDelete: "cascade" }),
+  token: varchar("token", { length: 64 }).notNull(),
+  isActive: boolean("isActive").default(false).notNull(),
+  showFirstName: boolean("showFirstName").default(false).notNull(),
+  shareLine: varchar("shareLine", { length: 200 }),
+  createdAt: timestamp("createdAt").defaultNow().notNull(),
+  updatedAt: timestamp("updatedAt").defaultNow().onUpdateNow().notNull(),
+  revokedAt: timestamp("revokedAt"),
+}, table => [uniqueIndex("wall_referrer_links_referrer_unique").on(table.referrerId), uniqueIndex("wall_referrer_links_token_unique").on(table.token), index("wall_referrer_links_public_idx").on(table.token, table.isActive)]);
+
 export const userFollows = mysqlTable("userFollows", {
   id: int("id").autoincrement().primaryKey(),
   followerUserId: int("followerUserId").notNull().references(() => users.id, { onDelete: "cascade" }),

@@ -135,6 +135,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/how-it-works` | `pages/goal/how-it-works/GoalHowItWorks` | `MOBILE-landing-choice` | MOBILE-landing-choice: built as a goal page (`assertGoalPage` in `landingMobileChoice.test.tsx`); linked, prerendered and in the sitemap only while `MOBILE_LANDING_V2` is on (D-414) |
 | `/offline` | `pages/Offline` | `D-048-p3-system` | D-048-p3-system: to be added by its lane packet |
 | `/wall` | `pages/OpportunityWall` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
+| `/referrer/wall-link` | `goal/wall-link/GoalWallLink` | `WALL-referrer-link` | WALL-referrer-link: opt-in public link settings (D-568) |
+| `/w/:token` | `goal/wall-link/GoalWallReferrerLinkPublic` | `WALL-referrer-link` | WALL-referrer-link: public referrals page (D-568) |
 | `/jobs` | `pages/JobExplorer` | `D-048-p3-discovery` | D-048-p3-discovery: to be added by its lane packet |
 | `/employer` | `pages/EmployerDashboard` | `D-048-p3-employer` | D-048-p3-employer: to be added by its lane packet |
 | `/employer/talent` | `pages/TalentDiscovery` | `D-048-p3-employer-talent` | D-048-p3-employer-talent: to be added by its lane packet |
