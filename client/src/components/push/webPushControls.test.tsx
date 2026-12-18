@@ -199,6 +199,24 @@ describe("Settings: Updates on this device", () => {
     expect(screen.getByLabelText("Quiet start")).toHaveProperty("value", "21:00");
   });
 
+  it("shows the device's saved quiet hours in the same render that shows its controls, so an early edit is never overwritten", async () => {
+    stubPushEnv({ permission: "granted" });
+    localStorage.setItem(PUSH_DEVICE_KEY, enabledBinding({ quietStartMinute: 1380, quietEndMinute: 360 }));
+    vi.stubGlobal("fetch", apiFetch());
+    const seen: string[] = [];
+    // Record the quiet fields at every DOM commit that shows the enabled controls, before any later effect runs.
+    const observer = new MutationObserver(() => {
+      if (!screen.queryByRole("button", { name: "Turn off notifications" })) return;
+      seen.push(`${(screen.getByLabelText("Quiet start") as HTMLInputElement).value}-${(screen.getByLabelText("Quiet end") as HTMLInputElement).value}`);
+    });
+    observer.observe(document.body, { childList: true, subtree: true, attributes: true, characterData: true });
+    renderSettings();
+    await screen.findByRole("button", { name: "Turn off notifications" });
+    observer.disconnect();
+    expect(seen[0]).toBe("23:00-06:00");
+    expect(seen.every(value => value === "23:00-06:00")).toBe(true);
+  });
+
   it("shows truthful unsupported and iOS-not-installed states without an enable button", async () => {
     stubPushEnv({ pushSupported: false });
     vi.stubGlobal("fetch", apiFetch());

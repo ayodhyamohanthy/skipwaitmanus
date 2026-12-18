@@ -12,7 +12,7 @@ import { and, desc, eq, inArray, isNotNull, isNull, ne, or } from "drizzle-orm";
 import {
   accountPreferences, askDrafts, assistantConnections, assistantTokens, atsReferralProofs, canonicalPeople, companyOpportunities, dataExports, documentBlobs, employerAccounts,
   feedbackScreenshotOperations, feedbackScreenshotUploads, feedbackStatusWrites, identityEmailOwners, identityLinkAudits, jobs, messages, notifications, operationalActivityLogs, passkeyChallenges, passkeyCredentials, profiles, referralAttachments, referralRequests,
-  referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
+  referralShareCards, referralCircleMembers, referralCircles, referralDriveCoHosts, referralDrives, referrerFastTrackLinks, wallReferrerLinks, referrerSlackWebhooks, resumeUploadChunks, resumeUploadSessions, savedRoles, seekerAgentGrants, seekerAlertDigestReceipts, seekerAlerts, seekerJobAlerts,
   userFeedback, userFollows, users, verifiedLoginAliases, webPushDeliveries, webPushEvents, webPushRecipients,
   webPushSubscriptions, workEmailOtpReceipts,
 } from "../drizzle/schema";
@@ -349,6 +349,8 @@ export async function createDbErasurePort(wiring: { sendCompletionEmail: (to: st
           await tx.delete(userFollows).where(or(inArray(userFollows.followerUserId, owned), inArray(userFollows.followingUserId, owned))),
           await tx.delete(referrerSlackWebhooks).where(inArray(referrerSlackWebhooks.referrerId, owned)),
           await tx.update(referrerFastTrackLinks).set({ isActive: false, vanityAlias: null, deactivatedAt: now }).where(and(inArray(referrerFastTrackLinks.referrerId, owned), or(eq(referrerFastTrackLinks.isActive, true), isNotNull(referrerFastTrackLinks.vanityAlias)))),
+          // WALL-referrer-link (D-568): erasure removes the public wall link row outright.
+          await tx.delete(wallReferrerLinks).where(inArray(wallReferrerLinks.referrerId, owned)),
           await tx.update(referralShareCards).set({ isActive: false, revokedAt: now }).where(and(inArray(referralShareCards.createdByUserId, owned), eq(referralShareCards.isActive, true))),
           await tx.update(companyOpportunities).set({ isActive: false }).where(and(inArray(companyOpportunities.ownerId, owned), eq(companyOpportunities.isActive, true))),
           // DRIVE-backend (D-177/D-476): the person's drives close at once and their co-host
