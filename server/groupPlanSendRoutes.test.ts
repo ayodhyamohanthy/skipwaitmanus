@@ -67,7 +67,7 @@ describe("off means 404 before every read", () => {
     }
     expect(calls.resolveCaller).toBe(0);
     expect(counted.readApproval).toBe(0);
-    expect(world.calls).toEqual({ prepare: 0, create: 0, locked: 0 });
+    expect(world.calls).toEqual({ prepare: 0, create: 0, locked: 0, storeEvents: 0 });
     expect(GROUP_PLAN_PROPOSALS_PATH).toBe("/api/group-plans/delegations/:delegationId/proposals");
     expect(GROUP_PLAN_PROPOSAL_ITEM_PATH).toBe("/api/group-plans/proposals/:approvalId");
     expect(GROUP_PLAN_PROPOSAL_DECISION_PATH).toBe("/api/group-plans/proposals/:approvalId/decision");

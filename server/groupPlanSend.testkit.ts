@@ -65,7 +65,7 @@ export function makeWorld() {
   const blocks = new Set<string>();
   const companies = new Set(["example"]);
   const events: Array<GroupPlanSendEvent | GroupPlanDelegationEvent> = [];
-  const calls = { prepare: 0, create: 0, locked: 0 };
+  const calls = { prepare: 0, create: 0, locked: 0, storeEvents: 0 };
   const hooks: { afterCreate?: () => Promise<void>; failMarkSent?: boolean } = {};
   let coverage: "covered" | "waiting" = "covered";
   const tail = new Map<string, Promise<void>>();
@@ -181,7 +181,7 @@ export function makeWorld() {
         try { return await run(transaction(approvalId)); } catch (error) { rows = before; throw error; }
       });
     },
-    recordEvent: async event => { events.push(event); },
+    recordEvent: async event => { calls.storeEvents += 1; events.push(event); },
   };
 
   /** A provider refund or review that moves the seat, serialized like the allocation row lock. */

@@ -328,6 +328,15 @@ describe("the candidate approves", () => {
     expect(spent(world)).toEqual({ requests: 0, balance: 1 });
   });
 
+  it("audits a refusal under the locks on the send's own transaction, not a second connection", async () => {
+    const world = await proposed();
+    await world.moveSeat("requires_review");
+    const before = world.calls.storeEvents;
+    expect(await decide(world, approval())).toEqual({ ok: false, code: "requires_review" });
+    expect(world.calls.storeEvents).toBe(before);
+    expect(world.events.at(-1)).toMatchObject({ action: "group.send.refused", detail: "requires_review", actorRole: "candidate", preparerPersonId: BUYER.canonicalPersonId });
+  });
+
   it.each(["awaiting_payment", "paid"] as const)("a seat that is %s, not claimed, refuses", async state => {
     const world = await proposed();
     await world.moveSeat(state);

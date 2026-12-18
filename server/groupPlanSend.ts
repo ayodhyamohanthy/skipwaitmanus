@@ -336,20 +336,25 @@ export async function decideGroupPlanSend<Prepared>(input: {
 
   try {
     return await store.withLockedApproval<GroupPlanDecisionResult>(approvalId, async tx => {
+      // Refusals under the locks are audited on the same connection and transaction, never a second one.
+      const refuseLocked = async (code: GroupPlanSendRefusal, extra: Partial<GroupPlanSendEvent>): Promise<GroupPlanSendRefused> => {
+        await tx.recordEvent({ action: "group.send.refused", outcome: "denied", actorUserId: caller.userId, actorRole: "candidate", candidatePersonId: caller.canonicalPersonId, detail: code, ...extra });
+        return { ok: false, code };
+      };
       const approval = tx.approval;
-      if (approval.candidateId !== caller.canonicalPersonId) return refuse("not_found", { approvalId });
+      if (approval.candidateId !== caller.canonicalPersonId) return refuseLocked("not_found", { approvalId });
       const context = { approvalId, delegationId: approval.delegationId, preparerPersonId: approval.buyerId, candidatePersonId: approval.candidateId };
       if (approval.state === "sent" && approval.requestId !== null) {
-        if (decision.decision === "deny") return refuse("already_decided", context);
+        if (decision.decision === "deny") return refuseLocked("already_decided", context);
         // Response loss or a second approval: the original request, never a second send or charge.
         return { ok: true, state: "sent", requestId: approval.requestId, companyDomain: null, coverageStatus: null, replayed: true };
       }
       if (decision.decision === "deny" && (approval.state === "denied" || approval.state === "expired")) return { ok: true, state: approval.state };
-      if (approval.state !== "proposed") return refuse("already_decided", context);
+      if (approval.state !== "proposed") return refuseLocked("already_decided", context);
       if (now.getTime() >= Date.parse(approval.expiresAt)) {
         await tx.markExpired();
         await tx.recordEvent({ action: "group.send.expired", outcome: "success", actorUserId: caller.userId, actorRole: "candidate", ...context });
-        return decision.decision === "deny" ? { ok: true, state: "expired" } : refuse("approval_expired", context);
+        return decision.decision === "deny" ? { ok: true, state: "expired" } : refuseLocked("approval_expired", context);
       }
       if (decision.decision === "deny") {
         await tx.markDenied();
@@ -358,30 +363,30 @@ export async function decideGroupPlanSend<Prepared>(input: {
       }
 
       // Approval: every permission, seat and account fact again, under the locks a revocation also needs.
-      if (decision.delegationRevision !== approval.delegationRevision) return refuse("delegation_inactive", context);
+      if (decision.delegationRevision !== approval.delegationRevision) return refuseLocked("delegation_inactive", context);
       const delegation = tx.delegation;
-      if (!delegationActiveFor(approval, delegation, now)) return refuse("delegation_inactive", context);
+      if (!delegationActiveFor(approval, delegation, now)) return refuseLocked("delegation_inactive", context);
       const allocation = tx.allocation;
       if (!allocation || allocation.id !== delegation.allocationId || allocation.groupId !== approval.groupId
         || allocation.buyerCanonicalPersonId !== approval.buyerId || allocation.candidateId !== approval.candidateId) {
-        return refuse("delegation_inactive", context);
+        return refuseLocked("delegation_inactive", context);
       }
       if (allocation.state === "requires_review" || allocation.state === "refunded" || allocation.state === "cancelled") {
-        return refuse("requires_review", context);
+        return refuseLocked("requires_review", context);
       }
       if (!SENDABLE_ALLOCATION_STATES.includes(allocation.state) || allocation.paidAt === null || allocation.claimedAt === null) {
-        return refuse("delegation_inactive", context);
+        return refuseLocked("delegation_inactive", context);
       }
-      if (!await tx.callerActive(caller)) return refuse("account_unavailable", context);
+      if (!await tx.callerActive(caller)) return refuseLocked("account_unavailable", context);
       for (const personId of [approval.candidateId, approval.buyerId]) {
         const account = await tx.accountState(personId);
         if (account.suspended || account.deleted) {
-          return refuse(personId === approval.candidateId ? "account_unavailable" : "delegation_inactive", context);
+          return refuseLocked(personId === approval.candidateId ? "account_unavailable" : "delegation_inactive", context);
         }
       }
-      if (await tx.blockedBetween(approval.buyerId, approval.candidateId)) return refuse("delegation_inactive", context);
+      if (await tx.blockedBetween(approval.buyerId, approval.candidateId)) return refuseLocked("delegation_inactive", context);
       // A stale unlocked read (it was not `proposed` then) leaves nothing prepared: the candidate retries.
-      if (prepared === undefined) return refuse("request_conflict", context);
+      if (prepared === undefined) return refuseLocked("request_conflict", context);
 
       const created = await tx.createRequest(prepared);
       const approvedAt = instantOf(now);
