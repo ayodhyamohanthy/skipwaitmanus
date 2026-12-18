@@ -72,3 +72,7 @@ admin page).
   flow-health, admin-ops and directory suites stay green.
 
 Ran for 0 s.
+
+## Status
+
+- ADMIN-flow-health-coverage: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · ef3f — 2026-12-19 — branch agent/queue/admin-flow-health-coverage
