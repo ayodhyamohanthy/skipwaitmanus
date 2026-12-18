@@ -96,5 +96,5 @@
 
 ## Status
 
-- VOUCH-backend: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 1315 — 2026-12-18 — branch agent/queue/vouch-backend
+- VOUCH-backend: in progress — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 1315 — 2026-12-18 — branch agent/queue/vouch-backend — BUILD-AHEAD blocked on dependencies (D-315): draft PR #3235, not landed and not marked done. VOUCH-contracts is open PR #3230 (shared/vouchEvidence.ts absent on main) and VOUCH-storage is claim-only (vouchEvidenceStore.ts, Drizzle models and migration absent), so routes, send-evidence snapshot and brief integration cannot compile yet. Done now: `server/_core/modelRouter.ts` optional `timeoutMs` on `routeChat` (default 30,000 ms unchanged; brief will use 12,000 ms) with red-first `server/vouchEvidenceBrief.test.ts` (2 pass) and `modelRouter.test.ts` (42 pass); pnpm check and scope-check pass. Resume on this branch once contracts and storage land.
 - VOUCH-evidence: packet written by new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · bc03 — 2026-12-18 — branch `agent/architect/vouch-evidence` — rulings and four file-owned build rows (`VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`) plus the retained release row; all code, migration, UI, required CI and live proof remain unverified.
