@@ -2,6 +2,7 @@ import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
 import { COMPANY_NOT_FOUND_ERROR, companyDetailResponseSchema, companyDirectoryResponseSchema, type AdminCompany, type PublicCompany } from "../shared/companies";
+import { GLOBAL_LANDING, landingWordmarksResponseSchema } from "../shared/landingContent";
 import { companyOpportunitiesResponseSchema } from "../shared/companyOpportunities";
 import { CompanyConflictError, CompanyNotFoundError } from "./companyDirectoryAdmin";
 import { computeOpportunityRulesVersion } from "../shared/opportunityAskRules";
@@ -197,6 +198,46 @@ describe("public company directory routes", () => {
     expect(detail.initials).toBe("N");
     expect(detail).not.toHaveProperty("openToReferrals");
     expect(detail.referrerPresence).toBe("none");
+  });
+});
+
+describe("GET /api/landing/wordmarks (LANDING-hero-referrer-presence, D-592)", () => {
+  it("answers present only for wordmarks whose company has a verified referrer, and unknown slugs are false", async () => {
+    const getCompanyDirectoryEntry = vi.fn(async (slug: string) => {
+      if (slug === "stripe") return { ...wipro, slug, referrerPresence: "present" as const };
+      if (slug === "openai") return { ...wipro, slug, referrerPresence: "none" as const };
+      return undefined;
+    });
+    const { app } = appWith({ getCompanyDirectoryEntry });
+    const response = await request(app).get("/api/landing/wordmarks");
+    expect(response.status).toBe(200);
+    expect(response.headers["cache-control"]).toBe("public, max-age=60");
+    expect(response.body).toEqual({ wordmarks: [
+      { slug: "stripe", present: true },
+      { slug: "openai", present: false },
+      { slug: "coinbase", present: false },
+      { slug: "pinterest", present: false },
+    ] });
+    expect(landingWordmarksResponseSchema.parse(response.body)).toEqual(response.body);
+    expect(getCompanyDirectoryEntry.mock.calls.map(call => call[0])).toEqual([...GLOBAL_LANDING.wordmarks]);
+  });
+
+  it("carries no person, count or availability field", async () => {
+    const getCompanyDirectoryEntry = async (slug: string) => ({ ...wipro, slug, referrerPresence: "present" as const });
+    const { app } = appWith({ getCompanyDirectoryEntry });
+    const response = await request(app).get("/api/landing/wordmarks");
+    expect(response.status).toBe(200);
+    expect(JSON.stringify(response.body)).not.toMatch(/person|email|count|available|referrerId|name|userId/i);
+    for (const entry of response.body.wordmarks) expect(Object.keys(entry).sort()).toEqual(["present", "slug"]);
+  });
+
+  it("answers the existing sanitised 503 and never caches when the directory is unavailable", async () => {
+    const getCompanyDirectoryEntry = vi.fn(async () => { throw new CompanyDirectoryUnavailableError(); });
+    const { app } = appWith({ getCompanyDirectoryEntry });
+    const response = await request(app).get("/api/landing/wordmarks");
+    expect(response.status).toBe(503);
+    expect(response.headers["cache-control"]).toBe("no-store");
+    expect(response.body).toEqual({ error: "The company directory is unavailable right now" });
   });
 });
 

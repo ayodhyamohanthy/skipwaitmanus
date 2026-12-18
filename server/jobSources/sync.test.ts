@@ -4,6 +4,7 @@ import { JOB_CATALOG_ENABLED } from "../../shared/jobCatalog";
 import { createInMemoryDrizzle, type Row } from "../inMemoryDrizzle.testkit";
 import { assignJobLevel } from "../../shared/jobLevel";
 import { classifyJobFunction } from "../../shared/jobFunctionClassifier";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { parseGreenhouseLocation, type NormalizedCatalogJob } from "./greenhouse";
 import {
   JOB_CATALOG_FAILING_GRACE_MS,
@@ -207,6 +208,42 @@ describe("conditional source refresh", () => {
     await syncOneSource(rows[0], store, now, async () => new Response(null, { status: 304 }));
     expect(fixture.rows(catalogJobs)).toEqual(jobsBefore);
     expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
+  });
+
+  it("a 304 re-parses stored location labels from rawLocation and keeps count, tag and status", async () => {
+    const lastFetchedAt = new Date("2026-12-01T00:00:00Z");
+    const stored = { ...source, status: "failing", lastFetchedAt, updatedAt: lastFetchedAt };
+    const job = {
+      id: 34, companyId: source.companyId, sourceId: source.id, externalId: "heal", title: "Heal me",
+      rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote",
+      applyUrl: "https://boards.greenhouse.io/stripe/jobs/34", lastSeenAt: lastFetchedAt, closedAt: null, dedupeKey: "old-key",
+    };
+    const fixture = createInMemoryDrizzle([[companyJobSources, [stored]], [catalogJobs, [job]]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const rows = await store.loadSources(now);
+    const fetchImpl = vi.fn(async () => new Response(null, { status: 304 }));
+    expect(await syncOneSource(rows[0], store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 17 });
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({
+      locations: '["US","Canada"]', workMode: "remote", closedAt: null,
+      dedupeKey: computeJobDedupeKey({ companyId: source.companyId, title: "Heal me", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://boards.greenhouse.io/stripe/jobs/34" }),
+    });
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ status: "verified", lastFetchedAt: now, lastCount: 17, etag: source.etag });
+  });
+
+  it("a changed board still writes the current parser's location labels", async () => {
+    const before = new Date("2026-12-01T00:00:00Z");
+    const fixture = createInMemoryDrizzle([[companyJobSources, [{ ...source, createdAt: before, updatedAt: before }]], [catalogJobs, []]]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    const fetchImpl = async () => new Response(JSON.stringify({ jobs: [{
+      id: 1, title: "Field role", location: { name: "Remote in the US, Canada" },
+      absolute_url: "https://boards.greenhouse.io/stripe/jobs/1",
+    }] }), { headers: { etag: '"next"' } });
+    expect(await syncOneSource(source, store, now, fetchImpl)).toEqual({ ok: true, closed: 0, count: 1 });
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["US","Canada"]', workMode: "remote", closedAt: null });
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ lastCount: 1, lastFetchedAt: now, etag: '"next"' });
   });
 
   it("a full response without ETag clears the obsolete tag and the next read is unconditional", async () => {

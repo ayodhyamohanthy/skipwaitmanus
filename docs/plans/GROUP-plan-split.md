@@ -663,3 +663,4 @@ payment, claimed allocation, activated benefits, provider-accepted email and com
 - GROUP-qa: todo — §6.11; full-stack acceptance unverified.
 - GROUP-release: todo — §6.11; needs recorded Group activation authority, policy and QA; switches stay off.
 - GROUP plan (all open rows): todo — Claude Code (cloud session) — 2026-12-17 — D-542 (owner: "release group plan") lifts the D-422 (1) park; the open rows build now in this packet's order and GROUP-release flips GROUP_PLAN_ENABLED once GROUP-qa passes on the exact commit, after the owner's one-line yes on the exact Group sales and consent wording. D-413 (4) commercial answers unchanged.
+- GROUP-payments unblocked — D-613 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · e825 — 2026-12-19 — the block was the main 390 seeker opt-in axe failure fixed in 19d2af3fa (PR #3374, D-599); PR #3228 stays the draft build-ahead on agent/queue/group-payments-complete until GROUP-checkout lands (D-315); no task change.

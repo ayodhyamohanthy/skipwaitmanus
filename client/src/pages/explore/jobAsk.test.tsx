@@ -223,6 +223,8 @@ describe("catalog job ask binding (D-174 §6.6)", () => {
     expect(within(drawer).getByText("Senior")).toBeTruthy();
     expect(within(drawer).getByRole("link", { name: "View posting for Senior Product Designer" }).getAttribute("href")).toBe(catalogJob.applyUrl);
     expect(within(drawer).queryByLabelText("Job link")).toBeNull();
+    expect(within(drawer).getByText("Wipro · Senior Product Designer")).toBeTruthy();
+    expect(drawer.textContent).not.toContain("701 Product Designer");
   });
 
   it.each(["pending", "error", "invalid-cost"] as const)("blocks a job send while its quote is %s", async mode => {
