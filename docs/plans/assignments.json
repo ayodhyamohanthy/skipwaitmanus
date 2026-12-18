@@ -25980,6 +25980,26 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-592 CEO review (issue #3325, D-508, D-430, D-153, D-454): live hero rotates stripe/openai/coinbase/pinterest into \"Get referred by people who work at ...\" while all four answer referrerPresence none. Add GET /api/landing/wordmarks (public, cached, four slugs with present booleans from getCompanyDirectoryEntry presence; no person/count/availability; sanitised 503; documented in llms.txt); rotate only present wordmarks and hold the neutral slot text \"the company you want to join\" when none are present or before the read answers; render the landing snapshot with the neutral slot text; update the pins in GoalLandingV9.test.tsx, landingGlobalTrust.test.ts and home.snapshotParity.test.tsx red-first; live readback before issue #3325 closes. Do not change the owner-approved h1Lines wording; a pasted job link keeps its behaviour. No new dependency, paid service, price, money, login, identity, privacy, switch, schema, migration or legal-text change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+      "syncedTo": "D-593",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ADMIN-baseline-sandbox-exclusion",
+      "title": "D-018 admin flow-health baseline counts the sandbox demo referrer as external verified supply: exclude sandbox and operator domains from verified coverage and active external referrers (D-018, D-393, D-593)",
+      "lane": "admin-baseline-sandbox-exclusion",
+      "branch": "agent/queue/admin-baseline-sandbox-exclusion",
+      "owns": [
+        "server/flowBaseline.ts",
+        "server/flowBaseline.test.ts",
+        "docs/plans/ADMIN-baseline-sandbox-exclusion.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-593 CEO review (money and funnel numbers): the D-018 baseline block behind GET /api/admin/flow-health counts the fixed demo referrer referrer@reviewer.skipwait.me (verified at reviewer.skipwait.me by server/_core/reviewerLogin.ts:60) as real supply because server/flowBaseline.ts operatorDomains() lists only skipwait.me and the admin mailbox domain, and shared/flowBaseline.ts isExternalReferrerDomain is exact-match. buildFlowBaseline therefore renders a reviewer.skipwait.me verified-coverage row (one verified/available referrer) and counts the demo referrer claim/approve/pass transitions from live-QA runs (scripts/live-qa-referrer-journey.mjs) in externalReferrers.activeLast7Days/activeInWindow, contradicting the panel copy Operator domains excluded and D-393. Add SANDBOX_DOMAIN to operatorDomains() and filter verified coverage to external domains; keep the FlowBaseline contract, schema, routes and copy unchanged; red-first tests in server/flowBaseline.test.ts; admin readback of GET /api/admin/flow-health after deploy. server/db.ts getReferralFlowHealth coverage map and the switched-off signals in D-582 are unchanged. No schema, migration, switch, environment key, dependency, price, money, login, identity, privacy or legal-text change."
     }
   ]
 }
