@@ -234,8 +234,22 @@ export function createCompanySeoSources(deps: CompanySeoSourceDeps) {
         return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };
       }
       const fetchedAt = source.lastFetchedAt?.getTime();
-      if (fetchedAt === undefined || !Number.isFinite(fetchedAt) || fetchedAt > nowMs || nowMs - fetchedAt > COMPANY_SEO_MAX_AGE_MS - COMPANY_SEO_MIN_REMAINING_MS)
-        return { status: "unavailable", reason: "stale_source" };
+      const publishable = fetchedAt !== undefined && Number.isFinite(fetchedAt) && fetchedAt <= nowMs
+        && nowMs - fetchedAt <= COMPANY_SEO_MAX_AGE_MS - COMPANY_SEO_MIN_REMAINING_MS;
+      if (!publishable) {
+        // D-452 (8): a page open re-reads that one board when the stored copy is too old to publish, so a sync
+        // rotation running behind the six-hour ceiling never turns a real company page into a 503. One guarded
+        // read with no conditional validator; a failed read still fails closed.
+        let fresh: NormalizedCatalogJob[] | null;
+        try {
+          fresh = await deps.catalog.readFresh(source);
+        } catch {
+          fresh = null;
+        }
+        if (!fresh) return { status: "unavailable", reason: "stale_source" };
+        const freshEvidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: nowMs, jobs: fresh.map(fromNormalized) });
+        return freshEvidence ? { status: "healthy", evidence: freshEvidence } : { status: "unavailable", reason: "unsupported_source" };
+      }
       const jobs = (await deps.catalog.listJobs(company.id)).filter(job => job.sourceId === source.id && job.companyId === company.id && !job.closedAt);
       const evidence = evidenceFromBoard({ domain: company.primaryDomain, name: company.name, provider: provider.data, boardUrls, checkedAtMs: fetchedAt, jobs: jobs.map(fromCatalog) });
       return evidence ? { status: "healthy", evidence } : { status: "unavailable", reason: "unsupported_source" };

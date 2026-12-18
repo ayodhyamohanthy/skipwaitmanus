@@ -49,7 +49,9 @@ import { askWorkItemIdsSchema, dedupeAskWorkItemIds } from "../shared/askWorkIte
 import { AskPriceChangedError, CompanyCapReachedError, CoverageOpenedUpError, OpenAskSlotCapError, PlanLimitError, ReferralPricingUnavailableError } from "./planGates";
 import { InsufficientCreditsError } from "./creditLedger";
 import { acceptedAskCostSchema, bandedAskQuoteSchema, type AcceptedAskCost, type BandedAskQuote } from "../shared/acceptedAskCost";
-import { companyReferralRequestBodySchema } from "../shared/companyReferralRequest";
+import { companyReferralRequestBodySchema, vouchEvidenceSendSchema } from "../shared/companyReferralRequest";
+import { VOUCH_EVIDENCE_ENABLED } from "../shared/vouchEvidence";
+import { VouchEvidenceStoreError } from "./vouchEvidenceStore";
 import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
 import { hasReferralContactInput, referralContactErrors } from "../shared/referrerAskView";
 import { DISCOVERED_REQUEST_ENABLED } from "../shared/companies";
@@ -1029,6 +1031,10 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in before sending a private company request" });
       actorUserId = identity.account.id;
+      // VOUCH-backend (D-572 §3.7): any provided evidence is refused while the switch is off, before any side effect.
+      if (req.body?.evidence !== undefined && !VOUCH_EVIDENCE_ENABLED) {
+        return res.status(400).json({ error: "Evidence is not available yet.", code: "evidence_unavailable" });
+      }
       // The note is read from candidateMessage (the app) or personalPitch; any other key is ignored.
       const note = resolveAskNote(req.body);
       if (!note.ok) return res.status(400).json({ error: note.error });
@@ -1047,9 +1053,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         if (req.body?.workItemIds !== undefined && !askWorkItemIdsSchema.safeParse(req.body.workItemIds).success) {
           return res.status(400).json({ error: "Pin work from your showcase, or send the ask without it." });
         }
+        if (req.body?.evidence !== undefined && !vouchEvidenceSendSchema.safeParse(req.body.evidence).success) {
+          return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
+        }
         return res.status(400).json({ error: "Invalid referral request" });
       }
       const body = parsedBody.data;
+      const evidenceInput = body.evidence
+        ? { pastEmployerIds: body.evidence.pastEmployerIds ?? [], aiBriefConsent: body.evidence.aiBriefConsent === true }
+        : undefined;
       const contactInput = { contactEmail: body.contactEmail, contactPhone: body.contactPhone, contactLinkedIn: body.contactLinkedIn };
       const contactProvided = hasReferralContactInput(contactInput);
       if (contactProvided && !REFERRAL_PACKET_ENABLED) return res.status(400).json({ error: "Contact details are not available yet." });
@@ -1122,6 +1134,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         ...(body.askRulesVersion !== undefined && body.askRulesVersion !== null ? { askRulesVersion: body.askRulesVersion } : {}),
         ...(body.askRuleAnswers !== undefined && body.askRuleAnswers !== null ? { askRuleAnswers: body.askRuleAnswers } : {}),
         ...(contactProvided ? { contact: contactInput } : {}),
+        ...(evidenceInput ? { evidence: evidenceInput } : {}),
       });
       // Referrer email + Slack delivery runs after the response (shared dispatcher, D-137):
       // the ask is already committed, each send has a durable claim/lease row, and every
@@ -1136,6 +1149,15 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       }
       res.status(result.replayed ? 200 : 201).json({ ...withParsedJobFunction(result), ...(lifetimeRequestCount ? { lifetimeRequestCount } : {}) });
     } catch (error) {
+      // VOUCH-backend (D-572 §3.7): foreign/duplicate evidence refused inside the creation transaction
+      // rolls that transaction back, so nothing was created, charged or snapshotted.
+      if (error instanceof VouchEvidenceStoreError) {
+        if (error.code === "employer_invalid" || error.code === "invalid_input") {
+          record({ actorUserId, action: "company_referral.evidence_refused", outcome: "denied", resourceType: "referral_request", metadata: { reason: error.code } });
+          return res.status(400).json({ error: "Choose up to 3 verified past employers.", code: "evidence_invalid" });
+        }
+        return res.status(503).json({ error: "We could not save your request right now. Try again." });
+      }
       if (error instanceof DiscoveredCompanyAddError) {
         if (error.retryAfterSeconds !== undefined) setRetryAfter(res, error.retryAfterSeconds);
         record({ actorUserId, action: "company_referral.company_discovery_refused", outcome: error.status === 503 ? "failure" : "denied", resourceType: "company", metadata: { reason: error.code } });

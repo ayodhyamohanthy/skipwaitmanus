@@ -46,12 +46,6 @@
   ],
   "allow": [
     {
-      "file": "client/src/components/alerts/SavedAlerts.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
       "file": "client/src/components/plans/PlanCards.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
@@ -71,12 +65,6 @@
     },
     {
       "file": "client/src/components/plans/PlansReference.tsx",
-      "kitImport": true,
-      "surfaceSwitch": false,
-      "decision": "D-332"
-    },
-    {
-      "file": "client/src/components/referrer/ClaimedReview.tsx",
       "kitImport": true,
       "surfaceSwitch": false,
       "decision": "D-332"
