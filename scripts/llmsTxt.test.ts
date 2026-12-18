@@ -101,6 +101,15 @@ describe("llms.txt (D-443)", () => {
     expect(crawlerMayRead("/api/companies/example-works/similar?q=Engineer")).toBe(true);
   });
 
+  it("documents the company reply signal read and its truthful limits (D-556)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/reply-signal"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("at least three decisions");
+    expect(line).toContain("no referrer, name, rank or exact duration");
+    expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
+  });
+
   it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
     for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
       expect(crawlerMayRead(target), target).toBe(true);
