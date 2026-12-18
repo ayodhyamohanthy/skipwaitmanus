@@ -1,5 +1,5 @@
 {
-  "measuredOn": "main 2d8abf469, 2026-11-24",
+  "measuredOn": "main b575df0a3, 2026-12-18",
   "decision": "D-332",
   "released": [
     "home",
@@ -44,12 +44,5 @@
     "premium",
     "skippy"
   ],
-  "allow": [
-    {
-      "file": "client/src/lib/goalSurfaces.test.ts",
-      "kitImport": false,
-      "surfaceSwitch": true,
-      "decision": "D-332"
-    }
-  ]
+  "allow": []
 }

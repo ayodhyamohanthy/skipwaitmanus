@@ -193,4 +193,14 @@ describe("live QA deploy settle", () => {
       expect(block).toContain("scripts/qa-file-bugs.mjs");
     }
   });
+
+  it("never files a run:no-summary bug when the settle bound cleanly skipped capture (issue #3372)", () => {
+    for (const [job, step] of [["live-qa", "File bugs for failures"], ["a11y", "File accessibility bugs"]]) {
+      const block = stepBlock(job, step);
+      expect(block, `${job}/${step} must not file when settled=false`).toMatch(/if: \$\{\{[^\n]*steps\.settle\.outputs\.settled != 'false'[^\n]*\}\}/);
+      expect(block).toContain("scripts/qa-file-bugs.mjs");
+    }
+    // A genuine crash or timeout after settle still files, because only an explicit settled=false skips it.
+    expect(settleOutput({ waited: true, reason: "timeout" })).toBe("settled=false\n");
+  });
 });

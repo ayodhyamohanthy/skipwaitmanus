@@ -841,8 +841,31 @@ parallel `server/chargebeeRoutes.test.ts` timing flake that passes alone (29/29,
 Required CI on the exact head, landing and canonical live check follow; the row is set
 `done` in the same pull request.
 
+### Ported assertions — D-048-K-kit (December 18, 2026)
+
+With the kit layer, kit stylesheet and goal surface flag module removed (D-332, D-580), the tests that
+pinned the removed legacy variants and the surface switch changed shape; every remaining contract
+stays asserted:
+
+| Changed test file | Where the removed assertions now live |
+|---|---|
+| `client/src/components/goal/goalBoundary.test.ts` | The index.css marker test now asserts the phase-2 marker appears once and the removed kit stylesheet import is gone; the removed `.app-footer a` legacy-rule order assertion has no rule left to order. |
+| `client/src/components/goal/wrapper/appWrapper.goal.test.tsx` | The surface-lookup suite and the "surface off" legacy-variant cases are removed with the flag module; the goal notice, goal error fallback and goal toaster assertions stay and now run unconditionally. |
+| `client/src/components/goal/wrapper/appWrapperBoundary.test.ts` | The wrapper module list drops `routeSurface.ts`; the kit.css class scan is gone with the kit; the negative control now proves the walk catches a real ui import (ComponentShowcase) and the shadcn-token scan catches legacy tokens. |
+| `client/src/components/goal/wrapper/goalWrapperCopy.test.tsx` | The three "surface off" legacy-copy assertions are replaced by one `/queue` always-goal switch case; every goal-copy assertion stays. |
+| `client/src/components/pwaStatus.test.tsx` | The legacy kit banner class assertions are replaced by `data-goal-wrapper="notice"` goal-notice assertions on the same copy and SVG checks. |
+| `client/src/pages/ask.test.tsx` | The kit-class scan is removed with kit.css; the goal-contract (h1, next step, one black commit) assertions stay. |
+| `client/src/pages/explore.test.tsx` | The kit-class scan is removed with kit.css; the goal-contract assertions stay. |
+| `client/src/pages/goal/employer-talent/talentSwitch.goal.test.tsx` | The `asked` surface-switch assertion is removed with the flag module; the goal page render and retired-wrapper assertions stay. |
+| `client/src/pages/goal/plans/goalBillingOffSale.test.tsx` | The `goalSurfaceOn("plans")` assertion is removed with the flag module; the plans-link and no-`/premium` assertions stay. |
+| `client/src/pages/startGoal.test.tsx` | The surface-switch assertion is removed with the flag module; the goal render assertion stays. |
+| `client/src/test/goalDesignRatchet.test.ts` | Rules 1 and 3 (released list and allow-list shrinking) go with the deleted flag module and baseline allowances; the ratchet now asserts every client source has no kit import and no `goalSurfaceOn` call, and the scanner fixtures stay. |
+| `client/src/test/goalPageContract.test.tsx` | The kit.css-class case is removed with kit.css; the remaining goal-page contract cases stay. |
+| `scripts/releaseCaptures.test.ts` | The source-parser and RELEASED-diff cases are replaced by `SURFACE_ROUTES` table assertions and the same route, persona, capture-plan and CI planner assertions. |
+
 ## Status
 
+- D-048-K-kit: done — d91ba55d3 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-18 — branch agent/queue/d048-k-kit-layer — layer deletion built: kit folder, kit.css, kitCssOverrides test and the Kit v4 token block removed from index.css; goalSurfaces.ts, goalSurfaces.test.ts and routeSurface.ts deleted; PwaStatus/ErrorBoundary always render the goal wrapper variants; goalPageContract, goalDesignRatchet, designTokenAuditCore, release-captures and kit-screens capture, ui and legacy-token consumers and the tests mocking the switch updated. Focused suites, pnpm check, design-token audit, migration lint, deploy-trigger check, pnpm build and full local vitest (23,932 passed; three known macOS script flakes and three parallel-load server flakes pass isolated) pass; exact-head CI and live check pending.
 - D-048-K-kit-claimed-review: review — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · ec7a — 2026-12-18 — branch agent/queue/d048-k-kit-claimed-review-runtime-20261218 — built on Goal primitives/tokens in `d804db6f1`: kit import gone, exports/copy/privacy/flow unchanged; 5 suites/53 tests, 24 referrer files/216 tests, `pnpm check`, token audit pass; 1280/390 before/after captures in `design/goal-ui/captures/d048-k-kit-claimed-review/` (0 overflow); required CI, landing and canonical acceptance pending (§5e).
 - D-048-K-kit: D-580 unblock ruling — three remaining importer rows are re-carriered (`D-048-K-kit-saved-alerts` → `agent/queue/d048-k-kit-saved-alerts-runtime-20261209-fef1`; `D-048-K-kit-plans-legacy` → `agent/queue/d048-k-kit-plans-legacy-runtime-20261218`; `D-048-K-kit-claimed-review` → `todo` on `agent/queue/d048-k-kit-claimed-review-runtime-20261218`) and `D-048-K-kit` owns is widened for the flag/token/test/script files measured on main `d544c6438`; it still lands only after they finish and zero kit imports remain.
 - D-048-K-kit-company-claim-signin: make-green — primary GPT-6.1 Sol · 61de — 2026-12-12 — [PR #2356](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2356), takeover `3d1f59b63b`; brief and ordinary-database regressions reproduced red, repaired; four focused files / 144 tests pass (83.82s), brief 9,974 bytes; BUG-2366 exact-table drops and all migration guards retained; main integration, MySQL/E2E, candidate pixels, exact-head required CI and canonical acceptance remain unverified; registry `todo`, both company-claim switches stay off.

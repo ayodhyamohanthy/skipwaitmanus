@@ -45,6 +45,18 @@ export const flowHealthSchema = z.object({
 });
 export type FlowHealth = z.infer<typeof flowHealthSchema>["health"];
 
+/**
+ * ADMIN-revenue-banded (D-604): aggregate fulfilled banded plan and extra-referral purchases
+ * (currency totals, plan-vs-referral split and plan split). Totals only — no person or invoice data.
+ * Optional at the edge so an older API answer still parses.
+ */
+export const bandedRevenueSchema = z.object({
+  totalsByCurrency: z.array(z.object({ currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  byKind: z.array(z.object({ kind: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+  byPlan: z.array(z.object({ planId: z.string(), currency: z.string(), totalAmount: z.number(), count: z.number() })).default([]),
+});
+export type BandedRevenue = z.infer<typeof bandedRevenueSchema>;
+
 export const safetyReportSchema = z.object({
   id: z.number(),
   reason: z.string(),
