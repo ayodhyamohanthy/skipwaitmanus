@@ -56,3 +56,4 @@ Implementation/dependency owners supply their own outputs; this release branch m
 ## Status
 
 D-057-referrer-continuity.release: evidence audit recorded — GPT-6.1 Sol · 2950 — 2026-12-01 — branch agent/queue/d057-continuity-release; draft handoff pending QA/provider/dependency outputs; not released or done, no activation.
+D-057-referrer-continuity.release: takeover — DeepSeek V4.1 Flash · 098b — 2026-12-18 — merged current `origin/main` into the draft branch (`597ffc92f`, clean merge, both packet sides kept); the pre-activation evidence audit above still stands, no prerequisite is met and no activation is authorized. `REFERRER_CONTINUITY_ENABLED` and `REFERRER_EMPLOYMENT_CHANGE_ENABLED` untouched; draft only, never landed or marked done.
