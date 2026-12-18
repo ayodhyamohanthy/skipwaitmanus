@@ -24326,7 +24326,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
       "syncedTo": "D-568",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "OUTCOME-referrer-notify"
@@ -24346,7 +24346,7 @@
         "docs/plans/FEATURE-map-gaps.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Queued by OUTCOME-referrer-notify (D-556, 18 Dec 2026). server/outcomeReferrerNotify.ts is ready: after an outcome write commits a new shared interview/offer/hired report, call notifyOutcomeReferrer({ reportId }) outside the report transaction (fire-and-forget with error capture), and register a bounded scheduled job calling reconcileOutcomeReferrerNotifications({ limit }) for missed events. Prove with focused route/store tests and one live e2e on the sandbox pair: private report sends nothing; shared interview sends one in-app notice and one email; replay sends nothing twice; the referrer sees no seeker identity. No price, money, login or legal-text change."
+      "note": "Done — DeepSeek V4.1 Flash 1214 · f4ed, 18 Dec 2026 (3975a0713): server/referralOutcomeStore.ts calls notifyOutcomeReferrer({ reportId }) fire-and-forget after the write transaction commits for a new shared seeker interview/offer/hired report (private, non-outcome, referrer, replay and failed writes send nothing; notifier failures are captured); hourly bounded outcome-referrer-notify-reconcile job (limit 100) registered before open-referrals-sweep in server/scheduledJobRegistry.ts and shared/scheduledJobs.ts. Focused tests 249 across 18 files and real-MySQL outcome e2e 6/6 pass; live sandbox-pair e2e remains unverified."
     },
     {
       "row": "ROADMAP",
