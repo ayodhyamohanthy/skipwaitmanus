@@ -1,0 +1,46 @@
+{
+  "390": {
+    "scrollWidth": 390,
+    "clientWidth": 390,
+    "overflow": 0,
+    "bodyHeight": 947,
+    "summary": "1,907 statements checked · 1,907 ran · 0 failed",
+    "failedStatementsRendered": 0,
+    "statementsRendered": 0,
+    "toggle": {
+      "label": "Show 1,907 passed statements",
+      "expanded": "false"
+    },
+    "expanded": {
+      "statementsRendered": 100,
+      "overflow": 0,
+      "bodyHeight": 10248,
+      "more": "Show more passed statements (1,807 remaining)",
+      "closeLabel": "Hide passed statements"
+    },
+    "axe": [],
+    "pageErrors": []
+  },
+  "1280": {
+    "scrollWidth": 1280,
+    "clientWidth": 1280,
+    "overflow": 0,
+    "bodyHeight": 900,
+    "summary": "1,907 statements checked · 1,907 ran · 0 failed",
+    "failedStatementsRendered": 0,
+    "statementsRendered": 0,
+    "toggle": {
+      "label": "Show 1,907 passed statements",
+      "expanded": "false"
+    },
+    "expanded": {
+      "statementsRendered": 100,
+      "overflow": 0,
+      "bodyHeight": 9099,
+      "more": "Show more passed statements (1,807 remaining)",
+      "closeLabel": "Hide passed statements"
+    },
+    "axe": [],
+    "pageErrors": []
+  }
+}
