@@ -99,7 +99,8 @@ describe("goal /admin/users/:id/support", () => {
     expect(screen.getByText("Backend engineer")).toBeTruthy();
     expect(screen.getByText(/Privately routed/)).toBeTruthy();
     expect(screen.getByText("spend")).toBeTruthy();
-    expect(screen.getByText("company_referral.company_cap_reached")).toBeTruthy();
+    // The action appears twice: in the failure summary line and in the last-90-days activity table.
+    expect(screen.getAllByText("company_referral.company_cap_reached")).toHaveLength(2);
   });
 
   it("states the plain-words cause and the existing admin action that fixes it", async () => {
