@@ -61,6 +61,31 @@ input, textarea { caret-color: var(--g-ink); }
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 
+/* Still-live classes carried over from the retired kit.css (D-332): same sizes
+   and spacing, drawn on goal tokens so no live page loses its layout. */
+.page-content{padding:46px 44px 32px;max-width:1280px;margin:auto;}
+@media(min-width:1500px){.page-content{padding-top:62px;}}
+@media(max-width:1050px) and (min-width:769px){.page-content{padding:36px 28px;}}
+@media(max-width:768px){.page-content{padding:28px 20px 15px;}}
+.wordmark{font-size:30px;font-weight:700;display:flex;align-items:center;gap:9px;text-decoration:none;}
+.wordmark .wordmark-logo{height:30px;width:auto;display:block;}
+@media (max-width:640px){.wordmark .wordmark-logo{height:26px;}}
+.eyebrow{font:11px var(--g-font-mono);text-transform:uppercase;color:var(--g-ink-2);}
+@media(max-width:768px){.eyebrow{font-size:9px;}}
+.brand-dot{color:#1d4ed8;margin-left:-7px;}
+.google-g{display:grid;place-items:center;width:21px;height:21px;border:1px solid var(--g-hairline);border-radius:50%;font-weight:700;color:#1d4ed8;}
+.company-signal{display:grid;gap:10px;margin:28px 0;padding:22px;border:1px solid var(--g-hairline);border-radius:8px}
+.company-signal p{font-size:13px;color:var(--g-ink-2)}
+.company-signal dl{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.company-signal dt{font-size:11px;color:var(--g-ink-2)}
+.company-signal dd{font:600 22px var(--g-font-mono);margin:4px 0 0}
+.company-signal small{font-size:11px;color:var(--g-ink-2)}
+.company-signal .company-signal-empty{font-size:12px}
+@media(max-width:640px){.company-signal dl{grid-template-columns:1fr}}
+.share-win-actions{display:grid;gap:8px}
+[data-skipwait-screen="my-requests"] h1{font-size:44px;line-height:1.12;font-weight:600;margin:12px 0;}
+@media(max-width:768px){[data-skipwait-screen="my-requests"] h1{font-size:32px;margin:9px 0 10px;}}
+
 /* LANDING-global-trust: the owner-approved concept (Dec 7 2026), verbatim values, scoped to .sw-landing.
    Breakpoints 901-1150 / 900 / 600 / 359 are the concept's; do not swap in Tailwind breakpoints. */
 
