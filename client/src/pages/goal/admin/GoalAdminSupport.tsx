@@ -17,6 +17,7 @@ import { saveAskPrefill } from "@/lib/askPrefill";
 import { AdminGoalFrame, AdminGoalHeading } from "./AdminGoalFrame";
 import { activityHref, loadSupportView, supportStamp, supportStatusOf } from "./adminSupportData";
 import type { SupportActivityRow, SupportRequest, SupportView } from "@shared/adminSupport";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export const GOAL_PAGE = { goalLine: "Fix one person's problem." } as const;
 const BODY = "Everything this account has done, what went wrong in plain words, and the existing admin action that fixes it. Read-only: nothing here signs in as them or edits their data.";
@@ -220,6 +221,7 @@ function Failures({ view }: { view: SupportView }) {
 }
 
 export default function GoalAdminSupport() {
+  useGoalPageTitle("adminSupport");
   const { isSignedIn, getToken, openSignIn } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const [, params] = useRoute("/admin/users/:id/support");

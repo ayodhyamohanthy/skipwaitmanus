@@ -3,12 +3,12 @@
 // handing a password around. Run by .github/workflows/live-qa.yml after every production release and on demand.
 //
 // It signs in once per demo account on https://skipwait.me (and nowhere else), visits each signed-in route at 1280 and
-// 390, recording document status, title, page/console errors, request results and sideways scroll. Its only interaction is
-// opening the Account menu, verifying the Sign out item without selecting it, capturing the open menu, then pressing Escape.
+// 390, recording document status, title, page/console errors, request results and sideways scroll. It opens Saved alerts
+// for seekers, and the Account menu, verifying Sign out without selecting it, capturing the menu, then pressing Escape.
 // It never submits a form, visits /admin or touches money.
-// Output: live-qa/<role>/<route>-<width>.png, an account-menu capture when opened, live-qa/summary.json and a Markdown table in the step summary.
+// Output: live-qa/<role>/<route>-<width>.png, alerts-saved-<width>.png, account-menu captures, live-qa/summary.json and a Markdown table.
 // Exit 1 when a secret is missing (on every trigger, D-387), a sign-in fails, a document answers 5xx, a page throws or
-// does not load, or the account-menu check fails; 0 otherwise. A 4xx request is a finding, not a failure.
+// does not load, or Saved alerts/the account-menu check fails; 0 otherwise. Other 4xx requests remain findings.
 import { appendFile, mkdir, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -26,12 +26,15 @@ export const ACCOUNTS = Object.freeze({
 
 /** Signed-in routes per role, each checked against client/src/App.tsx by the tests. */
 export const ROUTES = Object.freeze({
-  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support"]),
-  referrer: Object.freeze(["/referrer-home", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
+  seeker: Object.freeze(["/plans", "/billing", "/requests", "/ask", "/explore", "/alerts", "/inbox", "/messages", "/profile", "/settings", "/invite", "/support", "/assistants", "/approve", "/connect-assistant", "/agents", "/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"]),
+  referrer: Object.freeze(["/referrer-home", "/referrer-setup", "/queue", "/referrer/impact", "/inbox", "/invite", "/profile", "/settings"]),
   employer: Object.freeze(["/employer", "/employer/talent", "/employer/billing"]),
 });
 
 export const VIEWPORTS = Object.freeze([Object.freeze({ width: 1280, height: 900 }), Object.freeze({ width: 390, height: 844 })]);
+
+/** Signed-in seeker routes outside the app shell whose page has no Account menu control to open. */
+export const NO_ACCOUNT_MENU = Object.freeze(["/share", "/premium", "/developer-console", "/forgot-password", "/reset-password"]);
 
 const NAV_TIMEOUT_MS = 30_000, QUIET_TIMEOUT_MS = 10_000, ACCOUNT_MENU_TIMEOUT_MS = 5_000, MAX_LINE = 300;
 
@@ -59,6 +62,10 @@ export async function checkAccountMenu(page, captureMenu) {
   let button;
   try {
     button = page.getByRole("button", { name: "Account menu", exact: true });
+    // QA-account-menu-wait: the signed-in header can render just after network idle, and an immediate check filed bugs
+    // that closed themselves minutes later (#1771, #1794, #1830, #1866). Wait up to the same limit; a button that never
+    // appears still fails below.
+    await button.waitFor({ state: "visible", timeout: ACCOUNT_MENU_TIMEOUT_MS }).catch(() => {});
     if (!(await button.isVisible())) return "button Account menu is not visible";
     await button.click({ timeout: ACCOUNT_MENU_TIMEOUT_MS });
   } catch {
@@ -89,6 +96,7 @@ export function judgeRoute(r) {
   const fails = [], findings = [];
   if (r.navigationError) fails.push(`navigation failed: ${r.navigationError}`);
   if (r.accountMenuError) fails.push(`account menu: ${r.accountMenuError}`);
+  if (r.savedAlertsError) fails.push(`saved alerts: ${r.savedAlertsError}`);
   if (Number.isInteger(r.status) && r.status >= 500) fails.push(`document answered ${r.status}`);
   if (r.pageErrors.length) fails.push(`uncaught error: ${r.pageErrors[0]}`);
   if (Number.isInteger(r.status) && r.status >= 400 && r.status < 500) findings.push(`document answered ${r.status}`);
@@ -161,6 +169,29 @@ async function visit(page, role, route, viewport, current, io, redact) {
   }
 }
 
+/** Reads the seeker's real Saved view without creating, pausing or removing an alert. */
+async function captureSavedAlerts(page, viewport, current, io) {
+  try {
+    const [response] = await Promise.all([
+      page.waitForResponse(res => pathOf(res.url()) === "/api/seeker-alerts" && res.request().method() === "GET", { timeout: QUIET_TIMEOUT_MS }).catch(() => null),
+      page.getByRole("button", { name: "Saved alerts", exact: true }).click({ timeout: ACCOUNT_MENU_TIMEOUT_MS }),
+    ]);
+    current.savedAlertsStatus = response?.status() ?? null;
+    if (!response?.ok()) current.savedAlertsError = response ? `GET /api/seeker-alerts answered ${response.status()}` : "GET /api/seeker-alerts failed or timed out";
+    const saved = page.locator('[data-skipwait-saved-alerts="live"]');
+    await saved.getByRole("button", { name: "New alert", exact: true }).or(saved.getByRole("alert")).first().waitFor({ state: "visible", timeout: QUIET_TIMEOUT_MS });
+    // Give the optional directory-name read time to finish; domains remain truthful if it cannot.
+    await page.waitForLoadState("networkidle", { timeout: QUIET_TIMEOUT_MS }).catch(() => {});
+    if (viewport.width === 390) current.sideways ||= Boolean(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth));
+    const file = path.join(io.outDir, "seeker", `alerts-saved-${viewport.width}.png`);
+    await page.screenshot({ path: file, fullPage: true, animations: "disabled" });
+    current.savedAlertsCapture = path.relative(io.outDir, file);
+    if (await saved.getByRole("alert").isVisible()) current.savedAlertsError ??= "view shows a load error";
+  } catch {
+    current.savedAlertsError ??= "view could not settle within 10000 ms";
+  }
+}
+
 /**
  * The whole run with its I/O injected: launch() -> a Playwright-like browser, fetchText(url), mkdir, writeFile,
  * appendSummary, setOutput, log and outDir. Returns { code, summary } (summary is null when nothing ran).
@@ -210,12 +241,15 @@ export async function runLiveQa({ roles, passwords, trigger, launch, fetchText, 
             current = { route, width: viewport.width, status: null, title: null, finalPath: null, sideways: false, capture: null, navigationError: null, pageErrors: [], consoleErrors: [], failedRequests: [], clientErrors: [] };
             await visit(page, role, route, viewport, current, io, redact);
             if (!current.navigationError) {
-              const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
-              const menuError = await checkAccountMenu(page, async () => {
-                await page.screenshot({ path: menuFile, fullPage: true });
-                current.accountMenuCapture = path.relative(io.outDir, menuFile);
-              });
-              if (menuError) current.accountMenuError = menuError;
+              if (role === "seeker" && route === "/alerts") await captureSavedAlerts(page, viewport, current, io);
+              if (!(role === "seeker" && NO_ACCOUNT_MENU.includes(route))) {
+                const menuFile = path.join(io.outDir, role, `${captureName(route, viewport.width).replace(/\.png$/, "")}-account-menu.png`);
+                const menuError = await checkAccountMenu(page, async () => {
+                  await page.screenshot({ path: menuFile, fullPage: true, animations: "disabled" });
+                  current.accountMenuCapture = path.relative(io.outDir, menuFile);
+                });
+                if (menuError) current.accountMenuError = menuError;
+              }
             }
             Object.assign(current, judgeRoute(current));
             result.routes.push(current);

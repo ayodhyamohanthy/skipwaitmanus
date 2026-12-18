@@ -56,6 +56,48 @@ exact-release menu check at 1280 and 390 before its issue closes.
 redundant claim-state work without weakening authoritative freshness. These
 registrations are not repairs or release proof; status lives in their packets.
 
+December 1 CEO review: [COPY-landing-referral-cost](plans/COPY-landing-referral-cost.md)
+appends FIFO under existing D-153/D-173/D-180/D-219/D-367. Canonical home
+still renders the retired “Every ask costs the same” explanation. The packet
+owns only its marketing-copy source, mounted/prerender consumers and proof;
+legal text, prices, actual charging and switches stay unchanged. Registration
+does not claim a repair or completed release; status lives in its packet.
+
+December 1 Base execution: [REACH-dashboard](plans/REACH-dashboard.md) now has
+four file-owned contract/migration/backend/UI children immediately before its
+retained release row. Counts use explicit recorded company resolutions, never
+cached suggestion traffic or identity-bearing activity rows. Collection starts
+off; no runtime, migration or completed analytics is claimed by registration.
+D-430's first-experience bar still holds founder pitching; status lives in the packet.
+
+December 1 v1 execution: [SEO-company-pages](plans/SEO-company-pages.md) has
+five file-owned contract/migration/backend/edge/web children immediately before
+its retained release row. Meaningful company HTML, metadata and both sitemaps
+share source-backed content/visibility/freshness eligibility; the existing private
+request/invite flows remain authoritative. All new collection/delivery starts off.
+This packet registers no source implementation, migration number or activation;
+composed exact-release/1280/390 acceptance remains in the parent.
+
+December 2 v1 execution: [PUSH-notifications](plans/PUSH-notifications.md) has
+six file-owned contracts/migration/backend/integration/web/QA children before
+its retained release. Device consent, quiet hours, durable caps and access-change
+fences keep payload-free browser updates private and optional; email is unchanged.
+New behaviour starts off. Registration is not runtime, migration, key/legal/device
+readiness or activation proof; status lives in the packet.
+
+December 7 landing continuation: [LANDING-global-trust](plans/LANDING-global-trust.md)
+keeps its existing FIFO position, lane, dependencies and ownership, correcting the
+packet/tier/sync and returning to `todo` on fresh uncreated
+`agent/queue/global-trust-landing-acceptance-20261207` under D-373 (6).
+PR #2321 merged as `628ede1f` (head `13099592`); its later exact-concept correction
+controls presentation and removed landing sections stay removed. The packet adds
+bounded reveal/font, responsive/semantic/consent/motion/copy repairs and existing
+demo navigate `/`→own-home proof at 1280/390, without runtime or workflow edits in
+this registration. Canonical baseline deployment/ready evidence and the prior
+6-file/46-test pass are preserved; source repairs, signed-in/browser/performance
+acceptance and exact future CI/release proof remain unverified. No new approval,
+claim, completion, queue promotion or runtime pass is supplied by this docs change.
+
 | # | Task (audit feature names) | Depends on | Size | Status |
 |---|---|---|---|---|
 | PREMIUM-total-label | Owner-registered narrow Pay selected-total label repair; packet `docs/plans/PREMIUM-total-label.md`, Tier 1, lane premium-display. | — | S | done — Gemini 3.8 Flash · 8f37 — PR #467 (independent review passed). |
@@ -253,7 +295,222 @@ Live: 0075 (user blocks, other session), 0076 company directory, 0077 job functi
 
 **0128 `group_plan`** was added by `GROUP-migration` [PR #1685](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1685): nine empty, additive tables following the published Group schema contract (#1749), guarded creates and deferred foreign key, no backfill or balance change. Exact-head [CI 46418095781](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46418095781) passed all five real-MySQL Group schema scenarios; production [Deploy API 46419612119](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46419612119) applied the file and passed the migration gate, which records its SHA-256. A separate direct production checksum-ledger readback is not claimed. `GROUP-schema` retains its matching-model/readiness acceptance; no Group sales activation follows. Rollback retains these tables and paid receipts.
 
+**Reserved December 1, 2026:** `0129_referrer_continuity.sql` for `D-057-referrer-continuity.migration` on carrier `agent/queue/d057-continuity-migration`. The additive SQL is paired with an application-normalized, conflict-checked ownership import under a complete MySQL identity writer fence; migration completion is recorded only after that atomic import succeeds. Existing identity/business rows are unchanged. Local MySQL replay/conflict/fence proof is in the migration packet; production apply and SQL/checksum readback remain unverified.
+**0130 `referral_role_title`** is reserved by `XP-request-role-title-migration` on `agent/queue/xp-request-role-title-migration` (December 1, 2026), after checking main `ecaf1f38e`, open PR migration paths and published continuity reservation `0129_referrer_continuity.sql`. Adds nullable presentation-only `jobs.referralRoleTitle` and default-false `jobs.isPrivateReferral`; marks only exact local private-target witnesses, preserving every old field and `updatedAt`. Incompatible existing definitions fail rather than being rewritten. Both columns and true privacy bits survive rollback. [Migration packet](plans/XP-request-role-title-migration.md); production application/checksum and parent runtime remain unverified.
+
+**0132 `reach_telemetry`** was applied and verified in production by `REACH-migration` through protected [PR #1882](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/1882), merged as `e3818548e61c99c898bf8dce2d5c90fb3caf8434`. It is additive four-table storage per the [REACH packet](plans/REACH-dashboard.md), with no backfill. Source, PR-head and main SQL SHA-256 match `d573048f9cd9f663ceecba910861f96c774dc39bb325073a5172815e7421accc`. Exact-head [CI run 46680529517](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46680529517) passed, including three real-MySQL migration journeys; production [Deploy API run 46681873995](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/46681873995) applied 0132 and passed the guarded migration gate (`1 applied`), with canonical API readiness on the merged SHA. A separate privileged production checksum-ledger readback is not claimed. No runtime or collection feature was activated.
+
+**Reserved December 2, 2026:** `0133_company_seo_snapshots.sql` for `SEO-company-migration`, carrier `agent/queue/seo-company-migration`, GPT-6.1 Sol · b31d. Checked main `b57ea4ab2` and every published origin deploy path; highest is 0132 and OPEN holds 0131. One additive domain-keyed public-cache table with durable refresh reservations, nullable successful snapshot, expiry/company indexes and a nullable company FK; no backfill, business mutation or runtime activation. The [SEO packet](plans/SEO-company-pages.md#migration-contract-0133-company-seo-snapshots) locks the types and guarded replay/drift contract. SQL SHA-256 `040ff8da077a7264f1262e0456269646deb321ea8f3069c3d8960110f109de9f`; local typecheck/scope/lint and 12 focused tests pass, while real-MySQL CI and production checksum/readiness remain unverified.
+
+**Reserved December 2, 2026:** `0134_request_sharing.sql` for `SHARE-migration`
+on `agent/queue/share-migration`, after main `b8db2ac20`, all 101 open PRs and
+recorded reservations were checked (0133 belongs to SEO PR #1909). SHA-256
+`76cfc691f88d97a46d6bee461b74219fd83d8edb438b8ff522d1c3bd868c2dab`.
+Two empty additive tables, no backfill or runtime switch; complete-definition
+preflight refuses drift before either CREATE. Rollback retains tables/receipts.
+Production apply/checksum proof remains unverified and precedes runtime landing.
+
+**Reserved December 4, 2026:** `0136_company_job_source_validator.sql` for
+`SEARCH-board-validator-migration`, carrier `agent/queue/search-board-validator-migration`,
+GPT-6.1 Sol · 74ce. Main `7ea5c5b8970a332b330e68f4995585611924d62d`, all
+published migration paths and open PR files ended at 0135. Adds only nullable
+`companyJobSources.etag VARCHAR(255)`, no backfill or reader; compatible replay
+preserves rows and validators, incompatible definitions refuse without repair.
+The [packet](plans/SEARCH-every-company.md#0136-contract-precheck-and-execution-scope)
+hands matching declarations/readiness to the existing conditional-reader row
+after production apply/checksum/schema proof. Rollback retains the column/data.
+Local MySQL 8.0.46 passes all eight isolated apply/replay/preservation/drift cases;
+SQL SHA-256 `76ed300a69e438715b83e2fcb4ba9945f7a97001e653c57cbc0bfb9e45e65424`.
+Production apply/checksum/schema/readiness and reader activation remain unverified.
+
+**Reserved December 5, 2026:** `0137_board_discovery.sql` for
+`SEARCH-board-discovery-migration`, carrier `agent/queue/search-board-discovery-migration`,
+GPT-6.1 Sol · 51d5. Checked main `c5b761ecc` and every published origin deploy path;
+the highest reserved migration is 0136. Four empty additive InnoDB tables follow
+the [discovery packet](plans/SEARCH-board-discovery.md#5-additive-sql-blueprint-freeze-constraints-before-ddl):
+source-discriminated candidates, monthly budgets/cursors and source-wide fenced
+backoff. No backfill, old-table change, source request or activation. Local MySQL,
+production apply/checksum/schema and readiness remain unverified. Rollback retains
+all tables, candidates, consumed budgets and source cooldowns.
+
+**0138 `reasons_coach_budget`** is reserved by `REASONS-coach-migration` on
+`agent/queue/reasons-coach-migration` (December 6, 2026), carrying the published
+`a3f3` recovery SQL `ce766c0e2` without changing it. Main `27d24e590`, 1,073
+published origin tips and open PRs checked: main ends at 0137, no competing 0138.
+Five additive tables plus one fresh-table-only disabled/uninitialized control
+seed follow [the coach packet](plans/REASONS-coach-release.md#migration-handoff-0138-december-6-2026).
+MySQL 8.0.46 passes 32 exact-schema/apply/replay/drift/partial-install scenarios;
+root proof, consumed liability, counters and receipts survive reruns and rollback.
+No backfill, wallet, provider or feature activation. Production guarded application,
+checksum/schema readback and readiness remain unverified before runtime landing.
+
+**Reserved December 7, 2026:** `0142_privacy_erasure_recovery.sql` for
+`PRIVACY-erasure-recovery-migration` on `agent/queue/privacy-erasure-recovery-migration`,
+reserved in draft [PR #2347](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2347).
+The empty additive recovery table follows the locked packet blueprint; there is no
+backfill, runtime change or activation. Immutable SQL rollback retains receipts.
+Local MySQL 8.0.46 (`lower_case_table_names=2`) passes 35 isolated schema scenarios:
+36 columns, 14 enforced checks, seven indexes and three `RESTRICT` foreign keys;
+fresh/populated replay, drift refusal, malformed-state and fenced-claim proof.
+UUID/hex columns reserve one extra storage character so exact contract-length
+checks reject MySQL's otherwise silently truncated whitespace suffixes.
+SQL SHA-256 `95011e5527fd19f2765b7b0f23617de83f155b2358f774506bd9891b17b73b18`.
+Prior root/focused E2E typechecks and 119-test proof are retained in the packet.
+December 8 takeover independently passes 35 MySQL cases and 78 focused tests;
+[exact CI 47971102776](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47971102776)
+passes typecheck, all unit shards and build. Its E2E preparation fails at unchanged
+0137 before reaching 0142; the scratch-schema repair is owned on #2356. Local
+typecheck timed out without diagnostics. Linux case-sensitive/integrated proof,
+protected landing and production application/checksum/schema/readiness remain
+unverified before runtime consumers land; completion remains off.
+
+**Reserved December 11, 2026:** `0153_referrer_candidate_search.sql` for
+`RSEARCH-migration`, takeover `GPT-6.1 Sol · cd0a`, carrier `agent/queue/rsearch-migration`.
+Replaces the December 9 reservation of 0143, now used by PUSH. The integration
+handoff checked main `6b36b73110` (deploy migrations end at 0151) and 62 distinct
+published `origin/agent/*` deploy trees with no prefix at or above 0153;
+`0152_feedback_upload_settlement.sql` remains reserved at blob
+`b9d8ff48fbb514b4867bf21d5cf706baff08b72e`. Five empty,
+additive consent/exclusion/card-grant/daily-limit/interest tables; no backfill,
+activation, business-row or identity change. The [candidate-search contract](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+requires apply-twice/partial/drift/constraint proof before runtime consumers.
+Regenerated SQL SHA-256 `e9ccdf3cd39dfc67706b107d69296d5d2878c4fe102fc16b324faa00627eab8d`;
+byte-identical to staged 0143 except the header/refusal number, and reproduced
+by a second local MySQL generation (five tables, 162 exact metadata records).
+MySQL 8.0.46 passes all 10 migration scenarios (4.0 s); shared contracts pass
+38/38 (0.967 s) and migration lint passes (3.413 s).
+Recorded CI-style prepare with `MIGRATION_BASE_SHA=6b36b73110` passed with warnings
+(exit 0, 99.794 s): 82 applied, then 0; the 0153 ledger SHA-256 matches the SQL above.
+Warnings: two existing enum-definition differences at `reasonsCoachFundingPools.state`
+and `reasonsCoachReceipts.state`, 20 migration-only tables and 130 migration-only keys;
+zero missing head tables, columns or keys. RSEARCH's five tables are modelled later
+by `RSEARCH-api`. The [packet receipt](plans/REFERRER-search.md#rsearch-migration-storage-contract-d-460d-475)
+records the logs; the subsequent main `22a3b7328` integration is docs-only.
+Required CI, production apply/checksum/readiness and feature acceptance remain unverified.
+
+**0143 `browser_push`** is `PUSH-migration` on `agent/queue/push-migration`
+(reserved December 7, 2026, `31aba4b00`; built December 10, 2026). Four empty
+additive tables and three supplemental ENUM guards, exactly the
+[push blueprint](plans/PUSH-notifications.md#44-persistence-blueprint-four-additive-tables-migration-0143-reserved):
+parents must be InnoDB with a signed INT `id` key and existing tables must match
+byte for byte, or the file refuses before any DDL. MySQL 8.0.46 passes 34
+scenarios (latin1, `NO_BACKSLASH_ESCAPES`, interrupted-install resume, drift)
+and the real base-schema prepare run (74 applied, then 0). SQL SHA-256
+`9de2a0a883841f98475d0b5ed2730fad11b5ec78995ca092dcdc04c865684748`. The open
+RSEARCH-migration branch moved its former 0143 file to 0153 in the December 11
+takeover. No backfill,
+runtime reader or activation; `WEB_PUSH_ENABLED=false`. Production
+application/checksum follows the Deploy API `migrate-db` job after merge.
+
+**0147 `seeker_job_alerts`** is `ALERTS-migration` on `agent/queue/alerts-migration`
+(December 10, 2026, Claude Code · db76 takeover). It replaces the December 8 `0143`
+reservation (and the `0144` the 0145 note below expected): main now holds `0141`, `0142`,
+`0143` (PUSH, [PR #2465](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2465)), `0145` and `0146`
+([PR #2461](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2461)), and open
+[PR #2408](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2408) (RSEARCH) moved its former
+`0143` to `0153` in the December 11 takeover. Two empty additive tables,
+exactly the [packet §3 physical contract](plans/ALERTS-referrer-joins.md#3-additive-storage-alerts-migration):
+`seekerJobAlerts` (12 columns, 3 indexes, person `RESTRICT` and account `CASCADE` keys, both
+`ON UPDATE RESTRICT`) and `seekerAlertDigestReceipts` (8 columns, unique `(canonicalPersonId, utcDay)`,
+no foreign key); InnoDB, `utf8mb4_bin`, no CHECK. A read-only preflight checks both parents and
+every existing target before any DDL. MySQL 8.0.46 passes 43 scenarios and the real base-schema
+prepare run (74 applied, then 0). SQL SHA-256 `eae7f8c0e76511016d630b0f10b2d4b4d9682453d5dbaa9667ebcda7e5bc90b1`.
+Rollback retains both tables and all rows; no runtime reader, `schema.ts` change or activation, and
+`ALERTS_DIGEST_ENABLED` stays `false`. Production application/checksum follows the Deploy API
+`migrate-db` job after merge.
+
+**0145 `referral_outcomes`** is `OUTCOME-migration` on `agent/queue/outcome-migration`
+(December 10, 2026), per the published OUTCOME reconciliation that released its
+earlier 0143 claim; PUSH keeps 0143 and ALERTS 0144. One empty additive table,
+exactly the [locked blueprint](plans/OUTCOME-tracking.md#locked-migration-blueprint-outcome-contracts):
+13 columns, 6 indexes, 4 cascading foreign keys, 4 enforced checks, with a
+byte-exact drift guard that refuses before any DDL. MySQL 8.0.46 passes 22
+scenarios, latin1 and utf8mb4 CLI replays and the real base-schema prepare run
+(73 applied, then 0). SQL SHA-256 `5f3f22fa96cb17fa0edcb5f814f7d52344ab7a73aeb9ed12f26b48509d915dce`.
+No backfill, runtime reader or activation; production application/checksum
+follows the Deploy API `migrate-db` job after merge.
+
+**0148 `referral_acceptance_vouch`** is `REFER-honest-vouch` (taken over by Claude Code · db76). GPT-6.1 Sol · dea9
+first reserved it as 0147 on December 11, 2026, but 0147 went to `ALERTS-migration` (#2483), so it moved to 0148 on
+main `30b31ee51`. SQL SHA-256 `5dbee9f6f1ccc314db22abc14949068ef916dc9122a53ad6b49d0f6a7c0ebd69`.
+The local real-MySQL proof `e2e/referral-vouch-migration.e2e.ts` passes 9/9 on a fresh CI-prepared base, where 0148
+is applied and replayed as a skip.
+Nullable `referralTransitionEvents.vouchBasis VARCHAR(32) DEFAULT NULL` stores
+`known_work`/`profile_match` only with a genuine acceptance; legacy null stays
+unanswered. No backfill; rollback retains the column and answers. The original
+`agent/queue/refer-honest-vouch` is SQL/MySQL-proof-only, with coordinating docs;
+no model, readiness declaration or runtime. Tests and exact production pipeline
+apply/checksum/schema/readiness proof are pending and precede schema consumers.
+The same row stays `todo` on fresh `agent/queue/refer-honest-vouch-runtime`;
+the migration checkpoint cannot complete it. [Contract](plans/REFER-concerns.md#refer-honest-vouch-implementation-contract).
+
+**0152 `feedbackScreenshotOperations`** — `FEEDBACK-upload-settlement-migration`,
+[§7 receipt contract and proof](plans/FEEDBACK-give-feedback.md#local-settlement-migration-proof-2026-12-13).
+`0152_feedback_upload_settlement.sql` adds an empty table and preserves 0140.
+Main `54c765051` ends at 0151. [Coordination](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7668326612).
+All 28 focused tests passed on 2026-12-13, including fresh SQL and Drizzle installs
+on MySQL 8.0.43. Feedback stays off. Verify guarded production apply, checksum
+and schema before any consumer lands.
+
+**Reserved December 15, 2026:** `0155_catalog_jobs_search.sql` for
+`JOBS-search-scale-migration`, Claude Code · 226f, on
+`agent/queue/jobs-search-scale-migration`
+([coordination reservation](https://github.com/ayodhyamohanthy/skipwaitmanus/issues/2363#issuecomment-7665590804)).
+0154 was taken by RULES-migration (`0154_opportunity_ask_rules.sql`, merged
+`a61ab2fa5`). The [§4.3 contract](plans/JOBS-global-search.md#43-jobs-search-scale-migration-tier-1-additive-sql-only)
+adds six nullable catalog columns plus exact FULLTEXT-title/nonunique-dedupe
+indexes, with complete read-only preflight, replay and drift refusal; no backfill
+or runtime change. All migration and mirror proof remains unverified.
+
+**0157 `moderation_appeals`** — AUDIT-appeal-path (D-490 B9), `agent/queue/audit-appeal-path`, Dec 16 2026.
+`0157_moderation_appeals.sql` adds three empty tables: `moderationDecisions` (one enforcement decision with the
+sha256 of its single-use notice token), `moderationAppeals` (one appeal per decision), and
+`moderationAppealAnswers` (one answer per appeal, with email delivery state). Additive only; no backfill;
+rollback retains the tables. Production apply, checksum, schema and readiness remain unverified.
+
+**0159 `work_email_recheck`** — AUTH-password-everyone (D-494, D-529), PR #2723, Dec 16 2026.
+`0159_work_email_recheck.sql` adds two nullable `profiles` columns (`workEmailConfirmSentAt`,
+`workEmailBouncedAt`), guarded and definition-refusing. That number is reserved by open PR #2723.
+
+**0160 `request_share_publications`** — SHARE-publication-migration (D-507 §3.1.3), `agent/queue/share-publication-migration`, Dec 16 2026.
+`0160_request_share_publications.sql` adds the one empty `requestSharePublications` table: `linkId`
+(`INT UNSIGNED` PK, FK to `requestShareLinks` `ON DELETE RESTRICT ON UPDATE RESTRICT`), `companyId`
+(`INT NOT NULL`, no FK to `companies`), `publicationDigest` (`CHAR(64)` ascii_bin, length check) and
+`createdAt` (`DATETIME(3)`). Complete read-only preflight refuses any incompatible existing definition
+before DDL; apply-twice and populated replay leave rows unchanged. SHA-256
+`5973c58b345c3df453b838f92afb90d4a772885525081cc78a6512042c2ee1f8`. Real MySQL 8.0.46 proof passes
+(11/11) and the CI migration gate runs 89 applied then 0 applied with only expected schema-drift warnings.
+0134 untouched, sharing off; production apply/checksum and schema/readiness remain unverified.
+
+**0161 `group_email_day_claim`** — GROUP-email-day-claim (D-522), `agent/queue/group-email-day-claim`, Dec 17 2026.
+`0161_group_email_day_claim.sql` adds one empty additive table, `groupPlanEmailDayClaims`, with primary key
+(`recipientKey`, `utcDay`) and an index on `utcDay`: `recipientKey` is `person:<canonicalPersonId>` or
+`email:<sha256 lowercase hex of the trimmed, lowercased address>`, and `utcDay` is the application-computed
+`YYYY-MM-DD` UTC day. It stores no token, body, address or marketing field, has no foreign key and no backfill;
+the nine 0128 tables are unchanged. Real-MySQL 8.0.46 proof in `e2e/group-email-day-claim-migration.e2e.ts`
+passes 5/5 locally (fresh apply, replay, 0128 preservation, exact shape, concurrent same-day race). Production
+apply, checksum, schema and readiness remain unverified.
+
+**0164 `reach_invite_arrivals`** — REACH-invite-migration (D-450 (5), D-532), `agent/queue/reach-invite-migration`, Dec 17 2026.
+`0164_reach_invite_arrivals.sql` adds two empty additive InnoDB/utf8mb4 tables with ASCII binary keys:
+`reachInviteArrivals` (one private canonical-person arrival event, primary key `canonicalPersonId` as the unique
+dedupe key, application-supplied `arrivedAt` DATETIME(3), channel/role/roleEvidence VARCHAR ASCII binary with paired
+CHECK, FK to `canonicalPeople` ON DELETE CASCADE, channel+arrivedAt and arrivedAt+person indexes for weekly counts and
+90-day retention) and `reachInviteChannelCoverage` (`channel` primary key, nullable `coveredFrom` coverage marker, no
+row/NULL means uncovered). No email, IP, query, token, free text, invitation metadata or per-person admin exposure;
+no backfill, emitter, runtime reader or switch; replay is `IF NOT EXISTS`. SHA-256
+`4e22224d9533896d38d8f8e76ff80f5ccf8ad0a3826ca9063050bc351a549a08`. Drizzle models and
+`server/schemaReconcile.ts` readiness match the migration; real-MySQL apply-twice proof in
+`e2e/reach-invite-migration.e2e.ts`. Production apply, checksum, schema/readiness and any runtime sender remain
+unverified.
+
+**0169 `add_giving_card_preferences`** — GIVING-card (D-557), `agent/queue/giving-card`, Dec 18 2026. Built as 0167;
+renumbered before landing because `main` took 0167 (`0167_referral_request_contacts.sql`) and open #3135 holds
+`0168_wall_referrer_links.sql`. Additive, information_schema-guarded opt-in columns on the existing per-user
+`accountPreferences` row, all off by default; SQL bytes unchanged apart from the header number. Production apply unverified.
+
 ## 6. Owner actions outstanding
+- **Install release, real phone (D-459/D-434):** add canonical `https://skipwait.me` to the home screen in Android Chrome or iPhone Safari, open its icon, and record OS/browser and result. `MOBILE-install-release` waits at `owner`; draft [PR #2099](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/2099) has green exact-head [CI 47295037299](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/47295037299), including all 7 install scenarios and 201 journeys. These are candidate tests. Confirmation with device evidence returns the row to `todo` on its existing carrier; current-main CI, canonical signed-in journeys and the 24-hour Sentry watch remain. Main install switch stays off.
 - **Now (D-075 (6), free):** switch on Cloudflare Web Analytics for skipwait.me in the Cloudflare dashboard (Analytics & Logs → Web Analytics), then tell any agent the date so the plan records it; D-056's two-week pricing clock starts that day (D-054).
 - **Paid-product state:** banded seeker sales are enabled by #1664 under D-370; no further activation word is requested for that existing release. Legacy packs remain paused and archived (`CREDIT_PACKS_ON_SALE=false`), and passes stay unsold (`PASS_SALES_ENABLED=false`). `docs/PRICING.md` distinguishes the current `onSale:true` readback from remaining checkout/payment acceptance. Recovery, crediting and refunds of payments already started stay available (D-042). Real payment/refund QA remains owner-only (D-065); agents never pay, change provider settings or enable another product. Legal wording remains owner-controlled.
 - **WorkOS seeker-password setup completed (D-350):** the five production dashboard steps, including the skipwait.me reset URL and default mailer, are confirmed; D-057 is done, satisfying D-080/D-163. The assigned integration still proves delivery, identity and the code-retirement window. Do not repeat the enablement or email-cost question.
@@ -265,11 +522,22 @@ Live: 0075 (user blocks, other session), 0076 company directory, 0077 job functi
 - **P0-allocated-ask-stuck backlog count (read-only, owner only):** these queries inspect existing queue-allocation releases and pending referral requests in the legacy runtime expiry path. D-174 suspends expiry as launch direction; the clock remains live until `D-174-expiry-clock-removal` after `D-174-held-ask-reconfirm` (D-193). Read-only counts do not authorize manual closure or promise an expiry refund: `SELECT COUNT(*) FROM operationalActivityLogs WHERE action='queue_allocation.released';` and `SELECT COUNT(*) FROM referralRequests r WHERE r.status='pending' AND r.referrerId IS NOT NULL AND r.createdAt >= '2026-09-21' AND NOT EXISTS (SELECT 1 FROM referralTransitionEvents e WHERE e.referralRequestId=r.id AND e.action='claim') AND EXISTS (SELECT 1 FROM referralAvailabilitySlots a WHERE a.referralRequestId=r.id AND a.status='allocated');` Also count pre-cutoff held requests for the D-193 reconfirmation work: `SELECT COUNT(*) FROM referralRequests WHERE status='pending' AND waitingForCoverage=1 AND createdAt < '2026-09-21';`.
 - Refund review checks (read-only, once; correct nothing automatically, P0-refund-review-double-credit): (a) refunded pack payments the old admin action credited a second time — `SELECT p.id, p.userId, p.tokenCount, p.amount, p.currency FROM paymentFulfillments p WHERE EXISTS (SELECT 1 FROM operationalActivityLogs a WHERE a.resourceType='payment_fulfillment' AND a.resourceId=CAST(p.id AS CHAR) AND a.action='billing.refund_needs_review') AND EXISTS (SELECT 1 FROM operationalActivityLogs a WHERE a.resourceType='payment_fulfillment' AND a.resourceId=CAST(p.id AS CHAR) AND a.action='payment.review_credited');` (b) held payments refunded before this release that still read as creditable — `SELECT p.id, p.reconciliationReason, p.amount, p.currency FROM paymentFulfillments p WHERE p.status='requires_review' AND (p.reconciliationReason IS NULL OR p.reconciliationReason NOT LIKE 'refund\_%') AND EXISTS (SELECT 1 FROM operationalActivityLogs a WHERE a.resourceType='payment_fulfillment' AND a.resourceId=CAST(p.id AS CHAR) AND a.action='billing.refund_needs_review');` The admin credit now refuses these when a paid amount is on record; send any rows (ids only) to an agent before deciding them.
 - **Legal copy (owner-only):** do not change Terms, Cancellation or Refund text without explicit owner-approved wording and review. Current buyer-facing terms are “referral” and “referral request” (D-173/D-180); do not carry old “ask/credit” copy suggestions into product text. The current decision register and owner-approved sources govern money rules.
+- **Optional browser-push release only (D-427/D-435):** after disabled implementation and automated proof, batch secure VAPID/encryption-key provisioning and any required Privacy disclosure review. Existing sentences at `client/src/pages/TrustPrivacy.tsx:51,53,62,68` cover collection, processors, device storage and rights but do not name push endpoint storage or Apple/Google/Mozilla browser-push processing. The founder approves any legal wording; agents never edit it here. [Packet](plans/PUSH-notifications.md) requires real delivery/click/off evidence before any founder-only device check. These inputs hold activation, not building; no new secret or switch is set by registration.
 - **D-174-no-expiry-release (D-411, #1665):** owner-approved no-expiry wording and the paired `ASK_RECONFIRM_ENABLED=true` / `ASK_NO_EXPIRY_ENABLED=true` release are on main. No legal-wording or switch-approval question remains. Exact-release skipped-sweep and countdown-free signed-in acceptance remain in [packet §7](plans/D-174-expiry-clock-removal.md#7-release-row-d-174-no-expiry-release-tier-1); a merged switch is not that proof.
 - **Chargebee catalog sync (D-069; owner only):** run the dry run, then apply only when the owner triggers it. Catalog synchronization does not authorize checkout of any off-sale product.
 - Confirm launch-company domains (notably `goneutrinos.com`); run `pnpm tsx scripts/backfill-job-function.ts` (dry run, then `--apply`).
 - Check the hourly cron under the Worker's Triggers and `GET /api/admin/jobs` (last run within the hour).
 - Later: VAPID keys for web push (`wrangler secret put`), PayPal reference transactions, Razorpay e-mandate enablement via Chargebee support, CA advice (SAC code; export vs intermediary) when GST-registered, NY/CA counsel before selling Concierge there.
+- **Dec 9 audit: nine questions only the owner can answer** (asked once, numbered as on the audit page he read; evidence in [`plans/AUDIT-number-one.md`](plans/AUDIT-number-one.md) §5). No agent acts on any of them without his word; an answer is recorded here and, where it decides something, in `DECISIONS.md`.
+  1. **Landing logos.** The hero shows eight company logos by his Dec 7 instruction (`shared/landingContent.ts:125`). None of the eight has a verified employee today. Keep them, or show only companies where a request can reach someone? The auditor recommends only covered companies, or none (8/10).
+  2. **A paid month in which nothing could be delivered.** Included monthly referrals lapse at the end of the term even when every request waited (`server/bandedGrants.ts:5`; D-219 frozen). Carry them over once when no request became visible that month? Recommended (8/10). It changes a live plan rule.
+  3. **Legal text that is out of date (his to reword).** Three live pages say new paid plans are not on sale, while banded plans are (#1664): `/refunds` ("New paid plans are not on sale right now; extra credits are sold as one-off packs that never expire.", `client/src/pages/RefundPolicy.tsx:42`; packs are paused as well), `/cancellation` ("New paid plans are not on sale right now.", `client/src/pages/CancellationPolicy.tsx:30`) and `/terms` ("…new paid plans are not on sale right now.", `client/src/pages/Terms.tsx:56`).
+  4. **A second way to prove employment** when a company's mail filter blocks the code: the employee sends an email from the work address. The referrer sign-in rule is founder-locked (D-030). Rated 7/10.
+  5. **Marketing consent and two emails** (a welcome; a nudge 48 hours after sign-up with nothing sent). D-204 (3) puts lifecycle email behind consent, and no consent is collected today. Rated 6/10.
+  6. **A Play Store listing** of the installable app. D-459 (4) says no because of the developer fee. Revisit after the go-live gate. Rated 5/10 now.
+  7. **Real antivirus on uploads**, beyond the structure checks in `AUDIT-upload-active-content`: a larger container or a paid scanner (spend).
+  8. **Three settings only he can read.** Whether `TRUST_CLOUDFLARE_CONNECTING_IP` is `true` in production (without it the sign-in code, passkey and demo sign-in limits see every visitor as one address, `server/_core/trustedClientIp.ts`). Whether automatic database backups are on and one restore has been rehearsed. Whether the Clarity project id secret exists (`AUDIT-analytics-consent` needs it; never put its value in the repo).
+  9. **Answered Dec 9 (D-497): finish everything.** His words: "no restrictions on release we are releasing the final version of our app. no dec 17 or any date blockings". No date, watch period, pilot or gate holds a release, and the audit's first recommendation is declined.
 
 ## 7. Resuming interrupted work
 **Start here (Oct 18, D-075):** the execution order and one packet per row are in `docs/plans/README.md`; hand a packet over with the prompt in `docs/DELEGATION.md` §4. The lane branches named in `AGENTS.md` section 0 hold the work so far.

@@ -75,6 +75,60 @@ describe("immutable, per-validation packet reads", () => {
   );
 });
 
+describe("bounded independent work", () => {
+  it("runs at most four items concurrently and processes every item once", async () => {
+    const items = Array.from({ length: 12 }, (_, index) => index);
+    const started: number[] = [];
+    const seen = new Map<number, number>();
+    let active = 0, maxActive = 0;
+    let signalStarted: () => void = () => {};
+    let releaseFirstBatch: () => void = () => {};
+    const firstFourStarted = new Promise<void>(resolve => { signalStarted = resolve; });
+    const firstBatch = new Promise<void>(resolve => { releaseFirstBatch = resolve; });
+
+    const run = picker.mapConcurrent(items, 4, async (item: number) => {
+      active += 1;
+      maxActive = Math.max(maxActive, active);
+      started.push(item);
+      seen.set(item, (seen.get(item) ?? 0) + 1);
+      if (started.length === 4) signalStarted();
+      if (item < 4) await firstBatch;
+      active -= 1;
+      return item * 2;
+    });
+
+    await firstFourStarted;
+    expect(started).toEqual([0, 1, 2, 3]);
+    expect(active).toBe(4);
+    releaseFirstBatch();
+
+    expect(await run).toEqual(items.map(item => item * 2));
+    expect(maxActive).toBe(4);
+    expect(started).toEqual(items);
+    expect([...seen.entries()]).toEqual(items.map(item => [item, 1]));
+  });
+  it("waits for active reads to settle before propagating a failure", async () => {
+    let releaseRead: () => void = () => {};
+    const pending = new Promise<void>(resolve => { releaseRead = resolve; });
+    const failure = new Error("read failed");
+    let settled = false;
+    const started: number[] = [];
+    const run = picker.mapConcurrent([0, 1, 2], 2, async (item: number) => {
+      started.push(item);
+      if (item === 0) throw failure;
+      await pending;
+      return item;
+    });
+    const outcome = run.then(() => "success", error => { settled = true; return error; });
+    await Promise.resolve();
+    expect(started).toEqual([0, 1]);
+    expect(settled).toBe(false);
+    releaseRead();
+    expect(await outcome).toBe(failure);
+    expect(started).toEqual([0, 1, 2]);
+  });
+});
+
 type FixtureMode = "unchanged" | "move-list-ref" | "missing-commit" | "malformed-commit";
 
 // A real bare origin and real Git, with all HTTP mocked like nextTaskAuthoritativeRefs.test.ts.

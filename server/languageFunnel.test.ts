@@ -23,7 +23,8 @@ const store = createInMemoryDrizzle();
 
 const DAY_MS = 86_400_000;
 const NOW = new Date("2026-11-10T12:00:00.000Z");
-const SIGNUP_CODES = ["en", "hi", "te", "or", "ta", "kn", "other"] as const;
+// I18N-es-pt-landing: the funnel answers an entry per registered code, so es/pt join the pinned set.
+const SIGNUP_CODES = ["en", "hi", "te", "or", "ta", "kn", "es", "pt", "other"] as const;
 
 function setup() {
   const app = express();

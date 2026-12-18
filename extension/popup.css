@@ -1,0 +1,115 @@
+:root {
+  color-scheme: light;
+  --g-surface: #ffffff;
+  --g-surface-sunken: #fafafa;
+  --g-surface-hover: #f4f4f5;
+  --g-ink: #0a0a0a;
+  --g-ink-2: #52525b;
+  --g-ink-3: #6b6b73;
+  --g-hairline: #ebebeb;
+  --g-control-edge: #8a8a8a;
+  --g-primary: #0a0a0a;
+  --g-primary-hover: #262626;
+  --g-primary-pressed: #404040;
+  --g-on-primary: #ffffff;
+  --g-crimson: #b91c1c;
+  --g-focus-ring: 0 0 0 2px var(--g-surface), 0 0 0 4px var(--g-ink);
+  --g-font-sans: "Instrument Sans", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; }
+body {
+  width: 360px;
+  max-width: 100vw;
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font-family: var(--g-font-sans);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  overflow-wrap: break-word;
+}
+button, a { font: inherit; }
+.popup { display: grid; gap: 12px; padding: 16px; min-width: 0; }
+.popup__head { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.popup__logo { display: block; flex: none; border-radius: 6px; }
+.popup__brand { margin: 0; font-size: 14px; font-weight: 600; line-height: 1.2; letter-spacing: 0; }
+.popup__status { margin: 0; min-width: 0; font-size: 12px; color: var(--g-ink-3); }
+.popup__card {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--g-hairline);
+  border-radius: 12px;
+  background: var(--g-surface-sunken);
+}
+.popup__card--quiet { background: var(--g-surface); }
+.popup__card--error { border-color: var(--g-crimson); background: var(--g-surface); }
+.popup__label { margin: 0; font-size: 11px; font-weight: 500; line-height: 1.3; letter-spacing: 0.04em; text-transform: uppercase; color: var(--g-ink-3); }
+.popup__url { margin: 0; min-width: 0; font-size: 14px; font-weight: 600; line-height: 1.35; color: var(--g-ink); overflow-wrap: anywhere; }
+.popup__note, .popup__text { margin: 0; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--g-ink-2); }
+.popup__primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 1px solid var(--g-primary);
+  border-radius: 10px;
+  background: var(--g-primary);
+  color: var(--g-on-primary);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  cursor: pointer;
+  transition: background-color 100ms cubic-bezier(0, 0, 0.2, 1);
+}
+.popup__primary:hover { background: var(--g-primary-hover); }
+.popup__primary:active { background: var(--g-primary-pressed); }
+.popup__primary:disabled { opacity: 0.55; cursor: default; }
+.popup__arrow { flex: none; }
+.popup__secondary, .popup__retry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--g-control-edge);
+  border-radius: 10px;
+  background: var(--g-surface);
+  color: var(--g-ink);
+  font-size: 13px;
+  font-weight: 600;
+  line-height: 1.3;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 100ms cubic-bezier(0, 0, 0.2, 1);
+}
+.popup__secondary { width: 100%; }
+.popup__retry { justify-self: start; }
+.popup__secondary:hover, .popup__retry:hover { background: var(--g-surface-hover); }
+.popup__primary:focus-visible, .popup__secondary:focus-visible, .popup__retry:focus-visible {
+  outline: none;
+  box-shadow: var(--g-focus-ring);
+}
+.popup__hint { margin: 0; font-size: 11px; line-height: 1.4; color: var(--g-ink-3); }
+.popup__footer {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--g-hairline);
+}
+.popup__lock { flex: none; margin-top: 2px; color: var(--g-ink-3); }
+.popup__privacy { margin: 0; min-width: 0; font-size: 12px; line-height: 1.45; color: var(--g-ink-3); }
+@media (prefers-reduced-motion: reduce) {
+  .popup__primary, .popup__secondary, .popup__retry { transition: none; }
+}

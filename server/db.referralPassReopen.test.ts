@@ -22,6 +22,7 @@ import {
   referrerReviewEmailLinks,
 } from "../drizzle/schema";
 import { claimCompanyReferralRequest, withdrawCompanyReferralRequest, expireStalePendingReferralRequest, getAccessibleReferralAttachment, getUnclaimedCompanyReferralPreview, oneClickReviewReferralRequest, reviewReferralRequest } from "./db";
+import { referralDisplayTitle } from "./referralTitle";
 
 /*
  * D-021: a decline by a verified employee reopens the ask for the rest of that
@@ -142,7 +143,10 @@ function fixtureDatabase() {
       for (const [key, value] of Object.entries(projection)) {
         const selectedTable = [...TABLE_BY_NAME.values()].find(table => table === value);
         if (selectedTable) out[key] = structuredClone(combo.find(part => part.table === tableNameOf(selectedTable))?.row ?? null);
-        else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
+        else if (value === referralDisplayTitle) {
+          const title = flat["jobs.referralRoleTitle"];
+          out[key] = typeof title === "string" && title.trim() ? title.trim() : flat["jobs.title"];
+        } else out[key] = flat[`${tableNameOf((value as { table: unknown }).table)}.${(value as { name: string }).name}`];
       }
       return out;
     };
@@ -259,7 +263,7 @@ describe("a claimed decline reopens the ask (D-021)", () => {
     expect(rows.referralAvailabilitySlots[0]).toMatchObject({ status: "released", referrerId: 9 });
     // The seeker is told in plain words, in the same transaction as the pass.
     expect(seekerNotice()).toMatchObject({ userId: 7, category: "status", kind: expect.any(String), refId: 501, title: "Update on your referral request — acme.com" });
-    expect(String(seekerNotice().body)).toContain("Your ask is open again to other verified employees at acme.com.");
+    expect(String(seekerNotice().body)).toContain("Your referral request is open again to other verified employees at acme.com.");
     expect(ask().status).not.toBe("declined");
     // One deterministic event records the pass without changing the status.
     const events = rows.referralTransitionEvents.filter(event => event.action === "pass");
@@ -323,7 +327,7 @@ describe("the claimed-review decline is the same pass (D-021)", () => {
     expect(result).toMatchObject({ status: "passed" });
     expect(ask()).toMatchObject({ status: "pending", referrerId: null, referrerMessage: null, revision: 5 });
     expect(rows.referralRequestPasses).toEqual([expect.objectContaining({ referrerId: 9, reason: "Not the team I can help this cycle", reasonCode: null })]);
-    expect(String(seekerNotice().body)).toContain("Your ask is open again to other verified employees at acme.com.");
+    expect(String(seekerNotice().body)).toContain("Your referral request is open again to other verified employees at acme.com.");
     expect(String(seekerNotice().body)).not.toContain("Not the team I can help");
     expect(rows.referralTransitionEvents.some(event => event.resultingStatus === "declined")).toBe(false);
     expect(rows.referralDocumentAccessGrants[0].revokeReason).toBe("passed");
@@ -461,13 +465,13 @@ describe("pickup permanently spends the ask credit", () => {
       await finish(terminal);
       await finish(terminal);
       if (terminal === "withdraw") {
-        expect(String(rows.notifications.at(-1)?.body)).toContain("credit stays spent");
+        expect(String(rows.notifications.at(-1)?.body)).toContain("stays charged");
         expect(rows.referralTransitionEvents.filter(event => event.action === "withdraw")).toHaveLength(1);
       }
       if (terminal === "expiry") {
         expect(ask().status).toBe("closed");
         expect(String(rows.notifications.at(-1)?.body)).not.toContain("No verified employee claimed");
-        expect(String(rows.notifications.at(-1)?.body)).toContain("stays spent");
+        expect(String(rows.notifications.at(-1)?.body)).toContain("stays charged");
       }
       expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
       expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);

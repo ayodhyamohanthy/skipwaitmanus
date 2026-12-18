@@ -6,12 +6,13 @@
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { pathToFileURL } from "node:url";
-import { bugIssueBranch, eligibleBugIssue, slugOf } from "./nextTaskCore.mjs";
+import { bugIssueBranch, eligibleBugIssue, isDocumentPath, slugOf } from "./nextTaskCore.mjs";
+import { readGitOutput } from "./provenanceGitOutput.mjs";
 
 const ASSIGNMENTS = "docs/plans/assignments.json";
 const NO_ROW = "This branch matches no queue row. Nothing merges to main outside the queue (D-166). Register a row in docs/plans/assignments.json with a docs-only pull request (any session may, D-200), or work on the row's own branch.";
 const BUG_ISSUE_UNKNOWN = "queue-gate: the bug issue could not be verified as an open eligible issue; refusing this issue-fix branch.";
-const git = args => execFileSync("git", args, { encoding: "utf8" }).trim();
+const git = args => readGitOutput(args);
 
 function ensureOriginMainHistory() {
   try {
@@ -35,14 +36,6 @@ function knownTaskList(tasks) {
   );
 }
 
-function isDocumentPath(path) {
-  if (path.startsWith("docs/") || path.startsWith("app/docs/")) return true;
-  if (path === ASSIGNMENTS) return true;
-  if (path.endsWith(".md") && !path.includes("/")) return true;
-  if (!path.startsWith(".github/")) return false;
-  const underGithub = path.slice(".github/".length);
-  return underGithub.endsWith(".md") && !underGithub.includes("/");
-}
 
 const bugBranchNumber = branch => /^agent\/bug\/([1-9][0-9]*)-[a-z0-9.-]+$/.exec(branch ?? "")?.[1] ?? null;
 const closingReference = (text, number) => new RegExp(`\\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\\s*(?:[: ]\\s*)?#${number}\\b`, "i").test(String(text ?? ""));

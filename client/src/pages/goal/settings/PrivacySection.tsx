@@ -2,6 +2,7 @@
 // here that moves a user forward); every other control is a plain row below.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { GoalButton, GoalNextStep } from "@/components/goal";
+import { OpenToReferralsPrompt } from "@/components/requests/OpenToReferralsPrompt";
 import { EXPORT_ERROR, downloadDataExport, fetchLatestDataExport, requestDataExport, settingsKeys, type DataExportSummary, type TokenSource } from "@/components/settings/settingsApi";
 import { InlineError, InlineLink, Section } from "./settingsParts";
 import { BlockedPeoplePanel, CookiePanel, TalentConsentPanel } from "./privacyPanels";
@@ -51,6 +52,7 @@ export default function PrivacySection({ getToken, online }: { getToken: TokenSo
 
       <div className="mt-8"><BlockedPeoplePanel getToken={getToken} online={online} /></div>
       <TalentConsentPanel />
+      <OpenToReferralsPrompt companySlug={null} companyName={null} source="settings" fetchToken={getToken} />
       <CookiePanel />
       <Section title="Connected assistants">
         <p className="mt-2 text-g-meta text-g-ink-2">ChatGPT, Claude and API tokens that can use your account.</p>

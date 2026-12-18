@@ -7,6 +7,7 @@ import { composeWhyMe } from "@shared/whyMe";
 import { dedupeAskWorkItemIds } from "@shared/askWorkItems";
 import type { FastTrackAskFields } from "@/lib/fastTrackHandoff";
 import type { AcceptedAskCost } from "@shared/acceptedAskCost";
+import type { DiscoveredCompanyRequest } from "@shared/companies";
 
 export const ASK_IDEMPOTENCY_KEY = "skipwait-ask-idempotency-key";
 
@@ -23,6 +24,8 @@ export function buildAskBody(input: {
   reasons: readonly string[];
   resumeId: number;
   companySlug: string | null;
+  /** A discovery pick is verified on Send; never invent a directory slug. */
+  discoveredCompany?: DiscoveredCompanyRequest | null;
   fastTrack: FastTrackAskFields;
   confirmedCompanyDomain: string | undefined;
   /** D-022: an ask opened from a posted role keeps the post so the poster sees it first. */
@@ -39,11 +42,21 @@ export function buildAskBody(input: {
   workItemIds?: readonly number[];
   /** Set when the composer showed the free-waiting (uncovered) line: the server must refuse rather than charge if coverage opened up since (D-132 item 3). */
   expectedCoverage?: "waiting_for_company_coverage";
+  /** RULES-ask (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */
+  askRulesVersion?: string | null;
+  askRuleAnswers?: readonly unknown[] | null;
 }): Record<string, unknown> {
   const body: Record<string, unknown> = {
     attachmentIds: [input.resumeId],
     candidateMessage: composeWhyMe(input.reasons),
   };
+  if (input.discoveredCompany) {
+    body.discoveredCompany = input.discoveredCompany;
+    body.expectedCoverage = "waiting_for_company_coverage";
+    if (input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
+    if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
+    return body;
+  }
   // D-174 §6.6: a picked catalog job is the job identity; an empty link is not sent as an override.
   if (!input.catalogJobId && input.targetRoleUrl.trim()) body.targetRoleUrl = input.targetRoleUrl.trim();
   if (input.workItemIds?.length) body.workItemIds = dedupeAskWorkItemIds(input.workItemIds);
@@ -58,5 +71,7 @@ export function buildAskBody(input: {
   if (input.opportunityId) body.opportunityId = input.opportunityId;
   if (input.catalogJobId) body.catalogJobId = input.catalogJobId;
   if (input.expectedCost) body.expectedCost = input.expectedCost;
+  // RULES-ask (D-517): answers and the version the seeker read travel only on a rules post.
+  if (input.askRulesVersion) { body.askRulesVersion = input.askRulesVersion; if (input.askRuleAnswers) body.askRuleAnswers = input.askRuleAnswers; }
   return body;
 }

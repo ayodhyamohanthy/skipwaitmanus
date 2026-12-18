@@ -8,11 +8,12 @@
 // shared money copy, and closes with the three-step how-it-goes. The ask
 // drawer (desktop: docked 480px column, no scrim; phone: full-height sheet)
 // and its composer machinery (useAskComposer, shared with the company page)
-// are unchanged; every number comes from GET /api/companies,
+// load on first interaction in a lazy chunk (PERF-explore-lcp, D-521), so
+// explore.html's first-paint graph stays small; every number comes from GET /api/companies,
 // /api/credits/summary and the live send response; D-176: availability never
 // appears in the directory - it only routes the sent ask.
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { Search } from "lucide-react";
+import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { MapPin, Search } from "lucide-react";
 import { Link, useLocation, useSearch } from "wouter";
 import {
   GoalAppShell,
@@ -23,25 +24,46 @@ import {
   GoalFilterChip,
   GoalNextStep,
   GoalNum,
-  GoalSearchInput,
   GoalSkeletonRows,
+  useIsDesktop,
 } from "@/components/goal";
-import { FREE_ASKS_CHIP } from "@shared/moneyCopy";
+import { LocationPicker } from "@/components/location/LocationPicker";
+import BestBets from "@/components/home/BestBets";
+import { savePreferredLocation, usePreferredLocationSource } from "@/lib/preferredLocation";
+import { useDefaultedPreferredLocation } from "@/lib/useLocationDefault";
+import { NearMeButton } from "@/components/location/NearMeButton";
+import { locationSourceHelp } from "@shared/locationDefault";
+import { SEARCH_TRY_CHIPS, SEARCH_TRY_LABEL } from "@shared/landingContent";
+import { askCostLine, FREE_ASKS_CHIP } from "@shared/moneyCopy";
 import { exploreDescription, useCompanyDirectory } from "@/lib/companyDirectory";
 import { CompanyDemandList } from "@/components/demand/CompanyDemandList";
 import { trackClarityEvent } from "@/lib/clarity";
+import { SEARCH_SERVER_ERROR } from "@/lib/searchRequest";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
-import { AskDrawer } from "./explore/AskDrawer";
+import type { ExploreAskControls } from "./explore/ExploreAskDrawer";
 import { directorySummary, filterCompanies, FILTER_FUNCTIONS } from "./explore/findModel";
-import { useAskComposer } from "./explore/useAskComposer";
 import { COMPANY_TYPEAHEAD_ENABLED } from "./explore/useCompanySearch";
 import { useUniversalSearch, type UniversalSearchState } from "./explore/universalSearch";
-import { UniversalSearchResults } from "./explore/UniversalSearchResults";
-import type { DiscoveredCompany } from "@shared/companies";
+import { UniversalSearchResults, namedCompany } from "./explore/UniversalSearchResults";
+import { useReachTelemetry } from "./explore/reachTelemetry";
+import { SearchCorrection } from "./explore/SearchCorrection";
+import { DISCOVERED_REQUEST_ENABLED, type DiscoveredCompany } from "@shared/companies";
 import { DISCOVERED_JOBS_ENABLED } from "@shared/discoveredJobs";
 import { saveDiscoveryHandoff } from "./explore/discoveryHandoff";
 import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
+import { SkippyEntry } from "./explore/SkippyEntry";
+import CookieConsent from "@/components/CookieConsent";
+
+// PERF-explore-lcp (#2566, D-521): the Ask drawer and its composer code load on first interaction.
+const ExploreAskDrawer = lazy(() => import("./explore/ExploreAskDrawer"));
+
+/** Keep other params and the hash; carry the typed words exactly as `q` so the search URL is shareable and reloads (#2908). */
+export function exploreSearchHref(currentHref: string, query: string): string {
+  const url = new URL(currentHref);
+  if (query) url.searchParams.set("q", query); else url.searchParams.delete("q");
+  return `${url.pathname}${url.search}${url.hash}`;
+}
 
 // The goal line is the seeker's goal in their words; the directory IS the
 // next step, so the search lives inside the block. The page does not export
@@ -52,8 +74,10 @@ import { DiscoveredCompanyJobs } from "./explore/DiscoveredCompanyJobs";
 // claim the page's own test could not make.
 export default function Explore() {
   const [, navigate] = useLocation();
+  const phone = !useIsDesktop();
   const search = useSearch();
   const directory = useCompanyDirectory();
+  const recordReach = useReachTelemetry();
   const companies = directory.data?.companies;
 
   const [selectedSlug, setSelectedSlug] = useState<string | null>(() => new URLSearchParams(search).get("company"));
@@ -64,16 +88,46 @@ export default function Explore() {
   const formCompany = useRef<string | null>(selectedSlug);
   // Pre-filter from the landing search bar (QA fix, #407, kept in this wave): /explore?q=...
   const [query, setQuery] = useState(() => new URLSearchParams(search).get("q") ?? "");
+  // The box owns the exact words; keep /explore?q= in step with them so a reload or shared
+  // link reopens the same title-plus-city search without rewriting it (#2908).
+  const updateQuery = (next: string) => {
+    setQuery(next);
+    if (typeof window === "undefined" || window.location.pathname !== "/explore") return;
+    const current = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const href = exploreSearchHref(window.location.href, next);
+    if (href !== current) window.history.replaceState(window.history.state, "", href);
+  };
   const [fn, setFn] = useState<(typeof FILTER_FUNCTIONS)[number] | null>(null);
 
   const company = selectedSlug ? companies?.find(item => item.slug === selectedSlug) ?? null : null;
-  const composer = useAskComposer(company);
+  // PERF-explore-lcp: the composer lives in the lazy Ask drawer; this ref carries the page's own calls to it.
+  const askControls = useRef<ExploreAskControls | null>(null);
+  const [askPendingUrl, setAskPendingUrl] = useState<string | null>(null);
   const shown = useMemo(() => filterCompanies(companies ?? [], { query, fn }), [companies, query, fn]);
   const summary = directorySummary(shown);
   // D-394: the one box answers a company name, a company website, a job link
   // or a job title through GET /api/search; off sends nothing.
   const typeahead = COMPANY_TYPEAHEAD_ENABLED;
-  const companySearch = useUniversalSearch(query, typeahead);
+  // D-441: the seeker's location ranks search jobs there first; company pages read the same choice.
+  // D-514: with nothing ever chosen, it starts as the visitor's country (named under the box).
+  const preferredLocation = useDefaultedPreferredLocation();
+  // SEARCH-dual-bar-chips (D-477): the place field sits inside the one bar. Typing saves after a short
+  // pause (D-441, so no search runs on every letter); a Try: preset or "Use my location" saves at once.
+  const locationSource = usePreferredLocationSource();
+  const [location, setLocation] = useState(preferredLocation);
+  const locationHelpId = useId();
+  useEffect(() => { setLocation(current => (current.trim() === preferredLocation ? current : preferredLocation)); }, [preferredLocation]);
+  useEffect(() => {
+    if (location.trim() === preferredLocation) return;
+    const timer = window.setTimeout(() => {
+      savePreferredLocation(location);
+      trackClarityEvent("journey_location_set");
+    }, 400);
+    return () => window.clearTimeout(timer);
+  }, [location, preferredLocation]);
+  // SEARCH-company-typos (D-498): the query the seeker chose to search exactly ("Search instead for …").
+  const [exactFor, setExactFor] = useState<string | null>(null);
+  const companySearch = useUniversalSearch(query, typeahead, preferredLocation, { exactQuery: exactFor });
   // SEARCH-worldwide-company-jobs (D-423): the worldwide company the seeker picked; its jobs replace the search results.
   const [pickedDiscovered, setPickedDiscovered] = useState<DiscoveredCompany | null>(null);
   const discoveredJobs = typeahead && DISCOVERED_JOBS_ENABLED;
@@ -87,7 +141,7 @@ export default function Explore() {
   // No empty-directory claim while the search is in flight, failed, or suggested a company the filter misses.
   // When the query does match rows the chip hides, the filter empty state is the truthful line and stays.
   // Invalid input speaks for itself (the typeahead's invalid line), so the directory never claims the company is missing.
-  const searchSpeaks = typeahead && (companySearch.status === "invalid" || (!queryMatched && (companySearch.status === "loading" || companySearch.status === "error" || (companySearch.status === "ready" && (companySearch.suggestions.length > 0 || companySearch.discovered.length > 0 || companySearch.jobs.length > 0 || companySearch.jobLink !== null)))));
+  const searchSpeaks = typeahead && (companySearch.status === "invalid" || (!queryMatched && (companySearch.status === "loading" || companySearch.status === "error" || (companySearch.status === "ready" && (companySearch.suggestions.length > 0 || companySearch.discovered.length > 0 || companySearch.jobs.length > 0 || companySearch.jobLink !== null || companySearch.catalogState === "unavailable")))));
 
   useEffect(() => { applySeo({ title: "Find a referral", description: exploreDescription(companies ?? []) ?? publicRoute("/explore")?.description, path: "/explore" }); }, [companies]);
 
@@ -96,10 +150,14 @@ export default function Explore() {
   };
   useEffect(() => () => { if (closeTimer.current !== null) window.clearTimeout(closeTimer.current); }, []);
   const selectCompany = (slug: string) => {
+    // Shared by Find, directory rows and job-result actions: count only here,
+    // not again in the nested openJobLink/findCompany callbacks.
+    if (query.trim()) recordReach({ kind: "directory", slug });
     clearCloseTimer();
+    setAskPendingUrl(null);
     if (formCompany.current !== slug) {
       formCompany.current = slug;
-      composer.resetForm();
+      askControls.current?.resetForm();
     }
     setSelectedSlug(slug);
     setDrawerOpen(true);
@@ -114,7 +172,8 @@ export default function Explore() {
     closeTimer.current = window.setTimeout(() => {
       closeTimer.current = null;
       setSelectedSlug(null);
-      composer.clearAfterClose();
+      setAskPendingUrl(null);
+      askControls.current?.clearAfterClose();
     }, 200);
   };
   const closeDrawer = (open: boolean) => {
@@ -124,12 +183,12 @@ export default function Explore() {
 
   const another = () => {
     dismissDrawer(() => {
-      composer.resetForm({ clearResume: true });
+      askControls.current?.resetForm({ clearResume: true });
       navigate("/explore", { replace: true });
     });
   };
 
-  const clearFilters = () => { setQuery(""); setFn(null); };
+  const clearFilters = () => { updateQuery(""); setFn(null); };
 
   // The next step's single black commit: an unambiguous search opens the
   // company's door; an answered no-match routes to /ask's paste-a-link path
@@ -142,10 +201,14 @@ export default function Explore() {
   // D-394: the box's own answer commits first - a resolved posting opens its
   // company with the link ready to ask, a single named company opens its door,
   // and a job-title answer opens the first job's company with that job's link.
+  // SEARCH-company-first-jobs (D-426): when the query names a company, the commit acts only on that company's own
+  // jobs, never on another company's job that merely mentions the name (searching "google" never opens OpenAI).
+  const named = typeahead && companySearch.status === "ready" ? namedCompany(companySearch) : null;
+  const commitJobs = named ? companySearch.jobs.filter(job => named.slug !== null && job.companySlug === named.slug) : companySearch.jobs;
   const universalCommit = typeahead && companySearch.status === "ready"
     ? (companySearch.jobLink?.companySlug ? { slug: companySearch.jobLink.companySlug, url: companySearch.jobLink.url } : null)
-      ?? (companySearch.suggestions.length === 1 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
-      ?? (companySearch.jobs.length > 0 ? { slug: companySearch.jobs[0].companySlug, url: companySearch.jobs[0].applyUrl } : null)
+      ?? (companySearch.suggestions.length > 0 ? { slug: companySearch.suggestions[0].slug, url: null } : null)
+      ?? (commitJobs.length > 0 ? { slug: commitJobs[0].companySlug, url: commitJobs[0].applyUrl } : null)
     : null;
   // An enabled commit must always do something (N6): the one remaining no-op is
   // an empty filtered list where the query names several (or no) companies.
@@ -159,7 +222,8 @@ export default function Explore() {
     : undefined;
   const openJobLink = (slug: string, url: string) => {
     selectCompany(slug);
-    composer.onUrlChange(url);
+    if (askControls.current) askControls.current.onUrlChange(url);
+    else setAskPendingUrl(url);
   };
   const findCompany = () => {
     if (!query.trim()) return;
@@ -179,6 +243,17 @@ export default function Explore() {
     listRef.current?.focus();
   };
   const listRef = useRef<HTMLUListElement | null>(null);
+  // SEARCH-dual-bar-chips (D-477): a Try: preset fills the words and the place it names, nothing else:
+  // a company preset leaves the place as the seeker set it (an empty place is never cleared).
+  const applyTry = (chip: (typeof SEARCH_TRY_CHIPS)[number]) => {
+    updateQuery(chip.query);
+    setExactFor(null);
+    setPickedDiscovered(null);
+    if (chip.location) {
+      setLocation(chip.location);
+      savePreferredLocation(chip.location);
+    }
+  };
 
   let directoryBody: ReactNode;
   if (directory.isError) {
@@ -224,87 +299,106 @@ export default function Explore() {
       active="find"
       pageTitle="Find a referral"
       drawer={company ? (
-        <AskDrawer
-          open={drawerOpen}
-          onOpenChange={closeDrawer}
-          company={company}
-          context={composer.sent ? null : composer.context}
-          signedIn={composer.signedIn}
-          url={composer.url}
-          onUrlChange={composer.onUrlChange}
-          onUrlBlur={composer.onUrlBlur}
-          hint={composer.hint}
-          resume={composer.resumeView}
-          onPickResume={composer.pickResume}
-          resumeError={composer.resumeError}
-          reasons={composer.reasons}
-          onReasonChange={composer.onReasonChange}
-          reasonsError={composer.reasonsError}
-          work={composer.work}
-          watch={composer.watch}
-          cost={composer.cost}
-          topUp={composer.topUp}
-          onTopUp={composer.onTopUp}
-          sendLabel={composer.sendLabel}
-          sendBusyLabel={composer.sendBusyLabel}
-          sending={composer.sending}
-          sendBlocked={composer.sendBlocked}
-          sendGuidance={composer.sendGuidance}
-          sendAttempted={composer.sendAttempted}
-          onBlockedSend={composer.blockedSend}
-          sendProblemField={composer.sendProblemField}
-          linkBlocked={composer.linkBlocked}
-          creditRecovery={composer.creditRecovery}
-          onSend={composer.send}
-          onSaveDraft={composer.onSaveDraft}
-          draftState={composer.draftState}
-          error={composer.sendError}
-          sent={composer.sent}
-          bothRolesPrompt={composer.bothRolesPrompt}
-          onAnother={another}
-        />
+        <Suspense fallback={null}>
+          <ExploreAskDrawer
+            company={company}
+            open={drawerOpen}
+            onOpenChange={closeDrawer}
+            onAnother={another}
+            controls={askControls}
+            initialUrl={askPendingUrl}
+            onInitialUrlApplied={() => setAskPendingUrl(null)}
+          />
+        </Suspense>
       ) : undefined}
     >
       <div data-skipwait-screen="find-a-referral" className="max-w-[696px] px-8 pt-10 pb-8 max-gdesk:px-4 max-gdesk:pt-6 max-gdesk:pb-6">
         <h1 className="text-balance text-g-display text-g-ink">Get referred.</h1>
         <p className="mt-2 text-pretty text-g-body text-g-ink-2">Ask a verified employee. Your name and resume stay private until they accept.</p>
+        <BestBets />
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search for your company, then request a referral.">
-          <div>
+          {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
+              field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
+              on / (Job link first, Search tagged BETA), so this dual bar is /explore's. */}
+          <div data-testid="search-dual-bar" className="mt-3 flex flex-col rounded-g-control border border-g-control-edge bg-g-surface focus-within:border-g-ink focus-within:shadow-g-focus gdesk:flex-row gdesk:items-stretch">
+            <div className="relative min-w-0 flex-1">
+              {typeahead ? (
+                <CompanyTypeahead value={query} onChange={updateQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs || DISCOVERED_REQUEST_ENABLED ? setPickedDiscovered : undefined} onSubmit={findCompany} />
+              ) : (
+                <div data-testid="goal-search-input" className="relative">
+                  <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
+                  <input type="search" aria-label="Search companies" value={query} placeholder="Job title, company or job link" onChange={event => updateQuery(event.target.value)} className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3" />
+                </div>
+              )}
+            </div>
+            {/* D-441: the place field ranks search jobs there first, so it shows only where the
+                universal search runs (the typeahead switch). Without it there is nothing to rank. */}
             {typeahead ? (
-              <CompanyTypeahead value={query} onChange={setQuery} search={companySearch} unlisted={noMatch} onOpen={slug => navigate(`/explore/${slug}`)} onPickDiscovered={discoveredJobs ? setPickedDiscovered : undefined} />
-            ) : (
-              <GoalSearchInput label="Search companies" placeholder="Company, function or industry…" value={query} onChange={setQuery} />
-            )}
+              <>
+                <span aria-hidden="true" className="mx-3 border-t border-g-hairline gdesk:mx-0 gdesk:w-px gdesk:self-stretch gdesk:border-t-0 gdesk:border-l" />
+                <div className="flex min-w-0 items-center gap-1 pl-3 pr-2 gdesk:w-[300px] gdesk:shrink-0 gdesk:pl-0 gdesk:pr-1">
+                  <MapPin aria-hidden="true" className="size-5 shrink-0 text-g-ink-3" strokeWidth={1.75} />
+                  <div className="min-w-0 flex-1">
+                    <LocationPicker id={`${locationHelpId}-place`} label="Your location" placeholder="City, country or Remote" describedBy={locationHelpId} value={location} onChange={next => { setLocation(next); if (!next) savePreferredLocation(""); }} embedded />
+                  </div>
+                </div>
+              </>
+            ) : null}
+            {!(DISCOVERED_REQUEST_ENABLED && pickedDiscovered) ? (
+              <div className="border-t border-g-hairline p-2 gdesk:border-t-0 gdesk:border-l gdesk:p-1.5">
+                <GoalButton
+                  variant="primary"
+                  touch="large"
+                  className="w-full gdesk:w-auto gdesk:min-w-[200px]"
+                  disabledReason={
+                    !query.trim()
+                      ? "Type a company name to search."
+                      : directory.isError
+                        ? "Companies could not load. Try again, then search."
+                        : !companies
+                          ? "Still loading companies."
+                          : typeahead && companySearch.status === "loading"
+                            ? "Still checking that name."
+                            // A picked worldwide company's own jobs replace the results; the
+                            // commit never jumps to another company's keyword match.
+                            : discoveredJobs && pickedDiscovered
+                              ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
+                              : commitBlockedReason
+                  }
+                  onClick={findCompany}
+                >
+                  {typeahead && companySearch.status === "ready" && commitJobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
+                </GoalButton>
+              </div>
+            ) : null}
           </div>
-          <div className="mt-3 max-gdesk:grid">
-            <GoalButton
-              variant="primary"
-              touch="large"
-              className="gdesk:min-w-[240px]"
-              disabledReason={
-                !query.trim()
-                  ? "Type a company name to search."
-                  : directory.isError
-                    ? "Companies could not load. Try again, then search."
-                    : !companies
-                      ? "Still loading companies."
-                      : typeahead && companySearch.status === "loading"
-                        ? "Still checking that name."
-                        // A picked worldwide company's own jobs replace the results; the
-                        // commit never jumps to another company's keyword match.
-                        : discoveredJobs && pickedDiscovered
-                          ? `Pick a ${pickedDiscovered.name} job below, or paste a job link on the ask page.`
-                          : commitBlockedReason
-              }
-              onClick={findCompany}
-            >
-              {typeahead && companySearch.status === "ready" && companySearch.jobs.length > 0 && companySearch.suggestions.length === 0 && !companySearch.jobLink ? "Find a job" : "Find your company"}
-            </GoalButton>
+          {typeahead ? <CompanySearchStatus search={companySearch} unlisted={noMatch} onSearchInstead={setExactFor} /> : null}
+          {typeahead ? (
+            <>
+              <p id={locationHelpId} className="mt-2 text-g-meta text-g-ink-3">
+                {location.trim() === preferredLocation ? locationSourceHelp(locationSource, Boolean(preferredLocation)) : locationSourceHelp("typed", Boolean(location.trim()))}
+              </p>
+              {/* D-468/D-514: the browser asks for permission only after this tap; the place found is saved, the position never. */}
+              <NearMeButton
+                onPlace={label => { setLocation(label); savePreferredLocation(label, "device"); trackClarityEvent("journey_location_near_me"); }}
+                onFallback={() => document.getElementById(`${locationHelpId}-place`)?.focus()}
+              />
+            </>
+          ) : null}
+          <div role="group" aria-label="Try a search" data-testid="search-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
+            <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>
+            {SEARCH_TRY_CHIPS.map(chip => (
+              <button key={chip.label} type="button" data-testid="search-try-chip" onClick={() => applyTry(chip)} className="g-hit inline-flex h-8 items-center rounded-g-control border border-g-hairline bg-g-surface px-3 text-g-label font-medium text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover">{chip.label}</button>
+            ))}
           </div>
+          <SkippyEntry className="mt-3" />
         </GoalNextStep>
         </div>
         {discoveredJobs && pickedDiscovered ? <DiscoveredCompanyJobs company={pickedDiscovered} /> : typeahead ? <UniversalSearchResults state={companySearch} onOpenJobLink={openJobLink} /> : null}
+        {/* BUG-2382 (D-414 rule 4): on a phone the cookie choices are part of the page, after the first step
+            and any results it returned, so they can never sit over the search, the commit or a result. */}
+        {phone ? <CookieConsent variant="inline" /> : null}
         <p className="mt-3 text-g-meta text-g-ink-3">{FREE_ASKS_CHIP}.</p>
         <div role="group" aria-label="Filter companies" className="mt-4 flex flex-wrap gap-2 max-gdesk:gap-y-3">
           <GoalFilterChip label="All companies" pressed={fn === null} onPressedChange={() => { setFn(null); }} />
@@ -334,6 +428,7 @@ export default function Explore() {
           </ol>
         </section>
       </div>
+      {phone ? null : <CookieConsent />}
     </GoalAppShell>
   );
 }
@@ -369,14 +464,15 @@ function DiscoveredLogo({ name, logoUrl }: { name: string; logoUrl?: string }) {
   );
 }
 
-function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void }) {
+function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDiscovered, onSubmit }: { value: string; onChange(value: string): void; search: UniversalSearchState; unlisted: boolean; onOpen(slug: string): void; onPickDiscovered?(company: DiscoveredCompany | null): void; onSubmit?(): void }) {
   const listId = useId();
   const [active, setActive] = useState(-1);
   const [dismissed, setDismissed] = useState(false);
   // A discovered (worldwide, not-in-directory) candidate the seeker picked; it confirms before acting.
   const [confirm, setConfirm] = useState<DiscoveredCompany | null>(null);
+  const recordReach = useReachTelemetry();
   const tracked = useRef<string | null>(null);
-  const { status, suggestions, discovered, query } = search;
+  const { suggestions, discovered, query } = search;
   // Only Explore knows whether the directory also has no row for the query.
   const noMatch = unlisted;
   const options: ({ kind: "directory"; item: (typeof suggestions)[number] } | { kind: "discovered"; item: DiscoveredCompany })[] = [
@@ -396,40 +492,51 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
   }, [query, options.length, noMatch]);
 
   const choose = (option: (typeof options)[number]) => {
+    if (value.trim()) {
+      if (option.kind === "directory") recordReach({ kind: "directory", slug: option.item.slug });
+      else if (option.item.reachWitness) recordReach({ kind: "discovered", domain: option.item.domain, witness: option.item.reachWitness });
+    }
     if (option.kind === "directory") onOpen(option.item.slug);
     else setConfirm(option.item);
   };
   const optionId = (index: number) => `${listId}-option-${index}`;
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "Escape") { setDismissed(true); setConfirm(null); setActive(-1); return; }
+    if (event.key === "Enter") {
+      // B8 (D-490): Enter takes the highlighted suggestion, else the top match, else runs the search.
+      event.preventDefault();
+      if (open && active >= 0) choose(options[active]);
+      else if (open && options.length > 0) choose(options[0]);
+      else onSubmit?.();
+      return;
+    }
     if (!open) return;
     if (event.key === "ArrowDown") { event.preventDefault(); setActive(index => Math.min(index + 1, options.length - 1)); }
     else if (event.key === "ArrowUp") { event.preventDefault(); setActive(index => Math.max(index - 1, 0)); }
-    else if (event.key === "Enter" && active >= 0) { event.preventDefault(); choose(options[active]); }
   };
 
   return (
-    <div>
-      <div data-testid="goal-search-input" className="relative">
-        <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
-        <input
-          type="text"
-          role="combobox"
-          aria-label="Search companies"
-          aria-autocomplete="list"
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
-          autoComplete="off"
-          value={value}
-          placeholder="Company, function or industry…"
-          onChange={event => { setDismissed(false); onChange(event.target.value); }}
-          onKeyDown={onKeyDown}
-          className="h-11 w-full rounded-g-control border border-g-control-edge bg-g-surface pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3 max-gdesk:h-12"
-        />
-      </div>
+    <div data-testid="goal-search-input" className="relative">
+      <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 size-5 -translate-y-1/2 text-g-ink-3" strokeWidth={1.75} />
+      <input
+        type="text"
+        role="combobox"
+        aria-label="Search companies"
+        aria-autocomplete="list"
+        aria-expanded={open}
+        aria-controls={listId}
+        aria-activedescendant={open && active >= 0 ? optionId(active) : undefined}
+        autoComplete="off"
+        value={value}
+        placeholder="Job title, company or job link"
+        onChange={event => { setDismissed(false); onChange(event.target.value); }}
+        onKeyDown={onKeyDown}
+        className="h-12 w-full bg-transparent pl-11 pr-3 text-g-body text-g-ink placeholder:text-g-ink-3"
+      />
+      {/* SEARCH-dual-bar-chips (D-477): the bar stays one row, so the suggestions and the confirm card drop
+          below it as a panel (like the place field's own listbox), never growing the pill. */}
       {open ? (
-        <ul id={listId} role="listbox" aria-label="Company suggestions" className="mt-1 grid rounded-g-control border border-g-control-edge bg-g-surface py-1 shadow-g-popover">
+        <ul id={listId} role="listbox" aria-label="Company suggestions" className="absolute inset-x-0 top-full z-30 mt-1 grid rounded-g-control border border-g-control-edge bg-g-surface py-1 shadow-g-popover">
           {options.map((option, index) => (
             <li
               key={option.kind === "directory" ? option.item.slug : option.item.domain}
@@ -453,22 +560,55 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
         </ul>
       ) : null}
       {confirm ? (
-        <div data-testid="company-discovery-confirm" className="mt-3 grid gap-1">
-          <p className="text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
-          <p className="text-g-meta text-g-ink-3">No referral door at {confirm.name} yet, so this pick can't start an ask by itself. On the ask page you paste a {confirm.name} job link yourself, or we can open the door.</p>
-          <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
-          <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Ask us to open the door</Link></p>
-          <button type="button" onClick={() => setConfirm(null)} className="justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
+        <div data-testid="company-discovery-confirm" className="absolute inset-x-0 top-full z-30 mt-1 grid gap-1 rounded-g-control border border-g-control-edge bg-g-surface p-3 shadow-g-popover">
+          <p className="wrap-anywhere text-g-body text-g-ink">{confirm.name} · {confirm.domain}</p>
+          {DISCOVERED_REQUEST_ENABLED ? (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">Request a referral without a job link. It waits for a verified employee who can see it; availability and a referral are not guaranteed.</p>
+              <p className="text-pretty text-g-meta text-g-ink-2">{askCostLine({ open: false, balance: null }).line}.</p>
+              <GoalButton asChild variant="primary" touch="large" className="mt-2 w-fit max-gdesk:w-full">
+                <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })}>Request a referral</Link>
+              </GoalButton>
+            </>
+          ) : (
+            <>
+              <p className="text-pretty text-g-meta text-g-ink-3">{confirm.name} is not in the company directory yet. Paste its job link on the request page, or request this company.</p>
+              <Link href="/ask" onClick={() => saveDiscoveryHandoff({ name: confirm.name, domain: confirm.domain })} className="inline-flex min-h-11 items-center text-g-label text-g-ink underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Paste a job link on the ask page</Link>
+              <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="inline-flex min-h-11 items-center underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request this company</Link></p>
+            </>
+          )}
+          <button type="button" onClick={() => setConfirm(null)} className="min-h-11 justify-self-start text-g-meta text-g-ink-3 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Back to results</button>
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/**
+ * SEARCH-dual-bar-chips (D-477): the honest lines under /explore's dual bar — the typo correction
+ * (D-498), a briefly limited worldwide search, an unavailable job catalog, loading, an error with one
+ * retry, invalid input and the no-match path to /ask. Never a company's availability (D-176).
+ */
+function CompanySearchStatus({ search, unlisted, onSearchInstead }: { search: UniversalSearchState; unlisted: boolean; onSearchInstead(query: string): void }) {
+  const { status, query } = search;
+  const noMatch = unlisted;
+  return (
+    <>
+      {status === "ready" ? <SearchCorrection query={query} correctedQuery={search.correctedQuery ?? null} didYouMean={search.didYouMean ?? []} onSearchInstead={() => onSearchInstead(query)} /> : null}
       {search.discoveryState === "degraded" && status === "ready" ? (
         <p data-testid="company-discovery-degraded" role="status" className="mt-3 text-g-meta text-g-ink-3">Worldwide company search is briefly limited, so an unlisted company may not appear right now. Directory companies still show, and the ask page accepts a pasted job link.</p>
+      ) : null}
+      {search.catalogState === "unavailable" && status === "ready" ? (
+        <div data-testid="company-search-catalog-unavailable" role="status" className="mt-3 text-g-meta text-g-ink-3">
+          <p>Job search is briefly unavailable. Company matches still show.</p>
+          <button type="button" onClick={search.retry} className="min-h-11 underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Try again</button>
+        </div>
       ) : null}
       {status === "loading" ? (
         <p data-testid="company-search-loading" role="status" aria-busy="true" className="mt-3 text-g-meta text-g-ink-3">Searching companies…</p>
       ) : null}
       {status === "error" ? (
-        <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body="Check your connection and try again." retry={{ label: "Try again", onClick: search.retry }} />
+        <GoalErrorState className="px-0 py-3 max-gdesk:px-0" title="We couldn’t search companies." body={search.errorMessage ?? SEARCH_SERVER_ERROR} retry={{ label: "Try again", onClick: search.retry }} />
       ) : null}
       {status === "invalid" ? (
         <p data-testid="company-search-invalid" role="status" className="mt-3 text-g-meta text-g-ink-2">{search.invalidReason === "too-long" ? INVALID_TOO_LONG : INVALID_REFUSED}</p>
@@ -479,6 +619,6 @@ function CompanyTypeahead({ value, onChange, search, unlisted, onOpen, onPickDis
           <p className="text-g-meta text-g-ink-3"><Link href="/invite" className="underline decoration-g-control-edge underline-offset-[3px] hover:decoration-g-ink">Request a company</Link></p>
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

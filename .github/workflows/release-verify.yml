@@ -33,7 +33,8 @@ permissions:
 
 jobs:
   verify:
-    runs-on: ubuntu-latest
+    # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
+    runs-on: ubuntu-24.04
     # Up to 45 minutes waiting for the API to serve its SHA, then the smoke.
     timeout-minutes: 75
     env:

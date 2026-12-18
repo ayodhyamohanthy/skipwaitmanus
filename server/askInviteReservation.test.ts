@@ -7,12 +7,12 @@ vi.mock("../shared/askNoExpiry", async importOriginal => ({
   ...await importOriginal<typeof import("../shared/askNoExpiry")>(),
   ASK_NO_EXPIRY_ENABLED: false,
 }));
-import { askCosts, askInviteLinks, canonicalPeople, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequestSaves, referralRequests, referralTransitionEvents, referrerReviewEmailLinks, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
+import { askCosts, askInviteLinks, canonicalPeople, companies, companyDomains, jobs, notifications, operationalActivityLogs, planCreditGrants, profiles, promoCreditGrants, referralAvailabilitySlots, referralDocumentAccessGrants, referralRequestPasses, referralRequestSaves, referralRequests, referralTransitionEvents, referrerReviewEmailLinks, tokenBalances, tokenTransactions, userBlocks, users } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { createInMemoryDrizzle, type Row } from "./inMemoryDrizzle.testkit";
 import { deliverWaitingAsksToReferrer, expireStalePendingReferralRequest, oneClickReviewReferralRequest, openCompanyReferralAvailability, tryDeliverWaitingAsk, withdrawCompanyReferralRequest } from "./db";
 import { ASK_INVITE_RESERVATION_MS } from "../shared/askInvites";
-import { claimAskInvite, hashAskInviteToken } from "./askInvites";
+import { claimAskInvite, getAskInviteLanding, hashAskInviteToken } from "./askInvites";
 
 const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
@@ -75,6 +75,31 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllEnvs(); vi.restoreAllMocks(); vi.useRealTimers(); });
 
 describe("D-090 C3 reservation guard", () => {
+  it("keeps a full-capacity listed sibling's claim private and reserved across retries", async () => {
+    const secondary = "acme-group.example";
+    seed({
+      invites: [invitation(1, REQUEST_ID, { linkTokenHash: hashAskInviteToken(TOKEN), status: "active", claimedByUserId: null, claimedAt: null, reservationExpiresAt: null, activeRequestKey: `link:${REQUEST_ID}` })],
+      referrers: [employee(31, REFERRER, { workEmailDomain: secondary, referralCapacity: 0 }), employee(33, COLLEAGUE)],
+    });
+    await store.db.insert(companies).values({ id: 1, name: "Acme Corporation", status: "listed" });
+    await store.db.insert(companyDomains).values([
+      { companyId: 1, domain: "acme.com", isPrimary: true },
+      { companyId: 1, domain: secondary, isPrimary: false },
+    ]);
+
+    const now = NOW.getTime();
+    await expect(claimAskInvite(TOKEN, REFERRER, now)).resolves.toMatchObject({ outcome: "reserved", claimedNow: true });
+    await expect(claimAskInvite(TOKEN, REFERRER, now + 1)).resolves.toMatchObject({ outcome: "reserved", claimedNow: false });
+    await expect(getAskInviteLanding(TOKEN, REFERRER, now + 2)).resolves.toMatchObject({ invite: { state: "claimed_by_you", note: "I led two launches.", lockedFileCount: 0 } });
+    await expect(getAskInviteLanding(TOKEN, COLLEAGUE, now + 2)).resolves.toMatchObject({ invite: { state: "used", note: null, lockedFileCount: null } });
+    await expect(claimAskInvite(TOKEN, COLLEAGUE, now + 2)).rejects.toMatchObject({ code: "link_used" });
+    expect(inviteById(1)).toMatchObject({ status: "claimed", claimedByUserId: REFERRER, claimedAt: NOW, reservationExpiresAt: new Date(now + ASK_INVITE_RESERVATION_MS), activeRequestKey: null });
+    expect(askById(REQUEST_ID)).toMatchObject({ waitingForCoverage: true, referrerId: null, coverageVisibleAt: null });
+    expect(store.rows(referralAvailabilitySlots)).toEqual([]);
+    expect(store.rows(referralDocumentAccessGrants)).toEqual([]);
+    expect(spends()).toEqual([]);
+  });
+
   it("does not hand a live reserved ask to another employee", async () => {
     seed({ invites: [invitation(1, REQUEST_ID)] });
 

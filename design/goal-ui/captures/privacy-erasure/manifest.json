@@ -1,0 +1,250 @@
+{
+  "kind": "synthetic-source-ui-fixture",
+  "status": "passed",
+  "startedAt": "2026-12-02T10:35:55.910Z",
+  "sourceCommit": "0a754416b2dd4138c84f5d8940f77d444b34a0f3",
+  "component": "client/src/pages/goal/admin-people/GoalAdminPrivacyRequests.tsx",
+  "safety": {
+    "configFile": false,
+    "envDir": false,
+    "syntheticAuth": true,
+    "completionProp": true,
+    "productFlagChanged": false,
+    "liveProviders": false
+  },
+  "scenarios": [
+    {
+      "viewport": {
+        "width": 1280,
+        "height": 900
+      },
+      "status": "passed",
+      "states": [
+        {
+          "state": "confirmation-before",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        },
+        {
+          "state": "confirmation-ready",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        },
+        {
+          "state": "failed-step",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        },
+        {
+          "state": "completed",
+          "overflow": {
+            "viewport": 1280,
+            "document": 1280,
+            "body": 1280
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "console": [
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        }
+      ],
+      "pageErrors": [],
+      "blockedExternal": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 375,
+        "height": 812
+      },
+      "status": "passed",
+      "states": [
+        {
+          "state": "confirmation-before",
+          "overflow": {
+            "viewport": 375,
+            "document": 375,
+            "body": 375
+          }
+        },
+        {
+          "state": "confirmation-ready",
+          "overflow": {
+            "viewport": 375,
+            "document": 375,
+            "body": 375
+          }
+        },
+        {
+          "state": "failed-step",
+          "overflow": {
+            "viewport": 375,
+            "document": 375,
+            "body": 375
+          }
+        },
+        {
+          "state": "completed",
+          "overflow": {
+            "viewport": 375,
+            "document": 375,
+            "body": 375
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "console": [
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        }
+      ],
+      "pageErrors": [],
+      "blockedExternal": [],
+      "failedRequests": []
+    },
+    {
+      "viewport": {
+        "width": 390,
+        "height": 844
+      },
+      "status": "passed",
+      "states": [
+        {
+          "state": "confirmation-before",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        },
+        {
+          "state": "confirmation-ready",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        },
+        {
+          "state": "failed-step",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        },
+        {
+          "state": "completed",
+          "overflow": {
+            "viewport": 390,
+            "document": 390,
+            "body": 390
+          }
+        }
+      ],
+      "api": {
+        "reads": 1,
+        "writes": 2,
+        "unexpected": []
+      },
+      "expectedConsoleErrors": [
+        {
+          "type": "error",
+          "text": "[auth] VITE_WORKOS_CLIENT_ID is not set; falling back to server-session-only auth"
+        }
+      ],
+      "unexpectedConsoleErrors": [],
+      "console": [
+        {
+          "type": "debug",
+          "text": "[vite] connecting..."
+        },
+        {
+          "type": "debug",
+          "text": "[vite] connected."
+        },
+        {
+          "type": "info",
+          "text": "%cDownload the React DevTools for a better development experience: https://react.dev/link/react-devtools font-weight:bold"
+        }
+      ],
+      "pageErrors": [],
+      "blockedExternal": [],
+      "failedRequests": []
+    }
+  ],
+  "screenshots": [
+    "design/goal-ui/captures/privacy-erasure/confirmation-before-1280.png",
+    "design/goal-ui/captures/privacy-erasure/confirmation-ready-1280.png",
+    "design/goal-ui/captures/privacy-erasure/failed-step-1280.png",
+    "design/goal-ui/captures/privacy-erasure/completed-1280.png",
+    "design/goal-ui/captures/privacy-erasure/confirmation-before-375.png",
+    "design/goal-ui/captures/privacy-erasure/confirmation-ready-375.png",
+    "design/goal-ui/captures/privacy-erasure/failed-step-375.png",
+    "design/goal-ui/captures/privacy-erasure/completed-375.png",
+    "design/goal-ui/captures/privacy-erasure/confirmation-before-390.png",
+    "design/goal-ui/captures/privacy-erasure/confirmation-ready-390.png",
+    "design/goal-ui/captures/privacy-erasure/failed-step-390.png",
+    "design/goal-ui/captures/privacy-erasure/completed-390.png"
+  ],
+  "unverified": [
+    "Signed-in live identity or canonical release",
+    "Actual server/storage/provider/email erasure",
+    "Screen-reader or axe audit",
+    "Empty/error/offline/slow-network scenarios",
+    "Non-English and real-device/installed-app journeys"
+  ],
+  "browser": "151.0.7922.34",
+  "finishedAt": "2026-12-02T10:36:25.658Z"
+}

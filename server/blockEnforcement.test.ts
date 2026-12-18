@@ -75,8 +75,8 @@ describe("block enforcement on referral surfaces", () => {
     const agent = request(app);
     expect((await agent.post("/api/company-referrals/601/claim").set(auth)).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/save").set(auth).send({ saved: true })).status).toBe(404);
-    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved" })).status).toBe(404);
-    expect((await agent.post("/api/company-referrals/601/one-click-review").set(auth).send({ decision: "approved", ethicsConfirmed: true })).status).toBe(404);
+    expect((await agent.post("/api/company-referrals/601/review").set(auth).send({ decision: "approved", vouchBasis: "known_work" })).status).toBe(404);
+    expect((await agent.post("/api/company-referrals/601/one-click-review").set(auth).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" })).status).toBe(404);
     expect((await agent.post("/api/company-referrals/601/progress").set(auth).send({ status: "intro_made" })).status).toBe(404);
     const withdraw = await agent.post("/api/company-referrals/601/withdraw").set("x-test-user", "seeker");
     expect(withdraw.status).toBe(200);
@@ -124,9 +124,9 @@ describe("block enforcement on private email review links", () => {
       resolveReferrerReviewEmailLink: async (userId: number, linkToken: string) => { if (userId !== referrer.account.id || linkToken !== token) throw new Error("This private review link is unavailable"); return { requestId: 601 }; },
       consumeReferrerReviewEmailLink: async (_userId: number, linkToken: string) => { calls.consumed.push(linkToken); },
       // The legacy result shape (no revision): reaching the decision consumes the link and tells the seeker.
-      oneClickReviewReferralRequest: async (userId: number, input: { requestId: number; decision: string; declineReason?: string; reviewLinkToken?: string }) => {
-        calls.decisions.push({ userId, requestId: input.requestId, decision: input.decision, reviewLinkToken: input.reviewLinkToken });
-        return { status: input.decision === "declined" ? "passed" : "approved", companyDomain: "acme.com", declineReason: input.declineReason, jobSeekerId: seeker.account.id };
+      oneClickReviewReferralRequest: async (userId: number, input: { requestId: number; decision: string; declineReason?: string; reviewLinkToken?: string; vouchBasis?: "known_work" | "profile_match" }) => {
+        calls.decisions.push({ userId, requestId: input.requestId, decision: input.decision, reviewLinkToken: input.reviewLinkToken, ...(input.vouchBasis ? { vouchBasis: input.vouchBasis } : {}) });
+        return { status: input.decision === "declined" ? "passed" : "approved", companyDomain: "acme.com", declineReason: input.declineReason, jobSeekerId: seeker.account.id, vouchBasis: input.vouchBasis ?? null, replayed: false };
       },
       createNotification: async (userId: number) => { calls.notified.push(userId); },
       getUserEmailById: async () => "seeker@example.com",
@@ -152,7 +152,7 @@ describe("block enforcement on private email review links", () => {
 
   it("refuses a blocked pair's accept and pass through the email link with no decision, link use or notice", async () => {
     const { app, calls } = reviewLinkApp(new Set([601]));
-    const accept = await decide(app, token, { decision: "approved", ethicsConfirmed: true }, "referrer");
+    const accept = await decide(app, token, { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }, "referrer");
     const pass = await decide(app, token, { decision: "declined", declineReason: "role_not_a_fit" }, "referrer");
     await settle();
     for (const response of [accept, pass]) {
@@ -174,12 +174,12 @@ describe("block enforcement on private email review links", () => {
     expect(ready.headers["cache-control"]).toBe("private, no-store");
 
     const accepted = reviewLinkApp(new Set([602]));
-    const accept = await decide(accepted.app, token, { decision: "approved", ethicsConfirmed: true }, "referrer");
+    const accept = await decide(accepted.app, token, { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }, "referrer");
     await settle();
     expect(accept.status).toBe(200);
-    expect(accept.text).toBe(JSON.stringify({ status: "approved" }));
+    expect(accept.text).toBe(JSON.stringify({ status: "approved", vouchBasis: "known_work", replayed: false }));
     expect(accept.headers["cache-control"]).toBe("private, no-store");
-    expect(accepted.calls.decisions).toEqual([{ userId: referrer.account.id, requestId: 601, decision: "approved", reviewLinkToken: token }]);
+    expect(accepted.calls.decisions).toEqual([{ userId: referrer.account.id, requestId: 601, decision: "approved", reviewLinkToken: token, vouchBasis: "known_work" }]);
     expect(accepted.calls.consumed).toEqual([token]);
     expect(accepted.calls.notified).toEqual([seeker.account.id]);
     expect(accepted.calls.emailed).toEqual(["seeker@example.com"]);
@@ -227,7 +227,7 @@ describe("block enforcement on private email review links", () => {
     expect(ready.status).toBe(503);
     expect(ready.text).toBe(JSON.stringify({ error: "This private request is unavailable right now" }));
     const { app, calls } = reviewLinkApp(new Set([601]), failing);
-    const accept = await decide(app, token, { decision: "approved", ethicsConfirmed: true }, "referrer");
+    const accept = await decide(app, token, { decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" }, "referrer");
     expect(accept.status).toBe(503);
     expect(accept.text).toBe(JSON.stringify({ error: "This private request is unavailable right now" }));
     expect(calls.decisions).toEqual([]);

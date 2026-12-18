@@ -16,12 +16,25 @@ export function isAuthPagePath(pathname: string): boolean {
   return AUTH_PAGE_PATHS.some(page => path === page || path.startsWith(`${page}/`));
 }
 
-/** A same-site path to land on after signing in: safeAuthReturnTo, minus the auth pages themselves. */
+/**
+ * Pages a sign-in never lands on: the auth pages themselves would loop, and the root/pricing pages did
+ * not ask for sign-in (a first visit's device prompt there landed the seeker on pricing). The one default
+ * sign-in landing is the seeker's search, /explore.
+ */
+const NO_SIGN_IN_LANDING_PATHS = ["/pricing"] as const;
+
+function isNoSignInLandingPath(pathname: string): boolean {
+  const path = pathname.toLowerCase().replace(/\/+$/, "");
+  return path === "" || isAuthPagePath(path)
+    || NO_SIGN_IN_LANDING_PATHS.some(page => path === page || path.startsWith(`${page}/`));
+}
+
+/** A same-site path to land on after signing in: safeAuthReturnTo, minus auth, root and pricing pages. */
 export function safeSignInReturnTo(value: unknown, origin: string): string | undefined {
   const safe = safeAuthReturnTo(value, origin);
   if (!safe) return undefined;
   try {
-    return isAuthPagePath(new URL(safe, origin).pathname) ? undefined : safe;
+    return isNoSignInLandingPath(new URL(safe, origin).pathname) ? undefined : safe;
   } catch { return undefined; }
 }
 

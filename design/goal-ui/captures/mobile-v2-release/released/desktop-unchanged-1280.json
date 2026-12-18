@@ -1,0 +1,33 @@
+{
+  "method": "Exact PNG Buffer.equals; switches on (disk) vs off (in-memory only)",
+  "result": [
+    {
+      "route": "/",
+      "viewport": "1280x800",
+      "onSHA256": "8135dda3ff7315a418ef2162dd0009e6639754ee83b38f23f4ce2bd21304949a",
+      "offSHA256": "8135dda3ff7315a418ef2162dd0009e6639754ee83b38f23f4ce2bd21304949a",
+      "equal": true
+    },
+    {
+      "route": "/sign-in",
+      "viewport": "1280x800",
+      "onSHA256": "0dc6edbaf6f52314d728da008b410885d7cac4c86c828b15d4e16bfa67b5c512",
+      "offSHA256": "0dc6edbaf6f52314d728da008b410885d7cac4c86c828b15d4e16bfa67b5c512",
+      "equal": true
+    },
+    {
+      "route": "/sign-in?intent=referrer",
+      "viewport": "1280x800",
+      "onSHA256": "45fb914b222af662a06a34164da5e7d9beed811e2f8121e67c9d50da85be4ac8",
+      "offSHA256": "45fb914b222af662a06a34164da5e7d9beed811e2f8121e67c9d50da85be4ac8",
+      "equal": true
+    },
+    {
+      "route": "/sign-in?intent=seeker",
+      "viewport": "1280x800",
+      "onSHA256": "0dc6edbaf6f52314d728da008b410885d7cac4c86c828b15d4e16bfa67b5c512",
+      "offSHA256": "0dc6edbaf6f52314d728da008b410885d7cac4c86c828b15d4e16bfa67b5c512",
+      "equal": true
+    }
+  ]
+}

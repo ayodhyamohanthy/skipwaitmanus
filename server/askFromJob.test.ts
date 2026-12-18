@@ -7,25 +7,35 @@ import {
   jobs, notifications, operationalActivityLogs, planCreditGrants,
   profiles, promoCreditGrants, referralAttachments, referralDocumentAccessGrants,
   referralRequestPasses, referralRequestSaves, referralRequests, referralReviewDeliveries,
-  referralTransitionEvents, referrerReviewEmailLinks, tokenBalances, tokenTransactions,
+  referralTransitionEvents, referrerReviewEmailLinks, savedRoles, tokenBalances, tokenTransactions,
   users, workItems,
 } from "../drizzle/schema";
 import { currentMonthlyCycleKey } from "../shared/subscriptionPlans";
 import { sameAcceptedAskCost } from "../shared/acceptedAskCost";
 import {
-  createCompanyReferralRequest, previewBandedAskCost,
+  createCompanyReferralRequest, createReferralRequest, listJobs, listSavedRoles, previewBandedAskCost, resolveEmployerDomainFromTargetUrl, setSavedRole,
   type CreateCompanyReferralInput,
 } from "./db";
+import type * as ReferralTitleModule from "./referralTitle";
 
-const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn() }));
+const mocks = vi.hoisted(() => ({ drizzle: vi.fn(), createPool: vi.fn(), resolveTitle: vi.fn<() => Promise<string | null>>(), fetchPage: vi.fn<(url: string) => Promise<{ canonicalUrl: string; body: string }>>() }));
 vi.mock("drizzle-orm/mysql2", () => ({ drizzle: mocks.drizzle }));
 vi.mock("mysql2/promise", () => ({ createPool: mocks.createPool }));
+vi.mock("./jobLinkPreview", async original => ({
+  ...await original<typeof import("./jobLinkPreview")>(),
+  fetchPublicJobLink: mocks.fetchPage,
+}));
+vi.mock("./referralTitle", async original => ({
+  ...await original<typeof ReferralTitleModule>(),
+  resolveReferralRoleTitle: mocks.resolveTitle,
+}));
 
 const dialect = new MySqlDialect();
 const NOW = Date.parse("2026-10-17T12:00:00.000Z");
 const DAY = 24 * 60 * 60 * 1000;
 const SEEKER = 7;
 const REFERRER = 9;
+const OPENAI_URL = "https://jobs.ashbyhq.com/openai/7200090e-a3fe-49f4-8e02-f2df58d46d1a/application";
 
 type Row = Record<string, unknown>;
 const TABLES = [
@@ -35,7 +45,7 @@ const TABLES = [
   promoCreditGrants, referralAttachments, referralDocumentAccessGrants,
   referralRequestPasses, referralRequestSaves, referralRequests,
   referralReviewDeliveries, referralTransitionEvents, referrerReviewEmailLinks,
-  tokenBalances, tokenTransactions, users, workItems,
+  tokenBalances, tokenTransactions, users, workItems, savedRoles,
 ];
 const COLUMNS_BY_NAME = new Map(TABLES.map(table => [getTableName(table), Object.keys(getTableColumns(table))]));
 
@@ -295,16 +305,20 @@ function seed() {
       { id: 1, slug: "stripe", name: "Stripe", initials: "S", industry: "Fintech", location: "SF", functions: "[]", blurb: "Payments", status: "listed", sortOrder: 0 },
       { id: 2, slug: "airbnb", name: "Airbnb", initials: "A", industry: "Travel", location: "SF", functions: "[]", blurb: "Travel", status: "listed", sortOrder: 1 },
       { id: 3, slug: "acme", name: "Acme", initials: "A", industry: "Tech", location: "Global", functions: "[]", blurb: "Tech", status: "listed", sortOrder: 2 },
+      { id: 4, slug: "openai", name: "OpenAI", initials: "O", industry: "Tech", location: "Global", functions: "[]", blurb: "AI", status: "listed", sortOrder: 3 } satisfies typeof companies.$inferInsert,
     ],
     companyDomains: [
       { id: 1, companyId: 1, domain: "stripe.com", isPrimary: true },
       { id: 2, companyId: 2, domain: "airbnb.com", isPrimary: true },
       { id: 3, companyId: 3, domain: "acme.com", isPrimary: true },
+      { id: 4, companyId: 4, domain: "openai.org", isPrimary: false } satisfies typeof companyDomains.$inferInsert,
+      { id: 5, companyId: 4, domain: "openai.com", isPrimary: true } satisfies typeof companyDomains.$inferInsert,
     ],
     companyJobSources: [
       { id: 1, companyId: 1, provider: "greenhouse", boardToken: "stripe", evidenceUrl: "https://stripe.com/jobs", status: "verified" },
       { id: 2, companyId: 2, provider: "greenhouse", boardToken: "airbnb", evidenceUrl: "https://airbnb.com/jobs", status: "verified" },
       { id: 3, companyId: 3, provider: "greenhouse", boardToken: "acme", evidenceUrl: "https://acme.com/jobs", status: "verified" },
+      { id: 4, companyId: 4, provider: "ashby", boardToken: "openai", evidenceUrl: "https://openai.com/careers", status: "verified" } satisfies typeof companyJobSources.$inferInsert,
     ],
     catalogJobs: [
       {
@@ -400,6 +414,8 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
     vi.stubEnv("DATABASE_URL", "mysql://fixture:fixture@localhost/fixture");
     mocks.createPool.mockResolvedValue({});
     vi.spyOn(console, "warn").mockImplementation(() => undefined);
+    mocks.resolveTitle.mockReset().mockResolvedValue(null);
+    mocks.fetchPage.mockReset().mockRejectedValue(new Error("page unavailable"));
     vi.useFakeTimers({ now: NOW });
     seed();
   });
@@ -407,6 +423,95 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.unstubAllEnvs();
+  });
+
+  it("resolves an OpenAI Ashby link without OpenAI referrers and creates a hidden waiting request at zero cost", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    expect(rows.profiles.every(profile => profile.workEmailDomain !== "openai.com")).toBe(true);
+    expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL)).toBe("openai.com");
+    const balances = structuredClone({ token: rows.tokenBalances, banded: rows.bandedReferralBalances });
+    const quote = await previewBandedAskCost(SEEKER, { targetRoleUrl: OPENAI_URL });
+    expect(quote).toMatchObject({ coverageStatus: "waiting_for_company_coverage", cost: 0, acceptedCost: { units: 0, source: [] } });
+    const result = await createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl: OPENAI_URL, attachmentIds: [41], idempotencyKey: "known-ashby-waiting", personalPitch: "A relevant engineering reason.", expectedCost: quote.acceptedCost,
+    });
+    expect(result).toMatchObject({ companyDomain: "openai.com", coverageStatus: "waiting_for_company_coverage", notifiedEmployees: 0 });
+    expect(result.chargedCost).toBeUndefined();
+    expect(rows.referralRequests).toMatchObject([{ status: "pending", waitingForCoverage: true, coverageVisibleAt: null, referrerId: null }]);
+    expect(rows.jobs).toMatchObject([{ company: "openai.com", targetRoleUrl: OPENAI_URL, isPrivateReferral: true }]);
+    expect(rows.tokenTransactions).toEqual([]);
+    expect(rows.tokenBalances).toEqual(balances.token);
+    expect(rows.bandedReferralBalances).toEqual(balances.banded);
+    expect(rows.referralReviewDeliveries).toEqual([]);
+    expect(rows.notifications).toEqual([]);
+    expect(mocks.fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("offers opt-in source evidence while keeping the one-argument resolver a domain string", async () => {
+    expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL, { withEvidence: true })).toEqual({ domain: "openai.com", evidence: "verified-job-source", companyName: "OpenAI" });
+    expect(await resolveEmployerDomainFromTargetUrl("https://careers.openai.com/jobs/1", { withEvidence: true })).toEqual({ domain: "openai.com", evidence: "direct-domain" });
+    expect(await resolveEmployerDomainFromTargetUrl("https://linkedin.com/jobs/view/4446365088", { withEvidence: true })).toMatchObject({ domain: "ethos.com", evidence: "reviewed-listing" });
+    expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL)).toBe("openai.com");
+    expect(mocks.fetchPage).not.toHaveBeenCalled();
+  });
+
+  it("uses the first directory domain when a verified source's company has no primary", async () => {
+    for (const domain of rows.companyDomains) if (domain.companyId === 4) domain.isPrimary = false;
+    expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL)).toBe("openai.org");
+  });
+
+  it.each([
+    "https://jobs.ashbyhq.com/unknown-board/1",
+    "https://jobs.lever.co/openai/1",
+    "https://job-boards.greenhouse.io/openai/jobs/1",
+    "https://jobs.ashbyhq.com/openaix/1",
+    "https://job-boards.greenhouse.io/stripe/jobs/1",
+  ])("refuses an unknown, wrong-provider or foreign board before request/job/ledger writes: %s", async targetRoleUrl => {
+    await expect(createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl, selectedCompany: { name: "OpenAI", domains: ["openai.com"] }, attachmentIds: [41], idempotencyKey: "board-mismatch", personalPitch: "A reason.",
+    })).rejects.toThrow("This job link is not from OpenAI");
+    expect(rows.jobs).toEqual([]);
+    expect(rows.referralRequests).toEqual([]);
+    expect(rows.tokenTransactions).toEqual([]);
+    expect(mocks.resolveTitle).not.toHaveBeenCalled();
+  });
+
+  it.each(["unverified", "failing", "hidden", "missing-company", "missing-domain"])("does not trust a %s catalog mapping", async state => {
+    if (state === "unverified" || state === "failing") rows.companyJobSources[3].status = state;
+    if (state === "hidden") rows.companies[3].status = "hidden";
+    if (state === "missing-company") rows.companies = rows.companies.filter(company => company.id !== 4);
+    if (state === "missing-domain") rows.companyDomains = rows.companyDomains.filter(domain => domain.companyId !== 4);
+    expect(await resolveEmployerDomainFromTargetUrl(OPENAI_URL, { withEvidence: true })).toBeUndefined();
+    await expect(createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl: OPENAI_URL, attachmentIds: [41], idempotencyKey: "untrusted-mapping", personalPitch: "A reason.",
+    })).rejects.toThrow("could not safely identify");
+    expect(rows.jobs).toEqual([]);
+    expect(rows.referralRequests).toEqual([]);
+    expect(rows.tokenTransactions).toEqual([]);
+  });
+
+  it.each(["openai.com", "openai.org"])("preserves selected-company direct careers-domain acceptance for %s", async domain => {
+    const result = await createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl: `https://careers.${domain}/jobs/1`, selectedCompany: { name: "OpenAI", domains: ["openai.com", "openai.org"] },
+      attachmentIds: [41], idempotencyKey: "selected-direct-domain", personalPitch: "A reason.",
+    });
+    expect(result).toMatchObject({ companyDomain: domain, coverageStatus: "waiting_for_company_coverage" });
+    expect(rows.tokenTransactions).toEqual([]);
+  });
+
+  it("keeps a confirmed domain from relabeling another company's proven board", async () => {
+    await expect(createCompanyReferralRequest(SEEKER, {
+      targetRoleUrl: OPENAI_URL, confirmedCompanyDomain: "stripe.com", attachmentIds: [41], idempotencyKey: "confirmed-board-mismatch", personalPitch: "A reason.",
+    })).rejects.toThrow("The confirmed company domain does not match this job link");
+    expect(rows.jobs).toEqual([]);
+    expect(rows.referralRequests).toEqual([]);
+    expect(rows.tokenTransactions).toEqual([]);
+  });
+
+  it("preserves legacy work-email and page-evidence fallback", async () => {
+    expect(await resolveEmployerDomainFromTargetUrl("https://jobs.lever.co/acme/legacy")).toBe("acme.com");
+    mocks.fetchPage.mockResolvedValue({ canonicalUrl: "https://job-boards.greenhouse.io/pageco/jobs/1", body: '<script type="application/ld+json">{"@type":"JobPosting","hiringOrganization":{"name":"Pageco","url":"https://pageco.com"}}</script>' });
+    expect(await resolveEmployerDomainFromTargetUrl("https://job-boards.greenhouse.io/pageco/jobs/1", { withEvidence: true })).toMatchObject({ domain: "pageco.com", evidence: "legacy" });
   });
 
   it("a catalog job at a company with no available referrer creates a waiting request bound to that company", async () => {
@@ -427,6 +532,8 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
       location: "San Francisco, CA",
       description: "Build resilient payment infrastructure and global API services.",
       targetRoleUrl: "https://boards.greenhouse.io/stripe/jobs/101",
+      referralRoleTitle: "Senior Backend Engineer",
+      isPrivateReferral: true,
     });
   });
 
@@ -485,5 +592,67 @@ describe("D-174-ask-from-job (D-193 §5.8)", () => {
     });
     expect(oppCreated.chargedCost).toBeDefined();
     expect(sameAcceptedAskCost(oppQuote.acceptedCost, oppCreated.chargedCost!)).toBe(true);
+    expect(rows.jobs.map(job => job.referralRoleTitle)).toEqual(["Principal Infrastructure Engineer", "Staff Systems Engineer"]);
+    expect(rows.jobs.every(job => job.isPrivateReferral === true)).toBe(true);
+    expect(mocks.resolveTitle).not.toHaveBeenCalled();
+  });
+
+  it("does not let an executive display title alter the URL request's accepted band, stored cost or debit", async () => {
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    const targetRoleUrl = "https://careers.acme.com/jobs/design";
+    const quote = await previewBandedAskCost(SEEKER, { targetRoleUrl });
+    mocks.resolveTitle.mockResolvedValue("Chief Executive Officer");
+    const created = await createCompanyReferralRequest(SEEKER, { targetRoleUrl, attachmentIds: [41], idempotencyKey: "title-cannot-reprice", personalPitch: "A useful design reason.", expectedCost: quote.acceptedCost });
+    expect(created.chargedCost).toEqual(quote.acceptedCost);
+    expect(rows.jobs[0]).toMatchObject({ title: "Role from shared job link", referralRoleTitle: "Chief Executive Officer" });
+    expect(rows.askCosts).toMatchObject([{ jobLevel: quote.level, creditCost: 1 }]);
+    expect(rows.tokenTransactions.filter(row => row.kind === "credit_spend")).toMatchObject([{ tokenCount: -1 }]);
+  });
+
+  it("stores a preview snapshot separately from unchanged pricing fields and replays it without re-enrichment", async () => {
+    rows.profiles = [];
+    mocks.resolveTitle.mockResolvedValue("Principal Infrastructure Engineer");
+    const input = { targetRoleUrl: "https://careers.acme.com/jobs/design", attachmentIds: [41], idempotencyKey: "title-preview-snapshot", personalPitch: "I design reliable software." };
+    const created = await createCompanyReferralRequest(SEEKER, input);
+    const originalJob = structuredClone(rows.jobs[0]);
+    expect(originalJob).toMatchObject({ title: "Role from shared job link", description: "Private referral request routed from a Target Role URL.", referralRoleTitle: "Principal Infrastructure Engineer", isPrivateReferral: true });
+    mocks.resolveTitle.mockResolvedValue("Changed source title");
+    expect(await createCompanyReferralRequest(SEEKER, input)).toMatchObject({ requestId: created.requestId, replayed: true });
+    expect(mocks.resolveTitle).toHaveBeenCalledTimes(1);
+    expect(rows.jobs).toEqual([originalJob]);
+    expect(rows.referralRequests).toHaveLength(1);
+    expect(rows.tokenTransactions).toEqual([]);
+    expect(rows.notifications).toEqual([]);
+    await expect(createCompanyReferralRequest(SEEKER, { ...input, personalPitch: "Different request" })).rejects.toThrow(/submission key/);
+  });
+
+  it("keeps unknown and linkless titles honest and skips enrichment for quote, catalog and opportunity sources", async () => {
+    rows.profiles = [];
+    await createCompanyReferralRequest(SEEKER, { targetRoleUrl: "https://careers.acme.com/jobs/unknown", attachmentIds: [41], idempotencyKey: "title-unknown", personalPitch: "A useful reason." });
+    expect(rows.jobs[0]).toMatchObject({ title: "Role from shared job link", referralRoleTitle: null, isPrivateReferral: true });
+    mocks.resolveTitle.mockClear();
+    await createCompanyReferralRequest(SEEKER, { openCompanyRequest: true, selectedCompany: { name: "Acme", domains: ["acme.com"] }, attachmentIds: [42], idempotencyKey: "title-linkless", personalPitch: "An open request." });
+    expect(rows.jobs[1]).toMatchObject({ title: "Open referral request", referralRoleTitle: "Open referral request", isPrivateReferral: true });
+    vi.stubEnv("BANDED_SALES_ENABLED", "true");
+    await previewBandedAskCost(SEEKER, { targetRoleUrl: "https://careers.acme.com/jobs/unknown" });
+    expect(mocks.resolveTitle).not.toHaveBeenCalled();
+  });
+
+  it("excludes a real catalog-created private clone from public and saved roles while an existing public job stays public", async () => {
+    await createCompanyReferralRequest(SEEKER, { catalogJobId: 101, attachmentIds: [41], idempotencyKey: "private-catalog-clone", personalPitch: "A useful reason." });
+    const privateJob = rows.jobs[0];
+    const publicJob = { ...privateJob, id: 900, title: "Public engineering role", referralRoleTitle: null, isPrivateReferral: false };
+    rows.jobs.push(publicJob);
+    rows.savedRoles = [{ id: 1, jobSeekerId: SEEKER, jobId: privateJob.id }, { id: 2, jobSeekerId: SEEKER, jobId: 900 }];
+    const listed = await listJobs({});
+    expect(listed.map(job => job.id)).toEqual([900]);
+    expect(listed[0]).not.toHaveProperty("referralRoleTitle");
+    expect(listed[0]).not.toHaveProperty("isPrivateReferral");
+    expect((await listSavedRoles(SEEKER)).map(job => job.jobId)).toEqual([900]);
+    await expect(setSavedRole(SEEKER, Number(privateJob.id), true)).rejects.toThrow("unavailable");
+    expect(await setSavedRole(SEEKER, 900, true)).toEqual({ saved: true });
+    await createReferralRequest(SEEKER, { jobId: 900, referrerId: REFERRER, personalPitch: "A normal published-job referral." });
+    expect((await listJobs({ query: "Public engineering" })).map(job => job.id)).toEqual([900]);
+    expect(publicJob.isPrivateReferral).toBe(false);
   });
 });

@@ -5,8 +5,7 @@
 // company"), one blue (#1D4ED8, the trust-strip verified check), no kit
 // yellow/blue, no pills, no invented numbers. Every claim traces to a
 // moneyCopy constant or doctrine line. Beta badge/line from betaNotice.ts
-// (owner, verified). Logo slot = ONE asset (/brand/lockup-horizontal-mono.svg)
-// pending the owner's final model pick - swap = one file.
+// (owner, verified).
 // Motion: one-time arc draw + section fade-up; prefers-reduced-motion renders
 // everything fully with no animation.
 import { ArrowRight, Check } from "lucide-react";
@@ -19,11 +18,10 @@ import { BetaBadge, BetaNoticeLine } from "@/components/BetaNotice";
 import { GoalBrandBannerArt, GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { GoalVerifiedMark } from "@/components/goal/GoalVerifiedMark";
 import { BETA_NOTICE_LINE } from "@/lib/betaNotice";
-import { askCostLanding } from "@shared/moneyCopy";
+import { LANDING_REFERRAL_COST } from "@shared/moneyCopy";
 import { goalLandingFairRules, GOAL_FOOTER_COLS } from "@shared/landingContent";
 
-// D-132 item 7: level-aware ask cost wording behind the same flag as the cost itself.
-export const COST_COPY = askCostLanding(import.meta.env.VITE_ASK_LEVEL_COST === "true");
+export const COST_COPY = LANDING_REFERRAL_COST;
 
 export const STEPS: Array<{ title: string; body: string }> = [
   { title: "Find your company", body: "See the companies with verified employees inside, and the roles you can ask about." },
@@ -45,25 +43,22 @@ function reducedMotion(): boolean {
   return typeof window.matchMedia === "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 }
 
-/** Fade-up once, when scrolled into view. Reduced motion / no IO: render fully. */
+/** Animate once on entry; content stays visible if observation never fires. */
 export function Reveal({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = ref.current;
     if (!el) return;
     if (reducedMotion() || !("IntersectionObserver" in window)) return;
-    el.style.opacity = "0";
-    el.style.transform = "translateY(12px)";
-    el.style.transition = "opacity 200ms ease-out, transform 200ms ease-out";
+    let animation: Animation | undefined;
     const io = new IntersectionObserver(([entry]) => {
       if (entry.isIntersecting) {
-        el.style.opacity = "1";
-        el.style.transform = "none";
+        animation = el.animate?.([{ transform: "translateY(12px)" }, { transform: "none" }], { duration: 200, easing: "ease-out" });
         io.disconnect();
       }
     });
     io.observe(el);
-    return () => io.disconnect();
+    return () => { io.disconnect(); animation?.cancel(); };
   }, []);
   return <div ref={ref} className={className}>{children}</div>;
 }
@@ -216,7 +211,7 @@ export default function GoalLanding() {
       </section>
 
       <footer>
-        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
+        <div className="mx-auto grid max-w-[1120px] gap-10 px-5 py-12 gdesk:grid-cols-[1.4fr_1fr_1fr_1fr_1fr] gdesk:px-8 gdesk:py-16">
           <div>
             <GoalBrandMark iconClassName="h-5 w-auto" />
             <p className="mt-4 max-w-[260px] text-g-small leading-[1.6] text-g-ink-2">A warmer way in. Private job referrals from verified employees.</p>

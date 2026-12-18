@@ -4,6 +4,7 @@ import { cleanup, render, waitFor, act } from "@testing-library/react";
 import { builtinEnvironments } from "vitest/runtime";
 import { AuthProvider, useAuth } from "./auth";
 import { getGlobalAccessToken, setGlobalAccessToken } from "./accessToken";
+import { PUSH_DEVICE_KEY } from "@/lib/webPush";
 
 const mocks = vi.hoisted(() => ({
   sdk: { isLoading: false, user: null as null | { id: string; email: string; emailVerified: boolean }, getAccessToken: vi.fn(), signOut: vi.fn(), signIn: vi.fn() },
@@ -146,6 +147,28 @@ describe("WorkOS client and server-session compatibility", () => {
     await expect(auth.signOut()).rejects.toThrow("Sign out could not be completed");
     expect(mocks.sdk.signOut).not.toHaveBeenCalled();
     expect(mocks.setData).not.toHaveBeenCalled();
+  });
+
+  it("detaches only this browser's push bookkeeping and subscription on sign-out", async () => {
+    mount();
+    localStorage.setItem(PUSH_DEVICE_KEY, JSON.stringify({
+      installationId: "22222222-2222-4222-8222-222222222222", subscriptionId: "11111111-1111-4111-8111-111111111111",
+      generation: 1, state: "enabled", timeZone: "UTC", quietStartMinute: 1320, quietEndMinute: 480,
+    }));
+    const unsubscribe = vi.fn().mockResolvedValue(true);
+    const subscription = { endpoint: "https://fcm.googleapis.com/fcm/send/abc", unsubscribe };
+    Object.defineProperty(navigator, "serviceWorker", {
+      configurable: true,
+      value: { getRegistration: async () => ({ pushManager: { getSubscription: async () => subscription } }) },
+    });
+    try {
+      await act(async () => { await auth.signOut(); });
+      expect(localStorage.getItem(PUSH_DEVICE_KEY)).toBeNull();
+      expect(unsubscribe).toHaveBeenCalledTimes(1);
+    } finally {
+      localStorage.removeItem(PUSH_DEVICE_KEY);
+      Reflect.deleteProperty(navigator, "serviceWorker");
+    }
   });
 
   it("uses the registered dev logout route when WorkOS routes are absent", async () => {

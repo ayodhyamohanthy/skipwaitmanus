@@ -34,6 +34,8 @@ Use `docs/LOCAL_E2E_DATABASE.md` and the existing real-server/MySQL e2e stack. S
 11. Find on both app/discovery frames prompts only the proven work-email-only person, preserves query/company/job and remains optional. Dismissal is session scoped; linking completion removes it. Settings/record sheets, source reauth, expired/error/offline/recovery and focus return work at 1280/390 and the 320x568 mobile constraint. Account menu/Sign out remain reachable.
 12. With both creation flags off, existing entry/UI/method behavior is unchanged. After a successful local link/retirement, switching creation off does not erase ownership, re-enable an ended credential or abandon a pending committed result.
 
+**D-433 journeys:** a referrer with one claimed, one accepted-not-Referred and one Referred request at company A, one active grant, one live post and one pending review email moves to company B (and separately enters a gap). Prove: the claimed and accepted asks reach another A referrer and never the leaver; the accepted ask's documents are no longer readable by the leaver; the Referred request stays in the private record with its grant revoked; the post is closed; the pending email is not sent; the seeker's wallet and ledger are unchanged; one seeker notice per request and one leaver summary. Replay of the same operation changes nothing more.
+
 ## Verification and done
 
 Run the new journey once after its coherent implementation, the affected existing personal-link/queue/own-employer/password/step-up controls, and required CI on the exact composed head. Capture actual pixels in a clean browser and inspect them. Record separate app/API/expected SHAs, seed class, real versus simulated auth, command/run links and matrix outcomes here; no private data, credentials, tokens or raw internal logs. No green claim for unexercised cells.
@@ -45,3 +47,4 @@ Commit/push `test(identity): prove referrer continuity on real MySQL`; update th
 ## Status
 
 D-057-referrer-continuity.qa: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — composed journeys, concurrency, provider capability and captures remain unverified; no tests run by registration.
+- 2026-12-01 — Claude Code · cb1d — re-synced to D-433 (owner's old-company disposition); docs only.

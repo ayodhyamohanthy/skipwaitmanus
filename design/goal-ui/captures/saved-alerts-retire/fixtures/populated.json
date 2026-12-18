@@ -1,0 +1,25 @@
+{
+  "signedIn": { "id": 49031, "name": "Mira Vale", "email": "mira.vale@example.com", "role": "user" },
+  "localStorage": { "skipwait:cookie-consent": "essential", "sw:signup-language-sent:49031": "1" },
+  "routes": [
+    { "method": "GET", "path": "/api/account/preferences", "match": "exact", "status": 200, "body": { "preferences": { "timeZone": null, "dateFormat": null, "language": null } } },
+    { "method": "GET", "path": "/api/notifications", "match": "exact", "status": 200, "body": { "notifications": [] } },
+    { "method": "GET", "path": "/api/company-referrals/access", "match": "exact", "status": 200, "body": { "verifiedCompanyAccess": false, "workEmailDomain": null, "companyName": null, "companyInitials": null } },
+    { "method": "GET", "path": "/api/credits/summary", "match": "exact", "status": 200, "body": { "summary": { "totalAvailable": 3 } } },
+    { "method": "GET", "path": "/api/seeker-alerts", "match": "exact", "status": 200, "body": { "alerts": [
+      { "id": 9031, "companyDomain": "quillmint.example.com", "paused": false, "notifiedAt": null, "createdAt": "2026-10-07T09:15:00.000Z" },
+      { "id": 9032, "companyDomain": "lunar-field.example.com", "paused": true, "notifiedAt": null, "createdAt": "2026-10-06T09:15:00.000Z" },
+      { "id": 9033, "companyDomain": "harbor.example.com", "paused": false, "notifiedAt": "2026-10-07T10:15:00.000Z", "createdAt": "2026-10-05T09:15:00.000Z" }
+    ] } },
+    { "method": "GET", "path": "/api/companies", "match": "exact", "status": 200, "body": { "companies": [
+      { "slug": "quillmint-labs", "name": "Quillmint Labs", "initials": "QL", "industry": "", "location": "", "functions": [], "blurb": "", "domains": ["quillmint.example.com"] },
+      { "slug": "lunar-field", "name": "Lunar Field", "initials": "LF", "industry": "", "location": "", "functions": [], "blurb": "", "domains": ["lunar-field.example.com"] }
+    ] } }
+  ],
+  "actions": [
+    { "waitFor": "[data-testid='goal-alerts']" },
+    { "click": "button:has-text('Saved alerts')" },
+    { "waitFor": "[aria-label='Watched companies'] >> text=Quillmint Labs" },
+    { "waitFor": "text=Notified — door open" }
+  ]
+}

@@ -98,6 +98,7 @@ describe("Trust cluster", () => {
   it("offers intent choice on the goal design, never a password form for referrers", () => {
     render(<SignIn />);
     expect(screen.getByRole("heading", { name: "Sign in to find or give a referral." })).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "More ways to sign in" })); // D-440: extra methods sit behind one toggle
     fireEvent.click(screen.getByRole("button", { name: "Use a password instead" }));
     expect(screen.getByLabelText(/Password/)).toBeTruthy();
     expect(screen.getByRole("link", { name: "Forgot password?" })).toBeTruthy();
@@ -127,5 +128,20 @@ describe("Decision copy pins (DECISION-COPY-oct26)", () => {
     expect(section?.paragraphs[0]).toContain("That depends on your employer's policy, and it wins.");
     expect(section?.paragraphs[1]).toContain("Work-email verification shows you control an address at your company.");
     expect(section?.points).toHaveLength(5);
+  });
+
+  // REFER-door (D-511): the policy-first door is linked from the two employee
+  // guides and nowhere a seeker reads, because raising the employer's rules on a
+  // seeker page costs trust (docs/POSITIONING.md 4).
+  it("only the two employee guides point at the referrer's door", async () => {
+    const guides = await import("@/content/guides");
+    const withCallout = guides.GUIDES.filter(guide => guide.callout).map(guide => guide.route).sort();
+    expect(withCallout).toEqual(["/for-employees", "/how-employees-refer-candidates"]);
+    for (const route of withCallout) {
+      const guide = guides.guideFor(route);
+      expect(guide?.callout?.href).toBe("/refer");
+      expect(guide?.callout?.label.length).toBeGreaterThan(10);
+    }
+    expect(guides.GUIDES.filter(guide => !guide.callout)).toHaveLength(guides.GUIDES.length - 2);
   });
 });

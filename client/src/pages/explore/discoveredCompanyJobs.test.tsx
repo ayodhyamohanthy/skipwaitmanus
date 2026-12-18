@@ -1,14 +1,16 @@
 // @vitest-environment jsdom
 // SEARCH-worldwide-company-jobs (D-423): picking a worldwide company on /explore lists its careers-board
-// jobs, 50 at a time, with LinkedIn-style filters, behind DISCOVERED_JOBS_ENABLED (off on main).
+// jobs, 50 at a time, with LinkedIn-style filters; the release and switch-off rollback are both exercised.
 import React from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERED_REQUEST_ENABLED, type CompanyDirectoryResponse } from "@shared/companies";
+import { DISCOVERY_HANDOFF_KEY } from "./discoveryHandoff";
 import type { DiscoveredJob, DiscoveredJobsResponse } from "@shared/discoveredJobs";
+import type * as DiscoveredJobsModule from "@shared/discoveredJobs";
 
-const { go, flags, events } = vi.hoisted(() => ({ go: vi.fn(), flags: { typeahead: true, jobs: false }, events: [] as string[] }));
+const { go, flags, events } = vi.hoisted(() => ({ go: vi.fn(), flags: { typeahead: true, jobs: undefined as boolean | undefined }, events: [] as string[] }));
 
 vi.mock("@/_core/auth", () => ({
   useAuth: () => ({ isLoaded: true, isSignedIn: true, userId: "user-7", getToken: async () => "test-token" }),
@@ -27,7 +29,10 @@ vi.mock("@/lib/clarity", async importOriginal => ({
   trackClarityEvent: (name: string) => { events.push(name); },
 }));
 vi.mock("./useCompanySearch", async importOriginal => ({ ...(await importOriginal<typeof import("./useCompanySearch")>()), get COMPANY_TYPEAHEAD_ENABLED() { return flags.typeahead; } }));
-vi.mock("@shared/discoveredJobs", async importOriginal => ({ ...(await importOriginal<typeof import("@shared/discoveredJobs")>()), get DISCOVERED_JOBS_ENABLED() { return flags.jobs; } }));
+vi.mock("@shared/discoveredJobs", async importOriginal => {
+  const original = await importOriginal<typeof DiscoveredJobsModule>();
+  return { ...original, get DISCOVERED_JOBS_ENABLED() { return flags.jobs ?? original.DISCOVERED_JOBS_ENABLED; } };
+});
 
 import Explore from "../Explore";
 import { DiscoveredCompanyJobs } from "./DiscoveredCompanyJobs";
@@ -47,14 +52,14 @@ const empty = (state: "none" | "degraded"): DiscoveredJobsResponse => ({ ...list
 const json = (status: number, body: unknown) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 
 /** Stubs fetch: the jobs route answers from `jobs(url)`; /explore's own reads answer as the live routes do. */
-function stub(jobs: (url: URL) => Response | Promise<Response>) {
+function stub(jobs: (url: URL) => Response | Promise<Response>, search?: (q: string) => unknown) {
   const DIRECTORY: CompanyDirectoryResponse = { companies: [], openCount: 0 };
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = String(input);
     const url = new URL(path, "https://skipwait.me");
     if (url.pathname === "/api/discovered-companies/jobs") return jobs(url);
     if (path === "/api/companies") return json(200, DIRECTORY);
-    if (url.pathname === "/api/search") return json(200, { kind: "company-name", query: url.searchParams.get("q"), companies: [], discovered: [{ ...zalando, source: "wikidata" }], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" });
+    if (url.pathname === "/api/search") return json(200, search ? search(url.searchParams.get("q") ?? "") : { kind: "company-name", query: url.searchParams.get("q"), companies: [], discovered: [{ ...zalando, source: "wikidata" }], discoveryState: "ok", jobLink: null, jobs: [], catalogState: "ok" });
     if (path.startsWith("/api/credits/summary")) return json(200, { summary: { totalAvailable: 3 } });
     return json(404, {});
   });
@@ -66,7 +71,7 @@ const wrap = (node: React.ReactNode) => render(<QueryClientProvider client={new 
 
 beforeEach(() => {
   flags.typeahead = true;
-  flags.jobs = false;
+  flags.jobs = undefined;
   events.length = 0;
   go.mockReset();
   vi.stubGlobal("matchMedia", (query: string) => ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, onchange: null, dispatchEvent: () => false }));
@@ -74,7 +79,7 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 describe("DiscoveredCompanyJobs", () => {
-  it("lists every job with its careers-site link, honest presence label and the board it came from", async () => {
+  it("lists every job with its title linking to the original posting, honest presence label and the board it came from", async () => {
     stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst", workMode: "remote", level: 3, locations: [] }), job(3, { title: "Remote Designer", workMode: "remote", locations: ["Remote"] })])));
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
@@ -82,13 +87,40 @@ describe("DiscoveredCompanyJobs", () => {
     expect(list.textContent).toContain("Berlin · Hybrid · Senior · Tech");
     expect(list.textContent).toContain("Location not stated · Remote · Early mid-level");
     expect(list.textContent).not.toContain("Remote · Remote");
-    expect(within(list).getAllByText("No referrers yet")).toHaveLength(3);
-    expect(within(list).getByRole("link", { name: "Apply on the careers site for Data Analyst" }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    expect(within(list).getAllByText(/Request now · goes to .+ employees as they join/)).toHaveLength(3);
+    const posting = within(list).getByRole("link", { name: "Data Analyst" });
+    expect(document.getElementById(posting.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Original posting at Zalando, opens in a new tab");
+    expect(posting.getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando/jobs/2");
+    expect(posting.getAttribute("target")).toBe("_blank");
+    expect(posting.getAttribute("rel")).toBe("noopener noreferrer");
+    // Owner, Dec 17 2026 (#3031): one action per job; the per-job careers-site link is gone.
+    expect(within(list).queryByRole("link", { name: /careers site/ })).toBeNull();
     expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 3 of 3 jobs");
     expect(screen.getByText(/open jobs on Zalando’s public Greenhouse careers board/)).toBeTruthy();
     expect(screen.getByRole("link", { name: /Open the careers board/ }).getAttribute("href")).toBe("https://job-boards.greenhouse.io/zalando");
     expect(screen.queryByRole("button", { name: "Load more jobs" })).toBeNull();
     await waitFor(() => expect(events).toContain("journey_discovered_jobs_viewed"));
+  });
+
+  it.each([['workable', 'Workable'], ['personio', 'Personio'], ['bamboohr', 'BambooHR'], ['rippling', 'Rippling'], ['teamtailor', 'Teamtailor'], ['recruitee', 'Recruitee'], ['schema', 'structured-data']] as const)("names the %s source in the existing jobs flow", async (provider, label) => {
+    stub(() => json(200, listed([job(1)], { source: { provider, boardUrl: 'https://zalando.de/careers' } })));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText(new RegExp(`public ${label} careers board`));
+    expect(screen.getByRole('link', { name: /Open the careers board/ }).getAttribute('href')).toBe('https://zalando.de/careers');
+  });
+
+  it("D-439: each job starts a waiting request for the company with its link filled in", async () => {
+    stub(() => json(200, listed([job(1), job(2, { title: "Data Analyst" })])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    const list = await screen.findByRole("list", { name: "Jobs at Zalando" });
+    expect(within(list).getAllByText("Request now · goes to Zalando employees as they join")).toHaveLength(2);
+    const asks = within(list).queryAllByRole("button", { name: "Ask for a referral" });
+    if (!DISCOVERED_REQUEST_ENABLED) { expect(asks).toHaveLength(0); return; }
+    fireEvent.click(asks[1]);
+    const saved = JSON.parse(window.sessionStorage.getItem("skipwait-ask-prefill") ?? "null");
+    expect(saved).toMatchObject({ companySlug: null, targetRoleUrl: "https://job-boards.greenhouse.io/zalando/jobs/2", note: "", discoveredCompany: zalando });
+    expect(go).toHaveBeenCalledWith("/ask");
+    expect(events).toContain("journey_job_picked");
   });
 
   it("loads every page with Load more jobs", async () => {
@@ -149,6 +181,26 @@ describe("DiscoveredCompanyJobs", () => {
     expect(screen.queryByLabelText("Location")).toBeNull();
   });
 
+  it("while the boards could not be checked, the company's site and the referral request stay beside the retry (D-500)", async () => {
+    stub(() => json(200, empty("degraded")));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    expect(await screen.findByText(/couldn’t reach Zalando’s careers board just now/)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+    expect(screen.getByRole("link", { name: /Visit zalando.de/ }).getAttribute("href")).toBe("https://zalando.de");
+    fireEvent.click(screen.getByRole("button", { name: "Request a referral at Zalando" }));
+    // The picked company travels with the seeker to the request page.
+    expect(JSON.parse(window.localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "{}")).toMatchObject(zalando);
+    expect(go).toHaveBeenCalledWith("/ask");
+  });
+
+  it("a board with jobs shows its jobs, never the no-jobs next steps", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} />);
+    await screen.findByText("Software Engineer 1");
+    expect(screen.queryByRole("button", { name: "Request a referral at Zalando" })).toBeNull();
+    expect(screen.queryByRole("link", { name: /Visit zalando.de/ })).toBeNull();
+  });
+
   it("never reads a failed board as none: degraded and errors offer a retry", async () => {
     let answer: Response = json(200, empty("degraded"));
     const fetchMock = stub(() => answer);
@@ -175,6 +227,58 @@ describe("DiscoveredCompanyJobs", () => {
     wrap(<DiscoveredCompanyJobs company={zalando} />);
     expect(await screen.findByText("Zalando’s careers board lists no open jobs right now.")).toBeTruthy();
   });
+
+  it("keeps the current snapshot while pending, then replaces it with the full paginated board and server filters", async () => {
+    const pending = Promise.withResolvers<Response>();
+    const firstPage = Array.from({ length: 50 }, (_, index) => job(index + 1));
+    const fetchMock = stub(url => url.searchParams.get("offset") === "50"
+      ? json(200, listed([job(51)], { offset: 50, total: 51, matched: 51 }))
+      : pending.promise);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    expect(screen.getByRole("link", { name: "Current snapshot role" }).getAttribute("href")).toBe("https://zalando.de/jobs/snapshot");
+    await act(async () => { pending.resolve(json(200, listed(firstPage, { nextOffset: 50, total: 51, matched: 51 }))); });
+    fireEvent.click(await screen.findByRole("button", { name: "Load more jobs" }));
+    await screen.findByText("Software Engineer 51");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+    expect(screen.queryByRole("heading", { name: "Jobs at Zalando" })).toBeNull();
+    expect(screen.queryByText(/Request now · goes to Zalando employees as they join/)).toBeNull();
+    expect(screen.getByLabelText("Date posted")).toBeTruthy();
+    expect(screen.getByLabelText("On-site or remote")).toBeTruthy();
+    expect(screen.getByTestId("discovered-jobs-count").textContent).toBe("Showing 51 of 51 jobs");
+    expect(jobCalls(fetchMock).map(url => url.searchParams.get("offset"))).toEqual([null, "50"]);
+  });
+
+  it.each(["degraded", "error"] as const)("shows the refresh failure with current snapshot content for %s, then accepts a healthy empty result", async state => {
+    let answer = state === "degraded" ? json(200, empty("degraded")) : json(503, {});
+    stub(() => answer);
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText(/couldn’t refresh Zalando’s/);
+    expect(screen.getByRole("link", { name: "Current snapshot role" })).toBeTruthy();
+    expect(screen.queryByText(/lists no open jobs|No listed jobs we can read/)).toBeNull();
+    answer = json(200, listed([], { facets: { locations: {}, workModes: {}, levels: {}, functions: {} } }));
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    await screen.findByText("Zalando’s careers board lists no open jobs right now.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not preserve initial jobs when the ordinary lookup successfully finds no readable board", async () => {
+    stub(() => json(200, empty("none")));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded initialContent={<a href="https://zalando.de/jobs/snapshot">Current snapshot role</a>} />);
+    await screen.findByText("No listed jobs we can read yet for Zalando. Its jobs may be on its own careers site.");
+    expect(screen.queryByRole("link", { name: "Current snapshot role" })).toBeNull();
+  });
+
+  it("does not navigate away from an embedded role when session storage refuses its exact handoff", async () => {
+    stub(() => json(200, listed([job(1)])));
+    wrap(<DiscoveredCompanyJobs company={zalando} embedded />);
+    const request = await screen.findByRole("button", { name: "Request a referral for Software Engineer 1" });
+    const storage = vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => { throw new Error("Storage blocked"); });
+    try {
+      fireEvent.click(request);
+      expect(go).not.toHaveBeenCalled();
+      expect(screen.getByRole("alert").textContent).toContain("Nothing was sent");
+    } finally { storage.mockRestore(); }
+  });
 });
 
 describe("/explore with a worldwide company picked", () => {
@@ -186,6 +290,7 @@ describe("/explore with a worldwide company picked", () => {
   }
 
   it("switch off: the page is unchanged and no jobs are read", async () => {
+    flags.jobs = false;
     const fetchMock = stub(() => json(200, listed([job(1)])));
     await pickZalando();
     await act(async () => { await new Promise(resolve => setTimeout(resolve, 50)); });
@@ -193,19 +298,38 @@ describe("/explore with a worldwide company picked", () => {
     expect(jobCalls(fetchMock)).toHaveLength(0);
   });
 
-  it("switch on: picking the company lists its jobs; going back to results hides them", async () => {
-    flags.jobs = true;
+  it("released default: picking the company lists its jobs; going back to results hides them", async () => {
     const fetchMock = stub(() => json(200, listed([job(1)])));
     const card = await pickZalando();
     const section = await screen.findByTestId("discovered-company-jobs");
     expect(within(section).getByRole("heading", { name: "Jobs at Zalando" })).toBeTruthy();
     await within(section).findByText("Software Engineer 1");
     expect(jobCalls(fetchMock)[0].searchParams.get("domain")).toBe("zalando.de");
-    // The black commit never jumps to another company's keyword match while the pick stands.
-    const commit = screen.getByRole("button", { name: /^Find/ });
-    expect(commit.getAttribute("aria-disabled")).toBe("true");
-    expect(commit.getAttribute("aria-describedby") && document.getElementById(commit.getAttribute("aria-describedby") ?? "")?.textContent).toBe("Pick a Zalando job below, or paste a job link on the ask page.");
+    // The released request action keeps the exact company and never falls through to another company's job.
+    expect(DISCOVERED_REQUEST_ENABLED).toBe(true);
+    const commit = within(card).getByRole("link", { name: "Request a referral" });
+    expect(commit.getAttribute("href")).toBe("/ask");
+    expect(screen.queryByRole("button", { name: /^Find/ })).toBeNull();
+    fireEvent.click(commit);
+    expect(JSON.parse(localStorage.getItem(DISCOVERY_HANDOFF_KEY) ?? "null")).toEqual({ ...zalando, at: expect.any(Number) });
     fireEvent.click(within(card).getByRole("button", { name: "Back to results" }));
     await waitFor(() => expect(screen.queryByTestId("discovered-company-jobs")).toBeNull());
+  });
+});
+
+describe("/explore commit when the search names a company (SEARCH-company-first-jobs, D-426)", () => {
+  it("searching google never offers or opens another company's job that only mentions Google", async () => {
+    stub(() => json(404, {}), q => ({
+      kind: "company-name", query: q, companies: [], discovered: [{ name: "Google", domain: "google.com", source: "wikidata" }], discoveryState: "ok", jobLink: null,
+      jobs: [{ id: 1891, companySlug: "openai", companyName: "OpenAI", title: "Partner Applied AI Engineer, Google Cloud", locations: ["San Francisco"], applyUrl: "https://jobs.ashbyhq.com/openai/1", publishedAt: "2026-11-11T19:28:01.000Z", level: 9, referrerPresence: "none" }],
+      catalogState: "ok",
+    }));
+    render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Explore /></QueryClientProvider>);
+    fireEvent.change(screen.getByRole("combobox", { name: "Search companies" }), { target: { value: "google" } });
+    await screen.findByRole("list", { name: "Other jobs that mention “google”" });
+    expect(screen.queryByRole("button", { name: "Find a job" })).toBeNull();
+    fireEvent.click(screen.getByRole("button", { name: /^Find your company/ }));
+    expect(go).not.toHaveBeenCalledWith(expect.stringContaining("openai"), expect.anything());
+    expect(go.mock.calls.map(call => String(call[0]))).not.toContain("/explore?company=openai");
   });
 });

@@ -13,9 +13,9 @@ const REASON_LABELS: Record<BonusReportReason, string> = {
   other: "Something else",
 };
 
-type Props = { slug: string; companyName: string; signedIn: boolean };
+type Props = { slug: string; companyName: string; signedIn: boolean; onOpen?: () => void };
 
-export function ReportBonusFigure({ slug, companyName, signedIn }: Props) {
+export function ReportBonusFigure({ slug, companyName, signedIn, onOpen }: Props) {
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<BonusReportReason>("figure_changed");
   const [note, setNote] = useState("");
@@ -26,7 +26,7 @@ export function ReportBonusFigure({ slug, companyName, signedIn }: Props) {
 
   if (!signedIn) {
     return (
-      <a className="text-g-meta text-g-ink-2 underline" href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`}>
+      <a className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline" href={`/sign-in?returnTo=${encodeURIComponent(returnTo)}`} onClick={onOpen}>
         Sign in to report a wrong figure
       </a>
     );
@@ -38,7 +38,7 @@ export function ReportBonusFigure({ slug, companyName, signedIn }: Props) {
 
   if (!open) {
     return (
-      <button type="button" className="text-g-meta text-g-ink-2 underline" onClick={() => setOpen(true)}>
+      <button type="button" className="inline-flex min-h-11 items-center text-g-meta text-g-ink-2 underline" onClick={() => { onOpen?.(); setOpen(true); }}>
         Report a wrong figure
       </button>
     );
@@ -66,17 +66,17 @@ export function ReportBonusFigure({ slug, companyName, signedIn }: Props) {
       <p className="text-g-label text-g-ink">Report a wrong figure for {companyName}</p>
       <label className="block">
         <span className="sr-only">Reason</span>
-        <select className="w-full rounded border border-g-hairline bg-white p-2" value={reason} onChange={event => setReason(event.target.value as BonusReportReason)}>
+        <select aria-label="Reason" className="min-h-11 w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-body" value={reason} onChange={event => setReason(event.target.value as BonusReportReason)}>
           {BONUS_REPORT_REASONS.map(value => <option key={value} value={value}>{REASON_LABELS[value]}</option>)}
         </select>
       </label>
       <label className="block">
         <span className="sr-only">Note (optional)</span>
-        <textarea className="w-full rounded border border-g-hairline bg-white p-2" maxLength={280} rows={2} placeholder="Anything we should know (optional)" value={note} onChange={event => setNote(event.target.value)} />
+        <textarea className="w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-body" maxLength={280} rows={2} placeholder="Anything we should know (optional)" value={note} onChange={event => setNote(event.target.value)} />
       </label>
       <label className="block">
         <span className="sr-only">A better source link (optional)</span>
-        <input className="w-full rounded border border-g-hairline bg-white p-2" type="url" inputMode="url" placeholder="https:// (optional)" value={suggestedSourceUrl} onChange={event => setSuggestedSourceUrl(event.target.value)} />
+        <input className="min-h-11 w-full rounded-g-control border border-g-control-edge bg-g-surface px-3 py-2 text-g-body" type="url" inputMode="url" placeholder="https:// (optional)" value={suggestedSourceUrl} onChange={event => setSuggestedSourceUrl(event.target.value)} />
       </label>
       {state === "limited" && <p role="alert">{BONUS_REPORT_LIMIT_MESSAGE}</p>}
       {state === "error" && <p role="alert">We could not send the report. Try again.</p>}

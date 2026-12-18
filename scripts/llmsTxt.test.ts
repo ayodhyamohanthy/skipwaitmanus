@@ -1,0 +1,121 @@
+// D-443: /llms.txt tells AI agents what skipwait.me is. It must stay true and public-only:
+// no prices (the owner states live prices, D-434), no private surfaces, no employer named.
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { describe, expect, it } from "vitest";
+
+const text = readFileSync(path.join(__dirname, "..", "client/public/llms.txt"), "utf8");
+const robots = readFileSync(path.join(__dirname, "..", "client/public/robots.txt"), "utf8");
+const links = Array.from(text.matchAll(/\]\((https:\/\/skipwait\.me[^)]*)\)/g), match => new URL(match[1]).pathname);
+
+// This single-group source uses prefix rules and $ for an exact request target.
+function crawlerMayRead(target: string): boolean {
+  const matches = Array.from(robots.matchAll(/^(Allow|Disallow):\s*(\S+)/gm)).flatMap(match => {
+    const pattern = match[2] ?? "";
+    const exact = pattern.endsWith("$");
+    const prefix = exact ? pattern.slice(0, -1) : pattern;
+    if (exact ? target !== prefix : !target.startsWith(prefix)) return [];
+    return [{ allow: match[1] === "Allow", specificity: prefix.length }];
+  });
+  const longest = Math.max(0, ...matches.map(rule => rule.specificity));
+  return matches.length === 0 || matches.some(rule => rule.allow && rule.specificity === longest);
+}
+
+describe("llms.txt (D-443)", () => {
+  it("follows the llms.txt shape: one H1 title and a blockquote summary", () => {
+    expect(text.startsWith("# skipwait.me\n")).toBe(true);
+    expect(text).toMatch(/\n> .+/);
+  });
+
+  it("states no price or currency amount and points to the pricing page instead", () => {
+    expect(text).not.toMatch(/(₹|Rs\.?\s?\d|\$\s?\d|USD|INR|\d+\s*(free )?referrals? (a|per|every) month)/i);
+    expect(links).toContain("/pricing");
+  });
+
+  it("links only public pages, never a surface robots.txt keeps private", () => {
+    const privatePrefixes = Array.from(robots.matchAll(/^Disallow:\s*(\S+)/gm), match => match[1]);
+    expect(links.length).toBeGreaterThan(5);
+    for (const link of links) for (const prefix of privatePrefixes) expect(link.startsWith(prefix)).toBe(false);
+  });
+
+  it("never claims a guaranteed or bought referral, and says agents act only inside the person's own account", () => {
+    expect(text).toContain("No referral or interview is guaranteed.");
+    expect(text).toContain("only inside that person's own signed-in account");
+    expect(text).not.toMatch(/guaranteed referral|buy a referral|paid referral/i);
+  });
+
+  it("robots.txt opens only the public read endpoints to agents and keeps the rest of /api private (D-443)", () => {
+    const allows = Array.from(robots.matchAll(/^Allow:\s*(\S+)/gm), match => match[1]);
+    expect(allows.filter(path => path.startsWith("/api/")).sort()).toEqual(["/api/companies", "/api/jobs", "/api/locations$", "/api/locations?", "/api/search"]);
+    expect(robots).toMatch(/^Disallow: \/api\/$/m);
+    for (const path of ["/api/admin", "/api/auth", "/api/company-referrals", "/api/credits", "/api/agent", "/api/documents"]) {
+      expect(allows.filter(allow => allow.startsWith("/api/")).some(allow => path.startsWith(allow))).toBe(false);
+    }
+  });
+
+  it("documents the live OAuth/MCP acting surface truthfully under the person's approval (D-178, D-444)", () => {
+    expect(text).not.toContain("A public agent API for acting is not open yet");
+    const line = text.split("\n").find(entry => entry.includes("POST https://skipwait.me/api/mcp") && entry.includes("propose_ask"));
+    expect(line).toBeDefined();
+    expect(line).toContain("nothing is sent or spent until the person approves it");
+    expect(line).toContain("auto-send within that grant's limits");
+    expect(line).toContain("never acts as a referrer");
+    expect(text).toContain("only inside that person's own signed-in account");
+  });
+
+  it("documents bounded public location suggestions and explicit failure responses", () => {
+    const locationRead = text.split("\n").find(line => line.includes("GET /api/locations?q="));
+    expect(locationRead).toBeDefined();
+    expect(locationRead).toContain("public, read-only");
+    expect(locationRead).toContain("at most 10");
+    expect(locationRead).toContain("{ id, kind, label }");
+    expect(locationRead).toContain("No coordinates or private records");
+    expect(locationRead).toContain("429 with `Retry-After`");
+    expect(locationRead).toContain("503 rather than an empty success");
+  });
+
+  it("documents the public company outcomes read and its truthful limits (D-426, OUTCOME-tracking)", () => {
+    const line = text.split("\n").find(entry => entry.startsWith("- Referral outcomes") && entry.includes("GET /api/companies/<slug>/outcomes"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at least three distinct people and three accepted referrers");
+    expect(line).toContain("no_news");
+    expect(line).toContain("not employer-verified");
+    expect(line).toContain("404 `not_available`");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("503 `temporarily_unavailable`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/outcomes")).toBe(true);
+  });
+
+  it("documents the public similar-companies read and its truthful limits (D-456, D-538)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/similar"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("no-store");
+    expect(line).toContain("at most three");
+    expect(line).toContain("No employee records");
+    expect(line).toContain("429 with `Retry-After`");
+    expect(line).toContain("60 calls per client per minute");
+    expect(crawlerMayRead("/api/companies/example-works/similar?q=Engineer")).toBe(true);
+  });
+
+  it("documents the company reply signal read and its truthful limits (D-556)", () => {
+    const line = text.split("\n").find(entry => entry.includes("GET /api/companies/<slug>/reply-signal"));
+    expect(line).toBeDefined();
+    expect(line).toContain("public, read-only");
+    expect(line).toContain("at least three decisions");
+    expect(line).toContain("no referrer, name, rank or exact duration");
+    expect(crawlerMayRead("/api/companies/example-works/reply-signal")).toBe(true);
+  });
+
+  it("allows location reads with query strings while keeping nearby and private API paths blocked", () => {
+    for (const target of ["/api/locations", "/api/locations?q=Cambridge", "/api/locations?q=%E6%9D%B1%E4%BA%AC"]) {
+      expect(crawlerMayRead(target), target).toBe(true);
+    }
+    for (const target of ["/api/locations/near", "/api/locations/near?q=Cambridge", "/api/locations-private", "/api/admin/people", "/api/auth/workos/sign-in", "/api/company-referrals", "/api/credits/summary", "/api/agent/v1", "/api/documents/42"]) {
+      expect(crawlerMayRead(target), target).toBe(false);
+    }
+  });
+});

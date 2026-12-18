@@ -22,9 +22,11 @@ let initialized = false;
 const SENSITIVE_PREFIXES = [
   "/email-review/",
   "/share-card/",
+  "/request-share/",
   "/fast/",
   "/refer/",
   "/r/",
+  "/api/invite-unfurl?",
   "/api/ask-invites/",
   "/api/referrer-fast-track/",
   "/api/referral-share-cards/",

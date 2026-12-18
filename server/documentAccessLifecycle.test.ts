@@ -28,8 +28,8 @@ afterEach(() => { vi.unstubAllEnvs(); });
 const getDocument = (server: express.Express, user: number, id = RESUME_ID) => request(server).get(`/api/documents/${id}`).set("x-test-user", String(user));
 const getDetail = (server: express.Express, user: number) => request(server).get(`/api/company-referrals/${REQUEST_ID}`).set("x-test-user", String(user));
 const claim = (server: express.Express, user: number) => request(server).post(`/api/company-referrals/${REQUEST_ID}/claim`).set("x-test-user", String(user));
-const oneClickAccept = (server: express.Express, user: number) => request(server).post(`/api/company-referrals/${REQUEST_ID}/one-click-review`).set("x-test-user", String(user)).send({ decision: "approved", ethicsConfirmed: true });
-const review = (server: express.Express, user: number) => request(server).post(`/api/company-referrals/${REQUEST_ID}/review`).set("x-test-user", String(user)).send({ decision: "approved" });
+const oneClickAccept = (server: express.Express, user: number) => request(server).post(`/api/company-referrals/${REQUEST_ID}/one-click-review`).set("x-test-user", String(user)).send({ decision: "approved", ethicsConfirmed: true, vouchBasis: "known_work" });
+const review = (server: express.Express, user: number) => request(server).post(`/api/company-referrals/${REQUEST_ID}/review`).set("x-test-user", String(user)).send({ decision: "approved", vouchBasis: "known_work" });
 const grants = () => store.rows(referralDocumentAccessGrants);
 const detailViews = (activity: readonly RecordedActivity[]) => activity.filter(entry => entry.action === "company_referral.claimed_detail_viewed").map(entry => entry.metadata);
 /** Whether the referrer's acceptance event (one-click "approve" or legacy "review") carries the app clock's time (AGENTS invariant 5). */
@@ -70,6 +70,37 @@ describe("a claim never opens the resume (D-019(e))", () => {
 });
 
 describe("acceptance opens the resume to the accepting referrer only", () => {
+  it("offers a stored PDF inline only after the same acceptance and block checks as downloads", async () => {
+    const storageGetBytes = vi.fn(async () => Buffer.from("%PDF-1.4\n% fictional resume\n%%EOF\n"));
+    const server = documentAccessApp([], { storageGetBytes });
+    const open = (user: number) => getDocument(server, user).query({ view: "inline" });
+    expect((await claim(server, REFERRER)).status).toBe(200);
+    expect((await open(REFERRER)).status).toBe(404);
+    expect(storageGetBytes).not.toHaveBeenCalled();
+    expect((await review(server, REFERRER)).status).toBe(200);
+
+    const pdf = await open(REFERRER);
+    expect(pdf.status).toBe(200);
+    expect(pdf.headers["content-type"]).toBe("application/pdf");
+    expect(pdf.headers["content-disposition"]).toMatch(/^inline;/);
+    expect(pdf.headers["cache-control"]).toBe("private, no-store");
+    expect(pdf.headers["x-content-type-options"]).toBe("nosniff");
+    expect((await getDocument(server, REFERRER)).headers["content-disposition"]).toMatch(/^attachment;/);
+    expect((await open(COLLEAGUE)).status).toBe(404);
+    expect((await open(999)).status).toBe(401);
+
+    const noBytes = await getDocument(documentAccessApp(), REFERRER).query({ view: "inline" });
+    expect(noBytes.status).toBe(503);
+    expect(noBytes.headers.location).toBeUndefined();
+    expect(noBytes.headers["content-disposition"]).toBeUndefined();
+
+    storageGetBytes.mockResolvedValueOnce(Buffer.from("not a PDF"));
+    const invalid = await open(REFERRER);
+    expect(invalid.status).toBe(415);
+    expect(invalid.headers["content-disposition"]).toBeUndefined();
+    await blockPair(SEEKER, REFERRER);
+    expect((await open(REFERRER)).status).toBe(404);
+  });
   it("one-click accept without a claim opens the resume to the accepter only", async () => {
     const activity: RecordedActivity[] = [];
     const server = documentAccessApp(activity);
@@ -94,8 +125,8 @@ describe("acceptance opens the resume to the accepting referrer only", () => {
   });
 
   it("a replayed one-click accept grants nothing twice", async () => {
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
-    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" })).resolves.toMatchObject({ replayed: true });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
+    await expect(oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).resolves.toMatchObject({ replayed: true });
     expect(grants()).toHaveLength(1);
     expect(grants()[0]).toMatchObject({ referrerId: REFERRER, grantVersion: 1 });
     expect(store.rows(referralTransitionEvents).filter(event => event.action === "approve")).toHaveLength(1);
@@ -104,7 +135,7 @@ describe("acceptance opens the resume to the accepting referrer only", () => {
 
   it("accepting through the private email review link opens the resume (db level)", async () => {
     resetStore({ reviewLinkFor: REFERRER });
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", reviewLinkToken: REVIEW_LINK_TOKEN });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", reviewLinkToken: REVIEW_LINK_TOKEN, vouchBasis: "known_work" });
     expect(store.rows(referrerReviewEmailLinks)[0]?.consumedAt).toBeInstanceOf(Date);
     expect(grants()).toEqual([expect.objectContaining({ referrerId: REFERRER, revokedAt: null })]);
     await expect(getAccessibleReferralAttachment(REFERRER, RESUME_ID)).resolves.toMatchObject({ id: RESUME_ID });
@@ -112,7 +143,7 @@ describe("acceptance opens the resume to the accepting referrer only", () => {
 
   it("the poster accepting inside the D-022 first look opens the resume; a colleague is refused first", async () => {
     resetStore({ ask: { firstLookReferrerId: REFERRER, firstLookUntil: new Date(Date.now() + DAY_MS) } });
-    await expect(oneClickReviewReferralRequest(COLLEAGUE, { requestId: REQUEST_ID, decision: "approved" })).rejects.toThrow(/first look/);
+    await expect(oneClickReviewReferralRequest(COLLEAGUE, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" })).rejects.toThrow(/first look/);
     expect(grants()).toEqual([]);
     const server = documentAccessApp();
     expect((await oneClickAccept(server, REFERRER)).status).toBe(200);
@@ -152,7 +183,7 @@ describe("acceptance opens the resume to the accepting referrer only", () => {
 
   it("an accepted referrer who owns an earlier upload still gets the seeker's resume (row order does not decide access)", async () => {
     resetStore({ extraAttachments: [{ id: 5, ownerId: REFERRER, referralRequestId: null, fileName: "Riya-Resume.pdf", fileKey: "private/riya.pdf", mimeType: "application/pdf", fileSize: 1024 }] });
-    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved" });
+    await oneClickReviewReferralRequest(REFERRER, { requestId: REQUEST_ID, decision: "approved", vouchBasis: "known_work" });
     await expect(getAccessibleReferralAttachment(REFERRER, RESUME_ID)).resolves.toMatchObject({ id: RESUME_ID, fileKey: "private/avery.pdf" });
     await expect(getAccessibleReferralAttachment(REFERRER, 5)).resolves.toMatchObject({ id: 5, fileKey: "private/riya.pdf" });
     await expect(getAccessibleReferralAttachment(SEEKER, 5)).resolves.toBeUndefined();
