@@ -5,6 +5,7 @@
 import { z } from "zod";
 import { plainTextSnippet } from "./plainText";
 import { fetchGuardedJobBoardJson, ALLOWED_JOB_SOURCE_HOSTS } from "./fetch";
+import { secondRouteBoardIo } from "./secondRoute";
 import { catalogEmploymentTypeFromSource, catalogSalaryFields, parseGreenhouseLocation, type NormalizedCatalogJob, type FetchJobBoardResult } from "./greenhouse";
 import type { fetch as undiciFetch } from "undici";
 
@@ -146,7 +147,14 @@ export async function fetchAshbyJobBoard(
 
   const url = `https://${host}/posting-api/job-board/${encodeURIComponent(source.boardToken)}`;
   const res = await fetchGuardedJobBoardJson(url, { allowedHost: host, etag: source.etag, fetchImpl: opts.fetchImpl });
-  if (!res.ok || res.notModified) return res;
+  if (!res.ok) {
+    const { isThrottleOrRefusal, readAshbyPageBoard, toFetchFailure } = await import("./providerPageFallback");
+    const page = await readAshbyPageBoard(secondRouteBoardIo(opts.fetchImpl), source.boardToken);
+    if (page.ok) return { ok: true, notModified: false, jobs: page.jobs, bytes: page.bytes, etag: null };
+    if (isThrottleOrRefusal(page)) return toFetchFailure(page);
+    return res;
+  }
+  if (res.notModified) return res;
 
   const parsed = ashbyBoardResponseSchema.safeParse(res.payload);
   if (!parsed.success) return { ok: false, reason: "invalid_payload" };

@@ -151,7 +151,8 @@ export function catalogFailureKind(result: FailedBoardRead): CatalogFailureKind 
   if (result.reason === "http_error") {
     if (status === 429) return "throttled";
     if (status === 403) return "refused";
-    return status !== undefined && (status >= 500 || status === 408 || status === 425) ? "passing" : "lasting";
+    // The raw career readers report a failed feed without an HTTP status; like a 5xx it may clear by itself.
+    return status === undefined || status >= 500 || status === 408 || status === 425 ? "passing" : "lasting";
   }
   return result.reason === "network_error" || result.reason === "invalid_json" || result.reason === "invalid_payload" ? "passing" : "lasting";
 }

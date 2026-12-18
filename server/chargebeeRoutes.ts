@@ -14,6 +14,7 @@ import { REFERRER_PURCHASE_REFUSED_CODE, REFERRER_PURCHASE_REFUSED_ERROR, isRefe
 import type { RetiredPlanAlertInput } from "./errorAlerting";
 import { recordWebhookUnauthorized } from "./webhookAuthAlarm";
 import { registerBandedCheckoutRoutes, type BandedRouteDeps } from "./bandedCheckoutRoutes";
+import type { GroupPaymentWebhookInput, GroupPaymentWebhookOutcome } from "./groupPlanPayments";
 
 export type ChargebeeIdentity = { account: { id: number; email?: string | null; name?: string | null }; primaryEmail?: { emailAddress?: string | null } | null };
 
@@ -64,6 +65,8 @@ type Deps = {
   alertCardValidationPageError?: (error: unknown) => Promise<unknown>;
   /** BANDED-checkout (D-367): banded plan and extra-referral checkout, behind BANDED_SALES_ENABLED (off). */
   banded?: Omit<BandedRouteDeps, "resolveIdentity" | "recordActivity">;
+  /** GROUP-payments (§6.5, D-413): durable group payment dispatch; owned=false leaves legacy obligations unchanged. */
+  settleGroupPayment?: (input: GroupPaymentWebhookInput) => Promise<GroupPaymentWebhookOutcome>;
 };
 
 /** What a recipient reads when a gift (always a retired Pro/Max gift) is claimed. */
@@ -420,9 +423,70 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     }
     const subscription = parseSubscriptionEvent(req.body);
     const payment = parsePaidPaymentEvent(req.body);
+    const refund = parseRefundEvent(req.body);
     const cardEvent = parsePaymentSourceEvent(req.body);
     const obligations: Record<string, unknown> = {};
     let handled = false;
+    let groupOwned = false;
+
+    // GROUP-payments (§6.5, D-413): an already-authenticated group event is owned only
+    // through a durable stored component binding (invoice or hosted page id), never
+    // through pass_thru_content. A recognized group event never falls through to legacy
+    // buyer crediting; non-group events and independent obligations stay unchanged.
+    if (deps.settleGroupPayment && (payment || refund)) {
+      let runtime: ReturnType<typeof resolveChargebeeRuntime>;
+      try {
+        runtime = resolveChargebeeRuntime(req.hostname);
+      } catch (error) {
+        console.error("[Chargebee] group payment environment error", error);
+        return res.status(500).json({ error: "Group payment synchronization retry required" });
+      }
+      const groupInput: GroupPaymentWebhookInput = {
+        site: runtime.site,
+        environment: runtime.environment,
+        ...(payment ? {
+          payment: {
+            eventId: payment.eventId,
+            eventType: typeof req.body?.event_type === "string" ? req.body.event_type : "payment_succeeded",
+            invoiceId: payment.invoiceId,
+            hostedPageId: payment.hostedPageId,
+            customerId: payment.customerId,
+            amount: payment.amount,
+            currency: payment.currency,
+            occurredAt: payment.occurredAt instanceof Date ? payment.occurredAt.toISOString() : undefined,
+          },
+        } : {}),
+        ...(refund ? {
+          refund: {
+            eventId: refund.eventId,
+            invoiceId: refund.invoiceId,
+            refundAmount: refund.refundAmount,
+            currency: refund.currency,
+          },
+        } : {}),
+      };
+      try {
+        const groupOutcome = await deps.settleGroupPayment(groupInput);
+        if (groupOutcome.owned) {
+          handled = true;
+          groupOwned = true;
+          obligations.group = groupOutcome.result ?? { status: "requires_review", reason: "binding_conflict", eventRecorded: false };
+          const groupResult = groupOutcome.result;
+          if (groupResult?.status === "requires_review") {
+            const groupEventId = payment?.eventId ?? refund?.eventId;
+            console.error("[Chargebee] group payment needs review", { eventId: groupEventId, reason: groupResult.reason });
+            record({
+              action: "billing.group_payment_review", outcome: "failure", resourceType: "group_plan_payment",
+              resourceId: (payment?.invoiceId ?? refund?.invoiceId ?? "unknown").slice(0, 120),
+              metadata: { eventId: groupEventId, reason: groupResult.reason },
+            });
+          }
+        }
+      } catch (error) {
+        console.error("[Chargebee] group payment settlement error", error);
+        return res.status(500).json({ error: "Group payment synchronization retry required" });
+      }
+    }
 
     // One Chargebee delivery may carry both a subscription transition and a
     // paid invoice. Process each durable obligation independently. Never let
@@ -490,7 +554,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       console.error("[Chargebee] paid event subscription identity conflict", { eventId: payment.eventId, invoiceId: payment.invoiceId });
       record({ action: "billing.paid_evidence_identity_conflict", outcome: "failure", resourceType: "chargebee_invoice", resourceId: payment.invoiceId, metadata: { eventId: payment.eventId } });
     }
-    if (payment?.subscriptionId && deps.recordSubscriptionPaymentEvidence) {
+    if (!groupOwned && payment?.subscriptionId && deps.recordSubscriptionPaymentEvidence) {
       handled = true;
       try {
         obligations.paidEvidence = await deps.recordSubscriptionPaymentEvidence({ eventId: payment.eventId, subscriptionId: payment.subscriptionId, occurredAt: payment.occurredAt });
@@ -505,7 +569,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // invoice with tax/coupon/rounding is not a pack multiple, and dropping it
     // here would be a silent loss of a real payment. fulfillPayment parks
     // amount mismatches for admin review.
-    if (payment && (tokenPackFromAmount(payment.amount, payment.currency) || payment.passThruContent)) {
+    if (!groupOwned && payment && (tokenPackFromAmount(payment.amount, payment.currency) || payment.passThruContent)) {
       handled = true;
       try {
         const runtime = (!payment.hostedPageId || !payment.passThruContent) && deps.resolveHostedPage
@@ -541,7 +605,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
       (paymentResult?.status === "ignored" && ["unknown_checkout", "missing_hosted_page", "missing_checkout_intent"].includes(paymentResult.reason ?? ""))
       || (!paymentResult && !subscriptionHandled)
     );
-    if (payment && paymentUnmatched) {
+    if (!groupOwned && payment && paymentUnmatched) {
       handled = true;
       const reason = paymentResult?.reason ?? "unpriced_amount";
       obligations.payment = { status: "requires_review", reason };
@@ -580,8 +644,7 @@ export function registerChargebeeRoutes(app: Express, deps: Deps) {
     // A provider refund is a money-out obligation. A full refund of unspent
     // credits takes them back; everything else is parked and alerted. Failure
     // returns 500 so Chargebee retries; the handler is idempotent per refund.
-    const refund = parseRefundEvent(req.body);
-    if (refund && deps.applyPaymentRefund) {
+    if (!groupOwned && refund && deps.applyPaymentRefund) {
       handled = true;
       try {
         const settled = await deps.applyPaymentRefund(refund);

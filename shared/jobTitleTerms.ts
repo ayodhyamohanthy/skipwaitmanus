@@ -3,11 +3,12 @@
 // kind classification. Bounded and deterministic with no external dependency.
 //
 // D-500 follow-up: a term is read as a word, never as letters inside another word. It starts where a
-// title word starts ("engineer" finds "Engineering"); a term of one or two characters, a number and every
-// multi-word alternative also ends where a word ends, so "pm" finds "Product Manager" and "Sr. PM" and
-// never "Development", and "hr" never finds "Threat". jobTitleTermPattern writes the same reading as a
-// regular expression for the database, so the rows it returns are the rows the ranking keeps. A term the
-// title does not say may be the company's own name ("stripe frontend engineer").
+// title word starts ("engineer" finds "Engineering"); a term of one or two characters, a number, every
+// multi-word alternative and a synonym stem ("dev", "design" — see isSynonymStem) also ends where a
+// word ends, so "pm" finds "Product Manager" and "Sr. PM" and never "Development", "dev" never finds
+// "Development" or "Device", and "hr" never finds "Threat". jobTitleTermPattern writes the same reading
+// as a regular expression for the database, so the rows it returns are the rows the ranking keeps. A
+// term the title does not say may be the company's own name ("stripe frontend engineer").
 import type { DiscoveredCompany } from "./companies";
 
 export const MAX_JOB_TITLE_GROUPS = 8;
@@ -43,6 +44,7 @@ const COMPOUND_PAIRS: ReadonlyArray<readonly [string, string, string]> = [
  * - QA = quality assurance = test
  * - ML = machine learning, AI = artificial intelligence
  * - UX = UI = product designer
+ * - design = designer
  * - BA = business analyst
  * - HR = people
  * Plus common Roman/Arabic level numerals (2 = ii, 3 = iii, 1 = i).
@@ -58,12 +60,22 @@ const SYNONYM_EQUIVALENCES: ReadonlyArray<readonly string[]> = [
   ["ml", "machine learning"],
   ["ai", "artificial intelligence"],
   ["ux", "ui", "product designer"],
+  ["design", "designer"],
   ["ba", "business analyst"],
   ["hr", "people"],
   ["2", "ii"],
   ["3", "iii"],
   ["4", "iv"],
 ];
+
+/**
+ * A reviewed synonym word that is a stem or abbreviation of a longer reviewed synonym: "dev" (developer,
+ * engineer, DevOps), "design" (designer), "sde", "mgr". It reads as a whole word, never as the start of
+ * another word ("dev" is not "Development" or "Device"; "design" is not "Designated"), while its longer
+ * synonyms keep matching from their start ("developer", "designer", "engineering").
+ */
+const isSynonymStem = (token: string): boolean =>
+  SYNONYM_EQUIVALENCES.some(group => group.includes(token) && (token.length <= 3 || group.some(other => other !== token && other.startsWith(token))));
 
 /** Role/title words used to prevent loose worldwide discovery hits (e.g. "SOFEL" or "Salesforce") from turning a title query into `company-name`. */
 export const JOB_TITLE_VOCABULARY: ReadonlySet<string> = new Set([
@@ -126,6 +138,11 @@ function expandCompoundVariants(term: string): string[] {
     } else if (term === `${a} ${b}`) {
       variants.add(joined);
       variants.add(`${a}-${b}`);
+    } else if (term === a && isSynonymStem(term)) {
+      // A stem word names its compound role either way: "dev" also finds "DevOps" and "Dev Ops".
+      variants.add(joined);
+      variants.add(`${a} ${b}`);
+      variants.add(`${a}-${b}`);
     }
   }
   return Array.from(variants);
@@ -133,9 +150,15 @@ function expandCompoundVariants(term: string): string[] {
 
 /** A term this short, or a number, is an abbreviation or a level: it matches a whole word only. */
 const isShortTerm = (token: string): boolean => token.length <= 2 || /^\d+$/.test(token);
-/** Whether an alternative must end where a title word ends: every multi-word alternative and every short term. */
-const endsAtWordEnd = (canonicalTokens: readonly string[]): boolean => canonicalTokens.length > 1 || isShortTerm(canonicalTokens[0] ?? "");
+/** Whether an alternative must end where a title word ends: every multi-word alternative, every short term and every synonym stem. */
+const endsAtWordEnd = (canonicalTokens: readonly string[]): boolean =>
+  canonicalTokens.length > 1 || isShortTerm(canonicalTokens[0] ?? "") || isSynonymStem(canonicalTokens[0] ?? "");
 const canonicalTokensOf = (text: string): string[] => foldCompoundsToCanonical(normalizeTitleText(text).split(" ").filter(Boolean));
+
+/** Whether a reviewed alternative reads as a whole title word (the database's boolean query uses the same reading). */
+export function jobTitleTermRequiresWordEnd(alternative: string): boolean {
+  return endsAtWordEnd(canonicalTokensOf(alternative));
+}
 
 const COMPOUND_BY_JOINED: ReadonlyMap<string, readonly [string, string]> = new Map(COMPOUND_PAIRS.map(([a, b, joined]) => [joined, [a, b] as const]));
 /** Accented forms a stored title may use for a typed plain letter ("developpeur" finds "Développeur"). */
@@ -291,8 +314,9 @@ function findTermPosition(canonicalTitle: string, rawAlternative: string): numbe
   const target = altTokens.join(" ");
   // A term starts where a title word starts: "engineer" finds "engineering" and "test" finds "testing", and
   // never letters inside another word ("test" in "latest", "dev" in "codev"). A term of one or two characters
-  // ("sr", "pm", "ai", "ml", "hr", "ba", "qa", "ux", "ui", "ii"), a number and a multi-word alternative also end
-  // where a word ends. jobTitleTermPattern gives the database the same reading.
+  // ("sr", "pm", "ai", "ml", "hr", "ba", "qa", "ux", "ui", "ii"), a number, a multi-word alternative and a
+  // synonym stem ("dev", "design") also end where a word ends: "dev" is not "Development", "design" is not
+  // "Designated". jobTitleTermPattern gives the database the same reading.
   return ` ${canonicalTitle} `.indexOf(endsAtWordEnd(altTokens) ? ` ${target} ` : ` ${target}`);
 }
 
@@ -311,6 +335,28 @@ function phraseIndex(text: string, phrase: string, wholeEnd: boolean): number {
     if (!isWordCharacter(before) && (!wholeEnd || !isWordCharacter(after))) return at;
   }
   return -1;
+}
+
+/**
+ * Phrases where the query's stem word is written as its longer reviewed synonym: "dev" → "developer" and
+ * "devops", "design" → "designer" (so "product design" reads "Product Designer"). Read at the same phrase tier,
+ * with the longer synonym's usual word-start matching.
+ */
+function phraseAliasVariants(typedWords: readonly string[]): string[] {
+  const stem = typedWords[typedWords.length - 1];
+  if (!stem || !isSynonymStem(stem)) return [];
+  const aliases = new Set<string>();
+  const addAlias = (candidate: string) => {
+    const normalized = normalizeTitleText(candidate);
+    if (normalized !== stem && normalized.startsWith(stem) && !normalized.includes(" ")) aliases.add(normalized);
+  };
+  for (const variant of expandCompoundVariants(stem)) addAlias(variant);
+  for (const group of SYNONYM_EQUIVALENCES) {
+    if (!group.includes(stem)) continue;
+    for (const synonym of group) addAlias(synonym);
+  }
+  const prefixWords = typedWords.slice(0, -1);
+  return Array.from(aliases, alias => [...prefixWords, alias].join(" "));
 }
 
 /**
@@ -337,10 +383,17 @@ export function rankJobTitleWithSynonyms(
   if (titleCompact === rawCompact) return 0;
   // The phrase counts where it starts a word, never inside one: "pm" is not in "Development".
   const typedWords = normalizeTitleText(rawQuery).split(" ").filter(Boolean);
-  const shortEnd = typedWords.length > 0 && isShortTerm(typedWords[typedWords.length - 1]!);
-  const phraseAt = phraseIndex(titleCompact, rawCompact, shortEnd);
+  const phraseEndsAtWordEnd = typedWords.length > 0 && endsAtWordEnd([typedWords[typedWords.length - 1]!]);
+  const phraseAt = phraseIndex(titleCompact, rawCompact, phraseEndsAtWordEnd);
   if (phraseAt === 0) return 1;
   if (phraseAt > 0) return 2;
+  // A stem word's longer reviewed synonym reads as the same phrase ("dev" → "Developer" / "DevOps",
+  // "product design" → "Product Designer"), while "dev" no longer matches "Development" or "Device".
+  for (const variant of phraseAliasVariants(typedWords)) {
+    const aliasAt = phraseIndex(titleCompact, variant, false);
+    if (aliasAt === 0) return 1;
+    if (aliasAt > 0) return 2;
+  }
 
   const normQueryWords = foldCompoundsToCanonical(normalizeTitleText(rawQuery).split(" ").filter(Boolean));
   const normTitleWords = foldCompoundsToCanonical(normalizeTitleText(title).split(" ").filter(Boolean));
@@ -384,10 +437,10 @@ export function rankJobTitleWithSynonyms(
   }
 
   // A place is read the same way: "us" is the US, never Austin or Brussels; "ba" is not the Bay Area.
-  if (locations.some(loc => phraseIndex(loc.trim().toLowerCase().replace(/\s+/g, " "), rawCompact, shortEnd) >= 0)) {
+  if (locations.some(loc => phraseIndex(loc.trim().toLowerCase().replace(/\s+/g, " "), rawCompact, phraseEndsAtWordEnd) >= 0)) {
     return 5;
   }
-  if (canonicalQuery && locations.some(loc => ` ${normalizeTitleText(loc)} `.includes(shortEnd ? ` ${canonicalQuery} ` : ` ${canonicalQuery}`))) {
+  if (canonicalQuery && locations.some(loc => ` ${normalizeTitleText(loc)} `.includes(phraseEndsAtWordEnd ? ` ${canonicalQuery} ` : ` ${canonicalQuery}`))) {
     return 5;
   }
 
