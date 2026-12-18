@@ -405,4 +405,4 @@ candidate-facing job-board apply (it is the candidate's own application, not the
 
 ## Status
 
-- ATS-EMPLOYER-ashby: in progress — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — branch agent/queue/ats-employer-ashby
+- ATS-EMPLOYER-ashby: built — f34cfef93 — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — branch agent/queue/ats-employer-ashby — [PR #3256](https://github.com/ayodhyamohanthy/skipwaitmanus/pull/3256) draft ahead of ATS-EMPLOYER-contracts (PR #3190 still open): `server/atsAshby.ts` + 18 fixture tests (Basic auth allowlist, referralForm.info field paths, user.list exact verified-email match, referral.create attribution/closed errors, referral.list reconciliation and referralCreate webhook parsing); `pnpm check`, `pnpm build`, token/migration/deploy-trigger audits, scope-check and the focused suite pass; required CI, dependency landing and live proof pending; no live call, credential or switch change.
