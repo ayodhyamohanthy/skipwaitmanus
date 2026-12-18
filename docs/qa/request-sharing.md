@@ -66,3 +66,14 @@ LIVE_QA_TRIGGER=workflow_dispatch node scripts/live-qa-request-sharing.mjs
 7. Cleanup steps back the accepted request and withdraws it; the run confirms the request is withdrawn.
 
 No external post, real employee contact or real-money QA. The dark probe stays in place while sharing is off.
+
+### Enabled live journey result
+
+Manual `live-qa.yml` mode `request-sharing` [run 50257568032](https://github.com/ayodhyamohanthy/skipwaitmanus/actions/runs/50257568032) completed **success** on release API `6f858f80` / web `14c09a99` (contains `f48dc54d` and the script fixes `cb3643b8`, `f8fecb5d`, `0285c9d2`):
+
+- `demo-sign-in` ok; `request-created` ok (request 190); `owner-preview` ok (HTTP 200); `owner-create` ok (HTTP 201 created).
+- `sandbox-anonymous-hidden` ok (HTTP 404, D-393 sandbox isolation); `public-landing` ok (HTTP 200, only company/role with `private, no-store`, `Referrer-Policy: no-referrer`, `X-Robots-Tag: noindex, nofollow, noarchive`, no token).
+- `referrer-resolve` ok (HTTP 200 `review`); `referrer-claim` ok (HTTP 200); `referrer-accept` ok (HTTP 200).
+- `owner-revoke` ok (HTTP 200); `revoked-link-closed` ok (landing HTTP 404; resolve `not_available`); `cleanup` ok (request 190 withdrawn).
+
+The 24 h scoped Sentry watch follows the flip as monitoring (D-497).

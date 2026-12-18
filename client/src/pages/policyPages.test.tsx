@@ -206,7 +206,8 @@ describe("legal and support disclosures (pre-launch P0 gate)", () => {
     expect(document.querySelector('[data-skipwait-screen="support"]')).toBeTruthy();
     const email = screen.getByRole("link", { name: /Email support@skipwait.me/ });
     expect(email.getAttribute("href")).toMatch(/^mailto:support@skipwait\.me\?subject=/);
-    expect(screen.getByRole("link", { name: /Re-check payment/ }).getAttribute("href")).toBe("/premium");
+    // HELP-plan-carryover-truth: the link is named after the page it opens (/premium's heading).
+    expect(screen.getAllByRole("link", { name: /Get more referral requests/ }).every(link => link.getAttribute("href") === "/premium")).toBe(true);
     expect(screen.getByRole("link", { name: /Open My requests/ }).getAttribute("href")).toBe("/requests");
     expect(screen.getAllByRole("link", { name: /Open Settings|Privacy controls/ }).every(link => link.getAttribute("href") === "/settings")).toBe(true);
     expect(screen.queryByText("Draft · pending legal review")).toBeNull();
