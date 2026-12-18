@@ -337,7 +337,8 @@ jobs:
     name: e2e journeys
     # OPS-ci-runner-pin: Playwright's --with-deps install fails on ubuntu-26.04 (ubuntu-latest's next image).
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    # 846 tests take ~12 min plus ~3 min setup on a slower runner; 15 min cancelled the suite at test 843/846.
+    timeout-minutes: 20
     services:
       mysql:
         image: mysql:8.0

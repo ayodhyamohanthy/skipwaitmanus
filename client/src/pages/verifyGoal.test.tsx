@@ -44,6 +44,7 @@ function stubApi(routes: { send?: Reply[]; check?: Reply[]; enroll?: Reply[]; pr
   vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     const path = String(url);
     if (path === "/api/companies") return asResponse(next(routes.directory ?? [ok(DIRECTORY)]));
+    if (path === "/api/referrer-search/aggregate") return asResponse(ok({ aggregate: { state: "count", count: 4 } }));
     calls.push({ path, body: JSON.parse(String(init?.body ?? "{}")) });
     if (path === "/api/work-email/otp/send") return asResponse(next(routes.send));
     if (path === "/api/work-email/otp/verify") return asResponse(next(routes.check));
@@ -426,6 +427,16 @@ describe("Goal /verify", () => {
     await screen.findByText("You're verified at Wipro.");
     await screen.findByRole("link", { name: /Set up referring/ });
     assertGoalPage(company.container, GOAL_PAGE);
+  });
+
+  it("mounts the candidate-search entry with the company count after verification", async () => {
+    stubApi({ send: [ok({ sent: true })], check: [ok({ verified: true, receipt: "receipt-search" })], enroll: [ok({ verified: true, workEmailDomain: "wipro.com" })], preferences: [ok({ preferences: { preferAreas: ["Design"] } })] });
+    await reachCodeStep();
+    enterCode("123456");
+    fireEvent.click(screen.getByRole("button", { name: /Verify/ }));
+    const entry = await screen.findByTestId("find-candidates-entry");
+    await waitFor(() => expect(entry.textContent).toContain("4 people want to work at your company"));
+    expect(screen.getByRole("link", { name: "Find candidates" }).getAttribute("href")).toBe("/referrer/find-candidates");
   });
 
   it("opens no seeker AuthKit path from any goal verify file", () => {

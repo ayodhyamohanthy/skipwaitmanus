@@ -63,6 +63,8 @@ describe("Plans on live data", () => {
     const fetchMock = stub(null);
     render(<Plans />);
     expect(screen.getByRole("heading", { name: "Choose how much help you need." })).toBeTruthy();
+    // D-332/D-580: the legacy /plans body is Goal-styled, with no kit layout classes left.
+    expect(document.querySelector(".plan-card, .plan-grid, .brand-button, .page-heading")).toBeNull();
     expect(screen.getByRole("heading", { name: "Free", level: 2 })).toBeTruthy();
     expect(screen.getAllByRole("heading", { level: 2 }).map(heading => heading.textContent)).not.toEqual(expect.arrayContaining(["Pro", "Max"]));
     // Signed out: the price of a credit, never a balance or a welcome offer that is not live yet.
@@ -151,7 +153,7 @@ describe("Plans on live data", () => {
     const fetchMock = stub(start, url => url.includes("/subscription-cancel") ? ok({ currentTermEnd: "2026-11-06T00:00:00.000Z" }) : undefined);
     render(<Plans />);
     const card = (await screen.findByRole("heading", { name: "Start", level: 2 })).closest("article") as HTMLElement;
-    expect(card.className).toContain("featured");
+    expect(card.getAttribute("data-featured")).toBe("true");
     expect(within(card).getByText("Your plan")).toBeTruthy();
     expect(within(card).getByText("Your plan is active")).toBeTruthy();
     expect(within(card).getByText("Ends 6 Nov 2026 — your allowance stays until then.")).toBeTruthy();
@@ -160,7 +162,7 @@ describe("Plans on live data", () => {
     expect(within(card).getByText("10 credits every month")).toBeTruthy();
     expect(within(card).getByText("Unused plan credits carry over 1 month")).toBeTruthy();
     // Review round 2: the summary carries no term or currency, so the card names no price.
-    expect(card.querySelector(".plan-price")).toBeNull();
+    expect(card.querySelector("[data-plan-price]")).toBeNull();
     expect(within(card).queryByText("for 30 days")).toBeNull();
     expect(screen.getByRole("link", { name: "Manage plan" }).getAttribute("href")).toBe("/billing");
     expect(screen.queryByRole("button", { name: /Upgrade to/ })).toBeNull();

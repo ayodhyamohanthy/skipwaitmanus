@@ -21,7 +21,9 @@ const LIST_FALLBACK = "We could not load your verified employers.";
 const SEND_FALLBACK = "We could not send the verification code.";
 const VERIFY_FALLBACK = "We could not verify that code.";
 const REMOVE_FALLBACK = "We could not remove that employer.";
-const verificationReplySchema = z.strictObject({ verificationId: z.string().min(1).max(128) });
+// The server also returns sent, emailDomain and expiresAt; read the required id and ignore additive fields
+// so a newer server reply never voids a successful send (VOUCH-evidence composed proof).
+const verificationReplySchema = z.object({ verificationId: z.string().min(1).max(128) });
 const firstIssue = (result: { success: false; error: { issues: Array<{ message: string }> } }): string => result.error.issues[0]?.message ?? "Check that field and try again.";
 
 async function authHeaders(getToken: TokenSource): Promise<Record<string, string>> {

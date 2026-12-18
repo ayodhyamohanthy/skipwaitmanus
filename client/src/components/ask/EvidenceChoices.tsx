@@ -12,7 +12,9 @@ import {
   vouchPastEmployerSchema,
 } from "@shared/vouchEvidence";
 
-const employerOptionSchema = z.strictObject({
+// The list route also returns createdAt; read the displayed fields and ignore additive fields so a
+// newer server reply never voids the employer list (VOUCH-evidence composed proof).
+const employerOptionSchema = z.object({
   id: z.number().int().positive(),
   ...vouchPastEmployerSchema.shape,
 });

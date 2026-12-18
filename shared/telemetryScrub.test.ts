@@ -104,6 +104,7 @@ describe("telemetry scrub completeness (FND-4)", () => {
     ["server/requestShareRoutes.ts", SERVER_ROUTE, 2],
     ["server/givingCardRoutes.ts", SERVER_ROUTE, 2],
     ["server/wallReferrerLinkRoutes.ts", SERVER_ROUTE, 1],
+    ["server/verifiedHistoryRoutes.ts", SERVER_ROUTE, 1],
     ["client/src/App.tsx", CLIENT_ROUTE, 4],
   ];
 
