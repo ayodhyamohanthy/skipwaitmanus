@@ -25861,6 +25861,27 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-583 CEO review (issue #1930): live GET /api/companies/stripe/jobs returns facets.locations with \"in the US\": 12 and \"in the US, Canada\": 2 because parseGreenhouseLocation removes the mode word but only strips a leading from/the, leaving in the US and joining in the US, Canada. Fix parseGreenhouseLocation so Remote in the US/Canada yields whole places (US, Canada) and keeps every current fixture unchanged; red-first tests in server/jobSources/greenhouse.test.ts; PR #2052 is not a landable carrier (D-166; conflicting, typecheck red, branch ccr-*) so reuse its greenhouse diff only and do not land it; live readback of Stripe facets before issue closes (D-547, Refs #1930 never a closing keyword). No schema, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/REFER-review-phone-decision.md",
+      "syncedTo": "D-585",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "REFER-review-phone-decision",
+      "title": "Claimed review on a phone: put the vouch choice and approve/decline decision within the first screen (D-414, D-585)",
+      "lane": "refer-review-phone-decision",
+      "branch": "agent/queue/refer-review-phone-decision",
+      "owns": [
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "design/goal-ui/captures/refer-review-phone/**",
+        "docs/plans/REFER-review-phone-decision.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-585 CEO review (referrer journey, sign-in/review/accept): after D-048-K-kit-claimed-review (ed92ea1b2) the claimed review at /referrer?request=:id on a 390x844 phone is 1,914 CSS px tall with Approve referral at y=1716.6-1760.6 (2.03 viewport heights down) and Decline respectfully at 1772.6, while 1280x900 keeps approve inside the first screen (788-828 of 900). Put the unchanged decision block (cost line, optional note, VouchChoice, GoalButton primary Approve referral and outline Decline respectfully) in a GoalNextStep block directly under the page title on phones, evidence card below; keep the two-column desktop layout; keep every export, prop, copy line, route, API call and the D-019(e) locked-file gate unchanged. Red-first claimedReview.test.tsx checks; 1280/390/320 captures and first-screen measurement in design/goal-ui/captures/refer-review-phone/; PR body with Gauge 8/8, Agent 4/4 and Human; live signed-in check after deploy. Shares ClaimedReview.tsx with open REFER-handoff PR #3267."
     }
   ]
 }
