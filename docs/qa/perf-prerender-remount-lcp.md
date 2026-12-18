@@ -28,8 +28,8 @@ The packet (registered by `QUALITY-public-10-evidence`) measured live web releas
 
 ## Change
 
-- `client/index.html`: the early reveal for a prerendered non-landing page now waits for the four Instrument Sans weights (400/500/600/700, sample `Abc 123 skipwait.me`, the same load `landingEarlyRevealScript` and `main.tsx` use) before revealing, with the landing's 1.8 s failsafe. A failed font load or a browser without `document.fonts.load` reveals at once. The first paint therefore uses the final font metrics, and the rebuilt paragraph is no larger than the first paint.
-- `scripts/prerenderOutput.test.ts`: red-first JSDOM boot tests pin the font wait (all four weights), the reveal after the promises settle, the reveal on rejection, the 1.8 s failsafe, and the immediate reveal without `document.fonts`.
+- `client/index.html`: the early reveal for a prerendered non-landing page now waits for the four Instrument Sans weights (400/500/600/700, sample `Abc 123 skipwait.me`, the same load `landingEarlyRevealScript` and `main.tsx` use) before revealing, with the landing's 1.8 s failsafe. A failed font load or a browser without `document.fonts.load` reveals at once. The head's 2.5 s boot failsafe skips its reveal while that early font wait owns the reveal (`window.__swSnapshotEarly`), so a blocking stylesheet or slow font cannot paint fallback text first; the early script's own 1.8 s cap still guarantees the page shows. The first paint therefore uses the final font metrics, and the rebuilt paragraph is no larger than the first paint.
+- `scripts/prerenderOutput.test.ts`: red-first JSDOM boot tests pin the font wait (all four weights), the reveal after the promises settle, the reveal on rejection, the 1.8 s failsafe, the immediate reveal without `document.fonts`, and that the 2.5 s boot failsafe does not preempt the font wait (fails without the `__swSnapshotEarly` guard).
 - No change to page markup, copy, headings, links, JSON-LD, routes, API, money, login, price, legal text, CSS or the JS bundle. Pre-fix and fixed builds have the **same Vite manifest** (`5995495f90251bab1404c851a327d2e408dd753cc3ad84332a2fb94c201d2e06`): only the inline boot script inside the emitted HTML differs.
 
 ## Paired slow-4G A/B
@@ -58,7 +58,9 @@ Mean LCP in ms (individual runs in parentheses), every B sample GREEN:
 
 ## Tests
 
-Red-first on the pre-fix `client/index.html`: the two font-wait tests failed (no font load, page revealed before fonts); with the fix all 4 new JSDOM boot tests pass and `scripts/prerenderOutput.test.ts` is 31/31 (then 32/32 after merging `origin/main`). Existing `client/src/components/goal/firstVisitBoot.test.ts`, `client/src/bootLandingEarlyReveal.test.ts` and `client/src/bootSnapshotReveal.test.ts` keep their contracts (JSDOM has no `document.fonts`, so those reveal at once).
+Red-first on the pre-fix `client/index.html`: the two font-wait tests failed (no font load, page revealed before fonts); without the `__swSnapshotEarly` guard the 2.5 s boot-failsafe test failed too. With both changes all 5 new JSDOM boot tests pass and `scripts/prerenderOutput.test.ts` is 33/33 after merging `origin/main`. Existing `client/src/components/goal/firstVisitBoot.test.ts`, `client/src/bootLandingEarlyReveal.test.ts` and `client/src/bootSnapshotReveal.test.ts` keep their contracts (JSDOM has no `document.fonts`, so those reveal at once; empty-root pages still use the 2.5 s failsafe).
+
+A re-smoke of the guarded build at 390 and 1280 on `/how-to-ask-for-a-referral`, `/cancellations`, `/contact` and `/pt-br/como-escolher-plataforma-de-indicacoes` kept a single LCP entry per B sample (1712–1848 ms). Live font timing measured at 390/1280 ended the three used weights at 2.30–2.63 s and the unused 700 weight at 3.93–4.07 s; the guard keeps the 2.5 s timer from painting fallback text while that wait finishes, and the 1.8 s cap bounds a hanging font.
 
 ## Still unverified here
 

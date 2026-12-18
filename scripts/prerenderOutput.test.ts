@@ -541,7 +541,7 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
   type BootWindow = Window & { __swSnapshotEarly?: boolean };
   type FontLoader = { load: (font: string, text?: string) => Promise<unknown> };
 
-  function boot(fonts?: FontLoader) {
+  function boot(fonts?: FontLoader, nowMs?: number) {
     const html = TEMPLATE
       .replace(/<script type="module"[\s\S]*?<\/script>/g, "")
       .replace('<link rel="canonical" href="https://skipwait.me/" />', `<link rel="canonical" href="https://skipwait.me${ROUTE}" />`)
@@ -552,6 +552,7 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
       pretendToBeVisual: true,
       beforeParse(window: Window) {
         if (fonts) Object.defineProperty(window.document, "fonts", { configurable: true, value: fonts });
+        if (nowMs !== undefined) window.performance.now = () => nowMs;
       },
     });
   }
@@ -594,6 +595,17 @@ describe("prerendered public pages reveal with the brand font ready (PERF-preren
   it("reveals the prerendered page at once when the browser cannot load fonts", async () => {
     const dom = boot();
     await settle();
+    expect(hidden(dom.window)).toBe(false);
+    dom.window.close();
+  });
+
+  it("does not let the 2.5 s boot failsafe reveal before the brand font wait finishes", async () => {
+    // A blocking stylesheet delays the boot script to 2 s navigation time: the head timer would fire
+    // 0.5 s later with the fallback font while the body font wait (1.8 s cap) is still pending.
+    const dom = boot({ load: () => new Promise(() => {}) }, 2000);
+    await settle(700);
+    expect(hidden(dom.window)).toBe(true);
+    await settle(1300);
     expect(hidden(dom.window)).toBe(false);
     dom.window.close();
   });
