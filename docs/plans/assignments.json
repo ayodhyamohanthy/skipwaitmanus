@@ -21023,8 +21023,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-497",
-      "status": "todo",
+      "syncedTo": "D-582",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "RSEARCH-referrer-ui",
       "title": "Referrer candidate search: Find candidates with job-fact filters, anonymous cards and Send interest (D-460)",
@@ -21039,7 +21039,7 @@
         "client/src/pages/goal/referrer/findCandidates.test.tsx",
         "docs/plans/REFERRER-search.md"
       ],
-      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it."
+      "note": "Captures at 390, 320 and 1280; no identity until the seeker accepts. Shows the company's matching opted-in seeker count (3 or more, counts only) on referrer home and in the verify flow, the supply hook (D-460 (4)). D-497 (Dec 9): not parked (D-475 (4) reopened D-461 (4)); no gate or date holds it. Mount on referrer home and verify done plus 390/1280 captures completed in RSEARCH-release (e2e/referrer-search-release.e2e.ts, design/goal-ui/captures/rsearch-release/PROOF.md)."
     },
     {
       "id": "RSEARCH-privacy-draft",
@@ -21312,7 +21312,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/REFERRER-search.md",
-      "syncedTo": "D-526",
+      "syncedTo": "D-582",
       "status": "todo",
       "epic": "ROADMAP",
       "id": "RSEARCH-release",
