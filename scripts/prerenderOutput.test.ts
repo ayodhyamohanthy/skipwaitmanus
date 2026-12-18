@@ -8,6 +8,9 @@ import { ROUTE_SHELL_MODULES } from "./routePreload";
 import { breadcrumbsFor, ENTRY_ROUTES, PUBLIC_ROUTES } from "../shared/publicRoutes";
 import { HI_TWINS } from "../shared/hreflang";
 import { GUIDES } from "../client/src/content/guides";
+import { HI_GUIDES } from "../client/src/content/guidesHi";
+import { ES_GUIDES } from "../client/src/content/guidesEs";
+import { PT_BR_GUIDES } from "../client/src/content/guidesPtBr";
 import { HOME_FAQ } from "../client/src/pages/goal/home/LandingFaq";
 import { GLOBAL_LANDING, GOAL_LANDING_H1 } from "../shared/landingContent";
 import { EMPLOYER_RULES_POINTS } from "../shared/employerRulesCopy";
@@ -477,6 +480,43 @@ describe("the guides are pages, not link stubs", () => {
       for (const href of hrefs) expect(html, `${guide.route} has no anchor for ${href}`).toContain(`<a href="${href}"`);
       expect(html, `${guide.route} still prints a bare path`).not.toMatch(/>[^<]*\s\/[a-z0-9-]+\s[^<]*</);
       expect(html, `${guide.route} FAQ JSON-LD carries markdown`).not.toMatch(/\]\(\/[a-z0-9-]+/);
+    }
+  });
+
+  it("prerenders one localized next-step block with one black commit on every guide (GUIDES-next-step)", () => {
+    const cases = [
+      ...GUIDES.map(guide => ({ guide, locale: "en" as const })),
+      ...HI_GUIDES.map(guide => ({ guide, locale: "hi" as const })),
+      ...ES_GUIDES.map(guide => ({ guide, locale: "es" as const })),
+      ...PT_BR_GUIDES.map(guide => ({ guide, locale: "pt-BR" as const })),
+    ];
+    const steps = {
+      en: {
+        seeker: { heading: "Your next step", cta: "Find your company", href: "/explore" },
+        referrer: { heading: "Your next step", cta: "Open the referrer door", href: "/refer" },
+      },
+      hi: { heading: "आपका अगला कदम", cta: "अपनी कंपनी खोजें", href: "/explore" },
+      es: { heading: "Tu siguiente paso", cta: "Busca tu empresa", href: "/explore" },
+      "pt-BR": { heading: "Seu próximo passo", cta: "Encontre sua empresa", href: "/explore" },
+    } as const;
+    for (const { guide, locale } of cases) {
+      const html = readFileSync(path.join(dist, fileFor(guide.route)), "utf8");
+      const dom = new JSDOM(html);
+      const document = dom.window.document;
+      const blocks = document.querySelectorAll('section[aria-labelledby="goal-next-step-heading"]');
+      expect(blocks.length, `${guide.route}: one next-step block in plain HTML`).toBe(1);
+      const block = blocks[0];
+      const primaries = document.querySelectorAll("[data-g-primary]");
+      expect(primaries.length, `${guide.route}: one black commit in plain HTML`).toBe(1);
+      expect(block.contains(primaries[0]), `${guide.route}: commit inside next-step block`).toBe(true);
+      const expected = locale === "en"
+        ? (guide.callout ? steps.en.referrer : steps.en.seeker)
+        : steps[locale];
+      expect(block.querySelector("h2")?.textContent, `${guide.route}: localized heading`).toBe(expected.heading);
+      const link = block.querySelector("a");
+      expect(link?.getAttribute("href"), `${guide.route}: next-step href`).toBe(expected.href);
+      expect(link?.textContent, `${guide.route}: next-step CTA`).toBe(expected.cta);
+      expect(block.textContent, `${guide.route}: no invented count`).not.toMatch(/\d/);
     }
   });
 
