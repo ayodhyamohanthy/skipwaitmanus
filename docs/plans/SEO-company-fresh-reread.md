@@ -86,4 +86,4 @@ land #2915; reuse its work on the new row branch.
 
 ## Status
 
-- SEO-company-fresh-reread: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — row registered by D-581; issue #2912 open; fix, tests and live readback pending.
+- SEO-company-fresh-reread: done — 6262b64a9 — DeepSeek V4.1 Flash · 2f58 — 2026-12-18 — branch agent/queue/seo-company-fresh-reread — `readDirectory` re-reads one stale board for every supported provider via the guarded `catalog.readFresh(source)` (stale_source on null/throw; Ashby and unsupported paths unchanged); red-first 4 failing in `server/companySeoSources.test.ts`, focused 43/43 (`companySeoSources`, `companySeoService`), full local vitest 23,810 passed/59 skipped with 7 unrelated flakes (3 known macOS temp-path scripts + 4 server route files pass 144/144 alone), `pnpm check`/token audit/migration lint/deploy triggers/`pnpm build`/scope-check (4 owned paths) green; exact-head CI, landing and live readback follow.
