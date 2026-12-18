@@ -2,6 +2,8 @@ import { describe, expect, it, vi } from "vitest";
 import { fetchContainerWithStoppedRecovery } from "../src/containerRecovery";
 
 const stopped = "Error proxying request to container: The container is not running, consider calling start()";
+// @cloudflare/containers answers this when the connection drops because the container just restarted (BUG-3184).
+const disconnected = "Container suddenly disconnected, try again";
 
 describe("Cloudflare stopped container recovery", () => {
   it("starts once and replays a safe request once for the exact stopped diagnostic", async () => {
@@ -62,6 +64,62 @@ describe("Cloudflare stopped container recovery", () => {
     expect(response).toBe(original);
     expect(start).not.toHaveBeenCalled();
     expect(fetch).toHaveBeenCalledTimes(1);
+  });
+
+  it("replays a safe request once when the container connection dropped (BUG-3184)", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(disconnected, { status: 500 }))
+      .mockResolvedValueOnce(new Response('{"result":{}}', { status: 200 }));
+    const start = vi.fn();
+    const request = new Request("https://skipwait.me/api/trpc/auth.me");
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('{"result":{}}');
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(fetch.mock.calls[1][0]).toBe(request);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it("starts the container when the replay after a dropped connection finds it stopped", async () => {
+    const fetch = vi.fn()
+      .mockResolvedValueOnce(new Response(disconnected, { status: 500 }))
+      .mockResolvedValueOnce(new Response(stopped, { status: 500 }))
+      .mockResolvedValueOnce(new Response("ready", { status: 200 }));
+    const start = vi.fn().mockResolvedValue(undefined);
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, new Request("https://skipwait.me/api/trpc/auth.me"));
+
+    expect(response.status).toBe(200);
+    expect(start).toHaveBeenCalledTimes(1);
+    expect(fetch).toHaveBeenCalledTimes(3);
+  });
+
+  it("replays a dropped connection only once", async () => {
+    const fetch = vi.fn().mockImplementation(async () => new Response(disconnected, { status: 500 }));
+    const start = vi.fn();
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, new Request("https://skipwait.me/api/trpc/auth.me"));
+
+    expect(response.status).toBe(500);
+    expect(await response.text()).toBe(disconnected);
+    expect(fetch).toHaveBeenCalledTimes(2);
+    expect(start).not.toHaveBeenCalled();
+  });
+
+  it.each(["POST", "PATCH", "PUT", "DELETE"])("never replays %s after a dropped connection: the origin may have applied it", async (method) => {
+    const original = new Response(disconnected, { status: 500 });
+    const fetch = vi.fn().mockResolvedValue(original);
+    const start = vi.fn();
+    const request = new Request("https://skipwait.me/api/company-referrals", { method, body: "payload" });
+
+    const response = await fetchContainerWithStoppedRecovery({ fetch, start }, request);
+
+    expect(response).toBe(original);
+    expect(fetch).toHaveBeenCalledTimes(1);
+    expect(start).not.toHaveBeenCalled();
+    expect(request.bodyUsed).toBe(false);
   });
 
   it("does not retry a successful response", async () => {
