@@ -255,8 +255,10 @@ export function publicSnapshots(): PublicSnapshot[] {
       // h1 ("Get help.") and answers, with its support button and policy links.
       // Its first answer is the page's largest paint, so the snapshot carries it too
       // (shared text, no drift) and the page does not record a later LCP on mount.
+      // HELP-plan-carryover-truth: every other answer follows in a closed <details>, as
+      // the page's accordion shows it, so an agent reads them all without JavaScript.
       route: "/help",
-      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><h2>${escapeHtml(HELP_ANSWERS[0].question)}</h2><p>${escapeHtml(HELP_ANSWERS[0].answer)}</p><p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
+      markup: `<main data-skipwait-snapshot="help"><h1>Get help.</h1><p>Find the answer, or contact support. Search the answers about referral requests, work-email verification, plans, payments and privacy.</p><h2>${escapeHtml(HELP_ANSWERS[0].question)}</h2><p>${escapeHtml(HELP_ANSWERS[0].answer)}</p>${HELP_ANSWERS.slice(1).map(({ question, answer }) => `<details><summary>${escapeHtml(question)}</summary><p>${escapeHtml(answer)}</p></details>`).join("")}<p>Still stuck after the answers? <a href="/support">Contact support</a>.</p><p><a href="/guidelines">Community guidelines</a> · <a href="/terms">Terms of service</a> · <a href="/privacy">Privacy policy</a> · <a href="/safety">Safety</a></p></main>`,
     },
     {
       // The goal /guidelines page renders through GoalPolicyPage, whose h1 is
