@@ -63,6 +63,16 @@
           window.__swEmployerBilling = { at: Date.now(),
             account: fetch("/api/employer/account", { credentials: "include" }),
             spend: fetch("/api/employer/spend-history", { credentials: "include" }) };
+        } else if (location.pathname === "/requests" && localStorage.getItem("sw-signed-in") === "1") {
+          // PERF-requests-usable / BUG-2665: /requests' next step and its LCP (the Skippy paragraph) waited for the
+          // route shell, the app, auth.me, then /api/company-referrals/mine and its open referrals, and only then
+          // /api/skippie/access, one round trip after another. Starting those three reads here overlaps them with
+          // the shell and app download. The server enforces the session; the page takes each answer once
+          // (fetchMyRequests, fetchOpenReferralInbox, fetchSkippyAvailable) and otherwise asks again.
+          window.__swRequests = { at: Date.now(),
+            mine: fetch("/api/company-referrals/mine", { credentials: "include" }),
+            interests: fetch("/api/open-referrals/seeker/interests", { credentials: "include" }),
+            skippy: fetch("/api/skippie/access", { credentials: "include" }) };
         }
       } catch (e) {}
     </script>
