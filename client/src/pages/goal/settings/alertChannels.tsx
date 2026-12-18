@@ -5,22 +5,20 @@
 // never redraws a saved webhook URL, phone number or code.
 import { useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  ALERTS_CHANNELS_ENABLED, WHATSAPP_ALERTS_ENABLED,
+  isValidSlackAlertWebhookUrl, isValidTeamsAlertWebhookUrl, normalizeWhatsAppPhone,
+  type AlertChannel, type AlertChannelDestination,
+} from "@shared/alertChannels";
 import { GoalButton, GoalErrorState } from "@/components/goal";
 import {
   ALERT_CHANNELS_CONNECT_ERROR, ALERT_CHANNELS_DISCONNECT_ERROR,
   ALERT_CHANNELS_WHATSAPP_START_ERROR, ALERT_CHANNELS_WHATSAPP_VERIFY_ERROR,
   connectAlertChannel, disconnectAlertChannel, fetchAlertChannel, settingsKeys,
   startWhatsAppAlertChannel, verifyWhatsAppAlertChannel,
-  type AlertChannelDestination, type AlertChannelKind, type AlertChannelLookup, type TokenSource,
+  type AlertChannelLookup, type TokenSource,
 } from "@/components/settings/settingsApi";
 import { DoneNote, InlineError, Section } from "./settingsParts";
-
-// Mirrors shared/alertChannels.ts switches and validators until the
-// ALERTS-channels-contracts dependency lands on main (D-315, D-571). At
-// adaptation, import these names from "@shared/alertChannels" so the release
-// rows flip the same constants the UI reads.
-export const ALERTS_CHANNELS_ENABLED = false;
-export const WHATSAPP_ALERTS_ENABLED = false;
 
 export type AlertChannelFlags = { channels: boolean; whatsapp: boolean };
 
@@ -29,52 +27,8 @@ const TEAMS_ERROR = "Use a Microsoft Teams webhook URL from webhook.office.com o
 const PHONE_ERROR = "Enter a phone number in international format, like +14155550123.";
 const CODE_ERROR = "Enter the 6 digits from your WhatsApp message.";
 const OFFLINE_REASON = "Reconnect to change your alert channel.";
-const MAX_SLACK_WEBHOOK_URL_LENGTH = 512;
-const MAX_TEAMS_WEBHOOK_URL_LENGTH = 2048;
 
-function isValidSlackAlertWebhookUrl(value: string): boolean {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_SLACK_WEBHOOK_URL_LENGTH) return false;
-  if (/[\u0000-\u001F\u007F\s]/.test(value)) return false;
-  let parsed: URL;
-  try { parsed = new URL(value); } catch { return false; }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.search || parsed.hash || parsed.port) return false;
-  const host = parsed.hostname.toLowerCase();
-  return host === "hooks.slack.com" || host === "hooks.slack.com.";
-}
-
-function isValidTeamsAlertWebhookUrl(value: string): boolean {
-  if (typeof value !== "string" || value.length === 0 || value.length > MAX_TEAMS_WEBHOOK_URL_LENGTH) return false;
-  if (/[\u0000-\u001F\u007F\s]/.test(value)) return false;
-  let parsed: URL;
-  try { parsed = new URL(value); } catch { return false; }
-  if (parsed.protocol !== "https:" || parsed.username || parsed.password || parsed.hash || parsed.port) return false;
-  const host = parsed.hostname.toLowerCase();
-  if (/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.webhook\.office\.com$/.test(host)) {
-    return parsed.search === "" && /^\/webhookb2\/[^/]+(?:\/.*)?$/.test(parsed.pathname);
-  }
-  if (/^prod-\d+\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.logic\.azure\.com$/.test(host)) {
-    return parsed.search.length > 1 && /^\/workflows\/[^/]+\/triggers\/manual\/paths\/invoke$/.test(parsed.pathname);
-  }
-  return false;
-}
-
-function normalizeWhatsAppPhone(value: string): string | null {
-  if (typeof value !== "string" || value.length > 64) return null;
-  const trimmed = value.trim();
-  if (trimmed.length === 0) return null;
-  let digits = "";
-  for (let index = 0; index < trimmed.length; index += 1) {
-    const character = trimmed[index];
-    if (character >= "0" && character <= "9") { digits += character; continue; }
-    if (character === "+") { if (index !== 0) return null; continue; }
-    if (character === " " || character === "-" || character === "(" || character === ")" || character === ".") continue;
-    return null;
-  }
-  if (digits.length < 8 || digits.length > 15 || digits[0] === "0") return null;
-  return `+${digits}`;
-}
-
-const CHANNEL_LABELS: Record<AlertChannelKind, string> = { slack: "Slack", teams: "Microsoft Teams", whatsapp: "WhatsApp" };
+const CHANNEL_LABELS: Record<AlertChannel, string> = { slack: "Slack", teams: "Microsoft Teams", whatsapp: "WhatsApp" };
 type ConnectChoice = "slack" | "teams" | "whatsapp";
 type FieldCopy = { label: string; hint: string; placeholder: string; inputMode: "url" | "tel"; button: string; error: string; empty: string };
 

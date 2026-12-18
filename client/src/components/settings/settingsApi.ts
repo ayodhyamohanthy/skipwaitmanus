@@ -13,6 +13,10 @@
 // The server owns validation; the client parses what comes back so a malformed
 // payload reads as an error instead of a wrong state.
 import { z } from "zod";
+import {
+  ALERT_CHANNELS_PATH, alertChannelMutationResponseSchema, alertChannelStatusResponseSchema,
+  type AlertChannelDestination,
+} from "@shared/alertChannels";
 import { REFERRER_ACCESS_PATH, isVerifiedReferrer, referrerAccessResponseSchema } from "@shared/referrerAccess";
 import { readApiJson } from "@/lib/apiResponse";
 
@@ -51,18 +55,6 @@ const erasureSchema = z.object({ request: z.object({ alreadyRequested: z.boolean
 const slackStatusSchema = z.object({ connected: z.boolean().optional(), active: z.boolean().optional() });
 export type SlackStatus = { connected: boolean; active: boolean };
 
-const alertChannelsPath = "/api/alert-channels";
-const alertChannelKindSchema = z.enum(["slack", "teams", "whatsapp"]);
-const alertChannelDestinationStatusSchema = z.enum(["active", "pending_verification"]);
-const alertChannelDestinationSchema = z.strictObject({
-  channel: alertChannelKindSchema,
-  status: alertChannelDestinationStatusSchema,
-  hint: z.string().min(1).max(120),
-});
-export type AlertChannelKind = z.infer<typeof alertChannelKindSchema>;
-export type AlertChannelDestination = z.infer<typeof alertChannelDestinationSchema>;
-const alertChannelLookupSchema = z.strictObject({ destination: alertChannelDestinationSchema.nullable() });
-const alertChannelMutationSchema = z.strictObject({ destination: alertChannelDestinationSchema });
 /** A 404 is the server's own switch being off; a 401 means the person is signed out. */
 export type AlertChannelLookup =
   | { state: "unavailable" }
@@ -167,30 +159,30 @@ export async function disconnectSlack(getToken: TokenSource): Promise<void> {
 export const isSlackWebhookUrl = (value: string) => /^https:\/\/hooks\.slack(-trusted)?\.com\/.*$/i.test(value);
 
 export async function fetchAlertChannel(getToken: TokenSource): Promise<AlertChannelLookup> {
-  const response = await call(alertChannelsPath, getToken);
+  const response = await call(ALERT_CHANNELS_PATH, getToken);
   if (response.status === 404) return { state: "unavailable" };
   if (response.status === 401) return { state: "signed_out" };
-  const reply = await readReply(response, alertChannelLookupSchema, ALERT_CHANNELS_STATUS_ERROR);
+  const reply = await readReply(response, alertChannelStatusResponseSchema, ALERT_CHANNELS_STATUS_ERROR);
   return { state: "ready", destination: reply.destination };
 }
 
 export async function connectAlertChannel(channel: "slack" | "teams", webhookUrl: string, getToken: TokenSource): Promise<AlertChannelDestination> {
-  const reply = await readReply(await call(`${alertChannelsPath}/${channel}`, getToken, "PUT", { webhookUrl }), alertChannelMutationSchema, ALERT_CHANNELS_CONNECT_ERROR);
+  const reply = await readReply(await call(`${ALERT_CHANNELS_PATH}/${channel}`, getToken, "PUT", { webhookUrl }), alertChannelMutationResponseSchema, ALERT_CHANNELS_CONNECT_ERROR);
   return reply.destination;
 }
 
 export async function startWhatsAppAlertChannel(phone: string, getToken: TokenSource): Promise<AlertChannelDestination> {
-  const reply = await readReply(await call(`${alertChannelsPath}/whatsapp/start`, getToken, "POST", { phone }), alertChannelMutationSchema, ALERT_CHANNELS_WHATSAPP_START_ERROR);
+  const reply = await readReply(await call(`${ALERT_CHANNELS_PATH}/whatsapp/start`, getToken, "POST", { phone }), alertChannelMutationResponseSchema, ALERT_CHANNELS_WHATSAPP_START_ERROR);
   return reply.destination;
 }
 
 export async function verifyWhatsAppAlertChannel(code: string, getToken: TokenSource): Promise<AlertChannelDestination> {
-  const reply = await readReply(await call(`${alertChannelsPath}/whatsapp/verify`, getToken, "POST", { code }), alertChannelMutationSchema, ALERT_CHANNELS_WHATSAPP_VERIFY_ERROR);
+  const reply = await readReply(await call(`${ALERT_CHANNELS_PATH}/whatsapp/verify`, getToken, "POST", { code }), alertChannelMutationResponseSchema, ALERT_CHANNELS_WHATSAPP_VERIFY_ERROR);
   return reply.destination;
 }
 
 export async function disconnectAlertChannel(getToken: TokenSource): Promise<void> {
-  const response = await call(alertChannelsPath, getToken, "DELETE");
+  const response = await call(ALERT_CHANNELS_PATH, getToken, "DELETE");
   if (response.ok) return;
   const payload = await readApiJson<Record<string, unknown>>(response, ALERT_CHANNELS_DISCONNECT_ERROR);
   throw new Error(typeof payload.error === "string" && payload.error ? payload.error : ALERT_CHANNELS_DISCONNECT_ERROR);
