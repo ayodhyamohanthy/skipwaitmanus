@@ -1434,7 +1434,7 @@
       "lane": "jobs-sources-open-lists",
       "branch": "agent/queue/jobs-sources-open-lists",
       "status": "todo",
-      "syncedTo": "D-609",
+      "syncedTo": "D-614",
       "dependsOn": [
         "JOBS-index-seed-boards-5"
       ],
@@ -1446,8 +1446,8 @@
       ],
       "note": "Packet docs/plans/JOBS-engine.md §3.15 (D-609). Lands after JOBS-index-seed-boards-5 (shared file).",
       "epic": "JOBS-engine",
-      "priority": "P1",
-      "priorityBy": "D-609"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "JOBS-sources-new-providers",
@@ -1458,7 +1458,7 @@
       "lane": "jobs-sources-new-providers",
       "branch": "agent/queue/jobs-sources-new-providers",
       "status": "todo",
-      "syncedTo": "D-609",
+      "syncedTo": "D-614",
       "dependsOn": [
         "JOBS-sources-fallback"
       ],
@@ -1469,8 +1469,8 @@
       ],
       "note": "Packet docs/plans/JOBS-engine.md §3.16 (D-609). Lands after JOBS-sources-fallback (shared files).",
       "epic": "JOBS-engine",
-      "priority": "P1",
-      "priorityBy": "D-609"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "JOBS-sources-official-feeds",
@@ -1481,7 +1481,7 @@
       "lane": "jobs-sources-official-feeds",
       "branch": "agent/queue/jobs-sources-official-feeds",
       "status": "todo",
-      "syncedTo": "D-609",
+      "syncedTo": "D-614",
       "dependsOn": [
         "JOBS-sources-new-providers"
       ],
@@ -1491,8 +1491,8 @@
       ],
       "note": "Packet docs/plans/JOBS-engine.md §3.17 (D-609). USAJOBS needs the owner's free key.",
       "epic": "JOBS-engine",
-      "priority": "P2",
-      "priorityBy": "D-609"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "JOBS-company-registries",
@@ -1503,7 +1503,7 @@
       "lane": "jobs-company-registries",
       "branch": "agent/queue/jobs-company-registries",
       "status": "todo",
-      "syncedTo": "D-609",
+      "syncedTo": "D-614",
       "dependsOn": [],
       "owns": [
         "server/companyRegistries.ts",
@@ -1512,8 +1512,8 @@
       ],
       "note": "Packet docs/plans/JOBS-engine.md §3.18 (D-609). Companies House needs the owner's free key. The Companies House key is saved on the cloud environment (host api.company-information.service.gov.uk), tested Dec 18.",
       "epic": "JOBS-engine",
-      "priority": "P2",
-      "priorityBy": "D-609"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "JOBS-freshness-watchdog",
@@ -1536,6 +1536,31 @@
       "epic": "JOBS-engine",
       "priority": "P0",
       "priorityBy": "D-611"
+    },
+    {
+      "id": "JOBS-sync-busy-first",
+      "title": "P0: the catalog refresh reads the boards that post most first and runs every 15 minutes",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-sync-busy-first",
+      "branch": "agent/queue/jobs-sync-busy-first",
+      "status": "todo",
+      "syncedTo": "D-614",
+      "dependsOn": [],
+      "owns": [
+        "server/jobSources/catalogSyncStore.ts",
+        "server/jobSources/catalogSyncStore.test.ts",
+        "server/jobSources/sync.ts",
+        "server/jobSources/sync.test.ts",
+        "server/scheduledJobRegistry.ts",
+        "wrangler.jsonc",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.22 (D-614). Check Containers usage against the included allowance before the 15-minute cadence (D-031).",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "JOBS-newest-first",
@@ -3253,7 +3278,9 @@
         "server/db.ts",
         "server/inboxEnrichment.ts"
       ],
-      "note": "Packet §2.10. Owner live test Dec 9: 89 withdrawn listed as waiting; 118 stale alerts open empty pages."
+      "note": "Packet §2.10. Owner live test Dec 9: 89 withdrawn listed as waiting; 118 stale alerts open empty pages.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -3306,7 +3333,9 @@
         "shared/planFamily.ts",
         "shared/moneyCopy.ts"
       ],
-      "note": "Packet §2.13. No price changes (D-219)."
+      "note": "Packet §2.13. No price changes (D-219).",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -3331,7 +3360,9 @@
         "server/db.sandboxIsolation.test.ts",
         "client/src/pages/goal/referrer-home/"
       ],
-      "note": "Packet §2.15. D-393."
+      "note": "Packet §2.15. D-393.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -3402,7 +3433,9 @@
         "scripts/seed-test-accounts.ts",
         "scripts/reset-demo-accounts.ts"
       ],
-      "note": "Packet §2.16. Sandbox only."
+      "note": "Packet §2.16. Sandbox only.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -3496,7 +3529,9 @@
         "wrangler.jsonc",
         "src/worker.ts"
       ],
-      "note": "Packet §2.6. The sweep only logs a dry run today."
+      "note": "Packet §2.6. The sweep only logs a dry run today.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -3549,7 +3584,9 @@
         "client/src/pages/goal/settings/NotificationsSection.tsx",
         "client/src/pages/goal/requests/"
       ],
-      "note": "Packet §2.11."
+      "note": "Packet §2.11.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -4150,7 +4187,9 @@
         "client/src/components/bonus/",
         "server/referralBonusRoutes.ts"
       ],
-      "note": "Packet §2d (1). Never a SkipWait payout (D-055)."
+      "note": "Packet §2d (1). Never a SkipWait payout (D-055).",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -5240,7 +5279,9 @@
         "docs/plans/assignments.json",
         "AGENTS.md"
       ],
-      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt."
+      "note": "D-475 (6)(c). Flips AGENT_PAYMENT_GRANTS_ENABLED = true after Chargebee TEST-site sandbox proof (zero real-money QA), updates llms.txt truthfully (D-153) and watches Sentry 24 h. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-544 (Dec 17): parked at owner — activation turns on real-money agent spend/checkout (D-434 (3); D-538 (3) keeps it off) and needs the Chargebee TEST-site sandbox proof/provider action (PAYMENTS_TEST_RUNBOOK; D-065). Release condition: AGENT-release is live; the owner authorizes enabling real-money agent grants and the TEST-site proof path; then return to todo to flip AGENT_PAYMENT_GRANTS_ENABLED, capture 1280/390 and update llms.txt.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "FEEDBACK-contracts",
@@ -8806,7 +8847,9 @@
         "design/goal-ui/captures/reasons-coach-release/"
       ],
       "note": "Packet section 8 retained v1 release only: shared flag and assertions, scoped docs/evidence, no runtime redesign. All five children and migration acceptance first; dated official sole-provider/funding/data terms and account-wide zero-cash hard stop, scoped switch word if absent, sandbox real clicks and canonical API/web exact readiness, seven lights/main CI green, D-430 audience journeys/1280/390/under-two-minute goals/no dead ends or relevant bugs, 24h Sentry. D-428 builds before any paid prerequisite but never authorizes agent spend. Rollback false preserves liabilities/receipts and normal help/Send. Registration is not activation. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. Parked at owner 2026-12-17 (DeepSeek V4.1 Flash · 1f72): all five children are done and 0138 is applied in production, but REASONS_COACH_ENABLED stays false and the packet's owner gates are unrecorded: dated official sole-provider funding/data terms with pinned rate/token liability and an account-wide zero-cash hard stop (D-264), the five coach-only keys and funded pool in private config, and the scoped switch word. Release condition: the owner confirms those terms and the switch authority; then the row returns to todo for the funded-provider sandbox/real-click proof, D-430 journeys, 1280/390 captures, the flip and live verification.",
-      "epic": "ROADMAP"
+      "epic": "ROADMAP",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "AUTH-email-link-code",
@@ -9104,7 +9147,9 @@
         "docs/plans/SEEKER-wait-expectation.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-596 CEO review (18 Dec): PR #2746 from the old branch was docs-only yet made the picker count this release row done while COMPANY_RESPONSE_TIME_ENABLED=false; re-carriered for D-373 (6) to agent/queue/seeker-wait-expectation-release-20261218 (status todo). Run the packet §9 composed real-MySQL e2e, both privacy floors and canonical alias handling, 1280/390/320 signed-in journeys and captures, exact required CI/seven lights and live readback, then flip only COMPANY_RESPONSE_TIME_ENABLED=true (false rollback) and record the 24 h watch; no sparse figures or per-referrer signals."
+      "note": "Retained release, not planning-only done. Shared switch off until child/real-MySQL/query-plan proof, audience journeys and 1280/390/320 captures; exact CI, canonical/seven-light acceptance and 24h watch. No sparse figures or per-referrer signals. D-497 (Dec 9): no date or waiting period gates this row. Flip when its own proof passes; the 24 h Sentry watch follows the flip as monitoring and keeps nothing open. D-596 CEO review (18 Dec): PR #2746 from the old branch was docs-only yet made the picker count this release row done while COMPANY_RESPONSE_TIME_ENABLED=false; re-carriered for D-373 (6) to agent/queue/seeker-wait-expectation-release-20261218 (status todo). Run the packet §9 composed real-MySQL e2e, both privacy floors and canonical alias handling, 1280/390/320 signed-in journeys and captures, exact required CI/seven lights and live readback, then flip only COMPANY_RESPONSE_TIME_ENABLED=true (false rollback) and record the 24 h watch; no sparse figures or per-referrer signals.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "I18N-hindi",
@@ -19552,8 +19597,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.5. One settlement service for authenticated webhook, return and reconcile. Bind real site/customer/intent/item/quantity/paid invoice/term/amount/currency; subscription active or browser return is insufficient. Duplicate/reordered/refund-before-paid/partial component/transaction rollback tests; no group event falls into legacy crediting or an unrelated account. Existing non-group obligations remain. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): PR #1633 merged zero files and server/groupPlanPayments.ts/groupPlanPaymentStore.ts are absent, so the row keeps todo on absent fresh carrier agent/queue/group-payments-complete with the same ID, order, lane, tier, owns and dependency.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-claim",
@@ -19652,8 +19697,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.7. Existing transactional sender/canonical origin, durable activation obligation only after payment, per-person/day cap and preferences, leases/backoff/five-attempt review and separate provider acceptance from inbox delivery. Crash/response-loss and duplicate payment tests with fake recipients/provider only. No marketing, real email, passwords or claim tokens in logs. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation. D-522 (Dec 16): depends on GROUP-payments and new migration-first GROUP-email-day-claim; claim links use the existing mintClaimToken/hashedClaimToken contract (a locator, never login authority) and D-060 transactional email without marketing preference; no new preference store.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-recovery",
@@ -19686,8 +19731,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.7. Bounded recovery through the same settlement/grant services, allocation-owned unspent revocation, spent/partial/unknown review, no negative wallet or later-purchase seizure. Refund-before-paid/claim, delayed renewal/cancellation, restart and alert-ack tests. Review is admin-only with audit. New-creation switches off never disable existing money/outbox recovery. No new refund promise or automated real-money refund. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-delegation",
@@ -19769,8 +19814,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.9. Sole service/job mount owner: real identity/storage/provider/sender adapters under /api/group-plans; no placeholder wiring. Full Express auth/owner/privacy/off-before-read tests, same-origin mutation gates, recovery while sales off, one registered bounded job per obligation. Update living map. Preserve non-group webhook and scheduled job contracts. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-buyer-ui",
@@ -19797,8 +19842,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.10. Existing Goal design, reference research, real API, one next step/black commit, full loading/empty/error/offline/stale-price/pending/partial/email-review states and actual 1280/390 captures. Feature off hides entry. Preview all invalid/duplicate recipients before checkout; show exact cost/renewal/payment components and recover original group/add one. No live-looking sample data or account-existence leak. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-candidate-ui",
@@ -19825,8 +19870,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.10. Existing sign-in, private paid claim and separate consent/expiry/revoke; candidate selects own resume and exact final note/job/cost for every send. Existing Goal design/research and real routes; both viewport captures and loading/empty/refusal/pending/error/offline controls. No new auth method, automatic consent, buyer resume access or hidden price change. Preserve buyer App routes on merge. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-qa",
@@ -19851,8 +19896,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "Packet section 6.11. Real stack and QA MySQL, fictional buyer/two candidates/referrer, mock email/provider TEST or mocks only. Initial/add-one, partial payment, claim/grant, included/free/purchased spend, privacy, approve/decline/revoke, duplicate/refund/cancel/restart evidence at exact SHA with 1280/390 pixels. No production SQL, actual recipients, real payment or captcha workaround. Keep flags shipped off; fixture checks alone are not provider acceptance. D-475 (owner, Dec 5): reopened to todo behind GROUP_PLAN_ENABLED = false; GROUP-release stays at owner for sales activation.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "GROUP-release",
@@ -19884,8 +19929,8 @@
         "docs/plans/GROUP-plan-split.md"
       ],
       "note": "D-542 (owner, Dec 17: \"release group plan\"): activation authority given. Flip GROUP_PLAN_ENABLED as soon as GROUP-qa passes on the exact commit (D-497); before the flip, show the owner the exact Group sales and consent wording for a one-line yes (D-434 (3)). Packet section 6.11 otherwise unchanged: child acceptance and TEST/provider proof first, then protected config release, canonical exact web/API/readiness and 1280/390 proof; the live hosted-page handshake stops before paying. Rollback stops creation/send and retains paid/refund/email recovery.",
-      "priority": "P1",
-      "priorityBy": "D-542"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "XINGCHI-turn-guard",
@@ -20649,8 +20694,8 @@
         "docs/plans/assignments.json"
       ],
       "note": "Parent section 4, release packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
-      "priority": "P1",
-      "priorityBy": "D-553"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "D-057-referrer-continuity.employment-release",
@@ -20682,8 +20727,8 @@
         "docs/plans/assignments.json"
       ],
       "note": "Owner answered D-433 (Dec 1): unfinished old-company work returns to colleagues via existing D-038 transitions at no new charge, old-company grants/threads/posts/unsent dispatch end, Referred history stays, one notice each. Release proves exactly that after its dependencies; switch off until then.",
-      "priority": "P1",
-      "priorityBy": "D-553"
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "ALERTS-contracts",
@@ -23675,7 +23720,9 @@
         "server/bandedCheckoutProvider.test.ts",
         "server/chargebeeBillingApi.test.ts"
       ],
-      "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses."
+      "note": "Registered 2026-12-11 under D-200 (2): the 2026-12-09 live payment failure has no open row. Razorpay refuses payments originating on skipwait.chargebee.com (risk-notification mail 2026-12-09 21:39 UTC); the app returned Chargebee's hosted_page.url unchanged, so the browser landed on the provider origin instead of the custom domain billing.skipwait.me accepted 2026-10-21. The helper rewrites only Chargebee hosts and keeps path/query. Acceptance: a live checkout opens on billing.skipwait.me and the Razorpay request names the origin checkout actually uses.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "id": "QA-banded-handshake-host",
@@ -25176,7 +25223,9 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Harvest v3 adapter per the design: OAuth Bearer token, minimal scopes (candidates:create, applications:create, referrers:list, users:list, user_emails:list, jobs:list, sources:list; referrers:create only if employer agreement allows outside referrers), exact verified-work-email match to a single referrer/user, POST /v3/candidates or /v3/applications with referrer_id and source_id, closed errors for 401/403/404/409/422/429/5xx, stored-id retry and reconciliation. Fixture tests only; no live call, external referrer by name or spending."
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Harvest v3 adapter per the design: OAuth Bearer token, minimal scopes (candidates:create, applications:create, referrers:list, users:list, user_emails:list, jobs:list, sources:list; referrers:create only if employer agreement allows outside referrers), exact verified-work-email match to a single referrer/user, POST /v3/candidates or /v3/applications with referrer_id and source_id, closed errors for 401/403/404/409/422/429/5xx, stored-id retry and reconciliation. Fixture tests only; no live call, external referrer by name or spending.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -25225,7 +25274,9 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Orchestration service and session-gated routes: employer representative connect/reconnect/disconnect with scopes and consent; seeker consent capture and withdrawal; referrer send of an accepted request; pre-flight company/domain/job/employee/member checks; truthful receipt states and closed errors; per-connection serialization and idempotency; cross-company and cross-user denial tests; mount only in server/_core/index.ts. No money, credit, reward or legal change."
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Orchestration service and session-gated routes: employer representative connect/reconnect/disconnect with scopes and consent; seeker consent capture and withdrawal; referrer send of an accepted request; pre-flight company/domain/job/employee/member checks; truthful receipt states and closed errors; per-connection serialization and idempotency; cross-company and cross-user denial tests; mount only in server/_core/index.ts. No money, credit, reward or legal change.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -25253,7 +25304,9 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change."
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Goal-UI referrer send card with exact fields preview and consent, seeker allow/decline and status, employer connection states; honest sent-to-ATS vs reported-not-ATS-confirmed labels (D-179, D-323); loading, empty, error, offline and retry; self-report fallback always available; 1280/390 captures; no goal primitive or copy-rule change.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
@@ -25276,7 +25329,9 @@
         "docs/plans/ATS-employer-submit.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change."
+      "note": "Build row split from ATS-employer-submit (D-179, D-553). Flips ATS_EMPLOYER_SUBMIT_ENABLED = true only after an employer-consented sandbox proof on Greenhouse and Ashby, 1280/390 captures, exact-head required CI and the live readback; false is the one-line rollback; 24 h Sentry watch follows as monitoring only (D-497). Employer agreements and any spend stay with the owner (D-434 (3)); no money, credit, reward, login or legal change.",
+      "priority": "P0",
+      "priorityBy": "D-614"
     },
     {
       "row": "ROADMAP",
