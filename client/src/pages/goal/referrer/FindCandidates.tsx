@@ -3,7 +3,6 @@
 // photo, email, current employer or resume is shown; searching is never shown to seekers; the word
 // is "interest", never "offer". Renders nothing while REFERRER_SEARCH_ENABLED is off.
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
-import type { z } from "zod";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalButton, GoalEmptyState, GoalErrorState, GoalField, GoalNextStep, GoalSkeletonRows, GoalTextInput, useOnlineStatus } from "@/components/goal";
@@ -15,8 +14,8 @@ import {
   REFERRER_SEARCH_ENABLED, REFERRER_SEARCH_LIMITS, referrerSearchAggregateSchema, referrerSearchResultsSchema,
   referrerSearchSenderInterestSchema, type ReferrerSearchCard, type ReferrerSearchFilters,
 } from "@shared/referrerSearch";
-
-type ReferrerSearchAggregate = z.infer<typeof referrerSearchAggregateSchema>;
+import { fetchReferrerSearchAggregate, type ReferrerSearchAggregate, type TokenSource } from "@/components/offers/referrerSearchApi";
+import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 const GOAL_LINE = "Find people who want a referral at your company.";
 
@@ -159,12 +158,38 @@ function CardItem({ card, onSent }: { card: ReferrerSearchCard; onSent: () => vo
   );
 }
 
+export function FindCandidatesEntry({ getToken, className = "", available = true }: { getToken: TokenSource; className?: string; available?: boolean }) {
+  if (!REFERRER_SEARCH_ENABLED || available !== true) return null;
+  return <SignedInFindCandidatesEntry getToken={getToken} className={className} />;
+}
+
+function SignedInFindCandidatesEntry({ getToken, className }: { getToken: TokenSource; className: string }) {
+  const fetchToken = usePersistFn(getToken);
+  const [aggregate, setAggregate] = useState<ReferrerSearchAggregate | null>(null);
+  useEffect(() => {
+    let active = true;
+    void fetchReferrerSearchAggregate(fetchToken).then(result => { if (active) setAggregate(result); }).catch(() => { /* the link still works when the supplementary count is unavailable */ });
+    return () => { active = false; };
+  }, [fetchToken]);
+  const count = aggregateLine(aggregate);
+  return (
+    <section aria-labelledby="find-candidates-entry-heading" data-testid="find-candidates-entry" className={`rounded-g-tile border border-g-hairline p-4 ${className}`.trim()}>
+      <h2 id="find-candidates-entry-heading" className="text-g-heading text-g-ink">{GOAL_LINE}</h2>
+      <p className="mt-2 text-g-meta text-g-ink-2">
+        {count ?? "Opted-in people chose to be found by verified employees at their company. Search by job facts and send interest for a role you can refer for."}
+      </p>
+      <GoalButton className="mt-3" variant="outline" asChild><Link href="/referrer/find-candidates">Find candidates</Link></GoalButton>
+    </section>
+  );
+}
+
 export function FindCandidates() {
   if (!REFERRER_SEARCH_ENABLED) return null;
   return <SignedInFindCandidates />;
 }
 
 function SignedInFindCandidates() {
+  useGoalPageTitle("findCandidates");
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const fetchToken = usePersistFn(getToken);
   const online = useOnlineStatus();

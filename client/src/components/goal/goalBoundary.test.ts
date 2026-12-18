@@ -24,6 +24,12 @@ MOVED_SURFACES.add("components/requests/RequestStates.tsx");
 MOVED_SURFACES.add("pages/TrustPrivacy.tsx");
 // D-332: retained checkout recovery uses Goal primitives under D-048-K-kit-plans-legacy.
 MOVED_SURFACES.add("components/plans/PendingCheckoutReturn.tsx");
+// D-332/D-580: the retired legacy /plans body and its parts use Goal primitives under D-048-K-kit-plans-legacy.
+MOVED_SURFACES.add("pages/Plans.tsx");
+MOVED_SURFACES.add("components/plans/PlanCards.tsx");
+MOVED_SURFACES.add("components/plans/PlansCredits.tsx");
+MOVED_SURFACES.add("components/plans/PlansKitSections.tsx");
+MOVED_SURFACES.add("components/plans/PlansReference.tsx");
 MOVED_SURFACES.add("components/SeekerSignIn.tsx");
 MOVED_SURFACES.add("components/seeker-sign-in/PasswordForm.tsx");
 MOVED_SURFACES.add("components/seeker-sign-in/CheckEmailStep.tsx");
@@ -114,6 +120,9 @@ MOVED_SURFACES.add("pages/RequestShare.tsx");
 // goal-native, mounted only by the moved conversations and ExploreCompany while REFERRAL_OUTCOMES_ENABLED is off.
 MOVED_SURFACES.add("components/outcomes/OutcomePanel.tsx");
 MOVED_SURFACES.add("components/outcomes/CompanyOutcomesLine.tsx");
+// FIRSTVISIT-pricing-consistency (D-219, D-370 (6)): the per-request ledger history, new and goal-native
+// (GoalNum and goal tokens only), mounted only by the goal /billing page.
+MOVED_SURFACES.add("components/plans/BillingHistory.tsx");
 // FIRSTVISIT-packet-contact (§2.8, D-019(e)): seeker contact details, new and goal-native, mounted only by the
 // moved Ask page and AskDrawer; behind REFERRAL_PACKET_ENABLED (off).
 MOVED_SURFACES.add("components/ask/AskContactFields.tsx");
@@ -138,6 +147,9 @@ MOVED_SURFACES.add("components/giving-card/GivingCardShareLine.tsx");
 // REFER-portal-kit (D-556): the accepted packet's copy-all block and honest email line, new and goal-native,
 // mounted only by the referral packet in the moved referrer conversation.
 MOVED_SURFACES.add("components/referrer-review/PortalKit.tsx");
+// REFER-handoff (D-556, D-577): the one-line hand-off panel, new and goal-native (goal tokens only),
+// mounted only by the claimed review card while REFER_HANDOFF_ENABLED is on.
+MOVED_SURFACES.add("components/referrer-review/Handoff.tsx");
 // PITCH-card (D-556): the seeker's referral-ready pitch card editor and its fields, new and goal-native,
 // mounted only by the moved Ask page and AskDrawer beside the pitch builder.
 MOVED_SURFACES.add("components/pitch-card/PitchCardPanel.tsx");
@@ -203,12 +215,10 @@ describe("goal boundary", () => {
     expect(offenders).toEqual([]);
   });
 
-  it("index.css carries the phase-2 marker once, after the previous last rule", () => {
+  it("index.css carries the phase-2 marker once and no removed kit stylesheet import", () => {
     const css = readFileSync(join(CLIENT_SRC, "index.css"), "utf8");
     const marker = "D-048 phase 2 · goal-UI tokens";
     expect(css.split(marker).length - 1).toBe(1);
-    const lastRule = ".app-footer a{max-width:none;white-space:nowrap;}";
-    expect(css.indexOf(lastRule)).toBeGreaterThan(-1);
-    expect(css.indexOf(marker)).toBeGreaterThan(css.indexOf(lastRule));
+    expect(css).not.toMatch(/@import\s+"\.\/styles\/kit\.css"/);
   });
 });

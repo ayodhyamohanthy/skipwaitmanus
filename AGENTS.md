@@ -63,9 +63,9 @@ The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the
 
 The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
 
-## The link-first front door (D-508, owner, Dec 10 2026)
+## The homepage job field (D-508, D-617, owner, Dec 19 2026)
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+Use one field for a title or company (`/explore?q=`) or a direct job link (`/ask?jobUrl=`). The button follows the input. D-617 retires the two tabs and search warning. The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 
@@ -689,6 +689,10 @@ Under D-332, the three existing company-claim seeker-auth components now use Goa
 
 Released Dec 18 2026 (D-497): `OPEN_TO_REFERRALS_ENABLED = true` in `shared/openToReferrals.ts`; setting it `false` is the one-line rollback. The pilot allowlist is retired: `OPEN_REFERRAL_PILOT_COMPANIES` stays empty and every consumer treats an empty list as every listed company. Seekers opt in from Settings or after a request, preview the ceiling card, and can revoke at once; verified referrers see only anonymous cards at their own company (k = 3) and send one role-tied interest for an open role (5 per ISO week); the seeker decides under **Interested in you**, and Accept creates the normal referral request at the normal price. The hourly `open-referrals-sweep` job closes interests after 14 days and sends at most one D-060 interest email per person per UTC day. Proof: `design/goal-ui/captures/open-to-referrals/PROOF.md`, `e2e/open-referrals-release.e2e.ts`, `e2e/open-referrals-sweep.e2e.ts`.
 
+## Referrer candidate search (D-460, D-475, D-526; released by RSEARCH-release)
+
+Released Dec 18 2026 (D-497): `REFERRER_SEARCH_ENABLED = true` in `shared/referrerSearch.ts`; setting it `false` is the one-line rollback (the D-526 Privacy sentence stays on `/privacy` if rolled back). A seeker opts in from Settings → Privacy ("Let verified employees find me"), previews the approved snapshot, excludes companies and is always hidden from their own employers; interests arrive under their Settings list with the normal quote and accept through the existing request creator. A verified referrer at a listed company finds opted-in people from `/referrer/find-candidates` (also linked from referrer home and the verify done state) using job-fact filters: anonymous cards only (no name, photo, email, current employer or resume), k = 3 aggregate counts, own-employer exclusion, 5 interests per UTC day, one live interest per pair, 7-day expiry and 90-day quiet after a decline; the seeker sees only the company and role. The D-526 Privacy sentence is live in `TrustPrivacy.tsx` §05, pinned in `trustPrivacy.test.tsx`. Proof: `design/goal-ui/captures/rsearch-release/PROOF.md`, `e2e/referrer-search-release.e2e.ts`; packet `docs/plans/REFERRER-search.md`.
+
 ## Referrer evidence (D-572, released by VOUCH-evidence)
 
 `VOUCH_EVIDENCE_ENABLED = true` in `shared/vouchEvidence.ts`; setting it `false` is the one-line rollback (all evidence routes 404, the UI renders nothing, send refuses any `evidence` field with `400 evidence_unavailable`). A signed-in seeker verifies a past employer by 6-digit work-email code (max 5, corporate domain only; only `{companyName, emailDomain, verifiedAt}` is stored — the raw email is deleted with the code row) and can tick up to 3 for a request. Every verification note states exactly: "SkipWait confirmed control of an email address at this domain on this date. It does not confirm a job title, dates or current employment." The shared `VouchEvidence` section on the queue detail and claimed review card renders the send-time pinned work snapshot, snapshotted past-employer domains/dates and an opt-in AI summary written through the existing `modelRouter` under its durable caps, the 12 s deadline, 700 tokens and strict validation (`ready`/`pending`/`unavailable`/absent); it never shows the raw resume, work email or seeker name before acceptance (D-019(e)). Accepted conversations show **Suggest a 15-min call**, which only fills an editable message draft and never sends; no calendar/video service. Routes `GET/POST/DELETE /api/seeker/verified-employers...` and `GET /api/company-referrals/:requestId/evidence`; migration `0173_vouch_evidence.sql` (four tables); no new env key, provider, dependency, price, legal text, login or acceptance change. Proof: `design/goal-ui/captures/vouch-evidence/PROOF.md`.
@@ -731,6 +735,28 @@ Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the r
 logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled journey (share ->
 public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
 no delivery, charging, claim or notification path changes.
+
+## Seeker answer-time context (D-438, SEEKER-wait-backend; built behind the off switch)
+
+`COMPANY_RESPONSE_TIME_ENABLED = false` in `shared/companyResponseTime.ts`. While it is false,
+`GET /api/company-response-time` and `GET /api/admin/company-response-time` answer 404 before body
+parsing, identity or storage work, the client makes no optional read and renders nothing. The
+backend is in place for the release row: `server/companyResponseTimeSource.ts` reads one consistent
+read-only MySQL snapshot inside the 0166 reporting indexes, resolves directory domain aliases to one
+stable company, maps deciding accounts to canonical people and excludes sandbox, operator, admin and
+suspended accounts and operator companies through `isOutcomeCountsExcludedAccount` /
+`outcomeOperatorDomains` (D-582). `server/companyResponseTimeRoutes.ts` (mounted in
+`server/_core/index.ts`) serves the strict coarse company state (`insufficient`, or a shown median
+only once there are at least 3 answered requests and 3 distinct canonical deciding people in 90
+days) for a listed slug or a canonical-owner request id, plus the counts-only admin answered and
+visibility-matured cohorts; everyone else gets the same 404/401/403/400 outcomes, `private, no-store`
+on every reply, and sanitized 503s with closed Sentry codes for missing or failed sources. It reads
+only: no request lifecycle, wallet, provider, document or notification path is called. Proof:
+`server/companyResponseTimeSource.test.ts` and `server/companyResponseTimeRoutes.test.ts` (38 new
+tests), the unchanged pure builder suite (48), and `e2e/company-response-time.e2e.ts` on real MySQL
+(34 deterministic fictional requests, both privacy floors, canonical aliases, exact 90-day/72-hour/now
+boundaries, owner/admin isolation and zero lifecycle/money/notification delta). Rollback is the
+existing shared switch; the release row still owns the switch flip, signed-in journeys and captures.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 

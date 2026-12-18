@@ -145,6 +145,75 @@ describe("greenhouse location parser (fixtures from real board strings)", () => 
     });
   });
 
+  it.each([
+    ["Remote in the US", ["US"], "remote"],
+    ["Remote in Canada", ["Canada"], "remote"],
+    ["Remote in the US, Canada", ["US", "Canada"], "remote"],
+    ["San Francisco, New York, Seattle, Chicago, Atlanta, Remote in the US", ["San Francisco", "New York", "Seattle", "Chicago", "Atlanta", "US"], "remote"],
+    ["Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada", ["Seattle", "San Francisco", "New York", "Chicago", "Atlanta", "US", "Canada"], "remote"],
+    ["Hybrid in the US, Canada", ["US", "Canada"], "hybrid"],
+    ["Remote from the UK", ["UK"], "remote"],
+    ["Remote in the United Kingdom", ["United Kingdom"], "remote"],
+    ["Remote in the USA", ["USA"], "remote"],
+  ] as const)("drops the qualifier after a work-mode word: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("never leaves a qualifier or stray separator on a live remote label", () => {
+    const live = [
+      "Remote in the US",
+      "Remote in the US, Canada",
+      "Seattle, San Francisco, New York, Chicago, Atlanta, Remote in the US, Canada",
+      "Remote from the UK",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toMatch(/^(?:in|from|the)\s/i);
+        expect(label, raw).not.toMatch(/^[,;/–-]+|[,;/–-]+$/);
+      }
+    }
+  });
+
+  it.each([
+    ["San Francisco, CA | New York City, NY", ["San Francisco", "New York"], "onsite"],
+    ["San Francisco, CA | New York City, NY | Seattle, WA", ["San Francisco", "New York", "Seattle"], "onsite"],
+    ["Remote-Friendly (Travel Required), United States", ["United States"], "remote"],
+    ["Remote-Friendly, United States", ["United States"], "remote"],
+    ["Victoria, Australia | Remote-Friendly, Australia", ["Victoria", "Australia"], "remote"],
+    ["Remote-Friendly (Travel-Required) | San Francisco, CA", ["San Francisco"], "remote"],
+    ["Canada - (ON, AB, BC, NS Only)", ["Canada"], "onsite"],
+    ["United States |", ["United States"], "onsite"],
+    ["(United States | Canada)", ["United States", "Canada"], "onsite"],
+    ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)", ["UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)"], "onsite"],
+    ["UK: London Remote Worker", ["UK: London"], "remote"],
+  ] as const)("cleans live location fragments: %s", (raw, locations, workMode) => {
+    expect(parseGreenhouseLocation(raw)).toEqual({ locations: [...locations], workMode });
+  });
+
+  it("leaves no pipe, Friendly, broken bracket fragment or unbalanced parenthesis on live labels", () => {
+    const live = [
+      "San Francisco, CA | New York City, NY",
+      "San Francisco, CA | New York City, NY | Seattle, WA",
+      "Remote-Friendly (Travel Required), United States",
+      "Remote-Friendly, United States",
+      "Victoria, Australia | Remote-Friendly, Australia",
+      "Remote-Friendly (Travel-Required) | San Francisco, CA",
+      "Canada - (ON, AB, BC, NS Only)",
+      "United States |",
+      "(United States | Canada)",
+      "UK: Manchester (Landmark, St Peter's Square, 1 Oxford St)",
+      "UK: London Remote Worker",
+    ];
+    for (const raw of live) {
+      for (const label of parseGreenhouseLocation(raw).locations) {
+        expect(label, raw).not.toContain("|");
+        expect(label, raw).not.toContain("Friendly");
+        expect(label, raw).not.toMatch(/^(?:ON|AB|BC|NS)\b/i);
+        expect((label.match(/\(/g) ?? []).length, label).toBe((label.match(/\)/g) ?? []).length);
+      }
+    }
+  });
+
   it("aliases known names", () => {
     expect(parseGreenhouseLocation("Bangalore")).toEqual({ locations: ["Bengaluru"], workMode: "onsite" });
     expect(parseGreenhouseLocation("NYC")).toEqual({ locations: ["New York"], workMode: "onsite" });
@@ -301,5 +370,66 @@ describe("structured employment type (JOBS-search-scale, section 4.4)", () => {
     expect(parse()).not.toHaveProperty("employmentType");
     expect(parse([{ name: "Employment Type", value: "Other" }])).not.toHaveProperty("employmentType");
     expect(parse([{ name: "Salary", value: "$100,000" }])).not.toHaveProperty("salaryMin");
+  });
+});
+
+describe("array and object metadata values (issue #2912 follow-up)", () => {
+  const board = (metadata: unknown) => ({
+    jobs: [{
+      id: 42,
+      title: "Staff Engineer",
+      absolute_url: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      location: { name: "Remote in the US" },
+      content: "<p>Build things.</p>",
+      metadata,
+    }],
+  });
+
+  it("parses a board whose metadata values are arrays and objects", async () => {
+    const payload = board([
+      { name: "Employment Type", value: "Full-time" },
+      { name: "Currency", value: { unit: "USD", amount: 1000 } },
+      { name: "Currency Range", value: { unit: "USD", min_value: 1000, max_value: 2000 } },
+      { name: "Locations", value: ["Remote in the US", "Canada"] },
+      { name: "Tags", value: [{ name: "Engineering" }] },
+    ]);
+    const result = await fetchJobBoard(
+      { provider: "greenhouse", boardToken: "cloudflare" },
+      { fetchImpl: async () => new Response(JSON.stringify(payload), { status: 200 }) },
+    );
+    expect(result.ok).toBe(true);
+    if (!result.ok || result.notModified) throw new Error("expected a parsed board");
+    expect(result.jobs).toHaveLength(1);
+    expect(result.jobs[0]).toMatchObject({
+      externalId: "42",
+      title: "Staff Engineer",
+      applyUrl: "https://boards.greenhouse.io/cloudflare/jobs/42",
+      employmentType: "full_time",
+    });
+    expect(() => parseGreenhouseJobs(payload)).not.toThrow();
+  });
+
+  it("keeps scalar metadata parsing unchanged", () => {
+    const jobs = parseGreenhouseJobs(board([
+      { name: "Employment Type", value: "Intern" },
+      { name: "Salary", value: 120000 },
+      { name: "Note", value: null },
+    ]));
+    expect(jobs[0]).toMatchObject({ employmentType: "internship" });
+  });
+
+  it("still rejects a malformed required field as invalid_payload", async () => {
+    for (const bad of [
+      { jobs: [{ id: 1, absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+      { jobs: [{ id: 1, title: "Engineer", absolute_url: "not-a-url" }] },
+      { jobs: [{ title: "Engineer", absolute_url: "https://boards.greenhouse.io/acme/jobs/1" }] },
+    ]) {
+      const result = await fetchJobBoard(
+        { provider: "greenhouse", boardToken: "acme" },
+        { fetchImpl: async () => new Response(JSON.stringify(bad), { status: 200 }) },
+      );
+      expect(result.ok).toBe(false);
+      if (!result.ok) expect(result.reason).toBe("invalid_payload");
+    }
   });
 });

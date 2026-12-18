@@ -23,7 +23,7 @@ export default function About() {
     <PolicySection number="02" title="What we sell">
       <p>{CREDIT_PACKS_ON_SALE
         ? `Job seekers get ${FREE_ASKS_CHIP}; more use credits, which they can buy online as one-off credit packs that never expire. `
-        : "Job seekers get 3 free referrals a month; extra referrals are included with monthly plans (one-off credit packs are currently paused). "
+        : "Job seekers get 3 free referrals a month; extra referrals are included with monthly plans (one-off extra referral requests are currently paused). "
       }{REFERRER_MONEY_SENTENCE} Everything we sell is digital and is added to your account once the payment provider confirms the payment. See <Link href="/pricing" className="font-semibold text-black">Pricing</Link>.</p>
     </PolicySection>
     <PolicySection number="03" title="Who runs skipwait.me">
