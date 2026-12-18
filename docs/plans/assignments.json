@@ -16368,7 +16368,7 @@
       "tier": 2,
       "lane": "design-core",
       "branch": "agent/queue/d048-k-kit-layer",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-580",
       "dependsOn": [
         "D-048-K-home",
