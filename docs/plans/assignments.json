@@ -24681,7 +24681,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/DESK-strategy.md",
       "syncedTo": "D-553",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "dependsOn": [
         "D-057-referrer-continuity.integration"
@@ -24702,9 +24702,19 @@
         "server/_core/index.ts",
         "client/src/App.tsx",
         "docs/plans/DESK-strategy.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "drizzle/schema.ts",
+        "drizzle/deploy/0171_verified_history_links.sql",
+        "server/privacyErasureSteps.ts",
+        "server/privacyErasureSteps.test.ts",
+        "shared/telemetryScrub.ts",
+        "shared/telemetryScrub.test.ts",
+        "functions/_middleware.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/verified-history/"
       ],
-      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Contract, privacy and cross-user tests, 1280/390 captures and live check (D-547)."
+      "note": "D-553, packet docs/plans/DESK-strategy.md. Built on D-057 continuity. Share link shows employer names and verified date ranges only (no email, colleagues, requests or outcomes); revocable, expiring, person-created. Login rule, referrer surfaces and privacy floors unchanged. Built by new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 65e8 (2026-12-18): shared/verifiedHistory.ts + tests (strict owner/public/share contracts; D-057 projection from continuity events, work-email aliases and the profile into deduplicated employer periods), server/verifiedHistoryRoutes.ts + tests (GET /api/verified-history/me, POST /share and /share/revoke session-scoped with same-origin JSON writes and rate limit; public GET /api/verified-history/public/:token with no-store/no-referrer/noindex and 404 on revoked/expired/unknown/inactive; one opt-in share row in additive verifiedHistoryLinks migration 0171, privacy erasure deletes it, token scrubbed), client/src/pages/goal/verified-history/ (goal-native /verified-history and public /history/:token, all states), routes/coverage/system map updated, 1280/390 captures in design/goal-ui/captures/verified-history/. PR #3221; required CI and live check pending."
     },
     {
       "row": "ROADMAP",

@@ -85,6 +85,7 @@ import { registerWallCareersPicksRoutes } from "../wallCareersPicksRoutes";
 import { registerInsiderPrepNoteRoutes } from "../insiderPrepNote";
 import { registerCompanyDirectoryRoutes } from "../companyDirectoryRoutes";
 import { registerWallReferrerLinkRoutes } from "../wallReferrerLinkRoutes";
+import { registerVerifiedHistoryRoutes } from "../verifiedHistoryRoutes";
 import { registerWallJobMarkerRoutes } from "../wallJobMarker";
 import { registerSimilarCompaniesRoutes } from "../similarCompanies";
 import { registerReferralBonusRoutes } from "../referralBonusRoutes";
@@ -408,6 +409,8 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerWallJobMarkerRoutes(app);
   // WALL-referrer-link (D-568 (3)(c), (4)): opt-in revocable public link per referrer and its public read.
   registerWallReferrerLinkRoutes(app, { resolveIdentity });
+  // VERIFIED-history (D-553): private verified work history and its opt-in, revocable, expiring share link.
+  registerVerifiedHistoryRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   registerSimilarCompaniesRoutes(app);
   // D-099 slice A (D-374): referral-bonus data, admin entry and reports; 404 while BONUS_PAGES_ENABLED is off.
   registerReferralBonusRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });

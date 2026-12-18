@@ -126,6 +126,8 @@ export const KNOWN_ROUTE_PATTERNS: readonly string[] = [
   "/wall",
   "/w/:token",
   "/referrer/wall-link",
+  "/verified-history",
+  "/history/:token",
   "/for-employees",
   "/how-to-apply-for-jobs",
   "/job-applying-platforms",
