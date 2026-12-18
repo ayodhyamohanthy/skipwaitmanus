@@ -26302,6 +26302,31 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-604 CEO review (D-018, D-219, D-367, D-153, D-434, D-085): server/db.ts:6680 getRevenueSummary() reads only paymentFulfillments (legacy credit packs) where status credited/refunded; server/privateReferralRoutes.ts:2354 serves it at /api/admin/revenue; GoalAdminFlowHealth.tsx:107-127 titles the panel 'Credit-pack payments'. Banded plans are the live sale (BANDED_SALES_ENABLED=true, wrangler.jsonc:80; CREDIT_PACKS_ON_SALE=false): server/bandedGrants.ts:184,242 sets tokenBalances.plan to the banded plan id (so the D-018 baseline Paying subscribers counts them) and writes tokenTransactions referenceType chargebee_invoice kind purchase; bandedCheckoutIntents (drizzle/schema.ts:2799-2828) stores kind plan/referral, status fulfilled, expectedTotal, currency, planId, fulfilledAt, invoiceId. No admin revenue read aggregates those rows, so the panel can show paying subscribers from banded plans and no revenue. Extend getRevenueSummary additively with fulfilled bandedCheckoutIntents totals by currency and by kind/planId (plan vs extra referral) and count, keep existing paymentFulfillments credited/refunded totals unchanged, return the additive fields from /api/admin/revenue (admin-gated), extend the client Zod schemas optionally, and update the panel title/subtitle/rows to name plan and credit-pack payments (D-153) with an honest empty state and a refund line that names legacy-pack refunds only. Do not invent a banded refund total: banded refunds are withdrawal_refund tokenTransactions without a stored amount (server/bandedGrants.ts:330-405) and are reconciled by the daily money check/billing ledger. No schema, migration, switch, env key, dependency, price, money-rule, login, identity, privacy, legal or API-shape change (additive fields only); no provider call or real payment. Red-first summary/route tests and flowHealth.goal.test.tsx; focused tests, pnpm check, design-token audit, migration lint, deploy-trigger check and pnpm build; required CI green on the exact head; live admin readback and 1280/390 captures."
+    },
+    {
+      "row": "REL",
+      "packet": "docs/plans/REL-tip-gate.md",
+      "syncedTo": "D-605",
+      "status": "todo",
+      "epic": "REL",
+      "tier": 1,
+      "dependsOn": [],
+      "id": "REL-tip-gate",
+      "title": "Release pipeline trails main by up to 45 minutes: batch main CI by cancelling superseded runs on main and gate each deploy on the tip it checks out, not on the pushed SHA",
+      "lane": "rel-tip-gate",
+      "branch": "agent/queue/rel-tip-gate",
+      "owns": [
+        ".github/workflows/ci.yml",
+        ".github/workflows/deploy-pages.yml",
+        ".github/workflows/deploy-api.yml",
+        "scripts/require-green-release.mjs",
+        "scripts/requireGreenRelease.test.ts",
+        "docs/plans/REL-tip-gate.md",
+        "docs/plans/assignments.json",
+        "docs/DEPLOY.md",
+        "AGENTS.md"
+      ],
+      "note": "D-605 (landing audit under D-434/D-447). Measured 18-19 Dec 2026: the Deploy Web run for merge e484dcd (hero truth fix, D-592) was created 18:50:57Z and succeeded 19:35:26Z, 44 m 29 s, while two newer deploys (9c9ee94 19:09:07Z, efd62986 19:29:56Z) were cancelled while pending. deploy-pages.yml:24-26 already sets cancel-in-progress false, so running deploys are not killed; the cancellations are pending runs replaced by the next push (one pending run per concurrency group). The latency is the release-gate job waiting for CI on the exact pushed commit (scripts/require-green-release.mjs), and ci.yml:15 keeps cancel-in-progress off for main on purpose (#2804), so every main push queues a full CI run. Live stayed ee79625 while main reached 17bb8ddf. Change: ci.yml cancels superseded main runs; deploy-pages.yml and deploy-api.yml resolve main's tip at run start, check that commit out and pass its SHA to the gate, so the approved SHA is the built SHA; require-green-release.mjs accepts an explicit target SHA and refuses a non-tip SHA. Red-first tests in scripts/requireGreenRelease.test.ts: tip resolution, non-tip refusal, existing superseded refusal, cancelled CI on the tip still refuses. DEPLOY.md and the AGENTS.md release paragraph updated in the same pull request. Gives up the exact-SHA release guarantee in D-370/#748/D-541 and the per-commit green record for intermediate commits; buys deploys in minutes instead of a 45-minute lag and a queue that drains. No product, money, privacy, login or copy change."
     }
   ]
 }
