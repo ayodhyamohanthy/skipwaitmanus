@@ -29,7 +29,7 @@ describe("D-174: the composer's sent-state line", () => {
   it("switch on names the withdrawal refund and says a pickup stays used unless they step back or miss the deadline", () => {
     for (const input of [{ ...base, fastTrack: true }, { ...base, firstLook: true }, base]) {
       const text = sentAskDetail(input, true);
-      expect(text).toContain("withdrawing before anyone picks it up returns it to your balance");
+      expect(text).toContain("withdrawing before any verified employee picks it up or passes returns it to your balance");
       expect(text).toContain("Once someone picks it up, it stays used, unless they step back or don’t confirm the referral in time");
       expect(text).not.toContain("once someone picks it up, it stays used");
     }
