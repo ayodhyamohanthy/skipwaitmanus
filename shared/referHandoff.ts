@@ -62,12 +62,9 @@ export const REFER_HANDOFF_ERROR_CODES = [
 ] as const;
 export type ReferHandoffErrorCode = (typeof REFER_HANDOFF_ERROR_CODES)[number];
 
-/** Retry-safe keys: one claim event for the recipient, one hand-off audit event, one notice. */
-export function handoffClaimOperationKey(requestId: number, colleagueUserId: number): string {
-  return `handoff-claim:${referHandoffRequestIdSchema.parse(requestId)}:${colleagueUserId}`.slice(0, 120);
-}
-export function handoffAuditOperationKey(requestId: number, fromUserId: number, colleagueUserId: number): string {
-  return `handoff:${referHandoffRequestIdSchema.parse(requestId)}:${fromUserId}:${colleagueUserId}`.slice(0, 120);
+/** Retry-safe keys: one claim event per hand-off operation (the schema allows one event per revision), one notice. */
+export function handoffOperationKey(requestId: number, operationId: string): string {
+  return `handoff-claim:${referHandoffRequestIdSchema.parse(requestId)}:${z.uuid().parse(operationId)}`.slice(0, 120);
 }
 export function handoffNoticeEventKey(requestId: number, colleagueUserId: number, revision: number): string {
   return `handoff:${referHandoffRequestIdSchema.parse(requestId)}:${colleagueUserId}:v${revision}`.slice(0, 120);

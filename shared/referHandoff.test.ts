@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   REFER_HANDOFF_COLLEAGUE_CLAIM_LIMIT, REFER_HANDOFF_ENABLED, REFER_HANDOFF_ERROR_CODES,
-  REFER_HANDOFF_NOTE_MAX, REFER_HANDOFF_PATH, handoffAuditOperationKey, handoffClaimOperationKey,
-  handoffNoticeEventKey, referHandoffErrorCopy, referHandoffRequestSchema, referHandoffResultSchema,
+  REFER_HANDOFF_NOTE_MAX, REFER_HANDOFF_PATH, handoffNoticeEventKey, handoffOperationKey,
+  referHandoffErrorCopy, referHandoffRequestSchema, referHandoffResultSchema,
   referrerHandoffNoteSchema, renderHandoffNotice,
 } from "./referHandoff";
 
@@ -56,16 +56,16 @@ describe("REFER-handoff contract (D-556)", () => {
   });
 
   it("keeps every durable key inside the 120-character eventKey column and unique per target", () => {
+    const operationId = "0b9c3a1e-7f52-4f8e-9a4d-1c2d3e4f5a6b";
     const keys = [
-      handoffClaimOperationKey(601, 22),
-      handoffAuditOperationKey(601, 22, 44),
+      handoffOperationKey(601, operationId),
       handoffNoticeEventKey(601, 44, 3),
-      handoffClaimOperationKey(2_147_483_647, 2_147_483_647),
-      handoffAuditOperationKey(2_147_483_647, 2_147_483_647, 2_147_483_647),
+      handoffOperationKey(2_147_483_647, operationId),
       handoffNoticeEventKey(2_147_483_647, 2_147_483_647, 2_147_483_647),
     ];
     for (const key of keys) expect(key.length).toBeLessThanOrEqual(120);
     expect(new Set(keys).size).toBe(keys.length);
+    expect(handoffOperationKey(601, operationId)).not.toBe(handoffOperationKey(601, "9f8e7d6c-5b4a-4938-8271-6a5b4c3d2e1f"));
   });
 
   it("renders the colleague's notice with the one line and no identity of the hander or seeker", () => {
