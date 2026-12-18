@@ -569,6 +569,13 @@ html[lang="hi"] {
   html:has([data-goal-bottom-bar]) { scroll-padding-bottom: calc(3.5rem + env(safe-area-inset-bottom, 0px)); }
 }
 
+/* P0-seeker-optin-sticky-header (D-599): focus and scrollIntoView stop below the sticky top bar; its real
+   height is 56px, or 88px on a phone while the credits balance error row is shown. */
+html:has([data-goal-topbar]) { scroll-padding-top: calc(var(--g-topbar-h) + env(safe-area-inset-top, 0px)); }
+@media (width < 40.0625rem) {
+  html:has([data-goal-topbar][data-goal-topbar-tall]) { scroll-padding-top: calc(5.5rem + env(safe-area-inset-top, 0px)); }
+}
+
 /* MOBILE-app-shell (D-435 (1)), behind MOBILE_APP_SHELL: phone screens fill the dynamic viewport, the bottom bar
    clears the home indicator, and tab/back moves cross-fade in 200 ms (none for reduced motion). */
 @media (width < 40.0625rem) {
