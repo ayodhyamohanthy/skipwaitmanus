@@ -98,4 +98,4 @@ do not land #2052.
 
 ## Status
 
-- JOBS-1930-location-labels: registered — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · e37e — 2026-12-18 — row registered by D-583; issue #1930 open; fix, tests and live readback pending.
+- JOBS-1930-location-labels: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 5153 — 2026-12-18 — branch agent/queue/jobs-1930-location-labels
