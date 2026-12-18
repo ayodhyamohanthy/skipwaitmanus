@@ -1563,6 +1563,31 @@
       "priorityBy": "D-614"
     },
     {
+      "id": "JOBS-cc-older-crawls",
+      "title": "P0: board discovery walks back through older Common Crawl crawls, newest first, after the newest crawl is read",
+      "row": "ROADMAP",
+      "packet": "docs/plans/JOBS-engine.md",
+      "tier": 2,
+      "lane": "jobs-cc-older-crawls",
+      "branch": "agent/queue/jobs-cc-older-crawls",
+      "status": "todo",
+      "syncedTo": "D-616",
+      "dependsOn": [],
+      "owns": [
+        "server/boardDiscovery.ts",
+        "server/boardDiscovery.test.ts",
+        "server/boardDiscoveryStore.ts",
+        "server/boardDiscoveryStore.test.ts",
+        "server/boardDiscoveryStoreContracts.ts",
+        "server/boardDiscoveryStoreContracts.test.ts",
+        "docs/plans/JOBS-engine.md"
+      ],
+      "note": "Packet docs/plans/JOBS-engine.md §3.24 (D-616). Inside the existing monthly request budget; no new cost.",
+      "epic": "JOBS-engine",
+      "priority": "P0",
+      "priorityBy": "D-616"
+    },
+    {
       "id": "JOBS-newest-first",
       "title": "P0: job lists show the newest jobs first, with each job's posting age; 'Most relevant' stays an option",
       "row": "ROADMAP",
