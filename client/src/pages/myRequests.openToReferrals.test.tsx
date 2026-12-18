@@ -42,11 +42,11 @@ const inbox = {
 const slots = { plan: "free", planLabel: "Free", open: 2, cap: 3, full: false };
 const json = (body: unknown, status = 200) => ({ ok: status >= 200 && status < 300, status, url: "", json: async () => body });
 
-function stubApi(requests = [request(42, "Pending Role", "pending"), request(43, "Shortlisted Role", "approved"), request(44, "Referred Role", "intro_made"), request(45, "Declined Role", "declined")]) {
+function stubApi(requests = [request(42, "Pending Role", "pending"), request(43, "Shortlisted Role", "approved"), request(44, "Referred Role", "intro_made"), request(45, "Declined Role", "declined")], inboxBody: unknown = inbox, inboxStatus = 200) {
   const fetchMock = vi.fn(async (input: RequestInfo | URL) => {
     const path = new URL(String(input), "http://localhost").pathname;
     if (path === "/api/company-referrals/mine") return json({ requests, slots });
-    if (path === "/api/open-referrals/seeker/interests") return json(inbox);
+    if (path === "/api/open-referrals/seeker/interests") return json(inboxBody, inboxStatus);
     if (path === "/api/credits/summary") return json({ summary: { totalAvailable: 4 } });
     if (path === "/api/company-referrals/quote") return json({ level: 3, cost: 1, totalAvailable: 2, shortfall: 0, coverageStatus: "covered", acceptedCost: { units: 1, band: "mid", source: [{ bucket: "free", units: 1, cycleKey: "2026-12" }] } });
     return json({});
@@ -90,6 +90,32 @@ describe("OPEN interest inbox tabs on /requests", () => {
     expect(screen.getByText("Staff Engineer")).toBeTruthy();
     expect(screen.getByRole("tab", { name: /Interested in you/ }).getAttribute("aria-selected")).toBe("true");
     expect(document.querySelectorAll("main .bg-g-primary").length).toBeLessThanOrEqual(1);
+  });
+
+  it("opens on the seeker's own requests when no interest is waiting", async () => {
+    stubApi(undefined, { interests: [], resumes: [] });
+    renderPage();
+    await screen.findByText("Pending Role");
+    expect(screen.getByRole("tab", { name: /Pending/ }).getAttribute("aria-selected")).toBe("true");
+    expect(within(screen.getByRole("tabpanel")).getByText("Pending Role")).toBeTruthy();
+  });
+
+  it("opens on the first tab that holds a request, such as an accepted one", async () => {
+    stubApi([request(43, "Shortlisted Role", "approved")], { interests: [], resumes: [] });
+    renderPage();
+    await screen.findByText("Shortlisted Role");
+    expect(screen.getByRole("tab", { name: /Shortlisted/ }).getAttribute("aria-selected")).toBe("true");
+  });
+
+  it("never hides the seeker's requests behind a failed inbox, which stays inside its own tab", async () => {
+    stubApi(undefined, { code: "identity_unavailable", error: "Your account is not available for this right now." }, 403);
+    renderPage();
+    await screen.findByText("Pending Role");
+    expect(screen.getByRole("tab", { name: /Pending/ }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.queryByRole("alert")).toBeNull();
+    fireEvent.click(screen.getByRole("tab", { name: /Interested in you/ }));
+    const alert = await within(screen.getByRole("tabpanel")).findByRole("alert");
+    expect(within(alert).getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 
   it("switches tabs by click and arrow key, showing the requests in each state", async () => {
