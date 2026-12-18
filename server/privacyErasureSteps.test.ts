@@ -339,6 +339,14 @@ describe("database erasure port", () => {
     expect(writes().some(op => op.table === "referralCircles" || op.table === "referralCircleMembers")).toBe(false);
   });
 
+  it("removes the person's verified-work-history share link with their profile data", async () => {
+    const db = await port();
+    await db.removeProfileData(subject);
+    const shareDelete = writes().find(op => op.kind === "delete" && op.table === "verifiedHistoryLinks");
+    expect(shareDelete?.params).toEqual([7, 8]);
+    expect(writes().some(op => op.kind === "delete" && LEDGER_TABLES.includes(op.table))).toBe(false);
+  });
+
   it("removes the person's referral proof links on every side with their profile data", async () => {
     selects.users = [[{ canonicalPersonId: 3 }]];
     const db = await port();
