@@ -48,7 +48,8 @@ Nothing else changes: real landings, squash merges, unknown reads, done rows and
 - `@scripts/nextTaskCore.mjs`: `buildView` marks such an open pull request `emptyPull`, and it is treated exactly as
   `statusOnly` (D-412) is: never `pr-green`/`pr-red` on the board, never a review, make-green or landing hand-out, and
   a quiet one is handed out as a build takeover with the reason; its own builder continues the build. The board row
-  also carries `emptyPull`.
+  also carries `emptyPull`. It also never continues a held review stage, and never counts as a dependency about to
+  land for a draft refresh.
 - `@scripts/autoLand.mjs`: `autoLandCandidates` skips a branch with `noFileCommits`.
 - `@scripts/nextTaskText.mjs`: the takeover and continue prints `AN EMPTY PULL REQUEST IS NOT THE BUILD (issue #3164)`.
 
@@ -77,4 +78,7 @@ A merged empty landing keeps its own evidence rule below; this adds the open-pul
   (board `pr-green`, picker `land`, auto-land candidate); `scripts/nextTaskEmptyPull.test.ts` is red-first (5 of 10
   fail before the change, the 5 controls pass) and green after it, with 274/274 across the six picker, empty-landing,
   auto-land, speed-fix and continuity suites. Required CI, landing and a live board read remain UNVERIFIED here.
+- Dec 18 2026, new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · d436 (takeover): reproduced on main twice
+  (`continue of=land`, board `pr-green/green`); added the `depAboutToLand` and held-review guards with an 11th test
+  (red before the guard, green after); focused tests pass. Required CI, PR and landing remain pending.
 

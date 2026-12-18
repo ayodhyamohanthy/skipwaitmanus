@@ -110,6 +110,26 @@ describe("issue #3164 controls: a pull request that carries work lands as before
     expect(got).toMatchObject({ kind: "takeover", emptyPull: true });
   });
 
+  it("does not let an empty pull request make a dependency about-to-land for a draft refresh", () => {
+    const dep = task({ id: "GROUP-dep", row: "GROUP-dep", branch: "agent/queue/group-dep" });
+    const draft = task({ id: "GROUP-draft", row: "GROUP-draft", branch: "agent/queue/group-draft", dependsOn: ["GROUP-dep"] });
+    const depBranch = (empty: boolean) => ({
+      ...(empty ? emptyBranch({ tipMs: NOW - 0.5 * HOUR }) : workBranch({ tipMs: NOW - 0.5 * HOUR })),
+      markers: [{ verb: "Claim", id: "GROUP-dep", who: "Qwen · q1" }],
+    });
+    const draftBranch = { ...workBranch({ tipMs: NOW - 5 * HOUR }), markers: [{ verb: "Claim", id: "GROUP-draft", who: "Gemini · g1" }] };
+    const call = (empty: boolean) => core.pickNextTask({
+      tasks: [dep, draft], mainCi: mainGreen,
+      branches: new Map([["agent/queue/group-dep", depBranch(empty)], ["agent/queue/group-draft", draftBranch]]),
+      openPrs: new Map([["agent/queue/group-dep", "https://github.com/o/r/pull/200"], ["agent/queue/group-draft", "https://github.com/o/r/pull/201"]]),
+      prCi: new Map([["agent/queue/group-dep", { state: "green", sha: SHA }], ["agent/queue/group-draft", { state: "green", sha: SHA }]]),
+      prBehind: new Map([["agent/queue/group-draft", 40]]),
+      mergedHeads: new Map(), reports: [], now: NOW, claimant: "Kimi · k1", register: [] as object[],
+    } as any);
+    expect(call(true)).not.toMatchObject({ kind: "takeover", task: { id: "GROUP-draft" } });
+    expect(call(false)).toMatchObject({ kind: "takeover", task: { id: "GROUP-draft" }, refresh: "its draft is 40 commits behind main" });
+  });
+
   it("does not touch a done row or a merged landing", () => {
     const done = core.statusBoard(input({ task: task({ status: "done" }) }) as any);
     expect(done[0].state).toBe("done");

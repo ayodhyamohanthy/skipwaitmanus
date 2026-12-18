@@ -1521,7 +1521,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
     // dependencies cannot land soon, whatever its pull request shows, so it never makes a draft worth refreshing.
     const depAboutToLand = d => {
       const dep = byId.get(d);
-      if (!dep?.pr || dep.ci !== "green" || dep.statusOnly) return false;
+      // PICKER-empty-landing (issue #3164): a pull request that changes no file has nothing about to land.
+      if (!dep?.pr || dep.ci !== "green" || dep.statusOnly || dep.emptyPull) return false;
       return dep.task.status !== "owner" && !dep.blockWaitingForEvidence && unmetOf(dep).length === 0;
     };
     const withheld = v => v.task.status !== "owner" && !v.blockWaitingForEvidence && unmetOf(v).length > 0 && unmetOf(v).every(depAboutToLand);
@@ -1656,7 +1657,8 @@ function pickNextTaskLegacy({ tasks, mainCi, branches, openPrs, prCi = new Map()
 function ownStage(v, claimant) {
   if (v.blockWaitingForEvidence) return null;
   // D-412 (3): a status-only pull request has no review, fix or landing to continue; only its builder's build below.
-  if (v.open && v.pr && !v.statusOnly && needsReview(v) && v.lock) {
+  // PICKER-empty-landing (issue #3164): the same holds for a pull request whose own commits change no file.
+  if (v.open && v.pr && !v.statusOnly && !v.emptyPull && needsReview(v) && v.lock) {
     const last = stageMarkers(v.lock, v.task.id).at(-1);
     if (last?.who === claimant) {
       const base = { kind: "continue", task: v.task, work: v.work, pr: v.pr, lock: v.lockName, at: v.at };
