@@ -23816,8 +23816,8 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/PROCESS-scorecard-d370.md",
-      "syncedTo": "D-546",
-      "status": "todo",
+      "syncedTo": "D-569",
+      "status": "done",
       "epic": "ROADMAP",
       "id": "PROCESS-scorecard-d370",
       "title": "Scorecard: stop reporting the Tier 1 independent pass D-370 retired, and name a queue-gate violation (bug fix, path outside owns) instead of 'no queue row'",
@@ -23831,7 +23831,7 @@
         "docs/plans/PROCESS-scorecard-d370.md",
         "docs/plans/assignments.json"
       ],
-      "note": "CEO review, 17 Dec 2026 (D-370, D-166, D-520): node scripts/scorecard.mjs on main c3254be37 reports 30 Tier 1 code merges without an independent pass (D-370 retired the requirement), 0 predating head-pinned verdicts, and 5 'product-code merges with no queue row' (#2824, #2832, #2851, #2893 are agent/bug fix branches; #2748's GROUP-provider row exists and its violation is docs/plans/assignments.json outside its owns)."
+      "note": "D-370: removed obsolete review metrics. Replay of #2921's five PRs: 0 missing rows, 3 numbered bug branches, 1 nonstandard (#2832). The first parent matched #2748's repointed row; the path outside declared owns is a notice, not a gate failure."
     },
     {
       "id": "PICKER-superseded-bug-pr",
