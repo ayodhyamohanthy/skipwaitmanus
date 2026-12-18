@@ -523,3 +523,17 @@ describe("first-visit email steps switch stays off by default and reaches the co
     expect(workerPassthroughKeys()).toContain("FIRSTVISIT_EMAIL_STEPS_ENABLED");
   });
 });
+
+// FIRSTVISIT-preference-routing-release (D-619, D-481, D-220): production turns preference-first routing on
+// through the reviewed release-time path, wrangler.jsonc `vars`; the local example stays false so a fresh
+// clone is off and setting the switch back to false is the rollback. The key reaches the API container.
+describe("preference routing release turns the switch on in production and keeps the local default off", () => {
+  it("declares the switch false locally, true in production, and forwards it to the container", () => {
+    const example = readFileSync(join(ROOT, ".env.example"), "utf8");
+    expect(example).toMatch(/^REFERRER_PREFERENCE_ROUTING_ENABLED=false$/m);
+    const manifest = readFileSync(join(ROOT, "wrangler.jsonc"), "utf8");
+    const vars = manifest.match(/"vars"\s*:\s*\{(.*?)\}/s)?.[1] ?? "";
+    expect(vars).toMatch(/"REFERRER_PREFERENCE_ROUTING_ENABLED"\s*:\s*"true"/);
+    expect(workerPassthroughKeys()).toContain("REFERRER_PREFERENCE_ROUTING_ENABLED");
+  });
+});

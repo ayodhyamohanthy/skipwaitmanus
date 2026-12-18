@@ -126,6 +126,11 @@ describe("board evidence and the D-570 domain proof", () => {
       evidence: { name: "Acme", jobHosts: ["boards.greenhouse.io"] },
       pageHtml: '{"orgUrl":"https://www.greenhouse.io/"}',
     })).toBeNull();
+    // A job site or social profile is never a company official domain (C6 Bank named linkedin.com in the Dec 2026 run).
+    expect(provenOpenListEntry({
+      provider: "greenhouse", token: "c6bank", openJobs: 20,
+      evidence: { name: "C6 Bank", website: "https://www.linkedin.com/company/c6-bank/", jobHosts: [] },
+    })).toBeNull();
   });
 });
 

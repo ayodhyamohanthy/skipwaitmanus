@@ -7,6 +7,7 @@
 // Honest failure: any provider error answers with whatever a fresh or stale
 // cache holds, never an invented result and never a "no such company" claim.
 import { z } from "zod";
+import { getDomain, getDomainWithoutSuffix } from "tldts";
 import { workDomainFor } from "./companyWorkDomain";
 import { discoveredCompanySchema, type DiscoveredCompany } from "../shared/companies";
 import { articleCompanyDomain, COMPANY_DISCOVERY_TIMEOUT_MS, normalizeCompanyName, readDiscoveryEntities, searchCompanyEntityIds, type DiscoveryEntity } from "./companyDiscoverySources";
@@ -37,6 +38,17 @@ const searchSchema = z.object({
 // query as degraded/unavailable instead of a clean empty answer. Extra items are
 // allowed and only the titles element is read.
 const openSearchSchema = z.tuple([z.string(), z.array(z.string()).catch([])]).rest(z.unknown());
+const wikipediaLinksSchema = z.object({
+  continue: z.object({ elcontinue: z.string() }).optional(),
+  query: z.object({ pages: z.array(z.object({
+    title: z.string(),
+    extlinks: z.array(z.object({ url: z.string().max(2_000) })).max(500).optional(),
+  })).max(1) }),
+});
+const LEGAL_NAME_SUFFIXES = new Set([
+  "inc", "incorporated", "corp", "corporation", "co", "company", "ltd", "limited", "llc", "llp",
+  "plc", "gmbh", "ag", "sa", "sas", "srl", "spa", "bv", "nv", "pvt", "private", "holdings", "group", "international",
+]);
 
 const cache = new Map<string, { at: number; results: DiscoveredCompany[] }>();
 
@@ -65,6 +77,79 @@ async function wikipediaSuggestion(fetchImpl: DiscoveryFetch, term: string): Pro
   if (!response.ok) return undefined;
   const suggestion = openSearchSchema.parse(await response.json())[1][0]?.trim();
   return suggestion && suggestion.toLowerCase() !== term.trim().toLowerCase() ? suggestion : undefined;
+}
+
+// D-609: when Wikidata fails or throttles, Wikipedia's own search and article links are the second route.
+// The same timeout and crawler identity apply; a failed or incomplete Wikipedia read stays a failure.
+async function wikipediaSource(fetchImpl: DiscoveryFetch, url: string, what: string): Promise<unknown> {
+  const response = await fetchImpl(url, { headers: { "User-Agent": USER_AGENT, Accept: "application/json" }, signal: AbortSignal.timeout(COMPANY_DISCOVERY_TIMEOUT_MS) });
+  if (!response.ok) throw httpFailure(what, response.status);
+  return response.json();
+}
+
+const wikipediaArticleName = (title: string): string => title.replace(/\s*\([^)]*\)\s*$/, "").trim();
+
+function wikipediaNameRelevant(name: string, query: string): boolean {
+  const candidate = normalizeCompanyName(name);
+  const typed = normalizeCompanyName(query);
+  if (!candidate || !typed) return false;
+  if (candidate === typed || candidate.startsWith(typed) || typed.startsWith(`${candidate} `)) return true;
+  const cWords = candidate.split(" ").filter(word => word.length >= 2);
+  const qWords = typed.split(" ").filter(word => word.length >= 2);
+  if (qWords.some(left => cWords.some(right => left === right || left.startsWith(right) || right.startsWith(left)))) return true;
+  const compactCandidate = candidate.replace(/ /g, "");
+  const compactTyped = typed.replace(/ /g, "");
+  return compactCandidate.length >= 3 && compactTyped.length >= 3 && compactCandidate.slice(0, 3) === compactTyped.slice(0, 3);
+}
+
+async function wikipediaCompanyDomain(fetchImpl: DiscoveryFetch, name: string, title: string): Promise<string | undefined> {
+  const query = new URLSearchParams({ action: "query", prop: "extlinks", titles: title, ellimit: "500", formatversion: "2", format: "json" });
+  const answer = wikipediaLinksSchema.parse(await wikipediaSource(fetchImpl, `${WIKIPEDIA_OPENSEARCH}?${query}`, "wikipedia article"));
+  if (answer.continue) return undefined;
+  const page = answer.query.pages.find(candidate => candidate.title === title);
+  if (!page) return undefined;
+  const core = name.split(/\s+/).filter(word => !LEGAL_NAME_SUFFIXES.has(word.toLowerCase().replace(/[^a-z0-9]/g, ""))).join(" ");
+  const keys = new Set([
+    normalizeCompanyName(name).replace(/ /g, ""),
+    normalizeCompanyName(core).replace(/ /g, ""),
+  ].filter(Boolean));
+  const domains = new Set<string>();
+  for (const link of page.extlinks ?? []) {
+    let url: URL;
+    try { url = new URL(link.url); } catch { continue; }
+    if (url.protocol !== "https:" && url.protocol !== "http:") continue;
+    const host = url.hostname.toLowerCase().replace(/\.$/, "").replace(/^www\./, "");
+    const domain = getDomain(host, { allowPrivateDomains: true });
+    if (!domain || host !== domain || getDomain(host) !== domain) continue;
+    const label = normalizeCompanyName(getDomainWithoutSuffix(domain) ?? "").replace(/ /g, "");
+    if (keys.has(label)) domains.add(domain);
+  }
+  if (domains.size !== 1) return undefined;
+  const [domain] = Array.from(domains);
+  if (!domain) return undefined;
+  const workDomain = workDomainFor(domain);
+  return discoveredCompanySchema.safeParse({ name: "Candidate", domain: workDomain, source: "wikidata" }).success ? workDomain : undefined;
+}
+
+async function wikipediaCompanies(fetchImpl: DiscoveryFetch, query: string): Promise<DiscoveredCompany[]> {
+  const url = `${WIKIPEDIA_OPENSEARCH}?action=opensearch&search=${encodeURIComponent(query)}&limit=5&namespace=0&format=json`;
+  const titles = openSearchSchema.parse(await wikipediaSource(fetchImpl, url, "wikipedia search"))[1]
+    .map(title => title.trim()).filter(Boolean).slice(0, 5);
+  const candidates: DiscoveryCandidate[] = [];
+  for (const title of titles) {
+    const name = wikipediaArticleName(title);
+    if (!name || !wikipediaNameRelevant(name, query)) continue;
+    const domain = await wikipediaCompanyDomain(fetchImpl, name, title);
+    if (!domain || candidates.some(candidate => candidate.company.domain === domain)) continue;
+    const company = discoveredCompanySchema.safeParse({ name, domain, source: "wikidata" });
+    if (!company.success) continue;
+    candidates.push({
+      entityId: `wikipedia:${title}`, company: company.data,
+      exact: normalizeCompanyName(name) === normalizeCompanyName(query),
+      parentIds: [], sitelinks: 0, order: candidates.length,
+    });
+  }
+  return rankAndProject(candidates, COMPANY_DISCOVERY_LIMIT);
 }
 
 const inflight = new Map<string, Promise<DiscoveryOutcome>>();
@@ -213,6 +298,19 @@ async function discoverUncached(q: string, key: string, now: number, fetchImpl: 
     consecutiveFailures = 0;
     return { companies: results, degraded: false };
   } catch (error) {
+    // D-609: try Wikipedia's own search and article links when Wikidata fails or throttles.
+    try {
+      const wiki = await wikipediaCompanies(fetchImpl, q);
+      if (wiki.length > 0) {
+        if (results.length > 0) {
+          for (const company of wiki) if (!results.some(held => held.domain === company.domain)) results.push(company);
+          results = results.slice(0, COMPANY_DISCOVERY_LIMIT);
+        } else results = wiki;
+        remember(key, now, results);
+        consecutiveFailures = 0;
+        return { companies: results, degraded: false };
+      }
+    } catch { /* both routes failed: the degraded answer below keeps the existing cooldown/breaker behavior */ }
     // A source 429 pauses every discovery upstream call for the cooldown; other failures (5xx, timeout,
     // network) count toward a short breaker. Directory answers stand either way.
     const status = (error as { status?: number })?.status;

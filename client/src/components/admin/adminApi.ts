@@ -35,10 +35,26 @@ export const adminRetry = (count: number, error: Error) => !(error instanceof Ad
 
 const truthy = z.union([z.boolean(), z.number()]).transform(value => Boolean(value));
 
+/** D-054: aggregate server-side activation funnel; optional so an older API answer still parses. */
+export const activationFunnelStepSchema = z.object({
+  key: z.enum(["visit", "sign_in", "ask_drafted", "request_sent", "seen_by_referrer", "accepted", "referred"]),
+  label: z.string(),
+  measured: z.boolean(),
+  count: z.number().int().nonnegative().nullable(),
+  conversionPct: z.number().int().nonnegative().nullable(),
+});
+export const activationFunnelSchema = z.object({
+  windowDays: z.number().int().positive(),
+  generatedAt: z.string(),
+  steps: z.array(activationFunnelStepSchema),
+});
+
 export const flowHealthSchema = z.object({
   health: z.object({
     funnel: z.object({ requestsCreated: z.number(), requestsClaimed: z.number(), decisionsRecorded: z.number(), waitingForCoverage: z.number() }),
     coverageGaps: z.array(z.object({ companyDomain: z.string(), waitingRequests: z.number(), verifiedCoverage: z.number() })),
+    /** Optional so an older API answer still parses; absent or null means the funnel was not measured. */
+    activationFunnel: activationFunnelSchema.nullable().optional(),
   }),
   /** D-018 aggregate baseline, a sibling of `health`; absent or null when the server did not measure it. */
   baseline: flowBaselineSchema.nullable().optional(),

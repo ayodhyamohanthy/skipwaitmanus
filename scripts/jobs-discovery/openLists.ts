@@ -32,6 +32,7 @@ export const OPEN_LIST_EXCLUDED_DOMAINS = [
   "ashbyhq.com", "greenhouse.io", "lever.co", "workable.com", "recruitee.com", "personio.de", "personio.com",
   "teamtailor.com", "rippling.com", "smartrecruiters.com", "bamboohr.com", "breezy.hr", "pinpointhq.com",
   "notion.site", "github.io", "webflow.io", "wixsite.com", "squarespace.com", "wordpress.com", "godaddysites.com",
+  "linkedin.com", "indeed.com", "glassdoor.com", "naukri.com", "jobgether.com", "welcometothejungle.com", "levertest.com",
 ] as const;
 
 /** §3.8: job aggregators, job sites, staffing and recruiting firms, and test boards are left out. */
