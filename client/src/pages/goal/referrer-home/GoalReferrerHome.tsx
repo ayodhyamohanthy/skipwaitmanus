@@ -12,6 +12,7 @@ import { ColleagueInviteCard } from "@/components/referrer-home/ColleagueInviteC
 import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
+import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -21,9 +22,10 @@ import { ReferrerPasskeySignInLink } from "../sign-in/ReferrerPasskeySignIn";
 import { displayJobFunction } from "@shared/jobFunctions";
 import { GoalImpactCard } from "./GoalImpactCard";
 import { REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { REFERRAL_DESK_PITCH } from "@shared/referralDesk";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
-export const GOAL_PAGE = { goalLine: "Help people get referred at your company." } as const;
+export const GOAL_PAGE = { goalLine: REFERRAL_DESK_PITCH } as const;
 
 function GoalIntro({ companyName }: { companyName?: string | null }) {
   return (
@@ -296,10 +298,10 @@ export default function GoalReferrerHome() {
               </section>
             </div>
 
-            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch. */}
-            {OPEN_TO_REFERRALS_ENABLED ? (
+            {/* WALL-refer-from-careers (D-568): tick open jobs at the verified employer; each tick is a D-022 wall post. */}
+            {home.data?.access ? (
               <div className="mt-6">
-                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+                <WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} />
               </div>
             ) : null}
 
@@ -343,6 +345,14 @@ export default function GoalReferrerHome() {
                 </GoalButton>
               </aside>
             </div>
+
+            {/* OPEN-referrer-cards (D-425/D-471): only mounts while OPEN_TO_REFERRALS_ENABLED is on; off means no UI or fetch.
+                OPEN-release: it follows the requests waiting for review, the referrer's time-bound next step. */}
+            {OPEN_TO_REFERRALS_ENABLED ? (
+              <div className="mt-6">
+                <OpenCandidates companyDomain={home.data?.access.domain ?? ""} companyName={company?.name ?? home.data?.access.companyName ?? ""} />
+              </div>
+            ) : null}
           </>
         )}
       </div>

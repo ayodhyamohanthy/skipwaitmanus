@@ -8,6 +8,7 @@ import { GoalButton, GoalNextStep } from "@/components/goal";
 import { GoalBrandMark } from "@/components/goal/GoalBrandMark";
 import { HOW_IT_WORKS } from "@shared/landingContent";
 import { LandingFooter, LandingProofSections } from "./LandingProofSections";
+import { PublicProof } from "@/pages/goal/home/PublicProof";
 import { useGoalPageTitle } from "@/pages/goal/pageTitle";
 
 export default function GoalHowItWorks() {
@@ -33,6 +34,7 @@ export default function GoalHowItWorks() {
           </div>
         </div>
       </section>
+      <PublicProof />
       <LandingProofSections />
       <LandingFooter />
       <CookieConsent />

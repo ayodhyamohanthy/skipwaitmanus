@@ -16,6 +16,9 @@ const sitemapStubs = vi.hoisted(() => ({
   },
   store: {
     listCurrent: async (_cursor: string | null, _limit: number, _nowMs: number): Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }> => ({ snapshots: [], nextCursor: null }),
+  } as {
+    listCurrent: (cursor: string | null, limit: number, nowMs: number) => Promise<{ snapshots: CompanySeoStoredSnapshot[]; nextCursor: string | null }>;
+    listCurrentBatch?: (maxRows: number, nowMs: number) => Promise<CompanySeoStoredSnapshot[] | null>;
   },
 }));
 vi.mock("../shared/companySeo", async importOriginal => {
@@ -124,9 +127,11 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(res.text).toContain("<loc>https://skipwait.me/explore/wipro</loc>");
     expect(res.text).not.toContain("/jobs?job=");
-    // 38 static routes (REFER-door adds /refer), plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
+    // 47 static routes now (REFER-door adds /refer; QUALITY-public-agent-read adds the 9 public info pages:
+    // /help, /guidelines, /safety, /report, /suggest-company, /for-companies, /developers, /app-states, /emails),
+    // plus /how-it-works while MOBILE_LANDING_V2 is on, plus one company page.
     // +1 for the /es landing twin (I18N-es-pt-landing wave B); wave C adds one more for /pt-br.
-    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 42 : 40) + 1);
+    expect(res.text.match(/<loc>/g)).toHaveLength((MOBILE_LANDING_V2 ? 51 : 49) + 1);
     expect(res.text.includes("<loc>https://skipwait.me/how-it-works</loc>")).toBe(MOBILE_LANDING_V2);
   });
 
@@ -199,6 +204,54 @@ describe("container sitemap (served from the DB, no cross-service fetch)", () =>
     expect(res.text).toContain("<loc>https://skipwait.me/</loc>");
     expect(errorSpy).toHaveBeenCalled();
     errorSpy.mockRestore();
+  });
+
+  it("re-checks fresh directory identity, readiness, expiry and lastmod for store-verified snapshots", async () => {
+    const listedCompany: CompanyRecord = {
+      id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: "[]", blurb: "",
+      status: "listed", sortOrder: 1, updatedAt: new Date(NOW),
+    };
+    const listedDomain: CompanyDomainRecord = { companyId: 1, domain: "acme.com", isPrimary: true };
+    const valid = snapshot();
+    const repointed = snapshot({ kind: "directory", slug: "acme", domain: "old.com" }, "/explore/acme");
+    const endedSnapshot = snapshot(); endedSnapshot.payload = { ...endedSnapshot.payload, validUntil: new Date(NOW).toISOString() };
+    const lateLastmod = { ...snapshot(), contentLastmod: "2026-12-16T09:45:00.000Z" };
+    const empty = snapshot(undefined, undefined, "empty");
+    sitemapStubs.source = { loadCompanies: async () => [listedCompany], loadDomains: async () => [listedDomain] };
+    sitemapStubs.store = {
+      listCurrent: async () => ({ snapshots: [valid, repointed, endedSnapshot, lateLastmod, empty], nextCursor: null }),
+    };
+    const app = appFor({ listCompanySlugs: async () => [], enabled: true, now: () => NOW });
+    const shown = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(shown.text).toContain("companies=1 (seo)");
+    expect(shown.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
+    expect(shown.text.match(/<loc>/g)).toHaveLength(SITEMAP_STATIC_ROUTES.length + 1);
+
+    sitemapStubs.store = { listCurrent: async () => ({ snapshots: [valid], nextCursor: null }) };
+    const listedNow = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(listedNow.text).toContain("companies=1 (seo)");
+
+    sitemapStubs.source = { loadCompanies: async () => [{ ...listedCompany, status: "hidden" as const }], loadDomains: async () => [listedDomain] };
+    const hiddenNow = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(hiddenNow.text).toContain("companies=0 (seo)");
+  });
+
+  it("uses one batch store scan when available and never pages", async () => {
+    const calls = { batch: 0, listCurrent: 0 };
+    const acme: CompanyRecord = {
+      id: 1, slug: "acme", name: "Acme", initials: "AC", industry: "", location: "", functions: "[]", blurb: "",
+      status: "listed", sortOrder: 1, updatedAt: new Date(NOW),
+    };
+    sitemapStubs.source = { loadCompanies: async () => [acme], loadDomains: async () => [{ companyId: 1, domain: "acme.com", isPrimary: true }] };
+    sitemapStubs.store = {
+      listCurrent: async () => { calls.listCurrent += 1; return { snapshots: [], nextCursor: null }; },
+      listCurrentBatch: async () => { calls.batch += 1; return [snapshot()]; },
+    };
+    const app = appFor({ listCompanySlugs: async () => [], enabled: true, now: () => NOW });
+    const res = await request(app).get("/sitemap.xml").set("Host", "skipwait.me");
+    expect(res.text).toContain("companies=1 (seo)");
+    expect(res.text).toContain("<loc>https://skipwait.me/explore/acme</loc>");
+    expect(calls).toEqual({ batch: 1, listCurrent: 0 });
   });
 
   it("serves a 30,000-company directory with 200 snapshots using one directory resolver and one domain scan", async () => {

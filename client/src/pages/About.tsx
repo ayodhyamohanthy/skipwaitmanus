@@ -3,6 +3,7 @@ import { Info } from "lucide-react";
 import { PolicyPageShell, PolicySection } from "@/components/PolicyPageShell";
 import { BUSINESS } from "@/lib/business";
 import { FREE_ASKS_CHIP, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
+import { ABOUT_CATEGORY_SUMMARY } from "@shared/landingContent";
 import { CREDIT_PACKS_ON_SALE } from "@shared/planCatalog";
 
 /** /about — who runs skipwait.me and what it sells. Public, no sign-in. */
@@ -12,7 +13,7 @@ export default function About() {
     icon={Info}
     eyebrow="About us"
     title="Private job referrals, made simpler."
-    intro="skipwait.me connects job seekers with verified employees who can refer them for a specific role at their company."
+    intro={ABOUT_CATEGORY_SUMMARY}
     updated="October 18, 2026"
     status="published"
   >

@@ -91,6 +91,11 @@ import { isValidTargetRoleUrl, normalizeTargetRoleUrl } from "../shared/referral
 import { normalizeReferralRoleTitle } from "../shared/referralTitle";
 import { referralDisplayTitle, resolveReferralRoleTitle } from "./referralTitle";
 import { buildReferrerReviewAskSummary, emailStepsEnabled } from "./referrerAskView";
+import { REFERRAL_PACKET_ENABLED } from "../shared/referralPacket";
+import {
+  hasReferralContactInput, referralContactErrors, referralContactFromInput, referralContactSchema,
+  type ReferralContact, type ReferralContactInput,
+} from "../shared/referrerAskView";
 import { isPrivateReferralJob, omitPrivateReferralFields } from "./privateReferralJob";
 export { isPrivateReferralJob } from "./privateReferralJob";
 import { JOB_LEVELS, REFERRER_AREAS, jobFunctionSchema, parseJobFunction, type JobFunction } from "../shared/jobFunctions";
@@ -1850,21 +1855,21 @@ export async function getPublicReferrerFastTrackVanityLink(companySlug: string, 
   return publicReferralLinkPayload(link.companyDomain, link.vanityAlias);
 }
 
-async function getActiveReferrerFastTrackLink(linkCode: string) {
+async function getActiveReferrerFastTrackLink(linkCode: string, queryable?: Pick<LedgerTx, "select">) {
   const normalizedCode = linkCode.trim().slice(0, 64);
   if (!normalizedCode) return undefined;
-  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
   const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.linkCode, normalizedCode), eq(referrerFastTrackLinks.isActive, true))).limit(1);
   const link = result[0];
   if (!link || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
   return { referrerId: link.referrerId, companyDomain: link.companyDomain };
 }
 
-async function getActiveReferrerFastTrackVanityLink(companySlug: string, vanityAlias: string) {
+async function getActiveReferrerFastTrackVanityLink(companySlug: string, vanityAlias: string, queryable?: Pick<LedgerTx, "select">) {
   const normalizedSlug = companySlug.trim().toLowerCase();
   const normalizedAlias = vanityAlias.trim().toLowerCase();
   if (!normalizedSlug || !isSafeFastTrackAlias(normalizedAlias)) return undefined;
-  const db = await getDb(); if (!db) throw new Error("Database unavailable");
+  const db = queryable ?? await getDb(); if (!db) throw new Error("Database unavailable");
   const result = await db.select({ referrerId: referrerFastTrackLinks.referrerId, companyDomain: referrerFastTrackLinks.companyDomain, isActive: referrerFastTrackLinks.isActive, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt }).from(referrerFastTrackLinks).innerJoin(profiles, eq(referrerFastTrackLinks.referrerId, profiles.userId)).where(and(eq(referrerFastTrackLinks.vanityAlias, normalizedAlias), eq(referrerFastTrackLinks.isActive, true))).limit(1);
   const link = result[0];
   if (!link || companySlugFromDomain(link.companyDomain) !== normalizedSlug || !isVerifiedEmployeeOfCompany(link, (await resolveListedCompanyDomainFamily(db, link.companyDomain)).domains)) return undefined;
@@ -2563,7 +2568,7 @@ export async function createReferralRequest(userId: number, input: { jobId: numb
   return { id: requestId };
 }
 
-export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown };
+export type CreateCompanyReferralInput = { expectedCost?: AcceptedAskCost; selectedCompany?: { name: string; domains: string[] }; /** Server-only: a discovery-admitted company request, never a client-authorized routing override. */ openCompanyRequest?: boolean; /** Server-only (OPEN-interest-inbox, D-480): direct routing to the interested verified referrer; never accepted from an HTTP body. */ directReferrerId?: number; targetRoleUrl?: string; personalPitch: string; attachmentIds: number[]; idempotencyKey: string; confirmedCompanyDomain?: string; compensation?: string; fastTrackCode?: string; fastTrackCompanySlug?: string; fastTrackAlias?: string; jobFunction?: JobFunction; submittedTargetRoleUrl?: string; opportunityId?: number; catalogJobId?: number; workItemIds?: number[]; /** Set when the composer showed the free-waiting representation. */ expectedCoverage?: "waiting_for_company_coverage"; /** RULES-referrer-posts (D-517): the exact rules version the seeker read and one answer per rule, on a rules post only. */ askRulesVersion?: string | null; askRuleAnswers?: unknown; /** FIRSTVISIT-packet-contact (§2.8): seeker-chosen contact details, revealed only after acceptance. */ contact?: ReferralContactInput | null };
 /**
  * The private `jobs` row behind a company ask. Its function is the seeker's
  * explicit choice ("seeker") or the shared classifier's guess from the job
@@ -2581,7 +2586,8 @@ export class AskWorkItemNotInShowcaseError extends Error { constructor() { super
 export class ReferralIdempotencyConflictError extends Error { constructor() { super("This submission key was already used for a different referral request"); this.name="ReferralIdempotencyConflictError"; } }
 /** Idempotency fingerprint. An explicit job function is part of it only when sent, so retries from before 0077 still match. A post selection is part of it only when sent, so a retry that drops it can never silently become a different ask. Pinned work follows the same rule (0095), deduplicated so an order-only or repeated-id retry replays instead of conflicting. */
 export function companyReferralFingerprint(input: CreateCompanyReferralInput, companyDomain: string) {
-  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.openCompanyRequest?{openCompanyRequest:true}:{}),...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{})};
+  const contact = input.contact ? referralContactFromInput(input.contact) : null;
+  const canonical={targetRoleUrl:normalizeTargetRoleUrl(input.targetRoleUrl ?? ""),attachmentIds:Array.from(new Set(input.attachmentIds)).sort((a,b)=>a-b),pitchHash:createHash("sha256").update(input.personalPitch).digest("hex"),companyDomain,confirmedCompanyDomain:input.confirmedCompanyDomain?.trim().toLowerCase()||null,compensation:input.compensation?.trim().slice(0,80)||null,fastTrackCode:input.fastTrackCode||null,fastTrackCompanySlug:input.fastTrackCompanySlug||null,fastTrackAlias:input.fastTrackAlias||null,...(input.directReferrerId?{directReferrerId:input.directReferrerId}:{}),...(input.openCompanyRequest?{openCompanyRequest:true}:{}),...(input.jobFunction?{jobFunction:input.jobFunction}:{}),...(input.opportunityId?{opportunityId:input.opportunityId}:{}),...(input.catalogJobId?{catalogJobId:input.catalogJobId}:{}),...(input.workItemIds?.length?{workItemIds:dedupeAskWorkItemIds(input.workItemIds)}:{}),...(contact?{contact}:{})};
   return createHash("sha256").update(JSON.stringify(canonical)).digest("hex");
 }
 
@@ -2864,25 +2870,38 @@ async function revokePushForPeopleTx(tx: any, personIds: readonly (number | null
   for (const id of ids) await revokePushBindingsTx(tx, { canonicalPersonId: id, now });
 }
 
-export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
-  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
-  const db = (input.catalogJobId || input.opportunityId) ? await getDb() : undefined;
-  const context = await resolveAskJobContext(db, input);
+type PreparedCompanyReferralRequest = {
+  readonly companyDomain: string;
+  readonly jobRow: Awaited<ReturnType<typeof resolveAskJobContext>>["jobRow"];
+  readonly level: Awaited<ReturnType<typeof resolveAskJobContext>>["level"];
+  readonly fingerprint: string;
+  readonly fastTrackLink: { referrerId: number; companyDomain: string } | undefined;
+  readonly referralRoleTitle: string | null;
+  readonly contact: ReferralContact | null;
+};
+
+/** Reads shared by the public wrapper (pool handle) and the OPEN acceptance seam (caller's transaction). */
+async function prepareCompanyReferralRequest(
+  db: any, userId: number, input: CreateCompanyReferralInput,
+  providedContext?: Awaited<ReturnType<typeof resolveAskJobContext>>,
+): Promise<PreparedCompanyReferralRequest> {
+  const context = providedContext ?? await resolveAskJobContext(db, input);
   const companyDomain = context.companyDomain;
   const targetRoleUrl = context.targetRoleUrl;
   const jobRow = context.jobRow;
   const level = context.level;
-  const compensation = input.compensation?.trim().slice(0, 80) || null;
+  const contactInput = input.contact ?? {};
+  if (hasReferralContactInput(contactInput) && !REFERRAL_PACKET_ENABLED) throw new Error("Contact details are not available yet.");
+  const contactErrors = referralContactErrors(contactInput);
+  const contactError = contactErrors.email ?? contactErrors.phone ?? contactErrors.linkedin;
+  if (contactError) throw new Error(contactError);
+  const contact = referralContactFromInput(contactInput);
   const fingerprint = companyReferralFingerprint(input, companyDomain);
-  const realDb = db ?? (await getDb());
-  if (!realDb) throw new Error("Database unavailable");
-  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a request never reaches the requester's own employer. Checked
-  // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
-  await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  if (input.directReferrerId !== undefined && (input.opportunityId || input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   if (input.opportunityId && (input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
   if (input.fastTrackCode && (input.fastTrackCompanySlug || input.fastTrackAlias)) throw new Error("Use one private referral link at a time");
-  const fastTrackLink = input.fastTrackCode ? await getActiveReferrerFastTrackLink(input.fastTrackCode) : input.fastTrackCompanySlug && input.fastTrackAlias ? await getActiveReferrerFastTrackVanityLink(input.fastTrackCompanySlug, input.fastTrackAlias) : undefined;
-  if ((input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias) && !fastTrackLink) throw new Error(PERSONAL_LINK_UNAVAILABLE);
+  const fastTrackLink = input.directReferrerId !== undefined ? undefined : input.fastTrackCode ? await getActiveReferrerFastTrackLink(input.fastTrackCode, db) : input.fastTrackCompanySlug && input.fastTrackAlias ? await getActiveReferrerFastTrackVanityLink(input.fastTrackCompanySlug, input.fastTrackAlias, db) : undefined;
+  if (!input.directReferrerId && (input.fastTrackCode || input.fastTrackCompanySlug || input.fastTrackAlias) && !fastTrackLink) throw new Error(PERSONAL_LINK_UNAVAILABLE);
 
   let referralRoleTitle: string | null;
   if (input.catalogJobId || input.opportunityId || !targetRoleUrl) {
@@ -2890,12 +2909,46 @@ export async function createCompanyReferralRequest(userId: number, input: Create
   } else {
     // This read only avoids optional enrichment on a known replay. The locked duplicate/fingerprint check below
     // remains authoritative, including concurrent creates and keys reused with different input.
-    const knownRequest = await realDb.select({ id: referralRequests.id }).from(referralRequests)
+    const knownRequest = await db.select({ id: referralRequests.id }).from(referralRequests)
       .where(and(eq(referralRequests.jobSeekerId, userId), eq(referralRequests.idempotencyKey, input.idempotencyKey))).limit(1);
     referralRoleTitle = knownRequest.length ? null : await resolveReferralRoleTitle({ targetRoleUrl, companyDomain }, resolveEmployerDomainFromTargetUrl);
   }
+  return { companyDomain, jobRow, level, fingerprint, fastTrackLink, referralRoleTitle, contact };
+}
+
+/**
+ * D-480 (OPEN-interest-inbox): create the ordinary request inside the caller's transaction, so
+ * request, debit, interest linkage and events commit or roll back together.
+ */
+export async function createCompanyReferralRequestInTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput) {
+  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
+  if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
+  const prepared = await prepareCompanyReferralRequest(tx, userId, input);
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): checked before any wallet read, lock or write.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(tx), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
   if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
-  return realDb.transaction(async tx=>{
+  return runCompanyReferralRequestTx(tx, userId, input, prepared);
+}
+
+export async function createCompanyReferralRequest(userId: number, input: CreateCompanyReferralInput) {
+  if (input.expectedCost !== undefined) acceptedAskCostSchema.parse(input.expectedCost);
+  if (input.directReferrerId !== undefined && (!Number.isInteger(input.directReferrerId) || input.directReferrerId <= 0)) throw new Error("Invalid direct referrer");
+  const db = (input.catalogJobId || input.opportunityId) ? await getDb() : undefined;
+  const context = await resolveAskJobContext(db, input);
+  const realDb = db ?? (await getDb());
+  if (!realDb) throw new Error("Database unavailable");
+  const prepared = await prepareCompanyReferralRequest(realDb, userId, input, context);
+  // PRIVACY-own-employer-guard (D-414 (3), D-415 (2)): a request never reaches the requester's own employer. Checked
+  // before any wallet read, lock or write, so a refusal creates, reserves and spends nothing and sends no notice.
+  await assertNotOwnEmployer(drizzleOwnEmployerStore(realDb), { userId, companyDomain: prepared.companyDomain, idempotencyKey: input.idempotencyKey, ...(input.selectedCompany ? { selectedCompany: input.selectedCompany } : {}) });
+  if (!bandedSalesEnabled() && input.expectedCost === undefined) await ensureTokenWallet(userId, "job_seeker");
+  return realDb.transaction(tx => runCompanyReferralRequestTx(tx as LedgerTx, userId, input, prepared));
+}
+
+async function runCompanyReferralRequestTx(tx: LedgerTx, userId: number, input: CreateCompanyReferralInput, prepared: PreparedCompanyReferralRequest) {
+  const { companyDomain, jobRow, level, fingerprint, referralRoleTitle, contact } = prepared;
+  let fastTrackLink = prepared.fastTrackLink;
+  let directReferral = false;
     // The wallet lock is the per-seeker serialization point for both same-key
     // replay and different-key credit races.
     let lockedWallet=(await tx.select().from(tokenBalances).where(and(eq(tokenBalances.userId,userId),eq(tokenBalances.role,"job_seeker"))).limit(1).for("update"))[0];
@@ -2923,6 +2976,13 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     // Resolve after the wallet lock and replay check. The raw job domain remains
     // part of the fingerprint, while eligibility and the company cap span aliases.
     const { domains } = await resolveListedCompanyDomainFamily(tx, companyDomain);
+    if (input.directReferrerId !== undefined) {
+      // D-480: the interested referrer is bound here from the locked interest (never a request body), and must still be a verified employee of this company.
+      const direct = (await tx.select({ userId: profiles.userId, accountType: profiles.accountType, workEmailDomain: profiles.workEmailDomain, workEmailVerifiedAt: profiles.workEmailVerifiedAt, userSuspended: users.suspended, personSuspended: canonicalPeople.suspended }).from(profiles).innerJoin(users, eq(users.id, profiles.userId)).leftJoin(canonicalPeople, eq(canonicalPeople.id, users.canonicalPersonId)).where(eq(profiles.userId, input.directReferrerId)).limit(1).for("share"))[0];
+      if (!direct || direct.userSuspended || direct.personSuspended === true || !isVerifiedEmployeeOfCompany(direct, domains)) throw new Error("OPEN_REFERRAL_ACCESS_LOST");
+      fastTrackLink = { referrerId: input.directReferrerId, companyDomain };
+      directReferral = true;
+    }
     if (fastTrackLink && !domains.includes(fastTrackLink.companyDomain.trim().toLowerCase())) throw new Error("Use a job link for the same company as this private referral link");
     // D-022: the post behind this ask is locked and re-validated here, so a
     // concurrent close or lapse cannot slip between the read and the insert,
@@ -3013,7 +3073,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     // inactive-link words. Anyone else blocked is never told and gets no review link; a blocked poster gets no first
     // look. Coverage still counts every eligible employee, so the ask's status never reveals a block.
     const blockedWithSeeker=await blockedCounterpartsFailOpen(tx,userId,[...eligible.map(employee=>employee.userId),...(fastTrackLink?[fastTrackLink.referrerId]:[])],"ask_create_delivery");
-    if(fastTrackLink&&blockedWithSeeker.has(fastTrackLink.referrerId))throw new BlockedPersonalLinkError();
+    if(fastTrackLink&&blockedWithSeeker.has(fastTrackLink.referrerId))throw directReferral?new Error("OPEN_REFERRAL_ACCESS_LOST"):new BlockedPersonalLinkError();
     const reachable=eligible.filter(employee=>!blockedWithSeeker.has(employee.userId));
     // D-022: an ask written from a post goes to the poster alone for 48 hours
     // while they still count as an open referrer; otherwise it opens to the team.
@@ -3029,7 +3089,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     const firstLookReferrerId=firstLook?.userId??null;
     const firstLookUntil=firstLook&&firstLookCandidate?firstLookCandidate.until:null;
     const jobResult=await tx.insert(jobs).values({...jobRow,referralRoleTitle,isPrivateReferral:true});const jobId=Number(jobResult[0].insertId);
-    const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null});const requestId=Number(requestResult[0].insertId);
+    const requestResult=await tx.insert(referralRequests).values({jobId,jobSeekerId:userId,referrerId:fastTrackLink?.referrerId??null,personalPitch:input.personalPitch,status:"pending",waitingForCoverage:isWaiting,coverageQueuedAt:isWaiting?new Date():null,coverageVisibleAt:isWaiting?null:new Date(nowMs),coverageHeldAt:null,idempotencyKey:input.idempotencyKey,requestFingerprint:fingerprint,opportunityId:opportunity?.id??null,firstLookReferrerId:firstLookReferrerId,firstLookUntil,askRulesVersion:postRules?.rulesVersion??null,askRuleAnswers:postRules?.answers??null,contactEmail:contact?.email??null,contactPhone:contact?.phone??null,contactLinkedIn:contact?.linkedin??null});const requestId=Number(requestResult[0].insertId);
     // 1 credit = 1 request, spent when the ask first reaches an available referrer (D-034): a covered ask pays
     // here, in this transaction and under the wallet lock, through the credit ledger (soonest-expiring bucket
     // first, whole spend or nothing). A waiting ask pays nothing now — the delivery transaction spends it at
@@ -3084,7 +3144,7 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     const notified=preferenced.length?preferenced:baseNotified;
     const rulesFirstLookNotice = posterKeepsRequest ? `A Job Seeker answered your post's rules and asked for a referral at ${companyDomain}. These rules requests stay with you to decide.` : null;
     for(const employee of notified){
-      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",title:firstLook?"A candidate asked from your post":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 48 hours; if you cannot take it, it opens to other verified employees.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
+      const employeeNotice=await tx.insert(notifications).values({ kind: "ask_new",userId:employee.userId,category:"referral",title:firstLook?"A candidate asked from your post":directReferral?"A candidate you expressed interest in asked for a referral":fastTrackLink?"A referral request from your link is ready":"A private referral request is available",body:rulesFirstLookNotice ?? (firstLook?`A Job Seeker asked for a referral at ${companyDomain} after seeing your opening. You have the first look for 48 hours; if you cannot take it, it opens to other verified employees.`:directReferral?`A Job Seeker accepted your interest and asked for a referral at ${companyDomain}. Review it to decide.`:fastTrackLink?`A Job Seeker used your private link for a role at ${companyDomain}. Review it only if you choose to help.`:`A Job Seeker shared a role at ${companyDomain}. Sign in to review and claim it.`)});
       if(!sandbox) await enqueueReferrerNotificationPushTx(tx,{ notification: employeeNotice, recipientUserId: employee.userId, requestId, revision: 0, companyDomains: domains, kind: "referrer_request" });
       if(await writeReviewGrantTx(tx,{requestId,referrerId:employee.userId,email:employee.email,workEmailDomain:employee.workEmailDomain,nowMs:Date.now()}))await tx.insert(referralReviewDeliveries).values({referralRequestId:requestId,referrerId:employee.userId,channel:"email",grantVersion:1,status:"pending"});
     }
@@ -3092,7 +3152,6 @@ export async function createCompanyReferralRequest(userId: number, input: Create
     // A waiting ask has not gone out and holds no open slot (D-061): the count stays as read. A covered ask
     // adds one. `remaining` was computed in the matching branch above, under the same wallet lock.
     return{requestId,companyDomain,jobFunction:jobRow.jobFunction,coverageStatus,coverageInviteCode:inviteCode,notifiedEmployees:notified.length,remainingTokens:remaining.totalAvailable,creditSummary:remaining,slots:openAskSlots(entitlements,sandbox?0:isWaiting?openAsks:openAsks+1),fastTrack:Boolean(fastTrackLink),fromPost:Boolean(opportunity),firstLook:Boolean(firstLook),...(chargedCost?{chargedCost}:{}),replayed:false as const};
-  });
 }
 
 const reviewEmailLifetimeMs = 7 * 24 * 60 * 60 * 1000;
@@ -4958,7 +5017,7 @@ async function referralWasClaimedTxFromDb(db: NonNullable<Awaited<ReturnType<typ
 // unchanged rule above (closing revokes the grant), so the response lists file names with no link.
 export async function getClaimedCompanyReferralDetail(userId: number, requestId: number) {
   const db = await getDb(); if (!db) return undefined;
-  const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateName: users.name, candidateMessage: referralRequests.personalPitch, referrerId: referralRequests.referrerId, status: referralRequests.status, revision: referralRequests.revision, coverageVisibleAt: referralRequests.coverageVisibleAt, grantId: referralDocumentAccessGrants.id, grantRevokedAt: referralDocumentAccessGrants.revokedAt, grantExpiresAt: referralDocumentAccessGrants.expiresAt, passId: referralRequestPasses.id, acceptedByActorAt: referralTransitionEvents.createdAt, acceptedByActorEventId: referralTransitionEvents.id, askChannel: askOrigins.channel })
+  const rows = await db.select({ id: referralRequests.id, title: referralDisplayTitle, targetRoleUrl: jobs.targetRoleUrl, companyDomain: jobs.company, jobFunction: jobs.jobFunction, candidateName: users.name, candidateMessage: referralRequests.personalPitch, contactEmail: referralRequests.contactEmail, contactPhone: referralRequests.contactPhone, contactLinkedIn: referralRequests.contactLinkedIn, referrerId: referralRequests.referrerId, status: referralRequests.status, revision: referralRequests.revision, coverageVisibleAt: referralRequests.coverageVisibleAt, grantId: referralDocumentAccessGrants.id, grantRevokedAt: referralDocumentAccessGrants.revokedAt, grantExpiresAt: referralDocumentAccessGrants.expiresAt, passId: referralRequestPasses.id, acceptedByActorAt: referralTransitionEvents.createdAt, acceptedByActorEventId: referralTransitionEvents.id, askChannel: askOrigins.channel })
     .from(referralRequests).innerJoin(jobs, eq(referralRequests.jobId, jobs.id)).innerJoin(users, eq(referralRequests.jobSeekerId, users.id))
     .leftJoin(referralDocumentAccessGrants, and(eq(referralDocumentAccessGrants.referralRequestId, referralRequests.id), eq(referralDocumentAccessGrants.referrerId, userId)))
     .leftJoin(referralRequestPasses, and(eq(referralRequestPasses.referralRequestId, referralRequests.id), eq(referralRequestPasses.referrerId, userId)))
@@ -5015,7 +5074,9 @@ export async function getClaimedCompanyReferralDetail(userId: number, requestId:
       }
     }
   }
-  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis } : {}) };
+  const storedContact = referralContactSchema.safeParse({ email: row.contactEmail ?? null, phone: row.contactPhone ?? null, linkedin: row.contactLinkedIn ?? null });
+  const candidateContact = accepted && REFERRAL_PACKET_ENABLED && storedContact.success ? storedContact.data : null;
+  return { id: row.id, title: row.title, targetRoleUrl: row.targetRoleUrl, companyDomain: row.companyDomain, jobFunction: row.jobFunction, candidateMessage: row.candidateMessage, referrerId: row.referrerId, status: row.status, revision: row.revision, candidateName: accepted ? row.candidateName : null, candidateContact, documentAccessActive: isReferrerDocumentAccessActive(access), attachments, sentViaAssistant: row.askChannel === "agent", ...(REFERRED_DEADLINE_ENABLED ? { referredDueAt, extensionUsed } : {}), decisionDueAt, ...(accepted ? { vouchBasis } : {}) };
 }
 
 export async function createReferralAttachment(ownerId: number, input: { fileName: string; fileKey: string; mimeType: string; fileSize: number }) {
@@ -5756,19 +5817,9 @@ export async function hasUserMadePayment(userId: number): Promise<boolean> {
   return personalInviteUnlockedFromEvidence({ paidPayments: 0, subscriptionPayments: 0 });
 }
 
-export type PersonalReferralInviteState = { status: "locked" } | { status: "unlocked"; inviteCode: string };
-
-/**
- * The /share personal invite link (D-155): locked until the account's first
- * paid invoice; no invite row is created while locked. Once unlocked, the
- * existing get-or-create behaviour applies unchanged.
- */
-export async function getPersonalReferralInviteState(userId: number): Promise<PersonalReferralInviteState> {
-  if (!(await hasUserMadePayment(userId))) return { status: "locked" };
-  const invite = await getOrCreatePersonalReferralInvite(userId);
-  return { status: "unlocked", inviteCode: invite.inviteCode };
-}
-
+// FIRSTVISIT-invite-links (D-561): the personal invite link is issued to every account; the
+// D-194 paid-invoice issuance lock is removed. D-450's 1-and-1 claim reward and its eligibility
+// rules in claimPersonalReferralInvite are unchanged.
 export async function getOrCreatePersonalReferralInvite(userId: number) {
   const db = await getDb(); if (!db) throw new Error("Database unavailable");
   const existing = (await db.select().from(personalReferralInvites).where(eq(personalReferralInvites.inviterUserId, userId)).limit(1))[0];
@@ -6096,7 +6147,13 @@ export async function ensureTokenWallet(userId: number, role: WalletRole) {
   const now = new Date();
   const existing = await db.select().from(tokenBalances).where(and(eq(tokenBalances.userId, userId), eq(tokenBalances.role, role))).limit(1);
   if (!existing[0]) {
-    await db.insert(tokenBalances).values({ userId, role, balance: 0, ...freshWalletCycle(role, now) });
+    try {
+      await db.insert(tokenBalances).values({ userId, role, balance: 0, ...freshWalletCycle(role, now) });
+    } catch (error) {
+      // Two first requests for the same wallet (for example the balance and the Claim offer check together on a
+      // new seeker's first page) can race on token_balances_user_role_unique; the winner's row is the wallet.
+      if (!isDuplicateKey(error)) throw error;
+    }
     const created = (await db.select().from(tokenBalances).where(and(eq(tokenBalances.userId, userId), eq(tokenBalances.role, role))).limit(1))[0];
     // A new seeker wallet opens Free's current month (3 credits, one plan_grant row) at once.
     if (role !== "job_seeker" || !created) return created;

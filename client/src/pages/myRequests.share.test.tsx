@@ -24,7 +24,7 @@ vi.mock("wouter", () => ({
 vi.mock("sonner", () => ({ toast: vi.fn() }));
 vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="button" aria-label="Account menu">AB</button> }));
 
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const DAY = 24 * 60 * 60 * 1000;
 const iso = (ms: number) => new Date(ms).toISOString();
@@ -45,7 +45,7 @@ function stub() {
   return fetchMock;
 }
 
-const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyRequests /></QueryClientProvider>);
+const renderPage = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); share.enabled = true; });
 
