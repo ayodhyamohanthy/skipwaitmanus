@@ -81,7 +81,7 @@ export function makeWorld() {
   }
   const clone = (): Rows => ({
     approvals: new Map(rows.approvals), delegations: new Map(rows.delegations), allocations: new Map(rows.allocations),
-    documents: new Map([...rows.documents].map(([id, doc]) => [id, { ...doc }])), requests: rows.requests.map(request => ({ ...request })),
+    documents: new Map(Array.from(rows.documents).map(([id, doc]) => [id, { ...doc }])), requests: rows.requests.map(request => ({ ...request })),
     balance: rows.balance,
   });
   const currentCost = () => coverage === "covered" ? COVERED_COST : WAITING_COST;
@@ -91,7 +91,7 @@ export function makeWorld() {
   const delegationStore: GroupPlanDelegationStore = {
     getAllocation: async id => rows.allocations.get(id),
     getDelegation: async id => rows.delegations.get(id),
-    latestForAllocation: async id => [...rows.delegations.values()].filter(row => row.allocationId === id).sort((a, b) => b.revision - a.revision)[0],
+    latestForAllocation: async id => Array.from(rows.delegations.values()).filter(row => row.allocationId === id).sort((a, b) => b.revision - a.revision)[0],
     insertDelegation: async row => { rows.delegations.set(row.id, row); return true; },
     revokeDelegation: ({ delegationId, revokedAt }) => locked(delegationId, async () => {
       const row = rows.delegations.get(delegationId);
@@ -153,18 +153,18 @@ export function makeWorld() {
 
   const store: GroupPlanSendStore<Prepared> = {
     readApproval: async id => rows.approvals.get(id),
-    findProposalByKey: async (candidatePersonId, key) => [...rows.approvals.values()].find(row => row.candidateId === candidatePersonId && row.idempotencyKey === key),
+    findProposalByKey: async (candidatePersonId, key) => Array.from(rows.approvals.values()).find(row => row.candidateId === candidatePersonId && row.idempotencyKey === key),
     insertProposal: (approval, { maxOpen, now }) => locked(approval.delegationId, async () => {
       const delegation = rows.delegations.get(approval.delegationId);
       if (!delegation || delegation.revokedAt !== null || Date.parse(delegation.expiresAt) <= now.getTime() || delegation.revision !== approval.delegationRevision) return "inactive";
-      if ([...rows.approvals.values()].some(row => row.candidateId === approval.candidateId && row.idempotencyKey === approval.idempotencyKey)) return "duplicate";
-      const open = [...rows.approvals.values()].filter(row => row.delegationId === approval.delegationId && row.state === "proposed" && Date.parse(row.expiresAt) > now.getTime()).length;
+      if (Array.from(rows.approvals.values()).some(row => row.candidateId === approval.candidateId && row.idempotencyKey === approval.idempotencyKey)) return "duplicate";
+      const open = Array.from(rows.approvals.values()).filter(row => row.delegationId === approval.delegationId && row.state === "proposed" && Date.parse(row.expiresAt) > now.getTime()).length;
       if (open >= maxOpen) return "limit";
       rows.approvals.set(approval.id, approval);
       return "inserted";
     }),
-    listForCandidate: async (personId, limit) => [...rows.approvals.values()].filter(row => row.candidateId === personId).slice(0, limit),
-    listForDelegation: async (delegationId, limit) => [...rows.approvals.values()].filter(row => row.delegationId === delegationId).slice(0, limit),
+    listForCandidate: async (personId, limit) => Array.from(rows.approvals.values()).filter(row => row.candidateId === personId).slice(0, limit),
+    listForDelegation: async (delegationId, limit) => Array.from(rows.approvals.values()).filter(row => row.delegationId === delegationId).slice(0, limit),
     companyListed: async slug => companies.has(slug),
     blockedBetween,
     prepareRequest: async (userId, input) => {
