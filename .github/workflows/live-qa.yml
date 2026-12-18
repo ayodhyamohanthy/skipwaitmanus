@@ -44,6 +44,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +74,12 @@ jobs:
           for value in "$SEEKER" "$REFERRER" "$EMPLOYER"; do
             if [ -n "$value" ]; then echo "::add-mask::$value"; fi
           done
+      # QA-deploy-settle (D-240, D-409, issue #3278): a Pages rollout replaces the HTML and hashed assets; a run
+      # that overlaps it sees 404 chunks and an unmounted app shell. Wait for active deploy runs on main first.
+      - name: Wait for deploys to settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Sign in and capture
         id: qa
         if: ${{ (github.event_name != 'workflow_dispatch' || (inputs.mode != 'referral-outcomes' && (inputs.mode != 'journeys' && inputs.mode != 'passkey') && inputs.mode != 'agent' && inputs.mode != 'request-sharing')) && inputs.mode != 'inbox' && inputs.mode != 'inbox-signin' }}
@@ -139,6 +146,7 @@ jobs:
     permissions:
       contents: read
       issues: write
+      actions: read
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -167,6 +175,10 @@ jobs:
         run: |
           if [ -n "$SEEKER" ]; then echo "::add-mask::$SEEKER"; fi
           if [ -n "$REFERRER" ]; then echo "::add-mask::$REFERRER"; fi
+      - name: Wait for deploys to settle
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/liveQaWaitForDeploys.mjs
       - name: Scan accessibility and walk with the keyboard
         id: a11y
         env:

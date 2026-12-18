@@ -112,6 +112,8 @@ export const REFERRER_ACTION_ROUTES: readonly ReferrerRoute[] = [
   { method: "get", path: "/api/company-referrals/:requestId" },
   // FIT-packet (D-553): the review card's verified/claimed facts and deterministic field match.
   { method: "get", path: "/api/company-referrals/:requestId/fit-packet" },
+  // REFER-handoff (D-556, D-577): handing a claimed request to a verified colleague is a referrer action.
+  { method: "post", path: "/api/referrer/handoff" },
   { method: "post", path: "/api/company-referrals/:requestId/claim" },
   // D-090-BYOR §2: taking a one-time invite link is a referrer action too.
   { method: "post", path: "/api/ask-invites/:token/claim" },
