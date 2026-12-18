@@ -143,6 +143,6 @@ describe("coverage block", () => {
     expect(await screen.findByText(/Where your asks stand/)).toBeTruthy();
     expect(screen.getAllByText("Waits at no cost until a verified employee is available.").length).toBeGreaterThan(0);
     expect(screen.getByText("On hold until you add a credit.")).toBeTruthy();
-    expect(screen.getByText("A verified employee can see this ask.")).toBeTruthy();
+    expect(screen.getByText("A verified employee can see this referral request.")).toBeTruthy();
   });
 });
