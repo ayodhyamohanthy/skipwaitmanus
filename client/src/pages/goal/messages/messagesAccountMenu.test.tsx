@@ -19,6 +19,8 @@ vi.mock("@/_core/auth", () => ({
 }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
 vi.mock("@/hooks/useCreditBalance", () => ({ useCreditBalance: () => null }));
+// SKIPPY-surface (D-540): the assistant availability read is a separate signed-in server gate, not part of this chat suite.
+vi.mock("@/lib/skippyAccess", () => ({ useSkippyAvailable: () => false }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/lib/logoutPrivacy", () => ({ clearPrivateReferralBrowserData: clearPrivate }));
 vi.mock("wouter", () => ({

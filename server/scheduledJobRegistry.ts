@@ -3,6 +3,7 @@ import { createJobCatalogSync } from "./jobSources/sync";
 import { createBoardDiscoverySweepJob } from "./boardDiscoveryIntegration";
 import { createJobsIndexSweep } from "./jobsIndexSweep";
 import { createPushNotificationSweep } from "./pushNotificationSweep";
+import { createOpenReferralsSweep } from "./openToReferralsSweep";
 // The scheduled jobs the Worker cron runs (contract: shared/scheduledJobs.ts).
 // Each window runs at most once (server/scheduledJobRunner.ts); a job's window
 // is a whole number of cron periods so every period lands in exactly one.
@@ -22,9 +23,13 @@ import { createWorkEmailOtpPurgeJob } from "./workEmailOtpPurge";
 import { createAuthActivityRetention } from "./authActivityRetention";
 import { createReviewDeliveryRetry } from "./reviewDeliveryRetry";
 import { createAgentAutoSendDigest } from "./agentAutoSendDigest";
+import { createDmNotificationDigest } from "./dmNotificationDigest";
 import { createPoolReviewEmail } from "./poolReviewEmail";
 import { createCareersSiteRefresh } from "./careersSite";
 import { createReachRetention } from "./reachRetention";
+import { createDefaultCompanySeoRefresh } from "./companySeoRefresh";
+import { createSeekerAlertsDigestSweep } from "./seekerJobAlertsSweep";
+import { createPrivacyErasureRecoveryTick } from "./privacyErasureRecoveryTick";
 import type { ScheduledJobDefinition } from "./scheduledJobRunner";
 
 const MINUTE = 60_000;
@@ -155,6 +160,15 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createAgentAutoSendDigest(),
   },
   {
+    // FIRSTVISIT-seeker-email-steps (§2.4, D-060): daily digest of unread direct messages from the outbox.
+    // Inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false.
+    name: "dm-notification-digest",
+    description: "Emails each member at most one daily digest of unread direct messages from the outbox; inert while FIRSTVISIT_EMAIL_STEPS_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createDmNotificationDigest(),
+  },
+  {
     // D-174-pool-nudges part 2 (D-384): the review email for a request delivered from the waiting pool, through
     // the existing claim, at most one per referrer per UTC day (D-060). Does nothing while POOL_NUDGES_ENABLED is false.
     name: "pool-review-email",
@@ -189,6 +203,24 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     run: createCareersSiteRefresh(),
   },
   {
+    // SEO-company-backend (D-430/D-537, D-452 (8)): keeps public company SEO copies fresh. Does nothing while
+    // COMPANY_SEO_ENABLED is false.
+    name: "company-seo-refresh",
+    description: "Refreshes up to 25 company SEO copies a run, 4 at a time and 12 s each: copies not refreshed for 50 minutes first, then listed companies with none",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createDefaultCompanySeoRefresh(),
+  },
+  {
+    // ALERTS-backend (D-060, D-455, D-475): one combined digest per canonical person per UTC day;
+    // sits before the two top-tier search sweeps so those remain last. Inert while ALERTS_DIGEST_ENABLED is false.
+    name: "seeker-alerts-digest",
+    description: "Emails seekers at most one daily digest of newly reachable insiders at watched companies and up to 10 new jobs matching their saved searches; inert while ALERTS_DIGEST_ENABLED is false",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createSeekerAlertsDigestSweep(),
+  },
+  {
     // PUSH-backend (D-427/D-435): hourly push recovery, expiry and bounded retention; dispatch runs only while enabled.
     // Sits before the two top-tier search sweeps so those remain last.
     name: "push-notification-sweep",
@@ -196,6 +228,24 @@ export const SCHEDULED_JOBS: readonly ScheduledJobDefinition[] = [
     windowMs: 60 * MINUTE,
     leaseMs: 5 * MINUTE,
     run: createPushNotificationSweep(),
+  },
+  {
+    // PRIVACY-erasure-recovery (D-436/D-481): purges expired temporary completion addresses (24 h fixed
+    // expiry) with a database readback and turns expired sending leases uncertain. Runs while creation is off.
+    name: "privacy-erasure-recovery-tick",
+    description: "Purges expired temporary erasure completion addresses with a readback and recovers expired dispatch leases as uncertain; bounded oldest-first, runs while erasure completion is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 5 * MINUTE,
+    run: createPrivacyErasureRecoveryTick(),
+  },
+  {
+    // OPEN-referrals-sweep (D-425 rules 6-7, OPEN-release): closes open interests after 14 days and
+    // emails at most one interest notice per seeker per UTC day. Nothing while OPEN_TO_REFERRALS_ENABLED is false.
+    name: "open-referrals-sweep",
+    description: "Closes open referral interests after 14 days and emails each seeker at most one interest notice per UTC day; nothing while the OPEN switch is off",
+    windowMs: 60 * MINUTE,
+    leaseMs: 10 * MINUTE,
+    run: createOpenReferralsSweep(),
   },
   {
     // SEARCH-board-discovery-integration (D-465): resumes the current UTC-month Common Crawl cursors within

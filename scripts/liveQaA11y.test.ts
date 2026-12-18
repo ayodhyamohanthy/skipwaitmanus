@@ -1,11 +1,30 @@
 // @vitest-environment node
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { keyboardStep, primaryNameProblems, remeasureBottomBarTargets, settleAnimations, summarizeScan } from "./liveQaA11y.mjs";
 import { planIssueActions } from "./qa-file-bugs.mjs";
-import { A11Y_DEMO_NOTE, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
+import { A11Y_DEMO_NOTE, SIGNED_IN, PUBLIC, createA11yDemoRequest, demoRequestLinkSelector, installReadOnlyGuard, runA11y, withdrawA11yDemoRequests } from "./live-qa-a11y.mjs";
 
+const root = path.resolve(__dirname, "..");
 const node = (target: string[]) => ({ target, html: '<button data-private="not-for-evidence">Private content</button>' });
 const violation = (id: string, impact: string, target = ["#commit"]) => ({ id, impact, nodes: [node(target)] });
+
+const SEEKER_ROUTES_COVERED = ["/work", "/onboarding", "/share", "/warm-paths", "/thread", "/premium", "/developer-console", "/start", "/suggest-company", "/forgot-password", "/reset-password"];
+
+describe("signed-in route coverage (QA-seeker-routes-live-coverage)", () => {
+  it("scans the safe seeker routes signed in at 1280 and 390, keeping /requests and /ask", () => {
+    for (const route of ["/requests", "/ask", ...SEEKER_ROUTES_COVERED]) expect(SIGNED_IN.seeker).toContain(route);
+  });
+
+  it("lists only static safe routes: never /admin and never a parameterized path that needs a run-owned id", () => {
+    const routes = [...PUBLIC, ...Object.values(SIGNED_IN).flat()];
+    expect(routes.some(route => route.startsWith("/admin"))).toBe(false);
+    expect(routes.some(route => /(?:^|\/):/.test(route))).toBe(false);
+    const app = readFileSync(path.join(root, "client/src/App.tsx"), "utf8");
+    for (const route of [...SIGNED_IN.seeker, ...SIGNED_IN.referrer]) expect(app, route).toContain(`path="${route}"`);
+  });
+});
 
 describe("accessibility scan admission", () => {
   it("fails serious and critical rules with route, width and actionable selectors", () => {
@@ -111,7 +130,7 @@ describe("primary action names", () => {
   // and Playwright's includeHidden reads it into the name anyway (checked in Chromium with Playwright 1.63, #2064).
   type Control = { text: string; accessibleName: string; role: string; visible?: boolean; hiddenFromTree?: boolean; shownText?: string; fullName?: string };
   function pageFor(controls: Control[]) {
-    const queries: { name?: string; includeHidden?: boolean }[] = [];
+    const queries: { name?: string | RegExp; includeHidden?: boolean }[] = [];
     return {
       queries,
       locator: () => ({
@@ -119,19 +138,20 @@ describe("primary action names", () => {
         nth: (index: number) => ({
           isVisible: async () => controls[index].visible !== false,
           evaluate: async () => ({ text: controls[index].text, shownText: controls[index].shownText ?? controls[index].text, role: controls[index].role }),
-          and: (query: { role: string; name?: string; exact?: boolean; includeHidden?: boolean }) => ({
+          and: (query: { role: string; name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({
             count: async () => {
               queries.push({ name: query.name, includeHidden: query.includeHidden });
               const control = controls[index];
               if (query.role !== control.role || control.hiddenFromTree && query.includeHidden !== true) return 0;
               if (query.name === undefined) return 1;
               const name = query.includeHidden ? control.fullName ?? control.accessibleName : control.accessibleName;
-              return query.exact && query.name === name ? 1 : 0;
+              const matches = query.name instanceof RegExp ? query.name.test(name) : query.name === name;
+              return matches ? 1 : 0;
             },
           }),
         }),
       }),
-      getByRole: (role: string, options: { name?: string; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
+      getByRole: (role: string, options: { name?: string | RegExp; exact?: boolean; includeHidden?: boolean }) => ({ role, ...options }),
     };
   }
 
@@ -161,6 +181,26 @@ describe("primary action names", () => {
 
   it("still reports a mismatched primary behind an open sheet", async () => {
     const problems = await primaryNameProblems(pageFor([{ text: "Find your company", accessibleName: "Search", role: "button", hiddenFromTree: true }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("accepts an icon-only primary whose accessible name is non-empty (D-543 / #2541)", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button" }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("accepts an icon-only primary behind an open sheet by its own non-empty name", async () => {
+    const page = pageFor([{ text: "", shownText: "→", accessibleName: "Request a referral", role: "button", hiddenFromTree: true }]);
+    expect(await primaryNameProblems(page)).toEqual([]);
+  });
+
+  it("still reports an icon-only primary with no accessible name", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "", shownText: "→", accessibleName: "", role: "button" }]));
+    expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
+  });
+
+  it("still reports visible words whose aria-label differs", async () => {
+    const problems = await primaryNameProblems(pageFor([{ text: "Request a referral", shownText: "Request a referral", accessibleName: "Send request", role: "button" }]));
     expect(problems).toEqual(["[data-g-primary] >> nth=0: primary accessible name differs from visible action text"]);
   });
 
@@ -582,5 +622,16 @@ describe("the referrer checks make and clean up their own demo request (QA-a11y-
     const referrer = summary.roles.find((role: { role: string }) => role.role === "a11y-referrer");
     expect(referrer.routes).toContainEqual(expect.objectContaining({ route: "/demo-request", fails: [expect.stringMatching(/REVIEWER_SEEKER_PASSWORD/)] }));
     expect(referrer.routes.filter((entry: { route: string; fails: string[] }) => entry.route === "/inbox" && entry.fails.some(text => /demo request was not made/.test(text)))).toHaveLength(2);
+  });
+
+  it("QA-seeker-routes-live-coverage: scans each added seeker route at 1280 and 390 with no failure and no write beyond the run-owned demo request", async () => {
+    const server = sandbox();
+    const { events, run } = runnerFixture(server);
+    const { summary } = await run({ seeker: "fixture-seeker", referrer: "fixture-referrer" });
+    const seeker = summary.roles.find((role: { role: string }) => role.role === "a11y-seeker");
+    expect(seeker.routes).toEqual(expect.arrayContaining(SEEKER_ROUTES_COVERED.flatMap(route => [1280, 390].map(width => expect.objectContaining({ route, width, status: 200, fails: [] })))));
+    expect(events.filter(event => !event.endsWith("/api/documents"))).toEqual([
+      "seeker /api/company-referrals", "referrer inbox", "referrer inbox", "seeker /api/company-referrals/900/withdraw",
+    ]);
   });
 });

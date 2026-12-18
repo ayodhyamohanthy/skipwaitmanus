@@ -2,8 +2,8 @@ import { z } from "zod";
 import { jobFunctionSchema } from "./jobFunctions";
 import { REFERRAL_LEVELS } from "./planFamily";
 
-/** D-475: suggestions only; AUTOFILL-release owns activation after composed proof. */
-export const RESUME_AUTOFILL_ENABLED = false;
+/** D-475: suggestions only; released by AUTOFILL-release (D-475, D-497); rollback is setting this back to false. */
+export const RESUME_AUTOFILL_ENABLED = true;
 export const RESUME_AUTOFILL_LIMITS = Object.freeze({
   bytes: 5 * 1024 * 1024,
   pages: 10,

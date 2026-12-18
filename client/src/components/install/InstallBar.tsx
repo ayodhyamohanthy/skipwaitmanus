@@ -1,0 +1,197 @@
+// MOBILE-install-everyone (D-488): every phone visitor is offered the home-screen
+// save in a slim dismissible one-line bar, after the first search that shows
+// results or at the start of the second visit, whichever comes first. Never on
+// the first paint, over the primary commit, during sign-in/code/checkout or
+// over an open dialog. Add opens the saved Android prompt or iOS Safari's
+// two-step sheet; Close keeps it away for 30 days; blocked storage fails closed.
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { X } from "lucide-react";
+import { cn } from "@/lib/utils";
+import { trackClarityEvent } from "@/lib/clarity";
+import { InstallSheet } from "./InstallPrompt";
+import {
+  afterFirstPaint,
+  beginInstallVisit,
+  dismissInstallBar,
+  hasOpenDialog,
+  installBarBlockedPath,
+  isInstallBarDismissed,
+  isInstalledApp,
+  isIosSafari,
+  isPhoneViewport,
+  markInstallSearchSeen,
+  promptDeferredInstall,
+  readSeenInstallSearch,
+  searchResultsShown,
+  useDeferredInstallPrompt,
+  usePageRefresh,
+  usePhoneViewport,
+  MOBILE_INSTALL_BAR,
+} from "./installSupport";
+
+export { MOBILE_INSTALL_BAR };
+
+const BAR_LABEL = "Save SkipWait to your home screen";
+const INSTALL_ERROR = "Installation didn’t open. You can add SkipWait later from your browser’s menu.";
+
+function rectsIntersect(a: DOMRect, b: DOMRect): boolean {
+  return a.width > 0 && a.height > 0 && b.width > 0 && b.height > 0 && a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+}
+
+export function InstallBar({ enabled = MOBILE_INSTALL_BAR }: { enabled?: boolean }) {
+  const deferred = useDeferredInstallPrompt(enabled);
+  const phone = usePhoneViewport();
+  const [visit] = useState(() => (enabled && typeof window !== "undefined" ? beginInstallVisit() : { returning: false, storageOk: false }));
+  const [storageOk, setStorageOk] = useState(visit.storageOk);
+  const [searchSeen, setSearchSeen] = useState(() => visit.storageOk && readSeenInstallSearch());
+  const [dismissed, setDismissed] = useState(() => (enabled && typeof window !== "undefined" ? isInstallBarDismissed() : true));
+  const [installed, setInstalled] = useState(() => (typeof window !== "undefined" && isInstalledApp()));
+  const [painted, setPainted] = useState(false);
+  const [answered, setAnswered] = useState(false);
+  const [blockedPath, setBlockedPath] = useState(() => (typeof window === "undefined" || installBarBlockedPath(window.location.pathname)));
+  const [dialogOpen, setDialogOpen] = useState(() => (typeof document !== "undefined" && hasOpenDialog()));
+  const [commitClear, setCommitClear] = useState(true);
+  const [sheet, setSheet] = useState<{ mode: "android" | "ios"; error: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const announced = useRef(false);
+  const searchSeenRef = useRef(searchSeen);
+  searchSeenRef.current = searchSeen;
+  const storageOkRef = useRef(storageOk);
+  storageOkRef.current = storageOk;
+
+  const mode: "android" | "ios" | null = isIosSafari() ? "ios" : deferred ? "android" : null;
+
+  // Never on the first paint: wait for two painted frames before the bar may show.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    return afterFirstPaint(() => setPainted(true));
+  }, [enabled]);
+
+  useEffect(() => {
+    if (!enabled) return undefined;
+    const onInstalled = () => {
+      setInstalled(true);
+      if (isPhoneViewport()) trackClarityEvent("install_bar_installed");
+    };
+    window.addEventListener("appinstalled", onInstalled);
+    return () => window.removeEventListener("appinstalled", onInstalled);
+  }, [enabled]);
+
+  const measure = useCallback(() => {
+    const node = boxRef.current;
+    if (!node || typeof document === "undefined") return;
+    const barRect = node.getBoundingClientRect();
+    if (barRect.width === 0 && barRect.height === 0) return;
+    const commits = Array.from(document.querySelectorAll<HTMLElement>('[data-g-primary="true"]'));
+    const overlaps = commits.some(element => rectsIntersect(barRect, element.getBoundingClientRect()));
+    setCommitClear(current => (current === !overlaps ? current : !overlaps));
+  }, []);
+
+  const refresh = useCallback(() => {
+    if (typeof window === "undefined") return;
+    const nextBlocked = installBarBlockedPath(window.location.pathname);
+    setBlockedPath(current => (current === nextBlocked ? current : nextBlocked));
+    const nextDialog = hasOpenDialog();
+    setDialogOpen(current => (current === nextDialog ? current : nextDialog));
+    if (storageOkRef.current && !searchSeenRef.current && searchResultsShown()) {
+      if (markInstallSearchSeen()) {
+        searchSeenRef.current = true;
+        setSearchSeen(true);
+      } else {
+        storageOkRef.current = false;
+        setStorageOk(false);
+      }
+    }
+    measure();
+  }, [measure]);
+
+  usePageRefresh(refresh, enabled);
+  useEffect(() => { if (enabled) refresh(); }, [enabled, refresh]);
+  // Measures the fixed bar against any visible primary commit before paint, so it is never painted over one.
+  useLayoutEffect(() => { measure(); });
+
+  const closeBar = useCallback(() => {
+    dismissInstallBar();
+    setDismissed(true);
+    setAnswered(true);
+    trackClarityEvent("install_bar_closed");
+  }, []);
+
+  const eligible = enabled && storageOk && painted && phone && !installed && !dismissed && !answered && !blockedPath && !dialogOpen && mode !== null && (visit.returning || searchSeen);
+  const showing = eligible && commitClear;
+
+  // Attached in the same commit that paints the bar, so Escape closes it from the first frame it is visible.
+  useLayoutEffect(() => {
+    if (!showing) return undefined;
+    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") closeBar(); };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [showing, closeBar]);
+
+  useEffect(() => {
+    if (!showing || announced.current) return;
+    announced.current = true;
+    trackClarityEvent("install_bar_shown");
+  }, [showing]);
+
+  const add = async () => {
+    if (!mode || busy) return;
+    trackClarityEvent("install_bar_add_tapped");
+    setAnswered(true);
+    if (mode === "ios") {
+      setSheet({ mode: "ios", error: "" });
+      return;
+    }
+    setBusy(true);
+    const result = await promptDeferredInstall();
+    setBusy(false);
+    if (!result.ok) setSheet({ mode: "android", error: INSTALL_ERROR });
+  };
+
+  return (
+    <>
+      {eligible ? (
+        <div
+          ref={boxRef}
+          data-install-bar-anchor=""
+          className={cn(
+            "g-scope gdesk:hidden pointer-events-none fixed inset-x-0 z-30 h-11 bottom-[env(safe-area-inset-bottom,0px)] [body:has([data-goal-bottom-bar])_&]:bottom-[calc(var(--g-bottombar-h)+env(safe-area-inset-bottom,0px))]",
+            !commitClear && "invisible",
+          )}
+        >
+          {showing ? (
+            <section aria-label={BAR_LABEL} data-testid="install-bar" className="pointer-events-auto flex h-11 items-center gap-2 border-t border-g-hairline bg-g-surface pl-3 pr-1 motion-safe:animate-g-fade-in motion-reduce:animate-none">
+              <p className="min-w-0 flex-1 truncate text-g-label text-g-ink">{BAR_LABEL}</p>
+              <button
+                type="button"
+                aria-label="Add to home screen"
+                onClick={() => { void add(); }}
+                className="g-hit inline-flex h-8 shrink-0 items-center justify-center rounded-g-control border border-g-ink bg-g-surface px-3 text-g-label font-medium text-g-ink whitespace-nowrap select-none transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover"
+              >
+                Add
+              </button>
+              <button
+                type="button"
+                aria-label="Close"
+                onClick={closeBar}
+                className="g-hit inline-flex size-11 shrink-0 items-center justify-center rounded-g-control text-g-ink-2 transition-colors duration-(--g-dur-hover) ease-g-out hover:bg-g-surface-hover hover:text-g-ink"
+              >
+                <X aria-hidden="true" className="size-5" strokeWidth={1.75} />
+              </button>
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+      {sheet ? (
+        <InstallSheet
+          mode={sheet.mode}
+          busy={busy}
+          error={sheet.error}
+          onInstall={sheet.mode === "android" ? () => { void add(); } : undefined}
+          onClose={() => setSheet(null)}
+        />
+      ) : null}
+    </>
+  );
+}

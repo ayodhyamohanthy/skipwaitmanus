@@ -17,6 +17,8 @@ vi.mock("@/_core/auth", () => ({
 vi.mock("wouter", () => ({ useLocation: () => ["/requests", fixture.go] }));
 vi.mock("@/components/NotificationBell", () => ({ NotificationBell: () => null }));
 vi.mock("@/hooks/useReferrerAccess", () => ({ useReferrerAccess: () => ({ status: "unverified" }) }));
+// SKIPPY-surface (D-540): the separate assistant availability read is not part of this language test.
+vi.mock("@/lib/skippyAccess", () => ({ useSkippyAvailable: () => false }));
 
 import { AccountMenu } from "./AccountMenu";
 import { setLanguage } from "@/lib/i18n";
@@ -53,12 +55,11 @@ describe("account-menu language choice", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("adds a Language entry for the actual reviewed registry (en, es, pt)", async () => {
+  it("adds no Language entry while only English has wired translations (en, es, pt reviewed but hidden)", async () => {
     render(<AccountMenu />);
     await openMenu();
-    fireEvent.click(screen.getByRole("menuitem", { name: "Language" }));
-    const picker = await screen.findByRole("combobox", { name: "Language" });
-    expect(within(picker).getAllByRole("option").map(option => [option.textContent, option.getAttribute("lang")])).toEqual([["English", "en"], ["español", "es"], ["Português (Brasil)", "pt"]]);
+    expect(screen.queryByRole("menuitem", { name: "Language" })).toBeNull();
+    expect(screen.queryByRole("combobox", { name: "Language" })).toBeNull();
   });
 
   it.each([{ loaded: false, signedIn: false }, { loaded: true, signedIn: false }])("keeps private menu controls absent for auth state %j", state => {

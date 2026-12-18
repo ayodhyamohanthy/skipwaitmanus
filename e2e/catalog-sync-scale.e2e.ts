@@ -50,6 +50,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
       created = true;
       pool = mysql.createPool({ ...options, database, connectionLimit: 4 });
       await pool.query("CREATE TABLE companies (id INT NOT NULL PRIMARY KEY) ENGINE=InnoDB; INSERT INTO companies VALUES (3)");
+      await pool.query("CREATE TABLE companyDomains (id INT NOT NULL AUTO_INCREMENT PRIMARY KEY, companyId INT NOT NULL, domain VARCHAR(255) NOT NULL, isPrimary TINYINT(1) NOT NULL DEFAULT 0) ENGINE=InnoDB");
       await pool.query(catalogMigration);
       await pool.query(validatorMigration);
       await pool.query(searchMigration);
@@ -81,7 +82,7 @@ const test = base.extend<Record<never, never>, { catalog: Fixture }>({
 
 const job = (sourceId: number, id: number, title = `Role ${id}`): CatalogJobUpsert => ({
   companyId: 3, sourceId, externalId: String(id), title, rawLocation: "Pune, India", locations: ["Pune"], workMode: "hybrid",
-  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+  department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${sourceId}/${id}`,
   snippet: "Build reliable services for people who are looking for work.", publishedAt: "2026-12-01T09:30:00.000Z",
 });
 const sourceRow = (id: number, provider = "greenhouse"): CatalogSourceRow => ({

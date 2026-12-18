@@ -11,7 +11,7 @@ vi.mock("../../../shared/askNoExpiry", async importOriginal => ({
   ASK_NO_EXPIRY_ENABLED: false,
 }));
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import MyRequests from "./MyRequests";
+import { MyRequestsView } from "./MyRequests";
 
 const { go, getToken, auth } = vi.hoisted(() => ({ go: vi.fn(), getToken: vi.fn().mockResolvedValue("test-token"), auth: { openSignIn: vi.fn() } }));
 
@@ -32,7 +32,7 @@ vi.mock("@/components/AccountMenu", () => ({ AccountMenu: () => <button type="bu
 
 function renderPage() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-  return render(<QueryClientProvider client={client}><MyRequests /></QueryClientProvider>);
+  return render(<QueryClientProvider client={client}><MyRequestsView openToReferralsEnabled={false} /></QueryClientProvider>);
 }
 
 const pendingRequest = { id: 12, title: "Product Designer", targetRoleUrl: "https://careers.acme.com/jobs/design", companyDomain: "acme.com", companyName: null, companyInitials: null, status: "pending", referrerId: 77, queueStatus: "available_for_review", referrerMessage: null, unreadMessageCount: 0, createdAt: "2026-09-01T09:41:00.000Z", updatedAt: "2026-09-02T14:05:00.000Z", attachmentCount: 1 };
@@ -144,6 +144,8 @@ describe("My asks pending states", () => {
     let attempts = 0;
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).includes("/api/credits/summary")) return { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) };
+      if (String(url).includes("/api/trust/score-summary")) return { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) };
+      if (String(url).includes("/api/chargebee/banded/offer")) return { ok: true, status: 200, json: async () => ({ onSale: false }) };
       attempts += 1;
       return attempts === 1
         ? { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }
@@ -173,7 +175,9 @@ describe("My asks pending states", () => {
   it("shows one error for a failed list, not a second slots line in the heading", async () => {
     vi.stubGlobal("fetch", vi.fn(async (url: string) => String(url).includes("/api/credits/summary")
       ? { ok: true, status: 200, json: async () => ({ summary: { totalAvailable: 4 } }) }
-      : { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }));
+      : String(url).includes("/api/trust/score-summary")
+        ? { ok: true, status: 200, json: async () => ({ enabled: true, referrer: null, seeker: null }) }
+        : { ok: false, status: 503, json: async () => ({ error: "Referral service is temporarily unavailable" }) }));
     renderPage();
     expect(await screen.findByRole("alert")).toBeTruthy();
     expect(screen.queryByTestId("asks-slots-error")).toBeNull();
