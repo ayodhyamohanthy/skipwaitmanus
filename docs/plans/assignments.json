@@ -6925,6 +6925,26 @@
       "epic": "ROADMAP"
     },
     {
+      "id": "FIX-red-main-0174-deploy-owned",
+      "title": "Red main 831cb700b: drop the 0174 ATS employer tables from the e2e base so the migration creates them",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-0174-deploy-owned.md",
+      "tier": 2,
+      "lane": "fix-red-main-0174-deploy-owned",
+      "branch": "agent/queue/fix-main-831cb700",
+      "status": "todo",
+      "syncedTo": "D-582",
+      "dependsOn": [],
+      "owns": [
+        "scripts/e2e-server.mjs",
+        "scripts/e2eServerBase.test.ts",
+        "scripts/migrationGateCleanup.test.ts",
+        "docs/plans/FIX-red-main-0174-deploy-owned.md"
+      ],
+      "note": "Main CI run 50314871489 (831cb700b) failed e2e journeys at the migration gate: 0174_ats_employer_submit.sql ERROR 3141 at line 123; PR #2939 run 50314284330 failed the same way. After PR #3264 (bd2f4df34) added the atsEmployerConnections and atsEmployerSubmissions Drizzle models to drizzle/schema.ts with migration 0174, the next main push builds the e2e base schema from bd2f4df34, drizzle-kit push creates the two tables with the wrong shape, and 0174 strict preflight refuses. Fix on the picker red-main lock branch, PR #3311: both tables join DEPLOY_OWNED_TABLES (children before parents) so 0174 creates them itself (BUG-2366), with the completeness pin in scripts/e2eServerBase.test.ts and the drop-order pin in scripts/migrationGateCleanup.test.ts. Local MySQL 8.0.46 prepare proof: failed at 0174 before; after the fix run 1 applied 103, run 2 applied 0, gate passed and database ready; focused suites 72/72. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
+    },
+    {
       "id": "P0-2835-fedcm-console",
       "title": "Incident #2835: the release smoke reads Chrome's FedCM 'Provider's accounts list is empty.' line (a visitor with no Google account) as a page error",
       "row": "ROADMAP",
