@@ -4413,7 +4413,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-backend",
       "title": "VOUCH-evidence backend: employer verification routes, strict evidence send fields and snapshot, evidence read endpoint gated by existing loaders, opted-in AI resume-vs-job brief through the existing model router with caps, deadline and strict validation (D-572)",
@@ -4439,7 +4439,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Session-gated employer email-code send/verify/list/remove (corporate domain, deliverable check, 10-minute TTL, 5 attempts, resend cooldown, hourly limits, raw email deleted on consume, only companyName/emailDomain/verifiedAt stored). Optional strict evidence field on POST /api/company-referrals: 400 evidence_unavailable while the switch is off, invalid/foreign/too-many ids refused before charge, snapshot inside the creation transaction, no price/lifecycle/idempotency change. GET /api/company-referrals/:requestId/evidence uses only getClaimedCompanyReferralDetail or getUnclaimedCompanyReferralPreview, private no-store, 404 while off. AI brief: seeker consent row, generated once per request lazily through routeChat with the seeker's canonical person id, 12 s timeoutMs option (default unchanged), 12,000-char truncated local resume text and public job text, untrusted-data prompt (D-140), strict validation, unavailable on every failure, no raw text stored or logged. No UI, migration, provider, env key or dependency change."
+      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Session-gated employer email-code send/verify/list/remove (corporate domain, deliverable check, 10-minute TTL, 5 attempts, resend cooldown, hourly limits, raw email deleted on consume, only companyName/emailDomain/verifiedAt stored). Optional strict evidence field on POST /api/company-referrals: 400 evidence_unavailable while the switch is off, invalid/foreign/too-many ids refused before charge, snapshot inside the creation transaction, no price/lifecycle/idempotency change. GET /api/company-referrals/:requestId/evidence uses only getClaimedCompanyReferralDetail or getUnclaimedCompanyReferralPreview, private no-store, 404 while off. AI brief: seeker consent row, generated once per request lazily through routeChat with the seeker's canonical person id, 12 s timeoutMs option (default unchanged), 12,000-char truncated local resume text and public job text, untrusted-data prompt (D-140), strict validation, unavailable on every failure, no raw text stored or logged. No UI, migration, provider, env key or dependency change. Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 65e8, 18 Dec 2026 (bc1a0c57d, PR #3235): employer routes, strict evidence send field and in-transaction snapshot, evidence read (existing loaders only), opted-in AI brief; focused 146 tests, full local vitest 23,650 passed with 3 unrelated macOS temp-path failures, pnpm check/build, token audit, migration lint, deploy triggers and scope-check green; exact-head CI and landing evidence follow."
     },
     {
       "row": "ROADMAP",
