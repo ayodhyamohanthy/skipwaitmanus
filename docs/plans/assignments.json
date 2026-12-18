@@ -19815,7 +19815,8 @@
         "docs/plans/assignments.json",
         "client/src/pages/goal/settings/GoalSettings.tsx",
         "client/src/components/goal/goalBoundary.test.ts",
-        "client/src/test/goalPagesBoundary.test.ts"
+        "client/src/test/goalPagesBoundary.test.ts",
+        "docs/plans/GOAL_UI_COVERAGE.md"
       ],
       "note": "Parent section 4, ui packet. File-owned disabled implementation/acceptance only; normal picker claim and protected exact green CI. Preserve D-245/D-398/D-400/D-406/D-408/D-414/D-415. New switches stay off until their separate release. No distinct-person merge, money/legal/login rule or Group change.",
       "priority": "P1",
