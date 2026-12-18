@@ -49,4 +49,4 @@ Replaying #2921's five PRs against registry `1900b7a7` and their first-parent di
 
 ## Status
 
-- PROCESS-scorecard-d370: done — [8e324b80e](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/8e324b80e7667df4148b1867ee782b0255fa605c) — gpt-6.3-astra · 5cab — 2026-12-18 — retired review metrics and corrected queue matching; 54/54 focused tests passed; required CI and PR merge pending.
+- PROCESS-scorecard-d370: done — [8e324b80e](https://github.com/ayodhyamohanthy/skipwaitmanus/commit/8e324b80e7667df4148b1867ee782b0255fa605c) — gpt-6.3-astra · 5cab — 2026-12-18 — retired review metrics and corrected queue matching; 54/54 focused tests passed; required CI and PR merge pending. Make-green takeover — Claude Code · db76 — 2026-12-18: the only red check on #3130 was the `e2e/device-auto-prompt.e2e.ts` cookie-notice race, also red on main and fixed there by #3149 (BUG-3148); merged origin/main 80ec87dd5, no scorecard change needed.
