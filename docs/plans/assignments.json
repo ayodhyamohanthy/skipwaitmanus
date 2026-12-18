@@ -25896,8 +25896,8 @@
       "dependsOn": [],
       "id": "LANDING-hero-presence-truth",
       "title": "Landing hero names companies with no verified referrer (all four rotating wordmarks read referrerPresence none, live 2026-12-18) (D-430, D-454, D-588)",
-      "lane": "landing-hero-presence-truth",
-      "branch": "agent/queue/landing-hero-presence-truth",
+      "lane": "hero-presence-truth",
+      "branch": "agent/queue/hero-presence-truth",
       "owns": [
         "shared/landingContent.ts",
         "client/src/pages/goal/home/HeroLogoSlot.tsx",

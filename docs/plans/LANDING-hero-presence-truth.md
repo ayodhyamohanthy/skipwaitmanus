@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Task / tier | `LANDING-hero-presence-truth` / Tier 2 |
-| Lane / branch | `landing-hero-presence-truth` / `agent/queue/landing-hero-presence-truth` |
+| Lane / branch | `hero-presence-truth` / `agent/queue/hero-presence-truth` |
 | Depends on | none (`referrerPresence` is live on `GET /api/companies/:slug`) |
 | Checked | origin/main `159e17651`, live API release `443e9dbf5`, D-588 |
 
