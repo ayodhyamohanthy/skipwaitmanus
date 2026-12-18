@@ -1389,6 +1389,78 @@ export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
   check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
 ]);
 
+// CLARIFY-backend (0162, D-475): one anonymous pre-accept question/reply per claim and its
+// durable notice/email outbox. Exact migration contract; every UUID/hex is ascii_bin.
+const preAcceptAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const preAcceptUtf8Text = customType<{ data: string; driverData: string; config: { length: number }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const preAcceptOperationEnum = customType<{ data: "ask" | "reply"; driverData: string }>({
+  dataType: () => "enum('ask','reply') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const preAcceptOutboxStatusEnum = customType<{ data: "pending" | "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('pending','leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+export const preAcceptQuestions = mysqlTable("preAcceptQuestions", {
+  questionId: preAcceptAsciiChar("questionId", { length: 36 }).notNull().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull(),
+  claimEventId: int("claimEventId").notNull(),
+  referrerCanonicalPersonId: int("referrerCanonicalPersonId").notNull(),
+  seekerCanonicalPersonId: int("seekerCanonicalPersonId").notNull(),
+  questionText: preAcceptUtf8Text("questionText", { length: 280 }).notNull(),
+  askedAt: datetime("askedAt", { fsp: 3 }).notNull(),
+  replyDeadlineAt: datetime("replyDeadlineAt", { fsp: 3 }).notNull(),
+  questionIdempotencyKey: preAcceptAsciiChar("questionIdempotencyKey", { length: 36 }).notNull(),
+  questionFingerprint: preAcceptAsciiChar("questionFingerprint", { length: 64 }).notNull(),
+  replyText: preAcceptUtf8Text("replyText", { length: 500 }),
+  repliedAt: datetime("repliedAt", { fsp: 3 }),
+  replyIdempotencyKey: preAcceptAsciiChar("replyIdempotencyKey", { length: 36 }),
+  replyFingerprint: preAcceptAsciiChar("replyFingerprint", { length: 64 }),
+}, table => [
+  uniqueIndex("pre_accept_questions_claim_uq").on(table.referralRequestId, table.claimEventId),
+  uniqueIndex("pre_accept_questions_ask_replay_uq").on(table.referrerCanonicalPersonId, table.questionIdempotencyKey),
+  uniqueIndex("pre_accept_questions_reply_replay_uq").on(table.seekerCanonicalPersonId, table.replyIdempotencyKey),
+  index("pre_accept_questions_claim_event_idx").on(table.claimEventId),
+  foreignKey({ name: "pre_accept_questions_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_claim_event_fk", columns: [table.claimEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_referrer_fk", columns: [table.referrerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_seeker_fk", columns: [table.seekerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("pre_accept_questions_ids_ck", sql`referralRequestId > 0 AND claimEventId > 0 AND referrerCanonicalPersonId > 0 AND seekerCanonicalPersonId > 0 AND referrerCanonicalPersonId <> seekerCanonicalPersonId`),
+  check("pre_accept_questions_keys_ck", sql`REGEXP_LIKE(questionId, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c') AND REGEXP_LIKE(questionIdempotencyKey, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c') AND (replyIdempotencyKey IS NULL OR REGEXP_LIKE(replyIdempotencyKey, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c'))`),
+  check("pre_accept_questions_fingerprints_ck", sql`REGEXP_LIKE(questionFingerprint, '^[0-9a-f]{64}$', 'c') AND (replyFingerprint IS NULL OR REGEXP_LIKE(replyFingerprint, '^[0-9a-f]{64}$', 'c'))`),
+  check("pre_accept_questions_text_ck", sql`CHAR_LENGTH(questionText) BETWEEN 1 AND 280 AND (replyText IS NULL OR CHAR_LENGTH(replyText) BETWEEN 1 AND 500)`),
+  check("pre_accept_questions_window_ck", sql`replyDeadlineAt > askedAt AND replyDeadlineAt <= DATE_ADD(askedAt, INTERVAL 48 HOUR)`),
+  check("pre_accept_questions_reply_ck", sql`(replyText IS NULL AND repliedAt IS NULL AND replyIdempotencyKey IS NULL AND replyFingerprint IS NULL) OR (replyText IS NOT NULL AND repliedAt IS NOT NULL AND replyIdempotencyKey IS NOT NULL AND replyFingerprint IS NOT NULL AND repliedAt >= askedAt AND repliedAt < replyDeadlineAt)`),
+]);
+
+export const preAcceptQuestionOutbox = mysqlTable("preAcceptQuestionOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  questionId: preAcceptAsciiChar("questionId", { length: 36 }).notNull(),
+  operation: preAcceptOperationEnum("operation").notNull(),
+  recipientCanonicalPersonId: int("recipientCanonicalPersonId").notNull(),
+  status: preAcceptOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("pre_accept_question_outbox_operation_uq").on(table.questionId, table.operation),
+  index("pre_accept_question_outbox_recipient_idx").on(table.recipientCanonicalPersonId, table.createdAt),
+  index("pre_accept_question_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "pre_accept_question_outbox_question_fk", columns: [table.questionId], foreignColumns: [preAcceptQuestions.questionId] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_question_outbox_recipient_fk", columns: [table.recipientCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("pre_accept_question_outbox_recipient_ck", sql`recipientCanonicalPersonId > 0`),
+  check("pre_accept_question_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("pre_accept_question_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+  ]);
+
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
 // migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
 // summary, app UTC time and RESTRICT identity links. No money/bonus columns.
@@ -3424,6 +3496,114 @@ export const webPushDeliveries = mysqlTable("webPushDeliveries", {
   check("web_push_deliveries_time_ck", sql`updatedAt >= createdAt AND nextAttemptAt >= createdAt AND (leaseExpiresAt IS NULL OR leaseExpiresAt > createdAt) AND (submissionAt IS NULL OR submissionAt >= createdAt) AND (terminalAt IS NULL OR (terminalAt >= createdAt AND (submissionAt IS NULL OR terminalAt >= submissionAt)))`),
   check("web_push_deliveries_enum_ck", sql`state IN ('pending','leased','submitting','accepted','unknown','rejected','suppressed','expired') AND (providerOutcome IS NULL OR providerOutcome IN ('accepted','unknown','rejected','endpoint_gone','retryable_rejection'))`),
 ]);
+
+// RSEARCH-api (0153, D-460/D-475): the five additive referrer-candidate-search tables. All are
+// written only through server/referrerSearch.ts; consent receipts are append-only, the daily
+// counter is locked per referrer/UTC day and an accepted interest references the ordinary
+// referral request created by the existing creator.
+const referrerSearchAscii = customType<{ data: string; driverData: string; config: { length: number }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+
+export const referrerSearchConsents = mysqlTable("referrerSearchConsents", {
+  id: int("id").autoincrement().primaryKey(),
+  canonicalPersonId: int("canonicalPersonId").notNull(),
+  actorUserId: int("actorUserId").notNull(),
+  operationId: referrerSearchAscii("operationId", { length: 37 }).notNull(),
+  payloadDigest: referrerSearchAscii("payloadDigest", { length: 65 }).notNull(),
+  policyVersion: referrerSearchAscii("policyVersion", { length: 32 }).notNull(),
+  consent: tinyint("consent", { unsigned: true }).notNull(),
+  profileJson: json("profileJson"),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("rsearch_consent_owner_uq").on(table.id, table.canonicalPersonId),
+  uniqueIndex("rsearch_consent_operation_uq").on(table.canonicalPersonId, table.operationId),
+  index("rsearch_consent_person_idx").on(table.canonicalPersonId, table.id),
+  index("rsearch_consent_actor_idx").on(table.actorUserId),
+  foreignKey({ name: "rsearch_consent_person_fk", columns: [table.canonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_consent_actor_fk", columns: [table.actorUserId], foreignColumns: [users.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchExclusions = mysqlTable("referrerSearchExclusions", {
+  consentId: int("consentId").notNull(),
+  companyId: int("companyId").notNull(),
+}, table => [
+  primaryKey({ columns: [table.consentId, table.companyId] }),
+  index("rsearch_exclusion_company_idx").on(table.companyId),
+  foreignKey({ name: "rsearch_exclusion_consent_fk", columns: [table.consentId], foreignColumns: [referrerSearchConsents.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_exclusion_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchCardGrants = mysqlTable("referrerSearchCardGrants", {
+  cardRef: referrerSearchAscii("cardRef", { length: 37 }).notNull().primaryKey(),
+  consentId: int("consentId").notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  companyId: int("companyId").notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("rsearch_card_binding_uq").on(table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId),
+  index("rsearch_card_consent_idx").on(table.consentId, table.seekerPersonId),
+  index("rsearch_card_referrer_idx").on(table.referrerPersonId, table.expiresAt),
+  index("rsearch_card_company_idx").on(table.companyId),
+  foreignKey({ name: "rsearch_card_consent_fk", columns: [table.consentId, table.seekerPersonId], foreignColumns: [referrerSearchConsents.id, referrerSearchConsents.canonicalPersonId] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_card_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_card_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export const referrerSearchDailyCounts = mysqlTable("referrerSearchDailyCounts", {
+  referrerPersonId: int("referrerPersonId").notNull(),
+  dayUtc: date("dayUtc", { mode: "string" }).notNull(),
+  sentCount: tinyint("sentCount", { unsigned: true }).notNull(),
+}, table => [
+  primaryKey({ columns: [table.referrerPersonId, table.dayUtc] }),
+  foreignKey({ name: "rsearch_daily_person_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+const referrerSearchInterestState = customType<{ data: "sent" | "accepted" | "declined" | "expired" | "withdrawn"; driverData: string }>({
+  dataType: () => "enum('sent','accepted','declined','expired','withdrawn') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referrerSearchInterests = mysqlTable("referrerSearchInterests", {
+  interestRef: referrerSearchAscii("interestRef", { length: 37 }).notNull().primaryKey(),
+  cardRef: referrerSearchAscii("cardRef", { length: 37 }).notNull(),
+  seekerPersonId: int("seekerPersonId").notNull(),
+  referrerPersonId: int("referrerPersonId").notNull(),
+  companyId: int("companyId").notNull(),
+  operationId: referrerSearchAscii("operationId", { length: 37 }).notNull(),
+  payloadDigest: referrerSearchAscii("payloadDigest", { length: 65 }).notNull(),
+  jobJson: json("jobJson").notNull(),
+  role: varchar("role", { length: 300 }).notNull(),
+  note: varchar("note", { length: 300 }).notNull(),
+  state: referrerSearchInterestState("state").notNull(),
+  createdAt: datetime("createdAt", { mode: "date", fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { mode: "date", fsp: 3 }).notNull(),
+  closedAt: datetime("closedAt", { mode: "date", fsp: 3 }),
+  referralRequestId: int("referralRequestId"),
+  decisionOperationId: referrerSearchAscii("decisionOperationId", { length: 37 }),
+  decisionDigest: referrerSearchAscii("decisionDigest", { length: 65 }),
+  withdrawOperationId: referrerSearchAscii("withdrawOperationId", { length: 37 }),
+  withdrawDigest: referrerSearchAscii("withdrawDigest", { length: 65 }),
+  liveSeekerPersonId: int("liveSeekerPersonId").generatedAlwaysAs(sql`CASE WHEN state = 'sent' THEN seekerPersonId ELSE NULL END`, { mode: "stored" }),
+}, table => [
+  uniqueIndex("rsearch_interest_operation_uq").on(table.referrerPersonId, table.operationId),
+  uniqueIndex("rsearch_interest_live_pair_uq").on(table.referrerPersonId, table.liveSeekerPersonId),
+  uniqueIndex("rsearch_interest_request_uq").on(table.referralRequestId),
+  index("rsearch_interest_card_idx").on(table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId),
+  index("rsearch_interest_seeker_idx").on(table.seekerPersonId, table.state, table.createdAt),
+  index("rsearch_interest_company_idx").on(table.companyId),
+  index("rsearch_interest_quiet_idx").on(table.referrerPersonId, table.seekerPersonId, table.state, table.closedAt),
+  index("rsearch_interest_expiry_idx").on(table.state, table.expiresAt),
+  foreignKey({ name: "rsearch_interest_card_fk", columns: [table.cardRef, table.seekerPersonId, table.referrerPersonId, table.companyId], foreignColumns: [referrerSearchCardGrants.cardRef, referrerSearchCardGrants.seekerPersonId, referrerSearchCardGrants.referrerPersonId, referrerSearchCardGrants.companyId] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_seeker_fk", columns: [table.seekerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_referrer_fk", columns: [table.referrerPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "rsearch_interest_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+]);
+
+export type ReferrerSearchConsent = typeof referrerSearchConsents.$inferSelect;
+export type ReferrerSearchInterest = typeof referrerSearchInterests.$inferSelect;
 
 // ATS-CONFIRM-backend-ui (D-179, D-475 feature 5, 0163): verified ATS referral-receipt proof bound to one
 // request. Durable fields are the contract's boolean verdict, provider, signed header timestamp and the

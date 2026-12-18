@@ -88,6 +88,46 @@ describe("/appeal/:token", () => {
     expect(await screen.findByText(/belongs to a different account/)).toBeTruthy();
   });
 
+  it("keeps the draft and explains an uncertain submission when the connection drops, then retries safely", async () => {
+    let posts = 0;
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => {
+      if (init?.method !== "POST") return reply({ appeal: baseAppeal });
+      posts += 1;
+      if (posts === 1) throw new TypeError("Failed to fetch");
+      return reply({ ok: true, appeal: { status: "submitted", submittedAt: "2026-12-16T11:00:00.000Z" } }, 201);
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Appeal />);
+    await screen.findByLabelText("Your appeal");
+    fireEvent.change(screen.getByLabelText("Your appeal"), { target: { value: "I never sent those messages; the thread is in the app." } });
+    fireEvent.click(screen.getByRole("button", { name: "Send my appeal" }));
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toContain("we do not know whether your appeal was sent");
+    expect(alert.textContent).toContain("Your draft is still here");
+    expect(alert.textContent).toContain("sending again is safe");
+    expect(alert.textContent).not.toMatch(/failed to fetch/i);
+    expect((screen.getByLabelText("Your appeal") as HTMLTextAreaElement).value).toContain("I never sent those messages");
+    fireEvent.click(screen.getByRole("button", { name: "Send my appeal" }));
+    await waitFor(() => expect(screen.getByText("Your appeal is with the review team")).toBeTruthy());
+    expect(posts).toBe(2);
+  });
+
+  it("replaces a raw connection error on load with plain retry guidance", async () => {
+    let gets = 0;
+    const fetchMock = vi.fn(async () => {
+      gets += 1;
+      if (gets === 1) throw new TypeError("Failed to fetch");
+      return reply({ appeal: baseAppeal });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Appeal />);
+    const alert = await screen.findByRole("alert");
+    expect(alert.textContent).toBe("We could not reach SkipWait. Check your connection and try again.");
+    expect(alert.textContent).not.toMatch(/failed to fetch/i);
+    fireEvent.click(screen.getByRole("button", { name: "Try again" }));
+    expect(await screen.findByLabelText("Your appeal")).toBeTruthy();
+  });
+
   it("keeps the form open and says so when the submit fails", async () => {
     stub(reply({ appeal: baseAppeal }), reply({ error: "We could not submit this appeal right now." }, 500));
     render(<Appeal />);
