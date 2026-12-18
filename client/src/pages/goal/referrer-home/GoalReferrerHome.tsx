@@ -13,6 +13,7 @@ import { TrustScoreCard } from "@/components/goal/TrustScoreCard";
 import { ReferrerDmKit } from "@/components/referrer-home/ReferrerDmKit";
 import { OpenCandidates } from "@/components/referrer-home/OpenCandidates";
 import { WallCareersPicksPanel } from "@/components/wall-picks/WallCareersPicksPanel";
+import { FindCandidatesEntry } from "@/pages/goal/referrer/FindCandidates";
 import { OPEN_TO_REFERRALS_ENABLED } from "@shared/openToReferrals";
 import { REFERRER_DM_KIT_ENABLED } from "@shared/referrerDmKit";
 import { REQUEST_INBOX_LINK_ENABLED } from "@shared/requestInboxLink";
@@ -304,6 +305,9 @@ export default function GoalReferrerHome() {
                 <WallCareersPicksPanel access={{ ...home.data.access, companyName: company?.name ?? home.data.access.companyName }} />
               </div>
             ) : null}
+
+            {/* RSEARCH-release (D-460/D-526): supply hook and entry to candidate search; hidden while the switch is off. */}
+            <FindCandidatesEntry className="mt-6" getToken={getToken} />
 
             <div className="mt-6 grid gap-6 gdesk:grid-cols-[minmax(0,1fr)_320px]">
               <Waiting view={view} nowMs={nowMs} />

@@ -54,6 +54,7 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/work` | `pages/Work` | `D-048-p3-profile` | D-048-p3-profile: to be added by its lane packet |
 | `/p/:handle` | `pages/PublicProfile` | `D-048-p3-public-profile` | D-048-p3-public-profile: to be added by its lane packet |
 | `/referrer-home` | `pages/ReferrerHome` | `D-048-p3-referrer-home` | D-048-p3-referrer-home: todo |
+| `/referrer/find-candidates` | `pages/goal/referrer/FindCandidates` | `RSEARCH-referrer-ui` | RSEARCH-referrer-ui: goal-native candidate search, verified at 1280/390/320; `RSEARCH-release` turns it on and mounts the referrer-home/verify entry |
 | `/invite` | `pages/Invite` | `D-048-p3-invite` | D-048-p3-invite: todo |
 | `/referrer-setup` | `pages/ReferrerSetup` | `D-048-p3-referrer-home` | D-048-p3-referrer-home: todo |
 | `/safety` | `pages/Safety` | `D-048-p3-support` | D-048-p3-support: to be added by its lane packet |

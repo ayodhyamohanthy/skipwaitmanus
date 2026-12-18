@@ -6,8 +6,8 @@ import { jobFunctionSchema } from "./jobFunctions";
 import { isOwnEmployer, type PersonWorkEmail } from "./ownEmployer";
 import { REFERRAL_LEVELS } from "./planFamily";
 
-/** D-460/D-475: source switch; only RSEARCH-release may enable the composed flow. */
-export const REFERRER_SEARCH_ENABLED = false;
+/** D-460/D-475, released by RSEARCH-release (D-526): on; setting this false is the one-line rollback. */
+export const REFERRER_SEARCH_ENABLED = true;
 export const REFERRER_SEARCH_POLICY_VERSION = "referrer-search-v1";
 export const REFERRER_SEARCH_LIMITS = Object.freeze({
   interestsPerDay: 5, interestDays: 7, declineQuietDays: 90, aggregateMinPeople: 3, pageSize: 50,
