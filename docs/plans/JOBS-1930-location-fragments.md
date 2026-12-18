@@ -120,4 +120,4 @@ sweep re-reads the boards); live readback happens after the affected boards re-s
 
 ## Status
 
-- JOBS-1930-location-fragments: in progress — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 66fb — 2026-12-18 — branch agent/queue/jobs-1930-location-fragments
+- JOBS-1930-location-fragments: done — d10158251 — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 66fb — 2026-12-18 — branch agent/queue/jobs-1930-location-fragments — parseGreenhouseLocation now treats | as a top-level and parenthesised list separator, removes the whole Remote-Friendly (with parenthesised qualifier)/Remote Worker work-mode phrase, respects commas inside parentheses, drops parenthesised region-code lists and splits pipe lists with unknown city/country pairs (Victoria, Australia | Remote-Friendly, Australia → Victoria, Australia); red-first 12 live-string cases plus invariant check (no |, Friendly, unmatched parentheses); 555 affected job-source/facet/route tests pass; pnpm check, design-token audit, migration lint, deploy triggers and build pass; exact-head CI, landing and live Anthropic/global facets readback remain pending.
