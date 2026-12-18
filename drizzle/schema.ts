@@ -1516,6 +1516,66 @@ export const referralCircleMembers = mysqlTable("referralCircleMembers", {
   check("referralCircleMembers_lifecycle_ck", sql`leftAt IS NULL OR (leftAt >= joinedAt AND leaveOperationId IS NOT NULL)`),
 ]);
 
+// REFERRAL-proof-link (0168, D-556, D-558, D-569): hash-only, two-sided-consent proof links for
+// an accepted or referred private referral. The token is derived from the server secret and never
+// stored; only its SHA-256 hex digest lives here. ASCII binary identifiers, UTF-8 binary company
+// and role snapshots, app UTC time and RESTRICT identity links. No name, email, message, outcome,
+// money or per-referrer column exists.
+const referralProofAscii = customType<{ data: string; driverData: string; config: { kind: "char" | "varchar"; length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ kind, length }) => `${kind}(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const referralProofUtf8 = customType<{ data: string; driverData: string; config: { length: 200 }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const referralProofStateColumn = customType<{ data: "awaiting_consent" | "active" | "revoked" | "expired"; driverData: string }>({
+  dataType: () => "enum('awaiting_consent','active','revoked','expired') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const referralProofStageColumn = customType<{ data: "accepted" | "referred"; driverData: string }>({
+  dataType: () => "enum('accepted','referred') CHARACTER SET ascii COLLATE ascii_bin",
+});
+
+export const referralProofLinks = mysqlTable("referralProofLinks", {
+  id: int("id", { unsigned: true }).autoincrement().primaryKey(),
+  requestId: int("requestId").notNull(),
+  companyId: int("companyId").notNull(),
+  companyName: referralProofUtf8("companyName", { length: 200 }).notNull(),
+  roleTitle: referralProofUtf8("roleTitle", { length: 200 }).notNull(),
+  referralStage: referralProofStageColumn("referralStage").notNull(),
+  referralAt: datetime("referralAt", { fsp: 3 }).notNull(),
+  seekerCanonicalPersonId: int("seekerCanonicalPersonId").notNull(),
+  referrerCanonicalPersonId: int("referrerCanonicalPersonId").notNull(),
+  createdByCanonicalPersonId: int("createdByCanonicalPersonId").notNull(),
+  operationId: referralProofAscii("operationId", { kind: "char", length: 36 }).notNull(),
+  tokenHash: referralProofAscii("tokenHash", { kind: "char", length: 64 }).notNull(),
+  liveRequestKey: referralProofAscii("liveRequestKey", { kind: "varchar", length: 64 }),
+  state: referralProofStateColumn("state").notNull(),
+  seekerConsentAt: datetime("seekerConsentAt", { fsp: 3 }),
+  referrerConsentAt: datetime("referrerConsentAt", { fsp: 3 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  expiresAt: datetime("expiresAt", { fsp: 3 }).notNull(),
+  revokedAt: datetime("revokedAt", { fsp: 3 }),
+}, table => [
+  uniqueIndex("referralProofLinks_tokenHash_uq").on(table.tokenHash),
+  uniqueIndex("referralProofLinks_liveRequest_uq").on(table.liveRequestKey),
+  uniqueIndex("referralProofLinks_operation_uq").on(table.createdByCanonicalPersonId, table.operationId),
+  index("referralProofLinks_request_idx").on(table.requestId, table.id),
+  index("referralProofLinks_seeker_idx").on(table.seekerCanonicalPersonId, table.createdAt, table.id),
+  index("referralProofLinks_referrer_idx").on(table.referrerCanonicalPersonId, table.createdAt, table.id),
+  index("referralProofLinks_expiry_idx").on(table.state, table.expiresAt, table.id),
+  foreignKey({ name: "referralProofLinks_request_fk", columns: [table.requestId], foreignColumns: [referralRequests.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralProofLinks_company_fk", columns: [table.companyId], foreignColumns: [companies.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralProofLinks_seeker_fk", columns: [table.seekerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralProofLinks_referrer_fk", columns: [table.referrerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "referralProofLinks_creator_fk", columns: [table.createdByCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("referralProofLinks_ids_ck", sql`requestId > 0 AND companyId > 0 AND seekerCanonicalPersonId > 0 AND referrerCanonicalPersonId > 0 AND createdByCanonicalPersonId > 0`),
+  check("referralProofLinks_parties_ck", sql`seekerCanonicalPersonId <> referrerCanonicalPersonId AND (createdByCanonicalPersonId = seekerCanonicalPersonId OR createdByCanonicalPersonId = referrerCanonicalPersonId)`),
+  check("referralProofLinks_hash_ck", sql`CHAR_LENGTH(tokenHash) = 64 AND CHAR_LENGTH(operationId) = 36`),
+  check("referralProofLinks_text_ck", sql`CHAR_LENGTH(companyName) >= 1 AND CHAR_LENGTH(roleTitle) >= 1`),
+  check("referralProofLinks_expiry_ck", sql`expiresAt = DATE_ADD(createdAt, INTERVAL 90 DAY)`),
+  check("referralProofLinks_lifecycle_ck", sql`(state = 'awaiting_consent' AND liveRequestKey = CONCAT('proof:', requestId) AND revokedAt IS NULL AND ((seekerConsentAt IS NOT NULL AND referrerConsentAt IS NULL) OR (seekerConsentAt IS NULL AND referrerConsentAt IS NOT NULL))) OR (state = 'active' AND liveRequestKey = CONCAT('proof:', requestId) AND revokedAt IS NULL AND seekerConsentAt IS NOT NULL AND referrerConsentAt IS NOT NULL) OR (state = 'revoked' AND liveRequestKey IS NULL AND revokedAt IS NOT NULL AND revokedAt >= createdAt) OR (state = 'expired' AND liveRequestKey IS NULL AND revokedAt IS NULL)`),
+  check("referralProofLinks_time_ck", sql`referralAt <= createdAt AND (seekerConsentAt IS NULL OR seekerConsentAt >= createdAt) AND (referrerConsentAt IS NULL OR referrerConsentAt >= createdAt)`),
+]);
+
 export const referralRequestSaves = mysqlTable("referralRequestSaves", {
   id: int("id").autoincrement().primaryKey(),
   referralRequestId: int("referralRequestId").notNull().references(() => referralRequests.id, { onDelete: "cascade" }),

@@ -40,6 +40,8 @@ const RULES: Rule[] = [
   rule("/api/ask-invites", 1, true),
   // SHARE-api (D-507): the public request-share landing token and its resolve action.
   rule("/api/request-shares", 1, true),
+  // REFERRAL-proof-link (D-556, D-569): the public proof token read.
+  rule("/api/referral-proofs", 1, true),
   // A storage key can hold slashes and a person's file name: drop everything after the prefix.
   rule("/api/documents/by-key", 1, false),
   // Browser link routes (client/src/App.tsx; /share-card is also served by the server)
@@ -50,6 +52,8 @@ const RULES: Rule[] = [
   rule("/r", 1, true),
   // SHARE-api (D-507): the browser landing route for a shared request token.
   rule("/request-share", 1, true),
+  // REFERRAL-proof-link (D-556, D-569): the browser proof-link route.
+  rule("/proof", 1, true),
   // AUDIT-appeal-path (D-490 B9): the single-use notice token is a credential; scrub it everywhere.
   rule("/appeal", 1, true),
 ];

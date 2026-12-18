@@ -62,6 +62,7 @@ import { registerOpenToReferralsInterestRoutes } from "../openToReferralsInteres
 import { registerTwoSidedScoringRoutes } from "../twoSidedScoringRoutes";
 import { askInviteFeatureGateMiddleware, registerAskInviteRoutes } from "../askInviteRoutes";
 import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from "../requestShareRoutes";
+import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -357,6 +358,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerPublicProofRoutes(app, {});
   registerReferralDrivesRoutes(app, { resolveIdentity });
   registerReferralCirclesRoutes(app, { resolveIdentity });
+  // REFERRAL-proof-link (D-556, D-558, D-569): participant list/create/consent/revoke and the
+  // token-only public proof read; the token is never proof and every read re-checks eligibility.
+  registerReferralProofRoutes(app, { resolveIdentity });
   registerStorageProxy(app);
   registerDbDocumentRoute(app, { resolveIdentity });
   // AUDIT-appeal-path (D-490 B9): public appeal by single-use notice token and the admin appeal answer.

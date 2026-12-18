@@ -16,6 +16,9 @@ describe("scrubTelemetryPath (FND-4)", () => {
     // SHARE-api (D-507): the seeker's public request-share landing token.
     expect(scrubTelemetryPath(`/request-share/${SECRET}`)).toBe("/request-share/:token");
     expect(scrubTelemetryPath(`/request-share/${SECRET}/`)).toBe("/request-share/:token/");
+    // REFERRAL-proof-link (D-556, D-569): the public proof-link token page.
+    expect(scrubTelemetryPath(`/proof/${SECRET}`)).toBe("/proof/:token");
+    expect(scrubTelemetryPath(`/proof/${SECRET}/`)).toBe("/proof/:token/");
   });
 
   it("replaces the token segment of every token-bearing API route and keeps the rest of the path", () => {
@@ -32,6 +35,10 @@ describe("scrubTelemetryPath (FND-4)", () => {
     // SHARE-api (D-507): the public request-share landing and its resolve action.
     expect(scrubTelemetryPath(`/api/request-shares/${SECRET}`)).toBe("/api/request-shares/:token");
     expect(scrubTelemetryPath(`/api/request-shares/${SECRET}/resolve`)).toBe("/api/request-shares/:token/resolve");
+    // REFERRAL-proof-link (D-556, D-569): the public proof token read; the owner list is not token-bearing.
+    expect(scrubTelemetryPath(`/api/referral-proofs/${SECRET}`)).toBe("/api/referral-proofs/:token");
+    expect(scrubTelemetryPath(`/api/referral-proofs/${SECRET}/`)).toBe("/api/referral-proofs/:token/");
+    expect(scrubTelemetryPath("/api/referral-proof")).toBe("/api/referral-proof");
   });
 
   it("replaces a storage key in full, even one that carries slashes or a person's file name", () => {
