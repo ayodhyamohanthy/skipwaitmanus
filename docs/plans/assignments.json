@@ -4385,7 +4385,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-storage",
       "title": "VOUCH-evidence storage: additive guarded migration for seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers and askEvidenceBriefs with Drizzle models, reconciliation, erasure and owner-scoped store (D-572)",
@@ -4407,7 +4407,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Allocate the next free migration number against main and open branches (0171 expected on 18 Dec 2026); guarded additive four-table migration proven apply-twice with drift refusal and populated-legacy preservation, real-MySQL e2e, Drizzle models, SELECT-only schemaReconcile declarations and privacy-erasure removal. Owner-scoped store: atomic one-use verification code consume, attempt limit, app-clock expiry, max 5 employers per account and one per domain, request snapshot insert, brief row create/claim/read with bounded attempts. No HTTP route, UI, sign-in or money change."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (3a2f9c534, PR #3242): 0173_vouch_evidence.sql guarded additive four-table migration (seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers, askEvidenceBriefs; exact-shape/drift refusal, partial resume, apply-twice), Drizzle models and SELECT-only schemaReconcile declarations, owner-scoped server/vouchEvidenceStore.ts (keyed-hash one-use verification code with 5-attempt lock and app-clock 10-minute expiry, employer cap 5 and one row per domain, ordered send snapshots, brief create/claim/read/update with 3-attempt bound), privacy erasure of all four tables. Real-MySQL migration e2e 5/5 on MySQL 8.0.46, focused suites 211, pnpm check, token audit, migration lint, deploy-trigger check and migration-gate prepare (run 1 101 applied, run 2 0 applied, database ready) green; merged latest main 0162 e2e fix. No HTTP route, UI, money, sign-in, legal, env or dependency change; VOUCH_EVIDENCE_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
