@@ -149,19 +149,12 @@ async function compare(referencePath, livePath, outDir, name, sliceHeight) {
 }
 
 // Goal surfaces (D-048-F-harness): no kit reference PNGs. Each id's route comes
-// from client/src/lib/goalSurfaces.ts (single source of truth, parsed at run
-// time - that file lands with F-flags, so --goal errors clearly until then).
-// Captures go to design/goal-ui/captures/<id>/<fixture-state>-<width>.png.
+// from the capture tool's own surface table (moved there when the goal surface
+// flag module was removed, D-332). Captures go to
+// design/goal-ui/captures/<id>/<fixture-state>-<width>.png.
 async function goalSurfaceRoutes() {
-  const file = path.join("client/src/lib/goalSurfaces.ts");
-  if (!existsSync(file)) throw new Error("--goal needs client/src/lib/goalSurfaces.ts (D-048-F-flags); integrate that row first or capture with --route instead");
-  const source = await readFile(file, "utf8");
-  const table = source.slice(source.indexOf("GOAL_SURFACES"), source.indexOf("} as const"));
-  const routes = {};
-  for (const m of table.matchAll(/"([\w-]+)":\s*\[((?:"[^"]*"\s*,?\s*)*)\]/g)) {
-    routes[m[1]] = [...m[2].matchAll(/"([^"]*)"/g)].map(x => x[1]);
-  }
-  return routes;
+  const { SURFACE_ROUTES } = await import("../release-captures.mjs");
+  return SURFACE_ROUTES;
 }
 
 async function captureGoal(args) {

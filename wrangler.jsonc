@@ -21,8 +21,13 @@
     { "pattern": "skipwait.tech/api/*", "zone_name": "skipwait.tech" },
     { "pattern": "www.skipwait.tech/api/*", "zone_name": "skipwait.tech" },
     { "pattern": "skipwait.tech/sitemap.xml", "zone_name": "skipwait.tech" },
-    // The sitemap is served by the container (direct DB reads); Pages keeps its function as the fallback shape.
-    { "pattern": "skipwait.me/sitemap.xml", "zone_name": "skipwait.me" }
+    { "pattern": "skipwait.tech/sitemap-pages.xml", "zone_name": "skipwait.tech" },
+    { "pattern": "skipwait.tech/sitemap-jobs.xml", "zone_name": "skipwait.tech" },
+    // SEARCH-job-pages-pages: /sitemap.xml is a sitemap index; pages and jobs are child sitemaps served by the
+    // container (direct DB reads); Pages keeps its function as the fallback shape.
+    { "pattern": "skipwait.me/sitemap.xml", "zone_name": "skipwait.me" },
+    { "pattern": "skipwait.me/sitemap-pages.xml", "zone_name": "skipwait.me" },
+    { "pattern": "skipwait.me/sitemap-jobs.xml", "zone_name": "skipwait.me" }
   ],
   // Scheduled jobs: src/worker.ts scheduled() POSTs the container's
   // /api/internal/jobs/tick, signed from JWT_SECRET (shared/jobsTick.ts JOBS_CRON).

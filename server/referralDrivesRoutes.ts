@@ -1,5 +1,5 @@
-// DRIVE-backend (D-177 / D-476): the dark shareable-drive API. While
-// REFERRAL_DRIVES_ENABLED is false every path answers 404 before identity,
+// DRIVE-backend (D-177 / D-476): the shareable-drive API. When the switch is off
+// (REFERRAL_DRIVES_ENABLED=false, the rollback) every path answers 404 before identity,
 // schema or storage work. Publication, colleague co-host enrollment and the
 // takedown come only from server proof; bodies and responses use the shared
 // contracts, and failures are fixed codes with scrubbed diagnostics.
@@ -7,8 +7,8 @@ import type { Express, Request, RequestHandler, Response } from "express";
 import { rateLimit } from "express-rate-limit";
 import { z } from "zod";
 import {
-  REFERRAL_DRIVES_ENABLED, publicReferralDriveSchema, referralDriveCoHostJoinSchema,
-  referralDriveCreateSchema, referralDriveSlugSchema,
+  REFERRAL_DRIVES_ENABLED, publicReferralDriveSchema, publicReferralDrivesResponseSchema,
+  referralDriveCoHostJoinSchema, referralDriveCreateSchema, referralDriveSlugSchema,
 } from "../shared/referralDrives";
 import { workEmailCodeRequiredBody } from "../shared/referrerStepUp";
 import { isTrustedAuthPost } from "./_core/authPostGuard";
@@ -23,9 +23,9 @@ import {
 import { captureServerError } from "./sentry";
 
 const RATE_LIMIT_PER_MINUTE = 60;
-const DRIVE_READ_PATH = /^\/api\/drives\/[^/]+\/?$/;
+const DRIVE_READ_PATH = /^\/api\/drives(?:\/[^/]+)?\/?$/;
 const DRIVE_WRITE_PATH = /^\/api\/drives(?:\/co-host|\/[^/]+\/close)?\/?$/;
-type DriveRoute = "publish" | "read" | "co_host" | "close";
+type DriveRoute = "publish" | "read" | "list" | "co_host" | "close";
 type DriveErrorCode =
   | "not_available" | "invalid_input" | "sign_in_required" | "verify_work_email" | "forbidden_origin"
   | "operation_conflict" | "company_employee_required" | "rate_limited" | "temporarily_unavailable";
@@ -91,7 +91,7 @@ export function createReferralDrivesFeatureGate(enabled: () => boolean = () => R
   };
 }
 
-/** Production gate for the shared switch (REFERRAL_DRIVES_ENABLED=false). */
+/** Production gate for the shared switch (REFERRAL_DRIVES_ENABLED=true; rollback: false). */
 export const referralDrivesFeatureGateMiddleware: RequestHandler = createReferralDrivesFeatureGate();
 
 export function registerReferralDrivesRoutes(app: Express, deps: ReferralDriveRouteDeps): void {
@@ -222,6 +222,24 @@ export function registerReferralDrivesRoutes(app: Express, deps: ReferralDriveRo
       return fail(res, 503, { error: "temporarily_unavailable" });
     }
     return res.status(result.replayed ? 200 : 201).json(drive.data);
+  });
+
+  app.get("/api/drives", readLimit, async (_req, res) => {
+    res.set("Cache-Control", "no-store");
+    if (!enabled()) return fail(res, 404, { error: "not_available" });
+    let drives: unknown;
+    try {
+      drives = await (await loadStore()).listPublic({ now: now() });
+    } catch {
+      reportUnavailable(res, "list");
+      return fail(res, 503, { error: "temporarily_unavailable" });
+    }
+    const parsed = publicReferralDrivesResponseSchema.safeParse({ drives });
+    if (!parsed.success) {
+      reportUnavailable(res, "list");
+      return fail(res, 503, { error: "temporarily_unavailable" });
+    }
+    return res.status(200).json(parsed.data);
   });
 
   app.get("/api/drives/:slug", readLimit, async (req, res) => {

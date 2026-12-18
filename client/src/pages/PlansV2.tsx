@@ -147,7 +147,7 @@ function TopUpTable({ book }: { book: PlanPriceBook }) {
       <p className="mt-2 max-w-[640px] text-g-small text-g-ink-3">
         One price per level, the same in every plan. Buy only within your band. Volume saves up to {maxDiscount.savePct}% at {maxDiscount.minQuantity}+ referrals.
       </p>
-      <div className="mt-4 grid grid-cols-2 gap-3 gdesk:grid-cols-4 gdesk:gap-4">
+      <div className="mt-4 grid grid-cols-2 gap-3 min-[1024px]:grid-cols-4 min-[1024px]:gap-4">
         {(Object.keys(TOPUP_PRICE) as ReferralLevel[]).map(level => (
           <div key={level} className="rounded-2xl border border-g-hairline bg-g-surface p-4">
             <p className="font-g-mono text-[11px] uppercase tracking-[0.14em] text-g-ink-3">{LEVEL_DISPLAY_NAME[level]}</p>
@@ -224,7 +224,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
           </details>
         </section>
       ) : null}
-      <div className="mt-4 flex flex-col gap-4 gdesk:flex-row gdesk:items-end gdesk:justify-between">
+      <div className="mt-4 flex flex-col gap-4 min-[1024px]:flex-row min-[1024px]:items-end min-[1024px]:justify-between">
         <div>
           <h1 className="text-[28px] font-semibold leading-[1.05] tracking-[-0.03em] gdesk:text-[44px]">Choose your referrers.</h1>
           <p className="mt-3 max-w-[640px] text-g-body text-g-ink-2 max-gdesk:hidden">{planIntroduction}</p>
@@ -276,7 +276,7 @@ export default function PlansV2({ book = "INR", onBookChange, sales, offerHighli
           ))}
         </div>
       </fieldset>
-      <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-4">
+      <div className="mt-8 grid gap-4 max-gdesk:mt-3 gdesk:grid-cols-2 min-[1024px]:grid-cols-4">
         <FreePlanCard book={activeBook} />
         {PLAN_FAMILY.map(plan => <PlanCard key={plan.id} planId={plan.id} book={activeBook} sales={sales} phoneHidden={plan.id !== shown} earlyBirdEnabled={earlyBirdEnabled} />)}
       </div>

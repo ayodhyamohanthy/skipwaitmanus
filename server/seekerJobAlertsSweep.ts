@@ -22,6 +22,9 @@ import {
 } from "../shared/seekerJobAlerts";
 import { rankJobTitleWithSynonyms } from "../shared/jobTitleTerms";
 import { configuredPublicOrigin } from "./_core/authPostGuard";
+import {
+  createAlertChannelDelivery, type AlertChannelDeliveryDeps,
+} from "./alertChannelsDelivery";
 import { getDb } from "./db";
 import { isDuplicateKeyError } from "./dbErrors";
 import { sendTransactionalEmail, type TransactionalEmailResult } from "./emailDelivery";
@@ -47,6 +50,15 @@ export type DigestEmailInput = DigestEmailMessage & {
 };
 export type PlaceMatcherFactory = (location: string) => Promise<(locations: readonly string[], workMode?: string) => boolean>;
 
+export type ChannelDigestDeliveryInput = {
+  db: Db;
+  canonicalPersonId: number;
+  utcDay: string;
+  companyItems: readonly DigestCompanyItem[];
+  jobItems: readonly DigestJobItem[];
+  nowMs: number;
+};
+
 export type SeekerAlertsDigestDeps = {
   enabled?: () => boolean;
   now?: () => number;
@@ -56,6 +68,9 @@ export type SeekerAlertsDigestDeps = {
   secret?: () => string;
   origin?: () => string;
   placeMatcher?: PlaceMatcherFactory;
+  /** ALERTS-channels (D-571): best-effort non-email delivery after a successful email step. */
+  deliverChannel?: (input: ChannelDigestDeliveryInput) => Promise<unknown>;
+  channelDeliveryDeps?: AlertChannelDeliveryDeps;
 };
 
 type AlertCandidate = {
@@ -123,6 +138,7 @@ export function buildDigestEmailMessage(input: {
   companyItems: readonly Pick<DigestCompanyItem, "companyName" | "companyUrl">[];
   jobItems: readonly Pick<DigestJobItem, "title" | "companyName" | "locationLine" | "url">[];
   unsubscribeUrl: string;
+  radarUrl?: string;
 }): DigestEmailMessage {
   const jobs = input.jobItems.length;
   const companies = input.companyItems.length;
@@ -149,6 +165,7 @@ export function buildDigestEmailMessage(input: {
     }
     textLines.push("");
   }
+  if (input.radarUrl) textLines.push(`Your radar: ${input.radarUrl}`, "");
   textLines.push("You get at most one digest email a day, and only when something new matches.", `Turn off these alerts: ${input.unsubscribeUrl}`);
   const text = textLines.join("\n");
 
@@ -167,7 +184,8 @@ export function buildDigestEmailMessage(input: {
     }
     htmlParts.push("</ul>");
   }
-  htmlParts.push(`<p style="margin:24px 0 0;font-size:13px;line-height:1.5;color:#3f3f46">You get at most one digest email a day, and only when something new matches. <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#0a0a0a">Turn off these alerts</a>.</p>`);
+  if (input.radarUrl) htmlParts.push(`<p style="margin:24px 0 0;font-size:13px;line-height:1.5"><a href="${escapeHtml(input.radarUrl)}" style="color:#0a0a0a">Open your radar</a></p>`);
+  htmlParts.push(`<p style="margin:${input.radarUrl ? "8px" : "24px"} 0 0;font-size:13px;line-height:1.5;color:#3f3f46">You get at most one digest email a day, and only when something new matches. <a href="${escapeHtml(input.unsubscribeUrl)}" style="color:#0a0a0a">Turn off these alerts</a>.</p>`);
   const html = `<!doctype html><html lang="en"><body style="margin:0;padding:24px;font-family:Arial,'Helvetica Neue',sans-serif;color:#0a0a0a;background:#ffffff"><main style="max-width:560px;margin:0 auto">${htmlParts.join("")}</main></body></html>`;
 
   return { subject, text, html };
@@ -455,6 +473,11 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
   const secretOf = deps.secret ?? (() => process.env.JWT_SECRET ?? "");
   const originOf = deps.origin ?? (() => configuredPublicOrigin() ?? DEFAULT_ORIGIN);
   const placeMatcher: PlaceMatcherFactory = deps.placeMatcher ?? (async location => (await loadJobPlaceResolver()).matcher(location));
+  const channelDelivery = deps.deliverChannel ?? ((input: ChannelDigestDeliveryInput) =>
+    createAlertChannelDelivery(deps.channelDeliveryDeps ?? {})({
+      db: input.db, canonicalPersonId: input.canonicalPersonId, utcDay: input.utcDay,
+      companyItems: input.companyItems, jobItems: input.jobItems, nowMs: input.nowMs,
+    }));
 
   return async (context: JobRunContext): Promise<JobRunOutput> => {
     if (!enabled()) return { processed: 0, failed: 0, skipped: "alerts digest disabled" };
@@ -490,7 +513,7 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
           canonicalPersonId: personId, scope: "all", issuedAt: now.toISOString(),
         });
         const unsubscribeUrl = `${origin}${SEEKER_ALERT_UNSUBSCRIBE_PATH}?token=${encodeURIComponent(token)}`;
-        const message = buildDigestEmailMessage({ companyItems, jobItems, unsubscribeUrl });
+        const message = buildDigestEmailMessage({ companyItems, jobItems, unsubscribeUrl, radarUrl: `${origin}/radar` });
         const delivery = await sendEmail({
           to: candidate.email, ...message, headers: seekerAlertUnsubscribeHeaders(token),
         });
@@ -508,6 +531,13 @@ export function createSeekerAlertsDigestSweep(deps: SeekerAlertsDigestDeps = {})
             companyWatchIds: companyItems.map(item => item.watchId),
           });
           processed += 1;
+          // ALERTS-channels (D-571): best-effort channel delivery runs after the authoritative
+          // email step; a failed or uncertain channel never changes the email result or other people.
+          try {
+            await channelDelivery({ db: db as unknown as Db, canonicalPersonId: personId, utcDay, companyItems, jobItems, nowMs });
+          } catch {
+            // Isolated by design: the delivery module records its own durable outcome.
+          }
         } else if (verdict === "failed") {
           await markReceiptFailed(db as unknown as Db, { canonicalPersonId: personId, utcDay, leaseOwner });
           failed += 1;

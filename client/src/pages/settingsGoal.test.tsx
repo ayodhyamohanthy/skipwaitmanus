@@ -58,6 +58,7 @@ const DEFAULTS: Record<string, Reply> = {
   "GET /api/referrer/slack-webhook": ok({ connected: false, active: false }),
   "PUT /api/referrer/slack-webhook": ok({ connected: true, active: true }),
   "DELETE /api/referrer/slack-webhook": ok({ connected: false, active: false }),
+  "GET /api/alert-channels": ok({ destination: null }),
   "PUT /api/account/preferences": ok({ preferences: { notifyNewAsk: true } }),
   "GET /api/account/sessions": SESSIONS([]),
   "DELETE /api/account/sessions/:id": ok({}),
@@ -231,9 +232,9 @@ describe("Goal /settings: section content", () => {
   it("reports a failed panel load instead of rendering it empty", async () => {
     stubApi({ "GET /api/blocks/mine": [reply(500, { error: "The blocked list is unavailable right now" })], "GET /api/account/sessions": [reply(500, { error: "down" })], "GET /api/privacy/export-requests/latest": [reply(500, { error: "down" })] });
     const view = renderAt("?section=privacy");
-    const blocksError = await screen.findByTestId("goal-error-state");
-    expect(blocksError.textContent).toContain("We could not load your blocked list.");
+    expect(await screen.findByText("We could not load your blocked list.")).toBeTruthy();
     expect(screen.queryByText("You haven't blocked anyone.")).toBeNull();
+    expect(await screen.findByText("We could not load Open to referrals.")).toBeTruthy();
     expect(await screen.findByText("We could not check your latest export. Nothing was requested.")).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Request my data" })).toBeNull();
     assertGoalPage(view.container, GOAL_PAGE);

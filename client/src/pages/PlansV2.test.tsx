@@ -144,7 +144,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     window.history.pushState({}, "", "/plans?currency=INR");
     stubFetch(offer);
     renderConnected();
-    await waitFor(() => expect(screen.getAllByRole("button", { name: /^Buy / }).length).toBe(2));
+    await waitFor(() => expect(screen.getAllByRole("button", { name: /^(?:Buy|Claim) / }).length).toBe(2));
     expect(screen.queryAllByText("Checkout not switched on yet")).toEqual([]);
   });
 
@@ -154,7 +154,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     renderConnected();
     await waitFor(() => expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith("/api/chargebee/banded/offer"))).toBe(true));
     expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length);
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
   });
 
   it("offers no purchase on the referrer role and never reads the offer (D-055)", async () => {
@@ -164,7 +164,7 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.getAllByText("Checkout not switched on yet").length).toBe(PLAN_FAMILY.length);
     await new Promise(resolve => setTimeout(resolve, 20));
     expect(fetchMock.mock.calls.some(([url]) => String(url).includes("/api/chargebee/"))).toBe(false);
-    expect(screen.queryAllByRole("button", { name: /^Buy / })).toEqual([]);
+    expect(screen.queryAllByRole("button", { name: /^(?:Buy|Claim) / })).toEqual([]);
   });
 
   it("D-477: shows 4 columns (Free + 3 bands), BETA Early bird pill, highlighted Mid to Senior, and inline INR/USD currency switcher", () => {
@@ -209,5 +209,21 @@ describe("PlansV2Connected sells from the server's banded offer (BANDED-ui)", ()
     expect(screen.queryByRole("region", { name: "Beta early bird offer" })).toBeNull();
     expect(document.body.textContent).not.toMatch(/early bird|most popular/i);
     expect(screen.getByRole("region", { name: "Mid to Senior" }).getAttribute("data-featured")).toBe("true");
+  });
+});
+
+describe("PlansV2 narrow desktop (FIRSTVISIT-speed-a11y §2.28)", () => {
+  it("stacks the header and uses two columns from 641px until the 1024px four-column layout", () => {
+    render(<PlansV2 book="INR" />);
+    const planGrid = screen.getByRole("region", { name: "Free" }).parentElement;
+    expect(planGrid?.className).toContain("gdesk:grid-cols-2");
+    expect(planGrid?.className).toContain("min-[1024px]:grid-cols-4");
+    expect(planGrid?.className).not.toContain("gdesk:grid-cols-4");
+    const header = screen.getByRole("heading", { level: 1, name: "Choose your referrers." }).closest("div.flex");
+    expect(header?.className).toContain("min-[1024px]:flex-row");
+    expect(header?.className).not.toContain("gdesk:flex-row");
+    const topUpGrid = screen.getByRole("region", { name: "Extra referrals" }).querySelector("div.grid");
+    expect(topUpGrid?.className).toContain("min-[1024px]:grid-cols-4");
+    expect(topUpGrid?.className).not.toContain("gdesk:grid-cols-4");
   });
 });

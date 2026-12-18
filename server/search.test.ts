@@ -939,6 +939,16 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(discover).toHaveBeenLastCalledWith("Stripe", "client");
   });
 
+  it("never corrects a real company's own name into a different listed company (#3328)", async () => {
+    const zscaler = { name: "Zscaler", domain: "zscaler.com", source: "wikidata" as const };
+    const discover = vi.fn(async (query: string) => ({ companies: query.toLowerCase() === "zscaler" ? [zscaler] : [], degraded: false }));
+    const result = await runUniversalSearch("zscaler", deps({ discover, loadDirectory: async () => ({ companies: [company({ id: 9, slug: "scaler", name: "Scaler", domains: ["scaler.com"] })], presentIds: new Set<number>() }) }), "client", undefined, false, true);
+    expect(result.correctedQuery).toBeUndefined();
+    expect(result.companies).toEqual([]);
+    expect(result.discovered.map(hit => hit.name)).toEqual(["Zscaler"]);
+    expect(discover).toHaveBeenCalledTimes(1);
+  });
+
   it.each(["initial", "corrected", "local"])("P0-search-500: the %s typo catalog failure degrades once without a repeated failed read", async phase => {
     const failure = new Error("private query and database details");
     const searchJobs = vi.fn(async (_q: string, _limit: number, location?: string, own?: readonly number[]) => {
@@ -1004,5 +1014,69 @@ describe("company-name typos in the universal search (SEARCH-company-typos, D-49
     expect(search).toHaveBeenLastCalledWith("stirpe", expect.anything(), undefined);
     expect((await request(app).get("/api/search").query({ q: "stirpe", typos: "yes" })).status).toBe(400);
     expect((await request(app).get("/api/search").query({ q: "stirpe", exact: "0" })).status).toBe(400);
+  });
+});
+
+describe("issue #3054: a pasted Ashby or Lever link finds its catalog job as the posting page or the application form", () => {
+  const ashbyPosting = "https://jobs.ashbyhq.com/openai/0b7c2d5e-1f3a-4c8e-9d2b-6a1e5f4c3b2a";
+  const leverPosting = "https://jobs.lever.co/palantir/5d1e2f3a-4b5c-6d7e-8f90-a1b2c3d4e5f6";
+
+  /** The production lookup over a fake catalog: the `inArray` spellings it sends are the only rows it can read. */
+  async function lookup(stored: readonly CatalogJobRow[], pasted: string) {
+    const sent: unknown[][] = [];
+    const chain = {
+      from: () => chain, innerJoin: () => chain, orderBy: () => chain,
+      where(condition: Parameters<MySqlDialect["sqlToQuery"]>[0]) {
+        const params = new MySqlDialect().sqlToQuery(condition).params;
+        sent.push(params);
+        rows = stored.filter(row => params.includes(row.applyUrl));
+        return chain;
+      },
+      limit: async () => rows,
+    };
+    let rows: readonly CatalogJobRow[] = [];
+    const getDb = vi.spyOn(database, "getDb").mockResolvedValue({ select: () => chain } as unknown as Awaited<ReturnType<typeof database.getDb>>);
+    try {
+      const result = await runUniversalSearch(pasted, deps({ findCatalogJobByUrl: createUniversalSearchDeps(async () => undefined).findCatalogJobByUrl }));
+      return { ids: result.jobs.map(hit => hit.id), sent };
+    } finally {
+      getDb.mockRestore();
+    }
+  }
+
+  it.each([
+    ["an Ashby posting URL finds a row that still holds the old form URL", `${ashbyPosting}/application`, ashbyPosting],
+    ["an Ashby form URL finds a row that now holds the posting URL", ashbyPosting, `${ashbyPosting}/application`],
+    ["an Ashby posting URL finds a row holding the posting URL", ashbyPosting, ashbyPosting],
+    ["a Lever posting URL finds a row that still holds the old /apply URL", `${leverPosting}/apply`, leverPosting],
+    ["a Lever /apply URL finds a row that now holds the posting URL", leverPosting, `${leverPosting}/apply`],
+  ])("%s", async (_name, storedUrl, pasted) => {
+    const { ids } = await lookup([job({ id: 3054, title: "Research Engineer", applyUrl: storedUrl })], pasted);
+    expect(ids).toEqual([3054]);
+  });
+
+  it("prefers the row that holds the exact pasted link over its counterpart", async () => {
+    const { ids } = await lookup([
+      job({ id: 1, title: "Research Engineer", applyUrl: `${ashbyPosting}/application`, publishedAt: "2026-12-10T00:00:00.000Z" }),
+      job({ id: 2, title: "Research Engineer", applyUrl: ashbyPosting, publishedAt: "2026-11-10T00:00:00.000Z" }),
+    ], ashbyPosting);
+    expect(ids).toEqual([2]);
+  });
+
+  it("sends every www and trailing-slash spelling of both links, none cut off", async () => {
+    const { sent } = await lookup([], ashbyPosting);
+    expect(sent).toHaveLength(1);
+    for (const base of [ashbyPosting, `${ashbyPosting}/application`]) {
+      const www = base.replace("https://", "https://www.");
+      for (const form of [base, `${base}/`, www, `${www}/`]) expect(sent[0]).toContain(form);
+    }
+  });
+
+  it("never matches another job's form, nor a Greenhouse link's made-up counterpart", async () => {
+    expect((await lookup([job({ id: 9, title: "Engineer", applyUrl: "https://jobs.ashbyhq.com/openai/other/application" })], ashbyPosting)).ids).toEqual([]);
+    const greenhouse = "https://boards.greenhouse.io/acme/jobs/123";
+    const { ids, sent } = await lookup([job({ id: 10, title: "Engineer", applyUrl: `${greenhouse}/application` })], greenhouse);
+    expect(ids).toEqual([]);
+    expect(sent[0]).not.toContain(`${greenhouse}/application`);
   });
 });

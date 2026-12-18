@@ -6,7 +6,7 @@ import { readJobLink } from "@/lib/jobLink/readJobLink";
 import { REFER_DOOR_ROUTE } from "@shared/referDoorContent";
 import { SEARCH_TRY_LABEL } from "@shared/landingContent";
 import { useLandingContent } from "@/lib/landingLocale";
-import { HeroLogoSlot } from "./HeroLogoSlot";
+import { HeroLogoSlot, useLandingWordmarks } from "./HeroLogoSlot";
 import { LandingBar } from "./LandingBar";
 import { LandingGlobe } from "./LandingGlobe";
 import { pickForLink } from "./linkPick";
@@ -174,6 +174,9 @@ export function LandingMotionToggle() {
 export function LandingHero() {
   const { global: copy } = useLandingContent();
   const [, setLocation] = useLocation();
+  // LANDING-hero-referrer-presence (D-592): only wordmarks whose company has a verified referrer rotate;
+  // null while the public read is unanswered, so the slot holds its neutral text rather than guessing.
+  const presentWordmarks = useLandingWordmarks();
   // A visitor can type into the prerendered snapshot's identical bar, or pick its Search tab, while the
   // bundle is still loading; mounting must not eat that. The snapshot's inline script mirrors the text,
   // the focus and the tab into the globals read here.
@@ -211,7 +214,7 @@ export function LandingHero() {
             {/* What the slot shows, in words: a pasted link's company finishes the sentence (D-508 (2)). */}
             <span className="sw-sr" data-testid="landing-heading-company">{company ? `${company.label}.` : copy.h1Sr}</span>
           </h1>
-          <HeroLogoSlot company={company} />
+          <HeroLogoSlot company={company} present={presentWordmarks} />
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
           {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the Beta search only, never to a
               pasted job link (D-508 keeps the link-first bar). A press fills the words; the bar's own

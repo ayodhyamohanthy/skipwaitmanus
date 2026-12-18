@@ -7,6 +7,7 @@ import React from "react";
 import { cleanup, render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { EARLY_BIRD_OFFER_ENABLED } from "@shared/earlyBirdOffer";
 import { BANDED_SALES_ON, FREE_ALLOWANCE_REQUIRES_VERIFIED_CARD, PLAN_FAMILY } from "@shared/planFamily";
 import {
   EXTRA_REFERRALS_SALE_LINE,
@@ -48,8 +49,10 @@ describe("every pricing surface reads one source and says the same true thing", 
 
   it("/plans sells the banded plans and needs no card for the free allowance", () => {
     render(<PlansV2 book="USD" sales={sales as never} />);
-    expect(screen.getByRole("button", { name: "Buy Early to Mid" })).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Buy Mid to Senior" })).toBeTruthy();
+    // The released early bird offer changes the on-sale CTA from Buy to Claim (D-474, D-477).
+    const cta = EARLY_BIRD_OFFER_ENABLED ? "Claim" : "Buy";
+    expect(screen.getByRole("button", { name: `${cta} Early to Mid` })).toBeTruthy();
+    expect(screen.getByRole("button", { name: `${cta} Mid to Senior` })).toBeTruthy();
     expect(screen.getByRole("link", { name: "Apply" })).toBeTruthy();
     expect(screen.queryByText("Checkout not switched on yet")).toBeNull();
     const free = screen.getByRole("region", { name: "Free" });

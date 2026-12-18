@@ -27,3 +27,7 @@ token, and this goes to Sentry. The auth event and the 503 copy are unchanged.
 
 `server/_core/googleOneTap*.test.ts`: 206 tests pass with the change. The next 503 on that route names its stage
 and upstream code in Sentry instead of only `provider_error`.
+
+## Status
+
+- `TECH-one-tap-provider-code`: done (included in `TECH-one-tap-sign-in-fix`) — DeepSeek V4.1 Flash · 94aa — 2026-12-17 — `server/_core/workosAuth.ts` at `6bdda0c61` on branch `agent/claude/one-tap-sign-in-fix` carries `upstreamFailureCode` and the closed Sentry `stage`/`upstream` fields on the ceremony, identity and session 503 paths; `server/_core/googleOneTapRoutes.test.ts` checks each stage, closed upstream code and no email/message leak. PR #2833 is superseded by the combined fix; required CI on the combined PR remains unverified here.

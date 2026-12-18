@@ -262,7 +262,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "inline") {
     return (
-      <div role="dialog" aria-label={dialogLabel} data-testid="cookie-consent-inline" className={INLINE_CLASS}>
+      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-inline" className={INLINE_CLASS}>
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
         <CookieActions className={INLINE_CHOICE_CLASS} rowClassName="mt-1.5 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
@@ -271,7 +271,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
 
   if (variant === "bar") {
     return (
-      <div role="dialog" aria-label={dialogLabel} data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
+      <div role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-testid="cookie-consent-bar" className="g-scope shrink-0 border-t border-g-hairline bg-g-surface px-4 pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))]">
         <CookieWords className="text-[12px] leading-[1.35] text-g-ink" essentialOnly={essentialOnly} />
         <CookieActions className={BAR_CHOICE_CLASS} rowClassName="mt-1 flex justify-end gap-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
@@ -282,7 +282,7 @@ export default function CookieConsent({ variant = "card" }: { variant?: "card" |
     <>
       {/* The floating notice reserves its height at the end of the page so the footer stays reachable. */}
       {place === "flow" ? null : <div aria-hidden="true" style={{ height: bannerHeight }} data-testid="cookie-consent-spacer" />}
-      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
+      <div ref={bannerRef} role="dialog" aria-label={dialogLabel} data-cookie-consent="true" data-cookie-place={place} className={`${CARD_SURFACE} ${place === "flow" ? CARD_IN_FLOW : CARD_FLOATING}${place === "aside" ? ` ${CARD_ASIDE}` : ""}`} style={place === "aside" && lift > 0 ? { bottom: `calc(max(1.5rem, env(safe-area-inset-bottom)) + ${lift}px)` } : undefined}>
         <CookieWords className="text-g-body text-g-ink max-gdesk:text-g-meta" essentialOnly={essentialOnly} />
         <CookieActions className={CHOICE_CLASS} rowClassName="mt-4 flex flex-wrap justify-end gap-2 max-gdesk:mt-2" essentialOnly={essentialOnly} onChoose={save} />
       </div>
