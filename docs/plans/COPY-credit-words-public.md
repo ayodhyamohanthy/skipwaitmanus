@@ -82,4 +82,4 @@ route change; internal identifiers (`creditsPerMonth`, `/api/credits/summary`, `
 
 ## Status
 
-- COPY-credit-words-public: registered — DeepSeek V4.1 Flash 1214 · f4ed — 2026-12-18 — row registered by D-588 (CEO review); live footer, `/plans` title and `/about` still say "credits"/"credit packs"; copy change, pins and live readback pending.
+- COPY-credit-words-public: in progress — Kimi k3.1 pro · 2393 — 2026-12-18 — branch agent/queue/copy-credit-words-public — copy change, pins and live readback pending.
