@@ -63,9 +63,9 @@ The living system map is in [`docs/SYSTEM_MAP.md`](./docs/SYSTEM_MAP.md) and the
 
 The fears brief `docs/TRUST.md` binds all three; packet `docs/plans/REFER-concerns.md`.
 
-## The link-first front door (D-508, owner, Dec 10 2026)
+## The single-search front door (D-617, owner, Dec 19 2026; supersedes D-508 (1))
 
-The homepage bar opens on **Job link** ("Paste job link", "Request a referral" to `/ask?jobUrl=`), with **Search** as a BETA tab ("Beta: can be buggy. A job link always works."). The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; the reference prototype is `design/vibecode-front-door/` on branch `vibecode/link-first-front-door` until `LANDING-link-first` carries it onto `main`; rows `LANDING-link-first` and `REFER-door`, packet `docs/plans/LANDING-link-first.md`.
+The homepage has **one search bar**, with no Job link tab: job seekers search by job title or company, or paste a job link directly in the same field ("Job title, company or job link", commit **Search** to `/explore?q=`). A pasted or typed job link is read from its address alone, fills the heading slot with its company, switches the commit to **Request a referral** and hands over to `/ask?jobUrl=`. The one Beta line ("Beta: can be buggy. A job link always works.") stays under the bar while it holds words. The approved globe hero stays; its cards link to company pages; "How it goes" is told in pictures, with the FAQ kept as closed questions. A referrer meets `/refer` before any work email: the employer-policy question (No is told to pass), the five employer-rules points, then the unchanged work-email sign-in. The fears brief is `docs/TRUST.md`; packet `docs/plans/LANDING-link-first.md` (D-508 (2)-(6) and D-511 stand).
 
 ## A job-search engine, not a company directory (D-503, owner, Dec 10 2026)
 

@@ -178,11 +178,11 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-globe-art { animation: sw-globe-in 1.2s ease both; }
 @media (prefers-reduced-motion: reduce) { .sw-landing .sw-globe-art { animation: none !important; } }
 
-/* LANDING-link-first (D-508, owner, Dec 10 2026: "prioritize url pasting for referral", "i want next to 0 text and
-   visual"): the one bar (Job link first, Search tagged BETA), a pasted link's company in the heading slot and at the
-   middle of the globe, the six globe cards as links, and the black band told in three drawings and five marks.
-   Ported from the approved reference (design/vibecode-front-door). Scoped to .sw-landing and built from the concept's
-   own variables; it sits after the concept block, so it wins where both name the same thing. */
+/* LANDING-link-first (D-508, owner, Dec 10 2026) and D-617 (owner, Dec 19 2026): one search bar (job title,
+   company or a pasted job link), a pasted link's company in the heading slot and at the middle of the globe, the
+   six globe cards as links, and the black band told in three drawings and five marks. Ported from the approved
+   reference (design/vibecode-front-door). Scoped to .sw-landing and built from the concept's own variables; it
+   sits after the concept block, so it wins where both name the same thing. */
 .sw-landing { --sw-heading-size: clamp(45px, 5.28vw, var(--sw-type)); --sw-dark-line: #353538; }
 .sw-landing .sw-heading { margin-top: 0; }
 
@@ -195,14 +195,9 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-company-name.sw-fit-sm { font-size: calc(var(--sw-heading-size) * .56); }
 @keyframes sw-settle { from { opacity: 0; transform: translateY(calc(-50% + 4px)); } to { opacity: 1; transform: translateY(-50%); } }
 
-/* The bar: two tabs, one field, one black commit, one quiet line under it. */
+/* The bar: one search field, one black commit, one quiet line under it. */
 .sw-landing .sw-bar { max-width: 560px; margin-top: 30px; }
-.sw-landing .sw-bar-tabs { display: flex; gap: 4px; }
-.sw-landing .sw-bar-tab { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 14px; border: 0; border-radius: 6px; background: transparent; color: var(--sw-body); font: inherit; font-size: 14px; line-height: 20px; font-weight: 500; cursor: pointer; transition: background 150ms ease, color 150ms ease; }
-.sw-landing .sw-bar-tab:hover { color: var(--sw-ink); }
-.sw-landing .sw-bar-tab[aria-checked="true"] { background: var(--g-surface-hover); color: var(--sw-ink); }
-.sw-landing .sw-bar-beta { border: 1px solid var(--sw-control-line); border-radius: 4px; padding: 0 5px; font-size: 10px; line-height: 14px; letter-spacing: .9px; font-weight: 500; color: var(--sw-body); }
-.sw-landing .sw-bar .sw-search-form { margin: 8px 0 0; max-width: none; }
+.sw-landing .sw-bar .sw-search-form { margin: 0; max-width: none; }
 .sw-landing .sw-bar .sw-search-bar { gap: 4px; padding: 5px 5px 5px 16px; transition: border-color 150ms ease; }
 .sw-landing .sw-bar .sw-search-bar[data-drop] { border-color: var(--sw-ink); }
 .sw-landing .sw-bar .sw-search-bar[data-invalid] { border-color: var(--g-crimson); }
@@ -224,7 +219,6 @@ input, textarea { caret-color: var(--g-ink); }
 .sw-landing .sw-bar-line { display: flex; align-items: center; gap: 8px; font-size: 14px; line-height: 20px; color: var(--sw-body); }
 .sw-landing .sw-bar-line svg { flex-shrink: 0; }
 .sw-landing .sw-bar-error { color: var(--g-crimson); }
-.sw-landing .sw-bar-link { min-height: 44px; padding: 0; border: 0; background: transparent; font: inherit; font-size: 14px; font-weight: 500; color: var(--sw-ink); text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
 .sw-landing .sw-bar .sw-referrer-link { flex-shrink: 0; margin-left: auto; }
 
 /* The globe: each drawn card is a link, and a pasted link's company comes to the middle while the six step back. */
@@ -332,7 +326,7 @@ input, textarea { caret-color: var(--g-ink); }
 }
 @media (prefers-reduced-motion: reduce) {
   .sw-landing .sw-company-name, .sw-landing .sw-globe-pick-card { animation: none !important; }
-  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar-tab, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
+  .sw-landing .sw-orbit-label, .sw-landing .sw-globe-link rect, .sw-landing .sw-mark-plus, .sw-landing .sw-bar .sw-search-bar { transition: none !important; }
 }
 
 

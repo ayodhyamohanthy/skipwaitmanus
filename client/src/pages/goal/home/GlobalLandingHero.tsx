@@ -17,9 +17,9 @@ import { requestFormHref, searchHref, useLandingBar } from "./useLandingBar";
  * The global landing's header and hero, matching the owner's approved concept (Dec 7 2026): the 101px
  * header with the plain BETA tag, "Give a referral" nav and the outlined Sign in; the two-line h1 with the
  * wordmark slot; the globe; and the hero footer with the qualifier line and the motion control.
- * Since LANDING-link-first (D-508, owner, Dec 10 2026: "prioritize url pasting for referral", "i want next
- * to 0 text and visual") the hero holds one bar that takes a job link first and searches in Beta, a pasted
- * link's company finishes the heading, and the eyebrow and the two support lines are gone.
+ * Since D-617 (owner, Dec 19 2026) the hero holds one search bar: job seekers search by job title or
+ * company, or paste a job link directly in the same field; a pasted link's company finishes the heading.
+ * The eyebrow and the two support lines are gone (D-508, "next to 0 text and visual").
  * The same pieces render in GoalLandingV9, GoalMobileLanding and the prerendered snapshot, so the three
  * cannot drift. Both referral actions point at /refer (REFER-door, D-508 (2), D-511): the referrer meets the
  * policy question and the five employer-rules points before any work email, and /refer opens the unchanged
@@ -95,7 +95,7 @@ export function LandingReferrerLink({ className = "" }: { className?: string }) 
 }
 
 /** What the prerendered snapshot's inline script recorded before the bundle mounted (scripts/prerender-public-pages.tsx). */
-type BootWindow = { __swLandingQuery?: string; __swLandingFocus?: boolean; __swLandingMode?: string };
+type BootWindow = { __swLandingQuery?: string; __swLandingFocus?: boolean };
 const boot = () => (typeof window === "undefined" ? {} : window) as BootWindow;
 
 type Connection = { saveData?: boolean };
@@ -177,13 +177,12 @@ export function LandingHero() {
   // LANDING-hero-referrer-presence (D-592): only wordmarks whose company has a verified referrer rotate;
   // null while the public read is unanswered, so the slot holds its neutral text rather than guessing.
   const presentWordmarks = useLandingWordmarks();
-  // A visitor can type into the prerendered snapshot's identical bar, or pick its Search tab, while the
-  // bundle is still loading; mounting must not eat that. The snapshot's inline script mirrors the text,
-  // the focus and the tab into the globals read here.
+  // A visitor can type into the prerendered snapshot's identical bar while the bundle is still loading;
+  // mounting must not eat that. The snapshot's inline script mirrors the text and the focus into the
+  // globals read here.
   const bar = useLandingBar({
     copy,
     initialValue: boot().__swLandingQuery ?? "",
-    initialMode: boot().__swLandingMode === "search" ? "search" : "link",
     onSearch: query => setLocation(searchHref(query)),
     // The commit hands over and sends nothing: the request form opens with the link filled in.
     onRequest: url => setLocation(requestFormHref(url)),
@@ -216,9 +215,9 @@ export function LandingHero() {
           </h1>
           <HeroLogoSlot company={company} present={presentWordmarks} />
           <LandingBar bar={bar} linkLabel={pick?.company ?? null} aside={<LandingReferrerLink />} />
-          {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the Beta search only, never to a
-              pasted job link (D-508 keeps the link-first bar). A press fills the words; the bar's own
-              commit sends them to /explore?q=. */}
+          {/* SEARCH-dual-bar-chips (D-477): the Try: presets belong to the search, never to a pasted
+              job link (D-617's single bar hides them while it holds a link). A press fills the words;
+              the bar's own commit sends them to /explore?q=. */}
           {bar.mode === "search" && copy.tryChips ? (
             <div role="group" aria-label={copy.tryLabel ?? "Try a search"} data-testid="landing-try-chips" className="mt-3 flex flex-wrap items-center gap-2">
               <span aria-hidden="true" className="text-g-meta text-g-ink-3">{SEARCH_TRY_LABEL}</span>

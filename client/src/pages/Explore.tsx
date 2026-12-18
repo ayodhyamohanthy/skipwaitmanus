@@ -350,8 +350,8 @@ export default function Explore() {
         <div className="mt-6 max-gdesk:mt-5">
         <GoalNextStep reason="Search for your company, then request a referral.">
           {/* SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline, the place
-              field and the one black commit, with the Try: presets under it. D-508 keeps the link-first bar
-              on / (Job link first, Search tagged BETA), so this dual bar is /explore's. */}
+              field and the one black commit, with the Try: presets under it. D-617 keeps the single search
+              bar on /, so this dual bar is /explore's. */}
           <div className="@container mt-3">
           {/* The bar lays out by its own width, not the screen's: in the narrow next-step card a single row left the words
               ~18px (a long search showed "se"), so it stacks like the phone layout until there is room for all three. */}

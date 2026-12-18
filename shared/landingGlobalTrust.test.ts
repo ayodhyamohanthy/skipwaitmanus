@@ -9,7 +9,7 @@ const text = JSON.stringify(GLOBAL_LANDING);
 const rule = (id: string) => GLOBAL_LANDING.rules.find(item => item.id === id);
 
 describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; LANDING-link-first, D-508)", () => {
-  it("keeps the two audience actions: one black commit per tab, and the referrer link", () => {
+  it("keeps the two audience actions: one black commit per mode, and the referrer link", () => {
     expect(GLOBAL_LANDING.barCommitLink).toBe("Request a referral");
     expect(GLOBAL_LANDING.seekerSubmit).toBe("Search");
     expect(GLOBAL_LANDING.referrerLink).toBe("I can refer at my company");
@@ -30,12 +30,12 @@ describe("global landing copy (LANDING-global-trust, owner concept Dec 7 2026; L
     expect(GLOBAL_LANDING.h1Lines).toEqual(["Get referred by", "people who work at"]);
   });
 
-  it("opens the bar on Job link and says Search is Beta, in the owner's words (D-508 (1))", () => {
-    expect(GLOBAL_LANDING.barLinkTab).toBe("Job link");
-    expect(GLOBAL_LANDING.barLinkPlaceholder).toBe("Paste job link");
-    expect(GLOBAL_LANDING.barSearchTab).toBe("Search");
-    expect(GLOBAL_LANDING.barBeta).toBe("BETA");
+  it("opens one search bar with no Job link tab, in the owner's words (D-617)", () => {
+    expect(GLOBAL_LANDING.barLabel).toBe("Search jobs or paste a job link");
+    expect(GLOBAL_LANDING.barSearchPlaceholder).toBe("Job title, company or job link");
     expect(GLOBAL_LANDING.barBetaNote).toBe("Beta: can be buggy. A job link always works.");
+    expect("barLinkTab" in GLOBAL_LANDING).toBe(false);
+    expect("barSearchTab" in GLOBAL_LANDING).toBe(false);
   });
 
   it("tells the story band in three captions and five marks, each with one line (D-508 (4))", () => {

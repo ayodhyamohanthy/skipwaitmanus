@@ -262,9 +262,9 @@ export const SEARCH_TRY_CHIPS = [
 /**
  * The landing's hero and black band. LANDING-global-trust (owner-approved Dec 7 2026) set the globe hero, the
  * motion control and the band; LANDING-link-first (D-508, owner, Dec 10 2026: "i want next to 0 text and visual")
- * put the one link-first bar in the hero and told the band in three drawings and five marks. Every fact below
- * already holds in the product and in the landing FAQ; nothing here claims employment checks, endorsement,
- * coverage, live activity or an outcome.
+ * told the band in three drawings and five marks; D-617 (owner, Dec 19 2026) made the hero one search bar for a
+ * job title, company or pasted job link. Every fact below already holds in the product and in the landing FAQ;
+ * nothing here claims employment checks, endorsement, coverage, live activity or an outcome.
  */
 export const GLOBAL_LANDING = {
   /** The h1 is two light lines (owner concept, Dec 7 2026); the wordmark slot under it finishes the sentence. */
@@ -277,15 +277,12 @@ export const GLOBAL_LANDING = {
   /** LANDING-hero-referrer-presence (D-592): the slot's neutral text before the presence read answers, or when no wordmark has a verified referrer. */
   slotNeutralCompany: "the company you want to join",
   /**
-   * LANDING-link-first (D-508 (1)): the one bar. It opens on Job link; Search is the second tab and
-   * carries BETA and, only while it is chosen, the one Beta line. `{company}` is the pasted link's company.
+   * D-617 (owner, Dec 19 2026): one search bar, no Job link tab. Plain words search; a pasted or
+   * typed job link is read from its address alone and hands over to the request form. `{company}`
+   * is the pasted link's company.
    */
-  barModeLabel: "What you have",
-  barLinkTab: "Job link",
-  barSearchTab: "Search",
-  barBeta: "BETA",
-  barLinkPlaceholder: "Paste job link",
-  barSearchPlaceholder: "Job title or company",
+  barLabel: "Search jobs or paste a job link",
+  barSearchPlaceholder: "Job title, company or job link",
   barCommitLink: "Request a referral",
   seekerSubmit: "Search",
   barBetaNote: "Beta: can be buggy. A job link always works.",
@@ -294,16 +291,14 @@ export const GLOBAL_LANDING = {
   barLinkReady: "Link ready",
   barLinkReadyFor: "Link ready: {company}",
   barCareersHint: "Looks like a careers page. One job's own link works better.",
-  barSearchInstead: "Search instead",
   barNothingToPaste: "Nothing to paste yet.",
-  barErrorEmpty: "Paste a job link first.",
   barErrorIncomplete: "That link looks incomplete.",
   barErrorShortLink: "Short links hide the job. Paste the full link.",
   barErrorOwnSite: "Paste the job posting's link.",
   barErrorUnusable: "Can't use that link.",
-  barErrorSearchEmpty: "Type a job title or company.",
+  barErrorSearchEmpty: "Type a job title, company or job link.",
   barErrorSearchTooLong: "Too long to search.",
-  /** SEARCH-dual-bar-chips (D-477): the Search tab's presets (SEARCH_TRY_CHIPS); locale twins add their own. */
+  /** SEARCH-dual-bar-chips (D-477): the search bar's presets (SEARCH_TRY_CHIPS); locale twins add their own. */
   tryLabel: "Try a search",
   tryChips: SEARCH_TRY_CHIPS.map(chip => chip.label),
   /** Header nav + menu (chrome). English bytes are the design's; locale twins translate them. */
@@ -385,11 +380,7 @@ export type LandingGlobalContent = {
   wordmarks: readonly string[];
   slotUnknownCompany: string;
   slotNeutralCompany: string;
-  barModeLabel: string;
-  barLinkTab: string;
-  barSearchTab: string;
-  barBeta: string;
-  barLinkPlaceholder: string;
+  barLabel: string;
   barSearchPlaceholder: string;
   barCommitLink: string;
   seekerSubmit: string;
@@ -399,16 +390,14 @@ export type LandingGlobalContent = {
   barLinkReady: string;
   barLinkReadyFor: string;
   barCareersHint: string;
-  barSearchInstead: string;
   barNothingToPaste: string;
-  barErrorEmpty: string;
   barErrorIncomplete: string;
   barErrorShortLink: string;
   barErrorOwnSite: string;
   barErrorUnusable: string;
   barErrorSearchEmpty: string;
   barErrorSearchTooLong: string;
-  /** SEARCH-dual-bar-chips (D-477): the Search tab's `Try:` presets; locale twins add their own words. */
+  /** SEARCH-dual-bar-chips (D-477): the search bar's `Try:` presets; locale twins add their own words. */
   tryLabel?: string;
   tryChips?: readonly string[];
   navHowItGoes: string;

@@ -88,19 +88,18 @@ describe("the phone landing", () => {
     expect((h1s[0].textContent ?? "").replace(/\s+/g, " ").trim()).toBe(GOAL_LANDING_H1);
     const primaries = container.querySelectorAll('[data-g-primary="true"]');
     expect(primaries).toHaveLength(1);
-    // LANDING-link-first (D-508): the commit on the opening tab asks for a referral; the band is told in pictures.
-    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
-    expect(container.textContent).toContain(GLOBAL_LANDING.barSearchTab);
+    // D-617: the single search bar's commit is Search; the band is told in pictures.
+    expect(primaries[0]?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
     expect(container.textContent).toContain(GLOBAL_LANDING.storySteps[2]);
     expect(container.textContent).toContain(GLOBAL_LANDING.rules[0].label);
-    expect(screen.getByPlaceholderText(GLOBAL_LANDING.barLinkPlaceholder)).toBeTruthy();
+    expect(screen.getByPlaceholderText(GLOBAL_LANDING.barSearchPlaceholder)).toBeTruthy();
   });
 
   it("sends a search to /explore with the typed company or job title", () => {
     const memory = memoryLocation({ path: "/", record: true });
     render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-    // Plain words move the bar to its Beta search by themselves; the commit becomes Search.
-    fireEvent.change(screen.getByPlaceholderText(GLOBAL_LANDING.barLinkPlaceholder), { target: { value: "  Wipro data analyst " } });
+    // Plain words search; the commit is Search.
+    fireEvent.change(screen.getByPlaceholderText(GLOBAL_LANDING.barSearchPlaceholder), { target: { value: "  Wipro data analyst " } });
     fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
     expect(memory.history?.at(-1)).toBe("/explore?q=Wipro%20data%20analyst");
   });
@@ -112,7 +111,7 @@ describe("the phone landing", () => {
     try {
       const memory = memoryLocation({ path: "/", record: true });
       render(<Router hook={memory.hook}><GoalMobileLanding /></Router>);
-      const input = screen.getByRole("textbox", { name: GLOBAL_LANDING.barSearchPlaceholder });
+      const input = screen.getByRole("textbox", { name: GLOBAL_LANDING.barLabel });
       expect((input as HTMLInputElement).value).toBe("Stripe analyst");
       expect(document.activeElement).toBe(input);
       fireEvent.click(screen.getByRole("button", { name: GLOBAL_LANDING.seekerSubmit }));
@@ -129,10 +128,10 @@ describe("the phone landing", () => {
     expect(mobile?.querySelector("h1")).toBeNull();
     expect(mobile?.textContent).toContain(GLOBAL_LANDING.h1Lines[0]);
     expect(doc.querySelectorAll("h1")).toHaveLength(1);
-    // Before the bundle loads the bar is a native GET to the request form, with the pasted link as jobUrl.
-    const form = mobile?.querySelector('form[action="/ask"][method="get"]');
-    expect(form?.querySelector('input[name="jobUrl"][type="text"]')).toBeTruthy();
-    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.barCommitLink);
+    // Before the bundle loads the bar is a native GET search to /explore, with the words as q.
+    const form = mobile?.querySelector('form[action="/explore"][method="get"]');
+    expect(form?.querySelector('input[name="q"][type="text"]')).toBeTruthy();
+    expect(form?.querySelector('button[type="submit"]')?.textContent).toBe(GLOBAL_LANDING.seekerSubmit);
     // REFER-door (D-511): the phone entry goes to the door, which asks the policy question before the work email.
     expect(mobile?.querySelector('[data-testid="landing-referrer-link"]')?.getAttribute("href")).toBe("/refer");
   });

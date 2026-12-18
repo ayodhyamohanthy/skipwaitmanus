@@ -185,7 +185,7 @@ export function readJobLink(input: string): JobLinkReading {
 
 /**
  * True when the text is a link a person clearly meant as one: a typed scheme, or an address with a
- * path. A bare "stripe.com" in the bar could be a company search, so the chosen tab decides.
+ * path. A bare "stripe.com" in the single search bar could be a company search, so it searches (D-617).
  */
 export function isDeliberateLink(input: string): boolean {
   const reading = readJobLink(input);

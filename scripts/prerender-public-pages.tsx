@@ -146,13 +146,12 @@ export const PUBLIC_PAGES: PublicPage[] = [
 ];
 
 /**
- * The landing snapshot's inline mirror: copies what was typed into the snapshot's bar (and its focus), the tab
- * picked there (LANDING-link-first: "link" or "search") and the scroll position into globals the mounted
- * GoalLandingV9 reads. A fixed string with nothing interpolated, kept
+ * The landing snapshot's inline mirror: copies what was typed into the snapshot's bar (and its focus) and the
+ * scroll position into globals the mounted GoalLandingV9 reads. A fixed string with nothing interpolated, kept
  * out of the hero markup template so no escaped copy is ever built into the same literal as script code
  * (CodeQL js/bad-code-sanitization, PR #2047); the generated HTML is unchanged.
  */
-export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] [data-sw-bar-input]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var t=document.querySelectorAll('[data-skipwait-snapshot="landing"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
+export const LANDING_HERO_MIRROR_SCRIPT = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing"] [data-sw-bar-input]');if(!i)return;var sync=function(){window.__swLandingQuery=i.value;};i.addEventListener("input",sync);i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});sync();var sc=function(){window.__swLandingScrollY=window.scrollY||window.pageYOffset||0;};window.addEventListener("scroll",sc,{passive:true});sc();})();</script>`;
 
 /**
  * QUALITY-public-agent-read (D-528, D-443): the nine public info pages that
@@ -174,8 +173,9 @@ const INFO_SNAPSHOT_ROUTES: ReadonlyArray<string> = [
  * blocked bundle the reveal failsafe paints this markup, and an unstyled text
  * wall swapping into the styled page is the D-048-fix-landing-load-flash bug.
  * The compiled goal stylesheet loads in the shell's <head>, so these classes
- * resolve before the bundle runs. The hero bar is a real GET form to the
- * request form (/ask?jobUrl=), so a pasted job link also works with JavaScript disabled.
+ * resolve before the bundle runs. The hero bar is a real GET search form to
+ * /explore?q=, so a search also works with JavaScript disabled; after mount a
+ * pasted job link hands over to the request form (/ask?jobUrl=).
  */
 export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; title: string }>, mobileLandingEnabled = MOBILE_LANDING_V2, locale: LandingLocaleCode = "en"): string {
   // I18N-es-pt-landing: the locale twin renders through the same shared components under the
@@ -226,7 +226,7 @@ export function landingSnapshot(policyLinks: ReadonlyArray<{ route: string; titl
   const mobile = renderToStaticMarkup(<Router ssrPath={ssrPath}><LandingContentProvider value={content}><GoalMobileLanding /></LandingContentProvider></Router>)
     .replace(/<h1(\s[^>]*)?>([\s\S]*?)<\/h1>/, "<p$1>$2</p>")
     .replace(/<svg class="sw-symbols"[^>]*>[\s\S]*?<\/svg>/, "");
-  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});var t=document.querySelectorAll('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-tab]');for(var k=0;k<t.length;k++){t[k].addEventListener("click",function(){window.__swLandingMode=this.getAttribute("data-sw-bar-tab");});}})();</script>`;
+  const mobileBoot = `<script>(function(){var i=document.querySelector('[data-skipwait-snapshot="landing-mobile"] [data-sw-bar-input]');if(!i)return;i.addEventListener("input",function(){window.__swLandingQuery=i.value;});i.addEventListener("focus",function(){window.__swLandingFocus=true;});i.addEventListener("blur",function(){if(document.activeElement&&document.activeElement!==document.body)window.__swLandingFocus=false;});})();</script>`;
   const assembled = `<div><div class="hidden gdesk:block" data-testid="landing-desktop-snapshot">${desktop}</div><div class="gdesk:hidden" data-skipwait-snapshot="landing-mobile">${mobile}</div>${mobileBoot}${landingEarlyRevealScript()}</div>`;
   return assembled;
 }

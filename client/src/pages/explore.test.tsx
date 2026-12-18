@@ -893,8 +893,8 @@ describe("Goal redesign of the find surfaces", () => {
 
 // SEARCH-dual-bar-chips (D-477 (1)(b)): one bordered pill holds the words, a hairline divider, the place
 // field and the one black commit, with a Try: row of quick presets that fill the words and the place
-// cleanly on click. D-508 keeps the link-first bar on / (Job link first, Search tagged BETA), so this bar
-// is /explore's. D-176: no availability words beside the bar, the chips or the place.
+// cleanly on click. D-617 keeps the single search bar on /, so this bar is /explore's. D-176: no
+// availability words beside the bar, the chips or the place.
 describe("dual search and place bar (SEARCH-dual-bar-chips, D-477)", () => {
   // The place field shows where the universal search runs (the typeahead switch, on in production builds).
   beforeEach(() => { flags.typeahead = true; });

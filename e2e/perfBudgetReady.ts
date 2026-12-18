@@ -117,12 +117,12 @@ export function perfDomReady({ id, homeHeading }: { id: PerfRouteId; homeHeading
   });
   switch (id) {
     case "home": {
-      // D-508: the initial landing hands a job link to the request form; Search is a secondary tab.
-      const form = root.querySelector('form[action="/ask"][method="get"]');
-      const input = form?.querySelector('input[name="jobUrl"][type="text"]') ?? null;
+      // D-617: the initial landing is one search bar; a pasted job link hands over to the request form after mount.
+      const form = root.querySelector('form[action="/explore"][method="get"]');
+      const input = form?.querySelector('input[name="q"][type="text"]') ?? null;
       const submit = form?.querySelector('button[type="submit"][data-g-primary="true"]') ?? null;
       return exactParagraph("h1", homeHeading) && visible(input) && !input.matches(':disabled, [readonly], [aria-disabled="true"]')
-        && visible(submit) && !submit.matches(':disabled, [aria-disabled="true"]') && submit.textContent?.trim() === "Request a referral";
+        && visible(submit) && !submit.matches(':disabled, [aria-disabled="true"]') && submit.textContent?.trim() === "Search";
     }
     case "explore": return (has('[data-testid="goal-directory-summary"]') && has('ul[aria-label="Companies"] [data-testid^="goal-company-"]')) || emptyTitle(["No matching companies yet"]);
     case "requests": return has('section[aria-labelledby="requests-next-step"] [data-g-primary="true"]');

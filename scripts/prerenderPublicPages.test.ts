@@ -131,8 +131,9 @@ describe("crawlable landing and public snapshots", () => {
     expect(html).toContain(`${GLOBAL_LANDING.h1Sr}</span></h1>`);
     expect(html).toContain(`>${GLOBAL_LANDING.h1Lines[0]} </span>`);
     expect(html.match(/data-testid="hero-logo-slot"/g)).toHaveLength(2); // desktop and phone halves
-    // LANDING-link-first (D-508): the bar's commit and the Beta line's tab are in the initial HTML, and so is each mark's line.
-    expect(html).toContain(GLOBAL_LANDING.barCommitLink);
+    // D-617: the single search bar's commit and Beta line are in the initial HTML, and so is each mark's line.
+    expect(html).toContain(GLOBAL_LANDING.seekerSubmit);
+    expect(html).toContain(GLOBAL_LANDING.barBetaNote);
     expect(html).toContain(GLOBAL_LANDING.rules[0].line);
     // The company pages stay linked for crawlers (the visible logo grid is gone with the concept rebuild).
     expect(html).toContain('href="/explore/stripe"');
