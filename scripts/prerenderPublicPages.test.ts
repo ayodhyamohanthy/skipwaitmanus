@@ -187,6 +187,22 @@ describe("crawlable landing and public snapshots", () => {
     expect(landingSnapshot(policyLinks)).toContain('href="/explore"');
   });
 
+  // WALL-front (D-568 (3)(d), D-569): the wall snapshot is the curl-readable Referrals offered page.
+  it("serves /wall with its Referrals offered facts, links, public JSON endpoints and matching JSON-LD", () => {
+    const wall = publicSnapshots().find(snapshot => snapshot.route === "/wall")!;
+    expect(wall.title).toBe("Referrals offered by verified employees");
+    expect(wall.markup).toContain("<h1>Referrals offered by verified employees.</h1>");
+    expect(wall.markup).toContain("never an employee name, a candidate name or a resume");
+    expect(wall.markup).toContain("GET /api/opportunities");
+    expect(wall.markup).toContain("GET /api/drives");
+    for (const link of ["/wall", "/jobs", "/explore", "/post-opportunity", "/referrer"]) expect(wall.markup).toContain(`href="${link}"`);
+    const html = renderPublicPage(template, route("/wall"), wall.markup);
+    expect(html).toContain('"@type":"WebPage"');
+    expect(html).toContain('"name":"Referrals offered by verified employees"');
+    expect(html).toContain(`"description":"${route("/wall").description}"`);
+    expect(html).toContain('"@type":"BreadcrumbList"');
+  });
+
   it("advertises no employee availability in the landing snapshot or any public route description (D-176)", () => {
     // D-176: availability is backend routing, never a visible status. A public
     // route description is read without the page, so it must not promise that
