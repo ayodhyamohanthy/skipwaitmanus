@@ -23967,7 +23967,7 @@
       "tier": 3,
       "lane": "a11y-post-opportunity-heading-buttons",
       "branch": "agent/queue/a11y-post-opportunity-heading-buttons",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
