@@ -16,6 +16,7 @@ import { isOpenAskAttachment, referrerReviewAskSummarySchema, toLockedAskAttachm
 import { emailStepsEnabled as defaultEmailStepsEnabled } from "./referrerAskView";
 import { captureServerError } from "./sentry";
 import { openReferralsViewerAvailable as defaultOpenReferralsViewerAvailable } from "./openToReferralsReferrerService";
+import { referrerSearchViewerAvailable as defaultReferrerSearchViewerAvailable } from "./referrerSearch";
 import { ERASURE_COMPLETION_ENABLED, PrivacyReviewConflictError, privacyDeclineRequestSchema, privacyReviewResponseSchema, type PrivacyReviewRequest } from "../shared/privacyErasure";
 import { ErasureRefusedError, completePrivacyErasure, type ErasureRunResult } from "./privacyErasure";
 import { isPaymentReviewRefusal } from "./paymentRefundReview";
@@ -123,6 +124,8 @@ export type PrivateReferralRouteDeps = {
   getVerifiedWorkEmailAccess?: (userId: number) => Promise<{ workEmailDomain: string } | undefined>;
   /** BUG-3154: whether a verified work-email domain can use Open to referrals; absent means the real check. */
   openReferralsViewerAvailable?: (workEmailDomain: string) => Promise<boolean>;
+  /** BUG-3347: whether this signed-in referrer can use candidate search; absent means the real viewer gate. */
+  referrerSearchViewerAvailable?: (userId: number) => Promise<boolean>;
   getMyProfile?: typeof getMyProfile;
   getReferrerPreferences?: typeof getReferrerPreferences;
   /** The monthly capacity read model that GET /api/referrer/home serves (FIRSTVISIT-referrer-settings-truth). */
@@ -1325,18 +1328,30 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try { return await (deps.openReferralsViewerAvailable ?? defaultOpenReferralsViewerAvailable)(access.workEmailDomain); }
     catch { return false; }
   };
+  /** BUG-3347: candidate-search availability for a verified referrer; fail closed. */
+  const referrerSearchAvailableFor = async (userId: number, access: ReferrerAccessResponse): Promise<boolean> => {
+    if (!access.verifiedCompanyAccess || !access.workEmailDomain) return false;
+    try { return await (deps.referrerSearchViewerAvailable ?? defaultReferrerSearchViewerAvailable)(userId); }
+    catch { return false; }
+  };
   app.get("/api/company-referrals/access", async (req, res) => {
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity) return res.status(401).json({ error: "Sign in with your company email to continue" });
       const body = await loadAccess(identity.account.id);
-      // BUG-3154: only the home's separate-endpoint fallback asks for the Open to referrals verdict.
-      const openReferrals = req.query.openReferrals === "1" && body.verifiedCompanyAccess
-        ? { openReferralsAvailable: await openReferralsAvailableFor(body) } : {};
+      // BUG-3154/BUG-3347: only the home's separate-endpoint fallback asks for the availability verdicts.
+      const [openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
+        req.query.openReferrals === "1" && body.verifiedCompanyAccess ? openReferralsAvailableFor(body) : Promise.resolve(undefined),
+        req.query.referrerSearch === "1" && body.verifiedCompanyAccess ? referrerSearchAvailableFor(identity.account.id, body) : Promise.resolve(undefined),
+      ]);
       // D-057 §0b.5: the session gate (installed before this router) leaves its answer for this request.
       const sessionPasses: unknown = res.locals[REFERRER_SESSION_LOCAL];
+      const extras = {
+        ...(openReferralsAvailable === undefined ? {} : { openReferralsAvailable }),
+        ...(referrerSearchAvailable === undefined ? {} : { referrerSearchAvailable: referrerSearchAvailable && sessionPasses !== false }),
+      };
       res.set("Cache-Control", "private, no-store");
-      res.json(typeof sessionPasses === "boolean" ? { ...body, ...openReferrals, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...openReferrals });
+      res.json(typeof sessionPasses === "boolean" ? { ...body, ...extras, codeRequired: body.verifiedCompanyAccess && !sessionPasses } : { ...body, ...extras });
     } catch { res.status(500).json({ error: "We could not check your company-email access" }); }
   });
   app.get("/api/referrer-impact/me", async (req, res) => {
@@ -1655,7 +1670,11 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // one request, in parallel with the other sections, so an ineligible viewer never requests cards.
       const openReferrals = verified && !skipHomeSections
         ? openReferralsAvailableFor(access) : Promise.resolve(null);
-      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable] = await Promise.all([
+      // BUG-3347: the same one request carries the candidate-search viewer verdict, so an ineligible
+      // (demo/sandbox, operator, unlisted) referrer never mounts the entry and never requests its 403 route.
+      const referrerSearch = verified && !skipHomeSections
+        ? referrerSearchAvailableFor(userId, access) : Promise.resolve(null);
+      const [preferences, fresh, completed, profile, impact, thankYous, home, openReferralsAvailable, referrerSearchAvailable] = await Promise.all([
         section("preferences", () => (deps.getReferrerPreferences ?? getReferrerPreferences)(userId), skipHomeSections),
         section("inboxNew", () => loadInbox(userId, "new"), !verified),
         section("inboxCompleted", () => loadInbox(userId, "completed"), !verified),
@@ -1666,9 +1685,14 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
         // GET /api/referrer/home, inside the page's one request.
         section("home", () => (deps.getReferrerHome ?? getReferrerHome)(userId), skipHomeSections),
         openReferrals,
+        referrerSearch,
       ]);
       res.json({
-        access: openReferralsAvailable === null ? access : { ...access, openReferralsAvailable },
+        access: openReferralsAvailable === null && referrerSearchAvailable === null ? access : {
+          ...access,
+          ...(openReferralsAvailable === null ? {} : { openReferralsAvailable }),
+          ...(referrerSearchAvailable === null ? {} : { referrerSearchAvailable }),
+        },
         preferences, inboxNew: fresh, inboxCompleted: completed, profile, impact, thankYous, home, failed, unavailable,
       });
     } catch { res.status(500).json({ error: "We could not load your referrer home" }); }
