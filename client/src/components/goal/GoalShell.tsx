@@ -48,6 +48,7 @@ export type GoalShellProps = {
   feedbackSlot?: ReactNode;
   /** Flagged sidebar routes shown only when explicitly enabled (`D-153` zero dead ends). */
   warmPathsHref?: string | null;
+  radarHref?: string | null;
   agentsHref?: string | null;
   children: ReactNode;
 };
@@ -171,6 +172,7 @@ export function GoalShell({
   phoneClaimOfferSlot,
   feedbackSlot,
   warmPathsHref = null,
+  radarHref = null,
   agentsHref = null,
   children,
 }: GoalShellProps) {
@@ -178,9 +180,10 @@ export function GoalShell({
   const resolvedPath = currentPath ?? (typeof window !== "undefined" ? window.location.pathname : "");
   const isAskRoute = resolvedPath.startsWith("/ask");
   const isReferrerHome = resolvedPath.startsWith("/referrer") && !resolvedPath.startsWith("/referrer/impact");
+  const isRadarRoute = resolvedPath.startsWith("/radar");
   const isWarmRoute = resolvedPath.startsWith("/warm-paths");
   const isAgentsRoute = resolvedPath.startsWith("/agents");
-  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isWarmRoute && !isAgentsRoute;
+  const isFindCurrent = active === "find" && !isAskRoute && !isReferrerHome && !isRadarRoute && !isWarmRoute && !isAgentsRoute;
   // D-467: decide by the surface, never by whether this person can also refer.
   const onReferrerSurface = !referralCountLinked || active === "queue";
   const visibleCredits = !onReferrerSurface ? credits : null;
@@ -193,6 +196,7 @@ export function GoalShell({
   );
   const AskIcon = GOAL_SIDEBAR_EXTRAS.ask.icon;
   const ReferIcon = GOAL_SIDEBAR_EXTRAS.refer.icon;
+  const RadarIcon = GOAL_SIDEBAR_EXTRAS.radar.icon;
   const WarmIcon = GOAL_SIDEBAR_EXTRAS.warmPaths.icon;
   const AgentsIcon = GOAL_SIDEBAR_EXTRAS.agents.icon;
   // WCAG 2.4.2 (AUDIT-page-identity): the browser tab names this page. A page
@@ -211,7 +215,7 @@ export function GoalShell({
       data-mobile-app-shell={app.enabled ? "" : undefined}
       className={cn(
         "g-scope grid min-h-screen max-gdesk:grid-cols-[minmax(0,1fr)]",
-        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
+        drawer ? "gdesk:grid-cols-[240px_minmax(0,1fr)] min-[1024px]:grid-cols-[240px_minmax(0,1fr)_var(--g-drawer-w)]" : "gdesk:grid-cols-[240px_minmax(0,1fr)]",
         "gdesk:grid-rows-[var(--g-topbar-h)_minmax(0,1fr)]",
         balanceError
           ? hideBottomBar
@@ -259,6 +263,12 @@ export function GoalShell({
             <GOAL_NAV.inbox.icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
             <span className="truncate">{GOAL_NAV.inbox.railLabel}</span>
           </a>
+          {radarHref ? (
+            <a href={radarHref} aria-current={isRadarRoute ? "page" : undefined} className={sidebarLinkClass(isRadarRoute)}>
+              <RadarIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
+              <span className="truncate">{GOAL_SIDEBAR_EXTRAS.radar.label}</span>
+            </a>
+          ) : null}
           {warmPathsHref ? (
             <a href={warmPathsHref} aria-current={isWarmRoute ? "page" : undefined} className={sidebarLinkClass(isWarmRoute)}>
               <WarmIcon aria-hidden="true" className="size-4 shrink-0" strokeWidth={1.75} />
@@ -275,7 +285,7 @@ export function GoalShell({
         <div className="mt-auto flex w-full flex-col gap-1.5 border-t border-g-hairline pt-3">
           {!onReferrerSurface ? claimOfferSlot : null}
           {feedbackSlot}
-          <GoalMoreMenu variant="rail" />
+          <GoalMoreMenu variant="rail" radarHref={radarHref} />
           <AccountSlot account={account} variant="sidebar" />
         </div>
       </nav>
@@ -297,7 +307,7 @@ export function GoalShell({
         {/* The shell's page name is chrome, never a heading: each page owns its one h1 (AUDIT-page-identity). */}
         <span className="max-gdesk:hidden text-g-meta text-g-ink-3" data-testid="goal-shell-page-title">{pageTitle}</span>
         <span className="ml-auto flex items-center gap-2">
-          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden">{phoneClaimOfferSlot}</span> : null}
+          {!onReferrerSurface && phoneClaimOfferSlot ? <span className="gdesk:hidden max-[500px]:hidden">{phoneClaimOfferSlot}</span> : null}
           {languagePicker}
           <span className="max-gdesk:hidden"><CreditsPill credits={visibleCredits} linked={referralCountLinked} /></span>
           <span className="gdesk:hidden"><CreditsPill credits={visibleCredits} compact linked={referralCountLinked} /></span>
@@ -313,14 +323,14 @@ export function GoalShell({
       {/* Main. Pinned to row 2 on phone: the bottom bar spans rows 2..-1
           (sticky, self-end), so an auto-placed main would skip the occupied
           rows and land in an implicit 4th row below a blank viewport. */}
-      <main className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0">
+      <main id="main-content" tabIndex={-1} className="max-gdesk:col-start-1 max-gdesk:row-start-2 gdesk:col-start-2 gdesk:row-start-2 min-w-0 outline-none">
         {app.pullLabel ? <p role="status" className="gdesk:hidden pointer-events-none fixed inset-x-0 top-16 z-30 mx-auto w-fit rounded-full border border-g-hairline bg-g-surface px-3 py-1 text-g-meta text-g-ink-2">{app.pullLabel}</p> : null}
         {welcome}
         {children}
       </main>
 
-      {/* Desktop drawer column */}
-      {drawer ? <div className="max-gdesk:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
+      {/* Desktop drawer column (docked from 1024px; narrower desktops use the sheet) */}
+      {drawer ? <div className="max-gdesk:hidden max-[1023px]:hidden gdesk:col-start-3 gdesk:row-start-2">{drawer}</div> : null}
 
       {/* Phone bottom bar */}
       {!hideBottomBar ? (
@@ -340,7 +350,7 @@ export function GoalShell({
               {item.railLabel}
             </a>
           ))}
-          <GoalMoreMenu variant="bar" />
+          <GoalMoreMenu variant="bar" radarHref={radarHref} />
         </nav>
       ) : null}
     </div>

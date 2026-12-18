@@ -1,5 +1,5 @@
-// DRIVE-backend (D-177 / D-476): the dark shareable-drive API. While
-// REFERRAL_DRIVES_ENABLED is false every path answers 404 before identity,
+// DRIVE-backend (D-177 / D-476): the shareable-drive API. When the switch is off
+// (REFERRAL_DRIVES_ENABLED=false, the rollback) every path answers 404 before identity,
 // schema or storage work. Publication, colleague co-host enrollment and the
 // takedown come only from server proof; bodies and responses use the shared
 // contracts, and failures are fixed codes with scrubbed diagnostics.
@@ -91,7 +91,7 @@ export function createReferralDrivesFeatureGate(enabled: () => boolean = () => R
   };
 }
 
-/** Production gate for the shared switch (REFERRAL_DRIVES_ENABLED=false). */
+/** Production gate for the shared switch (REFERRAL_DRIVES_ENABLED=true; rollback: false). */
 export const referralDrivesFeatureGateMiddleware: RequestHandler = createReferralDrivesFeatureGate();
 
 export function registerReferralDrivesRoutes(app: Express, deps: ReferralDriveRouteDeps): void {

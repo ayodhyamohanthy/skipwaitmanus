@@ -23,6 +23,7 @@ import { money } from "@/components/plans/format";
 import { applySeo } from "@/lib/seo";
 import { publicRoute } from "@shared/publicRoutes";
 import { PLAN_FAMILY, planFeeMinor } from "@shared/planFamily";
+import { PRICING_CATEGORY_SUMMARY } from "@shared/landingContent";
 import { ASK_COST_SENTENCE, CREDIT_RULE, REFERRER_MONEY_SENTENCE } from "@shared/moneyCopy";
 
 export const GOAL_PAGE = { goalLine: "Know what a referral request costs." } as const;
@@ -81,6 +82,7 @@ export default function GoalPricing() {
           <section>
             {EARLY_BIRD_OFFER_ENABLED ? <p className="text-g-meta text-g-ink-3">{EARLY_BIRD_OFFER_COPY.heading}</p> : null}
             <h1 className="mt-1 text-g-display text-g-ink">{GOAL_PAGE.goalLine}</h1>
+            <p className="mt-2 max-w-xl text-g-body text-g-ink">{PRICING_CATEGORY_SUMMARY}</p>
             <p className="mt-2 max-w-xl text-g-meta text-g-ink-2">Prices are in Indian rupees (INR) for India and US dollars (USD) everywhere else. The price you pay is shown before checkout.</p>
           </section>
           <section aria-labelledby="goal-pricing-free" className="border border-g-hairline bg-g-surface p-5">
