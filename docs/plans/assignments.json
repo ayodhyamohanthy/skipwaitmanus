@@ -26000,7 +26000,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/LANDING-hero-referrer-presence.md",
       "syncedTo": "D-592",
-      "status": "todo",
+      "status": "done",
       "epic": "ROADMAP",
       "tier": 2,
       "dependsOn": [],
@@ -26150,8 +26150,30 @@
     },
     {
       "row": "ROADMAP",
-      "packet": "docs/plans/ADMIN-north-star-pct.md",
+      "packet": "docs/plans/ASK-role-title-uuid.md",
       "syncedTo": "D-600",
+      "status": "todo",
+      "epic": "ROADMAP",
+      "tier": 2,
+      "dependsOn": [],
+      "id": "ASK-role-title-uuid",
+      "title": "An Ashby or Lever job link shows a UUID as the role title on /ask and in the ask drawer: reject UUID/opaque id segments and use the selected catalog job's real title",
+      "lane": "ask-role-title-uuid",
+      "branch": "agent/queue/ask-role-title-uuid",
+      "owns": [
+        "client/src/pages/explore/findModel.ts",
+        "client/src/pages/explore/findModel.test.ts",
+        "client/src/pages/explore/useAskComposer.tsx",
+        "client/src/pages/explore/jobAsk.test.tsx",
+        "docs/plans/ASK-role-title-uuid.md",
+        "docs/plans/assignments.json"
+      ],
+      "note": "D-600 CEO review (D-508/D-360/D-153/D-434): live /ask?jobUrl=https://jobs.ashbyhq.com/aiprise/4994f7fc-b974-420f-9823-32d6c493f5c2 shows 'AiPrise · 4994f7fc B974 420f 32d6c493f5c2'; /ask?jobUrl=https://jobs.lever.co/mindtickle/af7eca69-e4cf-4eda-a17e-430d44af5be0 shows 'Mindtickle · Af7eca69 E4cf 4eda A17e 430d44af5be0'; /explore?q=<openai ashby url> ask drawer shows 'OpenAI · 9a625bed 43c2 A31e 05e862633819'. roleTitleFromUrl (client/src/pages/explore/findModel.ts:69) skips generic words and all-digit ids but humanizes a UUID; useAskComposer.tsx:625 ignores jobSelection.title. Fix: roleTitleFromUrl returns null for UUID-like (8-4-4-4-12 hex) and opaque long hex segments; context line uses jobSelection.title when a catalog job is selected. Red-first findModel.test.ts (Ashby/Lever UUID null, readable slug and numeric id pins stay) and jobAsk.test.tsx (drawer context 'Wipro · Senior Product Designer'). No server, route, API-shape, copy, price, money, login, identity, privacy, legal, matching or ranking change; no new dependency, switch or env key."
+    },
+    {
+      "row": "ROADMAP",
+      "packet": "docs/plans/ADMIN-north-star-pct.md",
+      "syncedTo": "D-601",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -26166,7 +26188,7 @@
         "docs/plans/ADMIN-north-star-pct.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-600 CEO review (money and funnel numbers; D-018, D-038-B, D-153): GET /api/admin/flow-health baseline.referredWithin7DaysPct (server/flowBaseline.ts:136-149) divides referredWithin7DaysTotal by referredWithin7DaysCount, the count of requests with a Referred mark, not all asks, and increments the numerator before the week lookup so asks created outside the 28-day window count while the weekly table does not. The panel copy says Share of asks first marked Referred within 7 days of first visibility (GoalFlowBaselinePanel.tsx:48) and the client fixture shows 6 of 40 asks = 15 (flowHealth.goal.test.tsx:55,62). Fixture run on main 57d81b78b: 10 window asks with 2 referred within 7 days, 1 after 7 days and 7 never referred reports 67% vs true 20%; adding one 60-day-old ask visible in-window and marked 3 days later reports 75% vs 20%, weekly row 2/10. Compute numerator and denominator from window asks only (sum of weekly referredWithin7Days / sum of weekly asks), 0 when no asks; keep the weekly column, field type, schema, UI copy and every other metric unchanged; red-first server/flowBaseline.test.ts cases; admin readback after deploy; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
+      "note": "D-601 CEO review (money and funnel numbers; D-018, D-038-B, D-153): GET /api/admin/flow-health baseline.referredWithin7DaysPct (server/flowBaseline.ts:136-149) divides referredWithin7DaysTotal by referredWithin7DaysCount, the count of requests with a Referred mark, not all asks, and increments the numerator before the week lookup so asks created outside the 28-day window count while the weekly table does not. The panel copy says Share of asks first marked Referred within 7 days of first visibility (GoalFlowBaselinePanel.tsx:48) and the client fixture shows 6 of 40 asks = 15 (flowHealth.goal.test.tsx:55,62). Fixture run on main 57d81b78b: 10 window asks with 2 referred within 7 days, 1 after 7 days and 7 never referred reports 67% vs true 20%; adding one 60-day-old ask visible in-window and marked 3 days later reports 75% vs 20%, weekly row 2/10. Compute numerator and denominator from window asks only (sum of weekly referredWithin7Days / sum of weekly asks), 0 when no asks; keep the weekly column, field type, schema, UI copy and every other metric unchanged; red-first server/flowBaseline.test.ts cases; admin readback after deploy; no schema, migration, switch, env key, dependency, price, money, login, identity, privacy or legal change."
     }
   ]
 }

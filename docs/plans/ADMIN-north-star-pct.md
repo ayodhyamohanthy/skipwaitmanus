@@ -120,4 +120,4 @@ metric stays an admin-only aggregate count; no person, email, hash or request te
 
 ## Status
 
-- ADMIN-north-star-pct: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-600); build, tests and admin readback pending.
+- ADMIN-north-star-pct: registered — new-provider-14/deepseek/deepseek-v4.1-flash-1214-fre · 9761 — 2026-12-19 — CEO review (D-601); build, tests and admin readback pending.

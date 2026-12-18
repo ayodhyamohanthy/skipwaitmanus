@@ -47,10 +47,11 @@ describe("global landing hero", () => {
     // No running animation and no motion control at all until the page can honour it.
     expect(doc.documentElement.dataset.landingMotion).toBeUndefined();
     expect(doc.querySelector('[data-testid="landing-motion-toggle"]')).toBeNull();
-    // The wordmark slot stands statically on its first wordmark (no unpausable loop).
+    // The wordmark slot holds its neutral text in the snapshot: no company is named without a verified referrer.
     const slot = doc.querySelector('[data-testid="hero-logo-slot"]');
     expect(slot?.querySelectorAll(".sw-company-wordmark")).toHaveLength(GLOBAL_LANDING.wordmarks.length);
-    expect(slot?.querySelector(".sw-company-wordmark.sw-active")?.getAttribute("data-company")).toBe(GLOBAL_LANDING.wordmarks[0]);
+    expect(slot?.querySelector(".sw-company-wordmark.sw-active")).toBeNull();
+    expect(slot?.querySelector('[data-testid="hero-company-name"]')?.textContent).toBe(GLOBAL_LANDING.slotNeutralCompany);
   });
 
   it("draws nothing that reads as a claim before the art loads: no links, no text", () => {
