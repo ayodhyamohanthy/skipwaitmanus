@@ -1,0 +1,159 @@
+{
+  "note": "Fictional local fixtures over the built production bundle; JOBS numbered pages (D-612); no account, provider or production write.",
+  "sourceCommit": "9645a0bc4ecac0281ed29e1163f2d6e975b6222f",
+  "browser": "151.0.7922.34",
+  "cases": [
+    {
+      "label": "1280",
+      "width": 1280,
+      "height": 800,
+      "overflow": 0,
+      "seriousAxe": [],
+      "pageLinks": [
+        {
+          "label": "Previous page",
+          "width": 86,
+          "height": 40
+        },
+        {
+          "label": "Page 1",
+          "width": 44,
+          "height": 40
+        },
+        {
+          "label": "Page 2",
+          "width": 44,
+          "height": 40
+        },
+        {
+          "label": "Page 3",
+          "width": 44,
+          "height": 40
+        },
+        {
+          "label": "Page 4",
+          "width": 44,
+          "height": 40
+        },
+        {
+          "label": "Page 100",
+          "width": 44,
+          "height": 40
+        },
+        {
+          "label": "Next page",
+          "width": 52,
+          "height": 40
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": []
+    },
+    {
+      "label": "390",
+      "width": 390,
+      "height": 844,
+      "overflow": 0,
+      "seriousAxe": [],
+      "pageLinks": [
+        {
+          "label": "Previous page",
+          "width": 86,
+          "height": 48
+        },
+        {
+          "label": "Page 1",
+          "width": 44,
+          "height": 48
+        },
+        {
+          "label": "Page 2",
+          "width": 44,
+          "height": 48
+        },
+        {
+          "label": "Page 3",
+          "width": 44,
+          "height": 48
+        },
+        {
+          "label": "Page 4",
+          "width": 44,
+          "height": 48
+        },
+        {
+          "label": "Page 100",
+          "width": 44,
+          "height": 48
+        },
+        {
+          "label": "Next page",
+          "width": 52,
+          "height": 48
+        }
+      ],
+      "unmocked": [],
+      "pageErrors": [],
+      "writes": []
+    }
+  ],
+  "captures": [
+    {
+      "name": "page-1-1280.png",
+      "width": 1280,
+      "height": 7201,
+      "horizontalOverflow": 0,
+      "sha256": "d10d50c1d16ef59055f8c65a1774a0258d62d2fb4ac3f1a7af68cecfae7a694d"
+    },
+    {
+      "name": "page-2-1280.png",
+      "width": 1280,
+      "height": 7245,
+      "horizontalOverflow": 0,
+      "sha256": "67585373d3dbeb9f7b7acd54c0104a353983f0963df96f875c857c2c5c06c713"
+    },
+    {
+      "name": "last-page-1280.png",
+      "width": 1280,
+      "height": 7201,
+      "horizontalOverflow": 0,
+      "sha256": "94ac863822268bfea3e61528383d6640b73e571ff83ac8171eb64a1b795d8825"
+    },
+    {
+      "name": "filter-reset-1280.png",
+      "width": 1280,
+      "height": 7202,
+      "horizontalOverflow": 0,
+      "sha256": "48422e0b1a20a78722b2ba6b0898d0f15ead6b2666642e9acb11217f18977cca"
+    },
+    {
+      "name": "page-1-390.png",
+      "width": 390,
+      "height": 7076,
+      "horizontalOverflow": 0,
+      "sha256": "81fe1cfc47e50a4c34eaf0c1c6c0d6d6bf05b0aa966828c66c1228fdfe45e753"
+    },
+    {
+      "name": "page-2-390.png",
+      "width": 390,
+      "height": 7128,
+      "horizontalOverflow": 0,
+      "sha256": "2a7922fc154fb509ab5a6b9c0792893249921525fa631c538f5f1bb7cd7b631f"
+    },
+    {
+      "name": "last-page-390.png",
+      "width": 390,
+      "height": 7076,
+      "horizontalOverflow": 0,
+      "sha256": "ce593b643144b8f7b28930fe53d523872f3a1ececb1f75691ad549395b3341da"
+    },
+    {
+      "name": "filter-reset-390.png",
+      "width": 390,
+      "height": 7076,
+      "horizontalOverflow": 0,
+      "sha256": "d4a742905dac90558684b99400d309fe3fd86cb0d92d7dd829ef2391d2fc85c7"
+    }
+  ]
+}
