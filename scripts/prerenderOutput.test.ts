@@ -92,6 +92,37 @@ const ROUTE_SHELL_MANIFEST = {
     dynamicImports: ["src/pages/Admin.tsx"],
   },
   "_impact-data.js": { file: "assets/impact-data-123.js" },
+  // PERF-employer-routes-lcp: the three reproduced signed-in employer routes (two lazy levels each).
+  "src/pages/TalentDiscovery.tsx": {
+    file: "assets/TalentDiscovery-123.js", src: "src/pages/TalentDiscovery.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-talent/GoalEmployerTalent.tsx"],
+  },
+  "src/pages/goal/employer-talent/GoalEmployerTalent.tsx": {
+    file: "assets/GoalEmployerTalent-123.js", src: "src/pages/goal/employer-talent/GoalEmployerTalent.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-talent-data.js"], css: ["assets/employer-talent-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-talent-data.js": { file: "assets/employer-talent-data-123.js" },
+  "src/pages/EmployerBilling.tsx": {
+    file: "assets/EmployerBilling-123.js", src: "src/pages/EmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/employer-billing/GoalEmployerBilling.tsx"],
+  },
+  "src/pages/goal/employer-billing/GoalEmployerBilling.tsx": {
+    file: "assets/GoalEmployerBilling-123.js", src: "src/pages/goal/employer-billing/GoalEmployerBilling.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_employer-billing-data.js"], css: ["assets/employer-billing-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_employer-billing-data.js": { file: "assets/employer-billing-data-123.js" },
+  "src/pages/PostOpportunity.tsx": {
+    file: "assets/PostOpportunity-123.js", src: "src/pages/PostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html"], dynamicImports: ["src/pages/goal/post-opportunity/GoalPostOpportunity.tsx"],
+  },
+  "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx": {
+    file: "assets/GoalPostOpportunity-123.js", src: "src/pages/goal/post-opportunity/GoalPostOpportunity.tsx", isDynamicEntry: true,
+    imports: ["index.html", "_post-opportunity-data.js"], css: ["assets/post-opportunity-123.css"],
+    dynamicImports: ["src/pages/Admin.tsx"],
+  },
+  "_post-opportunity-data.js": { file: "assets/post-opportunity-data-123.js" },
   // PERF-tokenised-entry: three parameterised entry routes served by their own preloaded shell.
   "src/pages/FastTrackLink.tsx": {
     file: "assets/FastTrackLink-123.js", src: "src/pages/FastTrackLink.tsx", isDynamicEntry: true,
@@ -173,7 +204,7 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
 
   // Refs #2178, #2664: with no file of their own, Pages served these routes the landing's index.html.
   it("writes a bare shell for each shell route, with no landing snapshot and no public route of the same name", () => {
-    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html"]);
+    expect(ROUTE_SHELL_FILES).toEqual(["inbox.html", "referrer-home.html", "sign-in.html", "requests.html", "referrer/impact.html", "employer/talent.html", "employer/billing.html", "post-opportunity.html"]);
     for (const file of ROUTE_SHELL_FILES.filter(name => name !== "sign-in.html")) {
       expect(readFileSync(path.join(dist, file), "utf8"), file).toBe(SHELL);
     }
@@ -227,6 +258,34 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
         expect(html, file).not.toContain("ExploreCompany-123.js");
         expect(html, file).not.toContain("/assets/shared-123.js");
       }
+    } finally { rmSync(scratch, { recursive: true, force: true }); }
+  }, 60_000);
+
+  it("starts the Instrument Sans latin files with every prerendered goal page, never the landing (PERF-prerender-remount-lcp)", async () => {
+    const scratch = mkdtempSync(path.join(tmpdir(), "skipwait-brand-fonts-"));
+    try {
+      writeFileSync(path.join(scratch, "index.html"), SHELL);
+      mkdirSync(path.join(scratch, ".vite"));
+      const font = (weight: number) => `assets/instrument-sans-latin-${weight}-normal-test${weight}.woff2`;
+      writeFileSync(path.join(scratch, ".vite/manifest.json"), JSON.stringify({
+        "src/pages/Explore.tsx": { file: "assets/Explore-123.js", src: "src/pages/Explore.tsx", isDynamicEntry: true },
+        "src/pages/JobExplorer.tsx": { file: "assets/JobExplorer-123.js", src: "src/pages/JobExplorer.tsx", isDynamicEntry: true },
+        "src/pages/jobs/JobsResultsPage.tsx": { file: "assets/JobsResultsPage-123.js", src: "src/pages/jobs/JobsResultsPage.tsx", isDynamicEntry: true },
+        "src/pages/ExploreCompany.tsx": { file: "assets/ExploreCompany-123.js" },
+        ...ROUTE_SHELL_MANIFEST,
+        "index.html": {
+          file: "assets/index-123.js", src: "index.html", isEntry: true,
+          assets: [font(700), font(400), font(500), font(600), "assets/instrument-sans-latin-400-normal-test400.woff", "assets/instrument-sans-latin-ext-400-normal-ext.woff2"],
+        },
+      }));
+      await main(scratch);
+      const guide = readFileSync(path.join(scratch, fileFor("/how-to-ask-for-a-referral")), "utf8");
+      for (const weight of [400, 500, 600, 700]) {
+        expect(guide).toContain(`<link rel="preload" as="font" type="font/woff2" crossorigin href="/${font(weight)}" />`);
+      }
+      expect(guide).not.toContain("test400.woff\"");
+      expect(guide).not.toContain("instrument-sans-latin-ext-400-normal-ext.woff2");
+      expect(readFileSync(path.join(scratch, "index.html"), "utf8")).not.toContain(font(400));
     } finally { rmSync(scratch, { recursive: true, force: true }); }
   }, 60_000);
 
@@ -327,6 +386,22 @@ describe("the prerender step writes a file Cloudflare Pages can serve for every 
           file: "referrer/impact.html",
           modules: ["/assets/ReferrerImpact-123.js", "/assets/GoalReferrerImpact-123.js", "/assets/impact-data-123.js"],
           styles: ["/assets/referrer-impact-123.css"],
+        },
+        // PERF-employer-routes-lcp: the three reproduced employer routes start both lazy levels with their shells.
+        {
+          file: "employer/talent.html",
+          modules: ["/assets/TalentDiscovery-123.js", "/assets/GoalEmployerTalent-123.js", "/assets/employer-talent-data-123.js"],
+          styles: ["/assets/employer-talent-123.css"],
+        },
+        {
+          file: "employer/billing.html",
+          modules: ["/assets/EmployerBilling-123.js", "/assets/GoalEmployerBilling-123.js", "/assets/employer-billing-data-123.js"],
+          styles: ["/assets/employer-billing-123.css"],
+        },
+        {
+          file: "post-opportunity.html",
+          modules: ["/assets/PostOpportunity-123.js", "/assets/GoalPostOpportunity-123.js", "/assets/post-opportunity-data-123.js"],
+          styles: ["/assets/post-opportunity-123.css"],
         },
         // PERF-tokenised-entry: the three confirmed tokenised routes start both lazy levels with their bare shells.
         {

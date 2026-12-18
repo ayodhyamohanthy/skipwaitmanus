@@ -7,6 +7,7 @@ import CookieConsent from "@/components/CookieConsent";
 import { GoalClaimOfferButton } from "@/components/goal/GoalClaimOfferButton";
 import { LandingFooter } from "../how-it-works/LandingProofSections";
 import { GlobalLandingTrust } from "./GlobalLandingTrust";
+import { HomeWallStrip } from "./HomeWallStrip";
 import { LandingHeader, LandingHero } from "./GlobalLandingHero";
 import { LandingFaq } from "./LandingFaq";
 import { useKeepLandingPosition } from "./useKeepLandingPosition";
@@ -19,6 +20,7 @@ export default function GoalMobileLanding() {
       <main id="landing-top">
         <LandingHero />
         <GlobalLandingTrust />
+        <HomeWallStrip />
         <div className="sw-width py-4"><GoalClaimOfferButton variant="compact" /></div>
       </main>
       <LandingFaq />

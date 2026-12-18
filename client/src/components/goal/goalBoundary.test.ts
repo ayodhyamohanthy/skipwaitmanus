@@ -143,6 +143,10 @@ MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
 // FindMeToggle in the moved goal settings PrivacySection.
 MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
 MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
+// WALL-front (D-568 (3)(d), D-569): the public wall's filters and live referral drive cards,
+// new and goal-native, mounted only by the moved goal /wall.
+MOVED_SURFACES.add("components/wall-front/WallFilterBar.tsx");
+MOVED_SURFACES.add("components/wall-front/WallDrivesSection.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {

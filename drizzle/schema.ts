@@ -1389,6 +1389,78 @@ export const referralOutcomeReports = mysqlTable("referralOutcomeReports", {
   check("outcome_counts_ck", sql`includeInCompanyCounts = 0 OR (reporterRole = 'seeker' AND value IS NOT NULL AND value <> 'no_news')`),
 ]);
 
+// CLARIFY-backend (0162, D-475): one anonymous pre-accept question/reply per claim and its
+// durable notice/email outbox. Exact migration contract; every UUID/hex is ascii_bin.
+const preAcceptAsciiChar = customType<{ data: string; driverData: string; config: { length: 36 | 64 }; configRequired: true }>({
+  dataType: ({ length }) => `char(${length}) CHARACTER SET ascii COLLATE ascii_bin`,
+});
+const preAcceptUtf8Text = customType<{ data: string; driverData: string; config: { length: number }; configRequired: true }>({
+  dataType: ({ length }) => `varchar(${length}) CHARACTER SET utf8mb4 COLLATE utf8mb4_bin`,
+});
+const preAcceptOperationEnum = customType<{ data: "ask" | "reply"; driverData: string }>({
+  dataType: () => "enum('ask','reply') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+const preAcceptOutboxStatusEnum = customType<{ data: "pending" | "leased" | "sent" | "failed" | "unknown"; driverData: string }>({
+  dataType: () => "enum('pending','leased','sent','failed','unknown') CHARACTER SET utf8mb4 COLLATE utf8mb4_bin",
+});
+export const preAcceptQuestions = mysqlTable("preAcceptQuestions", {
+  questionId: preAcceptAsciiChar("questionId", { length: 36 }).notNull().primaryKey(),
+  referralRequestId: int("referralRequestId").notNull(),
+  claimEventId: int("claimEventId").notNull(),
+  referrerCanonicalPersonId: int("referrerCanonicalPersonId").notNull(),
+  seekerCanonicalPersonId: int("seekerCanonicalPersonId").notNull(),
+  questionText: preAcceptUtf8Text("questionText", { length: 280 }).notNull(),
+  askedAt: datetime("askedAt", { fsp: 3 }).notNull(),
+  replyDeadlineAt: datetime("replyDeadlineAt", { fsp: 3 }).notNull(),
+  questionIdempotencyKey: preAcceptAsciiChar("questionIdempotencyKey", { length: 36 }).notNull(),
+  questionFingerprint: preAcceptAsciiChar("questionFingerprint", { length: 64 }).notNull(),
+  replyText: preAcceptUtf8Text("replyText", { length: 500 }),
+  repliedAt: datetime("repliedAt", { fsp: 3 }),
+  replyIdempotencyKey: preAcceptAsciiChar("replyIdempotencyKey", { length: 36 }),
+  replyFingerprint: preAcceptAsciiChar("replyFingerprint", { length: 64 }),
+}, table => [
+  uniqueIndex("pre_accept_questions_claim_uq").on(table.referralRequestId, table.claimEventId),
+  uniqueIndex("pre_accept_questions_ask_replay_uq").on(table.referrerCanonicalPersonId, table.questionIdempotencyKey),
+  uniqueIndex("pre_accept_questions_reply_replay_uq").on(table.seekerCanonicalPersonId, table.replyIdempotencyKey),
+  index("pre_accept_questions_claim_event_idx").on(table.claimEventId),
+  foreignKey({ name: "pre_accept_questions_request_fk", columns: [table.referralRequestId], foreignColumns: [referralRequests.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_claim_event_fk", columns: [table.claimEventId], foreignColumns: [referralTransitionEvents.id] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_referrer_fk", columns: [table.referrerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_questions_seeker_fk", columns: [table.seekerCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("pre_accept_questions_ids_ck", sql`referralRequestId > 0 AND claimEventId > 0 AND referrerCanonicalPersonId > 0 AND seekerCanonicalPersonId > 0 AND referrerCanonicalPersonId <> seekerCanonicalPersonId`),
+  check("pre_accept_questions_keys_ck", sql`REGEXP_LIKE(questionId, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c') AND REGEXP_LIKE(questionIdempotencyKey, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c') AND (replyIdempotencyKey IS NULL OR REGEXP_LIKE(replyIdempotencyKey, '^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$', 'c'))`),
+  check("pre_accept_questions_fingerprints_ck", sql`REGEXP_LIKE(questionFingerprint, '^[0-9a-f]{64}$', 'c') AND (replyFingerprint IS NULL OR REGEXP_LIKE(replyFingerprint, '^[0-9a-f]{64}$', 'c'))`),
+  check("pre_accept_questions_text_ck", sql`CHAR_LENGTH(questionText) BETWEEN 1 AND 280 AND (replyText IS NULL OR CHAR_LENGTH(replyText) BETWEEN 1 AND 500)`),
+  check("pre_accept_questions_window_ck", sql`replyDeadlineAt > askedAt AND replyDeadlineAt <= DATE_ADD(askedAt, INTERVAL 48 HOUR)`),
+  check("pre_accept_questions_reply_ck", sql`(replyText IS NULL AND repliedAt IS NULL AND replyIdempotencyKey IS NULL AND replyFingerprint IS NULL) OR (replyText IS NOT NULL AND repliedAt IS NOT NULL AND replyIdempotencyKey IS NOT NULL AND replyFingerprint IS NOT NULL AND repliedAt >= askedAt AND repliedAt < replyDeadlineAt)`),
+]);
+
+export const preAcceptQuestionOutbox = mysqlTable("preAcceptQuestionOutbox", {
+  id: int("id").notNull().autoincrement().primaryKey(),
+  questionId: preAcceptAsciiChar("questionId", { length: 36 }).notNull(),
+  operation: preAcceptOperationEnum("operation").notNull(),
+  recipientCanonicalPersonId: int("recipientCanonicalPersonId").notNull(),
+  status: preAcceptOutboxStatusEnum("status").notNull().default("pending"),
+  attemptCount: int("attemptCount", { unsigned: true }).notNull().default(0),
+  leaseOwner: preAcceptUtf8Text("leaseOwner", { length: 64 }),
+  leaseExpiresAt: datetime("leaseExpiresAt", { fsp: 3 }),
+  nextAttemptAt: datetime("nextAttemptAt", { fsp: 3 }).notNull(),
+  sentAt: datetime("sentAt", { fsp: 3 }),
+  providerMessageId: preAcceptUtf8Text("providerMessageId", { length: 255 }),
+  failureCode: preAcceptUtf8Text("failureCode", { length: 80 }),
+  createdAt: datetime("createdAt", { fsp: 3 }).notNull(),
+  updatedAt: datetime("updatedAt", { fsp: 3 }).notNull(),
+}, table => [
+  uniqueIndex("pre_accept_question_outbox_operation_uq").on(table.questionId, table.operation),
+  index("pre_accept_question_outbox_recipient_idx").on(table.recipientCanonicalPersonId, table.createdAt),
+  index("pre_accept_question_outbox_claim_idx").on(table.status, table.nextAttemptAt, table.leaseExpiresAt),
+  foreignKey({ name: "pre_accept_question_outbox_question_fk", columns: [table.questionId], foreignColumns: [preAcceptQuestions.questionId] }).onDelete("cascade").onUpdate("restrict"),
+  foreignKey({ name: "pre_accept_question_outbox_recipient_fk", columns: [table.recipientCanonicalPersonId], foreignColumns: [canonicalPeople.id] }).onDelete("restrict").onUpdate("restrict"),
+  check("pre_accept_question_outbox_recipient_ck", sql`recipientCanonicalPersonId > 0`),
+  check("pre_accept_question_outbox_lease_ck", sql`(status = 'leased' AND leaseOwner IS NOT NULL AND leaseExpiresAt IS NOT NULL) OR (status <> 'leased' AND leaseOwner IS NULL AND leaseExpiresAt IS NULL)`),
+  check("pre_accept_question_outbox_sent_ck", sql`(status = 'sent' AND sentAt IS NOT NULL) OR (status <> 'sent' AND sentAt IS NULL)`),
+  ]);
+
 // DRIVE-backend (0139, D-177 / D-476): shareable team referral drives. Exact
 // migrated schema; ASCII binary identifiers and links, UTF-8 binary title and
 // summary, app UTC time and RESTRICT identity links. No money/bonus columns.
