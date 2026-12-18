@@ -28,4 +28,25 @@ describe("company SEO directory records", () => {
     expect(view.records).toEqual([]);
     expect(view.bySlug.size).toBe(0);
   });
+
+  it("groups all domains once, keeps 50 normalized unique aliases after the primary and skips invalid primaries", () => {
+    const aliases = Array.from({ length: 60 }, (_, index) => `alias-${String(index + 1).padStart(2, "0")}.cedar.io`);
+    const domains: CompanyDomainRecord[] = [
+      { companyId: 1, domain: "cedar.com", isPrimary: true },
+      ...aliases.map((domain, index) => ({ companyId: 1, domain: index % 2 === 1 ? domain.toUpperCase() : domain, isPrimary: false })),
+      { companyId: 1, domain: "cedar.com", isPrimary: false },
+      { companyId: 2, domain: "cedar-alias.com", isPrimary: false },
+      { companyId: 2, domain: "other.com", isPrimary: true },
+      { companyId: 3, domain: "not a domain", isPrimary: true },
+    ];
+    const view = buildCompanySeoDirectory([company(1, "cedar"), company(2, "other"), company(3, "bad")], domains);
+    expect(view.records.map(record => record.slug)).toEqual(["cedar", "other"]);
+    expect(view.records[0].primaryDomain).toBe("cedar.com");
+    expect(view.records[0].aliasDomains).toHaveLength(50);
+    expect(view.records[0].aliasDomains[0]).toBe("alias-01.cedar.io");
+    expect(view.records[0].aliasDomains[49]).toBe("alias-50.cedar.io");
+    expect(view.bySlug.get("cedar")?.domains).toHaveLength(61);
+    expect(view.records[1]).toEqual({ slug: "other", primaryDomain: "other.com", aliasDomains: ["cedar-alias.com"], status: "listed" });
+    expect(view.bySlug.has("bad")).toBe(false);
+  });
 });

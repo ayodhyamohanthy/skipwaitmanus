@@ -14,10 +14,17 @@ import {
   OPEN_REFERRAL_CARDS_PATH, openReferralReferrerCardsSchema, type OpenReferralReferrerCards,
 } from "@shared/openReferralReferrer";
 import { OPEN_TO_REFERRALS_ENABLED, type OpenReferralCard } from "@shared/openToReferrals";
-import { getJson, type TokenSource } from "./referrerData";
+import { Link } from "wouter";
+import { getJson, ReferrerApiError, type TokenSource } from "./referrerData";
 import { OpenCandidateInterest } from "./OpenCandidateInterest";
 
 export const OPEN_REFERRAL_CARDS_FAILED = "We could not load open candidates. Try again.";
+export const OPEN_REFERRAL_VERIFY_FIRST = "Verify your work email to see open referrals.";
+
+/** A refusal for this account's verification (403 with no step-up code) is a next step, not a retryable failure. */
+function needsVerification(error: unknown): boolean {
+  return error instanceof ReferrerApiError && error.status === 403 && error.code === null;
+}
 
 export async function fetchOpenReferralCards(getToken: TokenSource, cursor?: string | null): Promise<OpenReferralReferrerCards> {
   const suffix = cursor ? `?cursor=${encodeURIComponent(cursor)}` : "";
@@ -82,6 +89,11 @@ function Candidates({ companyDomain, companyName }: Props) {
       <div className="mt-3">
         {query.isPending ? (
           <p className="text-g-meta text-g-ink-2" aria-busy="true">Loading people open to referrals…</p>
+        ) : query.isError && needsVerification(query.error) ? (
+          <div data-testid="open-candidates-verify">
+            <p className="text-g-meta text-g-ink-2">{OPEN_REFERRAL_VERIFY_FIRST}</p>
+            <GoalButton className="mt-2" variant="ghost" size="sm" asChild><Link href="/verify">Verify work email</Link></GoalButton>
+          </div>
         ) : query.isError ? (
           <GoalErrorState
             className="px-0" title={OPEN_REFERRAL_CARDS_FAILED} body={query.error instanceof Error && query.error.message ? query.error.message : "Check your connection and try again."}

@@ -7,12 +7,15 @@ import {
   companySeoLookupSchema, createCompanySeoDocumentSchema,
   type CompanySeoDocument, type CompanySeoLookup,
 } from "../shared/companySeo";
-import { companySlugSchema } from "../shared/companies";
+import { companyDetailResponseSchema, companySlugSchema } from "../shared/companies";
 import {
   renderCompanySeoHeadHtml, renderCompanySeoHtml, type CompanySeoHtml,
 } from "../shared/companySeoHtml";
 
 export const COMPANY_SEO_EDGE_FETCH_DEADLINE_MS = 8_000;
+/** A container document built while handling this request can carry a timestamp slightly ahead of the Worker's
+ *  clock (request handling time and small host clock skew). Tolerate that bounded skew; anything further fails closed. */
+export const COMPANY_SEO_EDGE_CLOCK_SKEW_MS = 5_000;
 const CANONICAL_ORIGIN = "https://skipwait.me";
 const CACHE_SECONDS = 60;
 const RETRY_AFTER_SECONDS = 60;
@@ -58,7 +61,7 @@ export type CompanySeoRouteMatch =
 
 type ContainerReadResult =
   | { kind: "redirect"; location: string }
-  | { kind: "document"; document: CompanySeoDocument }
+  | { kind: "document"; document: CompanySeoDocument; evaluatedAtMs: number }
   | { kind: "invalid" };
 
 interface TemplateShell {
@@ -102,13 +105,16 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
   const route = parseCompanySeoRoute(url.pathname);
   if (route.kind === "none") return deps.originFetch(request);
   if (request.method !== "GET" && request.method !== "HEAD") return deps.originFetch(request);
-  const nowMs = (deps.now ?? Date.now)();
+  const now = deps.now ?? Date.now;
   const deadlineMs = deps.deadlineMs ?? COMPANY_SEO_EDGE_FETCH_DEADLINE_MS;
-  if (route.kind === "malformed") return respondWithDocument(request, notFoundDocument(nowMs), nowMs, deps, deadlineMs);
+  if (route.kind === "malformed") {
+    const nowMs = now();
+    return respondWithDocument(request, notFoundDocument(nowMs), nowMs, deps, deadlineMs);
+  }
   let result: ContainerReadResult;
   try {
     const response = await fetchWithDeadline(deps.containerFetch, containerDocumentRequest(route.lookup), deadlineMs);
-    result = await readContainerResponse(response, route.lookup, nowMs);
+    result = await readContainerResponse(response, route.lookup, now);
   } catch {
     return fallbackResponse(request, 503);
   }
@@ -118,7 +124,15 @@ export async function handleCompanySeoEdge(request: Request, deps: CompanySeoEdg
       : new Response(null, { status: 308, headers: { location, "cache-control": "no-store" } });
   }
   if (result.kind === "invalid") return fallbackResponse(request, 503);
-  return respondWithDocument(request, result.document, nowMs, deps, deadlineMs);
+  // D-536: an unlisted verified domain's live opening has a real company page at /explore/:slug. A listed
+  // directory company always wins (the SEO directory resolves it before this), so only a directory
+  // not_found asks whether that opening-only page exists; it renders through Pages with its own client data.
+  if (route.lookup.kind === "directory" && result.document.state === "not_found") {
+    const openingPage = await checkUnlistedOpeningPage(route.lookup.slug, deps, deadlineMs);
+    if (openingPage === "page") return deps.originFetch(request);
+    if (openingPage === "unavailable") return fallbackResponse(request, 503);
+  }
+  return respondWithDocument(request, result.document, result.evaluatedAtMs, deps, deadlineMs);
 }
 
 function notFoundDocument(nowMs: number): CompanySeoDocument {
@@ -135,6 +149,58 @@ function containerDocumentRequest(lookup: CompanySeoLookup): Request {
   return new Request(`${CANONICAL_ORIGIN}/api/company-seo/${lookup.kind}/${encodeURIComponent(key)}`, {
     method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
   });
+}
+
+type UnlistedOpeningPageCheck = "page" | "absent" | "unavailable";
+
+function companyPageRequest(slug: string): Request {
+  return new Request(`${CANONICAL_ORIGIN}/api/companies/${encodeURIComponent(slug)}`, {
+    method: "GET", headers: { accept: JSON_TYPE }, redirect: "manual", cache: "no-store",
+  });
+}
+
+/** D-536: /api/companies/:slug is the single gate for a real company page (listed, renamed or opening-only). */
+async function checkUnlistedOpeningPage(
+  slug: string,
+  deps: CompanySeoEdgeDeps,
+  deadlineMs: number,
+): Promise<UnlistedOpeningPageCheck> {
+  let response: Response;
+  try {
+    response = await fetchWithDeadline(deps.containerFetch, companyPageRequest(slug), deadlineMs);
+  } catch {
+    return "unavailable";
+  }
+  if (response.status === 404 || response.status === 400) {
+    await discardBody(response);
+    return "absent";
+  }
+  if (response.status !== 200 || mediaType(response.headers.get("content-type")) !== JSON_TYPE) {
+    await discardBody(response);
+    return "unavailable";
+  }
+  const declared = response.headers.get("content-length");
+  if (declared !== null && Number(declared) > COMPANY_SEO_MAX_BYTES) {
+    await discardBody(response);
+    return "unavailable";
+  }
+  const text = await readBoundedText(response, COMPANY_SEO_MAX_BYTES);
+  if (text === null) return "unavailable";
+  let value: unknown;
+  try { value = JSON.parse(text); } catch { return "unavailable"; }
+  const parsed = companyDetailResponseSchema.safeParse(value);
+  return parsed.success && parsed.data.company.slug === slug ? "page" : "unavailable";
+}
+
+/** The clock the container's answer is judged by. A document the container generated while handling this
+ * request can sit slightly ahead of the Worker's clock; accept only that bounded skew, never a far-future one. */
+function containerEvaluationTime(value: unknown, receivedAtMs: number): number {
+  if (value === null || typeof value !== "object" || Array.isArray(value)) return receivedAtMs;
+  const generated = (value as { generatedAt?: unknown }).generatedAt;
+  if (typeof generated !== "string") return receivedAtMs;
+  const generatedMs = Date.parse(generated);
+  if (!Number.isFinite(generatedMs) || generatedMs <= receivedAtMs) return receivedAtMs;
+  return generatedMs - receivedAtMs <= COMPANY_SEO_EDGE_CLOCK_SKEW_MS ? generatedMs : receivedAtMs;
 }
 
 function mediaType(value: string | null): string {
@@ -186,7 +252,7 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
 async function readContainerResponse(
   response: Response,
   lookup: CompanySeoLookup,
-  nowMs: number,
+  clock: () => number,
 ): Promise<ContainerReadResult> {
   if (response.status === 308) {
     const location = response.headers.get("location");
@@ -210,7 +276,10 @@ async function readContainerResponse(
   if (text === null) return { kind: "invalid" };
   let value: unknown;
   try { value = JSON.parse(text); } catch { return { kind: "invalid" }; }
-  const parsed = createCompanySeoDocumentSchema(() => nowMs).safeParse(value);
+  // Read the clock after the body arrives: the container built its document while handling this
+  // request, so a time captured before the subrequest would reject every fresh 404/503 answer.
+  const evaluatedAtMs = containerEvaluationTime(value, clock());
+  const parsed = createCompanySeoDocumentSchema(() => evaluatedAtMs).safeParse(value);
   if (!parsed.success) return { kind: "invalid" };
   const document = parsed.data;
   const statusMatches = response.status === 200 ? document.state === "ready" || document.state === "empty"
@@ -222,7 +291,7 @@ async function readContainerResponse(
       : document.identity.kind === "worldwide" && document.identity.domain === lookup.domain;
     if (!bound) return { kind: "invalid" };
   }
-  return { kind: "document", document };
+  return { kind: "document", document, evaluatedAtMs };
 }
 
 function safeActionContext(params: URLSearchParams): { open?: "1"; post?: string } {

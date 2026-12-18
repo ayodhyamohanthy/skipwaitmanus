@@ -35,6 +35,8 @@ const inboxItem = { id: 7, targetRoleUrl: "https://careers.acme.com/jobs/design"
 
 function stubFetch(handler: (url: string, init?: RequestInit) => unknown) {
   const fetchMock = vi.fn(async (url: string, init?: RequestInit) => {
+    // CLARIFY-release: the pre-accept panel is on; this fixture has no clarification.
+    if (url.includes("/pre-accept-question")) return { ok: true, json: async () => ({ state: "unavailable" }) };
     const body = handler(url, init) as { __status?: number } | undefined;
     if (body && typeof body === "object" && "__status" in body) return { ok: false, status: body.__status, json: async () => ({ error: (body as { error?: string }).error }) };
     return { ok: true, json: async () => body ?? {} };

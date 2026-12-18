@@ -10,6 +10,7 @@ import { useState, type ReactNode } from "react";
 import { Link } from "wouter";
 import { useAuth } from "@/_core/auth";
 import { GoalAppShell, GoalButton, GoalErrorState, GoalMiniStepper, GoalNextStep, GoalNum, GoalStatus } from "@/components/goal";
+import { GivingCardBesideName } from "@/components/giving-card";
 import { referrerGreeting } from "@/components/landed/landedModel";
 import { REFERRED_DEADLINE_ENABLED } from "@shared/referral";
 import { seekerTerminalLine, withdrawConfirmLine } from "@shared/conversationCopy";
@@ -23,9 +24,26 @@ import { SEEKER_MILESTONES, companyName, isAccepted, seekerWaitingCopy, stageInd
 import { formatDay, formatDayTime } from "@/lib/displayPrefs";
 import type { ThreadMessage, ThreadRequest } from "@/lib/threadApi";
 import { ChatMoneyNotice, ChatMoneyReminder } from "./ChatMoneyGuard";
+import { VOUCH_EVIDENCE_ENABLED } from "@shared/vouchEvidence";
+import { IntroCallDraftButton } from "@/components/thread/introCallDraft";
 
 const HONESTY = "A referral is an introduction. It never promises an interview or a job. Companies decide hiring.";
 const errorText = (reason: unknown, fallback: string) => (reason instanceof Error ? reason.message : fallback);
+
+/** PREP-ui-release (D-476): the referrer's optional three-bullet prep note arrives as a private message. */
+export function isInsiderPrepNote(message: Pick<ThreadMessage, "body" | "isMine">): boolean {
+  return !message.isMine && message.body.startsWith("Interview prep from your referrer\n\n");
+}
+
+export function InsiderPrepNoteMessage({ body }: { body: string }) {
+  const [heading, ...parts] = body.split("\n\n");
+  return (
+    <div data-testid="insider-prep-note-message" className="mt-2 grid gap-2 rounded-g-control border border-g-hairline bg-g-surface-sunken p-3">
+      <p className="text-g-label text-g-ink">{heading}</p>
+      {parts.map((part, index) => <p key={index} className="break-words whitespace-pre-line text-g-body text-g-ink-2">{part}</p>)}
+    </div>
+  );
+}
 
 function nextLine(request: ThreadRequest, name: string, unknown: boolean): string | null {
   const claimed = request.referrerId !== null;
@@ -163,7 +181,12 @@ export function SeekerConversation(props: Props) {
             </GoalNextStep>
           </div>
         ) : null}
-        {props.referrerName ? <p className="mt-1 text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p> : null}
+        {props.referrerName ? (
+          <div className="mt-1">
+            <p className="text-g-meta text-g-ink-2">Your referrer <span className="text-g-ink">{props.referrerName}</span></p>
+            <GivingCardBesideName requestId={request.id} />
+          </div>
+        ) : null}
         {props.referenceId ? <p className="mt-2 text-g-meta text-g-ink">Referred. Reference ID <GoalNum>{props.referenceId}</GoalNum></p> : null}
 
         <div className="mt-4 flex flex-wrap items-center gap-2">
@@ -201,28 +224,31 @@ export function SeekerConversation(props: Props) {
               return (
                 <li key={message.id} className="border-b border-g-hairline py-3">
                   <p className="flex items-baseline gap-2 text-g-meta text-g-ink-2"><span className="font-semibold">{message.isMine ? "You" : props.referrerLabel}</span>{when ? <GoalNum className="text-g-ink-3">{when}</GoalNum> : null}</p>
-                  <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>
+                  {isInsiderPrepNote(message) ? <InsiderPrepNoteMessage body={message.body} /> : <p className="mt-1 break-words text-g-body text-g-ink">{message.body}</p>}
                   {message.moneyRequest && !message.isMine ? <ChatMoneyNotice messageId={message.id} referralRequestId={request.id} /> : null}
                 </li>
               );
             })}
           </ul>
           {props.canMessage ? (
-            <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
-              <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
-                <input
-                  value={props.draft}
-                  onChange={event => props.setDraft(event.target.value)}
-                  placeholder="Write a reply…"
-                  aria-label="Message"
-                  maxLength={3000}
-                  className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
-                />
-                <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
-              </div>
-              {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
-              <ChatMoneyReminder draft={props.draft} />
-            </form>
+            <>
+              {VOUCH_EVIDENCE_ENABLED && isAccepted(request) ? <IntroCallDraftButton className="mb-3" onFill={draft => props.setDraft(draft.message)} /> : null}
+              <form className="mt-4" onSubmit={event => { event.preventDefault(); props.onSend(); }}>
+                <div className="flex items-center gap-2 rounded-g-control border border-g-control-edge px-3 py-2 max-gdesk:flex-wrap">
+                  <input
+                    value={props.draft}
+                    onChange={event => props.setDraft(event.target.value)}
+                    placeholder="Write a reply…"
+                    aria-label="Message"
+                    maxLength={3000}
+                    className="h-10 min-w-0 flex-1 bg-transparent text-g-body text-g-ink outline-none placeholder:text-g-ink-3 max-gdesk:min-w-[10rem]"
+                  />
+                  <GoalButton variant="outline" size="sm" type="submit" busy={props.sending} busyLabel="Sending…">Send</GoalButton>
+                </div>
+                {props.messageError ? <p role="alert" className="mt-2 text-g-meta text-g-ink font-semibold">{props.messageError}</p> : null}
+                <ChatMoneyReminder draft={props.draft} />
+              </form>
+            </>
           ) : null}
         </div>
 

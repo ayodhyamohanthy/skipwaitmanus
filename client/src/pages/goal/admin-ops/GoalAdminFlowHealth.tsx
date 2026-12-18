@@ -113,6 +113,7 @@ export default function GoalAdminFlowHealth() {
             {revenue.byProvider.length ? (
               <OpsTable
                 className="mt-6"
+                label="Credit-pack payments by provider"
                 head={["Provider", "Currency", "Settled", "Payments"]}
                 rows={revenue.byProvider.map(row => [row.provider, row.currency, formatRevenueTotal(row.totalAmount, row.currency), row.count])}
               />
@@ -129,7 +130,7 @@ export default function GoalAdminFlowHealth() {
           <div className="mt-5 grid gap-5 gdesk:grid-cols-[1.2fr_.8fr]">
             <OpsPanel icon={UsersRound} title="Company coverage gaps" subtitle="Use this to improve liquidity with a careful, company-specific invitation—not a broadcast or contact scrape.">
               {health.coverageGaps.length ? (
-                <OpsTable head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
+                <OpsTable label="Company coverage gaps" head={["Company corridor", "Private requests waiting", "Verified coverage"]} rows={health.coverageGaps.map(gap => [gap.companyDomain, gap.waitingRequests, gap.verifiedCoverage])} />
               ) : (
                 <OpsNote>No uncovered pending company corridors are currently recorded. This does not reveal individual employee availability.</OpsNote>
               )}
