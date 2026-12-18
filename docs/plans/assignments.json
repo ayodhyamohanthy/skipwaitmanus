@@ -24348,7 +24348,7 @@
       "tier": 2,
       "lane": "perf-employer-routes-lcp",
       "branch": "agent/queue/perf-employer-routes-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -24366,8 +24366,11 @@
         "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
         "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
         "client/src/pages/goal/employer-billing/GoalEmployerBilling.tsx",
+        "client/src/pages/goal/employer-billing/employerBillingData.ts",
+        "client/src/pages/goal/employer-billing/employerBillingPrefetch.test.ts",
         "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
         "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-employer-routes-lcp.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
