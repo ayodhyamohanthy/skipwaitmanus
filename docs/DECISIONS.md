@@ -3460,3 +3460,34 @@ login rule, identity or money change; rollback is `PUBLIC_PROOF_ENABLED = false`
 `design/goal-ui/captures/public-proof/PROOF.md`: 0 px horizontal overflow, 0 page errors, source and
 date visible in every state. Required CI, landing, canonical deployment and the live readback remain
 unverified here. Growth loop L6, trust.
+
+## December 19 seeker answer-time backend execution receipt (D-438)
+
+`SEEKER-wait-backend` finished the missing read source and routes behind the unchanged
+`COMPANY_RESPONSE_TIME_ENABLED = false` switch (`shared/companyResponseTime.ts`). The 18 December
+re-carrier proof (`D-596`) showed PR #2165 had merged only the pure builder and its test; this
+change adds `server/companyResponseTimeSource.ts`, `server/companyResponseTimeRoutes.ts`, the early
+switch gate and route registration in `server/_core/index.ts`, focused Vitest suites and the
+composed real-MySQL `e2e/company-response-time.e2e.ts`. The source reads one consistent read-only
+MySQL transaction with the 0166 indexes, groups directory domain aliases by stable company id, maps
+accounts to canonical people, keeps the whole-history earliest voluntary `approve`/`pass` decision
+and excludes sandbox, operator, admin and suspended accounts and operator companies through
+`isOutcomeCountsExcludedAccount` / `outcomeOperatorDomains` (D-582). The public route requires
+sign-in, checks listed slugs or the canonical owner predicate before aggregate SQL, and returns only
+the strict coarse `insufficient`/`shown` state after the independent 3-request and 3-canonical-person
+floors. The admin route serves the two counts-only cohorts to the resolved admin role; every reply
+is `private, no-store`, and invalid/foreign/unavailable outcomes are sanitized with closed Sentry
+codes. No mutation, wallet, provider, document or notification path is called.
+
+Local proof: `pnpm check` clean; 86 focused Vitest tests pass (48 existing pure-builder tests, 13
+source mapping/read-only boundary tests, 25 route isolation/error tests); `e2e/company-response-time.e2e.ts`
+on a throwaway copy of the prepared local MySQL schema passes with 34 deterministic fictional
+requests (shown/sparse companies, 2/3/4-request and 2/3-person floors, three account aliases as one
+canonical person, directory alias pooling, whole-history first answer, exact 90-day/72-hour/now
+boundaries, invalid/missing clocks, unresolved actors, sandbox/operator/admin exclusions, canonical
+owner alias acceptance, foreign/missing 404, signed-out 401, non-admin 403, both admin seats, off
+404 before identity/storage, and byte-equal lifecycle/money/document/notification tables before and
+after the reads). Full gate/required CI, the release row's signed-in 1280/390/320 journeys, captures,
+switch flip and live acceptance remain for `SEEKER-wait-expectation`; this receipt flips no switch,
+price, schema, privacy, login or legal rule. Rated 9/10: the read model and isolation are proven
+locally, while production deployment and audience journeys wait on the separate release row.

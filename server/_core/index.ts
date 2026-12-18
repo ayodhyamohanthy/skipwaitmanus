@@ -65,6 +65,7 @@ import { requestShareFeatureGateMiddleware, registerRequestShareRoutes } from ".
 import { registerReferralProofRoutes } from "../referralProofRoutes";
 import { registerSeekerJobAlertsRoutes, seekerJobAlertsFeatureGateMiddleware } from "../seekerJobAlertsRoutes";
 import { alertChannelsFeatureGateMiddleware, registerAlertChannelsRoutes } from "../alertChannelsRoutes";
+import { companyResponseTimeFeatureGateMiddleware, registerCompanyResponseTimeRoutes } from "../companyResponseTimeRoutes";
 import { registerWhatsAppWebhookRoutes } from "../whatsappAlertWebhook";
 import { registerSeekerRadarRoutes } from "../seekerRadarRoutes";
 import { requestShareActivityRow } from "../requestSharing";
@@ -285,6 +286,9 @@ async function startServer() {
   // ALERTS-channels (D-571) off answers 404 before body parsers, session renewal or identity work;
   // both ALERTS_CHANNELS_ENABLED and WHATSAPP_ALERTS_ENABLED must be true for the WhatsApp endpoints.
   app.use(alertChannelsFeatureGateMiddleware);
+  // SEEKER-wait-backend (D-438) off answers 404 before body parsers, session renewal or identity work,
+  // and every answer is private, no-store.
+  app.use(companyResponseTimeFeatureGateMiddleware);
     // Public control-plane bodies stay small. The two deprecated JSON document
   // routes opt into their own authenticated, bounded parser at registration.
   const smallJson = express.json({ limit: "256kb" });
@@ -377,6 +381,9 @@ registerHealthRoutes(app,{commitSha:async()=>{try{return(await readFile("commit-
   registerSeekerJobAlertsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
   // ALERTS-channels (D-571): one encrypted alert destination per person behind the dark switches.
   registerAlertChannelsRoutes(app, { resolveIdentity, recordActivity: db.recordOperationalActivity });
+  // SEEKER-wait-backend (D-438): private first-visibility answer cohorts; COMPANY_RESPONSE_TIME_ENABLED=false
+  // is the one-line rollback (404 before identity or storage work, UI renders nothing).
+  registerCompanyResponseTimeRoutes(app, { resolveIdentity });
   registerSeekerRadarRoutes(app, { resolveIdentity });
   // OUTCOME-api (D-426): private participant outcome reads/writes and anonymous company counts,
   // released by OUTCOME-tracking; REFERRAL_OUTCOMES_ENABLED=false is the one-line rollback.
