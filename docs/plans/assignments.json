@@ -4512,7 +4512,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/ALERTS-channels.md",
       "syncedTo": "D-571",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "ALERTS-channels",
       "title": "Alerts beyond email: Slack/Teams, WhatsApp (paid: owner approves spend)",
@@ -4547,7 +4547,7 @@
         "docs/plans/ALERTS-channels.md",
         "docs/plans/assignments.json"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1 backend build row: encrypted alertChannelDestinations/alertChannelDeliveries store (blind lookup for STOP and duplicate prevention), ownership-scoped /api/alert-channels routes behind ALERTS_CHANNELS_ENABLED, Slack and Microsoft Teams delivery in the existing seeker-alerts-digest sweep, WhatsApp Business Cloud API sender + E.164 code verification + signed STOP webhook + WHATSAPP_MONTHLY_MESSAGE_CAP hard stop and owner-gated provider keys (token, phone id, app secret, webhook verify token, alert/verify template names) behind WHATSAPP_ALERTS_ENABLED, privacy erasure, env/config contract and fake-transport tests; both switches stay false; no session spends. Existing email digest, referrer Slack and Web Push stay unchanged."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 1 backend build row: encrypted alertChannelDestinations/alertChannelDeliveries store (blind lookup for STOP and duplicate prevention), ownership-scoped /api/alert-channels routes behind ALERTS_CHANNELS_ENABLED, Slack and Microsoft Teams delivery in the existing seeker-alerts-digest sweep, WhatsApp Business Cloud API sender + E.164 code verification + signed STOP webhook + WHATSAPP_MONTHLY_MESSAGE_CAP hard stop and owner-gated provider keys (token, phone id, app secret, webhook verify token, alert/verify template names) behind WHATSAPP_ALERTS_ENABLED, privacy erasure, env/config contract and fake-transport tests; both switches stay false; no session spends. Existing email digest, referrer Slack and Web Push stay unchanged. Built on agent/queue/alerts-channels (DeepSeek V4.1 · fc02): encrypted destination store, /api/alert-channels routes behind the dark switches, Slack/Teams/WhatsApp one-per-UTC-day delivery after the email step, WhatsApp verification + signed STOP webhook + monthly cap, erasure and schema/reconcile; 196 focused tests and pnpm check pass; switches stay false; UI and release rows remain."
     },
     {
       "row": "ROADMAP",
