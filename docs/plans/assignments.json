@@ -25071,9 +25071,13 @@
         "scripts/prerender-public-pages.tsx",
         "scripts/prerenderOutput.test.ts",
         "docs/plans/QUALITY-ten.md",
-        "design/goal-ui/captures/perf-tokenised-entry/**"
+        "design/goal-ui/captures/perf-tokenised-entry/**",
+        "shared/inviteUnfurlPage.ts",
+        "functions/share-card/[token].ts",
+        "scripts/inviteUnfurlEdge.test.ts",
+        "scripts/shareCardFunction.test.ts"
       ],
-      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data."
+      "note": "Registered by QUALITY-tokenised-10-evidence (D-200, D-528). Packet §PERF-tokenised-entry. The sandbox measured named controls becoming visible, not live slowness. Reproduce /fast, /refer, /r, /appeal and /share-card with fresh links, production-comparable compression and cold slow-4G at 1280/390. Compare LCP and first usable control separately. Only optimize confirmed misses with paired evidence and focused tests; no reproduction means no code change. Never prerender, cache or log link data. Owner addition: shared/inviteUnfurlPage.ts, functions/share-card/[token].ts and their two script tests, because three of the five tokenised routes have Pages Functions that serve the HTML before static _redirects can apply."
     },
     {
       "id": "APPEAL-offline-message",
