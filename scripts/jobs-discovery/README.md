@@ -19,6 +19,7 @@ scripts run with `pnpm exec tsx` from the repo root.
 
 | Script | Source | Cost | Output |
 |---|---|---|---|
+| `cc_raw.py` | Common Crawl raw index files: downloads `cluster.idx` once, then range-reads only the CDX blocks of the board hosts from `data.commoncrawl.org` (works when the index server is overloaded; set `CRAWL` for a newer crawl) | free | `cc-boards.jsonl` (host, token) |
 | `cc_fetch.py` | Common Crawl URL index (`CC-MAIN-2026-51`; update `IDX` for a newer crawl from `https://index.commoncrawl.org/collinfo.json`) | free, one request at a time | `cc-boards.jsonl` (host, token) |
 | `collect.py` + `build.py` | Wikidata companies with an official website (CC0) | free | `wd/*.json`, `companies.json` |
 | `pipeline.py` | Firecrawl map + crawl of each company's own careers pages (robots.txt respected) | Firecrawl credits | `results.jsonl` |
