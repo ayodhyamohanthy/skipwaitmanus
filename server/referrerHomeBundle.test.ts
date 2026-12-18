@@ -131,4 +131,46 @@ describe("GET /api/referrer/home-bundle", () => {
     expect(res.body.failed).toEqual(["home"]);
     expect(res.body.inboxNew.requests).toHaveLength(2);
   });
+
+  // BUG-3154: the one home request also says whether this verified referrer can use Open to referrals.
+  it("carries the Open to referrals verdict for a verified referrer", async () => {
+    const available = vi.fn(async () => true);
+    const { app } = appFor({ openReferralsViewerAvailable: available });
+    const res = await request(app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(res.status).toBe(200);
+    expect(res.body.access.openReferralsAvailable).toBe(true);
+    expect(available).toHaveBeenCalledWith("acme.com");
+  });
+
+  it("answers false for a referrer the card routes refuse and fails closed when the check throws", async () => {
+    const denied = await request(appFor({ openReferralsViewerAvailable: async () => false }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(denied.status).toBe(200);
+    expect(denied.body.access.openReferralsAvailable).toBe(false);
+    const broken = await request(appFor({ openReferralsViewerAvailable: async () => { throw new Error("down"); } }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(broken.status).toBe(200);
+    expect(broken.body.access.openReferralsAvailable).toBe(false);
+    expect(broken.body.failed).toEqual([]);
+  });
+
+  it("does not ask for the Open to referrals verdict for an unverified account or the inbox-only call", async () => {
+    const available = vi.fn(async () => true);
+    const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, openReferralsViewerAvailable: available }).app).get("/api/referrer/home-bundle").set("x-test-user", "u");
+    expect(unverified.body.access.openReferralsAvailable).toBeUndefined();
+    const inboxOnly = await request(appFor({ openReferralsViewerAvailable: available }).app).get("/api/referrer/home-bundle?parts=inbox").set("x-test-user", "u");
+    expect(inboxOnly.body.access.openReferralsAvailable).toBeUndefined();
+    expect(available).not.toHaveBeenCalled();
+  });
+
+  it("adds the Open to referrals verdict to the access answer only when the home fallback asks (BUG-3154)", async () => {
+    const available = vi.fn(async () => true);
+    const { app } = appFor({ openReferralsViewerAvailable: available });
+    const asked = await request(app).get("/api/company-referrals/access?openReferrals=1").set("x-test-user", "u");
+    expect(asked.body).toMatchObject({ verifiedCompanyAccess: true, workEmailDomain: "acme.com", openReferralsAvailable: true });
+    const plain = await request(app).get("/api/company-referrals/access").set("x-test-user", "u");
+    expect(plain.body).not.toHaveProperty("openReferralsAvailable");
+    expect(available).toHaveBeenCalledTimes(1);
+    const unverified = await request(appFor({ getVerifiedWorkEmailAccess: async () => null, openReferralsViewerAvailable: available }).app).get("/api/company-referrals/access?openReferrals=1").set("x-test-user", "u");
+    expect(unverified.body).not.toHaveProperty("openReferralsAvailable");
+    expect(available).toHaveBeenCalledTimes(1);
+  });
 });
