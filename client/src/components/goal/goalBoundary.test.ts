@@ -139,6 +139,10 @@ MOVED_SURFACES.add("components/pitch-card/PitchCardFields.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareersPicksPanel.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallPolicyGate.tsx");
 MOVED_SURFACES.add("components/wall-picks/WallCareerJobRow.tsx");
+// RSEARCH-seeker-ui (D-460/D-475): new goal-native find-me opt-in and interests list, mounted only by
+// FindMeToggle in the moved goal settings PrivacySection.
+MOVED_SURFACES.add("components/offers/FindMeOptIn.tsx");
+MOVED_SURFACES.add("components/offers/FindMeInterests.tsx");
 
 function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
