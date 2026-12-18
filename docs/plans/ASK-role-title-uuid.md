@@ -74,4 +74,4 @@ ranking change; no new dependency, switch or environment key.
 
 ## Status
 
-- ASK-role-title-uuid: in progress — ZCode · 7a9f — 2026-12-19 — branch agent/queue/ask-role-title-uuid
+- ASK-role-title-uuid: done — 4477ba2b9 — ZCode · 7a9f — 2026-12-19 — branch agent/queue/ask-role-title-uuid: `roleTitleFromUrl` rejects UUID-like (8-4-4-4-12 hex) and opaque long hex job-id segments while readable slugs keep working; `useAskComposer` uses the picked catalog job's real title (`jobSelection.title`) before the URL slug for the context line. Red-first `findModel.test.ts` (16/16) and `jobAsk.test.tsx` (9/9) pass; `pnpm check`, static audits, `scope-check ASK-role-title-uuid` clean; full gate, required CI and live verification recorded in PR # report.
