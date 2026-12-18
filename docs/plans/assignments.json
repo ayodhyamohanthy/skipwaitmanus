@@ -4641,9 +4641,14 @@
         "docs/plans/assignments.json",
         "AGENTS.md",
         "docs/PRD.md",
-        "docs/SYSTEM_MAP.md"
+        "docs/SYSTEM_MAP.md",
+        "server/alertChannels.test.ts",
+        "client/src/pages/goal/settings/alertChannels.test.tsx",
+        "e2e/alert-channels-release.e2e.ts",
+        "client/src/pages/settingsGoal.test.tsx",
+        "client/src/pages/goal/settings/alertChannels.tsx"
       ],
-      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change."
+      "note": "D-571, packet docs/plans/ALERTS-channels.md. Tier 2 release: flip ALERTS_CHANNELS_ENABLED = true for free Slack/Teams only after composed real-server/MySQL proof with an injected fake transport (no live external chat message), migration apply-twice, 1280/390/320 captures of connected/pending/error/empty states with 0 overflow and 0 axe WCAG 2.2 AA findings, focused tests and exact-head required CI; false is the one-line rollback; WHATSAPP_ALERTS_ENABLED stays false; 24 h Sentry watch follows as monitoring only (D-497); no prices, plans, login, identity, legal or dependency change. Owns widened 18 Dec 2026 (D-200, DeepSeek V4.1 Flash 1214 · e3ce): the switch flip requires updating the off-pins in server/alertChannels.test.ts and client/src/pages/goal/settings/alertChannels.test.tsx (both owned by earlier rows), and the composed real-server/MySQL proof with a fake transport lives in e2e/alert-channels-release.e2e.ts."
     },
     {
       "row": "ROADMAP",
