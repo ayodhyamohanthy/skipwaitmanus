@@ -35,6 +35,14 @@ describe("JOBS_INDEX_SEED_BOARD_ENTRIES", () => {
     }
   });
 
+  it("never records a job aggregator, job site or test board (JOBS-index-seed-boards-3)", () => {
+    const aggregators = ["jobgether.com", "welcometothejungle.com", "linkedin.com", "indeed.com", "glassdoor.com", "naukri.com", "levertest.com"];
+    for (const entry of JOBS_INDEX_SEED_BOARD_ENTRIES) {
+      expect(aggregators).not.toContain(registrableDomain(entry.domain));
+      expect(entry.name, entry.domain).not.toMatch(/\b(test|demo|sandbox|staging)\b/i);
+    }
+  });
+
   it("never records a job-board vendor's own domain", () => {
     for (const { domain } of JOBS_INDEX_SEED_BOARD_ENTRIES) expect(BOARD_VENDORS).not.toContain(registrableDomain(domain));
   });

@@ -34,6 +34,23 @@ Update only this child to done when its exact proof exists. The shared product r
 
 Every listed prerequisite has an inspected run/capture/provider result; no other switch or login method changed; no private content in proof; rollback preserves ownership and recovery. A new provider setting, real-user action, legal wording or spending requirement goes to the owner through the established coordination route. Unavailable local browser/credential access is a session limit, not permission to fake acceptance or ask another session for passwords.
 
+
+## Unblock ruling (D-618, December 19, 2026)
+
+The P0 release row's blocked report (`DeepSeek V4.1 Flash 1214 · 247a`) names a scope block: flipping
+`REFERRER_CONTINUITY_ENABLED=true` fails `server/referrerEmploymentAccess.test.ts:98` and
+`server/referrerEmploymentCallers.test.ts:188`, both outside owns and both pinning the switch false. The
+CEO review (D-618, under D-200/D-378) widens this row's owns with those two test files so the release PR can
+update only the `REFERRER_CONTINUITY_ENABLED` pin in each file (assert true and its wording), keeping
+`REFERRER_EMPLOYMENT_CHANGE_ENABLED` false and every other assertion; no production source change.
+
+This clears the scope block only. Every evidence gate above stays required and unwaived: the migration
+checksum/schema proof, the composed QA/MySQL race and privacy results, both real WorkOS password/inbox and
+Google method attestations, same-account subsequent sign-ins, error/revocation/response-loss recovery, the
+signed-in 1280/390 captures with the real Find route, exact release verification and the 24-hour watch. A
+partial QA matrix still blocks the flip and is reported through the normal picker.
+
 ## Status
 
 D-057-referrer-continuity.release: registered — GPT-6.1 Sol · 1d65 — 2026-12-01 — personal continuity remains off/unbuilt; real provider, canonical release, captures and 24-hour watch remain unverified.
+- D-057-referrer-continuity.release: unblock ruling — new-provider-13/deepseek/deepseek-v4.1-flash-1214-fre · 3baf — 2026-12-19 — D-618 widens owns with server/referrerEmploymentAccess.test.ts and server/referrerEmploymentCallers.test.ts so the release PR can update the two REFERRER_CONTINUITY_ENABLED switch pins; all packet evidence gates unchanged; switch stays false until the flip, CI and live proof.
