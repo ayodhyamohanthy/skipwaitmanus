@@ -4385,7 +4385,7 @@
       "row": "ROADMAP",
       "packet": "docs/plans/VOUCH-evidence.md",
       "syncedTo": "D-572",
-      "status": "todo",
+      "status": "done",
       "epic": "FIRSTVISIT-fixes",
       "id": "VOUCH-storage",
       "title": "VOUCH-evidence storage: additive guarded migration for seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers and askEvidenceBriefs with Drizzle models, reconciliation, erasure and owner-scoped store (D-572)",
@@ -4407,7 +4407,7 @@
         "docs/plans/VOUCH-evidence.md",
         "docs/plans/assignments.json"
       ],
-      "note": "Build row split from VOUCH-evidence (D-572, packet docs/plans/VOUCH-evidence.md). Allocate the next free migration number against main and open branches (0171 expected on 18 Dec 2026); guarded additive four-table migration proven apply-twice with drift refusal and populated-legacy preservation, real-MySQL e2e, Drizzle models, SELECT-only schemaReconcile declarations and privacy-erasure removal. Owner-scoped store: atomic one-use verification code consume, attempt limit, app-clock expiry, max 5 employers per account and one per domain, request snapshot insert, brief row create/claim/read with bounded attempts. No HTTP route, UI, sign-in or money change."
+      "note": "Done — new-provider-11/deepseek/deepseek-v4.1-flash-1214-fre · 3c8e, 18 Dec 2026 (3a2f9c534, PR #3242): 0173_vouch_evidence.sql guarded additive four-table migration (seekerVerifiedEmployers, seekerEmployerVerificationCodes, askPastEmployers, askEvidenceBriefs; exact-shape/drift refusal, partial resume, apply-twice), Drizzle models and SELECT-only schemaReconcile declarations, owner-scoped server/vouchEvidenceStore.ts (keyed-hash one-use verification code with 5-attempt lock and app-clock 10-minute expiry, employer cap 5 and one row per domain, ordered send snapshots, brief create/claim/read/update with 3-attempt bound), privacy erasure of all four tables. Real-MySQL migration e2e 5/5 on MySQL 8.0.46, focused suites 211, pnpm check, token audit, migration lint, deploy-trigger check and migration-gate prepare (run 1 101 applied, run 2 0 applied, database ready) green; merged latest main 0162 e2e fix. No HTTP route, UI, money, sign-in, legal, env or dependency change; VOUCH_EVIDENCE_ENABLED stays false."
     },
     {
       "row": "ROADMAP",
@@ -24348,7 +24348,7 @@
       "tier": 2,
       "lane": "perf-employer-routes-lcp",
       "branch": "agent/queue/perf-employer-routes-lcp",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-569",
       "dependsOn": [],
       "owns": [
@@ -24366,8 +24366,11 @@
         "client/src/pages/goal/employer/GoalEmployerOpportunities.tsx",
         "client/src/pages/goal/employer-talent/GoalEmployerTalent.tsx",
         "client/src/pages/goal/employer-billing/GoalEmployerBilling.tsx",
+        "client/src/pages/goal/employer-billing/employerBillingData.ts",
+        "client/src/pages/goal/employer-billing/employerBillingPrefetch.test.ts",
         "client/src/pages/goal/post-opportunity/GoalPostOpportunity.tsx",
         "docs/plans/QUALITY-ten.md",
+        "docs/qa/perf-employer-routes-lcp.md",
         "design/goal-ui/captures/quality-employer/**"
       ],
       "note": "Registered by QUALITY-employer-10-evidence (D-200, D-528). Clean slow-4G probe run 50175794871 on release bb4cc39f measured signed-in employer routes over the 4000 ms LCP budget at 390/1280: /employer/talent 4312/4184 ms, /employer/billing 4960/4944 ms, /employer/opportunities 4348/4124 ms, /post-opportunity 5152/4960 ms; /employer LCP is 1268/1264 ms but that paint is the loading skeleton and the account heading/real numbers first paint at 5626/5142 ms. Evidence design/goal-ui/captures/quality-employer/a11y-20261218/route-timing.json and PROOF.md. Reproduce each slice with a paired local slow-4G A/B at 390 and 1280 on a production build before changing code; if a route does not reproduce, record the paired evidence and change no code for it. Where it reproduces, make the smallest change that brings LCP to <= 4000 ms without changing what an employer sees, using the existing scripts/routePreload.ts schema and scripts/prerender-public-pages.tsx shell/preload output. Acceptance: paired A/B evidence for each route in docs/qa/, focused route-preload/prerender tests, required CI green on the exact head, live evidence after landing. No login, money, price, legal-text, service, secret or dependency change.",
@@ -25624,6 +25627,24 @@
         "docs/plans/assignments.json"
       ],
       "note": "D-573. Recurring signed-in live QA console error on seeker /explore at 1280: [API Query Error] TimeoutError: signal timed out (#3227 run 50263601313, earlier #2555 and #2551; each auto-closed on a later passing run). useDefaultedPreferredLocation bounds /api/locations/default with AbortSignal.timeout(2500); a timeout, non-ok response or malformed body must settle as { place: null }, never a cached query error logged by main.tsx. Red-first tests in useLocationDefault.test.tsx; no UI, timeout, API, dependency or schema change. Never a closing keyword for any issue."
+    },
+    {
+      "id": "FIX-red-main-install-bar-shown",
+      "title": "Red main 95bc74cf: the install bar test asserts its shown event before the passive effect can run",
+      "row": "ROADMAP",
+      "packet": "docs/plans/FIX-red-main-install-bar-shown.md",
+      "tier": 2,
+      "lane": "fix-red-main-install-bar-shown",
+      "branch": "agent/queue/fix-main-95bc74cf",
+      "status": "todo",
+      "syncedTo": "D-575",
+      "dependsOn": [],
+      "owns": [
+        "client/src/components/install/installBar.test.tsx",
+        "docs/plans/FIX-red-main-install-bar-shown.md"
+      ],
+      "note": "Main CI run 50284683329 (95bc74cf1) failed unit shard 2/3 at installBar.test.tsx:270: trackClarityEvent('install_bar_shown') was asserted right after findByRole found the bar, before the passive useEffect; the test passes locally 17/17 including eight parallel runs. Previous green main run 50281549350 was on 163136fd4 and the only commits between are docs-only PR #3254. Fix on the picker red-main lock branch, PR #3261: the assertion waits for the passive effect with waitFor; test-only, no product code. Registered because the D-166 queue gate refuses an unregistered branch, as FIX-red-main-0162-deploy-owned was; no owner-direct label or bypass.",
+      "epic": "ROADMAP"
     }
   ]
 }
