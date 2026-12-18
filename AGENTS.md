@@ -698,10 +698,11 @@ captures in `design/goal-ui/captures/seo-company-pages/`, and local origin smoke
 `pnpm exec tsx server/companySeoEdge.smoke.ts` (deployed Cloudflare
 route-to-origin proof remains separate).
 
-## Request sharing API (D-507, SHARE-api; off)
+## Request sharing API (D-427/D-507, released by SHARE-waiting-request)
 
 `server/requestShareRoutes.ts` exposes six routes behind the shared
-`REQUEST_SHARING_ENABLED = false` switch: owner `GET /api/company-referrals/:id/share-link/preview`,
+`REQUEST_SHARING_ENABLED` switch (`true` since `SHARE-waiting-request`; setting it `false` is the
+one-line rollback): owner `GET /api/company-referrals/:id/share-link/preview`,
 `POST /api/company-referrals/:id/share-link` (`{operationId, publicationDigest}`),
 `GET /api/company-referrals/:id/share-link`, `POST /api/company-referrals/:id/share-link/revoke`,
 the minimal public landing `GET /api/request-shares/:token` and the
@@ -711,8 +712,9 @@ SHARE-storage eligibility chain and store (`server/requestShareEligibility.ts`,
 and resolve paths carry the 60/min bounded per-IP rail, and token routes always answer
 `private, no-store`, `Referrer-Policy: no-referrer` and `X-Robots-Tag: noindex, nofollow, noarchive`.
 Telemetry scrubs `/api/request-shares/:token`, `/request-share/:token` and the raw token in request
-logs. Sharing stays off until SHARE-ui, SHARE-qa and the retained release row; no delivery,
-charging, claim or notification path changes.
+logs. The manual `request-sharing` Live QA mode runs the D-393 demo-only enabled journey (share ->
+public landing -> work-email-code resolve -> accept -> owner revoke -> cleanup) once sharing is on;
+no delivery, charging, claim or notification path changes.
 
 ## Public proof (D-088, D-426 floors, PROOF-public; on)
 

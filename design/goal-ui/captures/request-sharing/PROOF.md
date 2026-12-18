@@ -1,6 +1,6 @@
 # Request sharing UI proof (SHARE-ui)
 
-Packet: `docs/plans/SHARE-waiting-request.md` §4-§6. Switch: `REQUEST_SHARING_ENABLED = false`; no release or live activation.
+Packet: `docs/plans/SHARE-waiting-request.md` §4-§6. Switch: `REQUEST_SHARING_ENABLED = true` since `SHARE-waiting-request` (`false` is the rollback); the captures were taken with the switch forced on in isolated QA.
 
 ## Behaviour pinned by tests
 
@@ -14,4 +14,4 @@ Packet: `docs/plans/SHARE-waiting-request.md` §4-§6. Switch: `REQUEST_SHARING_
 ## Status
 
 - Focused Vitest suites green locally; `pnpm check` green.
-- SHARE-qa followed with composed real-MySQL/browser proof and fresh pixel captures in this folder; see `docs/qa/request-sharing.md` for the five passing journeys, D-507 publication-binding cases, live dark probe and remaining release-owned enabled journey. Sharing remains off.
+- SHARE-qa followed with composed real-MySQL/browser proof and fresh pixel captures in this folder; see `docs/qa/request-sharing.md` for the five passing journeys, D-507 publication-binding cases, the dark probe and the enabled D-393 demo journey run by the release acceptance. Sharing is released (`REQUEST_SHARING_ENABLED = true`; `false` is the rollback).

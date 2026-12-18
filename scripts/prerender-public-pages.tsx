@@ -393,7 +393,8 @@ export async function main(dist = path.resolve(import.meta.dirname, "../dist/pub
     return { file: outputFileFor(dist, routePath), html };
   });
   writeFileSync(path.join(dist, "app-shell.html"), companyTemplate.replace("</head>", () => `${preloads}</head>`));
-  for (const shell of routeShells) writeFileSync(shell.file, shell.html);
+  // A nested shell route (e.g. /referrer/impact → referrer/impact.html) needs its directory first.
+  for (const shell of routeShells) { mkdirSync(path.dirname(shell.file), { recursive: true }); writeFileSync(shell.file, shell.html); }
 
   // Cloudflare Pages serves /terms from terms.html. A terms/index.html would
   // 308 to /terms/ instead, which is a redirect hop on every policy link.

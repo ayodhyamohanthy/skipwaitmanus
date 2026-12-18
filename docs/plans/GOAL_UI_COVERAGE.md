@@ -90,6 +90,8 @@ Rows marked "to be added by its lane packet" exist in `docs/plans/D-048-phase-3-
 | `/circles/join/:code` | `pages/goal/circles/GoalCircles` | `CIRCLE-ui` | CIRCLE-ui: invite join view of the same component, behind `REFERRAL_CIRCLES_ENABLED = false` |
 | `/drive/:driveSlug` | `pages/goal/drives/GoalReferralDrive` | `DRIVE-ui` | DRIVE-ui: goal-native from the start, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
 | `/drives/new` | `pages/goal/drives/GoalCreateDrive` | `DRIVE-ui` | DRIVE-ui: goal-native referrer drive composer, dark behind `REFERRAL_DRIVES_ENABLED = false` (D-177, D-476; `assertGoalPage` in `referralDrives.test.tsx`) |
+| `/referral-proof` | `pages/goal/referral-proof/GoalReferralProof` | `REFERRAL-proof-link` | REFERRAL-proof-link: goal-native from the start (D-556, D-558, D-569; `assertGoalPage` in `referralProof.test.tsx`); two-sided consent, copy active link, revoke, loading/empty/error/offline states |
+| `/proof/:token` | `pages/goal/referral-proof/GoalReferralProofPublic` | `REFERRAL-proof-link` | REFERRAL-proof-link: minimal public proof page (company, role, verified marker, date), noindex/no-store, goal tokens only |
 | `/inbox` | `pages/UnifiedInbox` | `D-048-p3-inbox` | D-048-p3-inbox: todo |
 | `/queue` | `pages/MyCompanyInbox` | `D-048-p3-live-review-queue` | D-048-p3-live-review-queue: todo |
 | `/settings` | `pages/Settings` | `D-048-p3-settings` | D-048-p3-settings: to be added by its lane packet |
