@@ -25574,14 +25574,14 @@
       "tier": 2,
       "lane": "p0-schema-overflow-smoke-secret",
       "branch": "agent/queue/p0-schema-overflow-smoke-secret",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-570",
       "dependsOn": [],
       "owns": [
         "design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs",
         "docs/plans/QUALITY-ten.md"
       ],
-      "note": "Registered by DeepSeek V4.1 Flash 1214 · e3ce on 18 Dec 2026 under D-200 (D-570), from the failed Deploy API run 50264428360 at a989429cb: scripts/assert-smoke-secret-hygiene.sh fails on design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs:7, whose repro comment carries the admin smoke secret name followed by an equals sign and a literal fixture value, read as a literal secret assignment. Change only the repro comment to read the value from the caller environment (ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET) and say to export it first; bash scripts/assert-smoke-secret-hygiene.sh must pass on the branch. No product, price, money, login, identity, legal, schema, check-script or dependency change.",
+      "note": "Done — DeepSeek V4.1 Flash 1214 · e3ce, 18 Dec 2026: the repro comment in design/goal-ui/captures/quality-admin/schema-overflow-20261218/capture.mjs now says to export ADMIN_SMOKE_SECRET to a local e2e fixture value first and uses ADMIN_SMOKE_SECRET=$ADMIN_SMOKE_SECRET, so bash scripts/assert-smoke-secret-hygiene.sh passes on the branch; no product, price, money, login, identity, legal, schema, check-script or dependency change. Required CI, merge and the Deploy API run on main reaching its deploy step follow.",
       "epic": "ROADMAP"
     },
     {
