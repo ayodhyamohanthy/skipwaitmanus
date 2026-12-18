@@ -13,6 +13,13 @@ export const JOBS_RESULTS_PAGE_SIZE = JOB_CATALOG_PAGE_SIZE;
 export const JOBS_RESULTS_MAX_OFFSET = 1_000_000;
 /** Maximum selected companies in one multi-select filter query (JOBS-filters-company-sort, D-503). */
 export const JOBS_RESULTS_MAX_COMPANIES = 25;
+/** Numbered /jobs pages (JOBS-numbered-pages, D-612): 1-based `page=<n>`, 50 roles a page. */
+export const JOBS_RESULTS_PAGE_MAX = 999_999_999;
+export const jobsResultsPageSchema = z.union([
+  z.number().int().min(1).max(JOBS_RESULTS_PAGE_MAX),
+  z.string().regex(/^[1-9]\d{0,8}$/).transform(Number).pipe(z.number().int().min(1).max(JOBS_RESULTS_PAGE_MAX)),
+]);
+export type JobsResultsPage = z.infer<typeof jobsResultsPageSchema>;
 
 /** Rolling UTC windows of 1, 7 and 30 days; null dates match no posted window. */
 export const JOBS_RESULTS_POSTED = { day: 1, week: 7, month: 30 } as const;
@@ -176,3 +183,106 @@ export const jobsResultsResponseSchema = z.strictObject({
   }
 });
 export type JobsResultsResponse = z.infer<typeof jobsResultsResponseSchema>;
+
+/**
+ * Numbered pages for /jobs (JOBS-numbered-pages, D-612): 1-based page=<n>, 50 roles a page.
+ * The window shows the first page, the two pages either side of the current one, an ellipsis and the last page;
+ * every page for small totals (seven pages or fewer). A page past the last one clamps to the last page.
+ */
+export type JobsResultsPageItem = { kind: "page"; page: number } | { kind: "ellipsis"; key: string };
+export interface JobsResultsPagination {
+  page: number;
+  lastPage: number;
+  previous: number | null;
+  next: number | null;
+  items: JobsResultsPageItem[];
+}
+
+export function jobsResultsPageCount(total: number): number {
+  return Math.max(1, Math.ceil(Math.max(0, total) / JOBS_RESULTS_PAGE_SIZE));
+}
+
+/** Offset for a 1-based page, bounded to the API's maximum offset for absurd page numbers. */
+export function jobsResultsPageOffset(page: number): number {
+  return Math.min((Math.max(1, Math.trunc(page)) - 1) * JOBS_RESULTS_PAGE_SIZE, JOBS_RESULTS_MAX_OFFSET);
+}
+
+export function jobsResultsPagination(page: number, total: number): JobsResultsPagination {
+  const lastPage = jobsResultsPageCount(total);
+  const current = Math.min(Math.max(1, Math.trunc(page) || 1), lastPage);
+  const pages = lastPage <= 7
+    ? Array.from({ length: lastPage }, (_, index) => index + 1)
+    : Array.from(new Set([1, lastPage, ...[current - 2, current - 1, current, current + 1, current + 2]
+      .filter(number => number >= 1 && number <= lastPage)])).sort((a, b) => a - b);
+  const items: JobsResultsPageItem[] = [];
+  let previousPage = 0;
+  for (const number of pages) {
+    if (previousPage > 0 && number - previousPage > 1) items.push({ kind: "ellipsis", key: `ellipsis-${previousPage}-${number}` });
+    items.push({ kind: "page", page: number });
+    previousPage = number;
+  }
+  return {
+    page: current,
+    lastPage,
+    previous: current > 1 ? current - 1 : null,
+    next: current < lastPage ? current + 1 : null,
+    items,
+  };
+}
+
+export const JOBS_RESULTS_URL_ERROR = "This search link has an invalid filter or job selection. Reset the search to continue.";
+const SINGLE_FILTER_KEYS = ["location", "workMode", "level", "function", "posted", "employmentType", "postedSalary", "referrer", "industry", "sort"] as const;
+
+export interface ParsedJobsResultsUrl {
+  filters: JobsResultsFilters;
+  selectedId: number | null;
+  page: number;
+  error: string | null;
+}
+
+/** Reads /jobs URL state once for both the browser page and the server-rendered HTML (JOBS-numbered-pages, D-612). */
+export function readJobsResultsUrl(search: string): ParsedJobsResultsUrl {
+  const params = new URLSearchParams(search);
+  const q = params.get("q") ?? params.get("query") ?? "";
+  const companies = params.getAll("company");
+  const parsed = jobsResultsQuerySchema.safeParse({
+    q,
+    ...(companies.length > 0 ? { company: companies } : {}),
+    ...Object.fromEntries(SINGLE_FILTER_KEYS.filter(key => params.has(key)).map(key => [key, params.get(key)])),
+  });
+  const rawPage = params.get("page");
+  const page = rawPage === null ? { success: true as const, data: 1 } : jobsResultsPageSchema.safeParse(rawPage);
+  const rawId = params.get("job");
+  const selectedId = rawId === null ? null : Number(rawId);
+  const invalidId = rawId !== null && (!/^[1-9]\d*$/.test(rawId) || !Number.isSafeInteger(selectedId));
+  const repeated = ["q", "query", "job", "page", ...SINGLE_FILTER_KEYS].some(key => params.getAll(key).length > 1);
+  if (!parsed.success || !page.success || invalidId || repeated) {
+    return { filters: { q, location: undefined, industry: undefined }, selectedId: null, page: 1, error: JOBS_RESULTS_URL_ERROR };
+  }
+  const { offset: _offset, ...filters } = parsed.data;
+  return { filters, selectedId, page: page.data, error: null };
+}
+
+/** Canonical /jobs query string: page 1 and the default sort are omitted, so a filter change resets to page 1. */
+export function buildJobsResultsSearch(filters: JobsResultsFilters, selectedId: number | null = null, page = 1): string {
+  const parsed = jobsResultsQuerySchema.parse(filters);
+  const parsedPage = jobsResultsPageSchema.parse(page);
+  const params = new URLSearchParams();
+  if (parsed.q) params.set("q", parsed.q);
+  for (const slug of parsed.company ?? []) params.append("company", slug);
+  for (const key of SINGLE_FILTER_KEYS) {
+    const value = parsed[key];
+    if (value !== undefined && !(key === "sort" && value === "newest")) params.set(key, String(value));
+  }
+  if (parsedPage > 1) params.set("page", String(parsedPage));
+  if (selectedId !== null) {
+    if (!Number.isSafeInteger(selectedId) || selectedId <= 0) throw new Error(JOBS_RESULTS_URL_ERROR);
+    params.set("job", String(selectedId));
+  }
+  return params.size ? `?${params.toString()}` : "";
+}
+
+/** Real /jobs link for a numbered page (used by the page links and the server-rendered HTML). */
+export function jobsResultsPageHref(filters: JobsResultsFilters, page: number, selectedId: number | null = null): string {
+  return `/jobs${buildJobsResultsSearch(filters, selectedId, page)}`;
+}
