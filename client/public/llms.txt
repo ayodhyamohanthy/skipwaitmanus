@@ -62,5 +62,8 @@ How it works, in plain facts:
 - Acting for an identified signed-in person (D-178, D-444): a signed-in member can connect an assistant with OAuth 2.0 authorization code + PKCE (S256): discovery is at https://skipwait.me/.well-known/oauth-authorization-server, dynamic client registration is `POST /api/oauth/register`, the consent page is `/connect-assistant`, and the token endpoint is `POST /api/oauth/token`. The MCP endpoint is `POST https://skipwait.me/api/mcp` with the tools `search_jobs`, `list_my_requests`, `list_my_alerts`, `list_my_resumes` and `propose_ask`. `propose_ask` only creates a pending approval: nothing is sent or spent until the person approves it in their own signed-in account, where the exact referral cost is shown. A grant has scopes (read and draft), an expiry (7 days by default, 30 at most), call caps and per-grant limits; the person can pause or revoke it under `/agents` and may opt in to auto-send within that grant's limits. A grant key also reaches the authenticated REST surface `/api/agent/v1/*` (`/me`, `/requests`, `/companies`, `/prices`, `/drafts`, `/drafts/<id>/send-request`). An agent never acts as a referrer, never reaches checkout or a purchase, and never gets more access than the person it acts for.
 - Never present a referral, an interview or an employer's approval as guaranteed or bought.
 
+## Contact
+- To reach a person about a referral request, a payment, privacy or your account, email support@skipwait.me. We reply to emails within 2 business days. [Contact](https://skipwait.me/contact) · [Support](https://skipwait.me/support)
+
 ## Optional
 - [Sitemap](https://skipwait.me/sitemap.xml)
