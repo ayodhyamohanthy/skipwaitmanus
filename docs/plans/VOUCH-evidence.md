@@ -1,6 +1,6 @@
-# Packet VOUCH-evidence: evidence for vouching for a stranger (D-571, D-553)
+# Packet VOUCH-evidence: evidence for vouching for a stranger (D-572, D-553)
 
-> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md`, `docs/TRUST.md` and `docs/DECISIONS.md` (D-019, D-031, D-057, D-086, D-087, D-140, D-153, D-176, D-200, D-223, D-245, D-323, D-370, D-434, D-437, D-443, D-454, D-475, D-483, D-497, D-511, D-547, D-553, D-571) first. Rows: `VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`, retained release row `VOUCH-evidence`. While off (`VOUCH_EVIDENCE_ENABLED = false`, `shared/vouchEvidence.ts`) every surface behaves as today; the release row flips it true and `false` is the one-line rollback.
+> Read `docs/BRIEF.md`, `docs/PSYCHOLOGY.md`, `docs/TRUST.md` and `docs/DECISIONS.md` (D-019, D-031, D-057, D-086, D-087, D-140, D-153, D-176, D-200, D-223, D-245, D-323, D-370, D-434, D-437, D-443, D-454, D-475, D-483, D-497, D-511, D-547, D-553, D-572) first. Rows: `VOUCH-contracts`, `VOUCH-storage`, `VOUCH-backend`, `VOUCH-ui`, retained release row `VOUCH-evidence`. While off (`VOUCH_EVIDENCE_ENABLED = false`, `shared/vouchEvidence.ts`) every surface behaves as today; the release row flips it true and `false` is the one-line rollback.
 
 ## 1. Human moment & 10/10 precheck (D-437, D-442, D-454)
 
