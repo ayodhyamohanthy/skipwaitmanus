@@ -1502,7 +1502,7 @@
       "tier": 2,
       "lane": "jobs-company-registries",
       "branch": "agent/queue/jobs-company-registries",
-      "status": "todo",
+      "status": "done",
       "syncedTo": "D-614",
       "dependsOn": [],
       "owns": [
