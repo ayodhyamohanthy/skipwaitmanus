@@ -24898,7 +24898,7 @@
     {
       "row": "ROADMAP",
       "packet": "docs/plans/FEATURE-map-gaps.md",
-      "syncedTo": "D-556",
+      "syncedTo": "D-576",
       "status": "todo",
       "epic": "ROADMAP",
       "tier": 2,
@@ -24916,9 +24916,19 @@
         "server/referHandoffRoutes.test.ts",
         "client/src/components/referrer-review/Handoff.tsx",
         "docs/plans/FEATURE-map-gaps.md",
-        "docs/plans/assignments.json"
+        "docs/plans/assignments.json",
+        "server/_core/index.ts",
+        "server/referrerSessionGate.ts",
+        "server/referrerSessionGate.test.ts",
+        "client/src/components/referrer/ClaimedReview.tsx",
+        "client/src/components/referrer/claimedReview.test.tsx",
+        "client/src/components/goal/goalBoundary.test.ts",
+        "client/src/components/referrer-review/handoff.test.tsx",
+        "docs/plans/GOAL_UI_COVERAGE.md",
+        "docs/SYSTEM_MAP.md",
+        "design/goal-ui/captures/refer-handoff/**"
       ],
-      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547)."
+      "note": "D-556, packet docs/plans/FEATURE-map-gaps.md. Lifecycle and money rules unchanged (D-038, D-147); the colleague decides freely; cross-user and privacy tests; live check (D-547). D-576 unblock: owns widened for the mount/wiring slice (server/_core/index.ts, server/referrerSessionGate.ts + test, client/src/components/referrer/ClaimedReview.tsx + test, goalBoundary.test.ts, handoff.test.tsx, GOAL_UI_COVERAGE.md, SYSTEM_MAP.md, design/goal-ui/captures/refer-handoff/**); branch-only REFER-handoff-wire is closed as carried here; mount, gate, 10/10 evidence and switch flip after proof remain."
     },
     {
       "row": "ROADMAP",
