@@ -9,6 +9,7 @@ import { useAuth, useUser } from "@/_core/auth";
 import { useReferrerAccess } from "@/hooks/useReferrerAccess";
 import { useCreditBalance } from "@/hooks/useCreditBalance";
 import { AccountMenu } from "@/components/AccountMenu";
+import { ReferrerFindNudge } from "@/components/continuity/ReferrerFindNudge";
 import { GoalLanguageConsent } from "./GoalLanguageConsent";
 import { GoalLanguagePicker } from "./GoalLanguagePicker";
 import { GoalShell } from "./GoalShell";
@@ -20,6 +21,10 @@ import type { GoalNavId } from "./nav";
 
 export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = active === "queue", children }: { active: GoalNavId; pageTitle: string; drawer?: ReactNode; referrerSurface?: boolean; children: ReactNode }) {
   const [path] = useLocation();
+  // D-057-referrer-continuity.find: the personal-login nudge belongs to Find/discovery entry
+  // only (/explore, /explore/:slug and discovered company pages); /ask shares the find nav id
+  // but is the composer, not discovery.
+  const onFindEntry = active === "find" && (path === "/explore" || path.startsWith("/explore/") || path === "/companies" || path.startsWith("/companies/"));
   const onReferrerSurface = referrerSurface || /^\/(referrer(?:\/|-|$)|verify(?:\/|$)|post-opportunity(?:\/|$))/.test(path);
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
@@ -62,6 +67,7 @@ export function GoalAppShell({ active, pageTitle, drawer, referrerSurface = acti
       drawer={drawer}
     >
       <GoalLanguageConsent />
+      {onFindEntry ? <ReferrerFindNudge /> : null}
       {/* D-437 (3): once per device, a signed-in seeker with no passkey is offered one, whatever way they signed in. */}
       {isLoaded && isSignedIn && access.status === "unverified" ? <PasskeyAddOffer seeker /> : null}
       {children}

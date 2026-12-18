@@ -112,6 +112,26 @@ async function main(): Promise<void> {
       res.end(JSON.stringify(document));
       return;
     }
+    if (req.url === "/api/company-seo/directory/reviewer" || req.url === "/api/company-seo/directory/no-such-company-zzz") {
+      res.writeHead(404, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({
+        version: 1, state: "not_found",
+        generatedAt: new Date(now).toISOString(), validUntil: new Date(now + 60_000).toISOString(),
+        digest: "0".repeat(64), indexable: false,
+      }));
+      return;
+    }
+    if (req.url === "/api/companies/reviewer") {
+      res.writeHead(200, { "content-type": "application/json; charset=utf-8" });
+      res.end(JSON.stringify({
+        company: {
+          slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
+          industry: "", location: "", functions: [], blurb: "",
+          domains: ["reviewer.skipwait.me"], referrerPresence: "none",
+        },
+      }));
+      return;
+    }
     res.writeHead(404, { "content-type": "application/json" });
     res.end("{}");
   });
@@ -153,13 +173,51 @@ async function main(): Promise<void> {
     assert(pagesSeen[0].cookie === undefined && pagesSeen[0].authorization === undefined, "origin template request leaked credentials");
     console.log("PASS enabled edge door: container=1 pages=1 (no recursion), credentials stripped, assets/CSP preserved, h1/jobs/canonical/metadata present");
 
+    containerSeen.length = 0;
+    pagesSeen.length = 0;
+    const openingResponse = await handleCompanySeoEdge(
+      new Request("https://skipwait.me/explore/reviewer"),
+      {
+        enabled: true, now: () => now, deadlineMs: 5_000,
+        containerFetch: toLocal(container.url), originFetch: toLocal(pages.url),
+        htmlRewriter: () => new SmokeHtmlRewriter(),
+      },
+    );
+    assert(openingResponse.status === 200, `opening-only pass-through expected 200, got ${openingResponse.status}`);
+    assert((await openingResponse.text()) === SHELL, "opening-only page must pass through to Pages unchanged");
+    const openingContainerPaths = containerSeen.map(seen => seen.path);
+    const openingPagePaths = pagesSeen.map(seen => seen.path);
+    assert(openingContainerPaths.length === 2
+      && openingContainerPaths[0] === "/api/company-seo/directory/reviewer"
+      && openingContainerPaths[1] === "/api/companies/reviewer", "container must read the directory answer and then the public company gate once");
+    assert(containerSeen.every(seen => seen.cookie === undefined && seen.authorization === undefined), "container requests leaked credentials");
+    assert(pagesSeen.length === 1 && openingPagePaths[0] === "/explore/reviewer" && pagesSeen[0].method === "GET", "Pages must receive the opening-only page request unchanged");
+    console.log("PASS unlisted opening page: directory 404 -> public company gate 200 -> Pages passthrough, credentials stripped");
+
+    containerSeen.length = 0;
+    pagesSeen.length = 0;
+    const missingResponse = await handleCompanySeoEdge(
+      new Request("https://skipwait.me/explore/no-such-company-zzz"),
+      {
+        enabled: true, now: () => now, deadlineMs: 5_000,
+        containerFetch: toLocal(container.url), originFetch: toLocal(pages.url),
+        htmlRewriter: () => new SmokeHtmlRewriter(),
+      },
+    );
+    const missingHtml = await missingResponse.text();
+    assert(missingResponse.status === 404, `unknown directory company expected 404, got ${missingResponse.status}`);
+    assert(missingHtml.includes("Company not found") && missingHtml.includes('<meta name="robots" content="noindex,follow">'), "unknown directory company must render the real 404 page");
+    assert(containerSeen.map(seen => seen.path).join(",") === "/api/company-seo/directory/no-such-company-zzz,/api/companies/no-such-company-zzz", "the public company gate must run once and find no page");
+    console.log("PASS unknown directory company: container 404 + company gate 404 -> real noindex 404 page, not the 503 fallback");
+
+    containerSeen.length = 0;
     pagesSeen.length = 0;
     const offResponse = await handleCompanySeoEdge(
       new Request("https://skipwait.me/explore/cedarworks", { method: "HEAD" }),
       { enabled: false, containerFetch: toLocal(container.url), originFetch: toLocal(pages.url) },
     );
     assert(offResponse.status === 200, `off passthrough expected 200, got ${offResponse.status}`);
-    assert(containerSeen.length === 1, "feature-off must not call the container");
+    assert(containerSeen.length === 0, "feature-off must not call the container");
     const offRequest = pagesSeen.at(-1);
     assert(pagesSeen.length === 1 && offRequest !== undefined && offRequest.method === "HEAD", "feature-off must pass the original request to Pages once");
     assert((await offResponse.text()) === "", "HEAD passthrough body must be empty");

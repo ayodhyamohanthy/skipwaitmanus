@@ -1,24 +1,21 @@
 // @vitest-environment jsdom
-// D-048-F-app-wrapper red-first behaviour tests. The goal variant of every
-// app-wide wrapper state renders only where the current route's goal surface
-// is on (goalSurfaces.ts read-only); elsewhere the legacy variant renders and
-// its own tests (pwaStatus.test.tsx, systemStates.test.tsx) stay as they are.
+// D-048-F-app-wrapper behaviour tests. With the kit layer and the goal surface
+// flag module gone (D-332), every route renders the goal wrapper variants:
+// goal network notices, the goal error fallback and the goal toaster.
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { toast } from "sonner";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import ErrorBoundary from "@/components/ErrorBoundary";
 import { AppToaster, OfflineNotice, PwaUpdatePrompt, SW_UPDATE_EVENT, SlowConnectionNotice } from "@/components/PwaStatus";
-import { goalSurfaceForPath, goalWrapperOnPath } from "./routeSurface";
 
 const { captureClientError } = vi.hoisted(() => ({ captureClientError: vi.fn() }));
 vi.mock("@/lib/sentry", () => ({ captureClientError }));
 
 const SHADCN = /\b(bg-muted|bg-primary|border-border|text-foreground|text-muted-foreground)\b/;
 
-beforeEach(() => { vi.stubEnv("VITE_GOAL_SURFACES", "home,discovery"); window.history.replaceState(null, "", "/"); });
+beforeEach(() => { window.history.replaceState(null, "", "/"); });
 afterEach(() => {
   cleanup();
-  vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
   captureClientError.mockReset();
@@ -26,29 +23,7 @@ afterEach(() => {
   window.history.replaceState(null, "", "/");
 });
 
-describe("route to goal surface lookup", () => {
-  it("maps a path to the surface that declares it, params included, exact paths only", () => {
-    expect(goalSurfaceForPath("/")).toBe("home");
-    expect(goalSurfaceForPath("/explore")).toBe("discovery");
-    expect(goalSurfaceForPath("/explore/quillmint")).toBe("company");
-    expect(goalSurfaceForPath("/thread")).toBe("inbox");
-    expect(goalSurfaceForPath("/thread/42")).toBe("conversation");
-    expect(goalSurfaceForPath("/not-a-route")).toBeNull();
-  });
-  it("puts the goal review queue on the admin surface that renders it, and keeps approvals on admin-approvals (D-048-p3-admin, D-284)", () => {
-    expect(goalSurfaceForPath("/admin-review")).toBe("admin");
-    expect(goalSurfaceForPath("/admin/approvals")).toBe("admin-approvals");
-    expect(goalSurfaceForPath("/admin/approvals/company/7")).toBe("admin-approvals");
-  });
-  it("is on only where that surface is on", () => {
-    expect(goalWrapperOnPath("/")).toBe(true);
-    expect(goalWrapperOnPath("/wall")).toBe(true);
-    expect(goalWrapperOnPath("/queue")).toBe(false);
-    expect(goalWrapperOnPath("/not-a-route")).toBe(false);
-  });
-});
-
-describe("goal network notices (surface on)", () => {
+describe("goal network notices", () => {
   it("offline shows and hides on the events, as a polite status in goal tokens, and stays hidden on /offline", () => {
     vi.spyOn(navigator, "onLine", "get").mockReturnValue(true);
     render(<OfflineNotice />);
@@ -62,7 +37,6 @@ describe("goal network notices (surface on)", () => {
     act(() => { window.dispatchEvent(new Event("online")); });
     expect(screen.queryByRole("status")).toBeNull();
     cleanup();
-    vi.stubEnv("VITE_GOAL_SURFACES", "all");
     window.history.replaceState(null, "", "/offline");
     render(<OfflineNotice />);
     act(() => { window.dispatchEvent(new Event("offline")); });
@@ -94,18 +68,9 @@ describe("goal network notices (surface on)", () => {
     expect(postMessage).toHaveBeenCalledWith({ type: "SKIP_WAITING" });
     expect(container.innerHTML).toBe("");
   });
-
-  it("with the surface off the legacy banner renders", () => {
-    vi.stubEnv("VITE_GOAL_SURFACES", "");
-    vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
-    render(<OfflineNotice />);
-    const banner = screen.getByRole("status");
-    expect(banner.getAttribute("data-goal-wrapper")).toBeNull();
-    expect(banner.className).toContain("bg-muted");
-  });
 });
 
-describe("goal error fallback (surface on)", () => {
+describe("goal error fallback", () => {
   let shouldThrow = true;
   function Flaky() {
     if (shouldThrow) throw new Error("secret internal detail");
@@ -143,18 +108,9 @@ describe("goal error fallback (surface on)", () => {
     act(() => { fireEvent.click(screen.getByRole("button", { name: "Try again" })); });
     expect(reload).toHaveBeenCalledTimes(1);
   });
-
-  it("with the surface off the legacy error screen renders", () => {
-    vi.stubEnv("VITE_GOAL_SURFACES", "");
-    vi.spyOn(console, "error").mockImplementation(() => undefined);
-    shouldThrow = true;
-    const { container } = render(<ErrorBoundary><Flaky /></ErrorBoundary>);
-    expect(container.querySelector("[data-goal-wrapper='error']")).toBeNull();
-    expect(screen.getByRole("button", { name: "Try again" }).className).toContain("bg-primary");
-  });
 });
 
-describe("goal toaster (surface on)", () => {
+describe("goal toaster", () => {
   it("one toaster is mounted, a toast() call renders in it, styled with goal tokens", async () => {
     const { container } = render(<AppToaster />);
     expect(container.querySelectorAll("section[aria-label^='Notifications']")).toHaveLength(1);
@@ -170,15 +126,5 @@ describe("goal toaster (surface on)", () => {
     expect(toasters[0].getAttribute("data-x-position")).toBe("center");
     expect(style).toContain("--offset-top: 72px");
     expect(style).toContain("--mobile-offset-top: 72px");
-  });
-
-  it("with the surface off the legacy toaster keeps its shadcn colours", async () => {
-    vi.stubEnv("VITE_GOAL_SURFACES", "");
-    vi.stubGlobal("matchMedia", (query: string) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {}, addListener() {}, removeListener() {} }));
-    render(<AppToaster />);
-    act(() => { toast("Saved."); });
-    await screen.findByText("Saved.");
-    const style = document.querySelector("[data-sonner-toaster]")?.getAttribute("style") ?? "";
-    expect(style).toContain("--normal-bg: var(--popover)");
   });
 });

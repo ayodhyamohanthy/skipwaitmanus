@@ -185,10 +185,123 @@ describe("D-018 baseline aggregation", () => {
     expect(Object.keys(baseline.coverage[0])).not.toContain("userId");
   });
 
-  it("derives operator domains from skipwait.me's own page plus the admin mailbox", () => {
-    expect(operatorDomains(undefined)).toContain("skipwait.me");
-    expect(operatorDomains("ops@example-team.com")).toEqual(expect.arrayContaining(["skipwait.me", "example-team.com"]));
-    expect(operatorDomains("ops@skipwait.me")).toEqual(["skipwait.me"]);
+  it("derives operator domains from skipwait.me's own page, the sandbox demo domain and the admin mailbox", () => {
+    expect(operatorDomains(undefined)).toEqual(expect.arrayContaining(["skipwait.me", "reviewer.skipwait.me"]));
+    expect(operatorDomains("ops@example-team.com")).toEqual(expect.arrayContaining(["skipwait.me", "reviewer.skipwait.me", "example-team.com"]));
+    expect(operatorDomains("ops@skipwait.me")).toEqual(["skipwait.me", "reviewer.skipwait.me"]);
+  });
+
+  it("excludes the sandbox demo referrer and operator domains from coverage and active external supply (D-393)", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 99, action: "claim", createdAt: new Date(NOW - 2 * HOUR) },
+        { requestId: 2, actorUserId: 99, action: "approve", createdAt: new Date(NOW - HOUR) },
+        { requestId: 3, actorUserId: 99, action: "pass", createdAt: new Date(NOW - HOUR) },
+        { requestId: 4, actorUserId: 99, action: "step_back", createdAt: new Date(NOW - HOUR) },
+        { requestId: 5, actorUserId: 98, action: "review", createdAt: new Date(NOW - HOUR) },
+      ],
+      loadReferrerProfiles: async () => [referrer(99, "reviewer.skipwait.me"), referrer(98, "skipwait.me")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    // No demo/operator "Verified coverage by company" row: with only sandbox supply the coverage table is empty.
+    expect(baseline.coverage).toEqual([]);
+    expect(baseline.externalReferrers).toEqual({
+      activeLast7Days: 0,
+      activeInWindow: 0,
+      excludedOperatorDomains: ["skipwait.me", "reviewer.skipwait.me"],
+    });
+  });
+
+  it("still counts real external referrers and their coverage beside the sandbox demo account", async () => {
+    const operator = operatorDomains("ops@skipwait.me");
+    const baseline = await buildFlowBaseline(fixture({
+      loadTransitionsSince: async () => [
+        { requestId: 1, actorUserId: 20, action: "approve", createdAt: new Date(NOW - HOUR) },
+        { requestId: 2, actorUserId: 99, action: "pass", createdAt: new Date(NOW - HOUR) },
+      ],
+      loadReferrerProfiles: async () => [referrer(20, "acme.com"), referrer(99, "reviewer.skipwait.me")],
+    }), { nowMs: NOW, operatorDomains: operator });
+
+    expect(baseline.coverage.map(row => row.companyDomain)).toEqual(["acme.com"]);
+    expect(baseline.externalReferrers.activeLast7Days).toBe(1);
+    expect(baseline.externalReferrers.activeInWindow).toBe(1);
+  });
+
+  describe("referred within 7 days share (D-038-B north star)", () => {
+    const CREATED = NOW - 10 * DAY; // 2026-10-06 12:00 UTC, inside the window
+    const mkAsk = (id: number, createdAtMs: number = CREATED, coverageVisibleAtMs: number | null = null) => ({
+      id, companyDomain: "acme.com", status: "approved", referrerId: 11, createdAt: new Date(createdAtMs),
+      coverageVisibleAt: coverageVisibleAtMs === null ? null : new Date(coverageVisibleAtMs),
+    });
+    const mark = (requestId: number, atMs: number) => ({ requestId, actorUserId: 11, action: "progress", resultingStatus: "intro_made", createdAt: new Date(atMs) });
+
+    it("divides by every ask in the window, not only the asks that were referred", async () => {
+      // 10 window asks: 2 referred within 7 days, 1 after 9 days, 7 never referred.
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)),
+        loadTransitionsSince: async () => [
+          mark(1, CREATED + 5 * DAY),
+          mark(2, CREATED + 5 * DAY),
+          mark(3, CREATED + 9 * DAY),
+        ],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.weeks.find(item => item.weekStart === "2026-10-05")).toMatchObject({ asks: 10, referredWithin7Days: 2 });
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 2 / 3 referred asks = 67
+    });
+
+    it("reports the share of asks when most asks were never referred", async () => {
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)),
+        loadTransitionsSince: async () => [mark(1, CREATED + 5 * DAY), mark(2, CREATED + 5 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 2 / 2 referred asks = 100
+    });
+
+    it("keeps asks created before the window out of both the numerator and the denominator", async () => {
+      const oldAsk = mkAsk(99, NOW - 60 * DAY, NOW - 8 * DAY); // became visible inside the window
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => [...Array.from({ length: 10 }, (_, index) => mkAsk(index + 1)), oldAsk],
+        loadTransitionsSince: async () => [
+          mark(1, CREATED + 5 * DAY),
+          mark(2, CREATED + 5 * DAY),
+          mark(99, NOW - 3 * DAY), // within 7 days of its in-window visibility, but the ask predates the window
+        ],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.weeks.find(item => item.weekStart === "2026-10-05")).toMatchObject({ asks: 10, referredWithin7Days: 2 });
+      expect(baseline.referredWithin7DaysPct).toBe(20); // old formula: 3 / 4 referred asks = 75
+    });
+
+    it("counts 7 days from first visibility when the ask became visible after it was created", async () => {
+      const created = NOW - 15 * DAY;
+      const baseline = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1, created, created + 10 * DAY), mkAsk(2, created, created + 10 * DAY)],
+        // 12 days after creation, 2 days after first visibility: within 7 days of visibility.
+        loadTransitionsSince: async () => [mark(1, created + 12 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+
+      expect(baseline.referredWithin7DaysPct).toBe(50);
+    });
+
+    it("returns 100 when every window ask was referred within 7 days, 0 for only late referrals, and 0 with no asks", async () => {
+      const all = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1), mkAsk(2)],
+        loadTransitionsSince: async () => [mark(1, CREATED + DAY), mark(2, CREATED + 6 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(all.referredWithin7DaysPct).toBe(100);
+
+      const late = await buildFlowBaseline(fixture({
+        loadRequests: async () => [mkAsk(1)],
+        loadTransitionsSince: async () => [mark(1, CREATED + 9 * DAY)],
+      }), { nowMs: NOW, operatorDomains: [] });
+      expect(late.referredWithin7DaysPct).toBe(0);
+
+      const none = await buildFlowBaseline(fixture(), { nowMs: NOW, operatorDomains: [] });
+      expect(none.referredWithin7DaysPct).toBe(0);
+    });
   });
 });
 

@@ -59,9 +59,9 @@ function appFor(overrides: Partial<OpenReferralReferrerRouteDeps> = {}) {
 }
 afterEach(() => vi.clearAllMocks());
 
-describe("OPEN referrer routes: dark switch, authentication and session proof", () => {
-  it("answers 404 with private cache headers on every route while the production switch is off", async () => {
-    const { app, calls, resolveIdentity, getAccess } = appFor({ enabled: undefined });
+describe("OPEN referrer routes: rollback switch, authentication and session proof", () => {
+  it("answers 404 with private cache headers on every route while the rollback switch is off", async () => {
+    const { app, calls, resolveIdentity, getAccess } = appFor({ enabled: () => false });
     for (const response of [
       await request(app).get(OPEN_REFERRAL_CARDS_PATH),
       await request(app).get(OPEN_REFERRAL_ROLES_PATH),

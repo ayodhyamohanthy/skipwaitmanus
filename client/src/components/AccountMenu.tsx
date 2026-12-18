@@ -23,8 +23,8 @@ import { clearPrivateReferralBrowserData } from "@/lib/logoutPrivacy";
 import { useSkippyAvailable } from "@/lib/skippyAccess";
 import { GoalFeedbackModal } from "@/components/goal/GoalFeedbackModal";
 import { GoalLanguagePicker } from "@/components/goal/GoalLanguagePicker";
+import { selectableLanguages } from "@/lib/i18n";
 import { GIVE_FEEDBACK_ENABLED } from "@shared/feedback";
-import { visibleLanguages } from "@shared/languages";
 
 /** One menu row: the goal label type in ink-2, tinted on hover and on keyboard highlight. */
 function MenuItem({ icon: Icon, label, disabled = false, onSelect, className = "" }: { icon: LucideIcon; label: string; disabled?: boolean; onSelect: (event: Event) => void; className?: string }) {
@@ -151,7 +151,7 @@ export function AccountMenu({ feedbackEnabled = GIVE_FEEDBACK_ENABLED }: { feedb
   const menuTrigger = useRef<HTMLButtonElement>(null);
   // Closing the dropdown must not steal focus from the language popover.
   const openingLanguage = useRef(false);
-  const showLanguage = visibleLanguages().length > 1;
+  const showLanguage = selectableLanguages().length > 1;
   const handleSignOut = async () => {
     if (signingOut) return;
     setSigningOut(true);

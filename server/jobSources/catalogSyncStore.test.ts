@@ -2,6 +2,7 @@ import { eq } from "drizzle-orm";
 import { Response } from "undici";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { catalogJobs, companyJobSources } from "../../drizzle/schema";
+import { computeJobDedupeKey } from "../../shared/jobDedupe";
 import { createInMemoryDrizzle } from "../inMemoryDrizzle.testkit";
 import { JOB_CATALOG_CLOSE_CHUNK, JOB_CATALOG_WRITE_CHUNK, createDrizzleCatalogSyncStore, planCatalogDedupe, planCatalogPublication, syncOneSource, type CatalogJobUpsert, type CatalogSourceRow, type StoredCatalogJob } from "./sync";
 
@@ -370,5 +371,63 @@ describe("one job shows once and the company's own board wins (JOBS-search-scale
     const rows = fixture.rows(catalogJobs);
     expect(rows.find(row => row.id === 7001)?.closedAt).toEqual(NOW);
     expect(rows.find(row => row.sourceId === 7)).toMatchObject({ externalId: "a", dedupeKey: "k1", closedAt: null });
+  });
+});
+
+describe("a not-modified sync re-parses stored places (JOBS-1930-location-reparse, D-595)", () => {
+  const storedJob = (id: number, change: Partial<StoredCatalogJob> = {}): StoredCatalogJob => ({
+    id: 1000 + id, externalId: String(id), title: `Role ${id}`, rawLocation: "Pune", locations: '["Pune"]', workMode: "onsite",
+    department: "Engineering", jobFunction: "Engineering", level: 5, applyUrl: `https://careers.example.test/jobs/${id}`,
+    snippet: "Build things.", publishedAt: new Date("2026-12-01T09:30:00.000Z"), closedAt: null,
+    employmentType: null, salaryMin: null, salaryMax: null, salaryCurrency: null, salaryPeriod: null,
+    dedupeKey: computeJobDedupeKey({ companyId: 3, title: `Role ${id}`, locations: ["Pune"], rawLocation: "Pune", applyUrl: `https://careers.example.test/jobs/${id}` }),
+    ...change,
+  });
+  const seedRow = (row: StoredCatalogJob) => ({ ...row, companyId: 3, sourceId: 7, lastSeenAt: BEFORE, firstSeenAt: BEFORE, createdAt: BEFORE, updatedAt: BEFORE });
+  const fixtureWith = (rows: StoredCatalogJob[]) => createInMemoryDrizzle([
+    [companyJobSources, [{ ...source, createdAt: BEFORE, updatedAt: BEFORE }]],
+    [catalogJobs, rows.map(seedRow)],
+  ]);
+
+  it("re-parses a stored row the current parser reads differently and writes only that row", async () => {
+    const changed = storedJob(1, { rawLocation: "Remote in the US, Canada", locations: '["in the US, Canada"]', workMode: "remote", dedupeKey: "old-key" });
+    const same = storedJob(2);
+    const closed = storedJob(3, { rawLocation: "Remote in the US", locations: '["in the US"]', workMode: "remote", closedAt: BEFORE });
+    const fixture = fixtureWith([changed, same, closed]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    const rows = fixture.rows(catalogJobs);
+    expect(rows.find(row => row.id === 1001)).toMatchObject({
+      locations: '["US","Canada"]', workMode: "remote", updatedAt: NOW, closedAt: null,
+      dedupeKey: computeJobDedupeKey({ companyId: 3, title: "Role 1", locations: ["US", "Canada"], rawLocation: "Remote in the US, Canada", applyUrl: "https://careers.example.test/jobs/1" }),
+    });
+    expect(rows.find(row => row.id === 1001)?.dedupeKey).not.toBe("old-key");
+    expect(rows.find(row => row.id === 1002)).toEqual(seedRow(same));
+    expect(rows.find(row => row.id === 1003)).toEqual(seedRow(closed));
+    expect(fixture.rows(companyJobSources)[0]).toMatchObject({ etag: source.etag, lastCount: 2, status: "verified", lastFetchedAt: NOW });
+  });
+
+  it("writes nothing on a 304 when every stored row already matches or no rows are stored", async () => {
+    const same = storedJob(1);
+    const fixture = fixtureWith([same]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    expect(await store.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    expect(fixture.rows(catalogJobs)).toEqual([seedRow(same)]);
+    const empty = fixtureWith([]);
+    database.getDb.mockResolvedValue(empty.db);
+    const emptyStore = await createDrizzleCatalogSyncStore();
+    expect(await emptyStore.applyFetch(source, { notModified: true }, NOW)).toEqual({ applied: true, closed: 0, count: 2 });
+    expect(empty.rows(catalogJobs)).toEqual([]);
+  });
+
+  it("keeps office-derived places when rawLocation names only a work mode and still refreshes the mode", async () => {
+    const row = storedJob(1, { rawLocation: "Hybrid", locations: '["Pune","Berlin"]', workMode: "onsite" });
+    const fixture = fixtureWith([row]);
+    database.getDb.mockResolvedValue(fixture.db);
+    const store = await createDrizzleCatalogSyncStore();
+    await store.applyFetch(source, { notModified: true }, NOW);
+    expect(fixture.rows(catalogJobs)[0]).toMatchObject({ locations: '["Pune","Berlin"]', workMode: "hybrid", dedupeKey: row.dedupeKey, updatedAt: NOW });
   });
 });

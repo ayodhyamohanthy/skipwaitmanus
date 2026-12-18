@@ -504,11 +504,12 @@ describe("pickup permanently spends the ask credit", () => {
       expect(rows.tokenTransactions).toHaveLength(1);
     });
 
-    it(`still refunds after an unclaimed pass on ${terminal}`, async () => {
+    it(`keeps the charge spent after an unclaimed pass on ${terminal} (D-147)`, async () => {
       await oneClickReviewReferralRequest(9, { requestId: 501, decision: "declined", declineReason: "timing", passReason: "at_capacity" });
       expect(rows.referralTransitionEvents.every(event => event.action !== "claim")).toBe(true);
       await finish(terminal);
-      expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(3);
+      expect(rows.tokenBalances[0].monthlyCreditsRemaining).toBe(2);
+      expect(rows.tokenTransactions.filter(row => row.reversesTransactionId != null)).toEqual([]);
     });
 
     it(`honors historical claim evidence on ${terminal} without pretending a claim was executed`, async () => {

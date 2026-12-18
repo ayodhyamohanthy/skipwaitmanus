@@ -83,7 +83,7 @@ function stubLink(state: LinkState, routes: Routes = {}) {
       state.active = true;
       return ok({ resumed: true, isActive: true });
     }
-    if (path.endsWith("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+    if (path.split("?")[0].endsWith("/api/company-referrals/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
     return fail(404, { error: "Not found" });
   });
   vi.stubGlobal("fetch", fetchMock);
@@ -198,7 +198,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
       if (path === "/api/referrer-fast-track/me") return ok(linkPayload({ alias: GENERATED, active: true }));
-      if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: false } });
       if (path.includes("scope=new")) return ok({ requests: [{ id: 31, companyDomain: "wipro.com", status: "pending", createdAt: new Date(now - 86400000).toISOString(), isClaimedByYou: false, unreadMessageCount: 0, attachmentCount: 1 }], hasEverReviewed: true });
       if (path.includes("scope=completed")) return ok({ requests: [] });
@@ -232,7 +232,7 @@ describe("U2: switch on, the panel renders the server payload", () => {
     dmKitState.on = false;
     const fetchMock = vi.fn(async (url: string) => {
       const path = String(url);
-      if (path.endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
+      if (path.split("?")[0].endsWith("/access")) return ok({ verifiedCompanyAccess: true, workEmailDomain: "wipro.com", companyName: "Wipro", companyInitials: "W" });
       if (path.endsWith("/referrer-preferences")) return ok({ preferences: { referralCapacity: 3, paused: false } });
       if (path.includes("scope=")) return ok({ requests: [], hasEverReviewed: true });
       if (path.endsWith("/referrer/thank-yous")) return ok({ thankYous: [], total: 0 });
