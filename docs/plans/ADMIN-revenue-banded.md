@@ -96,4 +96,4 @@ payment or provider call.
 
 ## Status
 
-- ADMIN-revenue-banded: registered — DeepSeek V4.1 Flash 1214 — 2026-12-19 — CEO review (D-604); build, tests and live admin readback pending.
+- ADMIN-revenue-banded: done — e37199929 — new-provider-12/deepseek/deepseek-v4.1-flash-1214-fre · 8a4b — 2026-12-19 — branch agent/queue/admin-revenue-banded — `/api/admin/revenue` returns the additive `banded` block (fulfilled `bandedCheckoutIntents` totals by currency, kind and plan, with counts) beside the unchanged legacy credit-pack and refund totals; the `/admin/flow-health` panel shows banded plans and extra referrals with currency totals, counts, honest empty states and a legacy-only refund line; red-first server summary/route and client panel tests pass; exact-head CI, landing, live admin readback and 1280/390 captures pending.

@@ -283,7 +283,7 @@ export type PrivateReferralRouteDeps = {
   resolveRequiresReviewPayment?: (adminUserId: number, paymentId: number, decision: PaymentReviewDecision, note?: string, credits?: number) => Promise<PaymentReviewOutcome>;
   listRecentPayments?: (limit?: number) => Promise<unknown[]>;
   revokeCreditedPaymentCredits?: (adminUserId: number, paymentId: number, note?: string) => Promise<{ paymentId: number; creditsRevoked: boolean; tokenCount: number; userId: number; role: string; provider: string; amount: number; currency: string }>;
-  getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; recordedAt: Date }>;
+  getRevenueSummary?: () => Promise<{ byProvider: Array<{ provider: string; currency: string; totalAmount: number; count: number }>; totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; refundedTotalByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; banded?: { totalsByCurrency: Array<{ currency: string; totalAmount: number; count: number }>; byKind: Array<{ kind: string; currency: string; totalAmount: number; count: number }>; byPlan: Array<{ planId: string; currency: string; totalAmount: number; count: number }> }; recordedAt: Date }>;
   listAdminApprovalQueue?: (limit?: number) => Promise<unknown[]>;
   resolveAdminApproval?: (adminUserId: number, itemKind: "referral_request" | "referrer_enrollment" | "payment" | "employer_application" | "moderation_appeal", itemId: number, decision: "approved" | "rejected", note?: string) => Promise<unknown>;
   listJobs?: (input: { query?: string; location?: string }) => Promise<Array<Partial<typeof jobs.$inferSelect>>>;
@@ -2343,7 +2343,7 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
       // measurement D-018 asks for (D-034/D-037 need it), and null when unwired so the
       // panel shows nothing rather than invented numbers.
       const [health, baseline] = await Promise.all([
-        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 } },
+        deps.getReferralFlowHealth?.() ?? { funnel: { requestsCreated: 0, requestsClaimed: 0, decisionsRecorded: 0, waitingForCoverage: 0 }, coverageGaps: [], instrumentation: { uploadedDocuments: 0, recordedFailures: 0, moneyRequestsDetected: 0 }, activationFunnel: null },
         deps.getReferralFlowBaseline ? deps.getReferralFlowBaseline() : Promise.resolve(null),
       ]);
       record({ actorUserId: identity.account.id, action: "admin.flow_health_viewed", outcome: "success", resourceType: "flow_health" });
@@ -2355,7 +2355,13 @@ export function registerPrivateReferralRoutes(app: Express, deps: PrivateReferra
     try {
       const identity = await deps.resolveIdentity(req);
       if (!identity || identity.account.role !== "admin") return res.status(403).json({ error: "Administrator access is required" });
-      const revenue = await deps.getRevenueSummary?.() ?? { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], recordedAt: new Date() };
+      // ADMIN-revenue-banded (D-604): additive banded block (fulfilled plan and extra-referral
+      // purchases) beside the legacy credit-pack totals; an older summary shape still answers the
+      // existing fields with an empty banded block.
+      const summary = await deps.getRevenueSummary?.();
+      const revenue = summary
+        ? { ...summary, banded: summary.banded ?? { totalsByCurrency: [], byKind: [], byPlan: [] } }
+        : { byProvider: [], totalsByCurrency: [], refundedTotalByCurrency: [], banded: { totalsByCurrency: [], byKind: [], byPlan: [] }, recordedAt: new Date() };
       record({ actorUserId: identity.account.id, action: "admin.revenue_viewed", outcome: "success", resourceType: "revenue" });
       res.json({ revenue });
     } catch { res.status(500).json({ error: "We could not load revenue" }); }
