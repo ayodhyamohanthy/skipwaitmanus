@@ -441,6 +441,28 @@ describe("directory company door with the feature on", () => {
     expect(parse(await rejected.text()).querySelector("h1")?.textContent).toBe("We couldn’t load this company’s current jobs.");
   });
 
+  it("renders a container unavailable document generated during the request with its state page", async () => {
+    let clock = NOW;
+    const { deps } = makeDeps({
+      now: () => clock,
+      containerFetch: vi.fn(async () => {
+        clock += 25;
+        return jsonResponse({
+          ...unavailable(),
+          generatedAt: new Date(clock).toISOString(),
+          validUntil: new Date(clock + 60_000).toISOString(),
+        }, 503);
+      }),
+    });
+    const response = await handleCompanySeoEdge(new Request(requestUrl), deps);
+    expect(response.status).toBe(503);
+    expect(response.headers.get("cache-control")).toBe("no-store");
+    expect(response.headers.get("retry-after")).toBe("60");
+    const dom = parse(await response.text());
+    expect(dom.querySelector('[data-company-seo-state="unavailable"]')).not.toBeNull();
+    expect(dom.querySelector('[role="alert"]')?.textContent).toContain("couldn’t load jobs");
+  });
+
   it("passes a D-536 opening-only company page through to Pages instead of rendering a 404", async () => {
     const openingCompany = {
       slug: "reviewer", name: "reviewer.skipwait.me", initials: "RS",
