@@ -703,7 +703,8 @@ describe("Goal redesign of the find surfaces", () => {
     const how = container.querySelector('section[aria-label="How it goes"]') as HTMLElement;
     expect(how.textContent).not.toMatch(/verified employers/i);
     expect(how.textContent).toContain("Search companies where verified employees can review requests.");
-    expect(how.textContent).toContain("You see their answer in My asks.");
+    expect(how.textContent).toContain("You see their answer in My referrals.");
+    expect(how.textContent).not.toMatch(/my asks/i);
     expect(how.textContent).not.toMatch(/your asks/i);
   });
 

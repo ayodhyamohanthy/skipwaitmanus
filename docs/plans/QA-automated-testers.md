@@ -67,6 +67,18 @@ actual coverage; keyed role-level results alone do not certify all three. Source
 acceptance remain with their legitimate assigned work. This docs-only reconciliation changes no implementation,
 claim, owns or completion status and supplies no new runtime/live proof (D-412).
 
+### D-576 unblock ruling — BUG-2665 post-fix QA failure (December 18, 2026)
+
+`BUG-2665`'s duplicate-dispatch block is cleared (D-576). `PERF-requests-usable` merged as `6906d1615` (PR #2891,
+2026-12-17T13:45:03Z), but the QA filer reported `/requests` still over budget at 390 on releases containing that merge:
+run 50150118050 (`4461798d`, LCP 6172 ms, commit usable 5715 ms), run 50170159608 (`127a2977`, LCP 5128 ms) and run
+50233007217 (API `d5e4f71d` · web `53298aa8`, LCP 8136 ms, commit usable 7600 ms). The table's **Matching post-fix QA
+fails** row applies: correct the same issue through normal ownership and gates on its bug branch
+(`agent/bug/2665-live-qa-network-seeker-requests-lcp-4096-ms-exceeds-4000-ms`, taken over by `Claude Opus 5.5 · b967`
+at `6d294f848`); duplicate suppression applies only while a merged fix awaits matching QA. Only a later matching live
+pass closes the issue (D-409). `PICKER-bug-post-fix-failure` (PR #3015, D-548) remains the automatic fresh-round
+re-offer carrier. No dependency, switch, price, legal, login, identity, privacy, money or CI change.
+
 ## QA-ai-explorer (Tier 3, no repo code required)
 
 Reuse the existing **SkipWait daily QA explorer** routine and its output; never create a duplicate runner or schedule. Its actual scheduler, `skipwaitmanus` environment and `skipwait.me` access remain readback requirements under the current owner hold below. Use existing subscription quota only; do not enable extra usage credits or overage. The [official Claude Code scheduled-task documentation](https://code.claude.com/docs/en/routines) and [cloud routines UI](https://claude.ai/code/routines) are references, not proof that the existing routine is cloud-hosted.
